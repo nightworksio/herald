@@ -59,7 +59,7 @@ fn a_held_token_is_sent_until_its_end_and_never_after() {
     let held = Held::default();
     assert_eq!(held.current(at(0)), None);
     let token = Secret::new("t", minted());
-    held.keep(token.clone(), at(100));
+    held.keep(&token, at(100));
     assert_eq!(held.current(at(99)), Some(token));
     assert_eq!(held.current(at(100)), None);
     assert_eq!(held.current(at(101)), None);
@@ -309,17 +309,35 @@ fn a_microsoft_app_signs_in_with_its_secret_for_its_resource_s_default_scope() {
 }
 
 #[test]
+fn an_assertion_lunarlight_cannot_write_says_why() {
+    let unissued = Assertion {
+        issuer: "",
+        subject: "releases@example.org",
+        scope: "https://www.googleapis.com/auth/gmail.send",
+        issued: at(1_000),
+    };
+    assert!(unissued.signing_input().is_err());
+}
+
+#[test]
+fn a_token_that_expires_of_itself_is_not_held() {
+    let held = Held::default();
+    held.keep(&Secret::expiring("TOKEN", "t", at(100)), at(50));
+    assert_eq!(held.current(at(0)), None);
+}
+
+#[test]
 fn a_google_refresh_token_is_exchanged_as_its_client_with_its_secret_where_it_has_one() {
     let refresh = Secret::new("REFRESH", ["re", "fresh"].concat());
     let secret = Secret::new("CLIENT", ["sec", "ret"].concat());
-    let request = google::refreshing("client.apps", Some(&secret), &refresh);
+    let request = google::refreshing("client.apps", Some(&secret), &refresh).unwrap();
     assert_eq!(request.url.expose(), google::TOKEN_URL);
     assert_eq!(
         body(&request),
         "grant_type=refresh_token&client_id=client.apps&refresh_token=refresh&client_secret=secret"
     );
     assert!(request.sealed);
-    let public = google::refreshing("client.apps", None, &refresh);
+    let public = google::refreshing("client.apps", None, &refresh).unwrap();
     assert_eq!(
         body(&public),
         "grant_type=refresh_token&client_id=client.apps&refresh_token=refresh"
@@ -337,7 +355,7 @@ fn a_google_service_account_asserts_its_claims_for_an_hour_and_exchanges_them_si
         scope: "https://www.googleapis.com/auth/gmail.send",
         issued: at(1_000),
     };
-    let input = assertion.signing_input();
+    let input = assertion.signing_input().unwrap();
     let (header, claims) = input.split_once('.').unwrap();
     let decoded = |part: &str| -> Value {
         serde_json::from_slice(&URL_SAFE_NO_PAD.decode(part).unwrap()).unwrap()
@@ -357,7 +375,19 @@ fn a_google_service_account_asserts_its_claims_for_an_hour_and_exchanges_them_si
             "sub": "releases@example.org",
         })
     );
-    let request = google::asserting(&input, b"signed");
+    assert_eq!(
+        input,
+        format!(
+            "{}.{}",
+            URL_SAFE_NO_PAD.encode(r#"{"alg":"RS256","typ":"JWT"}"#),
+            URL_SAFE_NO_PAD.encode(concat!(
+                r#"{"aud":"https://oauth2.googleapis.com/token","exp":4600,"iat":1000,"#,
+                r#""iss":"herald@project.iam.gserviceaccount.com","#,
+                r#""scope":"https://www.googleapis.com/auth/gmail.send","sub":"releases@example.org"}"#
+            ))
+        )
+    );
+    let request = google::asserting(&input, b"signed").unwrap();
     assert_eq!(request.url.expose(), google::TOKEN_URL);
     assert_eq!(
         body(&request),
@@ -396,4 +426,41 @@ fn a_refusal_is_named_exactly_by_a_short_lowercase_error_and_its_first_code() {
     ] {
         assert_eq!(super::refused(&answer(401, body)), said, "{body}");
     }
+}
+
+#[test]
+fn a_google_sign_in_holding_its_credentials_empty_as_a_preview_does_is_written_with_them_empty() {
+    let refresh = Secret::new("REFRESH", "");
+    let secret = Secret::new("CLIENT", "");
+    let previewed = google::refreshing("client.apps", Some(&secret), &refresh).unwrap();
+    assert_eq!(
+        body(&previewed),
+        "grant_type=refresh_token&client_id=client.apps&refresh_token=&client_secret="
+    );
+    assert!(previewed.sealed);
+    assert_eq!(previewed.most, TOKEN_ANSWER);
+    let sent = google::refreshing(
+        "client.apps",
+        Some(&Secret::new("CLIENT", "c")),
+        &Secret::new("REFRESH", "r"),
+    )
+    .unwrap();
+    assert_eq!(previewed.headers, sent.headers);
+    assert_eq!(previewed.url.expose(), sent.url.expose());
+    assert!(google::refreshing("", None, &refresh).is_err());
+}
+
+#[test]
+fn a_google_refresh_with_a_secret_that_expires_of_itself_is_refused_naming_it() {
+    let refresh = Secret::new("REFRESH", "r");
+    let expiring = Secret::expiring("CLIENT", "c", at(100));
+    let refused = google::refreshing("client.apps", Some(&expiring), &refresh).unwrap_err();
+    assert!(refused.contains("CLIENT"), "{refused}");
+    let refused = google::refreshing(
+        "client.apps",
+        None,
+        &Secret::expiring("REFRESH", "r", at(100)),
+    )
+    .unwrap_err();
+    assert!(refused.contains("REFRESH"), "{refused}");
 }

@@ -18,7 +18,6 @@ skip = [
   { crate = "syn@2", reason = "proc macros move from syn 2 to syn 3 crate by crate; jiff-static, jni and serde_derive 1.0.228 still build on syn 2" },
   { crate = "windows-sys@0.52", reason = "ring 0.17 builds on windows-sys 0.52, for Windows targets only" },
   { crate = "fallible-iterator@0.2", reason = "tokio-postgres 0.7 and its protocol crates build on fallible-iterator 0.2; rusqlite has moved to 0.3" },
-  { crate = "const-oid@0.9", reason = "der 0.7 and x509-cert 0.2 build on const-oid 0.9; the RustCrypto 0.11 digests have moved to 0.10" },
   { crate = "getrandom@0.2", reason = "ring 0.17 builds on getrandom 0.2" },
   { crate = "getrandom@0.3", reason = "jsonschema 0.64 and referencing build on getrandom 0.3, directly and through ahash; tempfile too; rand and jobserver are on 0.4" },
   { crate = "r-efi@5", reason = "getrandom 0.3, under jsonschema 0.64, builds on r-efi 5; getrandom 0.4 on r-efi 6" },

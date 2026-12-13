@@ -20,6 +20,7 @@ fn asking(http: &ScriptedHttp, cursor: Option<&Cursor>) -> Asked {
         (&origin, None),
         ("/things?state=all", WHAT),
         (cursor, "thing"),
+        Ordered::ByChange,
     ))
     .unwrap()
 }

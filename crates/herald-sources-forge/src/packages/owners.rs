@@ -16,7 +16,7 @@ use crate::Forge;
 use crate::forge::{OWNER, validators, whole};
 use crate::options::GITHUB_PACKAGE_TYPES;
 use crate::owner::{named, next};
-use crate::paging::{Further, Held, Stamp, back};
+use crate::paging::{Before, Further, Held, Stamp, back};
 
 /// What a request names a package.
 const PACKAGE_NAME: &str = "package name";
@@ -147,7 +147,7 @@ impl Asking<'_> {
     /// The packages the forge lists for `login`, an `account`, each kept by
     /// the repository it is linked to where the source takes it; of the
     /// repository `only` alone where it is given, read back until a version
-    /// published no later than `since`, where that is given.
+    /// published before `since`, where that is given.
     pub(crate) async fn listed(
         &self,
         http: &Erased<'_, dyn DynHttp + '_>,
@@ -231,7 +231,7 @@ impl Asking<'_> {
     /// Each Forgejo package version of `owned`'s owner the source takes,
     /// kept in `owned` by the repository it is linked to: where `only` is
     /// given, newest first until the repository has a page of them and,
-    /// where `since` is given, one published no later than it or the most
+    /// where `since` is given, one published before it or the most
     /// pages one poll reads, which `owned` records as cut; and otherwise
     /// every one.
     async fn forgejo(
@@ -274,7 +274,7 @@ impl Asking<'_> {
             let found = only.and_then(|only| owned.linked.get(only));
             let reached = since.is_none_or(|since| {
                 found.into_iter().flatten().any(
-                    |entry| matches!(entry, Entry::Version(version) if version.published <= since),
+                    |entry| matches!(entry, Entry::Version(version) if version.published < since),
                 )
             });
             let filled = found.map_or(0, Vec::len) >= wanted;
@@ -413,6 +413,7 @@ impl Asking<'_> {
                 held.and_then(|held| held.etag.as_deref()),
                 held.and_then(|held| held.last_modified.as_deref()),
             );
+            let url = request.url.expose();
             let answer = self.ask(http, request).await?;
             if let Some(held) = held.filter(|_| Forge::unchanged(&answer)) {
                 found.validators.insert(key, held.clone());
@@ -425,14 +426,13 @@ impl Asking<'_> {
                         .rooted(&format!("{path}&page={number}"), self.token),
                 )
             };
-            let weighed = |page: &Response| {
-                Held::dated((Stamp::listed(CREATED_AT), parse), &page.body, since)
-            };
+            let weighed =
+                |page: &Response| Held::dated((Stamp::listed(CREATED_AT), parse), &page.body);
             let further = Further::of(self.origin, self.token, what);
             let pages = back(
                 http,
                 further,
-                (answer, since.is_some()),
+                ((answer, url), Before::Dated(since)),
                 &numbered,
                 &weighed,
             )

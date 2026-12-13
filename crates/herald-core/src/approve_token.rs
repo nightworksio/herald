@@ -4,8 +4,9 @@
 use std::fmt;
 
 use base64::Engine as _;
-use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
+use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
+use lunarlight_crypto::encode_base64url;
 use serde::{Deserialize, Serialize};
 
 /// Whose Approve token a record keeps: a source's, and a person's of
@@ -86,7 +87,7 @@ impl ApproveToken {
 /// base64url without padding.
 #[must_use]
 pub fn hand_over_capability(bytes: &[u8]) -> String {
-    URL_SAFE_NO_PAD.encode(bytes)
+    encode_base64url(bytes)
 }
 
 /// The token a hand-over page's form posts in `body`, its `token` field

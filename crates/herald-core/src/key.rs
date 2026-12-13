@@ -1,8 +1,7 @@
 use std::fmt::{self, Write as _};
 use std::str::FromStr;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use lunarlight_crypto::encode_base64url;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use sha2::{Digest, Sha256};
 
@@ -146,7 +145,7 @@ pub fn digest(text: &str) -> String {
 /// padding, the S256 method (RFC 7636 §4.2).
 #[must_use]
 pub fn challenge(verifier: &str) -> String {
-    URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()))
+    encode_base64url(&Sha256::digest(verifier.as_bytes()))
 }
 
 /// A text that is not a key: anything but 64 lowercase hex digits.

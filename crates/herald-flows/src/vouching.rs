@@ -1,19 +1,20 @@
 //! A request posted to a destination's endpoint on a bearer token its
 //! sender's issuer signs, as the Bot Framework vouches for each activity it
 //! posts to a bot: its body's size bounded, then its token read and its
-//! algorithm, issuer, audience and times checked, then its signature
-//! checked by a key the issuer's metadata document lists and endorses for
-//! what herald takes, all before anything parses the body (ADR-0007,
-//! ADR-0093). The token is never kept, logged or quoted.
+//! algorithm, issuer, audience and times screened by Lunarlight's openid
+//! rules for a bearer token, then checked whole by them, its signature by
+//! a key the issuer's metadata document lists and endorses for what herald
+//! takes first, all before anything parses the body (ADR-0007, ADR-0093).
+//! The token is never kept, logged or quoted.
 
 use herald_core::{
-    IdToken, KeySet, TokenAlgorithm, Untaken, bearer, digest, jwks_uri_on, signs_with,
+    IdToken, KeySet, TokenAlgorithm, TokenRules, Untaken, bearer, digest, jwks_uri_on, signs_with,
 };
 use herald_kinds::{Vouched, Vouching};
 use herald_ports::{Http, Store, Verifier};
 use jiff::Timestamp;
 
-use crate::oidc::signed_with;
+use crate::oidc::Checking;
 use crate::published::{Publisher, got, keys};
 use crate::verification::Rejected;
 
@@ -37,6 +38,8 @@ const MEANT: &str = "is meant for another audience";
 /// Why a token naming no key, or one its issuer does not publish, is
 /// refused.
 const UNKEYED: &str = "names no key its issuer publishes";
+/// Why a token naming a key no signature is checked with is refused.
+const UNFIT: &str = "names a key no signature is checked with";
 /// Why a token lacking a claim its request is read with is refused.
 const UNCLAIMED: &str = "carries no claim its request is read with";
 
@@ -63,18 +66,10 @@ pub(crate) async fn vouched<S: Store, H: Http, V: Verifier>(
         .and_then(|(_, value)| bearer(value))
         .ok_or(Rejected::Unvouched(UNBORNE))?;
     let token = IdToken::read(carried).map_err(|_| Rejected::Unvouched(UNREADABLE))?;
+    let rules = TokenRules::bearer(&vouching.issuer, &vouching.audience, vouching.skew);
     token
-        .algorithm(&[ALGORITHM])
-        .map_err(|_| Rejected::Unvouched(ALGORITHMIC))?;
-    if token.issuer() != Some(vouching.issuer.as_str()) {
-        return Err(Rejected::Unvouched(ISSUED));
-    }
-    if !token.meant_for(&vouching.audience) {
-        return Err(Rejected::Unvouched(MEANT));
-    }
-    token
-        .within(now, vouching.skew)
-        .map_err(Rejected::Unvouched)?;
+        .screened(&rules, now)
+        .map_err(|untaken| unvouched(&untaken))?;
     let named = token.key_id().ok_or(Rejected::Unvouched(UNKEYED))?;
     let kept = format!("{KEPT}{}", digest(&vouching.metadata));
     let publisher = Publisher {
@@ -94,18 +89,10 @@ pub(crate) async fn vouched<S: Store, H: Http, V: Verifier>(
         return Err(Rejected::Unendorsed);
     }
     let key = keys.key(Some(named)).ok_or(Rejected::Unvouched(UNKEYED))?;
-    let public = herald_keys::rsa_public(&key.modulus, &key.exponent);
-    if !verifier
-        .verify(
-            signed_with(ALGORITHM),
-            &public,
-            token.signed(),
-            token.signature(),
-        )
+    token
+        .checked(&rules, key, &Checking(verifier), now)
         .await
-    {
-        return Err(Rejected::Forged);
-    }
+        .map_err(|untaken| unvouched(&untaken))?;
     let claims = vouching
         .claims
         .iter()
@@ -113,6 +100,19 @@ pub(crate) async fn vouched<S: Store, H: Http, V: Verifier>(
         .collect::<Option<Vec<_>>>()
         .ok_or(Rejected::Unvouched(UNCLAIMED))?;
     Ok(Vouched { claims })
+}
+
+/// Why a vouching token `untaken` is refused.
+fn unvouched(untaken: &Untaken) -> Rejected {
+    match untaken {
+        Untaken::Signature => Rejected::Forged,
+        Untaken::Algorithm => Rejected::Unvouched(ALGORITHMIC),
+        Untaken::Issuer => Rejected::Unvouched(ISSUED),
+        Untaken::Audience => Rejected::Unvouched(MEANT),
+        Untaken::Time(why) => Rejected::Unvouched(why),
+        Untaken::Key | Untaken::Unfit => Rejected::Unvouched(UNFIT),
+        _ => Rejected::Unvouched(UNREADABLE),
+    }
 }
 
 /// The keys `vouching`'s issuer endorses for what herald takes, read

@@ -297,7 +297,8 @@ impl Loader<'_> {
     }
 
     /// Each claim of `written` at `at`, its pattern read; a claim's name
-    /// and pattern are never empty.
+    /// and pattern are never empty, and a pattern is at most
+    /// [`ClaimPattern::MOST`] bytes.
     fn claims(
         &mut self,
         (span, at): (&Range<usize>, &str),
@@ -310,6 +311,17 @@ impl Loader<'_> {
                     span,
                     &format!("{at}.claims"),
                     "a claim is named, and its pattern says what it must be, such as repository_id = \"123456\"",
+                );
+                continue;
+            }
+            if pattern.len() > ClaimPattern::MOST {
+                self.error(
+                    span,
+                    &format!("{at}.claims"),
+                    format!(
+                        "the pattern of the claim {name} is at most {} bytes; shorten it",
+                        ClaimPattern::MOST
+                    ),
                 );
                 continue;
             }

@@ -7,7 +7,8 @@ use herald_core::{
 use herald_ports::Secret;
 use herald_wire::Reading;
 use herald_wire::oci::{
-    GHCR, GHCR_BLOBS, LISTED_PAGE, MOST_TAGS, MOVING, Reach, Reached, names_repository, origin_of,
+    DOCKER_HUB_AUTH, GHCR, GHCR_BLOBS, LISTED_PAGE, MOST_TAGS, MOVING, Reach, Reached,
+    names_repository, origin_of,
 };
 use jiff::SignedDuration;
 
@@ -34,9 +35,6 @@ const DOCKER_HUB: [&str; 4] = [
     "registry.hub.docker.com",
     docker_hub::REGISTRY,
 ];
-
-/// Where Docker Hub's registry sends its tokens from.
-const DOCKER_HUB_AUTH: &str = "https://auth.docker.io";
 
 /// Where Docker Hub's registry redirects a blob to.
 const DOCKER_HUB_BLOBS: [&str; 2] = [

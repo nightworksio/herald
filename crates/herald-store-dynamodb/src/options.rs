@@ -10,8 +10,8 @@ pub const TABLE: &str = "herald";
 #[derive(Debug, Clone, PartialEq, Eq, Default, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct StoreOptions {
-    /// The table, with the string partition key `directory` and the string
-    /// sort key `name`; `herald` where absent.
+    /// The table, with the string partition key `pk` and the string sort key
+    /// `sk`; `herald` where absent.
     pub table: Option<String>,
     /// The region, such as `eu-west-1`; the `AWS_REGION` the platform sets
     /// where absent.

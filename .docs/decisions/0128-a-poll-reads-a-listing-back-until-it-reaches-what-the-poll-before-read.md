@@ -1,6 +1,6 @@
 # ADR-0128: A poll reads a listing back until it reaches what the poll before read
 
-**Status:** Accepted; extends [ADR-0003](0003-every-source-becomes-one-neutral-event.md), whose `page` is one page of a listing a poll reads, [ADR-0035](0035-a-source-announces-the-versions-of-its-repositories-packages.md), whose round also keeps each version published since the poll before, and [ADR-0125](0125-a-read-that-may-pass-is-sent-again-in-the-run-and-a-source-fails-the-run-only-after-its-polls-fail-in-a-row.md), whose standings record a poll cut short; decision 2's `Link` reading amended in place on 2026-12-06
+**Status:** Accepted; extends [ADR-0003](0003-every-source-becomes-one-neutral-event.md), whose `page` is one page of a listing a poll reads, [ADR-0035](0035-a-source-announces-the-versions-of-its-repositories-packages.md), whose round also keeps each version published since the poll before, and [ADR-0125](0125-a-read-that-may-pass-is-sent-again-in-the-run-and-a-source-fails-the-run-only-after-its-polls-fail-in-a-row.md), whose standings record a poll cut short; decision 2's `Link` reading amended in place on 2026-12-06, and decisions 1, 2 and 5 on 2026-12-13
 **Date:** 2026-12-06
 
 ## Context
@@ -30,13 +30,32 @@ requests. GitHub and GitLab list at most 100 items a page, Forgejo 50.
    listing's name, when the newest item it held at the last poll was
    made or last changed. Runs, check suites, statuses, pipelines, pull
    requests and issues are dated by when they last changed, GitLab's
-   vulnerabilities by when they were detected, and releases, package
+   vulnerabilities by when they were detected, releases by when they were
+   published (GitHub's and Forgejo's `published_at`, or `created_at`
+   where a release names none, and GitLab's `released_at`), as GitHub
+   dates a release made of an older commit by that commit, and package
    versions and registry versions by when they were made or pushed. A listing read whole replaces its mark; one answered unchanged
    keeps it.
 2. **After the first page, a poll reads the next page while the last it
    read holds nothing the poll before had read**: no item made or
-   changed no later than the listing's mark, or, for tags, which GitHub
-   lists with no time, no tag the cursor has seen. The next page is the
+   changed before the listing's mark, or, for tags, which GitHub lists
+   with no time, no tag the cursor has seen. An item made or changed at
+   the mark itself may be one the poll before did not read, as a forge
+   dates items to the second, so a page holding one is read past; the
+   identities the cursor has seen keep an item read twice from being
+   announced twice. Each page is weighed by Lunarlight's poll
+   `ReadBack`, given the listing's mark and no ids, as Lunarlight's
+   forge weighs a listing. An issue listing asks only for the issues
+   changed at or after the mark, by `since` on GitHub and Forgejo and
+   `updated_after` on GitLab, and is read whole, to its end, up to
+   `pages`, as Lunarlight's forge reads one: Gitea lists a repository's
+   issues newest opened first whatever `sort` asks, so an issue opened
+   long ago and changed since is listed past issues the poll before had
+   read. A first poll of Forgejo's issues reads one page and marks the
+   listing as read when Forgejo answered, by its `Date`, where that is
+   later than the newest change the page lists: an issue changed before
+   the poll that the page does not list would otherwise be listed by the
+   next poll's `since`, and announced. The next page is the
    one the forge names: in its `Link` header, the target of the first
    link whose `rel` lists `next`, GitLab's GraphQL `pageInfo`,
    crates.io's `meta.next_page` or Docker Hub's `next`. A `Link` header
@@ -65,17 +84,21 @@ requests. GitHub and GitLab list at most 100 items a page, Forgejo 50.
    and a cursor kept before this decision. Tags read back only where the
    cursor keeps the validators of the tag listing.
 5. **The first page alone is asked conditionally**, with the cursor's
-   `ETag` and `Last-Modified`; an answer that nothing changed ends the
-   poll of the listing, its mark kept.
+   `ETag` and `Last-Modified`, each kept only where a request can carry
+   it back, as Lunarlight's `Validators::of` keeps them; an answer that
+   nothing changed ends the poll of the listing, its mark kept. Forgejo's
+   issues, once marked, are asked with none, as a first page in the
+   order Gitea lists them that did not change says nothing of the pages
+   past it.
 6. **A next page is asked only under the forge's API**: a `Link` or
    `next` naming another host or path is not followed.
 7. **What every page lists is read as the first page is**, each item
    once where it moved from one page to the next while they were read.
    Package versions, image tags and registry versions announce the newest
-   `page` of them and each published after the mark; npm and Packagist
+   `page` of them and each published at or after the mark; npm and Packagist
    answer every version at once and announce so too. The Forgejo
    listing of an owner's packages, read until a repository has a page of
-   versions, also reads on until one at or before the mark, up to
+   versions, also reads on until one before the mark, up to
    `pages` past the page that filled it.
 8. **A poll that stops at `pages`, or at a next page it does not ask,
    before a page held what the poll before had read, is cut.** It does

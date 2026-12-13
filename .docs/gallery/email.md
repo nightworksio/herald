@@ -22,7 +22,7 @@ release to email, sample release (plain):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=a85c43584fbeef299aa7c97ae0ffb55850bdd3f062ba17efd4615e9f184035b0
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind release --sample plain --format wire` prints it all
@@ -48,7 +48,7 @@ release to email, sample release (pre-release):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=9f306227276abe7f0b346deabca17f2572a7d08fc5e1e41d6e7ebe9286957721
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind release --sample pre-release --format wire` prints it all
@@ -109,7 +109,7 @@ release to email, sample release (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=28a821d80bf9e5e76420c19f888d7bc22974024d3cb9a14db24d09848e583821
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind release --sample long --format wire` prints it all
@@ -132,7 +132,7 @@ release to email, sample release (no-body):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=8156192dd1f81f45e2b3a2a05312e80040833e9a56ce3ec87804167210489ee5
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind release --sample no-body --format wire` prints it all
@@ -160,7 +160,7 @@ package-version to email, sample package-version (plain):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=11c5cd6f4a8d35df16b76f7446e6b26e059ab2c8242d1fb2e9ff0aac7bbf1757
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind package-version --sample plain --format wire` prints it all
@@ -186,7 +186,7 @@ package-version to email, sample package-version (pre-release):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=279f34ef4b43f29da7fca1e6d9bc884ddb7a08f817336607abfcfbc5d590ff67
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogPT9VVEYtOD9RP3NhbXBsZS1wcm9qZWN0X3NhbXBsZV9wYWNrYWdlX3YxPTJFMj0yRTAtcmM9MkUxXz1DMj1CN18/PQ0KID0/VVRGLTg/…
 … cut here; `herald preview --destination email --kind package-version --sample pre-release --format wire` prints it all
@@ -247,7 +247,7 @@ package-version to email, sample package-version (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=f56ebaebbd5d015e88b097ce56e59f0c855b4c067f44dec9fb250a60a24e2f45
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind package-version --sample long --format wire` prints it all
@@ -270,7 +270,7 @@ package-version to email, sample package-version (no-body):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=aabcbed8a5a66b0988d2c73cd368115bb6fbee706a9a359037ee14d0b38d03e1
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind package-version --sample no-body --format wire` prints it all
@@ -296,7 +296,7 @@ feed-entry to email, sample feed-entry (plain):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=bc251c6b4a5e97ef655b5927d9b3e5b2b872360f939f5e055e4d18a1c6141721
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind feed-entry --sample plain --format wire` prints it all
@@ -357,7 +357,7 @@ feed-entry to email, sample feed-entry (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=f2bb8a9a10f55b249f1b0c3d94866e03446eb27f63458167bf922b9524e741f7
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind feed-entry --sample long --format wire` prints it all
@@ -383,7 +383,7 @@ message to email, sample message (plain):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=fda1209e0ab3c3319820b82b3cb5a35f070e23c021f3ecd87266835269c82a0c
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogc2FtcGxlLXByb2plY3Q6IEEgc2FtcGxlIG1lc3NhZ2UNCk1lc3NhZ2UtSUQ6DQogPDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDBAZXhhbXBsZS5vcmc+…
 … cut here; `herald preview --destination email --kind message --sample plain --format wire` prints it all
@@ -444,7 +444,7 @@ message to email, sample message (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=848c4b7d4f94996404d58ea03808415563614d8209e970b769c085d5f9e116f9
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogc2FtcGxlLXByb2plY3Q6IEEgc2FtcGxlIG1lc3NhZ2UNCk1lc3NhZ2UtSUQ6DQogPDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDBAZXhhbXBsZS5vcmc+…
 … cut here; `herald preview --destination email --kind message --sample long --format wire` prints it all
@@ -470,7 +470,7 @@ run to email, sample run (plain):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=76b9191444d52e45663d8ffe1df68a1c4121b737c3294a332519fc06c44469bb
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind run --sample plain --format wire` prints it all
@@ -531,7 +531,7 @@ run to email, sample run (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=c938ffd4ddb234ca7814ef08ced1bec2e1aeccc8d788fbcbe4299f4a629a3cbd
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind run --sample long --format wire` prints it all
@@ -554,7 +554,7 @@ run to email, sample run (no-body):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=c04899545192fa2f27015b35c790d8f9c6c3ba4019b591f58e1d5de16f50f07a
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind run --sample no-body --format wire` prints it all
@@ -580,7 +580,7 @@ alert to email, sample alert (plain):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=e642db40e7e58fca34c4fd09a10e36e1709466abf61b07961c2c2dc768e03e32
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind alert --sample plain --format wire` prints it all
@@ -604,7 +604,7 @@ alert to email, sample alert (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=e642db40e7e58fca34c4fd09a10e36e1709466abf61b07961c2c2dc768e03e32
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind alert --sample long --format wire` prints it all
@@ -632,7 +632,7 @@ pull-request to email, sample pull-request (plain):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=1ca85f124fe3ab57244247e0da549664ced254df4a156dc0f99e0658761a685c
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind pull-request --sample plain --format wire` prints it all
@@ -658,7 +658,7 @@ pull-request to email, sample pull-request (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=1ca85f124fe3ab57244247e0da549664ced254df4a156dc0f99e0658761a685c
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind pull-request --sample long --format wire` prints it all
@@ -685,7 +685,7 @@ issue to email, sample issue (plain):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=5153c2ed703966939841119c6c277cfc7b72eda062ded1a595e267f757b3f07e
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogc2FtcGxlLXByb2plY3Q6IElzc3VlICMzIGNsb3NlZDogQSBzYW1wbGUgaXNzdWUNCk1lc3NhZ2UtSUQ6DQogPDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDBAZXhhbXBsZS5vcmc+…
 … cut here; `herald preview --destination email --kind issue --sample plain --format wire` prints it all
@@ -710,7 +710,7 @@ issue to email, sample issue (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=5153c2ed703966939841119c6c277cfc7b72eda062ded1a595e267f757b3f07e
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogc2FtcGxlLXByb2plY3Q6IElzc3VlICMzIGNsb3NlZDogQSBzYW1wbGUgaXNzdWUNCk1lc3NhZ2UtSUQ6DQogPDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDBAZXhhbXBsZS5vcmc+…
 … cut here; `herald preview --destination email --kind issue --sample long --format wire` prints it all
@@ -736,7 +736,7 @@ milestone to email, sample milestone (plain):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=868db6837218a684314cd48bac6a72fc4f533e0ba5b68a8796cbd5799eac76a7
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind milestone --sample plain --format wire` prints it all
@@ -760,7 +760,7 @@ milestone to email, sample milestone (pre-release):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=868db6837218a684314cd48bac6a72fc4f533e0ba5b68a8796cbd5799eac76a7
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind milestone --sample pre-release --format wire` prints it all
@@ -821,7 +821,7 @@ milestone to email, sample milestone (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=2c2d9eed20f21770c91f7aa549e4810f7f79f51fd9c6c62564cc01354b559787
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind milestone --sample long --format wire` prints it all
@@ -844,7 +844,7 @@ milestone to email, sample milestone (no-body):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=5ecf4c013417506a6777c9e1ed5bf287fc2a32436f5880a9d916fe87b14d8ac9
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind milestone --sample no-body --format wire` prints it all
@@ -873,7 +873,7 @@ deployment to email, sample deployment (plain):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=838622c2c57afbf1fdc5fca3b6f5a260e977329166b319848bad6a2122e105a4
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind deployment --sample plain --format wire` prints it all
@@ -934,7 +934,7 @@ deployment to email, sample deployment (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=f383325f9c2a9c2e6552fa7ef9ac6ed8417f59872beb95bbd02c9a0048557bc7
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind deployment --sample long --format wire` prints it all
@@ -959,7 +959,7 @@ deployment to email, sample deployment (no-body):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=42d14c9472c3aea67d5f03d4c3313f54d0e312ef2788e128a0cb54d2e480a00c
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind deployment --sample no-body --format wire` prints it all
@@ -1004,7 +1004,7 @@ report to email, report daily (sample view):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=929662d6dec74273473bc384e2b45a199bdc4114f6c2113843670026c61294e6
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --report daily --format wire` prints it all
@@ -1030,7 +1030,7 @@ nudge to email, sample nudge (plain):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=067abd4dd352f8c60d225cd2cba644ade9da38422a2fe120c9736dc9396e5d05
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind nudge --sample plain --format wire` prints it all
@@ -1054,7 +1054,7 @@ nudge to email, sample nudge (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=067abd4dd352f8c60d225cd2cba644ade9da38422a2fe120c9736dc9396e5d05
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind nudge --sample long --format wire` prints it all
@@ -1080,7 +1080,7 @@ rerun to email, sample rerun (plain):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=12284a04e5a8a65578bd46b36e58cd645ec688b1444e0ba049e53d01db56a4a0
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind rerun --sample plain --format wire` prints it all
@@ -1104,7 +1104,7 @@ rerun to email, sample rerun (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=12284a04e5a8a65578bd46b36e58cd645ec688b1444e0ba049e53d01db56a4a0
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind rerun --sample long --format wire` prints it all
@@ -1130,7 +1130,7 @@ dequeued to email, sample dequeued (plain):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=09dd8ccef1f42cbede25ad0825ad5776537cc6583ec1eff90105aa7526748c32
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogc2FtcGxlLW93bmVyL3NhbXBsZS1wcm9qZWN0IzEgbGVmdCB0aGUgbWVyZ2UgcXVldWUNCk1lc3NhZ2UtSUQ6DQogPDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDBAZXhhbXBsZS5vcmc+…
 … cut here; `herald preview --destination email --kind dequeued --sample plain --format wire` prints it all
@@ -1154,7 +1154,7 @@ dequeued to email, sample dequeued (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=09dd8ccef1f42cbede25ad0825ad5776537cc6583ec1eff90105aa7526748c32
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogc2FtcGxlLW93bmVyL3NhbXBsZS1wcm9qZWN0IzEgbGVmdCB0aGUgbWVyZ2UgcXVldWUNCk1lc3NhZ2UtSUQ6DQogPDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDBAZXhhbXBsZS5vcmc+…
 … cut here; `herald preview --destination email --kind dequeued --sample long --format wire` prints it all
@@ -1180,7 +1180,7 @@ readiness to email, sample readiness (plain):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=9e53f540e00beac1df0b71b1e0fa764d1e10eca1efd8da4533f07a0dadeacd06
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind readiness --sample plain --format wire` prints it all
@@ -1204,7 +1204,7 @@ readiness to email, sample readiness (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=9e53f540e00beac1df0b71b1e0fa764d1e10eca1efd8da4533f07a0dadeacd06
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind readiness --sample long --format wire` prints it all

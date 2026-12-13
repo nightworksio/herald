@@ -1,9 +1,8 @@
 //! A link to the page: when it ends, and a signature over that under the
 //! page's own key, carried in its query.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_crypto::{decode_base64url, encode_base64url};
 
 /// What a link's signature is made for, before the second it ends.
 pub const LINK_PURPOSE: &str = "herald status page until ";
@@ -39,7 +38,7 @@ impl Link {
         format!(
             "{UNTIL}={}&{SIGNATURE}={}",
             self.until.as_second(),
-            URL_SAFE_NO_PAD.encode(&self.signature)
+            encode_base64url(&self.signature)
         )
     }
 
@@ -54,7 +53,7 @@ impl Link {
                     until = Some(Timestamp::from_second(value.parse().ok()?).ok()?);
                 }
                 Some((SIGNATURE, value)) if signature.is_none() => {
-                    signature = Some(URL_SAFE_NO_PAD.decode(value).ok()?);
+                    signature = Some(decode_base64url(value)?);
                 }
                 _ => return None,
             }

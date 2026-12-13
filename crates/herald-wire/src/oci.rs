@@ -11,11 +11,10 @@ pub mod wire;
 pub use repository::{Dated, Listed, Pulled, Repository};
 pub use session::{Blob, Failure, Reach, Reached, Session, origin_of};
 
-/// GitHub's container registry.
-pub const GHCR: &str = "ghcr.io";
+pub use lunarlight_oci::{DOCKER_HUB_AUTH, GHCR};
 
 /// Where GitHub's container registry redirects a blob to.
-pub const GHCR_BLOBS: [&str; 1] = ["https://pkg-containers.githubusercontent.com"];
+pub const GHCR_BLOBS: [&str; 1] = [lunarlight_oci::GHCR_BLOBS];
 
 /// The tags never announced where a source names none: `latest`, which
 /// moves from one image to the next, and the `sha256-<digest>` tags a
@@ -24,11 +23,11 @@ pub const MOVING: [&str; 2] = ["latest", "sha256-*"];
 
 /// How many tags or repositories one page of a listing asks for, where a
 /// source names no other.
-pub const LISTED_PAGE: usize = 1_000;
+pub const LISTED_PAGE: usize = lunarlight_oci::PAGE_TAGS;
 
 /// The most tags a repository's listing reads, where a source names no
 /// other.
-pub const MOST_TAGS: NonZeroUsize = NonZeroUsize::new(10_000).unwrap();
+pub const MOST_TAGS: NonZeroUsize = NonZeroUsize::new(lunarlight_oci::MOST_TAGS).unwrap();
 
 /// Whether `repository` is written as a registry names a repository: names
 /// of letters, digits, '.', '_' and '-', joined by '/'.

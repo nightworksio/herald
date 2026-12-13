@@ -43,7 +43,7 @@ impl Loader<'_> {
             .and_then(|store| store.fronted())
             .map_or(&[][..], |fronted| fronted.tokens)
             .iter()
-            .map(|hash| (hash.hex().to_owned(), "store".to_owned()))
+            .map(|hash| (hash.hex(), "store".to_owned()))
             .collect();
         for (name, value) in self.named(value, "apps") {
             let path = format!("apps.{name}");

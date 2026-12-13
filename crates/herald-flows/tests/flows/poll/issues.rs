@@ -48,9 +48,19 @@ fn listing(state: &str, updated: &str, closed: &str) -> String {
 }
 
 /// What a poll of `config` announced, by identity, its issue listing
-/// answered with `body` and the first `posts` posts it sends answered.
-fn announced_of(config: &Config, store: &Failing, body: &str, posts: usize) -> Vec<String> {
-    let mut answers = vec![(ISSUES, 200, body), REPOSITORY];
+/// asked for the issues changed since `since` where it is given and
+/// answered with `body`, and the first `posts` posts it sends answered.
+fn announced_of(
+    config: &Config,
+    store: &Failing,
+    (body, since): (&str, Option<&str>),
+    posts: usize,
+) -> Vec<String> {
+    let listed = since.map_or_else(
+        || ISSUES.to_owned(),
+        |since| format!("{ISSUES}&since={since}"),
+    );
+    let mut answers = vec![(listed.as_str(), 200, body), REPOSITORY];
     answers.extend(std::iter::repeat_n(POSTED, posts));
     let Sweep::Polled { announced, .. } = swept(config, store, &Script::answering(&answers)) else {
         panic!("the source was not polled");
@@ -67,7 +77,7 @@ fn a_poll_announces_an_issue_reopened_after_it_listed_it_closed_and_each_reopeni
     let config = issued();
     let closed = listing("closed", "2026-11-18T11:00:00Z", "2026-11-18T11:00:00Z");
     assert_eq!(
-        announced_of(&config, &store, &closed, 0),
+        announced_of(&config, &store, (&closed, None), 0),
         Vec::<String>::new()
     );
     assert_eq!(
@@ -77,22 +87,32 @@ fn a_poll_announces_an_issue_reopened_after_it_listed_it_closed_and_each_reopeni
     );
     let reopened = listing("open", "2026-11-18T12:00:00Z", "2026-11-18T11:00:00Z");
     assert_eq!(
-        announced_of(&config, &store, &reopened, 1),
+        announced_of(
+            &config,
+            &store,
+            (&reopened, Some("2026-11-18T11:00:00Z")),
+            1
+        ),
         ["github.com/1/issue/4/reopened/1795003200"]
     );
     let commented = listing("open", "2026-11-18T13:00:00Z", "2026-11-18T11:00:00Z");
     assert_eq!(
-        announced_of(&config, &store, &commented, 0),
+        announced_of(
+            &config,
+            &store,
+            (&commented, Some("2026-11-18T12:00:00Z")),
+            0
+        ),
         Vec::<String>::new()
     );
     let again = listing("closed", "2026-11-18T14:00:00Z", "2026-11-18T14:00:00Z");
     assert_eq!(
-        announced_of(&config, &store, &again, 1),
+        announced_of(&config, &store, (&again, Some("2026-11-18T13:00:00Z")), 1),
         ["github.com/1/issue/4/closed/1795010400"]
     );
     let twice = listing("open", "2026-11-18T15:00:00Z", "2026-11-18T14:00:00Z");
     assert_eq!(
-        announced_of(&config, &store, &twice, 1),
+        announced_of(&config, &store, (&twice, Some("2026-11-18T14:00:00Z")), 1),
         ["github.com/1/issue/4/reopened/1795014000"]
     );
     assert_eq!(cursor(&store).unwrap().ids["issue"], ["4:open"]);

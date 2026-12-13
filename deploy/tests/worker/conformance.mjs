@@ -1,7 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import wasm from "../pkg-conformance/herald_wasm_bg.wasm";
-import init, { conformance, sqlConformance } from "../pkg-conformance/herald_wasm.js";
-import { d1, transacted } from "../../worker/sql.mjs";
+import init, { conformance, d1Conformance, sqlConformance } from "../pkg-conformance/herald_wasm.js";
+import { transacted } from "../../worker/sql.mjs";
 
 const refusing = {
   transaction() {
@@ -33,7 +33,7 @@ export class Kept extends DurableObject {
 
 export default {
   fetch(request, env) {
-    if (new URL(request.url).pathname === "/d1") return conforms(() => sqlConformance(d1(env.DB), "sqlite"));
+    if (new URL(request.url).pathname === "/d1") return conforms(() => d1Conformance(env.DB));
     return env.KEPT.get(env.KEPT.idFromName("conformance")).fetch(request);
   },
 };

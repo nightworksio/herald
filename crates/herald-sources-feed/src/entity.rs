@@ -6,7 +6,7 @@ const LONGEST: usize = 10;
 /// The character a named or numeric reference, without its `&` and `;`,
 /// stands for: XML's five, the HTML names feeds use most, and any
 /// character by its number. Anything else is not known.
-pub(crate) fn resolved(name: &str) -> Option<Cow<'static, str>> {
+fn resolved(name: &str) -> Option<Cow<'static, str>> {
     if let Some(number) = name.strip_prefix('#') {
         let code = match number.strip_prefix(['x', 'X']) {
             Some(hex) => u32::from_str_radix(hex, 16).ok()?,

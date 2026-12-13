@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_crypto::{decode_base64url, encode_base64url};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
@@ -276,7 +276,7 @@ impl OfferId {
     /// The id `bytes` write.
     #[must_use]
     pub fn drawn(bytes: [u8; OFFER_BYTES]) -> Self {
-        Self(URL_SAFE_NO_PAD.encode(bytes))
+        Self(encode_base64url(&bytes))
     }
 
     /// The id of the offer of `verb`, snoozing for `snoozes` where it is a
@@ -311,7 +311,7 @@ impl OfferId {
             && text
                 .bytes()
                 .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
-            && URL_SAFE_NO_PAD.decode(text).is_ok())
+            && decode_base64url(text).is_some())
         .then(|| Self(text.to_owned()))
     }
 

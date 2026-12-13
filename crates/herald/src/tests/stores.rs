@@ -332,6 +332,7 @@ fn postgres(name: &str) -> Option<String> {
             herald_native::Timeouts {
                 connect: herald_store_postgres::CONNECT_TIMEOUT,
                 statement: herald_store_postgres::STATEMENT_TIMEOUT,
+                answer: herald_store_postgres::ANSWER_TIMEOUT,
             },
         )
         .await
@@ -421,6 +422,7 @@ fn a_postgres_store_that_cannot_be_reached_or_read_stops_the_run() {
             herald_native::Timeouts {
                 connect: herald_store_postgres::CONNECT_TIMEOUT,
                 statement: herald_store_postgres::STATEMENT_TIMEOUT,
+                answer: herald_store_postgres::ANSWER_TIMEOUT,
             },
         )
         .await

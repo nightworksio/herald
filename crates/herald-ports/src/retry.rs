@@ -1,8 +1,11 @@
 //! How herald sends again, within a run, a request it may repeat whose
 //! answer was a failure that may pass (ADR-0125).
 
-use herald_core::status;
 use jiff::SignedDuration;
+#[cfg(test)]
+use lunarlight_backoff::Backoff;
+use lunarlight_http::{Headers, UnansweredKind};
+use lunarlight_pace::{Decision, Heard, Hint, Wait};
 
 use crate::http::{HttpError, Response};
 
@@ -55,36 +58,79 @@ impl Retry {
     /// is not sent again: it succeeded, failed in a way that does not pass,
     /// was sent as many times as these settings allow, its `Retry-After`
     /// asks for longer than `after`, or it is a rate limit that says no
-    /// `Retry-After`, which herald does not ask again within the run.
+    /// `Retry-After`, which herald does not ask again within the run. It is
+    /// Lunarlight's decision, a time-out sent again and a `Retry-After`
+    /// alone read for a wait, and an answer larger than its request reads
+    /// is not sent again.
     #[must_use]
     pub fn wait(&self, sent: u32, answer: &Result<Response, HttpError>) -> Option<SignedDuration> {
-        if sent >= self.times {
-            return None;
-        }
-        let asked = match answer {
-            Ok(response) if status::limiting(response.status) => {
-                let said = response.retry_after()?;
-                Some(said)
+        let headers;
+        let heard = match answer {
+            Ok(response) => {
+                headers = Headers::received(
+                    response
+                        .headers
+                        .iter()
+                        .map(|(name, value)| (name.as_str(), value.as_str())),
+                );
+                Heard::Answered {
+                    status: response.status,
+                    headers: &headers,
+                    body: None,
+                }
             }
-            Ok(response) if status::server_failing(response.status) => response.retry_after(),
-            Err(
-                HttpError::TimedOut | HttpError::Unconnected { .. } | HttpError::Unreachable { .. },
-            ) => None,
-            Ok(_) | Err(HttpError::Refused { .. } | HttpError::Larger { .. }) => return None,
+            Err(HttpError::TimedOut) => Heard::Unanswered(UnansweredKind::TimedOut),
+            Err(HttpError::Unconnected { .. }) => Heard::Unanswered(UnansweredKind::Unconnected),
+            Err(HttpError::Unreachable { .. }) => Heard::Unanswered(UnansweredKind::Broken),
+            Err(HttpError::Unsendable { .. }) => Heard::Unanswered(UnansweredKind::Unsendable),
+            Err(HttpError::Refused { .. } | HttpError::Larger { .. }) => return None,
         };
-        match asked {
-            Some(asked) => (asked <= self.after).then_some(asked),
-            None => Some(self.backed_off(sent)),
+        let wait = self.lunarlight().again_heard(sent, heard, &[])?;
+        SignedDuration::try_from(wait).ok()
+    }
+
+    /// The same settings as Lunarlight's: a request sent `times` more
+    /// after its first, a time-out sent again, and a `Retry-After` alone
+    /// naming a wait.
+    const fn lunarlight(&self) -> lunarlight_pace::Retry {
+        lunarlight_pace::Retry {
+            attempts: self.times.saturating_add(1),
+            wait: self.wait.unsigned_abs(),
+            longest: self.after.unsigned_abs(),
+            timed_out: true,
+            reset: false,
         }
     }
 
     /// The wait before the sending after the one numbered `sent`: `wait`,
     /// doubled `sent` times, and never longer than `after`.
+    #[cfg(test)]
     fn backed_off(&self, sent: u32) -> SignedDuration {
-        let doubled = 2_i32
-            .checked_pow(sent)
-            .and_then(|times| self.wait.checked_mul(times));
-        doubled.map_or(self.after, |doubled| doubled.min(self.after))
+        let backoff = Backoff {
+            first: self.wait.min(self.after).unsigned_abs(),
+            longest: self.after.unsigned_abs(),
+            jitter: false,
+        };
+        SignedDuration::try_from(backoff.wait(sent, None)).unwrap_or(self.after)
+    }
+}
+
+/// herald's decision for a Lunarlight client sending a request again, as
+/// [`Retry::wait`] decides over herald's own answer: an answer larger than
+/// its request reads, which comes without its body, is not sent again, and
+/// every other answer is Lunarlight's decision under these settings, which
+/// sends no refused request again.
+impl Decision for Retry {
+    fn decide(
+        &self,
+        sent: u32,
+        answer: &Result<lunarlight_http::Response, lunarlight_http::HttpError>,
+        hints: &[Hint],
+    ) -> Option<Wait> {
+        match answer {
+            Ok(response) if response.body.is_none() => None,
+            _ => self.lunarlight().decide(sent, answer, hints),
+        }
     }
 }
 
@@ -125,6 +171,14 @@ mod tests {
     }
 
     #[test]
+    fn a_request_no_client_sends_as_it_is_written_is_not_sent_again() {
+        let unsendable = Err(HttpError::Unsendable {
+            reason: "a header value ends in a space".to_owned(),
+        });
+        assert_eq!(Retry::STANDARD.wait(0, &unsendable), None);
+    }
+
+    #[test]
     fn a_success_or_a_lasting_failure_is_not_sent_again() {
         for answer in [
             Ok(answered(200, &[])),
@@ -136,7 +190,10 @@ mod tests {
             Err(HttpError::Refused {
                 url: "https://elsewhere.example".to_owned(),
             }),
-            Err(HttpError::Larger { most: 1 }),
+            Err(HttpError::Larger {
+                most: 1,
+                status: 503,
+            }),
         ] {
             assert_eq!(Retry::STANDARD.wait(0, &answer), None, "{answer:?}");
         }
@@ -175,5 +232,35 @@ mod tests {
         assert_eq!(retry.wait(2, &failed), Some(SignedDuration::from_secs(10)));
         assert_eq!(retry.wait(7, &failed), Some(SignedDuration::from_secs(10)));
         assert_eq!(retry.backed_off(u32::MAX), SignedDuration::from_secs(10));
+    }
+
+    #[test]
+    fn what_a_lunarlight_client_heard_is_decided_as_herald_decides_its_own() {
+        let request = lunarlight_http::Request::new(
+            lunarlight_http::Method::Get,
+            "https://example.org".into(),
+        );
+        let unanswered = |kind| Err(lunarlight_http::HttpError::new(kind, &request.url, "why"));
+        let busy = |body: Option<Vec<u8>>| {
+            Ok(lunarlight_http::Response {
+                status: 503,
+                headers: Headers::new(),
+                body,
+            })
+        };
+        let retry = Retry::STANDARD;
+        let waited = |answer| retry.decide(1, &answer, &[]).map(Wait::after);
+        assert_eq!(
+            waited(busy(Some(Vec::new()))),
+            Some(std::time::Duration::from_secs(2))
+        );
+        assert_eq!(waited(busy(None)), None);
+        assert_eq!(
+            waited(unanswered(UnansweredKind::TimedOut)),
+            Some(std::time::Duration::from_secs(2))
+        );
+        assert_eq!(waited(unanswered(UnansweredKind::Refused)), None);
+        assert_eq!(waited(unanswered(UnansweredKind::Unsendable)), None);
+        assert_eq!(retry.decide(2, &busy(Some(Vec::new())), &[]), None);
     }
 }

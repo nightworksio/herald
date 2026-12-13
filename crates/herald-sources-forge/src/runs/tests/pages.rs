@@ -4,6 +4,8 @@ use super::*;
 
 const SINCE: &str = "2026-11-17T08:00:00Z";
 
+const READ: &str = "2026-11-17T07:59:59Z";
+
 fn at(text: &str) -> Timestamp {
     text.parse().unwrap()
 }
@@ -78,7 +80,7 @@ fn a_poll_reads_github_s_runs_back_by_their_link_until_a_page_holds_a_run_it_had
         ),
         answer(
             200,
-            &json!({"workflow_runs": [run_at(7, "2026-11-17T09:00:00Z"), run_at(6, SINCE)]}),
+            &json!({"workflow_runs": [run_at(7, "2026-11-17T09:00:00Z"), run_at(6, READ)]}),
             None,
         ),
     ]);
@@ -95,6 +97,51 @@ fn a_poll_reads_github_s_runs_back_by_their_link_until_a_page_holds_a_run_it_had
     );
     assert_eq!(found.reached["run"], at("2026-11-17T10:00:00Z"));
     assert!(!found.cut);
+}
+
+#[test]
+fn a_run_at_the_newest_the_poll_before_read_reads_on_and_is_announced_once() {
+    let http = ScriptedHttp::new(vec![
+        linked(
+            200,
+            &json!({"workflow_runs": [run_at(9, "2026-11-17T09:00:00Z"), run_at(8, SINCE)]}),
+            SECOND,
+        ),
+        answer(
+            200,
+            &json!({"workflow_runs": [run_at(7, SINCE), run_at(6, READ)]}),
+            None,
+        ),
+    ]);
+    let found = polled_in((Forge::GitHub, None), &http, Some(&marked())).unwrap();
+    assert_eq!(urls(&http), [FIRST, SECOND]);
+    let read = |ids: &[&str]| Cursor {
+        seen: ids.iter().map(|id| Identity::new(*id)).collect(),
+        ..marked()
+    };
+    let announced = |cursor: &Cursor| -> Vec<String> {
+        herald_core::fresh(
+            Some(cursor),
+            found.events.clone(),
+            (0, &std::collections::BTreeSet::new()),
+        )
+        .iter()
+        .map(|event| event.identity().as_str().to_owned())
+        .collect()
+    };
+    assert_eq!(
+        announced(&read(&["github.com/7/run/8/1", "github.com/7/run/6/1"])),
+        ["github.com/7/run/9/1", "github.com/7/run/7/1"]
+    );
+    assert_eq!(
+        announced(&read(&[
+            "github.com/7/run/9/1",
+            "github.com/7/run/8/1",
+            "github.com/7/run/7/1",
+            "github.com/7/run/6/1"
+        ])),
+        Vec::<String>::new()
+    );
 }
 
 #[test]

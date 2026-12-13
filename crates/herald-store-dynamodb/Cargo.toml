@@ -13,13 +13,15 @@ publish.workspace = true
 herald-aws.workspace = true
 herald-core.workspace = true
 herald-kinds.workspace = true
+herald-lunarlight.workspace = true
 herald-ports.workspace = true
 herald-records.workspace = true
+lunarlight-store-dynamodb.workspace = true
 schemars.workspace = true
 serde.workspace = true
-serde_json.workspace = true
 
 [dev-dependencies]
+base64.workspace = true
 herald-testing.workspace = true
 pollster.workspace = true
 serde_json.workspace = true

@@ -15393,7 +15393,7 @@
           ]
         },
         {
-          "description": "An RSS or Atom feed's entries.",
+          "description": "An RSS, Atom or JSON Feed feed's entries.",
           "type": "object",
           "properties": {
             "backfill": {
@@ -15424,7 +15424,7 @@
               "minimum": 1
             },
             "url": {
-              "description": "The feed's URL, RSS 2.0 or Atom 1.0.",
+              "description": "The feed's URL, RSS 2.0, Atom 1.0 or JSON Feed 1.1.",
               "type": [
                 "string",
                 "object"
@@ -15863,12 +15863,16 @@
               "description": "Whether what herald did with each event, each press and each\ninbound request it refused is kept (ADR-0099): `false` keeps none,\nand `{ most = 2000, refusals_every = \"1m\" }` keeps at most that many\nentries a day, from 1 to 10000, counting the rest, and writes the\nrequests refused at one place for one reason at most that often,\nfrom \"1m\" to \"1h\" (ADR-0104); kept, 2000 a day, refusals written at\nmost once a minute, where absent.",
               "$ref": "#/$defs/ActivityFile"
             },
+            "answer_timeout": {
+              "description": "How long herald waits for any answer of the database before it\ngives the connection up as closed with nothing said, and makes it\nagain for the next transaction; 5m where absent, and at most\n2147483647ms, the longest Postgres holds. herald's own client and\nNode.js's wait so; Spin's host is not given it.",
+              "$ref": "#/$defs/Duration"
+            },
             "attempts": {
               "description": "How many times a write that lost a race to an unrelated write, or\nthat met an unreachable store and was read back as not made, is\ntried.",
               "$ref": "#/$defs/Attempts"
             },
             "connect_timeout": {
-              "description": "How long making a connection may take; 10s where absent.",
+              "description": "How long making a connection may take; 10s where absent, and at\nmost 2147483647ms, the longest Postgres holds.",
               "$ref": "#/$defs/Duration"
             },
             "keep_activity": {
@@ -15904,7 +15908,7 @@
               "const": "postgres"
             },
             "statement_timeout": {
-              "description": "How long one statement may run before the database cancels it; 30s\nwhere absent.",
+              "description": "How long one statement may run before the database cancels it; 30s\nwhere absent, and at most 2147483647ms, the longest Postgres holds.",
               "$ref": "#/$defs/Duration"
             },
             "url": {
@@ -16320,7 +16324,7 @@
               "$ref": "#/$defs/SecretRef"
             },
             "table": {
-              "description": "The table, with the string partition key `directory` and the string\nsort key `name`; `herald` where absent.",
+              "description": "The table, with the string partition key `pk` and the string sort key\n`sk`; `herald` where absent.",
               "type": [
                 "string",
                 "object"

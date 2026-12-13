@@ -298,7 +298,7 @@ fn each_store_is_reached_through_what_the_host_offers() {
         host.asked(),
         [
             "Sqlite { file: \"herald.sqlite\", busy: 5s }",
-            "Postgres { url: «secret:DATABASE_URL», connect: 10s, statement: 30s }",
+            "Postgres { url: «secret:DATABASE_URL», connect: 10s, statement: 30s, answer: 5m }",
             "D1(\"DB\")",
             "DurableObject { binding: \"HERALD\", object: \"herald\" }",
             "DenoKv(Some(\"/data/kv\"))",

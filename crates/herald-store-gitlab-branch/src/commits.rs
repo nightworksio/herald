@@ -86,6 +86,15 @@ fn replaced(path: &str, token: &str) -> Result<u64, StoreError> {
 }
 
 impl GitLabBranch {
+    /// The URL of `path` under the project's API.
+    fn url(&self, path: &str) -> String {
+        format!(
+            "{}/projects/{}{path}",
+            self.api,
+            unreserved(&self.repository)
+        )
+    }
+
     /// What GitLab answers `method` on the project's `path`, carrying the
     /// JSON `body` where there is one.
     async fn call<H: Http>(
@@ -94,12 +103,7 @@ impl GitLabBranch {
         (method, path): (Method, &str),
         body: Option<&Value>,
     ) -> Result<Response, StoreError> {
-        let url = format!(
-            "{}/projects/{}{path}",
-            self.api,
-            unreserved(&self.repository)
-        );
-        let request = gitlab::request(method, url, self.token.clone());
+        let request = gitlab::request(method, self.url(path), self.token.clone());
         let request = match body {
             Some(body) => request
                 .header("Content-Type", SecretText::plain(media::JSON))
@@ -151,7 +155,8 @@ impl GitLabBranch {
                     "{path} holds more than the {MOST_LISTED} entries herald lists on GitLab"
                 )));
             }
-            next = gitlab::next_page(&response).map_err(StoreError::unavailable)?;
+            next =
+                gitlab::next_page(&response, &self.url(&asked)).map_err(StoreError::unavailable)?;
             if next.is_none() {
                 break;
             }

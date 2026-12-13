@@ -17,7 +17,7 @@ use jiff::Timestamp;
 use crate::alerts;
 use crate::forge::{Repository, validators};
 use crate::options::RunChoice;
-use crate::paging::{Back, Before, Further, Held, Stamp, UPDATED_AT, back, once};
+use crate::paging::{Back, Before, Further, Held, Kept, Stamp, UPDATED_AT, back, once};
 use crate::{Conclusion, Forge, Origin, RunAction, RunFrom, Token};
 
 mod forgejo;
@@ -510,6 +510,7 @@ impl Asking<'_> {
         let parse = self.origin.reading().parse;
         let mut answers = Vec::new();
         for listing in self.listings(cursor)? {
+            let url = listing.request.url.expose();
             let answer = http
                 .send(listing.request)
                 .await
@@ -520,8 +521,16 @@ impl Asking<'_> {
                 self.origin
                     .get(&format!("{path}&page={number}"), self.token)
             };
-            let held = |page: &Response| Held::dated((stamp(forge, ran), parse), &page.body, since);
-            let read = back(http, further, (answer, since.is_some()), &numbered, &held).await?;
+            let held = |page: &Response| Held::dated((stamp(forge, ran), parse), &page.body);
+            let first = (answer, url);
+            let read = back(
+                http,
+                further,
+                (first, Before::Dated(since)),
+                &numbered,
+                &held,
+            )
+            .await?;
             answers.push((ran, (listing.kept, since), read));
         }
         Ok(Asked(answers))
@@ -569,7 +578,7 @@ fn reached(cursor: Option<&Cursor>, ran: Ran) -> Option<Timestamp> {
 
 /// Each listing a poll of runs asked: what it lists, the validators it
 /// was asked under and how far it reached when last read, and its pages.
-pub(crate) struct Asked(Vec<(Ran, Before, Back)>);
+pub(crate) struct Asked(Vec<(Ran, Kept, Back)>);
 
 impl Asked {
     /// Whether some listing changed since it was last read.

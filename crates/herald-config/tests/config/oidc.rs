@@ -222,6 +222,21 @@ fn an_entry_that_binds_no_one_run_is_refused() {
 }
 
 #[test]
+fn a_claim_pattern_is_at_most_4096_bytes() {
+    let entry = |id: &str| {
+        app(&format!(
+            "issuer = \"{ISSUER}\", audience = \"https://herald.example\", claims = {{ repository_id = \"{id}\" }}"
+        ))
+    };
+    assert!(loaded("git-branch", &entry(&"4".repeat(4096))).is_ok());
+    refused(
+        "git-branch",
+        &entry(&"4".repeat(4097)),
+        "the pattern of the claim repository_id is at most 4096 bytes; shorten it",
+    );
+}
+
+#[test]
 fn each_key_of_an_entry_is_held_to_what_herald_reads() {
     let audience = ", audience = \"https://herald.example\"";
     let cases: [(String, &str); 15] = [

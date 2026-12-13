@@ -1676,8 +1676,9 @@ A Postgres database.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
+| `layers.<name>.store.answer_timeout` | [Duration](#duration) | How long herald waits for any answer of the database before it gives the connection up as closed with nothing said, and makes it again for the next transaction; 5m where absent, and at most 2147483647ms, the longest Postgres holds. herald's own client and Node.js's wait so; Spin's host is not given it. |
 | `layers.<name>.store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write, or that met an unreachable store and was read back as not made, is tried. |
-| `layers.<name>.store.connect_timeout` | [Duration](#duration) | How long making a connection may take; 10s where absent. |
+| `layers.<name>.store.connect_timeout` | [Duration](#duration) | How long making a connection may take; 10s where absent, and at most 2147483647ms, the longest Postgres holds. |
 | `layers.<name>.store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `layers.<name>.store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `layers.<name>.store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
@@ -1687,7 +1688,7 @@ A Postgres database.
 | `layers.<name>.store.key` | table | The secret holding a key to seal every record with, such as `HERALD_STORE_KEY`, so a record herald did not seal reads as corrupt (ADR-0005); records are not sealed where absent. |
 | `layers.<name>.store.key.secret` | string | The secret's name. |
 | `layers.<name>.store.kind` | string |  |
-| `layers.<name>.store.statement_timeout` | [Duration](#duration) | How long one statement may run before the database cancels it; 30s where absent. |
+| `layers.<name>.store.statement_timeout` | [Duration](#duration) | How long one statement may run before the database cancels it; 30s where absent, and at most 2147483647ms, the longest Postgres holds. |
 | `layers.<name>.store.url` | table | The secret holding the database's connection URL, such as `postgres://herald:…@db.example/herald`. herald reaches it over TLS unless the URL sets `sslmode=disable`. |
 | `layers.<name>.store.url.secret` | string | The secret's name. |
 
@@ -1887,7 +1888,7 @@ An AWS DynamoDB table.
 | `layers.<name>.store.secret_access_key.secret` | string | The secret's name. |
 | `layers.<name>.store.session_token` | table | The secret holding a session token, sent where it is set; `AWS_SESSION_TOKEN` where absent. |
 | `layers.<name>.store.session_token.secret` | string | The secret's name. |
-| `layers.<name>.store.table` | string | The table, with the string partition key `directory` and the string sort key `name`; `herald` where absent. |
+| `layers.<name>.store.table` | string | The table, with the string partition key `pk` and the string sort key `sk`; `herald` where absent. |
 
 ### `layers.<name>.store` of kind `git-branch`
 
@@ -3757,17 +3758,17 @@ A container image's tags on any registry serving the OCI Distribution API.
 
 ### `sources.<name>` of kind `feed`
 
-An RSS or Atom feed's entries.
+An RSS, Atom or JSON Feed feed's entries.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `sources.<name>` | table | An RSS or Atom feed's entries. |
+| `sources.<name>` | table | An RSS, Atom or JSON Feed feed's entries. |
 | `sources.<name>.backfill` | integer | How many of the newest entries the first poll announces; none where absent (ADR-0003). |
 | `sources.<name>.kind` | string |  |
 | `sources.<name>.page` | integer | How many of the newest entries one poll reads; 30 where absent. |
 | `sources.<name>.parse` | [Size](#size) | The most of an answer parsed; "4MiB" where absent, and at most four times that. |
 | `sources.<name>.remembered` | integer | How many identities the cursor remembers, newest first; 500 where absent, and at least `page`. |
-| `sources.<name>.url` | string | The feed's URL, RSS 2.0 or Atom 1.0. |
+| `sources.<name>.url` | string | The feed's URL, RSS 2.0, Atom 1.0 or JSON Feed 1.1. |
 
 ### `sources.<name>` of kind `herald`
 
@@ -3874,8 +3875,9 @@ A Postgres database.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
+| `store.answer_timeout` | [Duration](#duration) | How long herald waits for any answer of the database before it gives the connection up as closed with nothing said, and makes it again for the next transaction; 5m where absent, and at most 2147483647ms, the longest Postgres holds. herald's own client and Node.js's wait so; Spin's host is not given it. |
 | `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write, or that met an unreachable store and was read back as not made, is tried. |
-| `store.connect_timeout` | [Duration](#duration) | How long making a connection may take; 10s where absent. |
+| `store.connect_timeout` | [Duration](#duration) | How long making a connection may take; 10s where absent, and at most 2147483647ms, the longest Postgres holds. |
 | `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
@@ -3885,7 +3887,7 @@ A Postgres database.
 | `store.key` | table | The secret holding a key to seal every record with, such as `HERALD_STORE_KEY`, so a record herald did not seal reads as corrupt (ADR-0005); records are not sealed where absent. |
 | `store.key.secret` | string | The secret's name. |
 | `store.kind` | string |  |
-| `store.statement_timeout` | [Duration](#duration) | How long one statement may run before the database cancels it; 30s where absent. |
+| `store.statement_timeout` | [Duration](#duration) | How long one statement may run before the database cancels it; 30s where absent, and at most 2147483647ms, the longest Postgres holds. |
 | `store.url` | table | The secret holding the database's connection URL, such as `postgres://herald:…@db.example/herald`. herald reaches it over TLS unless the URL sets `sslmode=disable`. |
 | `store.url.secret` | string | The secret's name. |
 
@@ -4068,7 +4070,7 @@ An AWS DynamoDB table.
 | `store.secret_access_key.secret` | string | The secret's name. |
 | `store.session_token` | table | The secret holding a session token, sent where it is set; `AWS_SESSION_TOKEN` where absent. |
 | `store.session_token.secret` | string | The secret's name. |
-| `store.table` | string | The table, with the string partition key `directory` and the string sort key `name`; `herald` where absent. |
+| `store.table` | string | The table, with the string partition key `pk` and the string sort key `sk`; `herald` where absent. |
 
 ### `store` of kind `git-branch`
 

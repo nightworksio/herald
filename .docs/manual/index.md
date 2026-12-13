@@ -14,7 +14,7 @@ One file, `herald.toml`, describes it all. The same file runs as a GitHub Action
 
 - Releases and CI runs from GitHub, GitLab and Forgejo or Gitea, from one repository or every repository an owner holds.
 - Package versions from Packagist, crates.io, npm and Docker Hub, and image tags from ghcr and any OCI registry.
-- Entries in RSS and Atom feeds.
+- Entries in RSS, Atom and JSON Feed feeds.
 - Anything an app says, through the CLI or the HTTP API.
 
 ## Where it posts

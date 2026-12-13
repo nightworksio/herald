@@ -174,3 +174,20 @@ fn a_model_its_host_runs_is_not_asked_unbound_and_bedrock_is_asked_signed() {
             .any(|(name, value)| name == "X-Amz-Security-Token" && value == "session")
     );
 }
+
+#[test]
+fn bedrock_is_not_asked_with_a_session_token_no_header_can_carry() {
+    let answered = json!({ "output": { "message": { "content": [
+        { "text": "{\"urgency\":\"low\"}" }
+    ] } } })
+    .to_string();
+    let script = Script::answering(&[(GRAPHQL, 200, &page("PUBLIC")), (BEDROCK, 200, &answered)]);
+    let config = bound();
+    let reached = connected(
+        &config,
+        &signing().with("AWS_SESSION_TOKEN", "session\r\nX-Injected: 1"),
+        &script,
+    );
+    assert_eq!(decided_of(&config, &reached), []);
+    assert_eq!(script.seen().len(), 1, "Bedrock was asked unsigned");
+}

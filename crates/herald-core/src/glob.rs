@@ -1,5 +1,7 @@
 use std::fmt;
 
+use lunarlight_glob::{Error, Limits, Options};
+
 /// A pattern a name is matched against, ignoring case: `*` stands for any
 /// run of characters, `?` for any one, `[...]` for any one it lists or
 /// ranges over (`[!...]` or `[^...]` for any one it does not), and every
@@ -7,55 +9,7 @@ use std::fmt;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Glob {
     written: String,
-    parts: Vec<Part>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum Part {
-    Any,
-    One,
-    Class {
-        negated: bool,
-        ranges: Vec<(char, char)>,
-    },
-    Literal(char),
-}
-
-impl Part {
-    /// Whether one character could match both it and `other`.
-    fn shares(&self, other: &Self) -> bool {
-        match (self, other) {
-            (Self::Literal(character), part) | (part, Self::Literal(character)) => {
-                part.takes(*character)
-            }
-            (
-                Self::Class {
-                    negated: false,
-                    ranges: ours,
-                },
-                Self::Class {
-                    negated: false,
-                    ranges: theirs,
-                },
-            ) => ours
-                .iter()
-                .any(|&(low, high)| theirs.iter().any(|&(from, to)| low <= to && from <= high)),
-            _ => true,
-        }
-    }
-
-    fn takes(&self, character: char) -> bool {
-        match self {
-            Self::Any | Self::One => true,
-            Self::Class { negated, ranges } => {
-                ranges
-                    .iter()
-                    .any(|&(low, high)| (low..=high).contains(&character))
-                    != *negated
-            }
-            Self::Literal(wanted) => *wanted == character,
-        }
-    }
+    read: lunarlight_glob::Glob,
 }
 
 /// Why a glob could not be read.
@@ -69,35 +23,36 @@ impl fmt::Display for NotAGlob {
 }
 
 impl Glob {
+    /// How a glob is read: over a whole name, its classes read, and a class
+    /// written wrongly refused, at any length.
+    const OPTIONS: Options = Options::new()
+        .segments(false)
+        .classes(true)
+        .strict(true)
+        .limits(Limits::new().bytes(usize::MAX));
+
     /// The glob `text` writes.
     ///
     /// # Errors
     ///
-    /// Where a `[` is never closed, or closes with nothing in it.
+    /// Where a `[` is never closed, or closes with nothing in it, and where
+    /// a range in it runs from a later character to an earlier one.
     pub fn new(text: &str) -> Result<Self, NotAGlob> {
-        let lowered: Vec<char> = text.to_lowercase().chars().collect();
-        let mut parts = Vec::new();
-        let mut at = 0;
-        while let Some(&character) = lowered.get(at) {
-            at += 1;
-            parts.push(match character {
-                '*' => Part::Any,
-                '?' => Part::One,
-                '[' => {
-                    let (class, after) = class(&lowered, at).ok_or_else(|| {
-                        NotAGlob(format!(
-                            "\"{text}\" opens a [ it never closes with a character in it; close it, or write [[] for a [ itself"
-                        ))
-                    })?;
-                    at = after;
-                    class
-                }
-                literal => Part::Literal(literal),
-            });
-        }
+        let read = lunarlight_glob::Glob::with(&text.to_lowercase(), Self::OPTIONS).map_err(
+            |error| {
+                NotAGlob(match error {
+                    Error::Backward => format!(
+                        "\"{text}\" ranges backward in a [, from a later character to an earlier one; write the earlier one first"
+                    ),
+                    _ => format!(
+                        "\"{text}\" opens a [ it never closes with a character in it; close it, or write [[] for a [ itself"
+                    ),
+                })
+            },
+        )?;
         Ok(Self {
             written: text.to_owned(),
-            parts,
+            read,
         })
     }
 
@@ -106,12 +61,7 @@ impl Glob {
     /// wider one.
     #[must_use]
     pub fn specificity(&self) -> (bool, usize) {
-        let literal = self
-            .parts
-            .iter()
-            .filter(|part| matches!(part, Part::Literal(_)))
-            .count();
-        (literal == self.parts.len(), literal)
+        (self.read.is_literal(), self.read.literal_characters())
     }
 
     /// The glob, as written.
@@ -123,38 +73,13 @@ impl Glob {
     /// Whether the whole of `name` matches, ignoring case.
     #[must_use]
     pub fn matches(&self, name: &str) -> bool {
-        let name: Vec<char> = name.to_lowercase().chars().collect();
-        wildcards(&self.parts, |part| *part == Part::Any, Part::takes, &name)
+        self.read.matches(&name.to_lowercase())
     }
 
-    /// Whether some name could match both it and `other`, ignoring case. A
-    /// negated class is taken to share a character with any other class.
+    /// Whether some name could match both it and `other`, ignoring case.
     #[must_use]
     pub fn overlaps(&self, other: &Self) -> bool {
-        let (ours, theirs) = (&self.parts, &other.parts);
-        let width = theirs.len() + 1;
-        let mut reached = vec![false; (ours.len() + 1) * width];
-        for at in 0..=ours.len() {
-            for to in 0..=theirs.len() {
-                let was = |at: usize, to: usize| reached.get(at * width + to) == Some(&true);
-                let our = at.checked_sub(1).and_then(|before| ours.get(before));
-                let their = to.checked_sub(1).and_then(|before| theirs.get(before));
-                let here = match (our, their) {
-                    (None, None) => true,
-                    (Some(our), None) => *our == Part::Any && was(at - 1, to),
-                    (None, Some(their)) => *their == Part::Any && was(at, to - 1),
-                    (Some(our), Some(their)) => {
-                        (*our == Part::Any && (was(at - 1, to) || was(at, to - 1)))
-                            || (*their == Part::Any && (was(at, to - 1) || was(at - 1, to)))
-                            || (was(at - 1, to - 1) && our.shares(their))
-                    }
-                };
-                if let Some(cell) = reached.get_mut(at * width + to) {
-                    *cell = here;
-                }
-            }
-        }
-        reached.last() == Some(&true)
+        self.read.overlaps(&other.read)
     }
 }
 
@@ -190,32 +115,6 @@ pub(crate) fn wildcards<P>(
         };
     }
     matched.last().copied().unwrap_or_default()
-}
-
-/// The class that opens before `at` in `glob`, and where the glob goes on
-/// after it; none where it is never closed or holds nothing.
-fn class(glob: &[char], at: usize) -> Option<(Part, usize)> {
-    let (negated, mut rest) = match glob.get(at..)? {
-        ['!' | '^', after @ ..] => (true, after),
-        rest => (false, rest),
-    };
-    let mut ranges = Vec::new();
-    loop {
-        rest = match rest {
-            [']', after @ ..] if !ranges.is_empty() => {
-                return Some((Part::Class { negated, ranges }, glob.len() - after.len()));
-            }
-            [low, '-', high, after @ ..] if *high != ']' => {
-                ranges.push((*low.min(high), *low.max(high)));
-                after
-            }
-            [low, after @ ..] => {
-                ranges.push((*low, *low));
-                after
-            }
-            [] => return None,
-        };
-    }
 }
 
 impl fmt::Display for Glob {
@@ -258,6 +157,16 @@ mod tests {
     }
 
     #[test]
+    fn a_negated_class_overlaps_another_class_only_where_a_character_is_in_both() {
+        for (one, other) in [("[!a]x", "[a]x"), ("[!a-z]", "[b-c]"), ("x[!0-9]", "x[5]")] {
+            let (one, other) = (glob(one), glob(other));
+            assert!(!one.overlaps(&other), "{one} {other}");
+            assert!(!other.overlaps(&one), "{other} {one}");
+        }
+        assert!(glob("[!a]x").overlaps(&glob("[a-b]x")));
+    }
+
+    #[test]
     fn a_glob_without_wildcards_is_narrowest_and_more_named_characters_narrower() {
         let narrow = |text: &str| Glob::new(text).unwrap().specificity();
         assert_eq!(narrow("plugin-sonarr"), (true, 13));
@@ -293,7 +202,10 @@ mod tests {
         assert!(tiers.matches("tier-0"));
         assert!(!tiers.matches("tier-d"));
         assert!(!tiers.matches("tier-bb"));
-        assert!(glob("[c-a]").matches("b"));
+        assert_eq!(
+            Glob::new("[c-a]").map_err(|refused| refused.to_string()),
+            Err("\"[c-a]\" ranges backward in a [, from a later character to an earlier one; write the earlier one first".to_owned())
+        );
         for negated in ["x[!0-9]", "x[^0-9]"] {
             assert!(glob(negated).matches("xa"), "{negated}");
             assert!(!glob(negated).matches("x5"), "{negated}");

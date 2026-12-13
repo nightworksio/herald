@@ -6,15 +6,7 @@
 mod endpoint;
 mod sigv4;
 
-pub use endpoint::{Endpoint, configured, endpoint};
-pub use sigv4::{Signing, signed};
+pub use endpoint::{Endpoint, base_refused, configured, endpoint, region_refused};
+pub use sigv4::{Signing, Unsigned, signed};
 
-/// The variable naming the region, as Lambda and the AWS SDKs read it.
-pub const REGION: &str = "AWS_REGION";
-/// The variable naming the access key's id.
-pub const ACCESS_KEY_ID: &str = "AWS_ACCESS_KEY_ID";
-/// The variable naming the secret access key.
-pub const SECRET_ACCESS_KEY: &str = "AWS_SECRET_ACCESS_KEY";
-/// The variable naming a session token, where the credentials are
-/// temporary.
-pub const SESSION_TOKEN: &str = "AWS_SESSION_TOKEN";
+pub use lunarlight_aws::{ACCESS_KEY_ID, ENDPOINT_URL, REGION, SECRET_ACCESS_KEY, SESSION_TOKEN};

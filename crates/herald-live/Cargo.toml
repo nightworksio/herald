@@ -12,6 +12,7 @@ publish.workspace = true
 [dependencies]
 base64.workspace = true
 jiff.workspace = true
+lunarlight-crypto.workspace = true
 libtest-mimic.workspace = true
 reqwest = { workspace = true, features = ["blocking"] }
 ring.workspace = true

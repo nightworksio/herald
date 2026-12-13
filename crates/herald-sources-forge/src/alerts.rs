@@ -18,7 +18,7 @@ use jiff::Timestamp;
 use crate::forge::{Repository, validators};
 use crate::options::{AlertAction, AlertChoice, Severity, Tool};
 use crate::paging::{
-    Back, Before, Further, Held, Next, Reach, Stamp, UPDATED_AT, back, once, read_back,
+    Back, Before, Further, Held, Kept, Next, Page, Reach, Stamp, UPDATED_AT, back, once, read_back,
 };
 use crate::runs::Found;
 use crate::{Forge, Origin, Token};
@@ -314,6 +314,7 @@ impl Asking<'_> {
         let reading = self.origin.reading();
         let mut answers = Vec::new();
         for (listed, kept, request) in self.listings(cursor)? {
+            let url = request.url.expose();
             let answer = http.send(request).await.map_err(Unpolled::unreachable)?;
             let since = cursor.and_then(|cursor| cursor.reached.get(&listed.reached_as()).copied());
             let read = match listed {
@@ -324,16 +325,20 @@ impl Asking<'_> {
                             .get(&format!("{path}&page={number}"), self.token)
                     };
                     let held = |page: &Response| {
-                        Held::dated(
-                            (Stamp::listed(UPDATED_AT), reading.parse),
-                            &page.body,
-                            since,
-                        )
+                        Held::dated((Stamp::listed(UPDATED_AT), reading.parse), &page.body)
                     };
                     let further = Further::of(self.origin, self.token, listed.what());
-                    back(http, further, (answer, since.is_some()), &numbered, &held).await?
+                    let first = (answer, url);
+                    back(
+                        http,
+                        further,
+                        (first, Before::Dated(since)),
+                        &numbered,
+                        &held,
+                    )
+                    .await?
                 }
-                Listed::GitLab => self.gitlab_back(http, answer, since).await?,
+                Listed::GitLab => self.gitlab_back(http, (answer, url), since).await?,
             };
             answers.push((listed, (kept, since), read));
         }
@@ -346,12 +351,12 @@ impl Asking<'_> {
     async fn gitlab_back(
         &self,
         http: &Erased<'_, dyn DynHttp + '_>,
-        first: Response,
+        first: (Response, String),
         since: Option<Timestamp>,
     ) -> Result<Back, Unpolled> {
         let reading = self.origin.reading();
         let endpoint = crate::gitlab::graphql(self.origin.api());
-        let next = |page: &Response, _: &Held, _: usize| -> Result<Next, Unpolled> {
+        let next = |(page, _): Page<'_>, _: &Held, _: usize| -> Result<Next, Unpolled> {
             Ok(match gitlab::after(reading.parse, &page.body) {
                 Some(after) => Next::Asked(gitlab::listing(
                     &endpoint,
@@ -361,9 +366,9 @@ impl Asking<'_> {
                 None => Next::Ended,
             })
         };
-        let held = |page: &Response| Held::dated((gitlab::STAMP, reading.parse), &page.body, since);
+        let held = |page: &Response| Held::dated((gitlab::STAMP, reading.parse), &page.body);
         let reach = Reach {
-            back: since.is_some(),
+            before: Before::Dated(since),
             pages: reading.pages,
         };
         read_back(
@@ -417,7 +422,7 @@ impl Asking<'_> {
 
 /// Each listing a poll of alerts asked: what it lists, the validators it
 /// was asked under and how far it reached when last read, and its pages.
-pub(crate) struct Asked(Vec<(Listed, Before, Back)>);
+pub(crate) struct Asked(Vec<(Listed, Kept, Back)>);
 
 impl Asked {
     /// Whether some listing changed since it was last read.

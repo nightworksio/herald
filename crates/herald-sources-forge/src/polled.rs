@@ -15,7 +15,7 @@ use crate::kind::{originated, projected};
 use crate::milestones;
 use crate::options::{AlertChoice, IssueChoice, MilestoneChoice, PullChoice, RunChoice};
 use crate::packages::{Asking, PackageList, Packaging, merged, packaged_of};
-use crate::paging::{Back, Further, Held, Stamp, back, once};
+use crate::paging::{Back, Before, Further, Held, Stamp, back, once};
 use crate::pulls;
 use crate::runs;
 use crate::tags::{Listed, Pointed};
@@ -181,28 +181,39 @@ impl Releases {
         read.map_err(Unpolled::unread)
     }
 
-    /// The releases listing whose first page is `first`, read back as far
-    /// as `cursor` says, each release dated by when it was made, or on
-    /// GitLab released, as each forge orders them (ADR-0128).
+    /// The releases listing whose first page is `first`, the answer to the
+    /// page asked for at its URL, read back as far as `cursor` says, each
+    /// release dated by when it was published, or else made, as GitHub and
+    /// Forgejo date one, or on GitLab released (ADR-0128): GitHub dates a
+    /// release made of an older commit by that commit, so one published
+    /// since the poll before but made before it would read as one it had
+    /// read.
     async fn releases_back(
         &self,
         http: &Erased<'_, dyn DynHttp + '_>,
-        first: Response,
+        first: (Response, String),
         cursor: Option<&Cursor>,
     ) -> Result<Back, Unpolled> {
         let forge = self.origin.forge();
         let token = self.token.as_ref();
         let since = reached(cursor, RELEASES);
         let parse = self.origin.reading().parse;
-        let stamp = Stamp::listed(match forge {
-            Forge::GitLab => "released_at",
-            Forge::GitHub | Forge::Forgejo => "created_at",
-        });
+        let stamp = match forge {
+            Forge::GitLab => Stamp::listed("released_at"),
+            Forge::GitHub | Forge::Forgejo => Stamp::listed("published_at").or("created_at"),
+        };
         let path = self.origin.releases_path();
         let numbered = |number: usize| self.origin.get(&format!("{path}&page={number}"), token);
-        let held = |page: &Response| Held::dated((stamp, parse), &page.body, since);
+        let held = |page: &Response| Held::dated((stamp, parse), &page.body);
         let further = Further::of(&self.origin, token, forge.api().releases);
-        back(http, further, (first, since.is_some()), &numbered, &held).await
+        back(
+            http,
+            further,
+            (first, Before::Dated(since)),
+            &numbered,
+            &held,
+        )
+        .await
     }
 
     /// The releases of `repository` the pages `read` list, newest first,
@@ -235,14 +246,14 @@ impl Releases {
 
     /// The tags of `repository` that no release in `released` shares an
     /// identity with and `cursor` has not seen, their listing's first page
-    /// `answer`, read back while a page holds no tag `cursor` has seen
+    /// `answer`, the answer to the page asked for at its URL, read back while a page holds no tag `cursor` has seen
     /// where `cursor` keeps the listing's validators (ADR-0128): each read
     /// in full where the source has a cursor, and with none only the
     /// newest `backfill`, the rest remembered without being read.
     async fn tagged(
         &self,
         http: &Erased<'_, dyn DynHttp + '_>,
-        (repository, answer): (&Repository, Response),
+        (repository, answer): (&Repository, (Response, String)),
         (released, cursor): (&[Event], Option<&Cursor>),
     ) -> Result<Tagged, Unpolled> {
         let forge = self.origin.forge();
@@ -267,15 +278,16 @@ impl Releases {
         let numbered = |number: usize| self.origin.get(&format!("{path}&page={number}"), token);
         let held = |page: &Response| {
             let listed = forge.tags(page, parse).ok()?;
-            Some(Held {
-                items: listed.len(),
-                reached: listed.iter().any(|entry| seen(entry.name())),
-                newest: None,
-            })
+            Some(Held::named(
+                listed.iter().map(|entry| entry.name().to_owned()),
+            ))
         };
-        let read_before = cursor.is_some_and(|cursor| cursor.validators(Signal::Tag).is_some());
+        let before = Before::Named {
+            read: cursor.is_some_and(|cursor| cursor.validators(Signal::Tag).is_some()),
+            seen: &seen,
+        };
         let further = Further::of(&self.origin, token, forge.api().tags);
-        let read = back(http, further, (answer, read_before), &numbered, &held).await?;
+        let read = back(http, further, (answer, before), &numbered, &held).await?;
         let mut listed: Vec<Listed> = Vec::new();
         for page in read.pages() {
             for entry in forge.tags(page, parse).map_err(Unpolled::unread)? {
@@ -491,26 +503,25 @@ impl Releases {
     ) -> Result<Option<Polled>, Unpolled> {
         let token = self.token.as_ref();
         let releases = if self.signals.takes(Signal::Release) {
-            let first = self
-                .ask(http, self.origin.releases_request(cursor, token)?)
-                .await?;
-            Some(self.releases_back(http, first, cursor).await?)
+            let request = self.origin.releases_request(cursor, token)?;
+            let url = request.url.expose();
+            let first = self.ask(http, request).await?;
+            Some(self.releases_back(http, (first, url), cursor).await?)
         } else {
             None
         };
         let kept = cursor.and_then(|cursor| cursor.validators(Signal::Tag));
         let tags = if self.signals.takes(Signal::Tag) {
-            Some(
-                self.ask(http, self.origin.tags_request(kept, token)?)
-                    .await?,
-            )
+            let request = self.origin.tags_request(kept, token)?;
+            let url = request.url.expose();
+            Some((self.ask(http, request).await?, url))
         } else {
             None
         };
         let listed = self.listed(http, (cursor, now)).await?;
         let asks_packages = self.signals.takes(Signal::Package);
         let asked = releases.as_ref().is_some_and(Back::changed)
-            || changed(tags.as_ref())
+            || changed(tags.as_ref().map(|(answer, _)| answer))
             || listed.changed();
         if !asked && (!asks_packages || matches!(self.list, PackageList::Kept)) {
             return Ok(None);
@@ -556,8 +567,8 @@ impl Releases {
             None => Polled::default(),
         };
         if let Some(answer) = tags {
-            let validators = if changed(Some(&answer)) {
-                let validators = validators(&answer);
+            let validators = if changed(Some(&answer.0)) {
+                let validators = validators(&answer.0);
                 let tagged = self
                     .tagged(http, (&repository, answer), (&polled.events, cursor))
                     .await?;

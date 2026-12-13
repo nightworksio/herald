@@ -27,7 +27,7 @@ use crate::options::{
 };
 use crate::owner::{GitHub, named, next};
 use crate::packages::container;
-use crate::paging::{Back, Further, Held, Stamp, back, once};
+use crate::paging::{Back, Before, Further, Held, Stamp, back, once};
 use crate::{Forge, Token};
 
 /// A `ghcr` source's options in `herald.toml`.
@@ -431,7 +431,7 @@ impl Images {
             )
             .map_err(failed)?;
             let more = next(&answer) && !images.is_empty();
-            pages.push(answer.header("etag").map(ToOwned::to_owned));
+            pages.push(herald_wire::validators(&answer).etag);
             let seen = self.options.package_visibility.unwrap_or_default();
             listed.extend(images.into_iter().map(|image| Self::member_of(image, seen)));
             if listed.len() > most.get() {
@@ -621,8 +621,8 @@ impl ImageVersions {
         ))
     }
 
-    /// The versions `read` lists, the newest page of them and each made
-    /// after `since`, when the newest the poll before read was made.
+    /// The versions `read` lists, the newest page of them and each made at
+    /// or after `since`, when the newest the poll before read was made.
     fn events(&self, read: &Back, since: Option<Timestamp>) -> Result<Polled, SourceError> {
         let what = Forge::GitHub.api().versions;
         let mut versions: Vec<Version> = Vec::new();
@@ -653,15 +653,15 @@ impl ImageVersions {
             .into_iter()
             .enumerate()
             .filter(|(at, (_, _, created))| {
-                *at < self.reading.page || since.is_some_and(|since| *created > since)
+                *at < self.reading.page || since.is_some_and(|since| *created >= since)
             })
             .map(|(_, (tag, url, created))| self.event(&tag, url, created))
             .collect::<Result<Vec<Event>, SourceError>>()?;
-        let first = read.first();
+        let kept = herald_wire::validators(read.first());
         Ok(Polled {
             events: once(events),
-            etag: first.header("etag").map(ToOwned::to_owned),
-            last_modified: first.header("last-modified").map(ToOwned::to_owned),
+            etag: kept.etag,
+            last_modified: kept.last_modified,
             reached: newest
                 .map(|newest| BTreeMap::from([(Signal::Package.name().to_owned(), newest)]))
                 .unwrap_or_default(),
@@ -726,16 +726,14 @@ impl Poll for ImageVersions {
         Box::pin(async move {
             let http = Erased(http);
             let mut owner = self.first;
-            let mut answer = http
-                .send(self.request(owner, cursor)?)
-                .await
-                .map_err(Unpolled::unreachable)?;
+            let mut request = self.request(owner, cursor)?;
+            let mut asked = request.url.expose();
+            let mut answer = http.send(request).await.map_err(Unpolled::unreachable)?;
             if let Some(fallback) = self.fallback.filter(|_| answer.status == status::NOT_FOUND) {
                 owner = fallback;
-                answer = http
-                    .send(self.request(owner, cursor)?)
-                    .await
-                    .map_err(Unpolled::unreachable)?;
+                request = self.request(owner, cursor)?;
+                asked = request.url.expose();
+                answer = http.send(request).await.map_err(Unpolled::unreachable)?;
             }
             if Forge::unchanged(&answer) {
                 return Ok(None);
@@ -746,11 +744,7 @@ impl Poll for ImageVersions {
             let numbered =
                 |number: usize| Ok::<_, Unpolled>(self.get(format!("{url}&page={number}")));
             let weighed = |page: &Response| {
-                Held::dated(
-                    (Stamp::listed(CREATED_AT), self.reading.parse),
-                    &page.body,
-                    since,
-                )
+                Held::dated((Stamp::listed(CREATED_AT), self.reading.parse), &page.body)
             };
             let further = Further {
                 forge: Forge::GitHub,
@@ -762,7 +756,7 @@ impl Poll for ImageVersions {
             let read = back(
                 &http,
                 further,
-                (answer, since.is_some()),
+                ((answer, asked), Before::Dated(since)),
                 &numbered,
                 &weighed,
             )

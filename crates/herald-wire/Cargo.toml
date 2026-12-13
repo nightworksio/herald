@@ -10,15 +10,19 @@ authors.workspace = true
 publish.workspace = true
 
 [dependencies]
-base64.workspace = true
 herald-core.workspace = true
 herald-ports.workspace = true
 jiff.workspace = true
+lunarlight-crypto.workspace = true
+lunarlight-http.workspace = true
+lunarlight-oci.workspace = true
+lunarlight-version.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 yaml-rust2.workspace = true
 
 [dev-dependencies]
+base64.workspace = true
 herald-testing.workspace = true
 pollster.workspace = true
 

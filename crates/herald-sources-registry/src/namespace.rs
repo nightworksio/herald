@@ -216,7 +216,7 @@ impl Namespaced {
                     ),
                 }));
             }
-            pages.push(answer.header("etag").map(ToOwned::to_owned));
+            pages.push(herald_wire::validators(&answer).etag);
             let more = page.more && !page.packages.is_empty();
             listed.extend(
                 page.packages

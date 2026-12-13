@@ -3,6 +3,7 @@
 use herald_core::Declined;
 use herald_ports::{Request, Secret};
 use jiff::SignedDuration;
+use lunarlight_oauth::vendors::microsoft::{self, default_scope};
 
 use crate::{asking, form};
 
@@ -35,21 +36,21 @@ impl Cloud {
     /// The base URL of its sign-in service.
     #[must_use]
     pub const fn login(self) -> &'static str {
-        match self {
-            Self::Public => "https://login.microsoftonline.com",
-            Self::GccHigh | Self::Dod => "https://login.microsoftonline.us",
-            Self::China => "https://login.chinacloudapi.cn",
-        }
+        self.lunarlight().login()
     }
 
     /// The base URL of its Microsoft Graph.
     #[must_use]
     pub const fn graph(self) -> &'static str {
+        self.lunarlight().graph()
+    }
+
+    const fn lunarlight(self) -> microsoft::Cloud {
         match self {
-            Self::Public => "https://graph.microsoft.com",
-            Self::GccHigh => "https://graph.microsoft.us",
-            Self::Dod => "https://dod-graph.microsoft.us",
-            Self::China => "https://microsoftgraph.chinacloudapi.cn",
+            Self::Public => microsoft::Cloud::Public,
+            Self::GccHigh => microsoft::Cloud::UsGovernment,
+            Self::Dod => microsoft::Cloud::UsGovernmentDod,
+            Self::China => microsoft::Cloud::China,
         }
     }
 }
@@ -79,7 +80,7 @@ impl App<'_> {
     /// Where its tenant is no path segment.
     pub fn signing_in(&self, what: &'static str) -> Result<Request, Declined> {
         let tenant = Declined::segment(self.tenant, what)?;
-        let scope = format!("{}/.default", self.resource.trim_end_matches('/'));
+        let scope = default_scope(self.resource);
         let body = form(&[
             ("grant_type", "client_credentials"),
             ("client_id", self.client_id),

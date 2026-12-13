@@ -1,8 +1,9 @@
 //! Whatever text a request presents as an ID token, and whatever an issuer
 //! answers for its discovery document and key set, reading them answers a
 //! token, keys or a refusal, never a panic. A refusal never quotes the
-//! token, a token held to its times names them both, what it is
-//! remembered by never quotes it, a discovery document only names keys
+//! token, a token held to its times names them both, a bearer token held
+//! to its rules names its expiry and is meant for their audience, what it
+//! is remembered by never quotes it, a discovery document only names keys
 //! https on the issuer's own origin or the origin it is read from, a key
 //! set narrowed to one endorsement reads back as written, and a claim
 //! pattern never matches across a `/` its claim has and the pattern has not.
@@ -12,8 +13,8 @@
 use std::collections::BTreeMap;
 
 use herald_core::{
-    ClaimPattern, IdToken, KeySet, TokenAlgorithm, Untaken, bearer, jwks_uri, jwks_uri_on,
-    same_origin, signs_with,
+    ClaimPattern, IdToken, KeySet, TokenAlgorithm, TokenRules, Untaken, bearer, jwks_uri,
+    jwks_uri_on, same_origin, signs_with,
 };
 use jiff::{SignedDuration, Timestamp};
 use libfuzzer_sys::fuzz_target;
@@ -40,10 +41,7 @@ fuzz_target!(|data: &[u8]| {
                 )
             });
             if checked.is_ok() {
-                assert!(
-                    read.valid()
-                        .is_some_and(|(issued, expires)| issued <= expires)
-                );
+                assert!(read.claim("iat").is_some() && read.claim("exp").is_some());
             }
             assert!(!read.remembered_as().contains(token) || token.len() < 8);
             let wanted = BTreeMap::from([("sub".to_owned(), ClaimPattern::new(pattern))]);
@@ -78,10 +76,15 @@ fuzz_target!(|data: &[u8]| {
     let _ = signs_with(answer.as_bytes(), TokenAlgorithm::Rs256);
     if let Some(carried) = bearer(token) {
         assert!(!carried.is_empty());
-        if let Ok(read) = IdToken::read(carried)
-            && let Ok(expires) = read.within(now, SignedDuration::from_mins(5))
-        {
-            assert!(expires.saturating_add(300) > now.as_second());
+        if let Ok(read) = IdToken::read(carried) {
+            let rules = TokenRules::bearer(
+                read.issuer().unwrap_or_default(),
+                AUDIENCE,
+                SignedDuration::from_mins(5),
+            );
+            if read.screened(&rules, now).is_ok() {
+                assert!(read.meant_for(AUDIENCE) && read.claim("exp").is_some());
+            }
         }
     }
 });

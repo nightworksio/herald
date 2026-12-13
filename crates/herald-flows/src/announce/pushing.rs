@@ -197,8 +197,9 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Run<'_, S, C, G, H> {
     ///
     /// # Errors
     ///
-    /// The CI does not answer one, every one read was presented, or none
-    /// left is meant for `audience`.
+    /// The CI's address is neither `https` nor `http` to this machine, the
+    /// CI does not answer one, every one read was presented, or none left
+    /// is meant for `audience`.
     async fn id_token<'t>(
         &self,
         tokens: IdTokens<'t>,
@@ -216,6 +217,12 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Run<'_, S, C, G, H> {
                 };
             }
         };
+        if !IdToken::askable(url.expose()) {
+            return Err(Stop::Refused(format!(
+                "{} is neither https nor http to this machine, so the run's ID token is not asked of it",
+                url.name()
+            )));
+        }
         let asked = SecretText::secret(url.clone()).then(IdToken::asking(url.expose(), audience));
         let response = self
             .http

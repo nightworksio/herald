@@ -3,60 +3,59 @@
 
 use std::fmt;
 
+use lunarlight_token::{HASH_PREFIX, Hash};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::{SHA256_HEX_DIGITS, digest, same};
+use crate::SHA256_HEX_DIGITS;
+#[cfg(test)]
+use crate::digest;
 
 /// How the config writes a token's SHA-256 before its hex digits.
-pub const TOKEN_PREFIX: &str = "sha256:";
+pub const TOKEN_PREFIX: &str = HASH_PREFIX;
 
 /// The hex digits of the token's SHA-256 `written` names, where it is
 /// written `sha256:` and 64 lowercase hex digits.
 #[must_use]
 pub fn token_hash(written: &str) -> Option<&str> {
-    written.strip_prefix(TOKEN_PREFIX).filter(|hash| {
-        hash.len() == SHA256_HEX_DIGITS
-            && hash
-                .bytes()
-                .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-    })
+    Hash::read(written).ok()?;
+    written.strip_prefix(TOKEN_PREFIX)
 }
 
 /// A token's SHA-256, as a `tokens` list of the config holds it.
 #[derive(Clone, PartialEq, Eq)]
-pub struct TokenHash(String);
+pub struct TokenHash(Hash);
 
 impl TokenHash {
     /// The hash `written` names, where it is written `sha256:` and 64
     /// lowercase hex digits.
     #[must_use]
     pub fn new(written: &str) -> Option<Self> {
-        token_hash(written).map(|hash| Self(hash.to_owned()))
+        Hash::read(written).ok().map(Self)
     }
 
     /// Its hex digits.
     #[must_use]
-    pub fn hex(&self) -> &str {
-        &self.0
+    pub fn hex(&self) -> String {
+        self.0.hex()
     }
 
     /// Whether `token` is the token it is the hash of, compared whatever
     /// the first difference.
     #[must_use]
     pub fn holds(&self, token: &str) -> bool {
-        same(self.0.as_bytes(), digest(token).as_bytes())
+        self.0.holds(token)
     }
 }
 
 impl fmt::Debug for TokenHash {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{TOKEN_PREFIX}{}", self.0)
+        fmt::Display::fmt(&self.0, f)
     }
 }
 
 impl Serialize for TokenHash {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.collect_str(&format_args!("{TOKEN_PREFIX}{}", self.0))
+        serializer.collect_str(&self.0)
     }
 }
 
@@ -114,6 +113,21 @@ mod tests {
                 .to_string()
                 .starts_with("a token is written sha256: and its SHA-256")
         );
+    }
+
+    #[test]
+    fn a_written_hash_gives_its_hex_digits_and_anything_else_none() {
+        let hex = digest("store-reader");
+        assert_eq!(token_hash(&format!("sha256:{hex}")), Some(hex.as_str()));
+        for unhashed in [
+            "store-reader".to_owned(),
+            hex.clone(),
+            format!("sha256:{}", hex.to_uppercase()),
+            format!("sha256:{}", &hex[1..]),
+            format!("sha512:{hex}"),
+        ] {
+            assert_eq!(token_hash(&unhashed), None, "{unhashed}");
+        }
     }
 
     #[test]

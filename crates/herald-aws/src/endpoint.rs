@@ -1,41 +1,36 @@
 use herald_core::Address;
-
-/// The DNS suffix of each partition whose regions are named with a prefix
-/// of their own, as AWS's partitions name them.
-const PARTITIONS: [(&str, &str); 6] = [
-    ("cn-", "amazonaws.com.cn"),
-    ("us-iso-", "c2s.ic.gov"),
-    ("us-isob-", "sc2s.sgov.gov"),
-    ("us-isof-", "csp.hci.ic.gov"),
-    ("eu-isoe-", "cloud.adc-e.uk"),
-    ("eusc-", "amazonaws.eu"),
-];
-
-/// The DNS suffix of the commercial partition and of the `aws-us-gov`
-/// partition.
-const COMMERCIAL: &str = "amazonaws.com";
-
-/// The variable naming every service's endpoint, and before a service's
-/// identifier, that service's alone.
-const ENDPOINT_URL: &str = "AWS_ENDPOINT_URL";
-
-/// The variable that, set to `true`, has the endpoints the variables name
-/// ignored.
-const IGNORE_ENDPOINT_URLS: &str = "AWS_IGNORE_CONFIGURED_ENDPOINT_URLS";
-
-/// The DNS suffix of the partition `region` is in.
-fn suffix(region: &str) -> &'static str {
-    PARTITIONS
-        .iter()
-        .find(|(prefix, _)| region.starts_with(prefix))
-        .map_or(COMMERCIAL, |(_, suffix)| suffix)
-}
+use lunarlight_aws::{ENDPOINT_URL, IGNORE_CONFIGURED_ENDPOINT_URLS, dns_suffix};
 
 /// The base URL of `service`'s own endpoint in `region`, in the region's
 /// partition.
 #[must_use]
 pub fn endpoint(service: &str, region: &str) -> String {
-    format!("https://{service}.{region}.{}", suffix(region))
+    format!("https://{service}.{region}.{}", dns_suffix(region))
+}
+
+/// Why no request for `region` can be signed, where none can: a region is
+/// named with ASCII letters, digits and `-` alone, as a signature's scope
+/// holds it and the signer takes it (ADR-0143).
+#[must_use]
+pub fn region_refused(region: &str) -> Option<&'static str> {
+    let named = !region.is_empty()
+        && region
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-');
+    (!named).then_some(
+        "it is no AWS region; write it with ASCII letters, digits and `-` alone, such as \"eu-west-1\"",
+    )
+}
+
+/// Why no request to the base URL `url` can be signed, where none can: the
+/// signer takes a URL over `http://` or `https://` with a host (ADR-0143).
+#[must_use]
+pub fn base_refused(url: &str) -> Option<&'static str> {
+    let based =
+        Address::parse(url).is_some_and(|address| matches!(address.scheme(), "http" | "https"));
+    (!based).then_some(
+        "it is not an http:// or https:// URL with a host; give the endpoint's base URL, such as \"http://localhost:8000\"",
+    )
 }
 
 /// The endpoint the variables `var` reads name for `service`, as the AWS
@@ -43,7 +38,9 @@ pub fn endpoint(service: &str, region: &str) -> String {
 /// none where endpoints so named are ignored.
 #[must_use]
 pub fn configured<'a>(service: &str, var: impl Fn(&str) -> Option<&'a str>) -> Option<&'a str> {
-    if var(IGNORE_ENDPOINT_URLS).is_some_and(|ignored| ignored.eq_ignore_ascii_case("true")) {
+    if var(IGNORE_CONFIGURED_ENDPOINT_URLS)
+        .is_some_and(|ignored| ignored.eq_ignore_ascii_case("true"))
+    {
         return None;
     }
     let own = format!("{ENDPOINT_URL}_{}", service.to_ascii_uppercase());
@@ -179,6 +176,48 @@ mod tests {
         assert_eq!(configured("lambda", vars(&[])), None);
         assert_eq!(configured("lambda", vars(&IGNORED)), None);
         assert_eq!(configured("lambda", vars(&HEEDED)), aws);
+    }
+
+    #[test]
+    fn a_region_is_refused_where_the_signer_refuses_it() {
+        use lunarlight_aws::{Credentials, Signer};
+        use lunarlight_secret::Secret;
+        for region in [
+            "eu-west-1",
+            "us-gov-west-1",
+            "EU-WEST-1",
+            "a",
+            "",
+            "eu_west_1",
+            "eu west",
+            "x@evil.example/",
+            "ü",
+            "a.b",
+        ] {
+            let keys = Credentials::new(Secret::new("id"), Secret::new("key"));
+            let signed = Signer::new(keys, region, "dynamodb").is_ok();
+            assert_eq!(region_refused(region).is_none(), signed, "{region}");
+        }
+        assert_eq!(
+            region_refused("eu_west_1"),
+            Some(
+                "it is no AWS region; write it with ASCII letters, digits and `-` alone, such as \"eu-west-1\""
+            )
+        );
+    }
+
+    #[test]
+    fn a_base_is_refused_unless_it_is_http_or_https_with_a_host() {
+        for base in [
+            "http://localhost:8000",
+            "https://dynamodb.eu-west-1.amazonaws.com",
+            "http://127.0.0.1:4566/aws/",
+        ] {
+            assert_eq!(base_refused(base), None, "{base}");
+        }
+        for base in ["localhost:8000", "ftp://h.example/", "", "https://"] {
+            assert!(base_refused(base).is_some(), "{base}");
+        }
     }
 
     #[test]

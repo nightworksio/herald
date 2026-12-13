@@ -178,22 +178,21 @@ impl State {
     }
 
     fn dynamodb(&mut self, target: &str, body: &Value) -> Response {
-        let at = |key: &str| {
-            let s = |attribute: &str| {
-                body.pointer(&format!("/{key}/{attribute}/S"))
-                    .and_then(Value::as_str)
-                    .unwrap_or_default()
-                    .to_owned()
-            };
-            (s("directory"), s("name"))
+        let text = |at: &str| {
+            body.pointer(at)
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned()
         };
-        let version =
-            |item: Option<&Value>| item.and_then(|item| item.pointer("/version/N")).cloned();
+        let at = |key: &str| (text(&format!("/{key}/pk/S")), text(&format!("/{key}/sk/S")));
         let holds =
             |current: Option<&Value>| match body.get("ConditionExpression").and_then(Value::as_str)
             {
-                Some("attribute_not_exists(#n)") => current.is_none(),
-                _ => version(current).as_ref() == body.pointer("/ExpressionAttributeValues/:v/N"),
+                Some("attribute_not_exists(#pk)") => current.is_none(),
+                _ => {
+                    current.and_then(|item| item.pointer("/stamp/S"))
+                        == body.pointer("/ExpressionAttributeValues/:stamp/S")
+                }
             };
         let refused = || {
             answer(
@@ -210,21 +209,15 @@ impl State {
                 None => answer(200, &json!({})),
             },
             "Query" => {
-                let directory = body.pointer("/ExpressionAttributeValues/:d/S");
-                let items: Vec<Value> = self
+                let partition = text("/ExpressionAttributeValues/:pk/S");
+                let under = text("/ExpressionAttributeValues/:sk/S");
+                let items: Vec<&Value> = self
                     .items
-                    .keys()
-                    .filter(|(d, _)| Some(&json!(d)) == directory)
-                    .map(|(_, name)| json!({ "name": { "S": name } }))
+                    .iter()
+                    .filter(|((pk, sk), _)| *pk == partition && sk.starts_with(&under))
+                    .map(|(_, item)| item)
                     .collect();
                 answer(200, &json!({ "Items": items }))
-            }
-            "UpdateItem" => {
-                self.made += 1;
-                answer(
-                    200,
-                    &json!({ "Attributes": { "made": { "N": self.made.to_string() } } }),
-                )
             }
             "PutItem" if holds(self.items.get(&at("Item"))) => {
                 self.items.insert(at("Item"), body["Item"].clone());

@@ -254,6 +254,28 @@ fn a_minted_token_is_held_until_its_expiry_and_a_margin_and_forgotten_as_text_is
 }
 
 #[test]
+fn a_minted_token_sent_again_without_its_expiry_is_held_until_its_expiry_and_the_margin_alone() {
+    let clock = Moved::default();
+    let scrubber = Scrubber::new(shortest(8)).timed(clock.clone());
+    let expires = Timestamp::UNIX_EPOCH + SignedDuration::from_hours(1);
+    let token = installation_token("Br1");
+    scrubber.sent(&minted(&token, expires));
+    clock.minutes(50);
+    let plain = Request::new(Method::Get, SecretText::plain("https://api.example/"))
+        .bearer(Secret::new("github_apps.release", token.as_str()));
+    scrubber.sent(&plain);
+    clock.minutes(20);
+    assert_eq!(scrubber.scrubbed(&token), "«secret:github_apps.release»");
+    clock.minutes(1);
+    assert_eq!(scrubber.scrubbed(&token), token);
+    scrubber.sent(&plain);
+    clock.on(24);
+    assert_eq!(scrubber.scrubbed(&token), "«secret:github_apps.release»");
+    clock.minutes(1);
+    assert_eq!(scrubber.scrubbed(&token), token);
+}
+
+#[test]
 fn past_the_crowded_count_every_live_value_is_still_scrubbed_and_said_once() {
     let clock = Moved::default();
     let scrubber = Scrubber::new(shortest(8)).timed(clock.clone());

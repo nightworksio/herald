@@ -225,6 +225,7 @@ impl Asking<'_> {
             (self.origin, self.token),
             (&path, what),
             (cursor, KEPT),
+            crate::listing::Ordered::ByChange,
         )
         .await
     }

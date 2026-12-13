@@ -121,27 +121,7 @@ export function fetching(fetcher = globalThis.fetch) {
 }
 
 export function denoKv(kv) {
-  return {
-    async get(key) {
-      const found = await kv.get(key);
-      return found.versionstamp === null
-        ? null
-        : { value: found.value, versionstamp: found.versionstamp };
-    },
-    async setIf(key, value, expected) {
-      const set = await kv.atomic().check({ key, versionstamp: expected }).set(key, value).commit();
-      return set.ok ? set.versionstamp : null;
-    },
-    async deleteIf(key, expected) {
-      const deleted = await kv.atomic().check({ key, versionstamp: expected }).delete(key).commit();
-      return deleted.ok;
-    },
-    async list(prefix) {
-      const pairs = [];
-      for await (const entry of kv.list({ prefix })) pairs.push({ key: entry.key, value: entry.value });
-      return pairs;
-    },
-  };
+  return kv;
 }
 
 export async function answering(herald, asked) {

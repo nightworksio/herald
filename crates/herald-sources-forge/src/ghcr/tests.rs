@@ -860,7 +860,8 @@ fn a_full_page_of_an_image_s_versions_with_no_link_is_read_back_by_its_number() 
 }
 
 #[test]
-fn an_image_announces_its_newest_page_and_each_tag_made_after_the_newest_the_poll_before_read() {
+fn an_image_announces_its_newest_page_and_each_tag_made_at_or_after_the_newest_the_poll_before_read()
+ {
     let since = "2026-01-02T00:00:00Z";
     let version = |tag: &str, created: &str| json!({"created_at": created, "metadata": {"container": {"tags": [tag]}}});
     let listed = || {
@@ -899,7 +900,11 @@ fn an_image_announces_its_newest_page_and_each_tag_made_after_the_newest_the_pol
         .unwrap();
     assert_eq!(
         tags(marked),
-        ["ghcr.io/nightworksio/a/v4", "ghcr.io/nightworksio/a/v3"]
+        [
+            "ghcr.io/nightworksio/a/v4",
+            "ghcr.io/nightworksio/a/v3",
+            "ghcr.io/nightworksio/a/v2"
+        ]
     );
     let first = polled(&poll, &ScriptedHttp::new(vec![listed()]), None)
         .unwrap()

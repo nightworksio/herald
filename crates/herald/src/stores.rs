@@ -116,9 +116,17 @@ impl Host for Native<'_> {
                 url,
                 connect,
                 statement,
-            } => NativePostgres::connect(url, Timeouts { connect, statement })
-                .await
-                .map(|sql| NativeSql::Postgres(Box::new(sql))),
+                answer,
+            } => NativePostgres::connect(
+                url,
+                Timeouts {
+                    connect,
+                    statement,
+                    answer,
+                },
+            )
+            .await
+            .map(|sql| NativeSql::Postgres(Box::new(sql))),
             SqlAt::D1(_) | SqlAt::DurableObject { .. } => return Err(UNOFFERED.to_owned()),
         }
         .map_err(|error| error.to_string())

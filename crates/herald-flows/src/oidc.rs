@@ -1,8 +1,9 @@
 //! A CI run's ID token taken as a credential (ADR-0064): read, its
 //! algorithm and its issuer checked against the apps' entries, and held to
 //! an entry's audience and times, all before any store read or fetch; then
-//! its signature checked by a key of the issuer's, and its claims matched
-//! against the entry's patterns. An issuer's keys are pinned, or read from
+//! checked whole by Lunarlight's openid rules, its signature by a key of
+//! the issuer's first, and its claims matched against the entry's
+//! patterns. An issuer's keys are pinned, or read from
 //! the address configured for it and kept in the store for `keys_for`,
 //! fetched again for a key they lack at most once in `keys_retry` however
 //! many tokens name one. The token is never kept, logged or quoted; only
@@ -14,7 +15,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use herald_config::{App, Config, Oidc, Replay, Taking};
-use herald_core::{IdToken, KeySet, TokenAlgorithm, Untaken, digest, discovery_of, jwks_uri};
+use herald_core::{
+    IdToken, KeySet, Signatures, TokenAlgorithm, TokenRules, Untaken, digest, discovery_of,
+    jwks_uri,
+};
 use herald_ports::{Admitted, Algorithm, Deliveries, DynVerifier, Erased, Http, Store, Verifier};
 use jiff::Timestamp;
 
@@ -77,7 +81,7 @@ pub(crate) async fn taken<'c, S: Store, H: Http>(
 ) -> Result<Taken<'c>, Untaken> {
     let token = IdToken::read(bearer)?;
     let held = held((config, taking), &token, now)?;
-    let (_, _, entry, algorithm) = *held.first().ok_or(Untaken::Issuer)?;
+    let (_, _, entry, _) = *held.first().ok_or(Untaken::Issuer)?;
     let http = issuers
         .iter()
         .find(|(issuer, _)| *issuer == entry.issuer)
@@ -94,20 +98,12 @@ pub(crate) async fn taken<'c, S: Store, H: Http>(
     })
     .await?;
     let key = keys.key(token.key_id()).ok_or(Untaken::Key)?;
-    let public = herald_keys::rsa_public(&key.modulus, &key.exponent);
-    if !Erased(verifier)
-        .verify(
-            signed_with(algorithm),
-            &public,
-            token.signed(),
-            token.signature(),
-        )
-        .await
-    {
-        return Err(Untaken::Signature);
-    }
+    let rules = TokenRules::id_token(&entry.issuer, &entry.audience, (entry.skew, entry.lifetime));
+    let (issued, expires) = token
+        .checked(&rules, key, &Checking(&Erased(verifier)), now)
+        .await?;
     let (app, found, entry) = matched(&token, &held)?;
-    let valid = token.valid().ok_or(Untaken::Time(Untaken::NO_ISSUE))?;
+    let valid = (issued.ok_or(Untaken::Time(Untaken::NO_ISSUE))?, expires);
     if found.replay == Replay::Once {
         match store
             .deliveries()
@@ -196,9 +192,25 @@ fn matched<'c>(
 }
 
 /// What checks a signature made with `algorithm`.
-pub(crate) const fn signed_with(algorithm: TokenAlgorithm) -> Algorithm {
+const fn signed_with(algorithm: TokenAlgorithm) -> Algorithm {
     match algorithm {
         TokenAlgorithm::Rs256 => Algorithm::RsaSha256,
+    }
+}
+
+/// An ID token's signature checked by herald's verifier.
+pub(crate) struct Checking<'v, V>(pub(crate) &'v V);
+
+impl<V: Verifier> Signatures for Checking<'_, V> {
+    fn hold(
+        &self,
+        algorithm: TokenAlgorithm,
+        key: &[u8],
+        message: &[u8],
+        signature: &[u8],
+    ) -> impl Future<Output = bool> + Send {
+        self.0
+            .verify(signed_with(algorithm), key, message, signature)
     }
 }
 

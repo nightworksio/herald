@@ -80,11 +80,7 @@ impl Grant {
                 client_id,
                 client_secret,
                 refresh_token,
-            } => Ok(google::refreshing(
-                client_id,
-                client_secret.as_ref(),
-                refresh_token,
-            )),
+            } => google::refreshing(client_id, client_secret.as_ref(), refresh_token),
             Self::Delegated {
                 service_account,
                 user,
@@ -96,14 +92,14 @@ impl Grant {
                     scope,
                     issued: now,
                 }
-                .signing_input();
+                .signing_input()?;
                 let signature = signer
                     .sign_boxed(Algorithm::RsaSha256, private_key, input.as_bytes())
                     .await
                     .map_err(|error| {
                         format!("the service account's key could not sign: {error}")
                     })?;
-                Ok(google::asserting(&input, &signature))
+                google::asserting(&input, &signature)
             }
         }
     }

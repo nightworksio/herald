@@ -12,6 +12,8 @@ publish.workspace = true
 [dependencies]
 herald-ports.workspace = true
 jiff.workspace = true
+lunarlight-clock.workspace = true
+lunarlight-secret.workspace = true
 
 [dev-dependencies]
 pollster.workspace = true

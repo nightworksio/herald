@@ -13,6 +13,7 @@ const URL: &str = "HERALD_TEST_POSTGRES";
 const TIMEOUTS: Timeouts = Timeouts {
     connect: SignedDuration::from_secs(10),
     statement: SignedDuration::from_secs(30),
+    answer: SignedDuration::from_mins(5),
 };
 
 fn url() -> Option<String> {
@@ -250,6 +251,37 @@ async fn each_statement_answers_its_rows_and_the_rows_it_changed() {
 }
 
 #[tokio::test]
+async fn a_column_of_a_type_herald_does_not_read_is_refused_and_its_transaction_keeps_nothing() {
+    let Some(sql) = fresh("kinds").await else {
+        return;
+    };
+    let unread = SqlError::Unavailable {
+        reason: "a column holds neither an integer nor text".to_owned(),
+    };
+    for kind in ["7::int2", "'ab'::char(3)", "'n'::name", "'\\x00'::bytea"] {
+        let refused = sql
+            .transaction(vec![statement(&format!("SELECT {kind}"), vec![])])
+            .await;
+        assert_eq!(refused, Err(unread.clone()), "{kind}");
+    }
+    sql.transaction(vec![statement("CREATE TABLE t (a BIGINT)", vec![])])
+        .await
+        .unwrap();
+    let refused = sql
+        .transaction(vec![
+            statement("INSERT INTO t VALUES (1)", vec![]),
+            statement("SELECT '\\x00'::bytea", vec![]),
+        ])
+        .await;
+    assert_eq!(refused, Err(unread));
+    let count = sql
+        .transaction(vec![statement("SELECT count(*) FROM t", vec![])])
+        .await
+        .unwrap();
+    assert_eq!(count[0].rows, [[Value::Integer(0)]]);
+}
+
+#[tokio::test]
 async fn a_url_that_does_not_disable_tls_is_reached_over_tls_alone() {
     let Some(url) = url() else {
         return;
@@ -432,5 +464,26 @@ async fn a_statement_that_runs_past_its_timeout_is_cancelled() {
         panic!("a statement past its timeout is cancelled");
     };
     assert!(reason.contains("statement timeout"), "{reason}");
+    assert!(ran(&sql, "SELECT 1").await.is_ok());
+}
+
+#[tokio::test]
+async fn a_database_that_says_nothing_past_the_answer_bound_is_given_up_on_and_made_again() {
+    let Some(url) = url() else {
+        return;
+    };
+    let timeouts = Timeouts {
+        answer: SignedDuration::from_millis(300),
+        ..TIMEOUTS
+    };
+    let sql = NativePostgres::connect(&Secret::new(URL, url), timeouts)
+        .await
+        .unwrap();
+    assert_eq!(
+        ran(&sql, "SELECT pg_sleep(2)::text").await,
+        Err(SqlError::Unavailable {
+            reason: "the database did not answer within 300 ms".to_owned()
+        })
+    );
     assert!(ran(&sql, "SELECT 1").await.is_ok());
 }

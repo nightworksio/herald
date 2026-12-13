@@ -4,10 +4,11 @@ use std::future::Future;
 use herald_core::status;
 use herald_core::{Sent, Waits};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_http::{HeaderKind, Headers};
 use zeroize::Zeroize as _;
 
 use crate::outbound::Outbound;
-use crate::secret::{Secret, SecretText};
+use crate::secret::{Secret, SecretText, Segment};
 
 /// An HTTP method.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -129,17 +130,37 @@ impl Request {
     }
 
     /// The request, asked only where the resource changed since `etag` and
-    /// `last_modified`, each where given.
+    /// `last_modified`, each where given and a header carries it as it is
+    /// written. One holding a byte past ASCII is not echoed, as a client
+    /// may have read it with a byte it could not read replaced, so the
+    /// request asks without it.
     #[must_use]
     pub fn conditional(self, etag: Option<&str>, last_modified: Option<&str>) -> Self {
-        let request = match etag {
-            Some(etag) => self.header("If-None-Match", SecretText::plain(etag)),
+        self.echoing("If-None-Match", etag)
+            .echoing("If-Modified-Since", last_modified)
+    }
+
+    /// The request with the header `name` set to `value`, where it is given
+    /// and a header carries it as it is written.
+    fn echoing(self, name: &str, value: Option<&str>) -> Self {
+        match value.filter(|value| Headers::unwritable(name, value).is_none()) {
+            Some(value) => self.header(name, SecretText::plain(value)),
             None => self,
-        };
-        match last_modified {
-            Some(modified) => request.header("If-Modified-Since", SecretText::plain(modified)),
-            None => request,
         }
+    }
+
+    /// Why no client sends the request as it is written, naming the secret
+    /// at fault: a secret a header carries that holds a byte past ASCII, a
+    /// control byte other than a tab, or a space or a tab at either end.
+    /// None where a header carries each.
+    #[must_use]
+    pub fn unsendable(&self) -> Option<HttpError> {
+        self.headers.iter().find_map(|(name, value)| {
+            value.segments().iter().find_map(|segment| match segment {
+                Segment::Secret(secret) => uncarried(name, secret),
+                Segment::Plain(_) => None,
+            })
+        })
     }
 
     /// The request carrying `token` as its bearer token.
@@ -442,6 +463,22 @@ impl Response {
     }
 }
 
+/// Why a header named `name` cannot carry `secret` as it is written, naming
+/// the secret; none where it can.
+fn uncarried(name: &str, secret: &Secret) -> Option<HttpError> {
+    let value = secret.expose();
+    let fault = Headers::unwritable(name, value)
+        .filter(|fault| matches!(fault.reason(), HeaderKind::Value))?;
+    let held = match value.as_bytes().get(fault.at()) {
+        Some(b' ' | b'\t') => "a space or a tab at an end",
+        Some(byte) if byte.is_ascii() => "a control character",
+        _ => "a character past ASCII",
+    };
+    Some(HttpError::Unsendable {
+        reason: format!("the secret {} holds {held}", secret.name()),
+    })
+}
+
 /// The time an HTTP date names.
 fn http_date(text: &str) -> Option<Timestamp> {
     jiff::fmt::rfc2822::parse(text)
@@ -470,11 +507,21 @@ pub enum HttpError {
     },
     /// The host did not answer in time.
     TimedOut,
+    /// The request was not sent, because no client sends it as it is
+    /// written: a secret a header cannot carry, or a header that cannot be
+    /// written as one header.
+    Unsendable {
+        /// Why, naming no value: the secret at fault by its name, or neither
+        /// the header nor its value.
+        reason: String,
+    },
     /// The response's body is larger than the request reads, so none of it
     /// is held.
     Larger {
         /// The most bytes the request reads.
         most: usize,
+        /// The response's status code.
+        status: u16,
     },
 }
 
@@ -486,7 +533,10 @@ impl fmt::Display for HttpError {
                 write!(f, "the host could not be reached: {reason}")
             }
             Self::TimedOut => f.write_str("the host did not answer in time"),
-            Self::Larger { most } => write!(f, "the response is larger than {most} bytes"),
+            Self::Unsendable { reason } => {
+                write!(f, "the request cannot be sent as it is written: {reason}")
+            }
+            Self::Larger { most, .. } => write!(f, "the response is larger than {most} bytes"),
         }
     }
 }
@@ -501,10 +551,13 @@ impl HttpError {
     }
 
     /// Whether the request provably never left: refused before it was
-    /// sent, or no connection was made for it.
+    /// sent, unsendable as it is written, or no connection was made for it.
     #[must_use]
     pub const fn unsent(&self) -> bool {
-        matches!(self, Self::Refused { .. } | Self::Unconnected { .. })
+        matches!(
+            self,
+            Self::Refused { .. } | Self::Unsendable { .. } | Self::Unconnected { .. }
+        )
     }
 }
 
@@ -521,383 +574,4 @@ impl<H: Http> Http for &H {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_wiped_answer_holds_nothing_of_its_body() {
-        let mut answer = Response {
-            status: 200,
-            headers: Vec::new(),
-            body: b"held".to_vec(),
-        };
-        answer.wipe();
-        assert_eq!(answer.body, b"");
-    }
-
-    #[test]
-    fn a_request_reads_no_more_than_its_cap_its_ask_and_the_ceiling() {
-        let request = || Request::new(Method::Get, SecretText::plain("https://example.org"));
-        assert_eq!(request().most, Outbound::BODY_MOST);
-        assert_eq!(request().at_most(usize::MAX).most, Outbound::BODY_MOST);
-        assert_eq!(request().at_most(10).most, 10);
-        assert_eq!(request().within(Outbound::BODY).most, Outbound::BODY);
-        assert_eq!(request().at_most(10).within(20).most, 10);
-        assert_eq!(request().at_most(20).within(10).most, 10);
-    }
-
-    #[test]
-    fn only_a_get_or_a_request_said_repeatable_repeats() {
-        let request = |method| Request::new(method, SecretText::plain("https://example.org"));
-        assert!(request(Method::Get).repeats());
-        for method in [Method::Post, Method::Put, Method::Patch, Method::Delete] {
-            assert!(!request(method).repeats(), "{method:?}");
-            assert!(request(method).repeatable().repeats(), "{method:?}");
-        }
-    }
-
-    #[test]
-    fn a_request_asks_for_the_type_it_accepts() {
-        let request = Request::new(Method::Get, SecretText::plain("https://example.org"))
-            .accepting("application/json");
-        let held: Vec<(&str, String)> = request
-            .headers
-            .iter()
-            .map(|(name, value)| (name.as_str(), value.redacted()))
-            .collect();
-        assert_eq!(held, [("Accept", "application/json".to_owned())]);
-    }
-
-    #[test]
-    fn a_replaced_header_is_held_once_whatever_its_case() {
-        let request = Request::new(Method::Get, SecretText::plain("https://example.org"))
-            .header("accept", SecretText::plain("a"))
-            .header("X-Kept", SecretText::plain("k"))
-            .accepting("b")
-            .replacing("Accept", SecretText::plain("c"));
-        let held: Vec<(&str, String)> = request
-            .headers
-            .iter()
-            .map(|(name, value)| (name.as_str(), value.redacted()))
-            .collect();
-        assert_eq!(
-            held,
-            [("X-Kept", "k".to_owned()), ("Accept", "c".to_owned())]
-        );
-    }
-
-    fn answered(headers: &[(&str, &str)]) -> Response {
-        Response {
-            status: 429,
-            headers: headers
-                .iter()
-                .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
-                .collect(),
-            body: Vec::new(),
-        }
-    }
-
-    const SENT: (&str, &str) = ("Date", "Sun, 08 Nov 2026 22:00:00 GMT");
-
-    #[test]
-    fn only_401_and_403_refuse_a_credential() {
-        let refuses = |status| {
-            Response {
-                status,
-                ..answered(&[])
-            }
-            .refuses_credential()
-        };
-        assert!(refuses(401));
-        assert!(refuses(403));
-        assert!(!refuses(400));
-        assert!(!refuses(402));
-        assert!(!refuses(404));
-        assert!(!refuses(429));
-    }
-
-    #[test]
-    fn retry_after_names_seconds_or_a_date_measured_from_the_answer_s_own() {
-        let after = |value| answered(&[SENT, ("Retry-After", value)]).retry_after();
-        assert_eq!(after("120"), Some(SignedDuration::from_secs(120)));
-        assert_eq!(after(" 1.5 "), Some(SignedDuration::from_millis(1_500)));
-        assert_eq!(after("0"), Some(SignedDuration::ZERO));
-        assert_eq!(
-            after("Sun, 08 Nov 2026 22:05:00 GMT"),
-            Some(SignedDuration::from_mins(5))
-        );
-        for unread in ["-1", "NaN", "inf", "soon", "Sun, 08 Nov 2026 21:59:59 GMT"] {
-            assert_eq!(after(unread), None, "{unread}");
-        }
-        assert_eq!(answered(&[]).retry_after(), None);
-        let undated = answered(&[("retry-after", "Sun, 08 Nov 2026 22:05:00 GMT")]);
-        assert_eq!(undated.retry_after(), None);
-        assert_eq!(
-            answered(&[("retry-after", "7")]).retry_after(),
-            Some(SignedDuration::from_secs(7))
-        );
-    }
-
-    fn status(status: u16, headers: &[(&str, &str)]) -> Response {
-        Response {
-            status,
-            ..answered(headers)
-        }
-    }
-
-    const WAITS: Waits = Waits {
-        outage: SignedDuration::from_secs(3),
-        limited: SignedDuration::from_secs(9),
-    };
-
-    #[test]
-    fn a_wait_is_the_one_the_body_names_else_retry_after_else_the_status_s_own() {
-        let named = Some(SignedDuration::from_secs(1));
-        let limited = status(429, &[("Retry-After", "2")]);
-        assert_eq!(limited.wait(WAITS, named), named);
-        assert_eq!(
-            limited.wait(WAITS, None),
-            Some(SignedDuration::from_secs(2))
-        );
-        assert_eq!(status(429, &[]).wait(WAITS, None), Some(WAITS.limited));
-        assert_eq!(status(503, &[]).wait(WAITS, None), Some(WAITS.outage));
-        assert_eq!(
-            status(400, &[("Retry-After", "2")]).wait(WAITS, named),
-            None
-        );
-    }
-
-    #[test]
-    fn trouble_is_a_wait_a_refusal_naming_who_and_what_was_said_or_none() {
-        let said = || " Missing Access ".to_owned();
-        assert_eq!(
-            status(429, &[]).failure(WAITS, None, "Discord", said),
-            Some(Sent::RetryAfter(WAITS.limited))
-        );
-        assert_eq!(
-            status(403, &[]).failure(WAITS, None, "Discord", said),
-            Some(Sent::Refused(
-                "Discord refused it with 403: Missing Access; check what herald's credential is allowed to do there".to_owned()
-            ))
-        );
-        assert_eq!(
-            status(404, &[]).failure(WAITS, None, "the inbox", String::new),
-            Some(Sent::Refused(
-                "the inbox refused it with 404; check the names and ids the config gives"
-                    .to_owned()
-            ))
-        );
-        assert_eq!(status(204, &[]).failure(WAITS, None, "Discord", said), None);
-    }
-
-    #[test]
-    fn took_says_what_was_refused_and_any_wait_asked_for() {
-        let said = || "slow down".to_owned();
-        assert_eq!(status(200, &[]).accepted(None, "Slack", said), Ok(()));
-        assert_eq!(
-            status(500, &[]).accepted(None, "Slack", String::new),
-            Err("Slack refused it with 500".to_owned())
-        );
-        assert_eq!(
-            status(429, &[("Retry-After", "3")]).accepted(None, "Slack", said),
-            Err("Slack refused it with 429: slow down, and asked to wait 3s; herald sent more than the platform takes at once".to_owned())
-        );
-        assert_eq!(
-            status(429, &[]).accepted(Some(SignedDuration::from_millis(1_500)), "Slack", said),
-            Err("Slack refused it with 429: slow down, and asked to wait 1s 500ms; herald sent more than the platform takes at once".to_owned())
-        );
-    }
-
-    #[test]
-    fn a_wait_until_a_time_is_measured_from_the_answer_s_date() {
-        let sent = answered(&[SENT]);
-        let at = |text: &str| text.parse::<Timestamp>().unwrap();
-        assert_eq!(sent.date(), Some(at("2026-11-08T22:00:00Z")));
-        assert_eq!(
-            sent.until(at("2026-11-08T22:00:30Z")),
-            Some(SignedDuration::from_secs(30))
-        );
-        assert_eq!(
-            sent.until(at("2026-11-08T22:00:00Z")),
-            Some(SignedDuration::ZERO)
-        );
-        assert_eq!(sent.until(at("2026-11-08T21:00:00Z")), None);
-        assert_eq!(answered(&[]).until(at("2026-11-08T22:00:30Z")), None);
-        assert_eq!(answered(&[("Date", "yesterday")]).date(), None);
-    }
-
-    #[test]
-    fn each_method_is_spelled_as_http_spells_it() {
-        let methods = [
-            Method::Get,
-            Method::Post,
-            Method::Put,
-            Method::Patch,
-            Method::Delete,
-        ];
-        let names: Vec<&str> = methods.iter().map(|method| method.as_str()).collect();
-        assert_eq!(names, ["GET", "POST", "PUT", "PATCH", "DELETE"]);
-    }
-
-    #[test]
-    fn a_request_displays_with_its_secrets_redacted() {
-        let request = Request::new(
-            Method::Post,
-            SecretText::plain("https://discord.com/api/v10/channels/1/messages"),
-        )
-        .header(
-            "Authorization",
-            SecretText::plain("Bot ").then_secret(Secret::new("TOKEN", "hunter2")),
-        )
-        .header("Content-Type", SecretText::plain(herald_core::media::JSON))
-        .body(r#"{"content":"hi"}"#);
-        assert_eq!(
-            request.with_body().to_string(),
-            "POST https://discord.com/api/v10/channels/1/messages\nAuthorization: Bot «secret:TOKEN»\nContent-Type: application/json\n\n{\"content\":\"hi\"}"
-        );
-        assert_eq!(
-            request.to_string(),
-            "POST https://discord.com/api/v10/channels/1/messages\nAuthorization: Bot «secret:TOKEN»\nContent-Type: application/json\n\n16 bytes"
-        );
-    }
-
-    #[test]
-    fn a_request_carries_a_bearer_token_and_herald_s_user_agent() {
-        let request = Request::new(Method::Get, SecretText::plain("https://example.org"))
-            .bearer(Secret::new("TOKEN", "hunter2"))
-            .identified();
-        assert_eq!(
-            request.to_string(),
-            format!(
-                "GET https://example.org\nAuthorization: Bearer «secret:TOKEN»\nUser-Agent: {USER_AGENT}"
-            )
-        );
-        assert_eq!(request.headers[0].1.expose(), "Bearer hunter2");
-    }
-
-    #[test]
-    fn a_sealed_body_is_sent_as_it_is_and_shown_by_its_length_alone() {
-        let request = Request::new(Method::Post, SecretText::plain("https://hub.example/auth"))
-            .header(
-                "Authorization",
-                SecretText::plain("Bearer ").then_secret(Secret::new("HUB", "pat-1")),
-            )
-            .sealed_body(r#"{"secret":"pat-1"}"#);
-        assert_eq!(request.body, br#"{"secret":"pat-1"}"#);
-        assert!(request.sealed);
-        let shown = [
-            request.to_string(),
-            request.with_body().to_string(),
-            format!("{request:?}"),
-        ];
-        for shown in &shown {
-            assert!(!shown.contains("pat-1"), "{shown}");
-        }
-        assert!(shown[1].ends_with("«sealed: 18 bytes»"), "{}", shown[1]);
-        assert!(shown[2].contains("18 bytes"), "{}", shown[2]);
-        assert!(!Request::new(Method::Get, SecretText::plain("https://example.org")).sealed);
-    }
-
-    #[test]
-    fn a_request_without_a_body_displays_no_blank_line() {
-        let request = Request::new(Method::Get, SecretText::plain("https://example.org"));
-        assert_eq!(request.to_string(), "GET https://example.org");
-        assert_eq!(request.with_body().to_string(), "GET https://example.org");
-    }
-
-    #[test]
-    fn a_base_reads_as_its_url_or_as_every_public_address() {
-        assert_eq!(
-            Base::At("https://discord.com/api").to_string(),
-            "https://discord.com/api"
-        );
-        assert_eq!(Base::Public.to_string(), "every public address");
-        let bases = [
-            "https://a.example".to_owned(),
-            "https://b.example".to_owned(),
-        ];
-        assert_eq!(
-            Base::Among(&bases).to_string(),
-            "https://a.example, https://b.example"
-        );
-        assert_eq!(Base::Among(&bases).bases(), Some(bases.to_vec()));
-        assert_eq!(
-            Base::At("https://a.example").bases(),
-            Some(vec!["https://a.example".to_owned()])
-        );
-        assert_eq!(Base::Public.bases(), None);
-    }
-
-    #[test]
-    fn a_response_finds_its_headers_without_regard_to_case() {
-        let response = Response {
-            status: 200,
-            headers: vec![("Content-Type".to_owned(), "application/json".to_owned())],
-            body: Vec::new(),
-        };
-        assert_eq!(response.header("content-type"), Some("application/json"));
-        assert_eq!(response.header("etag"), None);
-    }
-
-    #[test]
-    fn only_a_json_content_type_is_json_whatever_its_parameters() {
-        let typed = |value: Option<&str>| Response {
-            status: 403,
-            headers: value
-                .map(|value| vec![("content-type".to_owned(), value.to_owned())])
-                .unwrap_or_default(),
-            body: b"{}".to_vec(),
-        };
-        assert!(typed(Some("application/json")).is_json());
-        assert!(typed(Some(" Application/JSON ; charset=utf-8")).is_json());
-        assert!(!typed(Some("text/html; charset=utf-8")).is_json());
-        assert!(!typed(Some("application/jsonp")).is_json());
-        assert!(!typed(None).is_json());
-    }
-
-    #[test]
-    fn only_a_2xx_status_succeeded() {
-        let response = |status| Response {
-            status,
-            headers: Vec::new(),
-            body: Vec::new(),
-        };
-        assert!(!response(199).succeeded());
-        assert!(response(200).succeeded());
-        assert!(response(299).succeeded());
-        assert!(!response(300).succeeded());
-    }
-
-    #[test]
-    fn every_http_error_reads_as_a_sentence() {
-        assert_eq!(
-            HttpError::Refused {
-                url: "http://10.0.0.1".to_owned()
-            }
-            .to_string(),
-            "http://10.0.0.1 is not a host this destination may reach"
-        );
-        assert_eq!(
-            HttpError::unreachable("dns").to_string(),
-            "the host could not be reached: dns"
-        );
-        assert_eq!(
-            HttpError::TimedOut.to_string(),
-            "the host did not answer in time"
-        );
-        let unconnected = HttpError::Unconnected {
-            reason: "connection refused".to_owned(),
-        };
-        assert_eq!(
-            unconnected.to_string(),
-            "the host could not be reached: connection refused"
-        );
-        assert!(unconnected.unsent());
-        assert!(HttpError::Refused { url: String::new() }.unsent());
-        assert!(!HttpError::unreachable("reset").unsent());
-        assert!(!HttpError::TimedOut.unsent());
-        let larger = HttpError::Larger { most: 4 };
-        assert_eq!(larger.to_string(), "the response is larger than 4 bytes");
-        assert!(!larger.unsent());
-    }
-}
+mod tests;

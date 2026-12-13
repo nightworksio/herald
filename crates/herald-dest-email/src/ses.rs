@@ -1,4 +1,4 @@
-use herald_aws::{Endpoint, Signing, signed};
+use herald_aws::{Endpoint, Signing, Unsigned, signed};
 use herald_core::{Sent, Waits, base64_of, media};
 use herald_kinds::Probe;
 use herald_ports::{DynHttp, HttpError, Method, Request, Response, Secret, SecretText};
@@ -162,7 +162,17 @@ impl Ses {
     }
 
     /// `request` to `path`, signed at `now`.
-    fn signed(&self, request: Request, path: &str, kind: Option<&str>, now: Timestamp) -> Request {
+    ///
+    /// # Errors
+    ///
+    /// Why it cannot be signed, so that it is not sent.
+    fn signed(
+        &self,
+        request: Request,
+        path: &str,
+        kind: Option<&str>,
+        now: Timestamp,
+    ) -> Result<Request, Unsigned> {
         let signing = Signing {
             access_key_id: &self.credentials.access_key_id,
             secret_access_key: &self.credentials.secret_access_key,
@@ -185,8 +195,16 @@ impl Ses {
     /// `now`: the whole message in base64, its sender, its recipients each
     /// in the list it stands in, `bcc` among them outside the message, and
     /// open and click tracking off.
-    #[must_use]
-    pub fn request(&self, written: &Written, recipients: &Recipients, now: Timestamp) -> Request {
+    ///
+    /// # Errors
+    ///
+    /// Why it cannot be signed, so that it is not sent.
+    pub fn request(
+        &self,
+        written: &Written,
+        recipients: &Recipients,
+        now: Timestamp,
+    ) -> Result<Request, Unsigned> {
         let mut destination = Map::new();
         for (field, listed) in [
             ("ToAddresses", recipients.to()),
@@ -229,9 +247,15 @@ impl Ses {
         now: Timestamp,
         waits: Waits,
     ) -> Result<Sent, HttpError> {
-        let answer = http
-            .send_boxed(self.request(written, recipients, now))
-            .await?;
+        let request = match self.request(written, recipients, now) {
+            Ok(request) => request,
+            Err(unsigned) => {
+                return Ok(Sent::Refused(format!(
+                    "{SES} could not be asked: {unsigned}"
+                )));
+            }
+        };
+        let answer = http.send_boxed(request).await?;
         Ok(sent(&answer, waits))
     }
 
@@ -241,10 +265,15 @@ impl Ses {
     pub async fn probe(&self, http: &dyn DynHttp, now: Timestamp) -> Vec<Probe> {
         let request =
             Request::new(Method::Get, SecretText::plain(self.endpoint.at(ACCOUNT))).identified();
-        match http
-            .send_boxed(self.signed(request, ACCOUNT, None, now))
-            .await
-        {
+        let request = match self.signed(request, ACCOUNT, None, now) {
+            Ok(request) => request,
+            Err(unsigned) => {
+                return vec![Probe::Credential(format!(
+                    "{SES} could not be asked: {unsigned}"
+                ))];
+            }
+        };
+        match http.send_boxed(request).await {
             Ok(answer) => self.account(&answer),
             Err(error) => vec![Probe::Credential(format!(
                 "{SES} could not be asked: {error}"

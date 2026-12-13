@@ -127,14 +127,32 @@ pub(super) fn listed(
         .collect())
 }
 
+/// The query that holds a listing to the issues changed at or after
+/// `since`, where it is given.
+fn changed_since(since: Option<Timestamp>) -> String {
+    since
+        .map(|since| format!("&since={since}"))
+        .unwrap_or_default()
+}
+
 /// The path, under a repository, of the newest `page` issues on GitHub,
-/// the most recently updated first.
-pub(super) fn listing_path(page: usize) -> String {
-    format!("/issues?state=all&sort=updated&direction=desc&per_page={page}")
+/// the most recently updated first, and only those updated at or after
+/// `since` where it is given.
+pub(super) fn listing_path(page: usize, since: Option<Timestamp>) -> String {
+    format!(
+        "/issues?state=all&sort=updated&direction=desc&per_page={page}{}",
+        changed_since(since)
+    )
 }
 
 /// The path, under a repository, of the newest `page` issues on Forgejo,
-/// the most recently updated first.
-pub(super) fn forgejo_listing_path(page: usize) -> String {
-    format!("/issues?state=all&type=issues&sort=recentupdate&limit={page}")
+/// the most recently updated first, and only those updated at or after
+/// `since` where it is given: Gitea lists a repository's issues newest
+/// opened first, whatever `sort` asks, so an issue opened long ago and
+/// changed since is listed past the issues opened after it.
+pub(super) fn forgejo_listing_path(page: usize, since: Option<Timestamp>) -> String {
+    format!(
+        "/issues?state=all&type=issues&sort=recentupdate&limit={page}{}",
+        changed_since(since)
+    )
 }

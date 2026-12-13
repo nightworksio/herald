@@ -283,7 +283,10 @@ impl herald_ports::Http for Capped {
         let most = request.most;
         let answer = self.0.send(request).await?;
         if answer.body.len() > most {
-            return Err(HttpError::Larger { most });
+            return Err(HttpError::Larger {
+                most,
+                status: answer.status,
+            });
         }
         Ok(answer)
     }

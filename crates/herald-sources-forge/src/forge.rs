@@ -593,13 +593,7 @@ impl Forge {
     }
 }
 
-/// The validators `response` returns.
-pub(crate) fn validators(response: &Response) -> Validators {
-    Validators {
-        etag: response.header("etag").map(ToOwned::to_owned),
-        last_modified: response.header("last-modified").map(ToOwned::to_owned),
-    }
-}
+pub(crate) use herald_wire::validators;
 
 /// `request` to `forge`, as the forge is asked: with the headers it reads,
 /// and carrying `token` where there is one.

@@ -65,13 +65,14 @@ export async function sqlite(file, busy) {
 const answered = (result) =>
   result.fields?.length ? { rows: result.rows, changed: 0 } : { rows: [], changed: result.rowCount ?? 0 };
 
-export async function postgres({ url, connect, statement }, driver = () => import("pg")) {
+export async function postgres({ url, connect, statement, answer }, driver = () => import("pg")) {
   const { default: pg } = await driver();
   const pool = new pg.Pool({
     connectionString: url,
     max: 1,
     connectionTimeoutMillis: connect,
     statement_timeout: statement,
+    query_timeout: answer,
     allowExitOnIdle: true,
     types: { getTypeParser: (oid, format) => (oid === INT8 ? BigInt : pg.types.getTypeParser(oid, format)) },
   });

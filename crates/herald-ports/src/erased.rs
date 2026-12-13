@@ -327,6 +327,12 @@ impl Http for Erased<'_, dyn DynHttp + '_> {
     }
 }
 
+impl Timer for Erased<'_, dyn DynTimer + '_> {
+    fn sleep(&self, duration: std::time::Duration) -> impl Future<Output = ()> + Send {
+        self.0.sleep_boxed(duration)
+    }
+}
+
 impl Signer for Erased<'_, dyn DynSigner + '_> {
     async fn sign(
         &self,

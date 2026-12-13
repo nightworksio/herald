@@ -625,3 +625,38 @@ fn the_doctor_s_read_is_declared() {
         Vec::<String>::new()
     );
 }
+
+#[test]
+fn a_key_id_no_header_can_carry_sends_nothing_and_says_why() {
+    let carried = credentials(false);
+    let unsendable = Ses::new(
+        &regional("eu-west-1", false, false).unwrap(),
+        "eu-west-1",
+        Credentials {
+            access_key_id: Secret::new("AWS_ACCESS_KEY_ID", "id\r\nX-Injected: 1"),
+            ..carried
+        },
+        None,
+    );
+    let why = "Amazon SES could not be asked: the secret AWS_ACCESS_KEY_ID holds a character no header can carry, so no request is signed with it";
+    let http = ScriptedHttp::new(Vec::new());
+    let said = sent(
+        &email_through(unsendable.clone(), 262_144),
+        &http,
+        &Step::Post,
+        &announced(),
+    );
+    assert_eq!(said, Sent::Refused(why.to_owned()));
+    let probes = pollster::block_on(email_through(unsendable, 262_144).probe(
+        &http,
+        &Delivery::default(),
+        Probing {
+            streams: &herald_ports::Unstreamed,
+            signer: &herald_testing::FakeSigner,
+            recorded: Recorded::Kept,
+            now: now(),
+        },
+    ));
+    assert_eq!(probes, [Probe::Credential(why.to_owned())]);
+    assert_eq!(http.requests().len(), 0);
+}

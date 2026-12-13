@@ -3,11 +3,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use std::fmt;
 
+use herald_lunarlight::{Lunarlight, outcome_to_herald, request_to_lunarlight};
 use herald_ports::{
-    Binding, Clock, DynInfer, DynTimer, Heard, Http, HttpError, Infer, InferError, Inference,
-    Outbound, Request, Response, Retry, Scrubber,
+    Binding, Clock, DynInfer, DynTimer, Erased, Heard, Http, HttpError, Infer, InferError,
+    Inference, Outbound, Request, Response, Retry, Scrubber,
 };
-use jiff::{SignedDuration, Timestamp};
+use jiff::Timestamp;
 
 use crate::host::Host;
 
@@ -17,7 +18,9 @@ use crate::host::Host;
 /// scrubber herald's log and output share, a token minted at run time
 /// among them, each request heard where it is given what hears it
 /// (ADR-0089), and a request it may repeat sent again as its retry says
-/// where it is given what waits (ADR-0125).
+/// where it is given what waits, by Lunarlight's retrying (ADR-0125,
+/// ADR-0143). A request carrying a secret no header carries is not sent,
+/// and its error names the secret.
 #[derive(Debug, Clone)]
 pub struct Counted<H> {
     http: H,
@@ -68,18 +71,6 @@ impl Retrying {
     pub(crate) fn within(self, deadlines: Option<Deadlines>) -> Self {
         Self { deadlines, ..self }
     }
-
-    /// How long to wait before sending again a request whose sending
-    /// numbered `sent` came to `answer`; none where it is not sent again,
-    /// or the wait would end at or past when a run under way is stopped.
-    fn wait(&self, sent: u32, answer: &Result<Response, HttpError>) -> Option<SignedDuration> {
-        self.retry.wait(sent, answer).filter(|wait| {
-            !self
-                .deadlines
-                .as_ref()
-                .is_some_and(|deadlines| deadlines.crossed(*wait))
-        })
-    }
 }
 
 impl fmt::Debug for Retrying {
@@ -125,22 +116,31 @@ impl Deadlines {
         }
     }
 
-    /// Whether a wait of `wait` from now ends at or past the earliest held.
-    fn crossed(&self, wait: SignedDuration) -> bool {
-        let earliest = self
-            .held
+    /// The earliest held, where one is.
+    fn earliest(&self) -> Option<Timestamp> {
+        self.held
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .iter()
             .min()
-            .copied();
-        earliest.is_some_and(|until| {
-            !self
-                .clock
-                .now()
-                .checked_add(wait)
-                .is_ok_and(|end| end < until)
-        })
+            .copied()
+    }
+}
+
+/// The host's clock, which Lunarlight's retry reads the deadlines on.
+impl Clock for Deadlines {
+    fn now(&self) -> Timestamp {
+        self.clock.now()
+    }
+}
+
+/// Each sending of a request a [`Counted`] sends again, as herald's one
+/// sending: counted, its secrets known to the scrubber and heard.
+struct Sending<'c, H>(&'c Counted<H>);
+
+impl<H: Http> Http for Sending<'_, H> {
+    fn send(&self, request: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
+        self.0.once(request)
     }
 }
 
@@ -219,18 +219,29 @@ impl<H: Http> Counted<H> {
 
 impl<H: Http> Http for Counted<H> {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
-        let Some(timer) = self.retrying.timer.as_ref().filter(|_| request.repeats()) else {
+        if let Some(unsendable) = request.unsendable() {
+            return Err(unsendable);
+        }
+        let Some(timer) = self.retrying.timer.as_deref().filter(|_| request.repeats()) else {
             return self.once(request).await;
         };
-        let mut sent = 0;
-        loop {
-            let answer = self.once(request.clone()).await;
-            let Some(wait) = self.retrying.wait(sent, &answer) else {
-                return answer;
-            };
-            timer.sleep_boxed(wait.unsigned_abs()).await;
-            sent += 1;
+        if let Some(scrubber) = &self.scrubber {
+            scrubber.sent(&request);
         }
+        let most = request.most;
+        let (client, request) = (Lunarlight(Sending(self)), request_to_lunarlight(request));
+        let timer = Lunarlight(Erased::<dyn DynTimer>(timer));
+        let retry = self.retrying.retry;
+        let sent = if let Some(deadlines) = self.retrying.deadlines.clone() {
+            let clock = Lunarlight(deadlines.clone());
+            let retrying = lunarlight_pace::Retrying::deciding(client, clock, timer, retry)
+                .until_read(move || deadlines.earliest());
+            lunarlight_http::Http::send(&retrying, request).await
+        } else {
+            let retrying = lunarlight_pace::Retrying::deciding_without_clock(client, timer, retry);
+            lunarlight_http::Http::send(&retrying, request).await
+        };
+        outcome_to_herald(sent, most)
     }
 }
 
@@ -264,6 +275,7 @@ impl Infer for Counted<Arc<dyn DynInfer>> {
 #[cfg(test)]
 mod tests {
     use herald_ports::{Method, SecretText};
+    use jiff::SignedDuration;
 
     use super::*;
 
@@ -316,6 +328,61 @@ mod tests {
         });
         assert_eq!(made.load(Ordering::Relaxed), 2);
         assert_eq!(heard.noted().len(), 1);
+    }
+
+    #[test]
+    fn a_token_sent_again_across_lunarlight_is_held_until_its_expiry_and_the_margin() {
+        let clock = herald_testing::FakeClock::at(jiff::Timestamp::UNIX_EPOCH);
+        let scrubber = Scrubber::new(herald_config::Log::SCRUB_FROM).timed(clock.clone());
+        let counted = Counted::scrubbed(Answering, Arc::new(AtomicUsize::new(0)), scrubber.clone());
+        let token = "minted-installation-token-of-the-app";
+        let expires = jiff::Timestamp::UNIX_EPOCH + SignedDuration::from_hours(1);
+        let request =
+            Request::new(Method::Get, SecretText::plain("https://api.github.com/")).bearer(
+                herald_ports::Secret::expiring("github_apps.release", token, expires),
+            );
+        let crossed = herald_lunarlight::request_to_herald(
+            herald_lunarlight::request_to_lunarlight(request.clone()),
+        )
+        .unwrap();
+        pollster::block_on(async {
+            assert!(counted.send(request).await.is_ok());
+            clock.advance(SignedDuration::from_mins(50));
+            assert!(counted.send(crossed).await.is_ok());
+        });
+        clock.advance(SignedDuration::from_mins(20));
+        assert_eq!(scrubber.scrubbed(token), "«secret:github_apps.release»");
+        clock.advance(SignedDuration::from_mins(1));
+        assert_eq!(scrubber.scrubbed(token), token);
+    }
+
+    #[test]
+    fn a_request_carrying_a_secret_no_header_carries_is_not_sent_counted_or_heard() {
+        let made = Arc::new(AtomicUsize::new(0));
+        let heard = Heard::hearing(herald_testing::FakeClock::at(jiff::Timestamp::UNIX_EPOCH));
+        let timer = Arc::new(herald_testing::FakeTimer::default());
+        let scrubber = Scrubber::new(herald_config::Log::SCRUB_FROM);
+        let answers = failing(vec![Ok(status(200))]);
+        let counted = Counted::scrubbed(answers, Arc::clone(&made), scrubber.clone())
+            .hearing(heard.clone())
+            .retrying(Retrying::new(Retry::STANDARD, Some(timer.clone())));
+        let request = |token: &str| {
+            Request::new(Method::Get, SecretText::plain("https://forge.example/x"))
+                .bearer(herald_ports::Secret::new("FORGE_TOKEN", token))
+        };
+        let answer = pollster::block_on(counted.send(request("token\n")));
+        assert_eq!(
+            answer.map_err(|error| error.to_string()),
+            Err("the request cannot be sent as it is written: the secret FORGE_TOKEN holds a control character".to_owned())
+        );
+        assert_eq!(made.load(Ordering::Relaxed), 0);
+        assert_eq!(heard.noted().len(), 0);
+        let sent = pollster::block_on(counted.send(request("carried-token")));
+        assert_eq!(sent.map(|response| response.status).ok(), Some(200));
+        assert_eq!(made.load(Ordering::Relaxed), 1);
+        assert_eq!(heard.noted().len(), 1);
+        assert_eq!(scrubber.scrubbed("carried-token"), "«secret:FORGE_TOKEN»");
+        assert_eq!(timer.waited(), Vec::<std::time::Duration>::new());
     }
 
     struct Failing {

@@ -54,6 +54,7 @@ fn a_postgres_store_reads_its_connection_url_from_a_secret_it_names() {
             },
             connect_timeout: None,
             statement_timeout: None,
+            answer_timeout: None,
         })
     );
     let Some(defaults) = named.store.of::<herald_store_postgres::StoreOptions>() else {
@@ -84,6 +85,57 @@ fn a_postgres_store_reads_its_connection_url_from_a_secret_it_names() {
         config("").unwrap_err(),
         "herald.toml:2:1 store: missing field `url`; give it, such as url = { secret = \"NAME\" }"
     );
+}
+
+#[test]
+fn a_postgres_store_waits_five_minutes_for_an_answer_or_as_long_as_it_names_and_no_timeout_is_zero()
+{
+    let url = "url = { secret = \"HERALD_POSTGRES_URL\" }\n";
+    let answer = |options: &str| {
+        kind("postgres", &format!("{url}{options}")).map(|config| {
+            config
+                .store
+                .of::<herald_store_postgres::StoreOptions>()
+                .map(herald_store_postgres::StoreOptions::answer_timeout)
+        })
+    };
+    assert_eq!(answer(""), Ok(Some(herald_store_postgres::ANSWER_TIMEOUT)));
+    assert_eq!(
+        answer("answer_timeout = \"90s\"\n"),
+        Ok(Some(jiff::SignedDuration::from_secs(90)))
+    );
+    for key in ["answer_timeout", "statement_timeout", "connect_timeout"] {
+        for zero in ["0s", "0ms", "0m"] {
+            let refused = answer(&format!("{key} = \"{zero}\"\n")).unwrap_err();
+            assert!(refused.contains(key), "{key} = {zero}: {refused}");
+        }
+    }
+}
+
+#[test]
+fn a_postgres_store_takes_no_timeout_longer_than_postgres_holds() {
+    let url = "url = { secret = \"HERALD_POSTGRES_URL\" }\n";
+    let most = kind(
+        "postgres",
+        &format!("{url}statement_timeout = \"2147483647ms\"\n"),
+    )
+    .unwrap();
+    let Some(most) = most.store.of::<herald_store_postgres::StoreOptions>() else {
+        panic!("expected a postgres store");
+    };
+    assert_eq!(
+        most.statement_timeout(),
+        herald_store_postgres::MOST_TIMEOUT
+    );
+    for key in ["connect_timeout", "statement_timeout", "answer_timeout"] {
+        let refused = kind("postgres", &format!("{url}{key} = \"25d\"\n")).unwrap_err();
+        assert!(
+            refused.contains(&format!(
+                "store.{key}: 25d is longer than Postgres holds: a timeout is at most 2147483647ms"
+            )),
+            "{key}: {refused}"
+        );
+    }
 }
 
 fn kind(kind: &str, options: &str) -> Result<herald_config::Config, String> {
@@ -285,6 +337,23 @@ fn a_dynamodb_store_names_its_table_region_and_the_secrets_it_signs_with() {
         kind("markers", "").unwrap().store,
         ConfiguredStore::new(herald_store_markers::MarkersOptions {})
     );
+}
+
+#[test]
+fn a_dynamodb_store_s_region_and_endpoint_are_ones_a_request_can_be_signed_for() {
+    for (options, expected) in [
+        (
+            "region = \"eu_west_1\"\n",
+            "store.region: it is no AWS region; write it with ASCII letters, digits and `-` alone, such as \"eu-west-1\"",
+        ),
+        (
+            "endpoint = \"localhost:8000\"\n",
+            "store.endpoint: it is not an http:// or https:// URL with a host; give the endpoint's base URL, such as \"http://localhost:8000\"",
+        ),
+    ] {
+        let error = kind("dynamodb", options).unwrap_err();
+        assert!(error.contains(expected), "{error}");
+    }
 }
 
 #[test]

@@ -158,6 +158,10 @@ fn a_run_s_push_is_taken_as_its_name_proved_by_this_herald_and_audited_with_its_
             ("jti".to_owned(), "first-run".to_owned()),
             ("repository_id".to_owned(), "42".to_owned()),
             ("run_id".to_owned(), "7".to_owned()),
+            (
+                "sub".to_owned(),
+                "repo:org/ci:ref:refs/heads/main".to_owned()
+            ),
         ])
     );
     assert_eq!(entry.identity.as_deref(), Some("github.com/42/v1"));

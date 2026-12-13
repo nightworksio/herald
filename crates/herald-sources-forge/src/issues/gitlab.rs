@@ -178,12 +178,16 @@ pub(super) fn listed(limit: usize, body: &[u8]) -> Result<Vec<ForgeIssue>, Sourc
 
 /// The path, under a project, of its newest `page` issues, the most
 /// recently updated first, its confidential issues among them only where
-/// `confidential` says so.
-pub(super) fn listing_path(page: usize, confidential: bool) -> String {
+/// `confidential` says so, and only those updated at or after `since`
+/// where it is given.
+pub(super) fn listing_path(page: usize, confidential: bool, since: Option<Timestamp>) -> String {
     let only = if confidential {
         ""
     } else {
         "&confidential=false"
     };
-    format!("/issues?state=all&order_by=updated_at&sort=desc&per_page={page}{only}")
+    let since = since
+        .map(|since| format!("&updated_after={since}"))
+        .unwrap_or_default();
+    format!("/issues?state=all&order_by=updated_at&sort=desc&per_page={page}{only}{since}")
 }

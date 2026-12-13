@@ -7,11 +7,12 @@ pub mod google;
 pub mod microsoft;
 
 use std::future::Future;
-use std::sync::{PoisonError, RwLock};
 
 use herald_core::{Sent, Waits, media, unreserved};
-use herald_ports::{DynHttp, HttpError, Method, Request, Response, Secret, SecretText};
+use herald_lunarlight::{Unbridged, request_to_herald, secret_to_herald, secret_to_lunarlight};
+use herald_ports::{DynHttp, HttpError, Method, Request, Response, Secret, SecretText, USER_AGENT};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_oauth::{Client, Encoding, Grant, Preview};
 use serde::Deserialize;
 
 /// What a token answer may hold, in bytes.
@@ -38,25 +39,25 @@ struct Refusal {
     error_codes: Vec<u64>,
 }
 
-/// The token the last sign-in gave, and when it stops being sent.
+/// The token the last sign-in gave, and when it stops being sent, held by
+/// Lunarlight's held token.
 #[derive(Debug, Default)]
-pub struct Held(RwLock<Option<(Secret, Timestamp)>>);
+pub struct Held(lunarlight_oauth::Held);
 
 impl Held {
     /// The token it holds at `now`, where it holds one still sent.
     #[must_use]
     pub fn current(&self, now: Timestamp) -> Option<Secret> {
-        self.0
-            .read()
-            .unwrap_or_else(PoisonError::into_inner)
-            .as_ref()
-            .filter(|(_, until)| now < *until)
-            .map(|(token, _)| token.clone())
+        let held = self.0.current_at(now);
+        held.and_then(|token| secret_to_herald(&token).ok())
     }
 
-    /// It, holding `token` until `until`.
-    pub fn keep(&self, token: Secret, until: Timestamp) {
-        *self.0.write().unwrap_or_else(PoisonError::into_inner) = Some((token, until));
+    /// It, holding `token` until `until`, where the token does not expire
+    /// of itself.
+    pub fn keep(&self, token: &Secret, until: Timestamp) {
+        if let Ok(token) = secret_to_lunarlight(token) {
+            self.0.keep_until(token, until);
+        }
     }
 }
 
@@ -172,7 +173,7 @@ impl Service {
             Err(sent) => return Ok(Err(sent)),
         };
         if let Ok(until) = now.checked_add(lasts - MARGIN) {
-            held.keep(token.clone(), until);
+            held.keep(&token, until);
         }
         Ok(Ok(token))
     }
@@ -202,6 +203,60 @@ pub fn asking(url: String, body: String) -> Request {
         .accepting(media::JSON)
         .at_most(TOKEN_ANSWER)
         .sealed_body(body)
+}
+
+/// The sign-in presenting `grant` at `endpoint` as `client`, written by
+/// Lunarlight with its fields in `order` and encoded as herald encodes a
+/// form: herald's agent, JSON accepted, at most [`TOKEN_ANSWER`] bytes of
+/// the answer read, and its body shown nowhere. Where a credential it
+/// carries is empty, as each is in a preview, it is the request
+/// Lunarlight's preview of it writes.
+///
+/// # Errors
+///
+/// Why Lunarlight writes no such request.
+pub(crate) fn presenting(
+    grant: Grant,
+    order: &[&str],
+    endpoint: &str,
+    client: &Client,
+) -> Result<Request, String> {
+    let grant = grant
+        .order(order)
+        .encoding(Encoding::Unreserved)
+        .within(TOKEN_ANSWER)
+        .identified(USER_AGENT);
+    match grant.request(endpoint, client) {
+        Ok(request) => request_to_herald(request).map_err(unbridged),
+        Err(refused) => grant
+            .preview(endpoint, client)
+            .map(|preview| previewed(&preview))
+            .map_err(|_| refused.to_string()),
+    }
+}
+
+/// Why `why`, a value herald and Lunarlight hold apart, stops a sign-in.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "it is handed to map_err, which passes each error by value"
+)]
+pub(crate) fn unbridged(why: Unbridged) -> String {
+    why.to_string()
+}
+
+/// The request `preview` shows, its body sealed.
+fn previewed(preview: &Preview) -> Request {
+    preview
+        .headers()
+        .iter()
+        .fold(
+            Request::new(Method::Post, SecretText::plain(preview.url())),
+            |request, (name, value)| {
+                request.header(name.clone(), SecretText::plain(value.as_str()))
+            },
+        )
+        .at_most(TOKEN_ANSWER)
+        .sealed_body(preview.body().to_owned())
 }
 
 /// What a refused sign-in said: its error and Microsoft Entra's first

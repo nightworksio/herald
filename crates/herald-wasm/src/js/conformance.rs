@@ -6,7 +6,7 @@ use herald_records::{Dialect, SqlRecords};
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 
-use super::ports::{JsKv, JsSql};
+use super::ports::{JsDatabase, JsSql, deno_store};
 
 fn failed(failure: &impl ToString) -> JsError {
     JsError::new(&failure.to_string())
@@ -52,15 +52,28 @@ pub async fn sql_conformance(sql: JsValue, dialect: String) -> Result<(), JsErro
         .map_err(|failure| failed(&failure))
 }
 
+/// Runs the conformance suite every database passes over `d1`, a D1
+/// binding, through Lunarlight's D1 store.
+///
+/// # Errors
+///
+/// The first case the database fails.
+#[wasm_bindgen(js_name = d1Conformance)]
+pub async fn d1_conformance(d1: JsValue) -> Result<(), JsError> {
+    herald_testing::sql_conformance(&JsDatabase::opened(d1, true), Parameters::Question)
+        .await
+        .map_err(|failure| failed(&failure))
+}
+
 /// Runs the conformance suite every key-value store passes over `kv`, a
-/// store offering `get`, `setIf`, `deleteIf` and `list`.
+/// Deno KV store.
 ///
 /// # Errors
 ///
 /// The first case the store fails.
 #[wasm_bindgen(js_name = kvConformance)]
 pub async fn kv_conformance(kv: JsValue) -> Result<(), JsError> {
-    herald_testing::kv_conformance(&JsKv(SendWrapper::new(kv.unchecked_into())))
+    herald_testing::kv_conformance(&deno_store(kv))
         .await
         .map_err(|failure| failed(&failure))
 }

@@ -5,9 +5,10 @@
 use std::collections::BTreeMap;
 use std::collections::hash_map::RandomState;
 use std::fmt;
-use std::future::{Future, ready};
+use std::future::Future;
 use std::hash::{BuildHasher, Hasher};
-use std::path::{Path, PathBuf};
+#[cfg(test)]
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use herald_ports::{Clock, Secret, SecretError, Secrets};
@@ -17,26 +18,35 @@ use jiff::Timestamp;
 /// its secret is.
 pub(crate) const SECRETS_DIR: &str = "HERALD_SECRETS_DIR";
 
-/// What a variable naming the file one secret is in ends with.
-pub(crate) const FILE_SUFFIX: &str = "_FILE";
-
 /// Secrets from the environment, read once when it is made, from the files
 /// it names, read each time one is asked for (ADR-0007), and from a secret
 /// store read before it is used (ADR-0135): a secret is a variable, a file
 /// `<NAME>_FILE` names, a file named as it is in [`SECRETS_DIR`], or a value
 /// the store holds under its name. Its `Debug` names the secrets it holds,
 /// and shows none of their values.
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct EnvSecrets {
-    values: BTreeMap<String, String>,
-    held: BTreeMap<String, String>,
+    names: Vec<String>,
+    held: Vec<String>,
+    read: lunarlight_secret::EnvSecrets,
+}
+
+impl Default for EnvSecrets {
+    fn default() -> Self {
+        Self::from_vars([])
+    }
 }
 
 impl fmt::Debug for EnvSecrets {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self {
+            names,
+            held,
+            read: _,
+        } = self;
         f.debug_struct("EnvSecrets")
-            .field("names", &self.values.keys().collect::<Vec<_>>())
-            .field("held", &self.held.keys().collect::<Vec<_>>())
+            .field("names", names)
+            .field("held", held)
             .finish()
     }
 }
@@ -45,9 +55,12 @@ impl EnvSecrets {
     /// The secrets `vars` holds, as `(name, value)`.
     #[must_use]
     pub fn from_vars(vars: impl IntoIterator<Item = (String, String)>) -> Self {
+        let vars: BTreeMap<String, String> = vars.into_iter().collect();
         Self {
-            values: vars.into_iter().collect(),
-            held: BTreeMap::new(),
+            names: vars.keys().cloned().collect(),
+            held: Vec::new(),
+            read: lunarlight_secret::EnvSecrets::from_vars(vars)
+                .with_directory_variable(SECRETS_DIR),
         }
     }
 
@@ -55,74 +68,35 @@ impl EnvSecrets {
     /// `(name, value)` (ADR-0135).
     #[must_use]
     pub fn holding(self, held: impl IntoIterator<Item = (String, String)>) -> Self {
+        let held: BTreeMap<String, String> = held.into_iter().collect();
         Self {
-            held: held.into_iter().collect(),
+            held: held.keys().cloned().collect(),
+            read: self.read.holding(held),
             ..self
         }
     }
 }
 
-impl EnvSecrets {
-    fn set(&self, name: &str) -> Option<&String> {
-        self.values.get(name).filter(|value| !value.is_empty())
-    }
-
-    fn read(&self, name: &str) -> Result<Secret, SecretError> {
-        let given = self.set(name);
-        let named = self.set(&format!("{name}{FILE_SUFFIX}")).map(PathBuf::from);
-        let held = self
-            .set(SECRETS_DIR)
-            .filter(|_| filed(name))
-            .map(|dir| Path::new(dir).join(name))
-            .filter(|path| path.is_file());
-        let stored = self.held.get(name).filter(|value| !value.is_empty());
-        let ways = [
-            given.is_some(),
-            named.is_some(),
-            held.is_some(),
-            stored.is_some(),
-        ];
-        if ways.into_iter().filter(|way| *way).count() > 1 {
-            return Err(SecretError::Clashing {
-                name: name.to_owned(),
-            });
+fn heralds(error: lunarlight_secret::SecretError) -> SecretError {
+    use lunarlight_secret::SecretError as Lunarlight;
+    match error {
+        Lunarlight::Missing { name } => SecretError::Missing { name },
+        Lunarlight::Clashing { name } => SecretError::Clashing { name },
+        Lunarlight::Unreadable { name, path, reason } => {
+            SecretError::Unreadable { name, path, reason }
         }
-        let value = match (given.or(stored), named.or(held)) {
-            (Some(value), _) => Some(value.clone()),
-            (None, Some(path)) => file(name, &path)?,
-            (None, None) => None,
-        };
-        value
-            .map(|value| Secret::new(name, value))
-            .ok_or_else(|| SecretError::Missing {
-                name: name.to_owned(),
-            })
+        Lunarlight::Unavailable { name, reason } => SecretError::Unavailable { name, reason },
     }
-}
-
-/// Whether `name` names a file in the secrets directory itself, and not one
-/// under or above it.
-fn filed(name: &str) -> bool {
-    !name.contains(['/', '\\'])
-}
-
-/// The secret in the file at `path`, less one line ending, where it holds
-/// one.
-fn file(name: &str, path: &Path) -> Result<Option<String>, SecretError> {
-    let text = std::fs::read_to_string(path).map_err(|error| SecretError::Unreadable {
-        name: name.to_owned(),
-        path: path.display().to_string(),
-        reason: error.kind().to_string(),
-    })?;
-    let value = text.strip_suffix('\n').map_or(text.as_str(), |line| {
-        line.strip_suffix('\r').unwrap_or(line)
-    });
-    Ok(Some(value.to_owned()).filter(|value| !value.is_empty()))
 }
 
 impl Secrets for EnvSecrets {
     fn secret(&self, name: &str) -> impl Future<Output = Result<Secret, SecretError>> + Send {
-        ready(self.read(name))
+        let read = lunarlight_secret::Secrets::get(&self.read, name);
+        async move {
+            read.await
+                .map(|secret| Secret::new(name, secret.expose().as_str()))
+                .map_err(heralds)
+        }
     }
 }
 
@@ -145,7 +119,7 @@ pub struct SystemClock;
 
 impl Clock for SystemClock {
     fn now(&self) -> Timestamp {
-        Timestamp::now()
+        lunarlight_clock::Clock::now(&lunarlight_clock::SystemClock)
     }
 }
 
@@ -361,6 +335,60 @@ mod tests {
         }
         let empty_beside_file = vars(&[("TOKEN", ""), ("TOKEN_FILE", named.as_str())]);
         assert_eq!(read(&empty_beside_file, "TOKEN").unwrap(), "b");
+    }
+
+    #[test]
+    fn the_default_holds_no_secret() {
+        let secrets = EnvSecrets::default();
+        assert_eq!(format!("{secrets:?}"), "EnvSecrets { names: [], held: [] }");
+        assert_eq!(
+            read(&secrets, "TOKEN").unwrap_err(),
+            SecretError::Missing {
+                name: "TOKEN".to_owned()
+            }
+        );
+    }
+
+    #[test]
+    fn each_lunarlight_error_is_heralds_own_of_its_kind() {
+        use lunarlight_secret::SecretError as Lunarlight;
+        let name = || "TOKEN".to_owned();
+        let path = || "/run/secrets/TOKEN".to_owned();
+        let reason = || "entity not found".to_owned();
+        for (lunarlight, herald) in [
+            (
+                Lunarlight::Missing { name: name() },
+                SecretError::Missing { name: name() },
+            ),
+            (
+                Lunarlight::Clashing { name: name() },
+                SecretError::Clashing { name: name() },
+            ),
+            (
+                Lunarlight::Unreadable {
+                    name: name(),
+                    path: path(),
+                    reason: reason(),
+                },
+                SecretError::Unreadable {
+                    name: name(),
+                    path: path(),
+                    reason: reason(),
+                },
+            ),
+            (
+                Lunarlight::Unavailable {
+                    name: name(),
+                    reason: reason(),
+                },
+                SecretError::Unavailable {
+                    name: name(),
+                    reason: reason(),
+                },
+            ),
+        ] {
+            assert_eq!(heralds(lunarlight), herald);
+        }
     }
 
     #[test]

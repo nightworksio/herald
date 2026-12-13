@@ -367,6 +367,31 @@ fn a_poll_reads_each_forge_s_newest_issues_under_their_validators() {
     );
 }
 
+#[test]
+fn a_forgejo_poll_with_a_mark_asks_for_the_issues_changed_at_or_after_it_alone() {
+    let mark: Timestamp = "2026-11-18T09:00:00Z".parse().unwrap();
+    let cursor = Cursor {
+        reached: BTreeMap::from([(KEPT.to_owned(), mark)]),
+        ..listed_as(&["4:open"])
+    };
+    let opened_long_ago = issue(
+        4,
+        "closed",
+        &json!({ "created_at": "2020-01-01T00:00:00Z" }),
+    );
+    let forgejo = ScriptedHttp::new(vec![answer(200, &json!([opened_long_ago]), None)]);
+    let (_, found) = polled(Forge::Forgejo, &forgejo, Some(&cursor)).unwrap();
+    assert!(forgejo.asked()[0].0.ends_with(
+        "/issues?state=all&type=issues&sort=recentupdate&limit=30&since=2026-11-18T09:00:00Z"
+    ));
+    let identities: Vec<&str> = found
+        .events
+        .iter()
+        .map(|event| event.identity().as_str())
+        .collect();
+    assert_eq!(identities, ["github.com/7/issue/4/closed/1794999600"]);
+}
+
 /// A cursor keeping `states` of the issues it listed.
 fn listed_as(states: &[&str]) -> Cursor {
     Cursor {
@@ -732,4 +757,111 @@ fn a_poll_reads_gitlab_s_issues_back_by_page_number_until_a_page_holds_one_it_ha
     assert_eq!(found.ids[KEPT].len(), 31);
     assert_eq!(found.reached[KEPT].to_string(), "2026-11-18T10:00:00Z");
     assert!(!found.cut);
+}
+
+#[test]
+fn each_forge_asks_for_the_issues_changed_since_its_mark_and_gitea_s_with_no_validators() {
+    let mark: Timestamp = "2026-11-18T09:00:00Z".parse().unwrap();
+    let cursor = Cursor {
+        reached: BTreeMap::from([(KEPT.to_owned(), mark)]),
+        listings: BTreeMap::from([(
+            KEPT.to_owned(),
+            Validators {
+                etag: Some("\"old\"".to_owned()),
+                last_modified: None,
+            },
+        )]),
+        ..Cursor::default()
+    };
+    let cases = [
+        (
+            Forge::GitHub,
+            "https://api.github.com/repos/o/r/issues?state=all&sort=updated&direction=desc&per_page=30&since=2026-11-18T09:00:00Z",
+            Some("\"old\""),
+        ),
+        (
+            Forge::GitLab,
+            "&confidential=false&updated_after=2026-11-18T09:00:00Z",
+            Some("\"old\""),
+        ),
+        (
+            Forge::Forgejo,
+            "/issues?state=all&type=issues&sort=recentupdate&limit=30&since=2026-11-18T09:00:00Z",
+            None,
+        ),
+    ];
+    for (forge, asked, validator) in cases {
+        let http = ScriptedHttp::new(vec![answer(200, &json!([]), None)]);
+        polled(forge, &http, Some(&cursor)).unwrap();
+        let (url, sent) = &http.asked()[0];
+        assert!(url.ends_with(asked), "{forge:?}: {url}");
+        assert_eq!(sent.as_deref(), validator, "{forge:?}");
+    }
+}
+
+#[test]
+fn an_issue_listing_held_to_its_mark_is_read_past_a_page_holding_an_issue_changed_before_it() {
+    let mark: Timestamp = "2026-11-18T09:00:00Z".parse().unwrap();
+    let cursor = Cursor {
+        reached: BTreeMap::from([(KEPT.to_owned(), mark)]),
+        ..Cursor::default()
+    };
+    let next = "<https://api.github.com/repos/o/r/issues?page=2>; rel=\"next\"";
+    let first = Response {
+        headers: vec![("link".to_owned(), next.to_owned())],
+        ..answer(
+            200,
+            &json!([issue(
+                1,
+                "open",
+                &json!({ "updated_at": "2026-11-18T08:00:00Z" })
+            )]),
+            None,
+        )
+    };
+    let second = answer(200, &json!([issue(2, "open", &json!({}))]), None);
+    let http = ScriptedHttp::new(vec![first, second]);
+    let (_, found) = polled(Forge::GitHub, &http, Some(&cursor)).unwrap();
+    assert_eq!(http.asked().len(), 2);
+    assert!(!found.cut);
+    let identities: Vec<&str> = found
+        .events
+        .iter()
+        .map(|event| event.identity().as_str())
+        .collect();
+    assert_eq!(
+        identities,
+        ["github.com/7/issue/1/opened", "github.com/7/issue/2/opened"]
+    );
+    assert_eq!(
+        found.reached.get(KEPT),
+        Some(&"2026-11-18T10:00:00Z".parse().unwrap())
+    );
+}
+
+#[test]
+fn a_first_poll_of_gitea_s_issues_marks_them_read_when_the_forge_answered() {
+    let dated = |date: &str| Response {
+        headers: vec![("date".to_owned(), date.to_owned())],
+        ..answer(200, &json!([issue(4, "open", &json!({}))]), None)
+    };
+    let answered = "Wed, 18 Nov 2026 12:00:00 GMT";
+    let http = ScriptedHttp::new(vec![dated(answered)]);
+    let (_, found) = polled(Forge::Forgejo, &http, None).unwrap();
+    assert_eq!(
+        found.reached.get(KEPT),
+        Some(&"2026-11-18T12:00:00Z".parse().unwrap())
+    );
+    let early = ScriptedHttp::new(vec![dated("Wed, 18 Nov 2026 09:30:00 GMT")]);
+    let (_, found) = polled(Forge::Forgejo, &early, None).unwrap();
+    assert_eq!(
+        found.reached.get(KEPT),
+        Some(&"2026-11-18T10:00:00Z".parse().unwrap())
+    );
+    let github = ScriptedHttp::new(vec![dated(answered)]);
+    let (_, found) = polled(Forge::GitHub, &github, None).unwrap();
+    assert_eq!(
+        found.reached.get(KEPT),
+        Some(&"2026-11-18T10:00:00Z".parse().unwrap())
+    );
 }

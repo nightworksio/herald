@@ -12,7 +12,7 @@ publish.workspace = true
 [features]
 # Makes new RSA keys, as `herald activitypub keygen` does: the native CLI
 # alone builds it, so no component or Compute service links AWS-LC.
-keygen = ["dep:aws-lc-rs"]
+keygen = ["dep:aws-lc-rs", "dep:lunarlight-crypto", "dep:lunarlight-secret"]
 # Seals a value in a libsodium sealed box, as `herald import --store-secrets`
 # does for a GitHub Actions secret: the native CLI alone builds it.
 sealed-box = ["dep:crypto_box"]
@@ -22,6 +22,8 @@ aws-lc-rs = { workspace = true, optional = true }
 crypto_box = { workspace = true, optional = true }
 herald-keys.workspace = true
 herald-ports.workspace = true
+lunarlight-crypto = { workspace = true, optional = true }
+lunarlight-secret = { workspace = true, optional = true }
 ring.workspace = true
 zeroize.workspace = true
 

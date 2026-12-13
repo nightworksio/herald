@@ -152,7 +152,7 @@ impl Owned {
         .map_err(|reason| Unlisted::Failed(Unpolled::Unreadable(reason)))?;
         Ok(Read {
             names: Some(names),
-            etag: answer.header("etag").map(ToOwned::to_owned),
+            etag: herald_wire::validators(&answer).etag,
         })
     }
 
@@ -484,7 +484,7 @@ impl Owned {
                 continue;
             }
             let more = next(&answer) && !page.is_empty();
-            pages.push(answer.header("etag").map(ToOwned::to_owned));
+            pages.push(herald_wire::validators(&answer).etag);
             listed.extend(page);
             if listed.len() > self.most_listed.get() {
                 return Err(Unlisted::Over(format!(

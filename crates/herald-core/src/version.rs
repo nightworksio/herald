@@ -1,17 +1,22 @@
+use lunarlight_version::{Limits, Pep440, Tag};
+
+fn released(version: &str) -> Option<Tag> {
+    let version = version.strip_prefix(['v', 'V']).unwrap_or(version);
+    let version = version.split('+').next().unwrap_or_default();
+    if !version.starts_with(|first: char| first.is_ascii_digit()) {
+        return None;
+    }
+    Tag::read(version, &Limits::default())
+        .ok()
+        .filter(|tag| tag.release().is_some())
+}
+
 /// Whether `version` has a pre-release part, as semantic versioning writes
 /// one: a numeric version, a hyphen, and an identifier, as in `v1.2.0-rc.1`.
 /// A leading `v` and any build metadata after `+` are ignored.
 #[must_use]
 pub fn prerelease_version(version: &str) -> bool {
-    let version = version.strip_prefix(['v', 'V']).unwrap_or(version);
-    let version = version.split('+').next().unwrap_or_default();
-    let Some((number, pre)) = version.split_once('-') else {
-        return false;
-    };
-    let numeric = number
-        .split('.')
-        .all(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()));
-    numeric && !pre.is_empty()
+    released(version).is_some_and(|tag| tag.suffix().is_some_and(|suffix| !suffix.is_empty()))
 }
 
 /// Whether `version`, as PEP 440 writes a Python package's version, is a
@@ -20,26 +25,8 @@ pub fn prerelease_version(version: &str) -> bool {
 /// a leading `v` and a local segment after `+` are ignored.
 #[must_use]
 pub fn pep440_prerelease(version: &str) -> bool {
-    let version = version.trim().to_ascii_lowercase();
-    let public = version.split('+').next().unwrap_or_default();
-    let public = public.strip_prefix('v').unwrap_or(public);
-    let release = public
-        .find(|c: char| !(c.is_ascii_digit() || c == '.' || c == '!'))
-        .unwrap_or(public.len());
-    let (number, rest) = public.split_at(release);
-    if !number.starts_with(|c: char| c.is_ascii_digit()) {
-        return false;
-    }
-    let rest = rest.trim_start_matches(['-', '_', '.']);
-    PRE_RELEASE_SEGMENTS
-        .iter()
-        .any(|segment| rest.starts_with(segment))
-        || rest.contains("dev")
+    Pep440::read(version, &Limits::default()).is_ok_and(|version| version.is_pre_release())
 }
-
-/// How PEP 440 begins a pre-release segment: `a` and `alpha`, `b` and
-/// `beta`, `c`, `rc`, `pre` and `preview`.
-const PRE_RELEASE_SEGMENTS: [&str; 5] = ["a", "b", "c", "rc", "pre"];
 
 /// Whether `name`, a reference such as a deployment's, reads as a version:
 /// an optional leading `v`, two or more numbers joined by `.`, and any
@@ -47,14 +34,7 @@ const PRE_RELEASE_SEGMENTS: [&str; 5] = ["a", "b", "c", "rc", "pre"];
 /// `1.2.3` or `v1.2.0-rc.1`.
 #[must_use]
 pub fn version_named(name: &str) -> bool {
-    let name = name.strip_prefix(['v', 'V']).unwrap_or(name);
-    let name = name.split('+').next().unwrap_or_default();
-    let number = name.split_once('-').map_or(name, |(number, _)| number);
-    let parts: Vec<&str> = number.split('.').collect();
-    parts.len() >= 2
-        && parts
-            .iter()
-            .all(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()))
+    released(name).is_some_and(|tag| tag.release().is_some_and(|numbers| numbers.len() >= 2))
 }
 
 #[cfg(test)]
