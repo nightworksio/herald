@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use herald_core::{Cursor, Kind, Polled, SecretRef};
 use herald_kinds::{
-    Call, Fault, Host, Job, Permit, Poll, Polling, SourceConfig, SourceKind, Unpolled, When,
+    Call, Fault, Host, Job, Permit, Poll, Polling, Probed, SourceConfig, SourceKind, Unpolled, When,
 };
 use herald_ports::{Boxed, DynHttp, Erased, Http as _, Method};
 
@@ -124,6 +124,16 @@ impl Poll for Entries {
                 .map(Some)
                 .map_err(Unpolled::unread)
         })
+    }
+
+    fn probed<'a>(&'a self, _http: &'a dyn DynHttp) -> Boxed<'a, Vec<Probed>> {
+        let notes = self
+            .0
+            .path_note()
+            .map(|why| Probed::note("guard_path", why))
+            .into_iter()
+            .collect();
+        Box::pin(std::future::ready(notes))
     }
 }
 

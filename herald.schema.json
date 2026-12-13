@@ -15443,6 +15443,10 @@
               "default": 0,
               "minimum": 0
             },
+            "guard_path": {
+              "description": "Whether the path of a URL a secret holds is guarded whole, as a\nsecret may be held there: the path, and each segment of it and each\npart of a segment up to one of its dots of at least 8 bytes, kept\nout of everything its entries show; true where absent. `false` says\nthe path is only the feed's address, its credential in its query,\nas a GitLab or GitHub repository's feed authenticated by\n`?feed_token=` or `?token=` is, whose entries link under its path:\nthen only a part of the path that looks like a token, of at least 8\nbytes holding a letter and a digit or of at least 20, is guarded, so\na repository or user named like one, such as `project2024`, still\nshows no title, body or whole link. A secret in the path is told\nonly where it is at least 8 bytes long (ADR-0003).",
+              "type": "boolean"
+            },
             "kind": {
               "type": "string",
               "const": "feed"
@@ -15464,7 +15468,7 @@
               "minimum": 1
             },
             "url": {
-              "description": "The feed's URL, RSS 2.0, Atom 1.0 or JSON Feed 1.1; or `{ secret =\n\"NAME\" }`, the secret holding it, for a URL that carries a\ncredential, such as a private feed's token: sent as a secret, and\nprinted nowhere. A feed read from a secret claims no project in the\nconfig, as its host is known only once the secret is read. No part\nof its URL (the URL itself, each query value, each query name of at\nleast 8 bytes or with no value, its user, its password, its\nfragment, its path, or a segment of it that looks like a token) is\nin anything its entries show: a link holding one shows its origin,\nand a title or body holding one is not shown; where a value, a name\nwith no value, the user, the password or the fragment is shorter\nthan 8 bytes, every link shows its origin alone and no title or body\nis shown. A secret held in the URL's path is told only where it is\nat least 8 bytes long (ADR-0003).",
+              "description": "The feed's URL, RSS 2.0, Atom 1.0 or JSON Feed 1.1; or `{ secret =\n\"NAME\" }`, the secret holding it, for a URL that carries a\ncredential, such as a private feed's token: sent as a secret, and\nprinted nowhere. A feed read from a secret claims no project in the\nconfig, as its host is known only once the secret is read. No part\nof its URL (the URL itself, each query value, each query name of at\nleast 8 bytes or with no value, its user, its password, its\nfragment, and its path as `guard_path` says) is in anything its\nentries show: a link holding one shows its origin, and a title or\nbody holding one is not shown; where a value, a name with no value,\nthe user, the password or the fragment is shorter than 8 bytes,\nevery link shows its origin alone and no title or body is shown\n(ADR-0003).",
               "$ref": "#/$defs/FeedUrl",
               "examples": [
                 "https://example.org/feed.xml"

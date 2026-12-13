@@ -26,6 +26,7 @@ const ACCEPT: &str = "application/atom+xml, application/rss+xml, application/fee
 pub struct Feed {
     located: Located,
     reading: herald_wire::Reading,
+    guard_path: Option<bool>,
 }
 
 /// Where a feed is read.
@@ -44,8 +45,8 @@ enum Located {
 /// link as its origin alone, and no feed or entry title and no body.
 const SHORTEST: usize = 8;
 
-/// The fewest bytes a segment of a secret feed's URL's path that holds no
-/// digit is taken as a token by.
+/// The fewest bytes a part of a secret feed's URL's path holding no digit
+/// is taken as a token by.
 const WORDY: usize = 20;
 
 /// What a poll of a feed asks at, and names its entries by.
@@ -59,10 +60,11 @@ struct Reached<'a> {
 /// What keeps the parts of a secret feed's URL out of everything its
 /// entries show: the URL as written and as WHATWG writes it; each value of
 /// its query, each name it gives no value, its user, its password and its
-/// fragment, whatever their length; each other name of its query and its
-/// path, of at least [`SHORTEST`] bytes; and each segment of its path that
-/// looks like a token, with and without its extension; each as written
-/// and decoded, in any case.
+/// fragment, whatever their length; each other name of its query of at
+/// least [`SHORTEST`] bytes; and of its path, each segment and each part
+/// of a segment up to one of its dots that looks like a token, or where
+/// the path is guarded whole, the path and each segment and such part of
+/// at least [`SHORTEST`] bytes; each as written and decoded, in any case.
 struct Guard {
     /// What finds each part, in lowercase, anywhere in a text in
     /// lowercase, raw or decoded.
@@ -75,7 +77,7 @@ struct Guard {
 impl Guard {
     /// The guard of the feed at `url`, as `address` reads it; nothing
     /// where its parts cannot be looked for, so nothing it links is shown.
-    fn of(url: &str, address: &Address) -> Option<Self> {
+    fn of(url: &str, address: &Address, whole_path: bool) -> Option<Self> {
         let decoded = |part: &str| String::from_utf8_lossy(&percent::decode(part)).into_owned();
         let mut named: Vec<String> = Vec::new();
         let mut valued: Vec<String> = Vec::new();
@@ -102,15 +104,21 @@ impl Guard {
         {
             valued.extend([part.to_owned(), decoded(part)]);
         }
+        valued.retain(|part| !part.trim().is_empty());
         let path = address.path();
-        let mut pathed = vec![path.to_owned(), decoded(path)];
+        let mut pathed: Vec<String> = Vec::new();
+        if whole_path {
+            pathed.extend([path.to_owned(), decoded(path)]);
+        }
         for segment in path.split('/') {
-            let stem = segment.split_once('.').map_or(segment, |(stem, _)| stem);
-            for part in [segment, stem].into_iter().filter(|part| tokenish(part)) {
+            let prefixes = segment
+                .match_indices('.')
+                .map(|(at, _)| &segment[..at])
+                .chain([segment]);
+            for part in prefixes.filter(|part| whole_path || tokenish(part)) {
                 pathed.extend([part.to_owned(), decoded(part)]);
             }
         }
-        valued.retain(|part| !part.trim().is_empty());
         let short = valued.iter().any(|part| part.len() < SHORTEST);
         let parts = [url.to_owned(), address.written().to_owned()]
             .into_iter()
@@ -133,13 +141,12 @@ impl Guard {
     }
 }
 
-/// Whether `segment`, of a path, looks like a token: at least
-/// [`SHORTEST`] bytes holding a letter and a digit, or at least [`WORDY`]
-/// bytes.
-fn tokenish(segment: &str) -> bool {
-    let holds = |test: fn(&u8) -> bool| segment.bytes().any(|byte| test(&byte));
-    (segment.len() >= SHORTEST && holds(u8::is_ascii_alphabetic) && holds(u8::is_ascii_digit))
-        || segment.len() >= WORDY
+/// Whether `part`, of a path, looks like a token: at least [`SHORTEST`]
+/// bytes holding a letter and a digit, or at least [`WORDY`] bytes.
+fn tokenish(part: &str) -> bool {
+    let holds = |test: fn(&u8) -> bool| part.bytes().any(|byte| test(&byte));
+    (part.len() >= SHORTEST && holds(u8::is_ascii_alphabetic) && holds(u8::is_ascii_digit))
+        || part.len() >= WORDY
 }
 
 impl Reached<'_> {
@@ -281,6 +288,7 @@ impl Feed {
         Self {
             located,
             reading: options.reading(),
+            guard_path: options.guard_path,
         }
     }
 
@@ -288,6 +296,29 @@ impl Feed {
     #[must_use]
     pub const fn reading(&self) -> herald_wire::Reading {
         self.reading
+    }
+
+    /// Why its entries show only their origins, where the URL a secret
+    /// holds carries a query value of at least [`SHORTEST`] bytes, a
+    /// credential beside which its path may be only its address, and
+    /// `guard_path` is left to guard that path whole (ADR-0003).
+    #[must_use]
+    pub fn path_note(&self) -> Option<String> {
+        let Located::Secret(secret) = &self.located else {
+            return None;
+        };
+        let address = Address::parse(secret.expose())?;
+        let credentialed = address
+            .query_parts()
+            .into_iter()
+            .filter_map(|(_, value)| value)
+            .any(|value| value.len() >= SHORTEST);
+        (credentialed && self.guard_path.is_none()).then(|| {
+            format!(
+                "the URL the secret {} holds carries a credential in its query, and guard_path is not set, so its whole path is kept out of what its entries show and an entry linking under it shows its origin alone; set guard_path = false where the path is only the feed's address, as a repository's feed authenticated by ?token= or ?feed_token= is",
+                secret.name()
+            )
+        })
     }
 
     /// The base URL of everything it asks: the feed's own; the origin
@@ -328,7 +359,7 @@ impl Feed {
                 }
                 None => unreadable(format!("\"{url}\" is not a web address")),
             })?;
-        let guard = secret.and_then(|_| Guard::of(url, &address));
+        let guard = secret.and_then(|_| Guard::of(url, &address, self.guard_path.unwrap_or(true)));
         Ok(Reached {
             url,
             address,

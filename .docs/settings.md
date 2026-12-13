@@ -3767,6 +3767,7 @@ An RSS, Atom or JSON Feed feed's entries.
 |---------|------|--------------|
 | `sources.<name>` | table | An RSS, Atom or JSON Feed feed's entries. |
 | `sources.<name>.backfill` | integer | How many of the newest entries the first poll announces; none where absent (ADR-0003). |
+| `sources.<name>.guard_path` | boolean | Whether the path of a URL a secret holds is guarded whole, as a secret may be held there: the path, and each segment of it and each part of a segment up to one of its dots of at least 8 bytes, kept out of everything its entries show; true where absent. `false` says the path is only the feed's address, its credential in its query, as a GitLab or GitHub repository's feed authenticated by `?feed_token=` or `?token=` is, whose entries link under its path: then only a part of the path that looks like a token, of at least 8 bytes holding a letter and a digit or of at least 20, is guarded, so a repository or user named like one, such as `project2024`, still shows no title, body or whole link. A secret in the path is told only where it is at least 8 bytes long (ADR-0003). |
 | `sources.<name>.kind` | string |  |
 | `sources.<name>.page` | integer | How many of the newest entries one poll reads; 30 where absent. |
 | `sources.<name>.parse` | [Size](#size) | The most of an answer parsed; "4MiB" where absent, and at most four times that. |

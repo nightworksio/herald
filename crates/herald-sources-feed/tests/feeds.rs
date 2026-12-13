@@ -444,7 +444,14 @@ mod feeds {
     }
 
     fn private(url: &str) -> Feed {
-        let options: FeedOptions = toml::from_str("url = { secret = \"PRIVATE_FEED\" }").unwrap();
+        guarding(url, None)
+    }
+
+    fn guarding(url: &str, guard_path: Option<bool>) -> Feed {
+        let options = FeedOptions {
+            guard_path,
+            ..toml::from_str("url = { secret = \"PRIVATE_FEED\" }").unwrap()
+        };
         Feed::of(
             &options,
             Some(herald_ports::Secret::new("PRIVATE_FEED", url)),
@@ -741,6 +748,161 @@ mod feeds {
                 "Body 0".to_owned(),
                 Some("https://feed.example/token/format".to_owned())
             )]
+        );
+    }
+
+    /// The title and link of the one entry of a feed read from a secret
+    /// holding `url`, titled `title` and linking `link`.
+    fn entitled(url: &str, title: &str, link: &str) -> (String, Option<String>) {
+        entitled_guarding((url, None), title, link)
+    }
+
+    fn entitled_guarding(
+        (url, guard_path): (&str, Option<bool>),
+        title: &str,
+        link: &str,
+    ) -> (String, Option<String>) {
+        let entry = format!(
+            "<entry><id>1</id><title>{title}</title><published>2026-10-31T12:00:00Z</published>\
+             <link href=\"{link}\"/></entry>"
+        );
+        let polled = guarding(url, guard_path)
+            .entries(&answer(200, &atom(&entry), true))
+            .unwrap();
+        let event = &polled.events[0];
+        (
+            event.title().to_owned(),
+            event.link("entry").map(ToOwned::to_owned),
+        )
+    }
+
+    #[test]
+    fn a_secret_feed_s_path_is_guarded_whole_unless_guard_path_says_it_is_only_the_address() {
+        let shown = |title: &str, link: &str| (title.to_owned(), Some(link.to_owned()));
+        let lab = "https://gitlab.com/gitlab-org/gitlab-runner.atom?feed_token=feedtoken-feedtoken-feedtoken";
+        let commented = "Someone commented on merge request !8090 at GitLab.org / gitlab-runner";
+        let noted = "https://gitlab.com/gitlab-org/gitlab-runner/-/merge_requests/8090#note_1";
+        assert_eq!(
+            entitled_guarding((lab, Some(false)), commented, noted),
+            shown(commented, noted)
+        );
+        assert_eq!(
+            entitled(lab, commented, noted),
+            (
+                "https://gitlab.com".to_owned(),
+                Some("https://gitlab.com".to_owned())
+            )
+        );
+        assert_eq!(
+            entitled_guarding((lab, Some(true)), commented, noted),
+            entitled(lab, commented, noted)
+        );
+        let hub = "https://github.com/octocat.private.atom?token=hubtokenhubtoken";
+        let pushed = "octocat pushed to octocat/hello-world";
+        let commit = "https://github.com/octocat/hello-world/commit/abc";
+        for guard_path in [None, Some(false)] {
+            assert_eq!(
+                entitled_guarding((hub, guard_path), pushed, commit),
+                shown(pushed, commit)
+            );
+        }
+        let pathed = "https://feeds.example/feeds/secretpath.atom";
+        assert_eq!(
+            entitled(pathed, "Item", "https://feeds.example/x/secretpath"),
+            ("Item".to_owned(), Some("https://feeds.example".to_owned()))
+        );
+        assert_eq!(
+            entitled(pathed, "About secretpath", "https://feeds.example/item"),
+            (
+                "https://feeds.example/item".to_owned(),
+                Some("https://feeds.example/item".to_owned())
+            )
+        );
+        assert_eq!(
+            entitled(pathed, "Feeds", "https://feeds.example/feeds/item"),
+            shown("Feeds", "https://feeds.example/feeds/item")
+        );
+        assert_eq!(
+            entitled_guarding(
+                (pathed, Some(false)),
+                "Item",
+                "https://feeds.example/x/secretpath"
+            ),
+            shown("Item", "https://feeds.example/x/secretpath")
+        );
+    }
+
+    #[test]
+    fn a_token_shaped_part_of_a_secret_feed_s_path_is_guarded_where_the_path_is_only_its_address() {
+        let origin = |host: &str| ("Item".to_owned(), Some(host.to_owned()));
+        let entitled =
+            |url: &str, title: &str, link: &str| entitled_guarding((url, Some(false)), title, link);
+        let beside = "https://feeds.example/k7Gq2LmZp9/news.atom?token=hunter2hunter2";
+        assert_eq!(
+            entitled(beside, "Item", "https://feeds.example/k7Gq2LmZp9"),
+            origin("https://feeds.example")
+        );
+        assert_eq!(
+            entitled(beside, "Item", "https://feeds.example/news/item"),
+            (
+                "Item".to_owned(),
+                Some("https://feeds.example/news/item".to_owned())
+            )
+        );
+        let dotted = "https://feeds.example/a1b2c3d4e5.v1.atom?token=hunter2hunter2";
+        assert_eq!(
+            entitled(dotted, "Item", "https://feeds.example/x/a1b2c3d4e5"),
+            origin("https://feeds.example")
+        );
+        let project =
+            "https://gitlab.com/g/project2024.atom?feed_token=feedtoken-feedtoken-feedtoken";
+        assert_eq!(
+            entitled(
+                project,
+                "Item",
+                "https://gitlab.com/g/project2024/-/issues/1"
+            ),
+            origin("https://gitlab.com")
+        );
+    }
+
+    #[test]
+    fn every_dot_prefix_of_a_segment_of_a_secret_feed_s_lone_path_is_guarded() {
+        let url = "https://feeds.example/feeds/abcdefgh.k.atom";
+        for link in [
+            "https://feeds.example/x/abcdefgh",
+            "https://feeds.example/x/abcdefgh.k",
+            "https://feeds.example/x/abcdefgh.k.atom",
+        ] {
+            assert_eq!(
+                entitled(url, "Item", link),
+                ("Item".to_owned(), Some("https://feeds.example".to_owned())),
+                "{link}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_doctor_notes_a_query_credential_beside_a_path_guarded_whole_by_default() {
+        let lab = "https://gitlab.com/g/r.atom?feed_token=feedtoken-feedtoken-feedtoken";
+        let note = guarding(lab, None).path_note().unwrap();
+        assert!(note.starts_with("the URL the secret PRIVATE_FEED holds carries a credential in its query, and guard_path is not set"), "{note}");
+        assert!(!note.contains("glft"), "{note}");
+        assert_eq!(guarding(lab, Some(true)).path_note(), None);
+        assert_eq!(guarding(lab, Some(false)).path_note(), None);
+        assert_eq!(
+            guarding("https://feeds.example/feeds/secretpath.atom", None).path_note(),
+            None
+        );
+        assert_eq!(feed(lab).path_note(), None);
+        let plain = FeedOptions {
+            url: "https://feeds.example/a.atom".into(),
+            guard_path: Some(false),
+            ..FeedOptions::default()
+        };
+        assert_eq!(
+            plain.check(),
+            Err("guard_path guards the path of a URL a secret holds, and url is written in the config; remove guard_path, or give url as { secret = \"NAME\" }".to_owned())
         );
     }
 

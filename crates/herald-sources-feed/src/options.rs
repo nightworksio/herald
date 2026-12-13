@@ -114,13 +114,12 @@ pub struct FeedOptions {
     /// config, as its host is known only once the secret is read. No part
     /// of its URL (the URL itself, each query value, each query name of at
     /// least 8 bytes or with no value, its user, its password, its
-    /// fragment, its path, or a segment of it that looks like a token) is
-    /// in anything its entries show: a link holding one shows its origin,
-    /// and a title or body holding one is not shown; where a value, a name
-    /// with no value, the user, the password or the fragment is shorter
-    /// than 8 bytes, every link shows its origin alone and no title or body
-    /// is shown. A secret held in the URL's path is told only where it is
-    /// at least 8 bytes long (ADR-0003).
+    /// fragment, and its path as `guard_path` says) is in anything its
+    /// entries show: a link holding one shows its origin, and a title or
+    /// body holding one is not shown; where a value, a name with no value,
+    /// the user, the password or the fragment is shorter than 8 bytes,
+    /// every link shows its origin alone and no title or body is shown
+    /// (ADR-0003).
     #[schemars(example = "https://example.org/feed.xml")]
     pub url: FeedUrl,
     /// How many of the newest entries the first poll announces; none where
@@ -137,6 +136,19 @@ pub struct FeedOptions {
     /// The most of an answer parsed; "4MiB" where absent, and at most four
     /// times that.
     pub parse: Option<Size>,
+    /// Whether the path of a URL a secret holds is guarded whole, as a
+    /// secret may be held there: the path, and each segment of it and each
+    /// part of a segment up to one of its dots of at least 8 bytes, kept
+    /// out of everything its entries show; true where absent. `false` says
+    /// the path is only the feed's address, its credential in its query,
+    /// as a GitLab or GitHub repository's feed authenticated by
+    /// `?feed_token=` or `?token=` is, whose entries link under its path:
+    /// then only a part of the path that looks like a token, of at least 8
+    /// bytes holding a letter and a digit or of at least 20, is guarded, so
+    /// a repository or user named like one, such as `project2024`, still
+    /// shows no title, body or whole link. A secret in the path is told
+    /// only where it is at least 8 bytes long (ADR-0003).
+    pub guard_path: Option<bool>,
 }
 
 impl FeedOptions {
@@ -144,12 +156,16 @@ impl FeedOptions {
     ///
     /// # Errors
     ///
-    /// When `url`, where the config writes it, is not a web address.
+    /// When `url`, where the config writes it, is not a web address or is
+    /// given `guard_path`.
     pub fn check(&self) -> Result<(), String> {
         match &self.url {
             FeedUrl::Plain(url) if !herald_core::web_url(url) => Err(format!(
                 "\"{url}\" is not a web address; give the feed's https:// URL"
             )),
+            FeedUrl::Plain(_) if self.guard_path.is_some() => Err(
+                "guard_path guards the path of a URL a secret holds, and url is written in the config; remove guard_path, or give url as { secret = \"NAME\" }".to_owned(),
+            ),
             FeedUrl::Plain(_) | FeedUrl::Secret(_) => self.reading().check(PARSE_LIMIT),
         }
     }

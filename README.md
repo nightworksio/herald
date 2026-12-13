@@ -610,14 +610,23 @@ named for a credential (`token`, `feed_token`, `private_token`,
 and the entry's id, link or a digest of its title and date; a feed read
 from a secret names each entry by a digest. Where any part of its URL
 (the URL itself, each query value, each query name of 8 bytes or more or
-with no value, its user, password or fragment, its path, or a segment of
-the path that looks like a token) is in an entry's link, written or
-percent-decoded and in any case, the link shows its origin alone; a feed
-or entry title or a body holding one is not shown; and where a query
-value, valueless name, user, password or fragment is shorter than 8
-bytes, every link shows its origin alone and no title or body is shown.
-A secret in the URL's path is told only where it is 8 bytes or more. A cursor holding
-entries by the feed's URL is read under these names, so no entry is
+with no value, its user, password or fragment, and its path as
+`guard_path` says) is in an entry's link, written or percent-decoded and
+in any case, the link shows its origin alone; a feed or entry title or a
+body holding one is not shown; and where a query value, valueless name,
+user, password or fragment is shorter than 8 bytes, every link shows its
+origin alone and no title or body is shown. `guard_path` (true) guards
+the path whole, and each segment of it and each part of a segment up to
+one of its dots of 8 bytes or more; `guard_path = false` says the path is
+only the feed's address and guards only the parts of it that look like a
+token (8 bytes or more with a letter and a digit, or 20 or more). A
+repository's feed authenticated by `?feed_token=` (GitLab) or `?token=`
+(GitHub) shares its path with every entry it links, so it sets
+`guard_path = false` to keep its titles and links, and `herald doctor
+--online` notes one left unset; a repository or user named like a token,
+such as `project2024`, still shows no title, body or whole link. A secret
+in the path is told only where it is 8 bytes or more.
+A cursor holding entries by the feed's URL is read under these names, so no entry is
 announced again; an entry announced under its feed's URL is withdrawn
 under that identity.
 
