@@ -205,7 +205,7 @@ crate.
      empty key, so the gallery's Amazon SES pages show `Signature=` with
      nothing after it. A credential empty where another is not is refused,
      naming it, and nothing is sent. herald-aws's signing tests unwrap the
-     `Result`. Listed on 2026-12-12 for the owner.
+     `Result`. Owner-approved on 2026-12-13.
    - `public`: an address is refused where Lunarlight's egress rule or
      herald's own former rule refuses it. Where the two disagree, each is
      refused. Decided on 2026-12-10:
@@ -280,7 +280,7 @@ crate.
      refuses its answer, where herald's own code rolled it back (accepted
      by the owner on 2026-12-11). A column of text that is not UTF-8 is
      herald's column refusal, where herald's own code said why it was not
-     UTF-8. Listed on 2026-12-11 for the owner.
+     UTF-8. Owner-approved on 2026-12-13.
    - `NativePostgres`: a database is kept by Lunarlight's Postgres store,
      and herald words its errors from what was said: the database's
      message, the driver's error with its causes, and why a connection
@@ -299,12 +299,11 @@ crate.
      Lunarlight's Postgres `Timeout`, more than no time and at most
      2147483647ms, the longest Postgres holds a statement timeout in; the
      config refuses a longer one at load, naming its key, as it refuses
-     one of no time (listed on 2026-12-13 for the owner). An address the store cannot read is told by the store
+     one of no time (owner-approved on 2026-12-13). An address the store cannot read is told by the store
      as unaddressed, which herald says as the secret that is not a
      Postgres connection URL, as before, without reading the address
      itself. The TLS is Lunarlight's native client, on AWS-LC's provider
-     and Mozilla's roots, as herald's own was (ADR-0144). Listed on
-     2026-12-12 for the owner.
+     and Mozilla's roots, as herald's own was (ADR-0144). Owner-approved on 2026-12-13.
    - The Fastly KV Store: a deleted record's mark is kept at least a
      second, where a `tombstone` of nothing was handed to Fastly as it
      was. Accepted by the owner on 2026-12-11.
@@ -339,10 +338,11 @@ crate.
      `ReadBack`, given a cursor of the listing's mark and no ids, so an
      item is weighed by its time alone and one at the mark reads on, as
      herald's own code read it; herald tells what it announced by its own
-     identities. A forge's tags are read back by name as herald's own
-     code read them, as how they are read is the owner's to decide. An
-     answer's `ETag` past ASCII is not kept, where herald's own code kept
-     it and asked without it. Listed on 2026-12-13 for the owner.
+     identities. A forge's tags are read back by name, as herald's own
+     code read them, each page past the first read only where the tag
+     listing was read before and the page holds no tag the cursor has
+     seen. An answer's `ETag` past ASCII is not kept, where herald's own
+     code kept it and asked without it. Owner-approved on 2026-12-13.
    - herald-sources-forge and herald-sources-registry: a read back stops
      only at a page holding an item made or changed before the listing's
      mark, so a page holding one at the mark is read past, and package,
@@ -357,16 +357,14 @@ crate.
      write as one header makes it `HttpError::Unsendable` before it is
      sent, where herald's own native client said a host that could not be
      reached. A request it may not repeat, or on a host that gives nothing
-     that waits, is sent once by herald's own code. Listed on 2026-12-12
-     for the owner.
+     that waits, is sent once by herald's own code. Owner-approved on 2026-12-13.
    - herald-ports: whether a request is sent again, and after how long,
      is Lunarlight's decision over what the sending heard: a time-out is
      sent again, and a `Retry-After` alone names a wait, as herald's own
      code did. An answer larger than its request reads is not sent again,
      which herald decides before asking Lunarlight. A `Retry-After` of
      seconds is read as Lunarlight reads one, a decimal without a sign or
-     an exponent, where herald's own code read any number. Listed on
-     2026-12-12 for the owner.
+     an exponent, where herald's own code read any number. Owner-approved on 2026-12-13.
    - herald-oauth: Google's assertion is Lunarlight's, its claims in
      herald's order, so the bytes signed are herald's, and the token a
      sign-in gives is held by Lunarlight's held token.
@@ -375,8 +373,8 @@ crate.
      2026-12-11). An assertion is issued at the whole second, counted down,
      and refused where a value it carries is empty or it ends past the last
      second a timestamp holds, where herald's own code saturated; a token
-     that expires of itself is not held. Listed on 2026-12-11 for the
-     owner. Google's token requests are Lunarlight's `Grant`, their fields
+     that expires of itself is not held. Owner-approved on 2026-12-13.
+     Google's token requests are Lunarlight's `Grant`, their fields
      in herald's order and encoding, so the bytes sent are herald's. A
      sign-in whose credentials are empty, as `herald preview --format
      wire` holds each, is the request `Grant::preview` writes, so the
@@ -395,8 +393,7 @@ crate.
      `HttpError::Unsendable`: it says "the request cannot be sent as it
      is written" and why, counts as never sent, and is not sent again.
      herald's own native client says a header it cannot write as a host
-     that could not be reached, and gives no unsendable error. Listed on
-     2026-12-12 for the owner.
+     that could not be reached, and gives no unsendable error. Owner-approved on 2026-12-13.
    - The bridges: a secret a request carries crosses to Lunarlight under
      its name without its expiry, which a Lunarlight secret does not
      hold, and comes back without one. herald's scrubber is told of each
@@ -404,8 +401,7 @@ crate.
      an expiry until ten minutes past that expiry however it is sent
      again (ADR-0089 decision 5), so a GitHub App's installation token is
      redacted as long either way. A secret handed to Lunarlight to keep,
-     a credential, is still refused where it expires. Listed on
-     2026-12-12 for the owner.
+     a credential, is still refused where it expires. Owner-approved on 2026-12-13.
    - Deno KV: the host hands herald the Deno `Kv` itself, and the fake
      host of herald-wasm's tests is shaped as Deno KV is
      (owner-approved on 2026-12-11). Records are kept as herald kept
@@ -422,7 +418,7 @@ crate.
      bytes, a column named by a number and a text of more than one
      statement are refused, and an error is Lunarlight's reading of what
      D1 threw, where herald's own code passed on the message D1 threw.
-     Listed on 2026-12-11 for the owner.
+     Owner-approved on 2026-12-13.
    - DynamoDB: the table is laid out as Lunarlight's store lays it out,
      the string partition key `pk`, the string sort key `sk`, a record's
      bytes in `value` and its versionstamp in `stamp`, so a table herald
@@ -433,8 +429,7 @@ crate.
      given that nonce shares. A record of bytes that are not UTF-8 is
      kept, where herald's own code refused it, and a missing table or a
      refusal is said as Lunarlight says it, where herald's own code named
-     the table, its region and the keys to make it with. Listed on
-     2026-12-11 for the owner.
+     the table, its region and the keys to make it with. Owner-approved on 2026-12-13.
 
 ## Alternatives considered
 
