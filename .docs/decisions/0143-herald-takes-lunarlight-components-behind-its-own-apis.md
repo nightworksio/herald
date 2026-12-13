@@ -124,6 +124,7 @@ crate.
    | `herald-core`: `pep440_prerelease` | `lunarlight-version`: `Pep440` |
    | `herald-lunarlight`, the bridges | `lunarlight-secret`: `Secret`, `SecretText`; `lunarlight-clock`: `Clock`, `Timer`; `lunarlight-http`: `Method`, `Request`, `Response`, `HttpError`, `Http`; `lunarlight-store`: `Versionstamp`, `Stamped`, `Pair`, `Value`, `Answers`, `Statement`, `Answer`, `Dialect`, `Kv`, `Sql`; `lunarlight-crypto`: `Algorithm`, `Sealing` |
    | `herald-core`: `IdToken::read` | `lunarlight-crypto`: `jws::Compact` |
+   | base64url without padding, written and read: `herald-core` (`IdToken`, `challenge`, `hand_over_capability`, `OfferId`), `herald-keys::jwk_bytes`, `herald-oauth`'s Google assertion, `herald-wire`'s GitHub App JWT, `herald-pages`' link and sign-in cookie, `herald-live` | `lunarlight-crypto`: `encode_base64url`, `decode_base64url` |
    | `herald-keys`: `ed25519_of` | `lunarlight-crypto`: `PublicKey::from_spki` |
    | `herald-compose`: `public` | `lunarlight-egress`: `outward::internal` |
    | `herald`: `output::escaped` | `lunarlight-ci`: `escape_message` |

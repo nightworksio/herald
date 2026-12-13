@@ -3,11 +3,9 @@
 //! ActivityPub actor publishes, and the PKCS#1 public key an RSA signature
 //! is checked with.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use herald_core::der::{BIT_STRING, NULL, RSA_ENCRYPTION, SEQUENCE};
 use lunarlight_crypto::der::{Tag, integer, write};
-use lunarlight_crypto::{Material, PublicKey};
+use lunarlight_crypto::{Material, PublicKey, decode_base64url};
 
 /// The DER `AlgorithmIdentifier` of Ed25519.
 const ED25519: [u8; 7] = [0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70];
@@ -29,7 +27,7 @@ pub use herald_core::der::{PRIVATE_KEY, PUBLIC_KEY, pem, private_key};
 /// The bytes of a JSON Web Key's base64url member.
 #[must_use]
 pub fn jwk_bytes(member: &str) -> Option<Vec<u8>> {
-    URL_SAFE_NO_PAD.decode(member).ok()
+    decode_base64url(member)
 }
 
 /// The `SubjectPublicKeyInfo` of the public key `key` of the kind `public`.

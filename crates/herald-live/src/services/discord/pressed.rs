@@ -5,8 +5,7 @@
 
 use std::net::TcpListener;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use lunarlight_crypto::encode_base64url;
 
 use super::{
     Application, INTERACTIONS, Pressing, TOKEN, deferred, endpoint_checked, posting, snowflake,
@@ -143,8 +142,7 @@ fn up(server: &mut Running, base: &str) -> Result<(), Failure> {
 
 /// An offer's id the check makes up, as herald writes one.
 fn offer(stamp: &Stamp) -> String {
-    URL_SAFE_NO_PAD
-        .encode((u128::from(snowflake(stamp.millis())) + Made::Offer as u128).to_be_bytes())
+    encode_base64url(&(u128::from(snowflake(stamp.millis())) + Made::Offer as u128).to_be_bytes())
 }
 
 /// The id the check makes up as `what`.

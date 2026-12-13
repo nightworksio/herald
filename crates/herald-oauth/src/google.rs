@@ -2,12 +2,10 @@
 //! service account's signed assertion acting for a user of its Workspace
 //! domain.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use herald_lunarlight::secret_to_lunarlight;
 use herald_ports::{Request, Secret};
 use jiff::{SignedDuration, Timestamp};
-use lunarlight_crypto::Algorithm;
+use lunarlight_crypto::{Algorithm, encode_base64url};
 use lunarlight_oauth::{Client, Grant};
 
 use crate::{presenting, unbridged};
@@ -92,7 +90,7 @@ impl Assertion<'_> {
 ///
 /// Why Lunarlight writes no such request.
 pub fn asserting(signing_input: &str, signature: &[u8]) -> Result<Request, String> {
-    let assertion = format!("{signing_input}.{}", URL_SAFE_NO_PAD.encode(signature));
+    let assertion = format!("{signing_input}.{}", encode_base64url(signature));
     presenting(
         Grant::jwt_bearer(lunarlight_secret::Secret::new(assertion)),
         &["grant_type", "assertion"],

@@ -1,5 +1,4 @@
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use lunarlight_crypto::encode_base64url;
 use ring::rand::SystemRandom;
 use ring::signature::{RSA_PKCS1_SHA256, RsaKeyPair};
 use rustls::pki_types::PrivatePkcs8KeyDer;
@@ -28,8 +27,12 @@ impl ServiceAccount {
     /// An access token acting for `user` with `scope`.
     pub(crate) fn token(&self, user: &str, scope: &str) -> Result<String, Failure> {
         let now = jiff::Timestamp::now().as_second();
-        let header = URL_SAFE_NO_PAD.encode(json!({ "alg": "RS256", "typ": "JWT" }).to_string());
-        let claims = URL_SAFE_NO_PAD.encode(
+        let header = encode_base64url(
+            json!({ "alg": "RS256", "typ": "JWT" })
+                .to_string()
+                .as_bytes(),
+        );
+        let claims = encode_base64url(
             json!({
                 "iss": self.address,
                 "sub": user,
@@ -38,11 +41,12 @@ impl ServiceAccount {
                 "iat": now,
                 "exp": now + LIFETIME,
             })
-            .to_string(),
+            .to_string()
+            .as_bytes(),
         );
         let signed = format!("{header}.{claims}");
         let signature = sign(&self.key, signed.as_bytes())?;
-        let assertion = format!("{signed}.{}", URL_SAFE_NO_PAD.encode(signature));
+        let assertion = format!("{signed}.{}", encode_base64url(&signature));
         let answer = Api::new(TOKEN)?
             .send(
                 "POST",

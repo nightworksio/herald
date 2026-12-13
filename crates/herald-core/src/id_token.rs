@@ -1,12 +1,14 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+#[cfg(test)]
 use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::Clock;
 use lunarlight_crypto::jws::Compact;
-use lunarlight_crypto::{Algorithm, CryptoError, JwkSet, Verifier, VerifyingKey};
+use lunarlight_crypto::{
+    Algorithm, CryptoError, JwkSet, Verifier, VerifyingKey, decode_base64url, encode_base64url,
+};
 use lunarlight_http::percent::{self, Kept};
 use lunarlight_http::{Base, Plain};
 use lunarlight_webhook::openid::Rules;
@@ -381,7 +383,7 @@ impl IdToken {
             None => digest(&format!(
                 "token\n{}\n{}",
                 String::from_utf8_lossy(&self.signed),
-                URL_SAFE_NO_PAD.encode(&self.signature)
+                encode_base64url(&self.signature)
             )),
         };
         format!("{}/{used}", digest(self.issuer().unwrap_or_default()))
@@ -518,7 +520,7 @@ impl IdToken {
         format!(
             "{}.{}",
             String::from_utf8_lossy(&self.signed),
-            URL_SAFE_NO_PAD.encode(&self.signature)
+            encode_base64url(&self.signature)
         )
     }
 
@@ -686,14 +688,8 @@ impl KeySet {
                 if let Some(id) = &key.id {
                     written.insert("kid".to_owned(), Value::from(id.as_str()));
                 }
-                written.insert(
-                    "n".to_owned(),
-                    Value::from(URL_SAFE_NO_PAD.encode(&key.modulus)),
-                );
-                written.insert(
-                    "e".to_owned(),
-                    Value::from(URL_SAFE_NO_PAD.encode(&key.exponent)),
-                );
+                written.insert("n".to_owned(), Value::from(encode_base64url(&key.modulus)));
+                written.insert("e".to_owned(), Value::from(encode_base64url(&key.exponent)));
                 if !key.endorsements.is_empty() {
                     written.insert(
                         "endorsements".to_owned(),
@@ -871,7 +867,7 @@ pub fn same_origin(url: &str, issuer: &str) -> bool {
 }
 
 fn decoded(part: &str) -> Option<Vec<u8>> {
-    URL_SAFE_NO_PAD.decode(part).ok()
+    decode_base64url(part)
 }
 
 #[cfg(test)]

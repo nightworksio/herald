@@ -2,7 +2,9 @@
 //! its installation and its App looked up, and a token minted for it
 //! (ADR-0041), narrowed for a re-run (ADR-0068).
 
+#[cfg(test)]
 use base64::Engine as _;
+#[cfg(test)]
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use std::collections::BTreeMap;
 use std::fmt;
@@ -10,6 +12,7 @@ use std::fmt;
 use herald_core::{Installation, unreserved};
 use herald_ports::{DynHttp, Erased, Http as _, HttpError, Method, Request, Secret, SecretText};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_crypto::encode_base64url;
 use serde::Deserialize;
 
 use crate::{PARSE_LIMIT, SourceError, answered, github};
@@ -261,18 +264,15 @@ pub fn assertion(issuer: &str, now: Timestamp) -> String {
     });
     format!(
         "{}.{}",
-        URL_SAFE_NO_PAD.encode(HEADER),
-        URL_SAFE_NO_PAD.encode(claims.to_string())
+        encode_base64url(HEADER.as_bytes()),
+        encode_base64url(claims.to_string().as_bytes())
     )
 }
 
 /// The JWT of `assertion` signed with `signature`, named `name`.
 #[must_use]
 pub fn jwt(name: &str, assertion: &str, signature: &[u8]) -> Secret {
-    Secret::new(
-        name,
-        format!("{assertion}.{}", URL_SAFE_NO_PAD.encode(signature)),
-    )
+    Secret::new(name, format!("{assertion}.{}", encode_base64url(signature)))
 }
 
 /// A request to `url` the App asserts itself in with `jwt`.

@@ -495,7 +495,6 @@ dependencies = [
 name = "herald-keys"
 version = "0.3.1"
 dependencies = [
- "base64",
  "herald-core",
  "lunarlight-crypto",
 ]
@@ -536,7 +535,6 @@ dependencies = [
 name = "herald-oauth"
 version = "0.3.1"
 dependencies = [
- "base64",
  "herald-core",
  "herald-lunarlight",
  "herald-ports",
@@ -552,9 +550,9 @@ dependencies = [
 name = "herald-pages"
 version = "0.3.1"
 dependencies = [
- "base64",
  "herald-core",
  "jiff",
+ "lunarlight-crypto",
  "serde",
  "serde_json",
 ]
@@ -847,10 +845,10 @@ dependencies = [
 name = "herald-wire"
 version = "0.3.1"
 dependencies = [
- "base64",
  "herald-core",
  "herald-ports",
  "jiff",
+ "lunarlight-crypto",
  "lunarlight-http",
  "serde",
  "serde_json",

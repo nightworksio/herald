@@ -7,10 +7,9 @@ use std::collections::BTreeSet;
 use std::fmt;
 use std::fmt::Write as _;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use herald_core::{Happened, Happening};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_crypto::{decode_base64url, encode_base64url};
 use serde::{Deserialize, Serialize};
 
 use crate::html::escaped;
@@ -206,10 +205,10 @@ impl Held {
         match self {
             Self::Viewed { held, signature } => format!(
                 "{VIEWED}{}.{}",
-                URL_SAFE_NO_PAD.encode(held),
-                URL_SAFE_NO_PAD.encode(signature)
+                encode_base64url(held),
+                encode_base64url(signature)
             ),
-            Self::Pending(sealed) => format!("{PENDING}{}", URL_SAFE_NO_PAD.encode(sealed)),
+            Self::Pending(sealed) => format!("{PENDING}{}", encode_base64url(sealed)),
         }
     }
 
@@ -219,12 +218,12 @@ impl Held {
         if let Some(viewed) = value.strip_prefix(VIEWED) {
             let (held, signature) = viewed.split_once('.')?;
             return Some(Self::Viewed {
-                held: URL_SAFE_NO_PAD.decode(held).ok()?,
-                signature: URL_SAFE_NO_PAD.decode(signature).ok()?,
+                held: decode_base64url(held)?,
+                signature: decode_base64url(signature)?,
             });
         }
         let sealed = value.strip_prefix(PENDING)?;
-        URL_SAFE_NO_PAD.decode(sealed).ok().map(Self::Pending)
+        decode_base64url(sealed).map(Self::Pending)
     }
 
     /// The `Set-Cookie` value keeping it for `lasts`: sent back on a
