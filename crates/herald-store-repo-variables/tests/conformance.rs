@@ -57,6 +57,7 @@ mod conformance {
         stolen: bool,
         on_read: Option<OnRead>,
         on_write: Option<OnWrite>,
+        full: Option<u16>,
     }
 
     #[derive(Debug, Default)]
@@ -167,6 +168,9 @@ mod conformance {
             }
             if self.variables.contains_key(&name) {
                 return answer(409, &json!({ "message": "Already exists" }), dated);
+            }
+            if let Some(status) = self.full.filter(|_| self.variables.len() >= 500) {
+                return answer(status, &json!({ "message": "too many variables" }), dated);
             }
             let mut value = body["value"].as_str().unwrap_or_default().to_owned();
             if name == LOCK && self.stolen {
@@ -546,6 +550,26 @@ mod conformance {
             pollster::block_on(unlocking.put_entry(&entry, None)),
             Err(StoreError::Unavailable { .. })
         ));
+    }
+
+    #[test]
+    fn a_repository_holding_as_many_variables_as_github_keeps_refuses_a_record_and_says_why() {
+        for status in [409, 422] {
+            let variables = (0..500)
+                .map(|at| (format!("V{at}"), ("v".to_owned(), None)))
+                .collect();
+            let full = store(Model {
+                variables,
+                full: Some(status),
+                ..Model::default()
+            });
+            assert_eq!(
+                pollster::block_on(full.put_entry(&Entry::new(key()), None)),
+                Err(StoreError::Refused {
+                    reason: "the repository holds 500 variables, the most GitHub keeps in one, and each record herald keeps is one; lower [store] keep_ledger and the other keeps, or keep herald's records in a store that holds more".to_owned()
+                })
+            );
+        }
     }
 
     struct Unreachable;
