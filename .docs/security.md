@@ -504,11 +504,11 @@ Its requests carry:
 
 | What | Permission | When | Why |
 |------|------------|------|-----|
-| read the feed's entries | none beyond the credential | always | herald reads the feed as anyone may, with no credential |
+| read the feed's entries | none beyond the credential | always | herald reads the feed as anyone may, or with the credential its URL carries where a secret holds the URL |
 
 It calls:
 
-- `{url}`, always
+- `{url=the URL the secret {url.secret} holds}`, always
 
 Its requests carry:
 

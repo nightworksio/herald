@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use herald_core::status;
-use herald_core::{Address, Cursor, Draft, ENTRY_LINK, Event, Kind, Polled, digest};
-use herald_ports::{Method, Request, Response, SecretText};
+use herald_core::{Address, Cursor, Draft, ENTRY_LINK, Event, Identity, Kind, Polled, digest};
+use herald_ports::{Method, Request, Response, Secret, SecretText};
 use herald_wire::{SourceError, answered};
 use jiff::Timestamp;
 use jiff::civil::DateTime;
@@ -10,7 +10,7 @@ use jiff::tz::TimeZone;
 use lunarlight_feed::{Entry, Limits, Markup, Options, Text};
 
 use crate::html::{plain, within};
-use crate::options::FeedOptions;
+use crate::options::{FeedOptions, FeedUrl};
 
 /// What a feed is called in an error.
 const WHAT: &str = "the feed";
@@ -18,11 +18,61 @@ const WHAT: &str = "the feed";
 const ACCEPT: &str = "application/atom+xml, application/rss+xml, application/feed+json, application/xml;q=0.9, text/xml;q=0.9, application/json;q=0.9, */*;q=0.1";
 
 /// One RSS 2.0, Atom 1.0 or JSON Feed 1.1 feed, whose entries are asked
-/// for.
+/// for. Its `Debug` shows a URL read from a secret by the secret's name
+/// alone.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Feed {
-    url: String,
+    located: Located,
     reading: herald_wire::Reading,
+}
+
+/// Where a feed is read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Located {
+    /// At the URL the config writes.
+    Plain(String),
+    /// At the URL a secret holds.
+    Secret(Secret),
+    /// At the URL the secret of this name holds, which was not read.
+    Unread(String),
+}
+
+/// What a poll of a feed asks at, and names its entries by.
+struct Reached<'a> {
+    url: &'a str,
+    address: Address,
+    secret: Option<&'a Secret>,
+}
+
+impl Reached<'_> {
+    /// What the identity of each entry opens with: the feed's host, and a
+    /// digest of its URL, which no identity holds.
+    fn base(&self) -> String {
+        format!("{}/feed/{}", self.address.host(), digest(self.url))
+    }
+
+    /// Whether `link`, an entry's, may be shown: any link of a feed the
+    /// config writes; and of a feed read from a secret, one that holds
+    /// neither the feed's URL nor a value of its query or its user.
+    fn shows(&self, link: &str) -> bool {
+        let Some(linked) = self.secret.and(Address::parse(link)) else {
+            return true;
+        };
+        let values: Vec<String> = self
+            .address
+            .query_pairs()
+            .into_iter()
+            .map(|(_, value)| value)
+            .filter(|value| !value.is_empty())
+            .collect();
+        let user = self.address.user();
+        !link.contains(self.url)
+            && !linked
+                .query_pairs()
+                .iter()
+                .any(|(_, value)| values.contains(value))
+            && (user.is_none() || linked.user() != user)
+    }
 }
 
 /// The time a server's `Date` header names: RFC 3339, RFC 2822, or a
@@ -104,11 +154,27 @@ fn escaped_text(text: &str) -> String {
 }
 
 impl Feed {
-    /// The feed `options` name.
+    /// The feed `options` name, at the URL the config writes, or with no
+    /// URL where a secret holds it.
     #[must_use]
     pub fn new(options: &FeedOptions) -> Self {
+        Self::of(options, None)
+    }
+
+    /// The feed `options` name, its URL read from `secret` where a secret
+    /// holds it.
+    #[must_use]
+    pub fn of(options: &FeedOptions, secret: Option<Secret>) -> Self {
+        let located = match (&options.url, secret) {
+            (FeedUrl::Plain(url), _) => Located::Plain(url.trim().to_owned()),
+            (FeedUrl::Secret(_), Some(secret)) => {
+                let url = secret.expose().trim().to_owned();
+                Located::Secret(Secret::new(secret.name(), url))
+            }
+            (FeedUrl::Secret(named), None) => Located::Unread(named.secret.clone()),
+        };
         Self {
-            url: options.url.trim().to_owned(),
+            located,
             reading: options.reading(),
         }
     }
@@ -119,24 +185,72 @@ impl Feed {
         self.reading
     }
 
-    /// The base URL of everything it asks: the feed's own.
+    /// The base URL of everything it asks: the feed's own; the origin
+    /// alone of one a secret holds; none where that secret was not read.
     #[must_use]
-    pub fn api(&self) -> &str {
-        &self.url
+    pub fn api(&self) -> String {
+        match &self.located {
+            Located::Plain(url) => url.clone(),
+            Located::Secret(secret) => Address::parse(secret.expose())
+                .map(|address| address.origin())
+                .unwrap_or_default(),
+            Located::Unread(_) => String::new(),
+        }
+    }
+
+    /// Where a poll asks and how it names the entries: the feed's URL,
+    /// read as a web address.
+    ///
+    /// # Errors
+    ///
+    /// Where the secret holding the URL was not read, or holds no web
+    /// address; the error names the secret, never what it holds.
+    fn reached(&self) -> Result<Reached<'_>, SourceError> {
+        let (url, secret) = match &self.located {
+            Located::Plain(url) => (url.as_str(), None),
+            Located::Secret(secret) => (secret.expose(), Some(secret)),
+            Located::Unread(name) => {
+                return Err(unreadable(format!(
+                    "its URL is held in the secret {name}, which was not read"
+                )));
+            }
+        };
+        let address = Address::parse(url)
+            .filter(|_| herald_core::web_url(url))
+            .ok_or_else(|| match secret {
+                Some(held) => {
+                    unreadable(format!("the secret {} holds no web address", held.name()))
+                }
+                None => unreadable(format!("\"{url}\" is not a web address")),
+            })?;
+        Ok(Reached {
+            url,
+            address,
+            secret,
+        })
     }
 
     /// The request for the feed, conditional on the validators `cursor`
-    /// holds.
-    #[must_use]
-    pub fn request(&self, cursor: Option<&Cursor>) -> Request {
-        let request = Request::new(Method::Get, SecretText::plain(self.url.clone()))
+    /// holds: its URL sent as a secret where a secret holds it.
+    ///
+    /// # Errors
+    ///
+    /// Where the secret holding the URL was not read, or holds no web
+    /// address.
+    pub fn request(&self, cursor: Option<&Cursor>) -> Result<Request, SourceError> {
+        let reached = self.reached()?;
+        let url = match reached.secret {
+            Some(secret) => SecretText::secret(secret.clone()),
+            None => SecretText::plain(reached.url.to_owned()),
+        };
+        let request = Request::new(Method::Get, url)
             .at_most(self.reading.parse)
             .accepting(ACCEPT)
             .identified();
-        request.conditional(
+        Ok(request.conditional(
             cursor.and_then(|cursor| cursor.etag.as_deref()),
             cursor.and_then(|cursor| cursor.last_modified.as_deref()),
-        )
+        ))
     }
 
     /// Whether the server's answer to [`Feed::request`] says nothing changed
@@ -155,18 +269,41 @@ impl Feed {
     /// When the server did not answer with RSS, Atom or JSON Feed, or an
     /// entry makes no event.
     pub fn entries(&self, response: &Response) -> Result<Polled, SourceError> {
+        self.entries_since(response, None)
+    }
+
+    /// [`Feed::entries`], each entry `cursor` has seen under the identity
+    /// a feed's entry took before it was named by a digest of the feed's
+    /// URL, its URL and its id, renamed.
+    ///
+    /// # Errors
+    ///
+    /// As [`Feed::entries`].
+    pub fn entries_since(
+        &self,
+        response: &Response,
+        cursor: Option<&Cursor>,
+    ) -> Result<Polled, SourceError> {
+        let reached = self.reached()?;
         answered(WHAT, response)?;
         let (feed_title, entries) = read(&response.body, self.reading.parse)?;
         let answered_at = response.header("date").and_then(when);
         let project = if feed_title.is_empty() {
-            untitled(&self.url)
+            reached.address.host().to_owned()
         } else {
             feed_title
         };
-        let mut events = entries
-            .iter()
-            .filter_map(|entry| self.event(&project, entry, answered_at).transpose())
-            .collect::<Result<Vec<Event>, SourceError>>()?;
+        let mut renamed = BTreeMap::new();
+        let mut events = Vec::new();
+        for entry in &entries {
+            let Some((event, before)) = self.event(&reached, &project, entry, answered_at)? else {
+                continue;
+            };
+            if cursor.is_some_and(|cursor| cursor.seen.contains(&before)) {
+                renamed.insert(before, event.identity().clone());
+            }
+            events.push(event);
+        }
         events.sort_by_key(|event| std::cmp::Reverse(event.occurred()));
         events.truncate(self.reading.page);
         let kept = herald_wire::validators(response);
@@ -174,21 +311,26 @@ impl Feed {
             events,
             etag: kept.etag,
             last_modified: kept.last_modified,
+            renamed,
             ..Polled::default()
         })
     }
 
+    /// The event `entry` makes, of the feed `reached` as `project`, and the
+    /// identity it took before entries were named by a digest of the
+    /// feed's URL.
     fn event(
         &self,
+        reached: &Reached<'_>,
         project: &str,
         entry: &Entry,
         answered_at: Option<Timestamp>,
-    ) -> Result<Option<Event>, SourceError> {
+    ) -> Result<Option<(Event, Identity)>, SourceError> {
         let own = entry.time();
         let Some(occurred) = own.or(answered_at) else {
             return Ok(None);
         };
-        let link = entry
+        let written = entry
             .written_link()
             .filter(|link| herald_core::web_url(link))
             .map(ToOwned::to_owned);
@@ -197,11 +339,12 @@ impl Feed {
             .id()
             .filter(|id| !id.is_empty())
             .map(ToOwned::to_owned)
-            .or_else(|| link.clone())
+            .or_else(|| written.clone())
             .unwrap_or_else(|| {
                 let date = own.map(|own| own.to_string()).unwrap_or_default();
                 digest(&format!("{title}\n{date}"))
             });
+        let link = written.filter(|link| reached.shows(link));
         let body = entry
             .body()
             .map(|text| within(&html(text), self.reading.parse));
@@ -210,8 +353,12 @@ impl Feed {
         } else {
             title
         };
+        let entry_named = match reached.secret {
+            Some(_) => digest(&named),
+            None => named.clone(),
+        };
         let draft = Draft {
-            identity: format!("{}#{named}", self.url),
+            identity: format!("{}#{entry_named}", reached.base()),
             kind: Kind::FEED_ENTRY,
             project: project.to_owned(),
             title,
@@ -222,14 +369,16 @@ impl Feed {
             attributes: BTreeMap::new(),
             occurred,
         };
+        let before = Identity::new(format!("{}#{named}", reached.url).trim());
         Event::normalise(draft)
-            .map(Some)
+            .map(|event| Some((event, before)))
             .map_err(|problem| SourceError::Invalid {
                 what: WHAT,
                 problem,
             })
     }
 }
+
 /// The project a feed at `url` that names no title announces as: its
 /// host, or the URL itself where it names none.
 pub(crate) fn untitled(url: &str) -> String {

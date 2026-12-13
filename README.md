@@ -586,6 +586,29 @@ PyPI, a package not yet published (`unpublished = "wait"`), every
 package of a namespace, an owner's container images on ghcr and an image
 on any OCI registry: [`.docs/registries.md`](.docs/registries.md).
 
+### Feeds
+
+A feed whose URL carries a credential, such as a private feed's token,
+names the secret that holds the URL, so the URL is sent as a secret and
+printed nowhere:
+
+```toml
+[sources.mine]
+kind = "feed"
+url = { secret = "HERALD_PRIVATE_FEED" }
+```
+
+`herald doctor` notes a written URL with a user, or a query parameter
+named for a credential (`token`, `feed_token`, `private_token`,
+`access_token`, `api_key`, `key`, `secret`, `password`, `auth`, `sig` or
+`signature`). An entry is named by the feed's host, a digest of its URL
+and the entry's id, link or a digest of its title and date; a feed read
+from a secret names each entry by a digest, and shows no entry link that
+holds its URL, one of its query values or its user. A cursor holding
+entries by the feed's URL is read under these names, so no entry is
+announced again; an entry announced under its feed's URL is withdrawn
+under that identity.
+
 ### Edits to a late or edited release
 
 A Release that comes after its tag was announced edits the tag's post to
@@ -677,7 +700,9 @@ finish is finished by the next round.
 `herald withdraw releases github.com/212613049/v2.103.3` withdraws a
 release from one route whatever its `withdraw` says, `--every-route` from
 every route, and `--dry-run` prints what each would remove. The identity
-is the forge's host, the repository's id and the tag.
+is the forge's host, the repository's id and the tag. Any event, a feed
+entry among them, is named by its identity as `herald status` and the
+activity record print it.
 
 ### An app's own events
 

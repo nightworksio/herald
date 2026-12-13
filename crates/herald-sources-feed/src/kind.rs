@@ -7,6 +7,7 @@ use herald_kinds::{
 use herald_ports::{Boxed, DynHttp, Erased, Http as _, Method};
 
 use crate::feed::untitled;
+use crate::options::{CREDENTIAL_NOTE, FeedUrl};
 use crate::{Feed, FeedOptions};
 
 /// An RSS, Atom or JSON Feed feed, as a kind of source.
@@ -19,7 +20,7 @@ impl SourceKind for FeedKind {
     const PERMITS: &[Permit] = &[Permit {
         feature: "read the feed's entries",
         platform_permission: &[],
-        why: "herald reads the feed as anyone may, with no credential",
+        why: "herald reads the feed as anyone may, or with the credential its URL carries where a secret holds the URL",
         documented: &[],
         when: When::Always,
         job: Job::Apart,
@@ -29,7 +30,7 @@ impl SourceKind for FeedKind {
         }],
     }];
     const HOSTS: &[Host] = &[Host {
-        origin: "{url}",
+        origin: "{url=the URL the secret {url.secret} holds}",
         when: When::Always,
     }];
     const CARRIES: &[&str] = &[
@@ -51,7 +52,7 @@ impl SourceConfig for FeedOptions {
     }
 
     fn token(&self) -> Option<&SecretRef> {
-        None
+        self.url.secret()
     }
 
     fn kinds(&self) -> Vec<Kind> {
@@ -63,21 +64,40 @@ impl SourceConfig for FeedOptions {
     }
 
     fn projects(&self) -> Vec<String> {
-        vec![untitled(&self.url)]
+        match &self.url {
+            FeedUrl::Plain(url) => vec![untitled(url)],
+            FeedUrl::Secret(_) => Vec::new(),
+        }
     }
 
-    fn poller(&self, _: Option<herald_kinds::Credential>, _: bool) -> Polling {
-        Polling::One(Arc::new(Entries(Feed::new(self))))
+    fn notes(&self) -> Vec<&'static str> {
+        if self.url.carries_credential() {
+            vec![CREDENTIAL_NOTE]
+        } else {
+            Vec::new()
+        }
+    }
+
+    fn poller(&self, url: Option<herald_kinds::Credential>, _: bool) -> Polling {
+        let secret = url.and_then(herald_kinds::Credential::named);
+        Polling::One(Arc::new(Entries::new(Feed::of(self, secret))))
     }
 }
 
-/// A feed's entries.
+/// A feed's entries, asked at the base its feed names.
 #[derive(Debug)]
-struct Entries(Feed);
+struct Entries(Feed, String);
+
+impl Entries {
+    fn new(feed: Feed) -> Self {
+        let api = feed.api();
+        Self(feed, api)
+    }
+}
 
 impl Poll for Entries {
     fn api(&self) -> &str {
-        self.0.api()
+        &self.1
     }
 
     fn remembered(&self) -> usize {
@@ -91,14 +111,18 @@ impl Poll for Entries {
         _: jiff::Timestamp,
     ) -> Boxed<'a, Result<Option<Polled>, Unpolled>> {
         Box::pin(async move {
+            let request = self.0.request(cursor).map_err(Unpolled::unread)?;
             let answer = Erased(http)
-                .send(self.0.request(cursor))
+                .send(request)
                 .await
                 .map_err(Unpolled::unreachable)?;
             if Feed::unchanged(&answer) {
                 return Ok(None);
             }
-            self.0.entries(&answer).map(Some).map_err(Unpolled::unread)
+            self.0
+                .entries_since(&answer, cursor)
+                .map(Some)
+                .map_err(Unpolled::unread)
         })
     }
 }

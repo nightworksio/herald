@@ -651,7 +651,7 @@ fn a_feed_is_polled_with_one_request_and_its_entries_announced() {
     config.sources.insert(
         SourceName::new("gate"),
         Source::new(FeedOptions {
-            url: "https://blog.example/feed.xml".to_owned(),
+            url: "https://blog.example/feed.xml".into(),
             backfill: 1,
             ..FeedOptions::default()
         }),
@@ -674,6 +674,52 @@ fn a_feed_is_polled_with_one_request_and_its_entries_announced() {
     assert_eq!(announced[0].event.title(), "Second");
     let unchanged = Script::answering(&[(FEED, 304, "")]);
     assert_eq!(swept(&config, &store, &unchanged), Sweep::Unchanged);
+}
+
+#[test]
+fn a_feed_s_cursor_holding_entries_by_its_url_announces_none_of_them_again_and_holds_them_by_digest()
+ {
+    let store = healthy();
+    let mut config = config("");
+    config.sources.insert(
+        SourceName::new("gate"),
+        Source::new(FeedOptions {
+            url: FEED.into(),
+            ..FeedOptions::default()
+        }),
+    );
+    let before = Cursor {
+        seen: vec![
+            Identity::new(format!("{FEED}#2")),
+            Identity::new(format!("{FEED}#1")),
+        ],
+        ..Cursor::default()
+    };
+    pollster::block_on(
+        store
+            .inner
+            .put_cursor(&SourceName::new("gate"), &before, None),
+    )
+    .unwrap();
+    let feed = "<feed xmlns=\"http://www.w3.org/2005/Atom\"><title>Blog</title>\
+        <entry><id>2</id><title>Second</title><updated>2026-10-31T12:00:00Z</updated></entry>\
+        <entry><id>1</id><title>First</title><updated>2026-10-30T12:00:00Z</updated></entry></feed>";
+    let Sweep::Polled {
+        first, announced, ..
+    } = swept(&config, &store, &Script::answering(&[(FEED, 200, feed)]))
+    else {
+        panic!("the feed was not polled");
+    };
+    assert!(!first);
+    assert_eq!(announced, Vec::new());
+    let named = format!("blog.example/feed/{}", herald_core::digest(FEED));
+    assert_eq!(
+        cursor(&store).unwrap().seen,
+        [
+            Identity::new(format!("{named}#2")),
+            Identity::new(format!("{named}#1")),
+        ]
+    );
 }
 
 #[test]

@@ -1,6 +1,7 @@
 //! Whatever a feed's server sends, the feed parser answers entries or an
-//! error, each entry's identity starts with the feed's URL, and HTML of any
-//! shape converts to Markdown holding no tag it was given.
+//! error, each entry's identity starts with the feed's host and a digest of
+//! its URL, and HTML of any shape converts to Markdown holding no tag it
+//! was given.
 
 #![no_main]
 
@@ -18,7 +19,7 @@ fuzz_target!(|bytes: &[u8]| {
         body: bytes.to_vec(),
     };
     let feed = Feed::new(&FeedOptions {
-        url: URL.to_owned(),
+        url: URL.into(),
         backfill: 0,
         page: None,
         remembered: None,
@@ -26,8 +27,9 @@ fuzz_target!(|bytes: &[u8]| {
     });
     if let Ok(polled) = feed.entries(&response) {
         assert!(polled.events.len() <= feed.reading().page);
+        let named = format!("feed.example/feed/{}#", herald_core::digest(URL));
         for event in &polled.events {
-            assert!(event.identity().as_str().starts_with(&format!("{URL}#")));
+            assert!(event.identity().as_str().starts_with(&named));
         }
     }
     if let Ok(html) = std::str::from_utf8(bytes) {

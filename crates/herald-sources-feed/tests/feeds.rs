@@ -14,9 +14,15 @@ mod feeds {
     const RDF: &str = include_str!("../fixtures/debian-news.rdf.xml");
     const DATE: &str = "Sun, 01 Nov 2026 04:01:25 GMT";
 
+    /// What the identity of each entry of the feed at `url` opens with.
+    fn base(url: &str) -> String {
+        let host = herald_core::Address::parse(url).unwrap().host().to_owned();
+        format!("{host}/feed/{}", digest(url))
+    }
+
     fn feed(url: &str) -> Feed {
         Feed::new(&FeedOptions {
-            url: url.to_owned(),
+            url: url.into(),
             ..FeedOptions::default()
         })
     }
@@ -24,7 +30,7 @@ mod feeds {
     #[test]
     fn a_feed_is_given_by_its_web_address() {
         let options = |url: &str| FeedOptions {
-            url: url.to_owned(),
+            url: url.into(),
             ..FeedOptions::default()
         };
         assert_eq!(
@@ -78,7 +84,10 @@ mod feeds {
         let newest = &polled.events[0];
         assert_eq!(
             newest.identity().as_str(),
-            "https://blog.rust-lang.org/feed.xml#https://blog.rust-lang.org/2026/10/26/how-to-fund-rust-contributors/"
+            format!(
+                "{}#https://blog.rust-lang.org/2026/10/26/how-to-fund-rust-contributors/",
+                base("https://blog.rust-lang.org/feed.xml")
+            )
         );
         assert_eq!(newest.kind(), &Kind::FEED_ENTRY);
         assert_eq!(newest.project(), "Rust Blog");
@@ -125,7 +134,7 @@ mod feeds {
             read,
             [
                 (
-                    "https://notes.example/feed.json#2".to_owned(),
+                    format!("{}#2", base("https://notes.example/feed.json")),
                     "Notes & more".to_owned(),
                     "Second note".to_owned(),
                     "Hello **there**".to_owned(),
@@ -133,7 +142,7 @@ mod feeds {
                     "2026-10-31T12:00:00Z".to_owned(),
                 ),
                 (
-                    "https://notes.example/feed.json#1".to_owned(),
+                    format!("{}#1", base("https://notes.example/feed.json")),
                     "Notes & more".to_owned(),
                     "<b>1</b> &amp; 2".to_owned(),
                     "\\*star\\* & \\<b\\>".to_owned(),
@@ -152,7 +161,10 @@ mod feeds {
         let newest = &polled.events[0];
         assert_eq!(
             newest.identity().as_str(),
-            "https://this-week-in-rust.org/rss.xml#tag:this-week-in-rust.org,2026-10-28:/blog/2026/10/28/this-week-in-rust-675/"
+            format!(
+                "{}#tag:this-week-in-rust.org,2026-10-28:/blog/2026/10/28/this-week-in-rust-675/",
+                base("https://this-week-in-rust.org/rss.xml")
+            )
         );
         assert_eq!(newest.project(), "This Week in Rust");
         assert_eq!(newest.title(), "This Week in Rust 675");
@@ -166,10 +178,11 @@ mod feeds {
         let polled = debian.entries(&answer(200, RDF, true)).unwrap();
         assert_eq!(polled.events.len(), 6);
         let newest = &polled.events[0];
-        assert_eq!(
-            newest.identity().as_str(),
-            "https://www.debian.org/News/news#https://www.debian.org/News/2026/20260912"
+        let named = format!(
+            "{}#https://www.debian.org/News/2026/20260912",
+            base("https://www.debian.org/News/news")
         );
+        assert_eq!(newest.identity().as_str(), named);
         assert_eq!(newest.project(), "Debian News");
         assert_eq!(newest.title(), "Updated Debian 13: 13.7 released");
         assert_eq!(newest.occurred().to_string(), "2026-09-12T00:00:00Z");
@@ -186,13 +199,14 @@ mod feeds {
             debian.entries(&answer(200, &moved, true)).unwrap().events[0]
                 .identity()
                 .as_str(),
-            "https://www.debian.org/News/news#https://www.debian.org/News/2026/20260912"
+            named
         );
     }
 
     #[test]
     fn an_entry_without_an_id_is_known_by_its_link_and_else_by_its_title_and_time() {
         let notes = feed("https://notes.example/rss");
+        let named = base("https://notes.example/rss");
         let body = rss(
             "<item><title>Linked</title><link>https://notes.example/1</link><pubDate>Sat, 31 Oct 2026 12:00:00 +0000</pubDate></item>\
              <item><title>Bare</title><pubDate>2026-10-30T12:00:00Z</pubDate></item>\
@@ -207,17 +221,11 @@ mod feeds {
         assert_eq!(
             found,
             [
-                ("Undated", "https://notes.example/rss#u".to_owned()),
-                (
-                    "Linked",
-                    "https://notes.example/rss#https://notes.example/1".to_owned()
-                ),
+                ("Undated", format!("{named}#u")),
+                ("Linked", format!("{named}#https://notes.example/1")),
                 (
                     "Bare",
-                    format!(
-                        "https://notes.example/rss#{}",
-                        digest("Bare\n2026-10-30T12:00:00Z")
-                    )
+                    format!("{named}#{}", digest("Bare\n2026-10-30T12:00:00Z"))
                 ),
             ]
         );
@@ -293,21 +301,23 @@ mod feeds {
         assert_eq!(polled.events[0].body(), "raw **markup**");
         assert_eq!(
             polled.events[0].identity().as_str(),
-            "https://notes.example/atom#n"
+            format!("{}#n", base("https://notes.example/atom"))
         );
     }
 
     #[test]
-    fn a_feed_with_no_url_or_title_names_no_project() {
+    fn a_feed_at_no_web_address_reads_no_entries() {
         let nowhere = feed("");
         let body = "<rss><channel><item><guid>a</guid><title>A</title></item></channel></rss>";
+        let refused = SourceError::Unreadable {
+            what: "the feed",
+            reason: "\"\" is not a web address".to_owned(),
+        };
         assert_eq!(
             nowhere.entries(&answer(200, body, true)),
-            Err(SourceError::Invalid {
-                what: "the feed",
-                problem: herald_core::Problem::NoProject
-            })
+            Err(refused.clone())
         );
+        assert_eq!(nowhere.request(None).err(), Some(refused));
     }
 
     #[test]
@@ -403,7 +413,7 @@ mod feeds {
             ..Cursor::default()
         };
         assert_eq!(
-            unversioned(&notes.request(Some(&cursor)).to_string()),
+            unversioned(&notes.request(Some(&cursor)).unwrap().to_string()),
             [
                 "GET https://notes.example/rss",
                 "Accept: application/atom+xml, application/rss+xml, application/feed+json, application/xml;q=0.9, text/xml;q=0.9, application/json;q=0.9, */*;q=0.1",
@@ -413,15 +423,15 @@ mod feeds {
             ]
             .join("\n")
         );
-        assert_eq!(notes.request(None).headers.len(), 2);
-        assert_eq!(notes.request(None).most, herald_wire::PARSE_LIMIT);
+        assert_eq!(notes.request(None).unwrap().headers.len(), 2);
+        assert_eq!(notes.request(None).unwrap().most, herald_wire::PARSE_LIMIT);
     }
 
     #[test]
     fn a_feed_claims_its_host_as_the_project_it_names_without_a_title() {
         use herald_kinds::SourceConfig;
         let options = |url: &str| FeedOptions {
-            url: url.to_owned(),
+            url: url.into(),
             ..FeedOptions::default()
         };
         assert_eq!(
@@ -429,6 +439,137 @@ mod feeds {
             ["blog.rust-lang.org"]
         );
         assert_eq!(options("not a url").projects(), ["not a url"]);
+    }
+
+    fn private(url: &str) -> Feed {
+        let options: FeedOptions = toml::from_str("url = { secret = \"PRIVATE_FEED\" }").unwrap();
+        Feed::of(
+            &options,
+            Some(herald_ports::Secret::new("PRIVATE_FEED", url)),
+        )
+    }
+
+    #[test]
+    fn a_feed_read_from_a_secret_names_its_entries_by_digests_and_shows_no_link_carrying_its_token()
+    {
+        let url = "https://me:pw@github.com/me.private.atom?token=hunter2&format=atom";
+        let held = private(url);
+        let body = atom(
+            "<entry><id>tag:github.com,2008:PushEvent/1</id><title>Pushed</title><updated>2026-10-31T12:00:00Z</updated>\
+               <link href=\"https://github.com/me/repo/compare/a...b\"/></entry>\
+             <entry><id>2</id><title></title><updated>2026-10-30T12:00:00Z</updated>\
+               <link href=\"https://github.com/me/repo?token=hunter2\"/></entry>\
+             <entry><title>Third</title><updated>2026-10-29T12:00:00Z</updated>\
+               <link href=\"https://me:pw@github.com/me/x\"/></entry>\
+             <entry><id>4</id><title>Fourth</title><updated>2026-10-28T12:00:00Z</updated>\
+               <link href=\"https://github.com/me.private.atom?token=hunter2&amp;format=atom&amp;page=2\"/></entry>\
+             <entry><id>5</id><title>Fifth</title><updated>2026-10-27T12:00:00Z</updated>\
+               <link href=\"https://elsewhere.example/?format=atom\"/></entry>\
+             <entry><id>6</id><title>Sixth</title><updated>2026-10-26T12:00:00Z</updated>\
+               <link href=\"https://proxy.example/https://me:pw@github.com/me.private.atom?token=hunter2&amp;format=atom\"/></entry>",
+        );
+        let polled = held.entries(&answer(200, &body, true)).unwrap();
+        let named = format!("github.com/feed/{}", digest(url));
+        let shown: Vec<(String, &str, Option<&str>)> = polled
+            .events
+            .iter()
+            .map(|event| {
+                (
+                    event.identity().as_str().to_owned(),
+                    event.title(),
+                    event.link("entry"),
+                )
+            })
+            .collect();
+        assert_eq!(
+            shown,
+            [
+                (
+                    format!("{named}#{}", digest("tag:github.com,2008:PushEvent/1")),
+                    "Pushed",
+                    Some("https://github.com/me/repo/compare/a...b")
+                ),
+                (format!("{named}#{}", digest("2")), "A & B", None),
+                (
+                    format!("{named}#{}", digest("https://me:pw@github.com/me/x")),
+                    "Third",
+                    None
+                ),
+                (format!("{named}#{}", digest("4")), "Fourth", None),
+                (format!("{named}#{}", digest("5")), "Fifth", None),
+                (format!("{named}#{}", digest("6")), "Sixth", None),
+            ]
+        );
+        for event in &polled.events {
+            let written = format!("{event:?}");
+            assert!(
+                !written.contains("hunter2") && !written.contains("pw@"),
+                "{written}"
+            );
+        }
+        assert_eq!(held.api(), "https://github.com");
+        assert!(!format!("{held:?}").contains("hunter2"));
+    }
+
+    #[test]
+    fn a_feed_polled_after_its_entries_took_their_feed_s_url_renames_each_it_had_seen() {
+        let url = "https://notes.example/feed.xml?token=hunter2";
+        let body = rss(
+            "<item><guid>new</guid><title>New</title><pubDate>2026-10-31T12:00:00Z</pubDate></item>\
+             <item><guid>old</guid><title>Old</title><pubDate>2026-10-30T12:00:00Z</pubDate></item>\
+             <item><title>Bare</title><pubDate>2026-10-29T12:00:00Z</pubDate></item>",
+        );
+        let undated = digest("Bare\n2026-10-29T12:00:00Z");
+        let before = |named: &str| herald_core::Identity::new(format!("{url}#{named}"));
+        let cursor = Cursor {
+            seen: vec![before("old"), before(&undated)],
+            ..Cursor::default()
+        };
+        let written: fn(&str) -> String = ToOwned::to_owned;
+        let digested: fn(&str) -> String = digest;
+        for (located, entry) in [(feed(url), written), (private(url), digested)] {
+            let opening = base(url);
+            let polled = located
+                .entries_since(&answer(200, &body, true), Some(&cursor))
+                .unwrap();
+            let now =
+                |named: &str| herald_core::Identity::new(format!("{opening}#{}", entry(named)));
+            assert_eq!(
+                polled.renamed,
+                std::collections::BTreeMap::from([
+                    (before("old"), now("old")),
+                    (before(&undated), now(&undated)),
+                ])
+            );
+            let renamed = cursor.renaming(&polled.renamed);
+            let fresh = herald_core::fresh(
+                Some(&renamed),
+                polled.events.clone(),
+                (0, &std::collections::BTreeSet::new()),
+            );
+            assert_eq!(
+                fresh
+                    .iter()
+                    .map(herald_core::Event::title)
+                    .collect::<Vec<_>>(),
+                ["New"]
+            );
+            let next = renamed.advanced(&polled, 500);
+            assert!(
+                next.seen
+                    .iter()
+                    .all(|identity| !identity.as_str().contains("hunter2"))
+            );
+            assert_eq!(next.seen.len(), 3);
+            assert_eq!(
+                located
+                    .entries(&answer(200, &body, true))
+                    .unwrap()
+                    .renamed
+                    .len(),
+                0
+            );
+        }
     }
 
     proptest! {
@@ -442,7 +583,7 @@ mod feeds {
         fn an_item_s_guid_is_its_identity(guid in "[a-z0-9:/.-]{1,24}") {
             let body = rss(&format!("<item><guid>{guid}</guid><title>t</title><pubDate>2026-10-30T12:00:00Z</pubDate></item>"));
             let polled = feed("https://notes.example/rss").entries(&answer(200, &body, true)).unwrap();
-            prop_assert_eq!(polled.events[0].identity().as_str(), format!("https://notes.example/rss#{guid}"));
+            prop_assert_eq!(polled.events[0].identity().as_str(), format!("{}#{guid}", base("https://notes.example/rss")));
         }
     }
 }

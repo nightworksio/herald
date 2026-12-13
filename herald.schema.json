@@ -6144,6 +6144,28 @@
       },
       "additionalProperties": false
     },
+    "FeedUrl": {
+      "description": "Where a feed is read: its URL as the config writes it, or the secret\nthat holds it.",
+      "anyOf": [
+        {
+          "description": "The feed's URL, RSS 2.0, Atom 1.0 or JSON Feed 1.1.",
+          "type": [
+            "string",
+            "object"
+          ],
+          "if": {
+            "type": "object"
+          },
+          "then": {
+            "$ref": "#/$defs/Variable"
+          }
+        },
+        {
+          "description": "The secret holding the feed's URL, for a URL that carries a credential.",
+          "$ref": "#/$defs/SecretRef"
+        }
+      ]
+    },
     "Files": {
       "description": "`[files]`: the directories beside its own whose files the config may\nname. A template's `file`, a source's `members.file`, a block list's\n`file` and `http.ca_file` are read only beside the config or in one of\nthese, every link followed; a file elsewhere stops the load. Each\ndirectory lies inside one the host's `HERALD_FILES_ALLOWED` lists, or\ninside the config's own where the host lists none (ADR-0092 decision\n8).",
       "type": "object",
@@ -15424,20 +15446,11 @@
               "minimum": 1
             },
             "url": {
-              "description": "The feed's URL, RSS 2.0, Atom 1.0 or JSON Feed 1.1.",
-              "type": [
-                "string",
-                "object"
-              ],
+              "description": "The feed's URL, RSS 2.0, Atom 1.0 or JSON Feed 1.1; or `{ secret =\n\"NAME\" }`, the secret holding it, for a URL that carries a\ncredential, such as a private feed's token: sent as a secret, and\nprinted nowhere. A feed read from a secret claims no project in the\nconfig, as its host is known only once the secret is read.",
+              "$ref": "#/$defs/FeedUrl",
               "examples": [
                 "https://example.org/feed.xml"
-              ],
-              "if": {
-                "type": "object"
-              },
-              "then": {
-                "$ref": "#/$defs/Variable"
-              }
+              ]
             }
           },
           "additionalProperties": false,

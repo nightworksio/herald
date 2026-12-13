@@ -3768,7 +3768,19 @@ An RSS, Atom or JSON Feed feed's entries.
 | `sources.<name>.page` | integer | How many of the newest entries one poll reads; 30 where absent. |
 | `sources.<name>.parse` | [Size](#size) | The most of an answer parsed; "4MiB" where absent, and at most four times that. |
 | `sources.<name>.remembered` | integer | How many identities the cursor remembers, newest first; 500 where absent, and at least `page`. |
+
+### `sources.<name>.url` of kind `feed`: The feed's URL, RSS 2.0, Atom 1.0 or JSON Feed 1.1
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `sources.<name>.url` | string | The feed's URL, RSS 2.0, Atom 1.0 or JSON Feed 1.1. |
+
+### `sources.<name>.url` of kind `feed`: The secret holding the feed's URL, for a URL that carries a credential
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `sources.<name>.url` | table | The secret holding the feed's URL, for a URL that carries a credential. |
+| `sources.<name>.url.secret` | string | The secret's name. |
 
 ### `sources.<name>` of kind `herald`
 
