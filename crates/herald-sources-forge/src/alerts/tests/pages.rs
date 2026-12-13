@@ -4,6 +4,8 @@ use super::*;
 
 const SINCE: &str = "2026-11-18T09:00:00Z";
 
+const READ: &str = "2026-11-18T08:59:59Z";
+
 const NEWEST: &str = "2026-11-18T10:00:00Z";
 
 fn marked(name: &str) -> Cursor {
@@ -98,7 +100,7 @@ fn a_poll_reads_gitlab_s_vulnerabilities_back_after_each_page_s_end_until_one_it
         ),
         answer(
             200,
-            &vulnerabilities(&[detected(5, SINCE)], Some("c2")),
+            &vulnerabilities(&[detected(5, READ)], Some("c2")),
             None,
         ),
     ]);

@@ -61,21 +61,22 @@ const BACK: Reach = Reach {
 };
 
 #[test]
-fn a_page_dates_its_items_and_holds_one_read_where_an_item_is_no_newer_than_the_marker() {
+fn a_page_dates_its_items_and_holds_one_read_where_an_item_is_older_than_the_marker() {
     let body = page(200, &["2026-01-03T00:00:00Z", "2026-01-01T00:00:00Z"]).body;
     assert_eq!(
-        Held::dated((STAMP, PARSE), &body, Some(at("2026-01-01T00:00:00Z"))),
+        Held::dated((STAMP, PARSE), &body, Some(at("2026-01-02T00:00:00Z"))),
         Some(Held {
             items: 2,
             reached: true,
             newest: Some(at("2026-01-03T00:00:00Z")),
         })
     );
-    assert_eq!(
-        Held::dated((STAMP, PARSE), &body, Some(at("2025-12-31T00:00:00Z")))
-            .map(|held| held.reached),
-        Some(false)
-    );
+    for since in ["2026-01-01T00:00:00Z", "2025-12-31T00:00:00Z"] {
+        assert_eq!(
+            Held::dated((STAMP, PARSE), &body, Some(at(since))).map(|held| held.reached),
+            Some(false)
+        );
+    }
     assert_eq!(
         Held::dated((STAMP, PARSE), &body, None).map(|held| held.reached),
         Some(false)
@@ -164,7 +165,7 @@ fn a_poll_reads_back_until_a_page_holds_what_the_poll_before_had_read() {
         BY_NUMBER,
     )
     .unwrap();
-    assert_eq!(read.pages().count(), 3);
+    assert_eq!(read.pages().count(), 4);
     assert_eq!(read.newest, Some(at("2026-01-06T00:00:00Z")));
     assert!(!read.cut);
     assert_eq!(
@@ -172,6 +173,7 @@ fn a_poll_reads_back_until_a_page_holds_what_the_poll_before_had_read() {
         [
             ("https://api.example/items?page=2".to_owned(), None),
             ("https://api.example/items?page=3".to_owned(), None),
+            ("https://api.example/items?page=4".to_owned(), None),
         ]
     );
 }

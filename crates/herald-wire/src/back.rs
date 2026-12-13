@@ -61,7 +61,8 @@ impl Stamp {
 pub struct Held {
     /// How many items it lists.
     pub items: usize,
-    /// Whether it lists an item the poll before had read.
+    /// Whether it lists an item older than any the poll before could have
+    /// left unread.
     pub reached: bool,
     /// When the newest item it lists was made or last changed, where one
     /// says.
@@ -70,9 +71,11 @@ pub struct Held {
 
 impl Held {
     /// The page `body`, as `stamp` dates its items, parsing no more than
-    /// `parse` bytes: an item made or last changed no later than `since`,
-    /// when the newest item the poll before read was, is one it had read.
-    /// None where the page is no listing.
+    /// `parse` bytes: an item made or last changed before `since`, when the
+    /// newest item the poll before read was, is one it had read. One made at
+    /// `since` itself may be one it had not, as a forge dates items to the
+    /// second, so the page after it is read too. None where the page is no
+    /// listing.
     #[must_use]
     pub fn dated(
         (stamp, parse): (Stamp, usize),
@@ -82,7 +85,7 @@ impl Held {
         let times = stamp.stamped(parse, body)?;
         Some(Self {
             items: times.len(),
-            reached: since.is_some_and(|since| times.iter().flatten().any(|time| *time <= since)),
+            reached: since.is_some_and(|since| times.iter().flatten().any(|time| *time < since)),
             newest: times.iter().flatten().max().copied(),
         })
     }

@@ -147,7 +147,7 @@ impl Asking<'_> {
     /// The packages the forge lists for `login`, an `account`, each kept by
     /// the repository it is linked to where the source takes it; of the
     /// repository `only` alone where it is given, read back until a version
-    /// published no later than `since`, where that is given.
+    /// published before `since`, where that is given.
     pub(crate) async fn listed(
         &self,
         http: &Erased<'_, dyn DynHttp + '_>,
@@ -231,7 +231,7 @@ impl Asking<'_> {
     /// Each Forgejo package version of `owned`'s owner the source takes,
     /// kept in `owned` by the repository it is linked to: where `only` is
     /// given, newest first until the repository has a page of them and,
-    /// where `since` is given, one published no later than it or the most
+    /// where `since` is given, one published before it or the most
     /// pages one poll reads, which `owned` records as cut; and otherwise
     /// every one.
     async fn forgejo(
@@ -274,7 +274,7 @@ impl Asking<'_> {
             let found = only.and_then(|only| owned.linked.get(only));
             let reached = since.is_none_or(|since| {
                 found.into_iter().flatten().any(
-                    |entry| matches!(entry, Entry::Version(version) if version.published <= since),
+                    |entry| matches!(entry, Entry::Version(version) if version.published < since),
                 )
             });
             let filled = found.map_or(0, Vec::len) >= wanted;

@@ -4,6 +4,8 @@ use super::*;
 
 const SINCE: &str = "2026-11-02T10:00:00Z";
 
+const READ: &str = "2026-11-02T09:59:59Z";
+
 const NEWEST: &str = "2026-11-03T10:00:00Z";
 
 const RELEASES: &str = "https://forge.example/api/repos/o/r/releases?per_page=30";
@@ -185,7 +187,7 @@ fn a_full_page_of_releases_with_no_link_is_read_back_by_its_number() {
     let first = "https://forge.example/api/repos/o/r/releases?per_page=1";
     let http = ScriptedHttp::new(vec![
         answer(200, &json!([created("v3", NEWEST)]), None),
-        answer(200, &json!([created("v2", SINCE)]), None),
+        answer(200, &json!([created("v2", READ)]), None),
         repository(Forge::GitHub),
     ]);
     let cursor = Cursor {

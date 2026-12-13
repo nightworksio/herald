@@ -454,6 +454,8 @@ fn every_path_a_registry_source_declares_is_written_in_its_code_or_the_wire_it_r
 
 const SINCE: &str = "2026-01-02T00:00:00Z";
 
+const READ: &str = "2026-01-01T23:59:59Z";
+
 fn versions_of(registry: Registry, name: &str, pages: Option<usize>) -> Versions {
     let options = RegistryOptions {
         page: std::num::NonZeroUsize::new(1),
@@ -510,11 +512,37 @@ fn urls(http: &ScriptedHttp) -> Vec<String> {
 const VERSIONS: &str = "https://crates.io/api/v1/crates/jiff/versions";
 
 #[test]
+fn a_crates_io_version_published_at_the_marker_reads_on_and_is_announced() {
+    let http = ScriptedHttp::new(vec![
+        crate_page("0.3.0", "2026-01-04T00:00:00Z", "a"),
+        crate_page("0.2.9", SINCE, "b"),
+        crate_page("0.2.8", READ, "c"),
+    ]);
+    let polled = polled_through(
+        &versions_of(Registry::CratesIo, "jiff", None),
+        &http,
+        Some(&marked()),
+    );
+    assert_eq!(
+        urls(&http),
+        [
+            format!("{VERSIONS}?per_page=1&sort=date"),
+            format!("{VERSIONS}?per_page=1&sort=date&seek=a"),
+            format!("{VERSIONS}?per_page=1&sort=date&seek=b"),
+        ]
+    );
+    assert_eq!(
+        identities(&polled),
+        ["crates-io/jiff/0.3.0", "crates-io/jiff/0.2.9"]
+    );
+}
+
+#[test]
 fn crates_io_s_versions_are_read_back_by_their_next_page_announcing_each_newer_than_the_marker() {
     let http = ScriptedHttp::new(vec![
         crate_page("0.3.0", "2026-01-04T00:00:00Z", "a"),
         crate_page("0.2.9", "2026-01-03T00:00:00Z", "b"),
-        crate_page("0.2.8", SINCE, "c"),
+        crate_page("0.2.8", READ, "c"),
     ]);
     let polled = polled_through(
         &versions_of(Registry::CratesIo, "jiff", None),
@@ -587,7 +615,7 @@ fn docker_hub_s_tags_follow_a_next_page_under_its_api_and_are_cut_at_one_elsewhe
     let second = "https://hub.docker.com/v2/namespaces/library/repositories/caddy/tags?page=2&page_size=1&ordering=last_updated";
     let http = ScriptedHttp::new(vec![
         tags("2.10", "2026-01-04T00:00:00Z", second),
-        tags("2.9", SINCE, "https://hub.docker.com/v2/elsewhere"),
+        tags("2.9", READ, "https://hub.docker.com/v2/elsewhere"),
     ]);
     let caddy = versions_of(Registry::DockerHub, "caddy", None);
     let polled = polled_through(&caddy, &http, Some(&marked()));

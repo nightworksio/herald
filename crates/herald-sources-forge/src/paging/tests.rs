@@ -71,6 +71,8 @@ fn asked(http: &ScriptedHttp) -> Vec<String> {
 
 const SINCE: &str = "2026-01-01T00:00:00Z";
 
+const READ: &str = "2025-12-31T23:59:59Z";
+
 #[test]
 fn the_next_page_is_the_one_a_link_header_names_as_next() {
     let linked = |link: &str| listed(200, &[], Some(link));
@@ -101,7 +103,7 @@ fn the_next_page_is_the_one_a_link_header_names_as_next() {
 #[test]
 fn a_poll_follows_a_link_under_the_api_until_a_page_holds_what_it_had_read() {
     let page = format!("{API}/repos/o/r/items?page=2");
-    let http = ScriptedHttp::new(vec![listed(200, &["2026-01-02T00:00:00Z", SINCE], None)]);
+    let http = ScriptedHttp::new(vec![listed(200, &["2026-01-02T00:00:00Z", READ], None)]);
     let first = listed(
         200,
         &["2026-01-04T00:00:00Z", "2026-01-03T00:00:00Z"],
@@ -147,7 +149,7 @@ fn a_link_outside_the_api_is_not_followed_and_the_read_is_cut() {
 
 #[test]
 fn a_link_is_read_against_the_page_it_is_on_and_one_no_client_sends_is_not_followed() {
-    let http = ScriptedHttp::new(vec![listed(200, &["2026-01-02T00:00:00Z", SINCE], None)]);
+    let http = ScriptedHttp::new(vec![listed(200, &["2026-01-02T00:00:00Z", READ], None)]);
     let first = listed(
         200,
         &["2026-01-04T00:00:00Z", "2026-01-03T00:00:00Z"],

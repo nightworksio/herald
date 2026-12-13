@@ -338,8 +338,8 @@ impl Asking<'_> {
 
     /// `found`, the versions of a repository announced as `project` and
     /// seen as `repository`, made what a poll found since `cursor`: the
-    /// newest page of them, and each published after the newest the poll
-    /// before read, as events where `cursor` has polled packages before or
+    /// newest page of them, and each published at or after the newest the
+    /// poll before read, as events where `cursor` has polled packages before or
     /// the source is new, and every other remembered unannounced.
     fn finished(
         &self,
@@ -354,7 +354,7 @@ impl Asking<'_> {
         let since = reached(cursor);
         found.reached = since.max(versions.first().map(|version| version.published));
         for (at, version) in versions.into_iter().enumerate() {
-            if fresh && (at < page || since.is_some_and(|since| version.published > since)) {
+            if fresh && (at < page || since.is_some_and(|since| version.published >= since)) {
                 found
                     .events
                     .push(self.event(what, (project, repository), version)?);

@@ -487,8 +487,8 @@ impl Package {
     }
 
     /// The newest versions on the pages `read` holds, the newest first:
-    /// the newest page of them, and each published after `since`, when
-    /// the newest the poll before read was (ADR-0128).
+    /// the newest page of them, and each published at or after `since`,
+    /// when the newest the poll before read was (ADR-0128).
     ///
     /// # Errors
     ///
@@ -516,7 +516,7 @@ impl Package {
             .into_iter()
             .enumerate()
             .filter(|(at, found)| {
-                *at < self.reading.page || since.is_some_and(|since| found.published > since)
+                *at < self.reading.page || since.is_some_and(|since| found.published >= since)
             })
             .map(|(_, found)| self.event(api.versions, found))
             .collect::<Result<Vec<Event>, SourceError>>()?;

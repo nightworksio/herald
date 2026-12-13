@@ -3,6 +3,8 @@ use crate::packages::{Packaged, merged};
 
 const SINCE: &str = "2026-01-02T00:00:00Z";
 
+const READ: &str = "2026-01-01T23:59:59Z";
+
 const NEWEST: &str = "2026-01-04T00:00:00Z";
 
 fn marked() -> Cursor {
@@ -215,6 +217,49 @@ fn a_forgejo_owner_listing_reads_on_past_a_full_page_until_a_version_read_before
     assert_eq!(urls(&unmarked).len(), 2);
 }
 
+#[test]
+fn a_forgejo_version_published_at_the_marker_reads_on_and_is_announced() {
+    let next = "https://forge.example/next";
+    let http = ScriptedHttp::new(vec![
+        forgejo_repository(),
+        linked(
+            &json!([forgejo_version("2.0.0", "2026-01-03T00:00:00Z")]),
+            next,
+        ),
+        linked(&json!([forgejo_version("1.5.0", SINCE)]), next),
+        linked(&json!([forgejo_version("1.0.0", READ)]), next),
+    ]);
+    let chosen = paged(
+        None,
+        SourceOptions {
+            page: std::num::NonZeroUsize::new(1),
+            ..SourceOptions::default()
+        },
+    );
+    let found = polled(&releases(Forge::Forgejo, chosen), &http, Some(&marked()))
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        urls(&http)[1..],
+        [
+            "https://forge.example/api/packages/O?limit=50&page=1",
+            "https://forge.example/api/packages/O?limit=50&page=2",
+            "https://forge.example/api/packages/O?limit=50&page=3",
+        ]
+    );
+    assert_eq!(
+        identities(&found),
+        [
+            "forge.example/npm/O/cli/2.0.0",
+            "forge.example/npm/O/cli/1.5.0"
+        ]
+    );
+    assert_eq!(
+        found.unread,
+        [Identity::new("forge.example/npm/O/cli/1.0.0")]
+    );
+}
+
 fn one_a_page(chosen: SourceOptions) -> SourceOptions {
     SourceOptions {
         page: std::num::NonZeroUsize::new(1),
@@ -229,7 +274,7 @@ fn a_full_page_of_a_github_package_s_versions_with_no_link_is_read_back_by_its_n
         github_repository("Organization"),
         ok(&json!([github_package("herald", Some(7))])),
         ok(&json!([container_version(&["v3"], NEWEST)])),
-        ok(&json!([container_version(&["v2"], SINCE)])),
+        ok(&json!([container_version(&["v2"], READ)])),
     ]);
     let found = polled(
         &releases(Forge::GitHub, one_a_page(containers(None))),
@@ -253,7 +298,7 @@ fn a_full_page_of_a_gitlab_project_s_packages_with_no_link_is_read_back_by_its_n
     let http = ScriptedHttp::new(vec![
         gitlab_project(),
         ok(&json!([package("3.0.0", NEWEST)])),
-        ok(&json!([package("2.0.0", SINCE)])),
+        ok(&json!([package("2.0.0", READ)])),
     ]);
     let chosen = SourceOptions {
         package_types: Some(vec!["npm".to_owned()]),

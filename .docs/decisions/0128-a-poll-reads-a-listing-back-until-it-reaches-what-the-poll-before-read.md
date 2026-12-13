@@ -35,8 +35,12 @@ requests. GitHub and GitLab list at most 100 items a page, Forgejo 50.
    keeps it.
 2. **After the first page, a poll reads the next page while the last it
    read holds nothing the poll before had read**: no item made or
-   changed no later than the listing's mark, or, for tags, which GitHub
-   lists with no time, no tag the cursor has seen. The next page is the
+   changed before the listing's mark, or, for tags, which GitHub lists
+   with no time, no tag the cursor has seen. An item made or changed at
+   the mark itself may be one the poll before did not read, as a forge
+   dates items to the second, so a page holding one is read past; the
+   identities the cursor has seen keep an item read twice from being
+   announced twice. The next page is the
    one the forge names: in its `Link` header, the target of the first
    link whose `rel` lists `next`, GitLab's GraphQL `pageInfo`,
    crates.io's `meta.next_page` or Docker Hub's `next`. A `Link` header
@@ -72,10 +76,10 @@ requests. GitHub and GitLab list at most 100 items a page, Forgejo 50.
 7. **What every page lists is read as the first page is**, each item
    once where it moved from one page to the next while they were read.
    Package versions, image tags and registry versions announce the newest
-   `page` of them and each published after the mark; npm and Packagist
+   `page` of them and each published at or after the mark; npm and Packagist
    answer every version at once and announce so too. The Forgejo
    listing of an owner's packages, read until a repository has a page of
-   versions, also reads on until one at or before the mark, up to
+   versions, also reads on until one before the mark, up to
    `pages` past the page that filled it.
 8. **A poll that stops at `pages`, or at a next page it does not ask,
    before a page held what the poll before had read, is cut.** It does

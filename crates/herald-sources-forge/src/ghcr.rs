@@ -621,8 +621,8 @@ impl ImageVersions {
         ))
     }
 
-    /// The versions `read` lists, the newest page of them and each made
-    /// after `since`, when the newest the poll before read was made.
+    /// The versions `read` lists, the newest page of them and each made at
+    /// or after `since`, when the newest the poll before read was made.
     fn events(&self, read: &Back, since: Option<Timestamp>) -> Result<Polled, SourceError> {
         let what = Forge::GitHub.api().versions;
         let mut versions: Vec<Version> = Vec::new();
@@ -653,7 +653,7 @@ impl ImageVersions {
             .into_iter()
             .enumerate()
             .filter(|(at, (_, _, created))| {
-                *at < self.reading.page || since.is_some_and(|since| *created > since)
+                *at < self.reading.page || since.is_some_and(|since| *created >= since)
             })
             .map(|(_, (tag, url, created))| self.event(&tag, url, created))
             .collect::<Result<Vec<Event>, SourceError>>()?;
