@@ -222,5 +222,5 @@ fn the_online_doctor_notes_a_secret_feed_whose_query_holds_a_credential_and_leav
             .collect::<Vec<_>>(),
         [("guard_path", true)]
     );
-    assert!(http.requests().is_empty());
+    assert_eq!(http.requests().len(), 0);
 }
