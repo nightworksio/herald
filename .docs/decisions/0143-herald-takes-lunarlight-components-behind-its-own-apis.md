@@ -293,8 +293,9 @@ crate.
      and its connection made again for the next transaction, where
      herald's own code waited until the operating system gave up on the
      socket; where it cannot be made again, herald says that the database
-     said nothing for that long, from the store's silent closing (listed
-     on 2026-12-13 for the owner). Each of the store's three timeouts is
+     said nothing for that long, from the store's silent closing
+     (owner-approved on 2026-12-13, `answer_timeout` and its 5m default
+     with it). Each of the store's three timeouts is
      Lunarlight's Postgres `Timeout`, more than no time and at most
      2147483647ms, the longest Postgres holds a statement timeout in; the
      config refuses a longer one at load, naming its key, as it refuses
@@ -342,6 +343,14 @@ crate.
      code read them, as how they are read is the owner's to decide. An
      answer's `ETag` past ASCII is not kept, where herald's own code kept
      it and asked without it. Listed on 2026-12-13 for the owner.
+   - herald-sources-forge and herald-sources-registry: a read back stops
+     only at a page holding an item made or changed before the listing's
+     mark, so a page holding one at the mark is read past, and package,
+     image and registry versions published at the mark are announced; the
+     identities the cursor has seen keep an item read twice from being
+     announced twice (ADR-0128 decisions 2 and 7). herald's own code
+     stopped at a page holding one at the mark. Owner-approved on
+     2026-12-13.
    - herald-compose: a request herald may repeat is sent again by
      Lunarlight's `Retrying`, each sending herald's own, so it crosses the
      bridges to Lunarlight and back. A header Lunarlight's clients cannot
