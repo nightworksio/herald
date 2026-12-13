@@ -116,7 +116,11 @@ fn listed(bytes: &[u8]) {
             Registry::DockerHub => options.namespace = Some("fuzzed".to_owned()),
             Registry::PyPi => continue,
         }
-        let source = RegistrySource { registry, options };
+        let source = RegistrySource {
+            registry,
+            options,
+            fitted: None,
+        };
         let Polling::Many(expand) = source.poller(None, false) else {
             panic!("a namespace is polled as its packages");
         };

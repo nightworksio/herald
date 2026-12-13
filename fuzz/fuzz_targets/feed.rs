@@ -24,6 +24,7 @@ fuzz_target!(|bytes: &[u8]| {
         page: None,
         remembered: None,
         parse: None,
+        guard_path: None,
     });
     if let Ok(polled) = feed.entries(&response) {
         assert!(polled.events.len() <= feed.reading().page);
