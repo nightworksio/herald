@@ -553,6 +553,17 @@ mod conformance {
     }
 
     #[test]
+    fn a_refused_create_of_a_variable_that_exists_is_no_other_run_s_write_unless_it_is_a_conflict()
+    {
+        let mut held = locked(Some("2026-11-01T11:55:00Z"));
+        held.fail = Some(("POST".to_owned(), 403));
+        assert!(matches!(
+            pollster::block_on(store(held).put_entry(&Entry::new(key()), None)),
+            Err(StoreError::Unavailable { .. })
+        ));
+    }
+
+    #[test]
     fn a_repository_holding_as_many_variables_as_github_keeps_refuses_a_record_and_says_why() {
         for status in [409, 422] {
             let variables = (0..500)

@@ -379,6 +379,12 @@ mod tests {
         );
         assert_eq!(fitted(100, (false, false)), None);
         assert_eq!(fitted(10, (true, true)), None);
+        let lowering = |fitting| {
+            fitted(fitting, (true, true))
+                .map(|(fitted, lowered)| (fitted.pages, fitted.page, lowered))
+        };
+        assert_eq!(lowering(490), Some((16, 30, [false, false])));
+        assert_eq!(lowering(40), Some((1, 30, [true, false])));
         assert_eq!(
             lowered_keys(),
             [&["pages", "page"][..], &["pages"], &["page"], &[]]

@@ -931,4 +931,14 @@ fn a_ghcr_cursor_is_fitted_to_a_small_store_where_its_options_name_no_bound() {
     })
     .unwrap();
     assert!(named.fitted(48_000, 0).is_none());
+    let small = source.fitted(4096 + 5 * each, 0).unwrap();
+    let small = small.of::<GhcrSource>().unwrap();
+    assert_eq!(
+        (small.options.pages, small.options.page, small.fitted),
+        (
+            NonZeroUsize::new(1),
+            NonZeroUsize::new(5),
+            Some(&["pages", "page"][..])
+        )
+    );
 }

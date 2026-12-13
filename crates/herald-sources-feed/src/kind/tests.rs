@@ -84,7 +84,10 @@ fn a_feed_s_url_is_written_or_named_by_the_secret_holding_it() {
             secret: "PRIVATE_FEED".to_owned()
         })
     );
-    assert_eq!(held.token(), held.url.secret());
+    assert_eq!(
+        held.token().map(|named| named.secret.as_str()),
+        Some("PRIVATE_FEED")
+    );
     assert_eq!(held.check(), Ok(()));
     assert_eq!(held.projects(), Vec::<String>::new());
     for refused in [

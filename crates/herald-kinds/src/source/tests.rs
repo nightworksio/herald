@@ -896,3 +896,11 @@ fn a_bound_is_the_store_s_where_it_fitted_else_the_options_where_they_name_one()
     assert_eq!(Bound::of(false, true), Bound::Named);
     assert_eq!(Bound::of(false, false), Bound::Default);
 }
+
+#[test]
+fn a_name_takes_the_longest_oci_tag_with_its_quotes_and_separator_and_no_more_than_five_beside() {
+    let longest = 128;
+    let quoted = format!("\"{}\",", "t".repeat(longest)).len();
+    assert!(quoted <= Remembers::NAME);
+    assert_eq!(Remembers::NAME - longest, 5);
+}

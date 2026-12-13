@@ -1,7 +1,7 @@
 use std::num::NonZeroUsize;
 
 use herald_core::Signal;
-use herald_kinds::{Bound, Remembers};
+use herald_kinds::{Bound, Remembers, SourceConfig};
 
 use crate::{Forge, ForgeSource, RunFrom, Runs, SourceOptions};
 
@@ -91,7 +91,16 @@ fn a_store_keeping_small_records_lowers_what_the_source_leaves_unnamed_until_its
     let most = 48_000;
     let unnamed = source(Forge::GitLab, images(None));
     assert!(!unnamed.remembering().fits(most));
+    assert_eq!(
+        SourceConfig::remembers(&unnamed, 0),
+        Some(unnamed.remembering())
+    );
     let fitted = unnamed.fitted_to(most).unwrap();
+    assert_eq!(
+        SourceConfig::fitted(&unnamed, most, 0)
+            .and_then(|source| source.of::<ForgeSource>().cloned()),
+        Some(fitted.clone())
+    );
     let remembering = fitted.remembering();
     assert!(remembering.fits(most));
     assert_eq!(remembering.bound, Bound::Fitted);
@@ -157,9 +166,28 @@ fn a_source_reading_images_through_the_registry_remembers_every_tag_of_each_and_
         source(Forge::GitHub, pulled(Some(10_000))).fitted_to(most),
         None
     );
+    let tagged = source(
+        Forge::GitHub,
+        SourceOptions {
+            signals: Some(vec![Signal::Tag, Signal::Package]),
+            ..pulled(None)
+        },
+    );
+    let fitting = tagged.remembering().fitting(most);
+    assert_eq!(
+        tagged.fitted_to(most).unwrap().options.most_tags,
+        NonZeroUsize::new((fitting - 30) / 2)
+    );
     let roomy = source(Forge::GitHub, pulled(Some(100)));
+    assert_eq!(roomy.remembering().besides, ["pages", "page"]);
     assert_eq!(roomy.options.reading(Forge::GitHub).remembered, 500);
     assert_eq!(roomy.options.check(Forge::GitHub), Ok(()));
+    assert_eq!(
+        source(Forge::GitHub, pulled(Some(100_000)))
+            .options
+            .check(Forge::GitHub),
+        Ok(())
+    );
     assert_eq!(
         source(Forge::GitHub, pulled(Some(100_001)))
             .options

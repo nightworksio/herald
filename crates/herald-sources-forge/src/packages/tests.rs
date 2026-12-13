@@ -193,6 +193,8 @@ fn a_github_repository_announces_each_tag_of_its_linked_images_and_each_npm_vers
     assert_eq!(rc.signal(), Some(Signal::Package));
     assert!(rc.prerelease());
     assert!(!found.events[2].prerelease());
+    assert!(found.events[0].fixed_time());
+    assert!(!rc.fixed_time());
     assert_eq!(rc.attribute(herald_core::PACKAGE), Some(&text("Herald")));
     assert_eq!(
         rc.attribute(herald_core::PACKAGE_TYPE),

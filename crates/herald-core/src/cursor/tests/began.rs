@@ -51,6 +51,11 @@ fn a_poll_tells_an_event_of_a_fixed_time_before_its_first_find_as_old_by_that_ti
     );
     assert_eq!(first.seen, [Identity::new("b")]);
     assert_eq!(first.began, Some(Timestamp::constant(200, 0)));
+    assert!(!first.told_old(&fixed("at", None, 200), None));
+    assert!(first.told_old(&fixed("before", None, 199), None));
+    let oldest = Some(Timestamp::constant(300, 0));
+    assert!(!first.told_old(&fixed("at_oldest", None, 300), oldest));
+    assert!(first.told_old(&fixed("past_oldest", None, 299), oldest));
     let found = vec![
         fixed("c", None, 300),
         fixed("b", None, 200),

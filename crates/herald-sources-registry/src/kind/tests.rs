@@ -535,6 +535,7 @@ fn a_crates_io_version_published_at_the_marker_reads_on_and_is_announced() {
         identities(&polled),
         ["crates-io/jiff/0.3.0", "crates-io/jiff/0.2.9"]
     );
+    assert!(polled.events.iter().all(herald_core::Event::fixed_time));
 }
 
 #[test]
@@ -627,6 +628,7 @@ fn docker_hub_s_tags_follow_a_next_page_under_its_api_and_are_cut_at_one_elsewhe
         ]
     );
     assert_eq!(identities(&polled), ["docker.io/library/caddy/2.10"]);
+    assert!(!polled.events.iter().any(herald_core::Event::fixed_time));
     assert!(!polled.cut);
     let elsewhere = ScriptedHttp::new(vec![tags(
         "2.10",
@@ -727,6 +729,17 @@ fn a_docker_hub_cursor_is_fitted_to_a_small_store_and_another_registry_s_is_left
     );
     assert_eq!(fitted.fitted, Some(&["pages"][..]));
     assert_eq!(fitted.options.pages, std::num::NonZeroUsize::new(1));
+    let each = "docker.io".len() + 1 + 255 + 1 + 133;
+    let small = unnamed.fitted(4096 + 5 * each, 0).unwrap();
+    let small = small.of::<RegistrySource>().unwrap();
+    assert_eq!(
+        (small.options.pages, small.options.page, small.fitted),
+        (
+            std::num::NonZeroUsize::new(1),
+            std::num::NonZeroUsize::new(5),
+            Some(&["pages", "page"][..])
+        )
+    );
     assert_eq!(
         fitted.remembers(0).map(|remembers| remembers.bound),
         Some(herald_kinds::Bound::Fitted)
