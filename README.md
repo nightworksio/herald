@@ -811,10 +811,10 @@ at your option. Copyright NightWorksIO.
 herald's builds also link crates of
 [Lunarlight](https://github.com/nightworksio/lunarlight), under the Hippocratic
 License 3.0 (`LicenseRef-Hippocratic-3.0`): `lunarlight-aws`,
-`lunarlight-backoff`, `lunarlight-cbor`, `lunarlight-ci`, `lunarlight-clock`,
-`lunarlight-codeowners`, `lunarlight-crypto`, `lunarlight-egress`,
-`lunarlight-feed`, `lunarlight-glob`, `lunarlight-http`, `lunarlight-ip`,
-`lunarlight-json`, `lunarlight-lines`, `lunarlight-markdown`,
+`lunarlight-backoff`, `lunarlight-bytes`, `lunarlight-cbor`, `lunarlight-ci`,
+`lunarlight-clock`, `lunarlight-codeowners`, `lunarlight-crypto`,
+`lunarlight-egress`, `lunarlight-feed`, `lunarlight-glob`, `lunarlight-http`,
+`lunarlight-ip`, `lunarlight-json`, `lunarlight-lines`, `lunarlight-markdown`,
 `lunarlight-named`, `lunarlight-native`, `lunarlight-oauth`, `lunarlight-pace`,
 `lunarlight-port`, `lunarlight-rand`, `lunarlight-secret`, `lunarlight-shown`,
 `lunarlight-socket`, `lunarlight-store`, `lunarlight-store-d1`,

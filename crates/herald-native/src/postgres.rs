@@ -96,7 +96,7 @@ impl NativePostgres {
         let options = Options {
             connect: timeouts.connect.unsigned_abs(),
             statement: timeouts.statement.unsigned_abs(),
-            roots: None,
+            ..Options::default()
         };
         let address = lunarlight_secret::Secret::named(url.name(), url.expose());
         let postgres = Box::pin(Postgres::connect(&address, &options))
