@@ -57,15 +57,18 @@ struct Reached<'a> {
 }
 
 /// What keeps the parts of a secret feed's URL out of everything its
-/// entries show: the URL as written and as WHATWG writes it, each value of
-/// its query, its user, its password, its path, and each segment of its
-/// path that looks like a token with and without its extension, each as
-/// written and decoded, in any case.
+/// entries show: the URL as written and as WHATWG writes it; each value of
+/// its query, each name it gives no value, its user, its password and its
+/// fragment, whatever their length; each other name of its query and its
+/// path, of at least [`SHORTEST`] bytes; and each segment of its path that
+/// looks like a token, with and without its extension; each as written
+/// and decoded, in any case.
 struct Guard {
     /// What finds each part, in lowercase, anywhere in a text in
     /// lowercase, raw or decoded.
     gate: Gate,
-    /// Whether the URL holds a part shorter than [`SHORTEST`].
+    /// Whether the URL holds a value, a name with no value, a user, a
+    /// password or a fragment shorter than [`SHORTEST`].
     short: bool,
 }
 
@@ -74,16 +77,31 @@ impl Guard {
     /// where its parts cannot be looked for, so nothing it links is shown.
     fn of(url: &str, address: &Address) -> Option<Self> {
         let decoded = |part: &str| String::from_utf8_lossy(&percent::decode(part)).into_owned();
-        let mut parts = vec![url.to_owned(), address.written().to_owned()];
-        for part in address
-            .query_values()
-            .into_iter()
-            .chain([address.username()])
-            .chain(address.password())
-        {
-            parts.extend([part.to_owned(), decoded(part)]);
+        let mut named: Vec<String> = Vec::new();
+        let mut valued: Vec<String> = Vec::new();
+        for (name, value) in address.query_parts() {
+            match value {
+                Some(value) => {
+                    named.extend([name.to_owned(), decoded(name)]);
+                    valued.extend([value.to_owned(), decoded(value)]);
+                }
+                None => valued.extend([name.to_owned(), decoded(name)]),
+            }
         }
-        parts.extend(address.query_pairs().into_iter().map(|(_, value)| value));
+        for (name, value) in address.query_pairs() {
+            named.push(name);
+            valued.push(value);
+        }
+        for part in [
+            Some(address.username()),
+            address.password(),
+            address.fragment(),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            valued.extend([part.to_owned(), decoded(part)]);
+        }
         let path = address.path();
         let mut pathed = vec![path.to_owned(), decoded(path)];
         for segment in path.split('/') {
@@ -92,11 +110,18 @@ impl Guard {
                 pathed.extend([part.to_owned(), decoded(part)]);
             }
         }
-        parts.extend(pathed.into_iter().filter(|part| part.len() >= SHORTEST));
-        parts.retain(|part| !part.trim().is_empty());
-        let short = parts.iter().any(|part| part.len() < SHORTEST);
-        let looked: Vec<lunarlight_secret::Secret<String>> = parts
+        valued.retain(|part| !part.trim().is_empty());
+        let short = valued.iter().any(|part| part.len() < SHORTEST);
+        let parts = [url.to_owned(), address.written().to_owned()]
             .into_iter()
+            .chain(valued)
+            .chain(
+                named
+                    .into_iter()
+                    .chain(pathed)
+                    .filter(|part| part.len() >= SHORTEST),
+            );
+        let looked: Vec<lunarlight_secret::Secret<String>> = parts
             .map(|part| lunarlight_secret::Secret::new(part.to_lowercase()))
             .collect();
         Gate::new(&looked).ok().map(|gate| Self { gate, short })

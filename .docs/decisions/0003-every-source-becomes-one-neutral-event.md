@@ -92,18 +92,21 @@ GitHub release should render a Forgejo release unchanged.
    No feed identity holds its feed's URL, so a token the URL carries is
    in no cursor, ledger or record. A feed whose URL a secret holds looks
    for each part of it in what its entries show: the URL as written and as
-   WHATWG writes it, each query value, its user, its password, its path of
-   at least 8 bytes, and each segment of the path that looks like a token
-   (at least 8 bytes holding a letter and a digit, or at least 20), with
-   and without its extension, each as written and decoded, in any case,
+   WHATWG writes it; each query value, each query name with no value, its
+   user, its password and its fragment, whatever their length; each other
+   query name and its path, of at least 8 bytes; and each segment of the
+   path that looks like a token (at least 8 bytes holding a letter and a
+   digit, or at least 20), with and without its extension; each as
+   written and decoded, in any case,
    anywhere in a link, the feed's or an entry's title, or a body, raw or
    percent-decoded, by Lunarlight's redaction `Gate`. A link holding one
    shows its origin alone, or nothing where that holds one too; a title or
    body holding one is not shown, a feed's title giving way to its host.
-   A URL holding a part of fewer than 8 bytes, which a text holds by
-   chance as often as by a leak, shows every link as its origin alone and
-   no title or body. So no part of the URL, of any length, is in a field
-   herald prints or posts.
+   A URL whose query value, valueless name, user, password or fragment is
+   shorter than 8 bytes, which a text holds by chance as often as by a
+   leak, shows every link as its origin alone, or nothing where the origin
+   holds a part, and no title or body. A secret in the path is told only
+   where it is at least 8 bytes long.
 
 4. **Polling remembers what it has seen, and starts quiet.** Each polled
    source keeps a `Cursor` in the store: the newest identities seen, and the

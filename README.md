@@ -609,12 +609,14 @@ named for a credential (`token`, `feed_token`, `private_token`,
 `signature`). An entry is named by the feed's host, a digest of its URL
 and the entry's id, link or a digest of its title and date; a feed read
 from a secret names each entry by a digest. Where any part of its URL
-(the URL itself, a query value, its user, its password, its path, or a
-segment of the path that looks like a token) is in an entry's link,
-written or percent-decoded and in any case, the link shows its origin
-alone; a feed or entry title or a body holding one is not shown; and
-where the URL holds a part shorter than 8 bytes, every link shows its
-origin alone and no title or body is shown. A cursor holding
+(the URL itself, each query value, each query name of 8 bytes or more or
+with no value, its user, password or fragment, its path, or a segment of
+the path that looks like a token) is in an entry's link, written or
+percent-decoded and in any case, the link shows its origin alone; a feed
+or entry title or a body holding one is not shown; and where a query
+value, valueless name, user, password or fragment is shorter than 8
+bytes, every link shows its origin alone and no title or body is shown.
+A secret in the URL's path is told only where it is 8 bytes or more. A cursor holding
 entries by the feed's URL is read under these names, so no entry is
 announced again; an entry announced under its feed's URL is withdrawn
 under that identity.

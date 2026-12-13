@@ -112,12 +112,15 @@ pub struct FeedOptions {
     /// credential, such as a private feed's token: sent as a secret, and
     /// printed nowhere. A feed read from a secret claims no project in the
     /// config, as its host is known only once the secret is read. No part
-    /// of its URL (the URL itself, a query value, its user, its password,
-    /// its path, or a segment of it that looks like a token) is in
-    /// anything its entries show: a link holding one shows its origin, and
-    /// a title or body holding one is not shown; where a part is shorter
+    /// of its URL (the URL itself, each query value, each query name of at
+    /// least 8 bytes or with no value, its user, its password, its
+    /// fragment, its path, or a segment of it that looks like a token) is
+    /// in anything its entries show: a link holding one shows its origin,
+    /// and a title or body holding one is not shown; where a value, a name
+    /// with no value, the user, the password or the fragment is shorter
     /// than 8 bytes, every link shows its origin alone and no title or body
-    /// is shown (ADR-0003).
+    /// is shown. A secret held in the URL's path is told only where it is
+    /// at least 8 bytes long (ADR-0003).
     #[schemars(example = "https://example.org/feed.xml")]
     pub url: FeedUrl,
     /// How many of the newest entries the first poll announces; none where

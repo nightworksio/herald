@@ -683,6 +683,68 @@ mod feeds {
     }
 
     #[test]
+    fn every_query_name_and_value_and_the_fragment_of_a_secret_feed_s_url_are_guarded() {
+        let url =
+            "https://feed.example/a.atom?abcdefgh12345=longvalue1&bare-key-long#fragment-long";
+        let links = [
+            "https://feed.example/x/abcdefgh12345",
+            "https://feed.example/x?longvalue1",
+            "https://feed.example/x/bare-key-long",
+            "https://feed.example/x#fragment%2Dlong",
+            "https://feed.example/x/plain",
+        ];
+        let shown: Vec<Option<String>> = guarded(url, &links)
+            .into_iter()
+            .map(|(_, _, link)| link)
+            .collect();
+        let origin = Some("https://feed.example".to_owned());
+        assert_eq!(
+            shown,
+            [
+                origin.clone(),
+                origin.clone(),
+                origin.clone(),
+                origin,
+                Some("https://feed.example/x/plain".to_owned())
+            ]
+        );
+        assert_eq!(
+            guarded(
+                "https://feed.example/a.atom?token=hunter2hunter2&x",
+                &["https://feed.example/x/plain"]
+            ),
+            [("feed.example".to_owned(), String::new(), None)]
+        );
+        for short in [
+            "https://feed.example/a.atom?token=hunter2hunter2&q",
+            "https://feed.example/a.atom?token=hunter2hunter2#top",
+            "https://me@feed.example/a.atom?token=hunter2hunter2",
+            "https://feed.example/a.atom?token=hunter2hunter2&page=2",
+        ] {
+            assert_eq!(
+                guarded(short, &["https://feed.example/x/plain"]),
+                [(
+                    "https://feed.example".to_owned(),
+                    String::new(),
+                    Some("https://feed.example".to_owned())
+                )],
+                "{short}"
+            );
+        }
+        assert_eq!(
+            guarded(
+                "https://feed.example/a.atom?token=hunter2hunter2&format=atomfeed",
+                &["https://feed.example/token/format"]
+            ),
+            [(
+                "Entry 0".to_owned(),
+                "Body 0".to_owned(),
+                Some("https://feed.example/token/format".to_owned())
+            )]
+        );
+    }
+
+    #[test]
     fn a_title_or_body_holding_a_part_of_a_secret_feed_s_url_is_not_shown() {
         let url = "https://github.com/me.private.atom?token=hunter2hunter2";
         let entries = "<entry><id>1</id><title>Token hunter2hunter2</title><published>2026-10-31T12:00:00Z</published>\

@@ -99,15 +99,26 @@ impl Address {
         self.0.password()
     }
 
-    /// Each value of its query, as written.
+    /// Each name of its query and its value where it gives one, as
+    /// written.
     #[must_use]
-    pub fn query_values(&self) -> Vec<&str> {
+    pub fn query_parts(&self) -> Vec<(&str, Option<&str>)> {
         self.0
             .query()
             .into_iter()
             .flat_map(|query| query.split('&'))
-            .filter_map(|pair| pair.split_once('=').map(|(_, value)| value))
+            .filter(|pair| !pair.is_empty())
+            .map(|pair| match pair.split_once('=') {
+                Some((name, value)) => (name, Some(value)),
+                None => (pair, None),
+            })
             .collect()
+    }
+
+    /// Its fragment, as written, where it has one.
+    #[must_use]
+    pub fn fragment(&self) -> Option<&str> {
+        self.0.fragment()
     }
 
     /// It as WHATWG writes it.
@@ -237,13 +248,23 @@ mod tests {
                 ("token".to_owned(), "c".to_owned()),
             ]
         );
-        assert_eq!(named.query_values(), ["a%20b", "c"]);
+        assert_eq!(
+            named.query_parts(),
+            [("token", Some("a%20b")), ("x", None), ("token", Some("c"))]
+        );
+        assert_eq!(
+            Address::parse("https://feed.example/#top%21")
+                .unwrap()
+                .fragment(),
+            Some("top%21")
+        );
+        assert_eq!(named.fragment(), None);
         assert_eq!((named.username(), named.password()), ("me", Some("pw")));
         let user = Address::parse("https://m%40e@feed.example/").unwrap();
         assert_eq!((user.username(), user.password()), ("m%40e", None));
         let bare = Address::parse("https://feed.example/a.atom").unwrap();
         assert_eq!(bare.query_pairs(), []);
-        assert_eq!(bare.query_values(), Vec::<&str>::new());
+        assert_eq!(bare.query_parts(), Vec::<(&str, Option<&str>)>::new());
         assert_eq!((bare.username(), bare.password()), ("", None));
     }
 
