@@ -1,21 +1,23 @@
 use std::error::Error as _;
 use std::future::Future;
 
-use herald_lunarlight::{answer_to_herald, statement_to_lunarlight};
+use herald_lunarlight::statement_to_lunarlight;
 use herald_ports::{Changed, Secret, Sql, SqlError, Statement};
 use jiff::SignedDuration;
 use lunarlight_store::{FailedKind, Said, Sql as _, StoreError};
-use lunarlight_store_postgres::{Options, Postgres};
+use lunarlight_store_postgres::{Columns, Options, Postgres};
 
 use crate::http::chain;
-use crate::sql::UNREAD_COLUMN;
+use crate::sql::{UNREAD_COLUMN, answered};
 
 /// A Postgres database, through which the `postgres` store keeps its records
 /// (ADR-0005), kept by Lunarlight's Postgres store. The connection is TLS
 /// unless its URL sets `sslmode=disable`: `prefer`, which falls back to plain
 /// text unasked, is held to `require`. Each transaction runs on the one
 /// connection, one after the other, and a connection the database closed is
-/// made again before the next one.
+/// made again before the next one. Only `int4` and `int8` columns are read,
+/// as integers, and `text` and `varchar`, as text: a column of any other
+/// type is refused as its rows are read, so its transaction keeps nothing.
 pub struct NativePostgres {
     postgres: Postgres,
 }
@@ -96,6 +98,7 @@ impl NativePostgres {
         let options = Options {
             connect: timeouts.connect.unsigned_abs(),
             statement: timeouts.statement.unsigned_abs(),
+            columns: Columns::IntegersAndText,
             ..Options::default()
         };
         let address = lunarlight_secret::Secret::named(url.name(), url.expose());
@@ -125,12 +128,7 @@ impl Sql for NativePostgres {
             let answers = Box::pin(self.postgres.transaction(bridged))
                 .await
                 .map_err(|error| worded(&error))?;
-            answers
-                .into_iter()
-                .map(|answer| {
-                    answer_to_herald(answer).map_err(|_| SqlError::unavailable(UNREAD_COLUMN))
-                })
-                .collect()
+            answered(answers)
         }
     }
 }

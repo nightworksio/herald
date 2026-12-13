@@ -3,13 +3,13 @@ use std::future::Future;
 use std::io::ErrorKind;
 use std::path::Path;
 
-use herald_lunarlight::{answer_to_herald, statement_to_lunarlight};
+use herald_lunarlight::statement_to_lunarlight;
 use herald_ports::{Changed, Sql, SqlError, Statement};
 use jiff::SignedDuration;
 use lunarlight_store::{Said, Sql as _, StoreError};
 use lunarlight_store_sqlite::Sqlite;
 
-use crate::sql::UNREAD_COLUMN;
+use crate::sql::{UNREAD_COLUMN, answered};
 
 /// A SQLite database in one file, or in memory, through which the `sqlite`
 /// store keeps its records (ADR-0005), kept by Lunarlight's SQLite store.
@@ -104,12 +104,7 @@ impl Sql for NativeSqlite {
                 .transaction(bridged)
                 .await
                 .map_err(|error| worded(&error))?;
-            answers
-                .into_iter()
-                .map(|answer| {
-                    answer_to_herald(answer).map_err(|_| SqlError::unavailable(UNREAD_COLUMN))
-                })
-                .collect()
+            answered(answers)
         }
     }
 }

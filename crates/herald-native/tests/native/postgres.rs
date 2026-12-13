@@ -250,43 +250,34 @@ async fn each_statement_answers_its_rows_and_the_rows_it_changed() {
 }
 
 #[tokio::test]
-async fn a_small_integer_and_fixed_or_named_text_are_read_and_bytes_are_refused_once_kept() {
+async fn a_column_of_a_type_herald_does_not_read_is_refused_and_its_transaction_keeps_nothing() {
     let Some(sql) = fresh("kinds").await else {
         return;
     };
-    let answers = sql
-        .transaction(vec![statement(
-            "SELECT 7::int2, 'ab'::char(3), 'n'::name",
-            vec![],
-        )])
+    let unread = SqlError::Unavailable {
+        reason: "a column holds neither an integer nor text".to_owned(),
+    };
+    for kind in ["7::int2", "'ab'::char(3)", "'n'::name", "'\\x00'::bytea"] {
+        let refused = sql
+            .transaction(vec![statement(&format!("SELECT {kind}"), vec![])])
+            .await;
+        assert_eq!(refused, Err(unread.clone()), "{kind}");
+    }
+    sql.transaction(vec![statement("CREATE TABLE t (a BIGINT)", vec![])])
         .await
         .unwrap();
-    assert_eq!(
-        answers[0].rows,
-        [[
-            Value::Integer(7),
-            Value::Text("ab ".to_owned()),
-            Value::Text("n".to_owned())
-        ]]
-    );
     let refused = sql
         .transaction(vec![
-            statement("CREATE TABLE t (a BIGINT)", vec![]),
             statement("INSERT INTO t VALUES (1)", vec![]),
             statement("SELECT '\\x00'::bytea", vec![]),
         ])
         .await;
-    assert_eq!(
-        refused,
-        Err(SqlError::Unavailable {
-            reason: "a column holds neither an integer nor text".to_owned()
-        })
-    );
+    assert_eq!(refused, Err(unread));
     let count = sql
         .transaction(vec![statement("SELECT count(*) FROM t", vec![])])
         .await
         .unwrap();
-    assert_eq!(count[0].rows, [[Value::Integer(1)]]);
+    assert_eq!(count[0].rows, [[Value::Integer(0)]]);
 }
 
 #[tokio::test]
