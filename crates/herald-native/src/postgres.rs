@@ -6,7 +6,7 @@ use herald_lunarlight::statement_to_lunarlight;
 use herald_ports::{Changed, Secret, Sql, SqlError, Statement};
 use jiff::SignedDuration;
 use lunarlight_store::{Closing, FailedKind, Said, Sql as _, StoreError};
-use lunarlight_store_postgres::{Columns, Options, Postgres};
+use lunarlight_store_postgres::{Columns, Options, Postgres, Timeout};
 
 use crate::http::chain;
 use crate::sql::{UNREAD_COLUMN, answered};
@@ -105,6 +105,20 @@ fn worded(error: &StoreError) -> SqlError {
     ))
 }
 
+/// `timeout`, the `key` timeout, as Lunarlight's Postgres store holds one.
+///
+/// # Errors
+///
+/// Where it is no time, or longer than Postgres holds.
+fn timed(key: &str, timeout: SignedDuration) -> Result<Timeout, SqlError> {
+    Timeout::new(timeout.unsigned_abs()).map_err(|refused| {
+        SqlError::unavailable(format_args!(
+            "the {key} timeout of {} is refused: {refused}",
+            Duration(timeout).written()
+        ))
+    })
+}
+
 impl NativePostgres {
     /// The database the connection URL in `url` names, reached over TLS
     /// unless the URL sets `sslmode=disable`, within `timeouts`, reading
@@ -115,9 +129,9 @@ impl NativePostgres {
     /// When the URL cannot be read, or the database cannot be reached.
     pub async fn connect(url: &Secret, timeouts: Timeouts) -> Result<Self, SqlError> {
         let options = Options {
-            connect: timeouts.connect.unsigned_abs(),
-            statement: timeouts.statement.unsigned_abs(),
-            answer: Some(timeouts.answer.unsigned_abs()),
+            connect: timed("connect", timeouts.connect)?,
+            statement: timed("statement", timeouts.statement)?,
+            answer: Some(timed("answer", timeouts.answer)?),
             columns: Columns::IntegersAndText,
             ..Options::default()
         };
@@ -264,7 +278,7 @@ mod tests {
         );
         let refused = StoreError::unavailable("error 28000")
             .with_said(Said::new("role \"x\" is not permitted to log in").with_severity("FATAL"))
-            .with_closed(Said::new("connection closed"));
+            .with_closing(Said::new("connection closed"));
         assert_eq!(
             worded(&refused),
             SqlError::unavailable(
@@ -278,7 +292,7 @@ mod tests {
         let unmade = |closing: Closing| {
             worded(
                 &StoreError::unavailable("the database did not answer within 10000 ms")
-                    .with_closed(closing),
+                    .with_closing(closing),
             )
         };
         assert_eq!(
