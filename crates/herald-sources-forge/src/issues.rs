@@ -323,20 +323,22 @@ impl Asking<'_> {
         cursor: Option<&Cursor>,
     ) -> Result<Asked, Unpolled> {
         let page = self.origin.reading().page;
-        let path = match self.origin.forge() {
-            Forge::GitHub => github::listing_path(page),
-            Forge::GitLab => gitlab::listing_path(page, self.choice.confidential),
-            Forge::Forgejo => github::forgejo_listing_path(
-                page,
-                cursor.and_then(|cursor| cursor.reached.get(KEPT).copied()),
-            ),
+        let since = cursor.and_then(|cursor| cursor.reached.get(KEPT).copied());
+        let forge = self.origin.forge();
+        let path = match forge {
+            Forge::GitHub => github::listing_path(page, since),
+            Forge::GitLab => gitlab::listing_path(page, self.choice.confidential, since),
+            Forge::Forgejo => github::forgejo_listing_path(page, since),
         };
-        let what = LISTED.on(self.origin.forge());
+        let ordered = crate::listing::Ordered::Since {
+            by_change: forge != Forge::Forgejo,
+        };
         let listing = crate::listing::Asked::asked(
             http,
             (self.origin, self.token),
-            (&path, what),
+            (&path, LISTED.on(forge)),
             (cursor, KEPT),
+            ordered,
         )
         .await?;
         Ok(Asked {

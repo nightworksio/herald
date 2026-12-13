@@ -62,10 +62,25 @@ fn opened(issues: &[(u64, &str)]) -> String {
 /// `v1` alone, its issue listing with `issues`, and the first `posts`
 /// posts it sends.
 fn polled(config: &Config, store: &Failing, issues: &str, posts: usize) -> Sweep {
+    polled_since(config, store, (issues, None), posts)
+}
+
+/// The same, its issue listing asked for the issues changed since a mark
+/// where one is given.
+fn polled_since(
+    config: &Config,
+    store: &Failing,
+    (issues, since): (&str, Option<&str>),
+    posts: usize,
+) -> Sweep {
     let released = releases(&["v1"]);
+    let listed = since.map_or_else(
+        || ISSUES.to_owned(),
+        |since| format!("{ISSUES}&since={since}"),
+    );
     let mut answers = vec![(RELEASES, 200, released.as_str())];
     if !issues.is_empty() {
-        answers.push((ISSUES, 200, issues));
+        answers.push((listed.as_str(), 200, issues));
     }
     answers.push(REPOSITORY);
     answers.extend(std::iter::repeat_n(POSTED, posts));
@@ -122,7 +137,7 @@ fn a_signal_a_source_takes_later_is_first_polled_as_a_new_source_is() {
         BTreeSet::from([Signal::Release, Signal::Issue])
     );
     let newer = opened(&[(5, "2026-11-19T08:00:00Z"), (4, "2026-11-18T08:00:00Z")]);
-    let later = polled(&both, &store, &newer, 1);
+    let later = polled_since(&both, &store, (&newer, Some("2026-11-18T08:00:00Z")), 1);
     assert_eq!(identities(&later), ["github.com/1/issue/5/opened"]);
     assert_eq!(begun(&later), BTreeSet::new());
 }

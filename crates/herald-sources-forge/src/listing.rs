@@ -38,40 +38,37 @@ pub(crate) struct Asked {
     forge: Forge,
     kept: Option<Validators>,
     reached: Option<Timestamp>,
+    ordered: Ordered,
     read: Back,
 }
 
 impl Asked {
     /// The listing at `path` of `origin`, read as `what`, asked through
-    /// `http` with `token`, conditional on what `cursor` keeps under `key`,
-    /// and read back as far as `cursor` says, each item dated by when it
-    /// was last changed (ADR-0128).
+    /// `http` with `token`, conditional on what `cursor` keeps under `key`
+    /// where `ordered` says, and read back as far as `cursor` says, each
+    /// item dated by when it was last changed (ADR-0128).
     pub(crate) async fn asked(
         http: &Erased<'_, dyn DynHttp + '_>,
         (origin, token): (&Origin, Option<&Token>),
         (path, what): (&str, &'static str),
         (cursor, key): (Option<&Cursor>, &str),
+        ordered: Ordered,
     ) -> Result<Self, Unpolled> {
+        let since = cursor.and_then(|cursor| cursor.reached.get(key).copied());
+        let (before, conditional) = ordered.read(since);
         let request = origin.get(path, token)?;
         let url = request.url.expose();
-        let (kept, first) = first(http, request, (cursor, key)).await?;
-        let since = cursor.and_then(|cursor| cursor.reached.get(key).copied());
+        let (kept, first) = first(http, request, (cursor, key), conditional).await?;
         let parse = origin.reading().parse;
         let numbered = |number: usize| origin.get(&format!("{path}&page={number}"), token);
         let held = |page: &Response| Held::dated((Stamp::listed(UPDATED_AT), parse), &page.body);
         let further = Further::of(origin, token, what);
-        let read = back(
-            http,
-            further,
-            ((first, url), Before::Dated(since)),
-            &numbered,
-            &held,
-        )
-        .await?;
+        let read = back(http, further, ((first, url), before), &numbered, &held).await?;
         Ok(Self {
             forge: origin.forge(),
             kept,
             reached: since,
+            ordered,
             read,
         })
     }
@@ -83,11 +80,12 @@ impl Asked {
         (forge, request): (Forge, Request),
         (cursor, key): (Option<&Cursor>, &str),
     ) -> Result<Self, Unpolled> {
-        let (kept, answer) = first(http, request, (cursor, key)).await?;
+        let (kept, answer) = first(http, request, (cursor, key), true).await?;
         Ok(Self {
             forge,
             kept,
             reached: None,
+            ordered: Ordered::ByChange,
             read: Back::alone(answer),
         })
     }
@@ -125,22 +123,66 @@ impl Asked {
     /// `found` with how far the listing reached, kept under `key`, and
     /// whether it stopped at the most pages a poll reads (ADR-0128).
     pub(crate) fn reaching(&self, found: Found, key: &str) -> Found {
-        let newest = self.changed().then_some(self.read.newest).flatten();
+        let mut newest = self.changed().then_some(self.read.newest).flatten();
+        if self.reached.is_none() && self.changed() && self.ordered.marked_when_answered() {
+            newest = newest.max(self.read.first().date());
+        }
         found.reaching(key, (newest, self.reached), self.read.cut)
     }
 }
 
+/// How a listing a poll reads is ordered, which says how it is read back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Ordered {
+    /// By when each item last changed, the newest first: read back to a
+    /// page that holds an item changed before the mark, its first page
+    /// asked with the validators kept.
+    ByChange,
+    /// Held to what changed at or after the mark, as its path asks, and
+    /// read whole once there is a mark. Where it is listed `by_change`, its
+    /// first page is asked with the validators kept. Otherwise its first
+    /// page is asked with none once there is a mark, as a first page that
+    /// did not change says nothing past it, and a first poll, which reads
+    /// the first page alone, marks the listing as read when the forge
+    /// answered, as an item changed before then that the first page does
+    /// not list is one changed before the poll.
+    Since {
+        /// Whether it is listed by when each item last changed, the newest
+        /// first.
+        by_change: bool,
+    },
+}
+
+impl Ordered {
+    /// How a listing read after a poll that reached `since` is read back,
+    /// and whether its first page is asked with the validators kept.
+    const fn read(self, since: Option<Timestamp>) -> (Before<'static>, bool) {
+        match self {
+            Self::ByChange => (Before::Dated(since), true),
+            Self::Since { by_change } => (Before::Whole(since), by_change || since.is_none()),
+        }
+    }
+
+    /// Whether a first poll marks the listing as read when the forge
+    /// answered it.
+    const fn marked_when_answered(self) -> bool {
+        matches!(self, Self::Since { by_change: false })
+    }
+}
+
 /// The validators `cursor` keeps under `key`, and the answer to `request`
-/// asked through `http` conditional on them.
+/// asked through `http`, conditional on them where `conditional`.
 async fn first(
     http: &Erased<'_, dyn DynHttp + '_>,
     request: Request,
     (cursor, key): (Option<&Cursor>, &str),
+    conditional: bool,
 ) -> Result<(Option<Validators>, Response), Unpolled> {
     let kept = cursor.and_then(|cursor| cursor.listings.get(key)).cloned();
+    let asked = kept.as_ref().filter(|_| conditional);
     let request = request.conditional(
-        kept.as_ref().and_then(|kept| kept.etag.as_deref()),
-        kept.as_ref().and_then(|kept| kept.last_modified.as_deref()),
+        asked.and_then(|kept| kept.etag.as_deref()),
+        asked.and_then(|kept| kept.last_modified.as_deref()),
     );
     let answer = http.send(request).await.map_err(Unpolled::unreachable)?;
     Ok((kept, answer))

@@ -1,6 +1,6 @@
 # ADR-0128: A poll reads a listing back until it reaches what the poll before read
 
-**Status:** Accepted; extends [ADR-0003](0003-every-source-becomes-one-neutral-event.md), whose `page` is one page of a listing a poll reads, [ADR-0035](0035-a-source-announces-the-versions-of-its-repositories-packages.md), whose round also keeps each version published since the poll before, and [ADR-0125](0125-a-read-that-may-pass-is-sent-again-in-the-run-and-a-source-fails-the-run-only-after-its-polls-fail-in-a-row.md), whose standings record a poll cut short; decision 2's `Link` reading amended in place on 2026-12-06, and its weighing of a page, decision 5's validators and decision 1's release times on 2026-12-13
+**Status:** Accepted; extends [ADR-0003](0003-every-source-becomes-one-neutral-event.md), whose `page` is one page of a listing a poll reads, [ADR-0035](0035-a-source-announces-the-versions-of-its-repositories-packages.md), whose round also keeps each version published since the poll before, and [ADR-0125](0125-a-read-that-may-pass-is-sent-again-in-the-run-and-a-source-fails-the-run-only-after-its-polls-fail-in-a-row.md), whose standings record a poll cut short; decision 2's `Link` reading amended in place on 2026-12-06, and decisions 1, 2 and 5 on 2026-12-13
 **Date:** 2026-12-06
 
 ## Context
@@ -45,11 +45,17 @@ requests. GitHub and GitLab list at most 100 items a page, Forgejo 50.
    identities the cursor has seen keep an item read twice from being
    announced twice. Each page is weighed by Lunarlight's poll
    `ReadBack`, given the listing's mark and no ids, as Lunarlight's
-   forge weighs a listing. A Forgejo source's issue listing asks, by `since`,
-   only for the issues changed at or after the mark: Gitea lists a
-   repository's issues newest opened first whatever `sort` asks, so an
-   issue opened long ago and changed since would be listed past a page
-   that reads as reached. The next page is the
+   forge weighs a listing. An issue listing asks only for the issues
+   changed at or after the mark, by `since` on GitHub and Forgejo and
+   `updated_after` on GitLab, and is read whole, to its end, up to
+   `pages`, as Lunarlight's forge reads one: Gitea lists a repository's
+   issues newest opened first whatever `sort` asks, so an issue opened
+   long ago and changed since is listed past issues the poll before had
+   read. A first poll of Forgejo's issues reads one page and marks the
+   listing as read when Forgejo answered, by its `Date`, where that is
+   later than the newest change the page lists: an issue changed before
+   the poll that the page does not list would otherwise be listed by the
+   next poll's `since`, and announced. The next page is the
    one the forge names: in its `Link` header, the target of the first
    link whose `rel` lists `next`, GitLab's GraphQL `pageInfo`,
    crates.io's `meta.next_page` or Docker Hub's `next`. A `Link` header
@@ -80,7 +86,10 @@ requests. GitHub and GitLab list at most 100 items a page, Forgejo 50.
 5. **The first page alone is asked conditionally**, with the cursor's
    `ETag` and `Last-Modified`, each kept only where a request can carry
    it back, as Lunarlight's `Validators::of` keeps them; an answer that
-   nothing changed ends the poll of the listing, its mark kept.
+   nothing changed ends the poll of the listing, its mark kept. Forgejo's
+   issues, once marked, are asked with none, as a first page in the
+   order Gitea lists them that did not change says nothing of the pages
+   past it.
 6. **A next page is asked only under the forge's API**: a `Link` or
    `next` naming another host or path is not followed.
 7. **What every page lists is read as the first page is**, each item
