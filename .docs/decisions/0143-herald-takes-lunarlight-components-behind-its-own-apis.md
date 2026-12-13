@@ -129,7 +129,7 @@ crate.
    | `herald`: `output::escaped` | `lunarlight-ci`: `escape_message` |
    | `herald-core`: `TokenHash`, `token_hash` | `lunarlight-token`: `Hash` |
    | `herald-ports`: `Retry::wait`, whether and how long a request waits to be sent again | `lunarlight-pace`: `Retry::again_heard` over `Heard`, `timed_out` on and `reset` off |
-   | `herald-compose`: `Counted`'s sending a request again, its waits held to the runs' deadlines | `lunarlight-pace`: `Retrying::deciding` over herald's `Retry` as a `Decision`, `Retrying::until_read` |
+   | `herald-compose`: `Counted`'s sending a request again, its waits held to the runs' deadlines where a host sets them | `lunarlight-pace`: `Retrying::deciding` over herald's `Retry` as a `Decision`, `Retrying::until_read`, and `Retrying::deciding_without_clock` where no deadline is set |
    | `herald-oauth`: `microsoft::Cloud`'s hosts, the client credentials grant's scope | `lunarlight-oauth`: `vendors::microsoft::Cloud`, `default_scope` |
    | `herald-oauth`: `google::TOKEN_URL` | `lunarlight-oauth`: `vendors::google::TOKEN_URL` |
    | `herald-oauth`: `google::Assertion::signing_input`, `google::refreshing`, `google::asserting`, `Held` | `lunarlight-oauth`: `Assertion` (`claim`, `order`), `Grant` (`order`, `Encoding::Unreserved`, `within`, `identified`), `Grant::preview`, `Held::keep_until`, `Held::current_at` |

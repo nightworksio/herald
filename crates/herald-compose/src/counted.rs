@@ -127,24 +127,10 @@ impl Deadlines {
     }
 }
 
-/// The deadlines a connection's waits are held to, where it is given them,
-/// read on the host's clock as Lunarlight's retry reads a deadline. A
-/// connection given none holds no deadline, so nothing reads its clock.
-#[derive(Clone)]
-struct Bound(Option<Deadlines>);
-
-impl Bound {
-    /// The earliest deadline held, where one is.
-    fn earliest(&self) -> Option<Timestamp> {
-        self.0.as_ref()?.earliest()
-    }
-}
-
-impl Clock for Bound {
+/// The host's clock, which Lunarlight's retry reads the deadlines on.
+impl Clock for Deadlines {
     fn now(&self) -> Timestamp {
-        self.0
-            .as_ref()
-            .map_or(Timestamp::UNIX_EPOCH, |deadlines| deadlines.clock.now())
+        self.clock.now()
     }
 }
 
@@ -243,15 +229,18 @@ impl<H: Http> Http for Counted<H> {
             scrubber.sent(&request);
         }
         let most = request.most;
-        let bound = Bound(self.retrying.deadlines.clone());
-        let retrying = lunarlight_pace::Retrying::deciding(
-            Lunarlight(Sending(self)),
-            Lunarlight(bound.clone()),
-            Lunarlight(Erased::<dyn DynTimer>(timer)),
-            self.retrying.retry,
-        )
-        .until_read(move || bound.earliest());
-        let sent = lunarlight_http::Http::send(&retrying, request_to_lunarlight(request)).await;
+        let (client, request) = (Lunarlight(Sending(self)), request_to_lunarlight(request));
+        let timer = Lunarlight(Erased::<dyn DynTimer>(timer));
+        let retry = self.retrying.retry;
+        let sent = if let Some(deadlines) = self.retrying.deadlines.clone() {
+            let clock = Lunarlight(deadlines.clone());
+            let retrying = lunarlight_pace::Retrying::deciding(client, clock, timer, retry)
+                .until_read(move || deadlines.earliest());
+            lunarlight_http::Http::send(&retrying, request).await
+        } else {
+            let retrying = lunarlight_pace::Retrying::deciding_without_clock(client, timer, retry);
+            lunarlight_http::Http::send(&retrying, request).await
+        };
         outcome_to_herald(sent, most)
     }
 }
