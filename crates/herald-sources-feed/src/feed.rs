@@ -8,6 +8,8 @@ use jiff::Timestamp;
 use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
 use lunarlight_feed::{Entry, Limits, Markup, Options, Text};
+use lunarlight_http::percent;
+use lunarlight_redact::Gate;
 
 use crate::html::{plain, within};
 use crate::options::{FeedOptions, FeedUrl};
@@ -37,11 +39,60 @@ enum Located {
     Unread(String),
 }
 
+/// The fewest bytes a part of a secret feed's URL is looked for in what
+/// its entries show: a shorter part is in a text by chance as often as by
+/// a leak, so a feed whose URL holds one shows each link as its origin.
+const SHORTEST: usize = 8;
+
 /// What a poll of a feed asks at, and names its entries by.
 struct Reached<'a> {
     url: &'a str,
     address: Address,
     secret: Option<&'a Secret>,
+    guard: Option<Guard>,
+}
+
+/// What keeps the parts of a secret feed's URL out of what its entries
+/// show: the URL as written and as WHATWG writes it, each value of its
+/// query, its user and its password, each as written and decoded, and
+/// each in any case.
+struct Guard {
+    /// What finds each part of at least [`SHORTEST`] bytes, in lowercase,
+    /// anywhere in a text in lowercase, raw or decoded.
+    gate: Gate,
+    /// Whether the URL holds a shorter part.
+    short: bool,
+}
+
+impl Guard {
+    /// The guard of the feed at `url`, as `address` reads it; nothing
+    /// where its parts cannot be looked for, so nothing it links is shown.
+    fn of(url: &str, address: &Address) -> Option<Self> {
+        let written = address
+            .query_values()
+            .into_iter()
+            .chain([address.username()])
+            .chain(address.password());
+        let mut parts = vec![url.to_owned(), address.written().to_owned()];
+        for part in written {
+            parts.push(part.to_owned());
+            parts.push(String::from_utf8_lossy(&percent::decode(part)).into_owned());
+        }
+        parts.extend(address.query_pairs().into_iter().map(|(_, value)| value));
+        parts.retain(|part| !part.trim().is_empty());
+        let short = parts.iter().any(|part| part.len() < SHORTEST);
+        let looked: Vec<lunarlight_secret::Secret<String>> = parts
+            .into_iter()
+            .filter(|part| part.len() >= SHORTEST)
+            .map(|part| lunarlight_secret::Secret::new(part.to_lowercase()))
+            .collect();
+        Gate::new(&looked).ok().map(|gate| Self { gate, short })
+    }
+
+    /// Whether `text` holds a part it looks for, in any case.
+    fn finds(&self, text: &str) -> bool {
+        self.gate.finds(text.to_lowercase().as_bytes())
+    }
 }
 
 impl Reached<'_> {
@@ -51,27 +102,29 @@ impl Reached<'_> {
         format!("{}/feed/{}", self.address.host(), digest(self.url))
     }
 
-    /// Whether `link`, an entry's, may be shown: any link of a feed the
-    /// config writes; and of a feed read from a secret, one that holds
-    /// neither the feed's URL nor a value of its query or its user.
-    fn shows(&self, link: &str) -> bool {
-        let Some(linked) = self.secret.and(Address::parse(link)) else {
-            return true;
-        };
-        let values: Vec<String> = self
-            .address
-            .query_pairs()
-            .into_iter()
-            .map(|(_, value)| value)
-            .filter(|value| !value.is_empty())
-            .collect();
-        let user = self.address.user();
-        !link.contains(self.url)
-            && !linked
-                .query_pairs()
-                .iter()
-                .any(|(_, value)| values.contains(value))
-            && (user.is_none() || linked.user() != user)
+    /// What of `link`, an entry's, is shown: the whole of a link of a feed
+    /// the config writes; and of a feed read from a secret, the whole of
+    /// one that holds no part of its URL, or else its origin where that
+    /// holds none, the origin alone where the URL holds a part too short
+    /// to look for, and nothing where its parts cannot be looked for.
+    fn shown(&self, link: &str) -> Option<String> {
+        if self.secret.is_none() {
+            return Some(link.to_owned());
+        }
+        let guard = self.guard.as_ref()?;
+        if !guard.short && !guard.finds(link) {
+            return Some(link.to_owned());
+        }
+        Address::parse(link)
+            .map(|linked| linked.origin())
+            .filter(|origin| !guard.finds(origin))
+    }
+
+    /// Whether `text`, an entry's title or body, may be shown: any of a
+    /// feed the config writes, and of a feed read from a secret, one that
+    /// holds no part of its URL.
+    fn shows(&self, text: &str) -> bool {
+        self.secret.is_none() || self.guard.as_ref().is_some_and(|guard| !guard.finds(text))
     }
 }
 
@@ -223,10 +276,12 @@ impl Feed {
                 }
                 None => unreadable(format!("\"{url}\" is not a web address")),
             })?;
+        let guard = secret.and_then(|_| Guard::of(url, &address));
         Ok(Reached {
             url,
             address,
             secret,
+            guard,
         })
     }
 
@@ -344,10 +399,14 @@ impl Feed {
                 let date = own.map(|own| own.to_string()).unwrap_or_default();
                 digest(&format!("{title}\n{date}"))
             });
-        let link = written.filter(|link| reached.shows(link));
+        let link = written.and_then(|link| reached.shown(&link));
         let body = entry
             .body()
-            .map(|text| within(&html(text), self.reading.parse));
+            .map(|text| within(&html(text), self.reading.parse))
+            .filter(|body| reached.shows(body));
+        let title = Some(title)
+            .filter(|title| reached.shows(title))
+            .unwrap_or_default();
         let title = if title.is_empty() {
             link.clone().unwrap_or_else(|| project.to_owned())
         } else {
@@ -370,7 +429,9 @@ impl Feed {
             occurred,
         };
         let before = Identity::new(format!("{}#{named}", reached.url).trim());
+        let fixed = entry.published().is_some();
         Event::normalise(draft)
+            .map(|event| if fixed { event.at_fixed_time() } else { event })
             .map(|event| Some((event, before)))
             .map_err(|problem| SourceError::Invalid {
                 what: WHAT,

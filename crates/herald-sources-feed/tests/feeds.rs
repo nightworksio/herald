@@ -2,8 +2,10 @@
 
 #[cfg(test)]
 mod feeds {
+    use std::fmt::Write as _;
+
     use herald_core::itself::unversioned;
-    use herald_core::{Cursor, Kind, digest};
+    use herald_core::{Cursor, Event, Kind, digest};
     use herald_ports::Response;
     use herald_sources_feed::{Feed, FeedOptions};
     use herald_wire::SourceError;
@@ -450,8 +452,8 @@ mod feeds {
     }
 
     #[test]
-    fn a_feed_read_from_a_secret_names_its_entries_by_digests_and_shows_no_link_carrying_its_token()
-    {
+    fn a_feed_read_from_a_secret_whose_url_holds_a_short_part_names_its_entries_by_digests_and_links_origins_alone()
+     {
         let url = "https://me:pw@github.com/me.private.atom?token=hunter2&format=atom";
         let held = private(url);
         let body = atom(
@@ -487,17 +489,33 @@ mod feeds {
                 (
                     format!("{named}#{}", digest("tag:github.com,2008:PushEvent/1")),
                     "Pushed",
-                    Some("https://github.com/me/repo/compare/a...b")
+                    Some("https://github.com")
                 ),
-                (format!("{named}#{}", digest("2")), "A & B", None),
+                (
+                    format!("{named}#{}", digest("2")),
+                    "https://github.com",
+                    Some("https://github.com")
+                ),
                 (
                     format!("{named}#{}", digest("https://me:pw@github.com/me/x")),
                     "Third",
-                    None
+                    Some("https://github.com")
                 ),
-                (format!("{named}#{}", digest("4")), "Fourth", None),
-                (format!("{named}#{}", digest("5")), "Fifth", None),
-                (format!("{named}#{}", digest("6")), "Sixth", None),
+                (
+                    format!("{named}#{}", digest("4")),
+                    "Fourth",
+                    Some("https://github.com")
+                ),
+                (
+                    format!("{named}#{}", digest("5")),
+                    "Fifth",
+                    Some("https://elsewhere.example")
+                ),
+                (
+                    format!("{named}#{}", digest("6")),
+                    "Sixth",
+                    Some("https://proxy.example")
+                ),
             ]
         );
         for event in &polled.events {
@@ -509,6 +527,137 @@ mod feeds {
         }
         assert_eq!(held.api(), "https://github.com");
         assert!(!format!("{held:?}").contains("hunter2"));
+    }
+
+    /// The links, titles and bodies the entries of a feed read from a secret
+    /// holding `url` show, of entries each linking one of `links`.
+    fn guarded(url: &str, links: &[&str]) -> Vec<(String, String, Option<String>)> {
+        let mut entries = String::new();
+        for (at, link) in links.iter().enumerate() {
+            write!(
+                entries,
+                "<entry><id>{at}</id><title>Entry {at}</title><published>2026-10-31T12:00:00Z</published>\
+                 <content type=\"text\">Body {at}</content><link href=\"{}\"/></entry>",
+                link.replace('&', "&amp;")
+            )
+            .unwrap();
+        }
+        let polled = private(url)
+            .entries(&answer(200, &atom(&entries), true))
+            .unwrap();
+        polled
+            .events
+            .iter()
+            .map(|event| {
+                (
+                    event.title().to_owned(),
+                    event.body().to_owned(),
+                    event.link("entry").map(ToOwned::to_owned),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_link_holding_any_part_of_a_secret_feed_s_url_anywhere_however_written_shows_its_origin_alone()
+     {
+        let url =
+            "https://someone-long:longpassword1@github.com/me.private.atom?token=hunter2hunter2";
+        let links = [
+            "https://github.com/me/repo/compare/a...b",
+            "https://github.com/me?t=xxhunter2hunter2yy",
+            "https://github.com/hunter2hunter2/x",
+            "https://github.com/me#hunter2hunter2",
+            "https://github.com/me?t=hunter2%68unter2",
+            "https://github.com/me?t=HUNTER2%68unter2",
+            "https://x:longpassword1@github.com/me",
+            "https://someone-long:other@github.com/me",
+            "https://someone%2Dlong@github.com/me",
+            "https://hunter2hunter2.example/me",
+            "https://elsewhere.example/?token=hunter2hunter2",
+        ];
+        let origin = |link: &str| Some(link.to_owned());
+        let shown: Vec<Option<String>> = guarded(url, &links)
+            .into_iter()
+            .map(|(_, _, link)| link)
+            .collect();
+        assert_eq!(
+            shown,
+            [
+                origin("https://github.com/me/repo/compare/a...b"),
+                origin("https://github.com"),
+                origin("https://github.com"),
+                origin("https://github.com"),
+                origin("https://github.com"),
+                origin("https://github.com"),
+                origin("https://github.com"),
+                origin("https://github.com"),
+                origin("https://github.com"),
+                None,
+                origin("https://elsewhere.example"),
+            ]
+        );
+        let written = "https://GitHub.com:443/feeds/abcdefgh12345.atom";
+        let proxied = [
+            "https://proxy.example/?u=https://github.com/feeds/abcdefgh12345.atom",
+            "https://proxy.example/https://github.com/feeds/other.atom",
+        ];
+        assert_eq!(
+            guarded(written, &proxied),
+            [
+                (
+                    "Entry 0".to_owned(),
+                    "Body 0".to_owned(),
+                    origin("https://proxy.example")
+                ),
+                (
+                    "Entry 1".to_owned(),
+                    "Body 1".to_owned(),
+                    origin("https://proxy.example/https://github.com/feeds/other.atom")
+                ),
+            ]
+        );
+        assert_eq!(
+            guarded(
+                url,
+                &[
+                    "https://proxy.example/?u=https%3A%2F%2Fgithub.com%2Fme.private.atom%3Ftoken%3Dhunter2hunter2"
+                ]
+            ),
+            [(
+                "Entry 0".to_owned(),
+                "Body 0".to_owned(),
+                origin("https://proxy.example")
+            )]
+        );
+    }
+
+    #[test]
+    fn an_entry_s_time_is_fixed_where_it_was_published_and_not_where_it_was_only_changed() {
+        let body = atom(
+            "<entry><id>1</id><title>A</title><published>2026-10-31T12:00:00Z</published></entry>\
+             <entry><id>2</id><title>B</title><updated>2026-10-30T12:00:00Z</updated></entry>",
+        );
+        let polled = feed("https://notes.example/atom")
+            .entries(&answer(200, &body, true))
+            .unwrap();
+        let fixed: Vec<bool> = polled.events.iter().map(Event::fixed_time).collect();
+        assert_eq!(fixed, [true, false]);
+    }
+
+    #[test]
+    fn a_title_or_body_holding_a_part_of_a_secret_feed_s_url_is_not_shown() {
+        let url = "https://github.com/me.private.atom?token=hunter2hunter2";
+        let entries = "<entry><id>1</id><title>Token hunter2hunter2</title><published>2026-10-31T12:00:00Z</published>\
+             <content type=\"text\">See hunter2%68unter2</content><link href=\"https://github.com/me\"/></entry>";
+        let polled = private(url)
+            .entries(&answer(200, &atom(entries), true))
+            .unwrap();
+        let event = &polled.events[0];
+        assert_eq!(
+            (event.title(), event.body(), event.link("entry")),
+            ("https://github.com/me", "", Some("https://github.com/me"))
+        );
     }
 
     #[test]

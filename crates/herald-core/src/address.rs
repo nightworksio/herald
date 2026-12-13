@@ -85,17 +85,29 @@ impl Address {
             .collect()
     }
 
-    /// The user and password it names before its host, as written, where
-    /// it names either.
+    /// The user it names before its host, as written; empty where it
+    /// names none.
     #[must_use]
-    pub fn user(&self) -> Option<String> {
-        self.names_a_user().then(|| {
-            format!(
-                "{}:{}",
-                self.0.username(),
-                self.0.password().unwrap_or_default()
-            )
-        })
+    pub fn username(&self) -> &str {
+        self.0.username()
+    }
+
+    /// The password it names before its host, as written, where it names
+    /// one.
+    #[must_use]
+    pub fn password(&self) -> Option<&str> {
+        self.0.password()
+    }
+
+    /// Each value of its query, as written.
+    #[must_use]
+    pub fn query_values(&self) -> Vec<&str> {
+        self.0
+            .query()
+            .into_iter()
+            .flat_map(|query| query.split('&'))
+            .filter_map(|pair| pair.split_once('=').map(|(_, value)| value))
+            .collect()
     }
 
     /// It as WHATWG writes it.
@@ -214,7 +226,7 @@ mod tests {
     }
 
     #[test]
-    fn an_address_names_its_query_decoded_and_its_user_as_written() {
+    fn an_address_names_its_query_decoded_and_as_written_and_its_user_and_password_as_written() {
         let named =
             Address::parse("https://me:pw@feed.example/a.atom?token=a%20b&x&token=c").unwrap();
         assert_eq!(
@@ -225,17 +237,14 @@ mod tests {
                 ("token".to_owned(), "c".to_owned()),
             ]
         );
-        assert_eq!(named.user().as_deref(), Some("me:pw"));
-        assert_eq!(
-            Address::parse("https://me@feed.example/")
-                .unwrap()
-                .user()
-                .as_deref(),
-            Some("me:")
-        );
+        assert_eq!(named.query_values(), ["a%20b", "c"]);
+        assert_eq!((named.username(), named.password()), ("me", Some("pw")));
+        let user = Address::parse("https://m%40e@feed.example/").unwrap();
+        assert_eq!((user.username(), user.password()), ("m%40e", None));
         let bare = Address::parse("https://feed.example/a.atom").unwrap();
         assert_eq!(bare.query_pairs(), []);
-        assert_eq!(bare.user(), None);
+        assert_eq!(bare.query_values(), Vec::<&str>::new());
+        assert_eq!((bare.username(), bare.password()), ("", None));
     }
 
     #[test]

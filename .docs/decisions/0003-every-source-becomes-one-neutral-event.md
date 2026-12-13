@@ -1,6 +1,6 @@
 # ADR-0003: Every source becomes one neutral event, parsed without I/O
 
-**Status:** Accepted; the `kind`, `version` and `prerelease` fields superseded by [ADR-0018](0018-a-kind-is-data-and-an-event-carries-its-kind-s-attributes.md), under which a kind is data and an event carries its kind's attributes; the registry and forge host in an identity extended by [ADR-0023](0023-urls-are-read-one-way-in-the-core-text-is-escaped-one-way-and-a-registry-names-its-events-by-its-kind.md); a forge source that names an owner extended by [ADR-0029](0029-an-owner-source-polls-each-repository-it-takes-on-its-own.md); a forge source's tags and its pre-release rule extended by [ADR-0031](0031-a-source-announces-releases-tags-or-both-and-tells-a-pre-release-by-its-own-rule.md); decision 4 extended by [ADR-0127](0127-a-signal-a-source-takes-later-is-first-polled-as-a-new-source-is.md), under which a signal a source takes later is first polled as a new source is; `page` extended by [ADR-0128](0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md), under which a poll reads a listing back until it reaches what the poll before read; a route's `versions` taking a regular expression and `not` amended in place on 2026-12-05; a forge source's deployments extended by [ADR-0130](0130-a-forge-source-announces-its-deployments-in-one-vocabulary-each-state-ending-in-a-post-or-editing-one.md); feed entries read from JSON Feed too and an entry's HTML read within bounds, amended in place on 2026-12-11 by [ADR-0143](0143-herald-takes-lunarlight-components-behind-its-own-apis.md); a feed entry's identity naming its feed by its host and a digest of its URL, amended in place on 2026-12-13
+**Status:** Accepted; the `kind`, `version` and `prerelease` fields superseded by [ADR-0018](0018-a-kind-is-data-and-an-event-carries-its-kind-s-attributes.md), under which a kind is data and an event carries its kind's attributes; the registry and forge host in an identity extended by [ADR-0023](0023-urls-are-read-one-way-in-the-core-text-is-escaped-one-way-and-a-registry-names-its-events-by-its-kind.md); a forge source that names an owner extended by [ADR-0029](0029-an-owner-source-polls-each-repository-it-takes-on-its-own.md); a forge source's tags and its pre-release rule extended by [ADR-0031](0031-a-source-announces-releases-tags-or-both-and-tells-a-pre-release-by-its-own-rule.md); decision 4 extended by [ADR-0127](0127-a-signal-a-source-takes-later-is-first-polled-as-a-new-source-is.md), under which a signal a source takes later is first polled as a new source is; `page` extended by [ADR-0128](0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md), under which a poll reads a listing back until it reaches what the poll before read; a route's `versions` taking a regular expression and `not` amended in place on 2026-12-05; a forge source's deployments extended by [ADR-0130](0130-a-forge-source-announces-its-deployments-in-one-vocabulary-each-state-ending-in-a-post-or-editing-one.md); feed entries read from JSON Feed too and an entry's HTML read within bounds, amended in place on 2026-12-11 by [ADR-0143](0143-herald-takes-lunarlight-components-behind-its-own-apis.md); a feed entry's identity naming its feed by its host and a digest of its URL, and what a feed whose URL a secret holds shows of its entries, amended in place on 2026-12-13
 **Date:** 2026-10-31
 
 ## Context
@@ -90,8 +90,15 @@ GitHub release should render a Forgejo release unchanged.
    releases are not announced again.
 
    No feed identity holds its feed's URL, so a token the URL carries is
-   in no cursor, ledger or record. A feed whose URL a secret holds shows
-   no entry link holding its URL, one of its query values or its user.
+   in no cursor, ledger or record. A feed whose URL a secret holds looks
+   for each part of it in what its entries show: the URL as written and as
+   WHATWG writes it, each query value, its user and its password, each as
+   written and decoded, in any case, anywhere in a link, title or body,
+   raw or percent-decoded, by Lunarlight's redaction `Gate`. A link
+   holding one shows its origin alone, or nothing where that holds one
+   too; a title or body holding one is not shown. A URL holding a part of
+   fewer than 8 bytes, which a text holds by chance as often as by a
+   leak, shows every link as its origin alone.
 
 4. **Polling remembers what it has seen, and starts quiet.** Each polled
    source keeps a `Cursor` in the store: the newest identities seen, and the
