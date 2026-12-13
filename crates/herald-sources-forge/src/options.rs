@@ -155,8 +155,8 @@ pub struct SourceOptions {
     /// runs, check suites, statuses, deployments, milestones and GitLab's
     /// releases, which a listing tells by their identity alone, where that
     /// is more; and at least `page` and that many. A store whose records
-    /// are too small lowers `pages`, then `most_packages`, then `page`,
-    /// where the source names none (ADR-0128).
+    /// are too small lowers `pages`, then `most_packages` or `most_tags`,
+    /// then `page`, where the source names none (ADR-0128).
     #[schemars(with = "Option<NonZeroUsize>")]
     pub remembered: Option<NonZeroUsize>,
     /// The most of an answer parsed; "4MiB" where absent, and at most four
@@ -387,6 +387,15 @@ pub struct SourceOptions {
     /// anonymous pull token otherwise, so a public image needs no token.
     /// "registry" is GitHub's, on a source naming one repository.
     pub packages_through: Option<PackagesThrough>,
+    /// The most tags the registry's listing of an image `packages` names
+    /// reads, where `packages_through = "registry"`; at most 100000. An
+    /// image listing more is refused for the round. The cursor remembers
+    /// every tag, so where absent it is 10000, or as many as the store
+    /// keeps in one record where that is fewer, which the doctor names; a
+    /// value the store's records cannot hold is refused (ADR-0042,
+    /// ADR-0128).
+    #[schemars(with = "Option<NonZeroUsize>")]
+    pub most_tags: Option<NonZeroUsize>,
     /// Which runs are announced where the signals take "run": what they
     /// are read from, what they did, how they ended, and their branches,
     /// triggers and workflows; every finished run of the forge's own CI
@@ -632,10 +641,15 @@ impl SourceOptions {
     }
 
     /// How many identities a poll records beside its listings read back:
-    /// each package entry one listing reads where it may read an image's
-    /// tags, and each milestone.
+    /// each tag of each image it reads through the registry, or each
+    /// package entry one listing reads where it may read an image's tags,
+    /// and each milestone.
     pub(crate) fn identified_beside(&self) -> usize {
-        let packages = if self.may_take_images() {
+        let packages = if !self.may_take(Signal::Package) {
+            0
+        } else if self.pulls() {
+            self.packages.len().saturating_mul(self.most_tags().get())
+        } else if self.may_take_images() {
             self.most_packages().get()
         } else {
             0

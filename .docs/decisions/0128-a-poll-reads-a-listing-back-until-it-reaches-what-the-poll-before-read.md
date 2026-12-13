@@ -141,7 +141,9 @@ requests. GitHub and GitLab list at most 100 items a page, Forgejo 50.
       every identity one poll may list of them: `pages` times `page` for
       each listing read back (GitLab's releases, tags, deployments, and
       each listing of runs), `most_packages` where it may list image
-      tags, and `milestones.most`; and a `remembered` the source names
+      tags through the forge's API, `most_tags` for each image it reads
+      through the registry (10000, at most 100000, as an OCI source's),
+      and `milestones.most`; and a `remembered` the source names
       may not be less. A store with no cursor (`markers`) keeps such a
       source as before, as each of its polls is a first.
     - **The ledger keeps what is still listed.** A run that finds the
@@ -156,11 +158,12 @@ requests. GitHub and GitLab list at most 100 items a page, Forgejo 50.
     20-digit id and a 128-character name, or an image's registry, a
     255-character name and a 128-character tag. Where the source names
     neither `remembered` nor the bound in the way, the store lowers
-    `pages` to 1, then `most_packages`, then `page`, and sets
+    `pages` to 1, then `most_packages` or `most_tags`, then `page`, and
+    sets
     `remembered` to the most that fits beside what a poll lists, and
     `herald doctor` names the value. A `remembered` the source names, or
-    a `page`, `pages` or `most_packages` whose identities cannot fit, is
-    refused at load.
+    a `page`, `pages`, `most_packages` or `most_tags` whose identities
+    cannot fit, is refused at load.
 
 ## Alternatives
 

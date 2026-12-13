@@ -3,7 +3,7 @@
 use std::num::NonZeroUsize;
 
 use herald_core::{Glob, Signal, domain};
-use herald_wire::oci::MOVING;
+use herald_wire::oci::{MOST_TAGS, MOST_TAGS_ALLOWED, MOVING};
 
 use super::{SourceOptions, globs};
 use crate::Forge;
@@ -51,7 +51,7 @@ pub(crate) const CONTAINER: &str = "container";
 const THROUGH: &str = "packages_through = \"registry\"";
 
 /// The keys that choose a source's packages.
-const PACKAGED: [&str; 7] = [
+const PACKAGED: [&str; 8] = [
     "package_types",
     "packages",
     "moving",
@@ -59,6 +59,7 @@ const PACKAGED: [&str; 7] = [
     "most_packages",
     "package_visibility",
     "packages_through",
+    "most_tags",
 ];
 
 /// Whether `name` is an image's whole name as the OCI Distribution API
@@ -97,6 +98,7 @@ impl SourceOptions {
             self.most_packages.is_some(),
             self.package_visibility.is_some(),
             self.packages_through.is_some(),
+            self.most_tags.is_some(),
         ];
         let packaged = self.may_take(Signal::Package);
         if let Some(key) = PACKAGED
@@ -160,6 +162,16 @@ impl SourceOptions {
         if self.most_packages().get() > MOST_PACKAGES_ALLOWED {
             return Err(format!(
                 "most_packages is at most {MOST_PACKAGES_ALLOWED}; lower it"
+            ));
+        }
+        if self.most_tags.is_some() && !self.pulls() {
+            return Err(format!(
+                "most_tags bounds the registry's listing of an image's tags, which {THROUGH} reads; set {THROUGH}, or remove most_tags"
+            ));
+        }
+        if self.most_tags().get() > MOST_TAGS_ALLOWED {
+            return Err(format!(
+                "most_tags is at most {MOST_TAGS_ALLOWED}; lower it"
             ));
         }
         Ok(())
@@ -237,6 +249,12 @@ impl SourceOptions {
     #[must_use]
     pub(crate) fn most_packages(&self) -> NonZeroUsize {
         self.most_packages.unwrap_or(MOST_PACKAGES)
+    }
+
+    /// The most tags the registry's listing of an image reads.
+    #[must_use]
+    pub(crate) fn most_tags(&self) -> NonZeroUsize {
+        self.most_tags.unwrap_or(MOST_TAGS)
     }
 
     /// Whether some repository it takes may announce an image's tags, which

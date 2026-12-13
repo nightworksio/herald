@@ -12451,6 +12451,12 @@
               "format": "uint",
               "minimum": 1
             },
+            "most_tags": {
+              "description": "The most tags the registry's listing of an image `packages` names\nreads, where `packages_through = \"registry\"`; at most 100000. An\nimage listing more is refused for the round. The cursor remembers\nevery tag, so where absent it is 10000, or as many as the store\nkeeps in one record where that is fewer, which the doctor names; a\nvalue the store's records cannot hold is refused (ADR-0042,\nADR-0128).",
+              "type": "integer",
+              "format": "uint",
+              "minimum": 1
+            },
             "moving": {
               "description": "The container tags that move from one image to the next, which are\nnever announced, as globs as `include` writes them; `[\"latest\",\n\"sha256-*\"]` where absent, as a `sha256-<digest>` tag holds a\nsignature or attestation and names no version.",
               "type": "array",
@@ -12589,7 +12595,7 @@
               }
             },
             "remembered": {
-              "description": "How many identities the cursor remembers, newest first: where\nabsent, 500, or every identity one poll may list of tags, image tags,\nruns, check suites, statuses, deployments, milestones and GitLab's\nreleases, which a listing tells by their identity alone, where that\nis more; and at least `page` and that many. A store whose records\nare too small lowers `pages`, then `most_packages`, then `page`,\nwhere the source names none (ADR-0128).",
+              "description": "How many identities the cursor remembers, newest first: where\nabsent, 500, or every identity one poll may list of tags, image tags,\nruns, check suites, statuses, deployments, milestones and GitLab's\nreleases, which a listing tells by their identity alone, where that\nis more; and at least `page` and that many. A store whose records\nare too small lowers `pages`, then `most_packages` or `most_tags`,\nthen `page`, where the source names none (ADR-0128).",
               "type": "integer",
               "format": "uint",
               "minimum": 1
@@ -12995,6 +13001,12 @@
               "format": "uint",
               "minimum": 1
             },
+            "most_tags": {
+              "description": "The most tags the registry's listing of an image `packages` names\nreads, where `packages_through = \"registry\"`; at most 100000. An\nimage listing more is refused for the round. The cursor remembers\nevery tag, so where absent it is 10000, or as many as the store\nkeeps in one record where that is fewer, which the doctor names; a\nvalue the store's records cannot hold is refused (ADR-0042,\nADR-0128).",
+              "type": "integer",
+              "format": "uint",
+              "minimum": 1
+            },
             "moving": {
               "description": "The container tags that move from one image to the next, which are\nnever announced, as globs as `include` writes them; `[\"latest\",\n\"sha256-*\"]` where absent, as a `sha256-<digest>` tag holds a\nsignature or attestation and names no version.",
               "type": "array",
@@ -13133,7 +13145,7 @@
               }
             },
             "remembered": {
-              "description": "How many identities the cursor remembers, newest first: where\nabsent, 500, or every identity one poll may list of tags, image tags,\nruns, check suites, statuses, deployments, milestones and GitLab's\nreleases, which a listing tells by their identity alone, where that\nis more; and at least `page` and that many. A store whose records\nare too small lowers `pages`, then `most_packages`, then `page`,\nwhere the source names none (ADR-0128).",
+              "description": "How many identities the cursor remembers, newest first: where\nabsent, 500, or every identity one poll may list of tags, image tags,\nruns, check suites, statuses, deployments, milestones and GitLab's\nreleases, which a listing tells by their identity alone, where that\nis more; and at least `page` and that many. A store whose records\nare too small lowers `pages`, then `most_packages` or `most_tags`,\nthen `page`, where the source names none (ADR-0128).",
               "type": "integer",
               "format": "uint",
               "minimum": 1
@@ -13539,6 +13551,12 @@
               "format": "uint",
               "minimum": 1
             },
+            "most_tags": {
+              "description": "The most tags the registry's listing of an image `packages` names\nreads, where `packages_through = \"registry\"`; at most 100000. An\nimage listing more is refused for the round. The cursor remembers\nevery tag, so where absent it is 10000, or as many as the store\nkeeps in one record where that is fewer, which the doctor names; a\nvalue the store's records cannot hold is refused (ADR-0042,\nADR-0128).",
+              "type": "integer",
+              "format": "uint",
+              "minimum": 1
+            },
             "moving": {
               "description": "The container tags that move from one image to the next, which are\nnever announced, as globs as `include` writes them; `[\"latest\",\n\"sha256-*\"]` where absent, as a `sha256-<digest>` tag holds a\nsignature or attestation and names no version.",
               "type": "array",
@@ -13677,7 +13695,7 @@
               }
             },
             "remembered": {
-              "description": "How many identities the cursor remembers, newest first: where\nabsent, 500, or every identity one poll may list of tags, image tags,\nruns, check suites, statuses, deployments, milestones and GitLab's\nreleases, which a listing tells by their identity alone, where that\nis more; and at least `page` and that many. A store whose records\nare too small lowers `pages`, then `most_packages`, then `page`,\nwhere the source names none (ADR-0128).",
+              "description": "How many identities the cursor remembers, newest first: where\nabsent, 500, or every identity one poll may list of tags, image tags,\nruns, check suites, statuses, deployments, milestones and GitLab's\nreleases, which a listing tells by their identity alone, where that\nis more; and at least `page` and that many. A store whose records\nare too small lowers `pages`, then `most_packages` or `most_tags`,\nthen `page`, where the source names none (ADR-0128).",
               "type": "integer",
               "format": "uint",
               "minimum": 1
