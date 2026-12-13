@@ -18,6 +18,7 @@ mod forgejo;
 mod ghcr;
 mod github;
 mod gitlab;
+mod graphed;
 mod graphql;
 mod headers;
 mod hooks;

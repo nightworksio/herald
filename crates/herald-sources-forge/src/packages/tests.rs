@@ -77,6 +77,7 @@ fn releases(forge: Forge, chosen: SourceOptions) -> Releases {
         issues: crate::SourceOptions::default().issue_choice(),
         milestones: crate::SourceOptions::default().milestone_choice(),
         missing: options.missing(),
+        graphql: None,
     }
 }
 

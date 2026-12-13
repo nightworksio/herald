@@ -10,6 +10,7 @@ use herald_wire::SourceError;
 
 use crate::alerts;
 use crate::forge::{UNSELECTED, api_of, host_of};
+use crate::graphed::tags_graph;
 use crate::owner::Owned;
 use crate::packages::{PackageList, Packaging};
 use crate::polled::Releases;
@@ -721,6 +722,7 @@ impl SourceConfig for ForgeSource {
                 let signals = self.options.signals_of(named(repository));
                 Polling::One(Arc::new(Releases {
                     origin: Origin::new(self.forge, &self.options, repository),
+                    graphql: tags_graph(self.forge, &self.options, token.as_ref()),
                     token,
                     project: None,
                     held: self.options.held_for(&signals),

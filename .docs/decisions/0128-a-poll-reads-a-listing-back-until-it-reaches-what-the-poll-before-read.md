@@ -1,6 +1,6 @@
 # ADR-0128: A poll reads a listing back until it reaches what the poll before read
 
-**Status:** Accepted; extends [ADR-0003](0003-every-source-becomes-one-neutral-event.md), whose `page` is one page of a listing a poll reads, [ADR-0035](0035-a-source-announces-the-versions-of-its-repositories-packages.md), whose round also keeps each version published since the poll before, and [ADR-0125](0125-a-read-that-may-pass-is-sent-again-in-the-run-and-a-source-fails-the-run-only-after-its-polls-fail-in-a-row.md), whose standings record a poll cut short; decision 2's `Link` reading amended in place on 2026-12-06, decisions 1, 2, 3 and 5 on 2026-12-13, and decisions 11 and 12 added on 2026-12-13
+**Status:** Accepted; extends [ADR-0003](0003-every-source-becomes-one-neutral-event.md), whose `page` is one page of a listing a poll reads, [ADR-0035](0035-a-source-announces-the-versions-of-its-repositories-packages.md), whose round also keeps each version published since the poll before, and [ADR-0125](0125-a-read-that-may-pass-is-sent-again-in-the-run-and-a-source-fails-the-run-only-after-its-polls-fail-in-a-row.md), whose standings record a poll cut short; decision 2's `Link` reading amended in place on 2026-12-06, decisions 1, 2, 3, 4 and 5 on 2026-12-13, and decisions 11, 12 and 13 added on 2026-12-13
 **Date:** 2026-12-06
 
 ## Context
@@ -38,8 +38,9 @@ requests. GitHub and GitLab list at most 100 items a page, Forgejo 50.
    keeps it.
 2. **After the first page, a poll reads the next page while the last it
    read holds nothing the poll before had read**: no item made or
-   changed before the listing's mark, or, for tags, which GitHub lists
-   with no time, no tag the cursor has seen. An item made or changed at
+   changed before the listing's mark, or, for tags, listed with no time,
+   no tag the cursor has seen; GitHub's tags, listed by name, are read
+   as decision 13 says. An item made or changed at
    the mark itself may be one the poll before did not read, as a forge
    dates items to the second, so a page holding one is read past; the
    identities the cursor has seen keep an item read twice from being
@@ -83,7 +84,8 @@ requests. GitHub and GitLab list at most 100 items a page, Forgejo 50.
    first poll of a signal it takes later
    ([ADR-0127](0127-a-signal-a-source-takes-later-is-first-polled-as-a-new-source-is.md)),
    and a cursor kept before this decision. Tags read back only where the
-   cursor keeps the validators of the tag listing.
+   cursor keeps the validators of the tag listing, but for GitHub's REST
+   listing, read whole (decision 13).
 5. **The first page alone is asked conditionally**, with the cursor's
    `ETag` and `Last-Modified`, each kept only where a request can carry
    it back, as Lunarlight's `Validators::of` keeps them; an answer that
@@ -165,6 +167,35 @@ requests. GitHub and GitLab list at most 100 items a page, Forgejo 50.
     a `page`, `pages`, `most_packages` or `most_tags` whose identities
     cannot fit, is refused at load.
 
+13. **Tags are read in date order where the forge lists them so, and
+    whole where it does not.**
+    - **GitLab** lists a repository's tags by `order_by=updated&sort=desc`
+      and **Forgejo** newest first: Forgejo's `GetTagInfos` lists them by
+      `for-each-ref --sort -*creatordate` and sorts them by their tagger's
+      time, newest first, as Gitea's `repo_tag.go` does. Each is read back
+      to a page holding a tag the cursor has seen, its first page asked
+      with the cursor's validators.
+    - **GitHub with a token** lists them through its GraphQL API, `refs`
+      under `refs/tags/` ordered by `TAG_COMMIT_DATE`, newest first, at
+      most 100 a page (GitHub's bound on `first`), each next page by its
+      `endCursor`, read back to a page holding a tag the cursor has seen,
+      and each new tag then read in full through REST. A GraphQL listing
+      has no validators, so each poll asks its first page and then the
+      repository's own answer: two requests a poll, and one more each page
+      read back, a GraphQL page costing one of a user token's or an App's
+      5,000 points an hour. `TAG_COMMIT_DATE` orders a tag by the
+      commit it tags, so a new tag of an old commit is listed past newer
+      ones, and found only where the read reaches it.
+    - **GitHub without a token** lists them by name through REST, which a
+      poll cannot stop by, so the listing is read whole: every page up to
+      `pages`, a first poll's too, its first page asked with no
+      validators, as Lunarlight's `ReadBack::whole` reads one, and cut
+      where `pages` stops it before the end. Each poll asks the listing
+      and the repository's own answer, with no `304` to spare them: two
+      requests a poll for a repository of at most `page` tags, and one more
+      each page past it up to `pages`, against GitHub's 60 unauthenticated
+      requests an hour for an address.
+
 ## Alternatives
 
 | Option | Why not |
@@ -174,6 +205,7 @@ requests. GitHub and GitLab list at most 100 items a page, Forgejo 50.
 | **Ask the forge for items changed since a time** | GitHub filters runs by when they were created, not changed, and its check suites and releases by no time; GitLab's and Forgejo's filters differ by listing. |
 | **Fail the poll where it stops short** | What it read is sound and announced; a failure would hold the cursor back and read the same pages again. |
 | **No ceiling, read until reached** | A cursor left untouched for weeks would page through a whole history in one run. |
+| **GitHub's REST tags read back by name** | A tag named below every seen one, such as `v10` past `v9` or `v1.0.0` past `v0.9`, is listed past a page of seen tags, and never read. |
 | **The ledger alone tells what was announced** | An item a poll records without announcing it, as a first poll does past `backfill`, has no claim; a claim expires after `keep_ledger`; and a route added later holds none. |
 | **A larger fixed `remembered`** | No fixed number holds every tag a listing may name, and one large enough for the largest costs every small cursor its bytes. |
 
