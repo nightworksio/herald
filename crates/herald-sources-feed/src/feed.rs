@@ -39,10 +39,14 @@ enum Located {
     Unread(String),
 }
 
-/// The fewest bytes a part of a secret feed's URL is looked for in what
-/// its entries show: a shorter part is in a text by chance as often as by
-/// a leak, so a feed whose URL holds one shows each link as its origin.
+/// The fewest bytes a part of a secret feed's URL may be told from a text
+/// holding it by chance: a feed whose URL holds a shorter part shows each
+/// link as its origin alone, and no feed or entry title and no body.
 const SHORTEST: usize = 8;
+
+/// The fewest bytes a segment of a secret feed's URL's path that holds no
+/// digit is taken as a token by.
+const WORDY: usize = 20;
 
 /// What a poll of a feed asks at, and names its entries by.
 struct Reached<'a> {
@@ -52,15 +56,16 @@ struct Reached<'a> {
     guard: Option<Guard>,
 }
 
-/// What keeps the parts of a secret feed's URL out of what its entries
-/// show: the URL as written and as WHATWG writes it, each value of its
-/// query, its user and its password, each as written and decoded, and
-/// each in any case.
+/// What keeps the parts of a secret feed's URL out of everything its
+/// entries show: the URL as written and as WHATWG writes it, each value of
+/// its query, its user, its password, its path, and each segment of its
+/// path that looks like a token with and without its extension, each as
+/// written and decoded, in any case.
 struct Guard {
-    /// What finds each part of at least [`SHORTEST`] bytes, in lowercase,
-    /// anywhere in a text in lowercase, raw or decoded.
+    /// What finds each part, in lowercase, anywhere in a text in
+    /// lowercase, raw or decoded.
     gate: Gate,
-    /// Whether the URL holds a shorter part.
+    /// Whether the URL holds a part shorter than [`SHORTEST`].
     short: bool,
 }
 
@@ -68,22 +73,30 @@ impl Guard {
     /// The guard of the feed at `url`, as `address` reads it; nothing
     /// where its parts cannot be looked for, so nothing it links is shown.
     fn of(url: &str, address: &Address) -> Option<Self> {
-        let written = address
+        let decoded = |part: &str| String::from_utf8_lossy(&percent::decode(part)).into_owned();
+        let mut parts = vec![url.to_owned(), address.written().to_owned()];
+        for part in address
             .query_values()
             .into_iter()
             .chain([address.username()])
-            .chain(address.password());
-        let mut parts = vec![url.to_owned(), address.written().to_owned()];
-        for part in written {
-            parts.push(part.to_owned());
-            parts.push(String::from_utf8_lossy(&percent::decode(part)).into_owned());
+            .chain(address.password())
+        {
+            parts.extend([part.to_owned(), decoded(part)]);
         }
         parts.extend(address.query_pairs().into_iter().map(|(_, value)| value));
+        let path = address.path();
+        let mut pathed = vec![path.to_owned(), decoded(path)];
+        for segment in path.split('/') {
+            let stem = segment.split_once('.').map_or(segment, |(stem, _)| stem);
+            for part in [segment, stem].into_iter().filter(|part| tokenish(part)) {
+                pathed.extend([part.to_owned(), decoded(part)]);
+            }
+        }
+        parts.extend(pathed.into_iter().filter(|part| part.len() >= SHORTEST));
         parts.retain(|part| !part.trim().is_empty());
         let short = parts.iter().any(|part| part.len() < SHORTEST);
         let looked: Vec<lunarlight_secret::Secret<String>> = parts
             .into_iter()
-            .filter(|part| part.len() >= SHORTEST)
             .map(|part| lunarlight_secret::Secret::new(part.to_lowercase()))
             .collect();
         Gate::new(&looked).ok().map(|gate| Self { gate, short })
@@ -95,6 +108,15 @@ impl Guard {
     }
 }
 
+/// Whether `segment`, of a path, looks like a token: at least
+/// [`SHORTEST`] bytes holding a letter and a digit, or at least [`WORDY`]
+/// bytes.
+fn tokenish(segment: &str) -> bool {
+    let holds = |test: fn(&u8) -> bool| segment.bytes().any(|byte| test(&byte));
+    (segment.len() >= SHORTEST && holds(u8::is_ascii_alphabetic) && holds(u8::is_ascii_digit))
+        || segment.len() >= WORDY
+}
+
 impl Reached<'_> {
     /// What the identity of each entry opens with: the feed's host, and a
     /// digest of its URL, which no identity holds.
@@ -104,9 +126,9 @@ impl Reached<'_> {
 
     /// What of `link`, an entry's, is shown: the whole of a link of a feed
     /// the config writes; and of a feed read from a secret, the whole of
-    /// one that holds no part of its URL, or else its origin where that
-    /// holds none, the origin alone where the URL holds a part too short
-    /// to look for, and nothing where its parts cannot be looked for.
+    /// one that holds no part of its URL, where the URL holds no part too
+    /// short to look for, or else its origin where that holds none, and
+    /// nothing where its parts cannot be looked for.
     fn shown(&self, link: &str) -> Option<String> {
         if self.secret.is_none() {
             return Some(link.to_owned());
@@ -120,11 +142,16 @@ impl Reached<'_> {
             .filter(|origin| !guard.finds(origin))
     }
 
-    /// Whether `text`, an entry's title or body, may be shown: any of a
-    /// feed the config writes, and of a feed read from a secret, one that
-    /// holds no part of its URL.
+    /// Whether `text`, a feed's or an entry's title or an entry's body, may
+    /// be shown: any of a feed the config writes, and of a feed read from
+    /// a secret, one that holds no part of its URL, where the URL holds no
+    /// part too short to look for.
     fn shows(&self, text: &str) -> bool {
-        self.secret.is_none() || self.guard.as_ref().is_some_and(|guard| !guard.finds(text))
+        self.secret.is_none()
+            || self
+                .guard
+                .as_ref()
+                .is_some_and(|guard| !guard.short && !guard.finds(text))
     }
 }
 
@@ -343,7 +370,7 @@ impl Feed {
         answered(WHAT, response)?;
         let (feed_title, entries) = read(&response.body, self.reading.parse)?;
         let answered_at = response.header("date").and_then(when);
-        let project = if feed_title.is_empty() {
+        let project = if feed_title.is_empty() || !reached.shows(&feed_title) {
             reached.address.host().to_owned()
         } else {
             feed_title

@@ -15464,7 +15464,7 @@
               "minimum": 1
             },
             "url": {
-              "description": "The feed's URL, RSS 2.0, Atom 1.0 or JSON Feed 1.1; or `{ secret =\n\"NAME\" }`, the secret holding it, for a URL that carries a\ncredential, such as a private feed's token: sent as a secret, and\nprinted nowhere. A feed read from a secret claims no project in the\nconfig, as its host is known only once the secret is read.",
+              "description": "The feed's URL, RSS 2.0, Atom 1.0 or JSON Feed 1.1; or `{ secret =\n\"NAME\" }`, the secret holding it, for a URL that carries a\ncredential, such as a private feed's token: sent as a secret, and\nprinted nowhere. A feed read from a secret claims no project in the\nconfig, as its host is known only once the secret is read. No part\nof its URL (the URL itself, a query value, its user, its password,\nits path, or a segment of it that looks like a token) is in\nanything its entries show: a link holding one shows its origin, and\na title or body holding one is not shown; where a part is shorter\nthan 8 bytes, every link shows its origin alone and no title or body\nis shown (ADR-0003).",
               "$ref": "#/$defs/FeedUrl",
               "examples": [
                 "https://example.org/feed.xml"

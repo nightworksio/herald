@@ -488,7 +488,7 @@ mod feeds {
             [
                 (
                     format!("{named}#{}", digest("tag:github.com,2008:PushEvent/1")),
-                    "Pushed",
+                    "https://github.com",
                     Some("https://github.com")
                 ),
                 (
@@ -498,22 +498,22 @@ mod feeds {
                 ),
                 (
                     format!("{named}#{}", digest("https://me:pw@github.com/me/x")),
-                    "Third",
+                    "https://github.com",
                     Some("https://github.com")
                 ),
                 (
                     format!("{named}#{}", digest("4")),
-                    "Fourth",
+                    "https://github.com",
                     Some("https://github.com")
                 ),
                 (
                     format!("{named}#{}", digest("5")),
-                    "Fifth",
+                    "https://elsewhere.example",
                     Some("https://elsewhere.example")
                 ),
                 (
                     format!("{named}#{}", digest("6")),
-                    "Sixth",
+                    "https://proxy.example",
                     Some("https://proxy.example")
                 ),
             ]
@@ -601,6 +601,9 @@ mod feeds {
         let proxied = [
             "https://proxy.example/?u=https://github.com/feeds/abcdefgh12345.atom",
             "https://proxy.example/https://github.com/feeds/other.atom",
+            "https://github.com/x/ABCDEFGH12345",
+            "https://github.com/x/abcdefgh%312345.html",
+            "https://github.com/feeds/news",
         ];
         assert_eq!(
             guarded(written, &proxied),
@@ -614,6 +617,21 @@ mod feeds {
                     "Entry 1".to_owned(),
                     "Body 1".to_owned(),
                     origin("https://proxy.example/https://github.com/feeds/other.atom")
+                ),
+                (
+                    "Entry 2".to_owned(),
+                    "Body 2".to_owned(),
+                    origin("https://github.com")
+                ),
+                (
+                    "Entry 3".to_owned(),
+                    "Body 3".to_owned(),
+                    origin("https://github.com")
+                ),
+                (
+                    "Entry 4".to_owned(),
+                    "Body 4".to_owned(),
+                    origin("https://github.com/feeds/news")
                 ),
             ]
         );
@@ -646,6 +664,25 @@ mod feeds {
     }
 
     #[test]
+    fn a_feed_whose_secret_url_holds_a_short_part_shows_no_title_or_body_and_links_origins() {
+        let url = "https://github.com/me.private.atom?format=atom&token=hunter2hunter2";
+        assert_eq!(
+            guarded(url, &["https://github.com/me/repo"]),
+            [(
+                "https://github.com".to_owned(),
+                String::new(),
+                Some("https://github.com".to_owned())
+            )]
+        );
+        let titled = "<feed xmlns=\"http://www.w3.org/2005/Atom\"><title>Feed of hunter2hunter2</title>\
+             <entry><id>1</id><title>T</title><published>2026-10-31T12:00:00Z</published></entry></feed>";
+        let polled = private("https://github.com/me.private.atom?token=hunter2hunter2")
+            .entries(&answer(200, titled, true))
+            .unwrap();
+        assert_eq!(polled.events[0].project(), "github.com");
+    }
+
+    #[test]
     fn a_title_or_body_holding_a_part_of_a_secret_feed_s_url_is_not_shown() {
         let url = "https://github.com/me.private.atom?token=hunter2hunter2";
         let entries = "<entry><id>1</id><title>Token hunter2hunter2</title><published>2026-10-31T12:00:00Z</published>\
@@ -662,7 +699,7 @@ mod feeds {
 
     #[test]
     fn a_feed_polled_after_its_entries_took_their_feed_s_url_renames_each_it_had_seen() {
-        let url = "https://notes.example/feed.xml?token=hunter2";
+        let url = "https://notes.example/feed.xml?token=hunter2hunter2";
         let body = rss(
             "<item><guid>new</guid><title>New</title><pubDate>2026-10-31T12:00:00Z</pubDate></item>\
              <item><guid>old</guid><title>Old</title><pubDate>2026-10-30T12:00:00Z</pubDate></item>\
