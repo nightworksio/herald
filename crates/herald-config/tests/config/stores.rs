@@ -112,6 +112,32 @@ fn a_postgres_store_waits_five_minutes_for_an_answer_or_as_long_as_it_names_and_
     }
 }
 
+#[test]
+fn a_postgres_store_takes_no_timeout_longer_than_postgres_holds() {
+    let url = "url = { secret = \"HERALD_POSTGRES_URL\" }\n";
+    let most = kind(
+        "postgres",
+        &format!("{url}statement_timeout = \"2147483647ms\"\n"),
+    )
+    .unwrap();
+    let Some(most) = most.store.of::<herald_store_postgres::StoreOptions>() else {
+        panic!("expected a postgres store");
+    };
+    assert_eq!(
+        most.statement_timeout(),
+        herald_store_postgres::MOST_TIMEOUT
+    );
+    for key in ["connect_timeout", "statement_timeout", "answer_timeout"] {
+        let refused = kind("postgres", &format!("{url}{key} = \"25d\"\n")).unwrap_err();
+        assert!(
+            refused.contains(&format!(
+                "store.{key}: 25d is longer than Postgres holds: a timeout is at most 2147483647ms"
+            )),
+            "{key}: {refused}"
+        );
+    }
+}
+
 fn kind(kind: &str, options: &str) -> Result<herald_config::Config, String> {
     load(
         "herald.toml",

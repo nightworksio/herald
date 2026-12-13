@@ -33,6 +33,7 @@ webpki-roots.workspace = true
 base64.workspace = true
 herald-dest-discord.workspace = true
 herald-records.workspace = true
+herald-store-postgres.workspace = true
 herald-testing.workspace = true
 pollster.workspace = true
 rcgen.workspace = true

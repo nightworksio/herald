@@ -292,7 +292,11 @@ crate.
      herald's own code waited until the operating system gave up on the
      socket; where it cannot be made again, herald says that the database
      said nothing for that long, from the store's silent closing (listed
-     on 2026-12-13 for the owner). An address the store cannot read is told by the store
+     on 2026-12-13 for the owner). Each of the store's three timeouts is
+     Lunarlight's Postgres `Timeout`, more than no time and at most
+     2147483647ms, the longest Postgres holds a statement timeout in; the
+     config refuses a longer one at load, naming its key, as it refuses
+     one of no time (listed on 2026-12-13 for the owner). An address the store cannot read is told by the store
      as unaddressed, which herald says as the secret that is not a
      Postgres connection URL, as before, without reading the address
      itself. The TLS is Lunarlight's native client, on AWS-LC's provider

@@ -206,6 +206,27 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_timeout_is_held_to_what_postgres_holds_as_the_config_holds_it() {
+        let most = herald_store_postgres::MOST_TIMEOUT;
+        assert_eq!(most.unsigned_abs(), Timeout::MOST);
+        assert_eq!(
+            timed("statement", most).map(Timeout::get),
+            Ok(Timeout::MOST)
+        );
+        assert_eq!(
+            timed(
+                "answer",
+                most.saturating_add(SignedDuration::from_millis(1))
+            )
+            .err(),
+            Some(SqlError::unavailable(
+                "the answer timeout of 2147483648ms is refused: a timeout is more than no time and at most 2147483647 ms, the longest Postgres holds"
+            ))
+        );
+        assert!(timed("connect", SignedDuration::ZERO).is_err());
+    }
+
     #[tokio::test]
     async fn a_url_the_store_cannot_read_is_named_by_its_secret_alone() {
         let timeouts = Timeouts {

@@ -24,6 +24,11 @@ pub const STATEMENT_TIMEOUT: SignedDuration = SignedDuration::from_secs(30);
 /// name no time.
 pub const ANSWER_TIMEOUT: SignedDuration = SignedDuration::from_mins(5);
 
+/// The longest timeout the options may name: 2³¹ − 1 milliseconds, about
+/// 24.8 days, the most a statement timeout of Postgres holds, to which
+/// Lunarlight's Postgres store holds every one of its timeouts.
+pub const MOST_TIMEOUT: SignedDuration = SignedDuration::from_millis(2_147_483_647);
+
 /// The postgres store's options in `herald.toml` (ADR-0006).
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -32,15 +37,17 @@ pub struct StoreOptions {
     /// `postgres://herald:…@db.example/herald`. herald reaches it over TLS
     /// unless the URL sets `sslmode=disable`.
     pub url: SecretRef,
-    /// How long making a connection may take; 10s where absent.
+    /// How long making a connection may take; 10s where absent, and at
+    /// most 2147483647ms, the longest Postgres holds.
     pub connect_timeout: Option<Duration>,
     /// How long one statement may run before the database cancels it; 30s
-    /// where absent.
+    /// where absent, and at most 2147483647ms, the longest Postgres holds.
     pub statement_timeout: Option<Duration>,
     /// How long herald waits for any answer of the database before it
     /// gives the connection up as closed with nothing said, and makes it
-    /// again for the next transaction; 5m where absent. herald's own client
-    /// and Node.js's wait so; Spin's host is not given it.
+    /// again for the next transaction; 5m where absent, and at most
+    /// 2147483647ms, the longest Postgres holds. herald's own client and
+    /// Node.js's wait so; Spin's host is not given it.
     pub answer_timeout: Option<Duration>,
     /// The secret holding a key to seal every record with, such as
     /// `HERALD_STORE_KEY`, so a record herald did not seal reads as corrupt
@@ -68,6 +75,29 @@ impl StoreOptions {
     pub fn answer_timeout(&self) -> SignedDuration {
         self.answer_timeout
             .map_or(ANSWER_TIMEOUT, |Duration(timeout)| timeout)
+    }
+
+    /// The first of its timeouts, by its key, that is longer than
+    /// [`MOST_TIMEOUT`], and why it is refused.
+    #[must_use]
+    pub fn overlong(&self) -> Option<(&'static str, String)> {
+        [
+            ("connect_timeout", self.connect_timeout),
+            ("statement_timeout", self.statement_timeout),
+            ("answer_timeout", self.answer_timeout),
+        ]
+        .into_iter()
+        .find_map(|(key, timeout)| {
+            let timeout = timeout.filter(|Duration(timeout)| *timeout > MOST_TIMEOUT)?;
+            Some((
+                key,
+                format!(
+                    "{} is longer than Postgres holds: a timeout is at most {}",
+                    timeout.written(),
+                    Duration(MOST_TIMEOUT).written()
+                ),
+            ))
+        })
     }
 }
 

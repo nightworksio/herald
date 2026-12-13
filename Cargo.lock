@@ -1583,6 +1583,7 @@ dependencies = [
  "herald-lunarlight",
  "herald-ports",
  "herald-records",
+ "herald-store-postgres",
  "herald-testing",
  "jiff",
  "lunarlight-secret",

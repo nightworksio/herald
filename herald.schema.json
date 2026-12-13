@@ -15864,7 +15864,7 @@
               "$ref": "#/$defs/ActivityFile"
             },
             "answer_timeout": {
-              "description": "How long herald waits for any answer of the database before it\ngives the connection up as closed with nothing said, and makes it\nagain for the next transaction; 5m where absent. herald's own client\nand Node.js's wait so; Spin's host is not given it.",
+              "description": "How long herald waits for any answer of the database before it\ngives the connection up as closed with nothing said, and makes it\nagain for the next transaction; 5m where absent, and at most\n2147483647ms, the longest Postgres holds. herald's own client and\nNode.js's wait so; Spin's host is not given it.",
               "$ref": "#/$defs/Duration"
             },
             "attempts": {
@@ -15872,7 +15872,7 @@
               "$ref": "#/$defs/Attempts"
             },
             "connect_timeout": {
-              "description": "How long making a connection may take; 10s where absent.",
+              "description": "How long making a connection may take; 10s where absent, and at\nmost 2147483647ms, the longest Postgres holds.",
               "$ref": "#/$defs/Duration"
             },
             "keep_activity": {
@@ -15908,7 +15908,7 @@
               "const": "postgres"
             },
             "statement_timeout": {
-              "description": "How long one statement may run before the database cancels it; 30s\nwhere absent.",
+              "description": "How long one statement may run before the database cancels it; 30s\nwhere absent, and at most 2147483647ms, the longest Postgres holds.",
               "$ref": "#/$defs/Duration"
             },
             "url": {

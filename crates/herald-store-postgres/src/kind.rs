@@ -49,6 +49,10 @@ impl StoreConfig for StoreOptions {
         self.key.as_ref()
     }
 
+    fn checked(&self) -> Result<(), (&'static str, String)> {
+        self.overlong().map_or(Ok(()), Err)
+    }
+
     fn named(&self) -> Vec<&str> {
         vec![self.url.secret.as_str()]
     }
@@ -110,5 +114,33 @@ mod tests {
         assert!(options.keeps(RecordKind::Notes));
         assert_eq!(options.kept_by(RecordKind::Notes), None);
         assert!(!options.reads_posts());
+    }
+
+    #[test]
+    fn its_options_are_refused_where_a_timeout_is_longer_than_postgres_holds() {
+        let most = herald_core::Duration(crate::MOST_TIMEOUT);
+        let over = herald_core::Duration(
+            crate::MOST_TIMEOUT.saturating_add(jiff::SignedDuration::from_millis(1)),
+        );
+        let options = StoreOptions {
+            url: secret("URL"),
+            connect_timeout: Some(most),
+            statement_timeout: Some(most),
+            answer_timeout: Some(most),
+            key: None,
+        };
+        assert_eq!(options.checked(), Ok(()));
+        let refused = StoreOptions {
+            answer_timeout: Some(over),
+            ..options
+        };
+        assert_eq!(
+            refused.checked(),
+            Err((
+                "answer_timeout",
+                "2147483648ms is longer than Postgres holds: a timeout is at most 2147483647ms"
+                    .to_owned()
+            ))
+        );
     }
 }
