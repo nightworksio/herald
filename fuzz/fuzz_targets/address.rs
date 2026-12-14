@@ -4,7 +4,8 @@
 
 #![no_main]
 
-use herald_core::{Address, Escaping, socket_under, under_domain, web_url};
+use herald_core::{Address, socket_under, under_domain, unreserved, web_url};
+use lunarlight_http::percent;
 use libfuzzer_sys::fuzz_target;
 
 const DOMAINS: [&str; 2] = ["slack.com", "discord.gg"];
@@ -31,16 +32,11 @@ fuzz_target!(|text: &str| {
     if web_url(text) {
         assert!(Address::parse(text).is_some());
     }
-    let escaped = Escaping::UNRESERVED.escape(text);
+    let escaped = unreserved(text);
     assert!(
         escaped
             .bytes()
-            .all(|byte| (Escaping::UNRESERVED.keeps)(byte)
-                || byte == b'%'
-                || byte.is_ascii_hexdigit())
+            .all(|byte| byte.is_ascii_alphanumeric() || b"-._~%".contains(&byte))
     );
-    assert_eq!(
-        Escaping::UNRESERVED.unescape(&escaped).as_deref(),
-        Some(text)
-    );
+    assert_eq!(percent::decode_text(&escaped).ok().as_deref(), Some(text));
 });

@@ -28,6 +28,7 @@ herald-sources-feed = { path = "../crates/herald-sources-feed" }
 herald-sources-forge = { path = "../crates/herald-sources-forge" }
 herald-sources-registry = { path = "../crates/herald-sources-registry" }
 herald-wire = { path = "../crates/herald-wire" }
+lunarlight-http = { git = "https://github.com/nightworksio/lunarlight", rev = "6bc9ef7b19eaf1629119244ae4eb4fa1e1450531" }
 serde_json = "1"
 jiff = { version = "1.0", default-features = false, features = ["std"] }
 libfuzzer-sys = "0.4"

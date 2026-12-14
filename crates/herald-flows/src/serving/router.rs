@@ -1,7 +1,6 @@
 //! Where each request goes: the paths herald serves under its base, and the
 //! part of the server that answers each.
 
-use herald_core::Escaping;
 use herald_core::{allowed, status};
 use herald_kinds::Endpoint;
 use herald_pages::{CRAB, CRAB_PNG, MARK, MARK_PNG};
@@ -9,6 +8,7 @@ use herald_peers::discovery::{API, NODEINFO, NODEINFO_LINKS};
 use herald_peers::keys::WELL_KNOWN;
 use herald_ports::{Clock, Http, Keyring, Signer, Store, Verifier};
 use herald_records::STORE;
+use lunarlight_http::percent;
 
 use super::actors::{actor, counted, documented, domain, fingered, inboxed, noted, outboxed};
 use super::apps::{posted, standing};
@@ -182,7 +182,7 @@ async fn projects<S: Store, C: Clock, G, V: Verifier, H: Http, P, K>(
 ) -> Answered {
     let Some(segments) = rest
         .split('/')
-        .map(|segment| Escaping::UNRESERVED.unescape(segment))
+        .map(|segment| percent::decode_text(segment).ok())
         .collect::<Option<Vec<_>>>()
     else {
         return missing("such path");

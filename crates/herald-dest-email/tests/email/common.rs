@@ -185,11 +185,7 @@ pub fn body(request: &Request) -> String {
 pub fn field(form: &str, name: &str) -> Option<String> {
     form.split('&').find_map(|pair| {
         let (named, value) = pair.split_once('=')?;
-        (named == name).then(|| {
-            herald_core::Escaping::UNRESERVED
-                .unescape(value)
-                .unwrap_or_default()
-        })
+        (named == name).then(|| lunarlight_http::percent::decode_text(value).unwrap_or_default())
     })
 }
 

@@ -4,6 +4,7 @@
 use std::fmt::Write as _;
 
 use lunarlight_crypto::decode_hex;
+use lunarlight_http::percent::{self, Kept};
 
 /// Which bytes stay as they are, and how every other byte is written.
 #[derive(Debug, Clone, Copy)]
@@ -17,14 +18,6 @@ pub struct Escaping {
 }
 
 impl Escaping {
-    /// A URL's unreserved bytes kept, and every other percent-encoded: fit
-    /// for one segment of a path or one value of a query.
-    pub const UNRESERVED: Self = Self {
-        keeps: |byte| byte.is_ascii_alphanumeric() || b"-._~".contains(&byte),
-        mark: '%',
-        upper: true,
-    };
-
     /// Every visible ASCII byte kept but those that could end a Markdown
     /// link or open markup, and every other percent-encoded.
     pub(crate) const LINK: Self = Self {
@@ -71,7 +64,7 @@ impl Escaping {
 /// for one segment of a path or one value of a query.
 #[must_use]
 pub fn unreserved(text: &str) -> String {
-    Escaping::UNRESERVED.escape(text)
+    percent::encode(text.as_bytes(), Kept::UNRESERVED)
 }
 
 /// `text` as one segment of a URL's path, every byte but a URL's
@@ -102,6 +95,12 @@ mod tests {
         keeps: |byte| byte.is_ascii_alphanumeric(),
         mark: '~',
         upper: false,
+    };
+
+    const PERCENT: Escaping = Escaping {
+        keeps: |byte| byte.is_ascii_alphanumeric(),
+        mark: '%',
+        upper: true,
     };
 
     #[test]
@@ -156,7 +155,7 @@ mod tests {
 
     #[test]
     fn a_mark_and_two_hex_digits_read_as_their_byte() {
-        let percent = Escaping::UNRESERVED;
+        let percent = PERCENT;
         assert_eq!(
             percent.unescape("acct%3Aana%40social.example").as_deref(),
             Some("acct:ana@social.example")
@@ -171,7 +170,7 @@ mod tests {
     proptest! {
         #[test]
         fn what_is_escaped_holds_only_kept_bytes_and_reads_back(text in "\\PC{0,24}") {
-            for escaping in [Escaping::UNRESERVED, NAME] {
+            for escaping in [PERCENT, NAME] {
                 let escaped = escaping.escape(&text);
                 let mark = u8::try_from(escaping.mark).unwrap_or_default();
                 prop_assert!(escaped.bytes().all(|byte| (escaping.keeps)(byte) || byte == mark || byte.is_ascii_hexdigit()));

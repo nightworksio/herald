@@ -6,7 +6,7 @@
 
 use std::fmt;
 
-use herald_core::{Escaping, Feed, FeedItem};
+use herald_core::{Feed, FeedItem, unreserved};
 use jiff::Timestamp;
 use serde_json::{Map, Value, json};
 
@@ -66,7 +66,7 @@ impl Instance<'_> {
             "https://{}{}{API}{PAGES}{}/{bucket}",
             self.domain,
             self.base,
-            Escaping::UNRESERVED.escape(name)
+            unreserved(name)
         )
     }
 

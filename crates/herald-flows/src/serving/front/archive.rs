@@ -3,10 +3,11 @@
 //! them, served where the page at the root is (ADR-0141).
 
 use herald_config::Root;
-use herald_core::{DestinationName, Escaping, allowed, media, status};
+use herald_core::{DestinationName, allowed, media, status};
 use herald_pages::{Archive, FRONT_HEADERS, RELEASES};
 use herald_peers::feed::shown;
 use herald_ports::{Published as _, Store};
+use lunarlight_http::percent;
 
 use super::super::discovery::{feeds, instance};
 use super::super::feeds::cursor;
@@ -49,7 +50,7 @@ pub(in crate::serving) async fn archived<S: Store, C, G, V, H, P, K>(
     };
     let names = feeds(serving);
     let wanted = match asked {
-        Asked::Named(name) => Escaping::UNRESERVED.unescape(name),
+        Asked::Named(name) => percent::decode_text(name).ok(),
         Asked::First => names.first().map(|first| (*first).to_owned()),
     };
     let Some((feed, listing)) = wanted.and_then(|wanted| {

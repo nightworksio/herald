@@ -486,6 +486,7 @@ dependencies = [
  "herald-wire",
  "jiff",
  "libfuzzer-sys",
+ "lunarlight-http",
  "pollster",
  "pulldown-cmark",
  "serde_json",

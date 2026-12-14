@@ -5,7 +5,7 @@
 
 use std::fmt::Write as _;
 
-use herald_core::{Escaping, itself};
+use herald_core::{itself, unreserved};
 
 use crate::html::escaped;
 
@@ -131,7 +131,7 @@ impl Front<'_> {
 /// Where the archive of the feed `name` is, under `base`.
 #[must_use]
 pub fn archived(base: &str, name: &str) -> String {
-    format!("{base}{RELEASES}/{}", Escaping::UNRESERVED.escape(name))
+    format!("{base}{RELEASES}/{}", unreserved(name))
 }
 
 /// A page's opening under `base`, through its folio: its head, its style,
