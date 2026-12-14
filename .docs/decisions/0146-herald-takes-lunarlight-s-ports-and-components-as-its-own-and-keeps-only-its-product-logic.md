@@ -76,6 +76,18 @@ the decisions above say:
   (section 2.3.1) write a key, and its numbers reach the verifier in their
   shortest form. The key's PEM is what is kept; no stored, signed, sent or
   shown byte changes.
+- **Lengths, sizes and rates are read by lunarlight-units.** A config's
+  length of time, size or rate is read by Lunarlight once herald has held
+  it to its schema's pattern. Text longer than 64 bytes and a length of
+  more than 2^53 - 1 milliseconds (about 285,000 years) are refused: the
+  largest whole number a JSON reader keeps exact, and no setting comes
+  near either.
+- **A length of none is written `0s`.** Lunarlight's writer writes a
+  zero length as `0s`, the form a config writes it in, where herald's
+  wrote `0w`; it shows in the check of a merge queue's `update_wait`
+  against `[server.work] spare`
+  (`herald-compose/src/composed/stepping.rs:70`), by the owner's rule
+  that wording takes Lunarlight's.
 
 ## Alternatives
 

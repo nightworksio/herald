@@ -1277,6 +1277,7 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-secret",
  "lunarlight-token",
+ "lunarlight-units",
  "lunarlight-version",
  "lunarlight-webhook",
  "minijinja",

@@ -2,6 +2,7 @@ use std::fmt;
 use std::num::NonZeroU32;
 
 use jiff::SignedDuration;
+use lunarlight_units::time;
 use schemars::JsonSchema;
 use serde::{Deserialize, Deserializer};
 
@@ -79,13 +80,17 @@ impl Rate {
     }
 
     fn parse(text: &str) -> Option<Self> {
-        let (number, unit) = text.split_once('/')?;
-        let per = Per::ALL.into_iter().find(|per| per.unit() == unit)?;
-        if !number.bytes().all(|byte| byte.is_ascii_digit()) {
+        if text.bytes().any(|byte| byte.is_ascii_whitespace()) {
             return None;
         }
-        let count = NonZeroU32::new(number.parse().ok()?)?;
-        Some(Self { count, per })
+        let rate = time::Rate::read(text).ok()?;
+        let per = Per::ALL
+            .into_iter()
+            .find(|per| per.unit() == rate.per.name())?;
+        Some(Self {
+            count: rate.count,
+            per,
+        })
     }
 
     /// Whether it allows more than `other` over any length of time.

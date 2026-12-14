@@ -17,6 +17,7 @@ lunarlight-crypto.workspace = true
 lunarlight-glob.workspace = true
 lunarlight-http.workspace = true
 lunarlight-token.workspace = true
+lunarlight-units.workspace = true
 lunarlight-version.workspace = true
 lunarlight-webhook = { workspace = true, features = ["id-token"] }
 minijinja.workspace = true
