@@ -4,7 +4,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use herald_core::{Address, FilterKey, RouteId, SourceName};
 use jiff::SignedDuration;
 
-use crate::{Clock, Http, HttpError, Method, Request, Response};
+use crate::{Http, HttpError, Method, Request, Response};
+use lunarlight_clock::Clock;
 
 /// What a run heard as it went, for its log's `debug` lines, known to
 /// every clone: each request it sent, each route that passed over an event

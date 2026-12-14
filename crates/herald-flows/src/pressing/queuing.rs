@@ -9,7 +9,8 @@ use herald_config::MergeQueue;
 use herald_core::merging::{ChatKey, ChatMark, ChatMarks};
 use herald_core::{Offer, Permission, Verb};
 use herald_kinds::OpenPull;
-use herald_ports::{Actions, Clock, Http, Signer, Store, Written};
+use herald_ports::{Actions, Http, Signer, Store, Written};
+use lunarlight_clock::Clock;
 
 use super::Press;
 use super::signing::Reading;

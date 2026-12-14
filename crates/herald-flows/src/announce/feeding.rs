@@ -22,7 +22,7 @@ use super::{Outcome, Run, Stop, stopped, stored};
 pub(crate) const PRIVATE: &str =
     "the event is not public, and a herald feed is served to anyone, so it enters none";
 
-impl<S: Store, C: herald_ports::Clock, G: Signer, H> Run<'_, S, C, G, H> {
+impl<S: Store, C: lunarlight_clock::Clock, G: Signer, H> Run<'_, S, C, G, H> {
     /// What the route did with `event`, published to its feed `fed`: where
     /// the routing saw it as anything but public, its envelope withdrawn
     /// from the feed where the feed lists one; left out where the route

@@ -14,7 +14,8 @@ use herald_flows::peering::{Discovered, Reading, bounds, discovered};
 use herald_peers::discovery;
 use herald_peers::keys::{Key, fingerprint};
 use herald_peers::multibase::{ed25519_key, ed25519_public};
-use herald_ports::{Clock as _, Keyring, Published as _, Store};
+use herald_ports::{Keyring, Published as _, Store};
+use lunarlight_clock::Clock as _;
 use tokio::io::{AsyncBufRead, AsyncBufReadExt as _};
 
 use super::cli::Peering;

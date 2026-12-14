@@ -8,8 +8,8 @@ use herald_config::Config;
 use herald_core::{Printed, RouteId, SourceName};
 use herald_environment::SystemClock;
 use herald_flows::{Previewed, Sourced, Unmapped, delivered};
-use herald_ports::Clock as _;
 use herald_sources_forge::Forge;
+use lunarlight_clock::Clock as _;
 
 /// The file `herald preview --event` names, and how it is read.
 #[derive(Debug, Clone, Copy)]

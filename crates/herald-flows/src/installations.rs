@@ -9,8 +9,9 @@ use herald_config::GithubApp;
 use herald_core::KeptToken;
 use herald_core::SourceName;
 use herald_kinds::{Installation, Installed, Minted};
-use herald_ports::{Algorithm, Clock, Http, Scrubber, Sealing, Signer, Store, Tokens, Version};
+use herald_ports::{Algorithm, Http, Scrubber, Sealing, Signer, Store, Tokens, Version};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_clock::Clock;
 use lunarlight_secret::{DynSecrets, Secret, SecretError};
 
 use crate::announce::{Ports, Stop};

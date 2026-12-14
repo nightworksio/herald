@@ -9,8 +9,9 @@ use herald_config::{Config, Rule};
 use herald_core::{Printed, Rerun, SourceName, grouped};
 use herald_kinds::UNWRITTEN;
 use herald_kinds::{Credential, Source};
-use herald_ports::{Base, Clock, Http, Signer, Store, Timer};
+use herald_ports::{Base, Http, Signer, Store};
 use jiff::SignedDuration;
+use lunarlight_clock::{Clock, Timer};
 use lunarlight_secret::{DynSecrets, Secret};
 
 use crate::announce::{Ports, Stop};

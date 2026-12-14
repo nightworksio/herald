@@ -313,7 +313,7 @@ pub async fn by_operator<S, C, G, V, H, P, K>(
 ) -> Result<Handed, String>
 where
     S: herald_ports::Store,
-    C: herald_ports::Clock,
+    C: lunarlight_clock::Clock,
     G: Signer,
     H: herald_ports::Http,
 {
@@ -363,7 +363,7 @@ pub async fn doctored<S, C, G, V, H, P, K>(
 ) -> crate::Findings
 where
     S: herald_ports::Store,
-    C: herald_ports::Clock,
+    C: lunarlight_clock::Clock,
     G: Signer,
     H: herald_ports::Http,
 {

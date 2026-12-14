@@ -30,8 +30,8 @@ impl Opening for Bare {
         &self.secrets
     }
 
-    fn clock(&self) -> Owned<dyn Clock> {
-        Owned::new(Box::new(FakeClock::at(Timestamp::UNIX_EPOCH)))
+    fn clock(&self) -> Box<dyn Clock> {
+        Box::new(FakeClock::at(Timestamp::UNIX_EPOCH))
     }
 
     fn nonce(&self) -> String {

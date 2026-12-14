@@ -2,8 +2,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError};
 
 use herald_kinds::Unpolled;
-use herald_ports::{Clock, Http, HttpError, Request, Response};
+use herald_ports::{Http, HttpError, Request, Response};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_clock::Clock;
 
 use crate::announce::Stop;
 

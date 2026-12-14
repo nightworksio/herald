@@ -10,7 +10,8 @@ use herald_peers::digest::{CONTENT_DIGEST, content_digest};
 use herald_peers::feed::{BEFORE, FEEDS, Listed, Page, tag};
 use herald_peers::keys::method;
 use herald_peers::message::{Component, Covered, Message};
-use herald_ports::{Algorithm, Clock, Http, Published, Signer, Store, Verifier};
+use herald_ports::{Algorithm, Http, Published, Signer, Store, Verifier};
+use lunarlight_clock::Clock;
 
 use super::discovery::{instance, public_keys};
 use super::inbox::{INBOX, pushed};

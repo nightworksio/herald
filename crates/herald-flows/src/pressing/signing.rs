@@ -7,10 +7,9 @@ use std::sync::Arc;
 
 use herald_core::{Confirm, Offer, PendingSignIn, PressAnswer, Said, SourceName, Stage, Verb};
 use herald_kinds::{Approver, Device, Polled, SignsIn, Source, WriteCredential};
-use herald_ports::{
-    Actions, Base, Clock, Http, OperatorToken, Sealing, Signer, Store, Version, Written,
-};
+use herald_ports::{Actions, Base, Http, OperatorToken, Sealing, Signer, Store, Version, Written};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_clock::Clock;
 use lunarlight_secret::Secret;
 
 use super::{Answered, Kept, PRESSLESS, Press, doing};

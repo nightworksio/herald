@@ -10,8 +10,9 @@ use std::sync::Arc;
 use herald_config::Config;
 use herald_core::{Permission, SourceName, same};
 use herald_kinds::{Credential, Rerunner, SignIn, Source, UNWRITTEN, WriteCredential};
-use herald_ports::{Base, Clock, Http, OperatorToken, Signer, Store, Timer};
+use herald_ports::{Base, Http, OperatorToken, Signer, Store};
 use herald_wire::github_app::{Narrowed, Unminted, Wide};
+use lunarlight_clock::{Clock, Timer};
 use lunarlight_secret::{DynSecrets, Secret};
 
 use super::signing::{said, signed_in};

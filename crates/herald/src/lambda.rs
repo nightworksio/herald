@@ -24,9 +24,10 @@ use herald_config::{Config, Uses};
 use herald_core::media;
 use herald_environment::{EnvSecrets, SystemClock};
 use herald_flows::{Admission, Inbound, Reply};
-use herald_ports::{Clock as _, Http, Method, Request};
+use herald_ports::{Http, Method, Request};
 use herald_server::Heard;
 use jiff::Timestamp;
+use lunarlight_clock::Clock as _;
 use lunarlight_secret::{Secret, SecretText, Secrets as _};
 use serde_json::{Value, json};
 

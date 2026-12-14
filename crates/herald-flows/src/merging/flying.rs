@@ -11,8 +11,9 @@ use std::sync::{Mutex, PoisonError};
 use futures_util::future::{Either, select};
 use herald_config::MergeQueue;
 use herald_core::merging::{FLIGHT_RENEWED, Flight, FlightKey, GestureKey};
-use herald_ports::{Actions, Clock, DynTimer, Version, Written};
+use herald_ports::{Actions, Version, Written};
 use jiff::Timestamp;
+use lunarlight_clock::{Clock, DynTimer};
 
 /// Why no step is taken where another pull request of the branch holds
 /// its lease.

@@ -11,8 +11,9 @@
 
 use herald_core::{Offer, Permission, PressAnswer, Printed, Said, SnoozeKey, Snoozed, Verb};
 use herald_kinds::{Approval, Granted, Unpolled};
-use herald_ports::{Actions, Clock, Http, OperatorToken, Signer, Store, Version, Written};
+use herald_ports::{Actions, Http, OperatorToken, Signer, Store, Version, Written};
 use jiff::Timestamp;
+use lunarlight_clock::Clock;
 
 use super::signing::{Reading, written};
 use super::{Answered, Kept, Press, doing};

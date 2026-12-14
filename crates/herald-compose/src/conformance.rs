@@ -1,6 +1,7 @@
-use herald_ports::{Algorithm, Base, Clock as _, Outbound, Signer as _, Verifier as _};
+use herald_ports::{Algorithm, Base, Outbound, Signer as _, Verifier as _};
 use herald_testing::Failure;
 use jiff::Timestamp;
+use lunarlight_clock::Clock as _;
 use lunarlight_secret::{SecretError, Secrets as _};
 
 use crate::Host;

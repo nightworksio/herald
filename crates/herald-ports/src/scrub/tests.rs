@@ -6,7 +6,8 @@ use std::sync::atomic::{AtomicI64, Ordering};
 use jiff::{SignedDuration, Timestamp};
 
 use super::*;
-use crate::{Clock, Method, Request};
+use crate::{Method, Request};
+use lunarlight_clock::Clock;
 use lunarlight_secret::{Secret, SecretError, SecretText, Secrets};
 
 fn shortest(characters: usize) -> NonZeroUsize {

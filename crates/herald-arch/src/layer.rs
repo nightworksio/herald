@@ -128,6 +128,7 @@ const CORE: &[&str] = &[
 const PORTS: &[&str] = &[
     "aho-corasick",
     "jiff",
+    "lunarlight-clock",
     "lunarlight-http",
     "lunarlight-pace",
     "lunarlight-secret",
@@ -135,13 +136,19 @@ const PORTS: &[&str] = &[
 ];
 
 /// The outside crates the flows layer may name.
-const FLOWS: &[&str] = &["futures-util", "jiff", "lunarlight-secret"];
+const FLOWS: &[&str] = &[
+    "futures-util",
+    "jiff",
+    "lunarlight-clock",
+    "lunarlight-secret",
+];
 
 /// The outside crates the composition layer may name.
 const COMPOSITION: &[&str] = &[
     "async-lock",
     "base64",
     "jiff",
+    "lunarlight-clock",
     "lunarlight-egress",
     "lunarlight-http",
     "lunarlight-pace",
@@ -155,6 +162,7 @@ const COMPOSITION: &[&str] = &[
 const TESTING: &[&str] = &[
     "futures-util",
     "jiff",
+    "lunarlight-clock",
     "lunarlight-secret",
     "serde",
     "serde_json",
@@ -162,8 +170,6 @@ const TESTING: &[&str] = &[
 
 /// The outside crates the bridges layer may name.
 const BRIDGES: &[&str] = &[
-    "jiff",
-    "lunarlight-clock",
     "lunarlight-crypto",
     "lunarlight-http",
     "lunarlight-secret",
@@ -176,6 +182,7 @@ const KITS: &[&str] = &[
     "hmac",
     "jiff",
     "lunarlight-aws",
+    "lunarlight-clock",
     "lunarlight-crypto",
     "lunarlight-http",
     "lunarlight-oauth",
@@ -216,6 +223,7 @@ const DESTINATIONS: &[&str] = &[
 const STORES: &[&str] = &[
     "base64",
     "jiff",
+    "lunarlight-clock",
     "lunarlight-secret",
     "lunarlight-store-dynamodb",
     "schemars",

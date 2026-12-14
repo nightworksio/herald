@@ -16,9 +16,10 @@ use herald_core::merging::{
     CancelKey, EnteredBy, GestureKey, GestureRecord, RoleLost, TakeOut, TakenOut,
 };
 use herald_kinds::{Answered, Holds, Marked, MergeReader, TakenBack, WriteWith};
-use herald_ports::{Actions, Clock, DynHttp, Http, Signer, Store, Version, Versioned, Written};
+use herald_ports::{Actions, DynHttp, Http, Signer, Store, Version, Versioned, Written};
 use herald_wire::github_app::handing_off;
 use jiff::SignedDuration;
+use lunarlight_clock::Clock;
 
 use super::handing::Ready;
 use super::{Cancel, TookOut, Undo, asked};

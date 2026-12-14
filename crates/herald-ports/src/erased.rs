@@ -3,9 +3,6 @@ use std::pin::Pin;
 
 use herald_core::{Entry, Key, Marker};
 
-use jiff::Timestamp;
-
-use crate::clock::Clock;
 use herald_core::Algorithm;
 
 use crate::crypto::{CryptoError, Sealing, Signer, Verifier};
@@ -13,7 +10,6 @@ use crate::http::{Http, HttpError, Request, Response};
 use crate::kv::{Kv, KvError, Pair, Stamped, Versionstamp};
 use crate::markers::{MarkedThread, Markers, MarkersError};
 use crate::sql::{Changed, Sql, SqlError, Statement};
-use crate::timer::Timer;
 use lunarlight_secret::Secret;
 
 /// A future boxed, as a trait object's methods return one.
@@ -28,18 +24,6 @@ pub trait DynHttp: Sync {
 impl<H: Http> DynHttp for H {
     fn send_boxed(&self, request: Request) -> Boxed<'_, Result<Response, HttpError>> {
         Box::pin(self.send(request))
-    }
-}
-
-/// [`Timer`] as a trait object: every `Timer` is one.
-pub trait DynTimer: Sync {
-    /// Completes once `duration` has passed.
-    fn sleep_boxed(&self, duration: std::time::Duration) -> Boxed<'_, ()>;
-}
-
-impl<T: Timer> DynTimer for T {
-    fn sleep_boxed(&self, duration: std::time::Duration) -> Boxed<'_, ()> {
-        Box::pin(self.sleep(duration))
     }
 }
 
@@ -299,12 +283,6 @@ impl Kv for Owned<dyn DynKv + '_> {
     }
 }
 
-impl Clock for Owned<dyn Clock + '_> {
-    fn now(&self) -> Timestamp {
-        self.0.now()
-    }
-}
-
 /// A trait object's port, as code generic over the port takes it.
 #[derive(Clone, Copy)]
 pub struct Erased<'a, T: ?Sized>(pub &'a T);
@@ -312,12 +290,6 @@ pub struct Erased<'a, T: ?Sized>(pub &'a T);
 impl Http for Erased<'_, dyn DynHttp + '_> {
     fn send(&self, request: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
         self.0.send_boxed(request)
-    }
-}
-
-impl Timer for Erased<'_, dyn DynTimer + '_> {
-    fn sleep(&self, duration: std::time::Duration) -> impl Future<Output = ()> + Send {
-        self.0.sleep_boxed(duration)
     }
 }
 
@@ -498,14 +470,6 @@ mod tests {
         }
     }
 
-    struct Stopped;
-
-    impl Clock for Stopped {
-        fn now(&self) -> Timestamp {
-            Timestamp::from_second(1_700_000_000).unwrap()
-        }
-    }
-
     struct Counted;
 
     impl Sql for Counted {
@@ -550,8 +514,6 @@ mod tests {
                 value: b"listed".to_vec(),
             }])
         );
-        let clock: Owned<dyn Clock> = Owned::new(Box::new(Stopped));
-        assert_eq!(clock.now(), Timestamp::from_second(1_700_000_000).unwrap());
         let sql: Owned<dyn DynSql> = Owned::new(Box::new(Counted));
         assert_eq!(
             pollster::block_on(sql.transaction(vec![Statement::change(
@@ -636,27 +598,6 @@ mod tests {
         purpose: "purpose",
         bound: b"bound",
     };
-
-    /// A timer that keeps each wait asked of it.
-    #[derive(Default)]
-    struct Waits(std::sync::Mutex<Vec<std::time::Duration>>);
-
-    impl Timer for Waits {
-        async fn sleep(&self, duration: std::time::Duration) {
-            self.0.lock().unwrap().push(duration);
-        }
-    }
-
-    #[test]
-    fn an_erased_timer_waits_as_the_timer_it_erases() {
-        let waits = Waits::default();
-        let timer: &dyn DynTimer = &waits;
-        pollster::block_on(timer.sleep_boxed(std::time::Duration::from_secs(2)));
-        assert_eq!(
-            *waits.0.lock().unwrap(),
-            [std::time::Duration::from_secs(2)]
-        );
-    }
 
     #[test]
     fn an_erased_port_answers_as_the_port_it_erases() {

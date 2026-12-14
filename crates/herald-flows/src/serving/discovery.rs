@@ -9,8 +9,9 @@ use herald_peers::feed::Envelope;
 use herald_peers::keys::{KeySet, method};
 use herald_peers::multibase::ed25519_public;
 use herald_peers::proof;
-use herald_ports::{Algorithm, Clock, Published, Signer, Store, StoreError, Written};
+use herald_ports::{Algorithm, Published, Signer, Store, StoreError, Written};
 use jiff::Timestamp;
+use lunarlight_clock::Clock;
 use lunarlight_secret::Secret;
 
 use super::replies::{Answered, missing, refusal, replied};

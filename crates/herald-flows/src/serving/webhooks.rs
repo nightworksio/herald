@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 
 use herald_core::{Scheme, SourceName, status};
 use herald_kinds::{Hooked, Source};
-use herald_ports::{Clock, Store, Verifier};
+use herald_ports::{Store, Verifier};
+use lunarlight_clock::Clock;
 use lunarlight_secret::Secret;
 
 use super::jobs::{Job, Member};

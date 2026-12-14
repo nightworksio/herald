@@ -59,13 +59,13 @@ impl Host for Native<'_> {
         self.connect.missed()
     }
 
-    fn timer(&self) -> Option<std::sync::Arc<dyn herald_ports::DynTimer + Send + Sync>> {
+    fn timer(&self) -> Option<std::sync::Arc<dyn lunarlight_clock::DynTimer + Send + Sync>> {
         self.connect
             .is_paced()
             .then(|| std::sync::Arc::new(herald_native::TokioTimer) as _)
     }
 
-    fn pauser(&self) -> Option<&dyn herald_ports::DynTimer> {
+    fn pauser(&self) -> Option<&dyn lunarlight_clock::DynTimer> {
         Some(&herald_native::TokioTimer)
     }
 

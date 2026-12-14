@@ -8,8 +8,9 @@ use herald_core::{
     Alerting, Cursor, ReleaseVerdict, Row, SourceName, Told, Visibility, readied, readied_event,
     told_of,
 };
-use herald_ports::{Clock, Http, Signer, Store, Versioned};
+use herald_ports::{Http, Signer, Store, Versioned};
 use jiff::tz::TimeZone;
+use lunarlight_clock::Clock;
 
 use crate::announce::{Ports, Stop, Within, announce_within};
 use crate::poll::Fresh;

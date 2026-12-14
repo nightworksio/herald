@@ -17,10 +17,10 @@ use herald_pages::{
     ended, named,
 };
 use herald_ports::{
-    Activity as _, Base, Clock, Http, LinkKeys as _, OperatorToken, Sealing, Signer, Store,
-    Verifier,
+    Activity as _, Base, Http, LinkKeys as _, OperatorToken, Sealing, Signer, Store, Verifier,
 };
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_clock::Clock;
 use lunarlight_secret::{DynSecrets, Secret};
 
 use super::replies::{Answered, LOCATION, missing, refusal, replied, unmethodical};

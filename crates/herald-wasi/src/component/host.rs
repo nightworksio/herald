@@ -6,7 +6,8 @@ use herald_compose::{EGRESS_GUARDED, Host, KvAt, Reaching, SqlAt, UNOFFERED, Uno
 use herald_crypto::{RingSigner, RingVerifier};
 use herald_environment::{EnvSecrets, SystemClock};
 
-use herald_ports::{Base, DynTimer, Outbound, Timer};
+use herald_ports::{Base, Outbound};
+use lunarlight_clock::{DynTimer, Timer};
 use lunarlight_secret::{Secret, SecretError, Secrets};
 use send_wrapper::SendWrapper;
 

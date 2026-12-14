@@ -13,8 +13,9 @@ use herald_flows::{
     Budget, Cancels, Connected, Found, GONE, Handing, MergeQueueRead, Next, Ports, RACED, SERVED,
     Took, UNNAMED, UNSEPARATED, merge_apply, merge_queues, prepare,
 };
-use herald_ports::{Actions as _, Base, Http, HttpError, Request, Response, Timer};
+use herald_ports::{Actions as _, Base, Http, HttpError, Request, Response};
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
+use lunarlight_clock::Timer;
 use serde_json::{Value, json};
 
 use crate::harness::{Failing, Fault, NOON, config, healthy, secrets};

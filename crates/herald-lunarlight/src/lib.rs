@@ -4,14 +4,11 @@
 //! from it converts it here.
 
 use std::fmt;
-use std::future::Future;
-use std::time::Duration;
 
 use herald_ports::{
-    Algorithm, Answers, Changed, Clock, Method, Pair, Parameters, Request, Response, Sealing,
-    Stamped, Statement, Timer, Value, Versionstamp,
+    Algorithm, Answers, Changed, Method, Pair, Parameters, Request, Response, Sealing, Stamped,
+    Statement, Value, Versionstamp,
 };
-use jiff::Timestamp;
 
 pub use http::{error_to_herald, outcome_to_herald, outcome_to_lunarlight};
 pub use kv::kv_error_to_herald;
@@ -60,30 +57,6 @@ pub struct Herald<P>(pub P);
 /// A herald port, as Lunarlight's port of the same name.
 #[derive(Debug, Clone, Copy)]
 pub struct Lunarlight<P>(pub P);
-
-impl<C: lunarlight_clock::Clock> Clock for Herald<C> {
-    fn now(&self) -> Timestamp {
-        lunarlight_clock::Clock::now(&self.0)
-    }
-}
-
-impl<C: Clock> lunarlight_clock::Clock for Lunarlight<C> {
-    fn now(&self) -> Timestamp {
-        Clock::now(&self.0)
-    }
-}
-
-impl<T: lunarlight_clock::Timer> Timer for Herald<T> {
-    fn sleep(&self, duration: Duration) -> impl Future<Output = ()> + Send {
-        lunarlight_clock::Timer::sleep(&self.0, duration)
-    }
-}
-
-impl<T: Timer> lunarlight_clock::Timer for Lunarlight<T> {
-    fn sleep(&self, duration: Duration) -> impl Future<Output = ()> + Send {
-        Timer::sleep(&self.0, duration)
-    }
-}
 
 /// `method` as Lunarlight names it.
 #[must_use]

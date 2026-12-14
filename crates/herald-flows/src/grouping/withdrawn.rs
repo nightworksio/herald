@@ -2,7 +2,8 @@
 //! into (ADR-0048).
 
 use herald_core::{Identity, Key, Pending, Step, group_identity};
-use herald_ports::{Clock, Http, Ledger, Signer, Store, Versioned, Waiting, Written};
+use herald_ports::{Http, Ledger, Signer, Store, Versioned, Waiting, Written};
+use lunarlight_clock::Clock;
 
 use super::{Grouped, raced};
 use crate::announce::{Outcome, stopped, stored};

@@ -5,10 +5,11 @@ use std::fmt;
 
 use herald_lunarlight::{Lunarlight, outcome_to_herald, request_to_lunarlight};
 use herald_ports::{
-    Binding, Clock, DynInfer, DynTimer, Erased, Heard, Http, HttpError, Infer, InferError,
-    Inference, Outbound, Request, Response, Retry, Scrubber,
+    Binding, DynInfer, Heard, Http, HttpError, Infer, InferError, Inference, Outbound, Request,
+    Response, Retry, Scrubber,
 };
 use jiff::Timestamp;
+use lunarlight_clock::{Clock, DynTimer};
 
 use crate::host::Host;
 
@@ -222,7 +223,13 @@ impl<H: Http> Http for Counted<H> {
         if let Some(unsendable) = request.unsendable() {
             return Err(unsendable);
         }
-        let Some(timer) = self.retrying.timer.as_deref().filter(|_| request.repeats()) else {
+        let Some(timer) = self
+            .retrying
+            .timer
+            .as_deref()
+            .map(|timer| timer as &dyn DynTimer)
+            .filter(|_| request.repeats())
+        else {
             return self.once(request).await;
         };
         if let Some(scrubber) = &self.scrubber {
@@ -230,12 +237,11 @@ impl<H: Http> Http for Counted<H> {
         }
         let most = request.most;
         let (client, request) = (Lunarlight(Sending(self)), request_to_lunarlight(request));
-        let timer = Lunarlight(Erased::<dyn DynTimer>(timer));
         let retry = self.retrying.retry;
         let sent = if let Some(deadlines) = self.retrying.deadlines.clone() {
-            let clock = Lunarlight(deadlines.clone());
-            let retrying = lunarlight_pace::Retrying::deciding(client, clock, timer, retry)
-                .until_read(move || deadlines.earliest());
+            let retrying =
+                lunarlight_pace::Retrying::deciding(client, deadlines.clone(), timer, retry)
+                    .until_read(move || deadlines.earliest());
             lunarlight_http::Http::send(&retrying, request).await
         } else {
             let retrying = lunarlight_pace::Retrying::deciding_without_clock(client, timer, retry);

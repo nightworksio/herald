@@ -6,7 +6,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use aho_corasick::{AhoCorasick, MatchKind};
 use jiff::{SignedDuration, Timestamp};
 
-use crate::{Clock, Request};
+use crate::Request;
+use lunarlight_clock::Clock;
 use lunarlight_secret::{Secret, SecretError, SecretText, Secrets};
 
 /// Every secret value herald resolves or sends, shown as `[REDACTED:NAME]`
@@ -93,7 +94,7 @@ impl std::fmt::Debug for Hidden {
 
 impl Hidden {
     fn now(&self) -> Option<Timestamp> {
-        self.clock.as_ref().map(|clock| clock.now())
+        self.clock.as_ref().map(Clock::now)
     }
 
     /// When the value `value` expires, where it is held and was kept

@@ -9,8 +9,9 @@ use herald_core::{
     Visibility, group_identity, group_template, shown,
 };
 use herald_kinds::Remembers;
-use herald_ports::{Clock, Http, Ledger, Signer, Store, Versioned, Waiting, Written};
+use herald_ports::{Http, Ledger, Signer, Store, Versioned, Waiting, Written};
 use jiff::Timestamp;
+use lunarlight_clock::Clock;
 
 use crate::announce::{Announced, Outcome, Ports, Run, Stop, kept_latest, stopped, stored};
 use crate::poll::{Fresh, Sweep, Swept};

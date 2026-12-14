@@ -47,6 +47,7 @@ wstd = "0.6"
 herald-compose = { workspace = true, features = ["conformance"] }
 
 [dependencies]
+lunarlight-clock.workspace = true
 lunarlight-secret.workspace = true
 
 [lints]

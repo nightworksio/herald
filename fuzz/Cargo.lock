@@ -291,6 +291,7 @@ dependencies = [
  "herald-store-repo-variables",
  "herald-store-sqlite",
  "jiff",
+ "lunarlight-clock",
  "lunarlight-egress",
  "lunarlight-http",
  "lunarlight-pace",
@@ -467,6 +468,7 @@ dependencies = [
  "herald-store-markers",
  "herald-wire",
  "jiff",
+ "lunarlight-clock",
  "lunarlight-secret",
 ]
 
@@ -516,6 +518,7 @@ dependencies = [
  "herald-core",
  "herald-ports",
  "jiff",
+ "lunarlight-clock",
  "lunarlight-secret",
 ]
 
@@ -524,8 +527,6 @@ name = "herald-lunarlight"
 version = "0.3.1"
 dependencies = [
  "herald-ports",
- "jiff",
- "lunarlight-clock",
  "lunarlight-crypto",
  "lunarlight-http",
  "lunarlight-secret",
@@ -587,6 +588,7 @@ dependencies = [
  "aho-corasick",
  "herald-core",
  "jiff",
+ "lunarlight-clock",
  "lunarlight-http",
  "lunarlight-pace",
  "lunarlight-secret",
@@ -744,6 +746,7 @@ dependencies = [
  "herald-lunarlight",
  "herald-ports",
  "herald-records",
+ "lunarlight-clock",
  "lunarlight-secret",
  "lunarlight-store-dynamodb",
  "schemars",

@@ -9,8 +9,9 @@ use herald_core::{
     Cursor, Listed, Listing, Membership, Origin, Owner, Polled, RouteId, SourceName, Visibility,
 };
 use herald_kinds::{Changed, Expand, Expanded, Rounded, Unlisted};
-use herald_ports::{Clock, Cursors, Http, Signer, Store, StoreError, Version, Versioned, Written};
+use herald_ports::{Cursors, Http, Signer, Store, StoreError, Version, Versioned, Written};
 use jiff::Timestamp;
+use lunarlight_clock::Clock;
 
 use super::claims::Claims;
 use super::{Remembered, Sweep, Swept, announced_found, halted, remembered, stored};

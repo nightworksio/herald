@@ -1,5 +1,4 @@
 use std::net::{IpAddr, Ipv4Addr};
-use std::sync::Mutex;
 
 use super::*;
 use lunarlight_secret::{Secret, SecretText};
@@ -282,73 +281,6 @@ fn a_sealing_crosses_either_way_whole() {
         sealing_to_herald(lunarlights.with_cipher(lunarlight_crypto::Cipher::ChaCha20Poly1305)),
         Err(Unbridged::Cipher)
     );
-}
-
-struct Stopped;
-
-fn stopped() -> Timestamp {
-    Timestamp::from_second(1_700_000_000).unwrap()
-}
-
-impl Clock for Stopped {
-    fn now(&self) -> Timestamp {
-        stopped()
-    }
-}
-
-impl lunarlight_clock::Clock for Stopped {
-    fn now(&self) -> Timestamp {
-        stopped()
-    }
-}
-
-#[test]
-fn a_clock_answers_as_the_clock_it_bridges() {
-    assert_eq!(Clock::now(&Herald(Stopped)), stopped());
-    assert_eq!(
-        lunarlight_clock::Clock::now(&Lunarlight(Stopped)),
-        stopped()
-    );
-    assert_eq!(Clock::now(&Herald(Lunarlight(Stopped))), stopped());
-}
-
-#[derive(Default)]
-struct Noted(Mutex<Vec<Duration>>);
-
-impl Noted {
-    fn asked(&self) -> Vec<Duration> {
-        self.0.lock().unwrap().clone()
-    }
-
-    fn note(&self, duration: Duration) -> std::future::Ready<()> {
-        self.0.lock().unwrap().push(duration);
-        std::future::ready(())
-    }
-}
-
-impl Timer for Noted {
-    fn sleep(&self, duration: Duration) -> impl Future<Output = ()> + Send {
-        self.note(duration)
-    }
-}
-
-impl lunarlight_clock::Timer for Noted {
-    fn sleep(&self, duration: Duration) -> impl Future<Output = ()> + Send {
-        self.note(duration)
-    }
-}
-
-#[test]
-fn a_timer_waits_as_the_timer_it_bridges() {
-    let heralds = Herald(Noted::default());
-    pollster::block_on(Timer::sleep(&heralds, Duration::from_secs(30)));
-    assert_eq!(heralds.0.asked(), [Duration::from_secs(30)]);
-    let lunarlights = Lunarlight(Noted::default());
-    pollster::block_on(lunarlight_clock::Timer::sleep(
-        &lunarlights,
-        Duration::from_secs(5),
-    ));
-    assert_eq!(lunarlights.0.asked(), [Duration::from_secs(5)]);
 }
 
 #[test]

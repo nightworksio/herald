@@ -9,9 +9,10 @@ use std::iter::once;
 use herald_core::{Cursor, Event, Identity, Polled, Signal, SourceName, fresh};
 use herald_kinds::{Expand, Poll, Polling, Pull, Unpolled};
 use herald_ports::{
-    Clock, Cursors, DynVerifier, Http, Signer, Store, StoreError, Versioned, Waiting, Written,
+    Cursors, DynVerifier, Http, Signer, Store, StoreError, Versioned, Waiting, Written,
 };
 use jiff::Timestamp;
+use lunarlight_clock::Clock;
 
 use crate::announce::{
     Announced, Later, Outcome, Ports, Stop, Within, announced_within, at_once, later_kept,

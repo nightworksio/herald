@@ -12,8 +12,9 @@ use herald_core::{
     grouped, joined, report_event, steps, teams_reach, teams_reach_each,
 };
 use herald_kinds::{Asked, Queue, Scope, Teamed};
-use herald_ports::{Clock, Cursors, Http, Signer, Store, Versioned};
+use herald_ports::{Cursors, Http, Signer, Store, Versioned};
 use jiff::Timestamp;
+use lunarlight_clock::Clock;
 
 use crate::announce::{Outcome, Ports, Stop, Within, announce_within};
 use crate::budget::Budgeted;

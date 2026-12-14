@@ -7,10 +7,9 @@ use herald_core::{Cursor, PeerKeys, SourceName};
 use herald_kinds::{Origin, Peering, PublicKey, Pull, Pulling, Trust, Unpulled};
 use herald_peers::keys::KeySet;
 use herald_peers::multibase::{ed25519_key, ed25519_public};
-use herald_ports::{
-    Clock, DynVerifier, Erased, Http, Published, Signer, Store, Versioned, Written,
-};
+use herald_ports::{DynVerifier, Erased, Http, Published, Signer, Store, Versioned, Written};
 use jiff::Timestamp;
+use lunarlight_clock::Clock;
 
 use super::{Found, Remembered, Sweep, announced_found, stored};
 use crate::announce::{Outcome, Ports, Stop, Within};

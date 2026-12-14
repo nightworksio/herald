@@ -139,7 +139,7 @@ enum Refused {
 /// sender's day.
 pub(super) async fn pushed<
     S: Store,
-    C: herald_ports::Clock,
+    C: lunarlight_clock::Clock,
     G: Signer,
     V: Verifier,
     H: Http,

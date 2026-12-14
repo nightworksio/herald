@@ -16,7 +16,8 @@ use herald_peers::jcs::canonical;
 use herald_peers::keys::method;
 use herald_peers::message::{Covered, Message};
 use herald_peers::request::demanded;
-use herald_ports::{Algorithm, Clock, Http, Ledger, Method, Request, Signer, Store, Versioned};
+use herald_ports::{Algorithm, Http, Ledger, Method, Request, Signer, Store, Versioned};
+use lunarlight_clock::Clock;
 use lunarlight_secret::{Secret, SecretText};
 
 use super::feeding::unprovable;

@@ -5,7 +5,6 @@
 //! A driver on a single-threaded platform wraps its platform's futures to say
 //! so.
 
-mod clock;
 mod credential;
 mod crypto;
 mod dyn_store;
@@ -26,14 +25,12 @@ mod socket;
 mod sql;
 mod store;
 mod stream;
-mod timer;
 
-pub use clock::Clock;
 pub use credential::Credential;
 pub use crypto::{CryptoError, Sealing, Signer, Verifier};
 pub use dyn_store::{DynActions, DynActivity, DynLinkKeys, DynPulls, DynRecalls, DynStore};
 pub use erased::{
-    Boxed, DynHttp, DynKv, DynMarkers, DynSigner, DynSql, DynTimer, DynVerifier, Erased, Owned,
+    Boxed, DynHttp, DynKv, DynMarkers, DynSigner, DynSql, DynVerifier, Erased, Owned,
 };
 pub use heard::{Heard, Noted, Passed, Requested, Stored, Touched};
 pub use herald_core::Algorithm;
@@ -59,4 +56,3 @@ pub use store::{
 pub use stream::{
     CLEARTEXT, Dial, Fenced, Opening, Stream, Streams, UNSTREAMED, Unstreamed, loopback,
 };
-pub use timer::Timer;

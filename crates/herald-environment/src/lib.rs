@@ -11,8 +11,8 @@ use std::hash::{BuildHasher, Hasher};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use herald_ports::Clock;
 use jiff::Timestamp;
+use lunarlight_clock::Clock;
 use lunarlight_secret::{Secret, SecretError, Secrets};
 
 /// The variable naming a directory holding a file per secret, each named as

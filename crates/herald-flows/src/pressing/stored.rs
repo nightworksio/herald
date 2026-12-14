@@ -10,8 +10,9 @@ use herald_core::{
     hand_over_capability,
 };
 use herald_kinds::{Approval, HandOver, TokenApprover};
-use herald_ports::{Actions, Clock, Http, Signer, Store, Version};
+use herald_ports::{Actions, Http, Signer, Store, Version};
 use jiff::Timestamp;
+use lunarlight_clock::Clock;
 
 use super::signing::{SOURCELESS, written};
 use super::steps::approvable;

@@ -7,7 +7,8 @@ use herald_config::Config;
 use herald_core::Printed;
 use herald_core::merging::{Method, Runs};
 use herald_kinds::{Branched, Methods};
-use herald_ports::{Clock, Http, Signer, Store};
+use herald_ports::{Http, Signer, Store};
+use lunarlight_clock::Clock;
 
 use crate::{Connected, Ports};
 

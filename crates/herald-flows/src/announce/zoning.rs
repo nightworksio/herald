@@ -10,7 +10,8 @@ use herald_core::{
     PullKey, RepositoryKey, RouteId, SourceName, Visibility,
 };
 use herald_kinds::Queue;
-use herald_ports::{Clock, DynHttp, Heard, Http, Passed, Pulls, Store};
+use herald_ports::{DynHttp, Heard, Http, Passed, Pulls, Store};
+use lunarlight_clock::Clock;
 
 use super::{Ports, Within};
 use crate::budget::Budgeted;

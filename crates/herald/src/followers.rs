@@ -9,7 +9,8 @@ use herald_compose::{Host, Hosting, ServingOn, Through};
 use herald_config::{Config, Uses};
 use herald_core::{DestinationName, Sent, Subscription};
 use herald_flows::{Decision, FollowError, decide, followers};
-use herald_ports::{Clock as _, Keyring, Store};
+use herald_ports::{Keyring, Store};
+use lunarlight_clock::Clock as _;
 
 use super::cli::Following;
 use super::output::say;

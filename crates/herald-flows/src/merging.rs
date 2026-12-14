@@ -15,10 +15,10 @@ use herald_kinds::{
     Branched, EnterAsked, Entered, Marked, MergeReader, Methods, TakenBack, Unpolled,
 };
 use herald_ports::{
-    Actions, Base, Boxed, Clock, DynHttp, DynTimer, Http, Signer, Store, Version, Versioned,
-    Written,
+    Actions, Base, Boxed, DynHttp, Http, Signer, Store, Version, Versioned, Written,
 };
 use jiff::Timestamp;
+use lunarlight_clock::{Clock, DynTimer};
 use lunarlight_secret::DynSecrets;
 
 use crate::{Connected, Ports, Stop};

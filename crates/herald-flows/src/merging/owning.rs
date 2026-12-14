@@ -15,11 +15,10 @@ use herald_kinds::{
     Branched, Done, Entered, Holds, Merge, MergeReader, MergeWriter, Methods, Plan, Proved,
     Unpolled, WriteWith,
 };
-use herald_ports::{
-    Actions, Clock, DynHttp, DynTimer, Erased, Http, Signer, Store, Versioned, Written,
-};
+use herald_ports::{Actions, DynHttp, Erased, Http, Signer, Store, Versioned, Written};
 use herald_wire::github_app::{merging, rerunning, updating};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_clock::{Clock, DynTimer};
 
 use super::flying::{claimed, leased};
 use super::handing::{Ready, Unfit, ready, ungestured};

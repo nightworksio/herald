@@ -9,8 +9,9 @@ use herald_flows::{
     Admission, Applier, BranchSaid, Handing, MergeQueueRead, Running, Stop, Wake, applied,
     merge_apply, merge_branch, merge_queues, merge_round, merge_served, served,
 };
-use herald_ports::{Clock as _, DynTimer, Keyring, Store, Timer};
+use herald_ports::{Keyring, Store};
 use jiff::Timestamp;
+use lunarlight_clock::{Clock as _, DynTimer, Timer};
 
 use super::stepping::takes;
 use super::{Composed, ServingOn, Started, Through};

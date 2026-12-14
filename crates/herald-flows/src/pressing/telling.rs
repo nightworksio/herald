@@ -5,8 +5,9 @@
 
 use herald_core::{ActLine, Offer, Room, Sent, chunk, shortened};
 use herald_kinds::Telling;
-use herald_ports::{Clock, DynHttp, Http, Signer, Store};
+use herald_ports::{DynHttp, Http, Signer, Store};
 use jiff::Timestamp;
+use lunarlight_clock::Clock;
 
 use super::{Press, doing};
 

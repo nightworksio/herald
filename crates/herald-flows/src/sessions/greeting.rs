@@ -10,7 +10,8 @@ use std::time::Duration;
 
 use herald_core::DestinationName;
 use herald_kinds::{Connect, Effect, Session};
-use herald_ports::{Frame, Http, Response, Socket, Sockets, Timer};
+use herald_ports::{Frame, Http, Response, Socket, Sockets};
+use lunarlight_clock::Timer;
 
 /// Why a session's platform did not take it up, where it closed it first.
 const CLOSED: &str = "the connection was closed before it was taken up";

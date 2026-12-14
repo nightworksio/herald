@@ -5,8 +5,9 @@ use std::path::Path;
 use std::pin::Pin;
 
 use herald_core::SecretRef;
-use herald_ports::{Boxed, Clock, DynHttp, DynKv, DynSql, DynStore, Owned};
+use herald_ports::{Boxed, DynHttp, DynKv, DynSql, DynStore, Owned};
 use jiff::SignedDuration;
+use lunarlight_clock::Clock;
 use lunarlight_secret::{DynSecrets, Secret};
 
 /// The token a store reaching GitHub falls back on, as GitHub Actions sets it.
@@ -49,7 +50,7 @@ pub trait Opening: Send + Sync {
     fn secrets(&self) -> &dyn DynSecrets;
 
     /// The time.
-    fn clock(&self) -> Owned<dyn Clock>;
+    fn clock(&self) -> Box<dyn Clock>;
 
     /// A nonce no other run or job takes (ADR-0005).
     fn nonce(&self) -> String;

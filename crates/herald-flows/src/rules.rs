@@ -11,7 +11,8 @@ use herald_config::{Config, Rule};
 use herald_core::{
     Address, Pull, SnoozeKey, SourceName, dequeue_event, dequeues, grouped, nudge_event, nudges,
 };
-use herald_ports::{Actions, Clock, Http, Signer, Store};
+use herald_ports::{Actions, Http, Signer, Store};
+use lunarlight_clock::Clock;
 
 use crate::announce::{Ports, Stop, announce};
 use crate::deciding::decided_rows;

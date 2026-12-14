@@ -16,6 +16,7 @@ herald-kinds.workspace = true
 herald-lunarlight.workspace = true
 herald-ports.workspace = true
 herald-records.workspace = true
+lunarlight-clock.workspace = true
 lunarlight-secret.workspace = true
 lunarlight-store-dynamodb.workspace = true
 schemars.workspace = true

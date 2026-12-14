@@ -6,7 +6,8 @@ use herald_config::Config;
 use herald_core::{
     Entry, HeldEvent, Identity, Key, Pending, RouteId, SourceName, Step, Visibility, withdrawal,
 };
-use herald_ports::{Clock, Http, Ledger, Signer, Store, Versioned, Waiting};
+use herald_ports::{Http, Ledger, Signer, Store, Versioned, Waiting};
+use lunarlight_clock::Clock;
 
 use crate::acting::acting;
 use crate::announce::{Announced, Asked, Outcome, Ports, Run, Stop, stored};

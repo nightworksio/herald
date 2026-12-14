@@ -9,8 +9,9 @@ use herald_core::{
     body_template, chosen, chunk, completions, escaped, safe_url, title_template,
 };
 use herald_kinds::{Interacted, Replying};
-use herald_ports::{Announcements, Clock, Http, Store, StoreError, Subscriptions};
+use herald_ports::{Announcements, Http, Store, StoreError, Subscriptions};
 use jiff::Timestamp;
+use lunarlight_clock::Clock;
 
 use crate::announce::Ports;
 use crate::command_requests::{answered, sent};

@@ -9,10 +9,11 @@ use herald_core::Attempts;
 use herald_flows::{Connected, MINTED_AHEAD, unserved, variables_token};
 use herald_kinds::{KvAt, Local, Opened, Opening, SqlAt};
 use herald_ports::{
-    Base, Boxed, Clock, DynHttp, DynKv, DynSql, DynStore, Erased, Heard, Http, Keyring, Outbound,
-    Owned, RecordOptions, Scrubber, Signer, Store,
+    Base, Boxed, DynHttp, DynKv, DynSql, DynStore, Erased, Heard, Http, Keyring, Outbound, Owned,
+    RecordOptions, Scrubber, Signer, Store,
 };
 use jiff::Timestamp;
+use lunarlight_clock::Clock;
 use lunarlight_secret::{DynSecrets, Secret, SecretError, Secrets};
 
 use crate::counted::{Counted, Deadlines, Retrying};
@@ -212,8 +213,8 @@ where
         &self.secrets
     }
 
-    fn clock(&self) -> Owned<dyn Clock> {
-        Owned::new(Box::new(self.host.clock().clone()))
+    fn clock(&self) -> Box<dyn Clock> {
+        Box::new(self.host.clock().clone())
     }
 
     fn nonce(&self) -> String {

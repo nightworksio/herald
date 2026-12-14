@@ -6,9 +6,9 @@ use std::pin::Pin;
 use std::task::{Context, Poll};
 
 use herald_core::merging::{FLIGHT_LEASE, FLIGHT_RENEWED, Flight, FlightKey, GestureKey, Made};
-use herald_ports::Timer;
 use herald_testing::{FakeClock, FakeStore};
 use jiff::Timestamp;
+use lunarlight_clock::Timer;
 
 use super::super::flying::{FLOWN, claimed, leased};
 use super::*;

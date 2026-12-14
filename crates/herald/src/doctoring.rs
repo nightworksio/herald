@@ -21,7 +21,8 @@ use herald_flows::{
 };
 use herald_kinds::{GITHUB_API_URL, GITHUB_WORKFLOW_REF};
 use herald_native::{NativeSockets, TokioTimer};
-use herald_ports::{Clock as _, Keyring, Store};
+use herald_ports::{Keyring, Store};
+use lunarlight_clock::Clock as _;
 use lunarlight_secret::Secrets as _;
 use schemars::JsonSchema;
 use serde::Serialize;

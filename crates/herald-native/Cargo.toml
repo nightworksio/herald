@@ -16,6 +16,7 @@ herald-compose.workspace = true
 herald-lunarlight.workspace = true
 herald-ports.workspace = true
 jiff.workspace = true
+lunarlight-clock.workspace = true
 lunarlight-secret.workspace = true
 lunarlight-store.workspace = true
 lunarlight-store-postgres.workspace = true

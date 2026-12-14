@@ -1,7 +1,8 @@
 use herald_aws::{Endpoint, REGION, region_refused};
 use herald_lunarlight::{Herald, Lunarlight};
-use herald_ports::{Clock, Http, RecordOptions};
+use herald_ports::{Http, RecordOptions};
 use herald_records::{KvRecords, KvStore};
+use lunarlight_clock::Clock;
 use lunarlight_secret::{Secret, Secrets};
 use lunarlight_store_dynamodb::{DynamoDb, Table, Undrawn};
 
@@ -130,20 +131,14 @@ impl Dynamodb {
             region: self.region,
             endpoint: Some(self.endpoint.url().to_owned()),
         };
-        let kept = DynamoDb::with_nonce(
-            table,
-            credentials,
-            Lunarlight(http),
-            Lunarlight(clock),
-            nonce,
-        )
-        .map_err(|refused| refused.reason().to_owned())?;
+        let kept = DynamoDb::with_nonce(table, credentials, Lunarlight(http), clock, nonce)
+            .map_err(|refused| refused.reason().to_owned())?;
         Ok(KvRecords::kept(Herald(kept), None, options))
     }
 }
 
 /// The table a [`DynamodbStore`] keeps its records in.
-pub type DynamodbTable<H, C> = Herald<DynamoDb<Lunarlight<H>, Lunarlight<C>, Undrawn>>;
+pub type DynamodbTable<H, C> = Herald<DynamoDb<Lunarlight<H>, C, Undrawn>>;
 
 /// The store a [`Dynamodb`] table keeps.
 pub type DynamodbStore<H, C> = KvStore<DynamodbTable<H, C>>;

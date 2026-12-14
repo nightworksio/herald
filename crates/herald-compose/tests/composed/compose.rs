@@ -28,11 +28,12 @@ use herald_config::{Config, Uses, load};
 use herald_core::DestinationName;
 use herald_flows::{Admission, Did, Housekept, Inbound, Job, Stop, Sweep, Taker, Worked};
 use herald_kinds::{Opening, StoreKind};
-use herald_ports::{Base, Changed, DynTimer, Frame, Heard, Outbound, Scrubber, Value};
+use herald_ports::{Base, Changed, Frame, Heard, Outbound, Scrubber, Value};
 use herald_testing::{
     FakeClock, FakeKv, FakeSecrets, FakeSigner, FakeTimer, FakeVerifier, ScriptedSockets,
     ScriptedSql,
 };
+use lunarlight_clock::DynTimer;
 
 fn every() -> Vec<&'static str> {
     herald_compose::kinds().store_kinds()

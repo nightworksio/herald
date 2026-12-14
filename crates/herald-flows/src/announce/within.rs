@@ -5,7 +5,8 @@
 use futures_util::stream::{self, StreamExt};
 use herald_config::Config;
 use herald_core::{Event, RouteId, SourceName, Visibility};
-use herald_ports::{Clock, Http, Signer, Store};
+use herald_ports::{Http, Signer, Store};
+use lunarlight_clock::Clock;
 
 use super::latest::landed;
 use super::reaching::reachable;
