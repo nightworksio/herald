@@ -1276,6 +1276,7 @@ dependencies = [
  "lunarlight-csv",
  "lunarlight-glob",
  "lunarlight-http",
+ "lunarlight-lines",
  "lunarlight-secret",
  "lunarlight-token",
  "lunarlight-units",
