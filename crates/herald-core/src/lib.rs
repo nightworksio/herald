@@ -108,7 +108,7 @@ pub use bump::{
 pub use chosen::{Chosen, Matches};
 pub use chunk::{Room, chunk, size};
 pub use claim_pattern::ClaimPattern;
-pub use credentials::{base64_of, basic, bot_or_webhook};
+pub use credentials::{basic, bot_or_webhook};
 pub use cursor::{Cursor, Polled, Proof, Tombstone, Unheld, fresh};
 pub use decide::{
     Answer, Decided, LONGEST_OPTION, MOST_OPTIONS, Options, Question, Slot, decided, state,
@@ -139,7 +139,7 @@ pub use interact::{
     Subscribe, Unchosen, Worded, announced, chosen, completions, every_command, worded,
 };
 pub use kept::RecordKind;
-pub use key::{Identity, Key, NotAKey, RouteId, SHA256_HEX_DIGITS, challenge, digest, hex, unhex};
+pub use key::{Identity, Key, NotAKey, RouteId, SHA256_HEX_DIGITS, challenge, digest};
 pub use kind::{
     ACTION, ACTOR, ALERT_LINK, ATTEMPT, AUTHOR, Attribute, AttributeSpec, AttributeType, BASE, BOT,
     BRANCH, CHANGELOG_LINK, COMMIT, CONCLUSION, CREATOR, DRAFT, DUE, ECOSYSTEM, ENTRY_LINK,

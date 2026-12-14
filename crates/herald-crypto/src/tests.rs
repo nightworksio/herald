@@ -31,7 +31,7 @@ fn pem(der: &[u8]) -> String {
 }
 
 fn unhex(text: &str) -> Vec<u8> {
-    herald_core::unhex(text.trim()).unwrap()
+    lunarlight_crypto::decode_hex(text.trim()).unwrap()
 }
 
 fn sign(algorithm: Algorithm, key: &Secret, message: &[u8]) -> Result<Vec<u8>, CryptoError> {
@@ -47,7 +47,7 @@ fn an_hmac_is_rfc_4231_s_and_verifies_only_for_its_message_and_key() {
     let key = Secret::new("K", "Jefe");
     let mac = sign(Algorithm::HmacSha256, &key, b"what do ya want for nothing?").unwrap();
     assert_eq!(
-        herald_core::hex(&mac),
+        lunarlight_crypto::encode_hex(&mac),
         "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"
     );
     assert!(verify(

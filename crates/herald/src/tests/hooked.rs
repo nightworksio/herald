@@ -40,7 +40,7 @@ pub(super) fn lambda(world: &World, config: &str, (event, payload): (&str, &str)
         "rawPath": "/hooks/cli",
         "rawQueryString": "",
         "headers": {
-            "x-hub-signature-256": format!("sha256={}", herald_core::hex(&signature)),
+            "x-hub-signature-256": format!("sha256={}", lunarlight_crypto::encode_hex(&signature)),
             "x-github-event": event,
             "x-github-delivery": "d-1",
         },

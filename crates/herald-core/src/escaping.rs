@@ -3,6 +3,8 @@
 
 use std::fmt::Write as _;
 
+use lunarlight_crypto::decode_hex;
+
 /// Which bytes stay as they are, and how every other byte is written.
 #[derive(Debug, Clone, Copy)]
 pub struct Escaping {
@@ -57,7 +59,7 @@ impl Escaping {
         while let Some((before, after)) = rest.split_once(self.mark) {
             bytes.extend_from_slice(before.as_bytes());
             let digits = after.get(..2)?;
-            bytes.extend(crate::unhex(digits)?);
+            bytes.extend(decode_hex(digits)?);
             rest = &after[2..];
         }
         bytes.extend_from_slice(rest.as_bytes());

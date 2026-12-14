@@ -10,11 +10,11 @@ use std::fmt;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_crypto::{decode_hex, encode_hex};
 
 use crate::activity::RSA_SHA256;
 use crate::bounds::Inbound;
 use crate::der::{BIT_STRING, PUBLIC_KEY, RSA_ENCRYPTION, SEQUENCE, element, pem};
-use crate::key::unhex;
 
 /// Who signs a kind of inbound request, and how: data each source and
 /// destination supplies, over the primitives herald checks (ADR-0007).
@@ -238,7 +238,7 @@ pub fn claim(
                 })?;
             let signature = value
                 .strip_prefix(prefix)
-                .and_then(unhex)
+                .and_then(unhexed)
                 .ok_or(Refusal::Malformed { header })?;
             Ok(signed_body(body, signature))
         }
@@ -247,12 +247,12 @@ pub fn claim(
             timestamp: stamped,
         } => {
             let stamp = timestamp(headers, stamped, now, bounds.replay_window)?;
-            let signed = unhex(required(headers, signature)?)
+            let signed = unhexed(required(headers, signature)?)
                 .ok_or(Refusal::Malformed { header: signature })?;
             Ok(Claim {
                 kind: Signature::Signed(Algorithm::Ed25519),
                 message: [stamp.as_bytes(), body].concat(),
-                delivery: Some(crate::hex(&signed)),
+                delivery: Some(encode_hex(&signed)),
                 signatures: vec![signed],
                 signer: None,
             })
@@ -265,7 +265,7 @@ pub fn claim(
         } => {
             let stamp = timestamp(headers, stamped, now, bounds.replay_window)?;
             let signed = prefixed(headers, signature, prefix)?;
-            let delivery = crate::hex(&signed);
+            let delivery = encode_hex(&signed);
             Ok(hmac(
                 [version.as_bytes(), b":", stamp.as_bytes(), b":", body].concat(),
                 signed,
@@ -327,7 +327,7 @@ pub fn key(scheme: Scheme, written: &str) -> Option<Vec<u8>> {
             .strip_prefix("whsec_")
             .and_then(|encoded| STANDARD.decode(encoded).ok())
             .filter(|key| !key.is_empty()),
-        KeyForm::Hex => unhex(written),
+        KeyForm::Hex => unhexed(written),
         KeyForm::RsaPem => rsa_public_key(written),
         KeyForm::Bytes => (!written.is_empty()).then(|| written.as_bytes().to_vec()),
     }
@@ -356,7 +356,7 @@ pub fn same(held: &[u8], presented: &[u8]) -> bool {
 
 /// The claim of a webhook signing its body alone, delivered as its signature.
 fn signed_body(body: &[u8], signature: Vec<u8>) -> Claim {
-    let delivery = crate::hex(&signature);
+    let delivery = encode_hex(&signature);
     hmac(body.to_vec(), signature, Some(&delivery))
 }
 
@@ -389,8 +389,14 @@ fn prefixed(
 ) -> Result<Vec<u8>, Refusal> {
     required(headers, header)?
         .strip_prefix(prefix)
-        .and_then(unhex)
+        .and_then(unhexed)
         .ok_or(Refusal::Malformed { header })
+}
+
+/// The bytes `text` writes in hex, in either case; nothing where it writes
+/// none.
+fn unhexed(text: &str) -> Option<Vec<u8>> {
+    decode_hex(text).filter(|bytes| !bytes.is_empty())
 }
 
 /// The Unix-seconds timestamp in `header`, as written, where it lies within
@@ -523,7 +529,7 @@ pub fn activity_claim(
         .ok_or(Refusal::Malformed { header: SIGNATURE })?;
         lines.push(format!("{name}: {}", value.trim()));
     }
-    let delivery = crate::hex(&signature);
+    let delivery = encode_hex(&signature);
     Ok(Claim {
         kind: Signature::Signed(Algorithm::RsaSha256),
         message: lines.join("\n").into_bytes(),

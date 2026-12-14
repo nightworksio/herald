@@ -1,6 +1,8 @@
 use std::fmt;
 
-use crate::key::{Key, RouteId, hex};
+use lunarlight_crypto::encode_hex;
+
+use crate::key::{Key, RouteId};
 
 const DOMAIN: &[u8] = b"herald/marker/v1\0";
 const ROUTE_DOMAIN: &[u8] = b"herald/route/v1\0";
@@ -26,7 +28,7 @@ impl Marker {
     /// The marker spelled by `mac`.
     #[must_use]
     pub fn of(mac: &[u8]) -> Self {
-        Self(hex(mac))
+        Self(encode_hex(mac))
     }
 
     /// The marker as it is written on a post.

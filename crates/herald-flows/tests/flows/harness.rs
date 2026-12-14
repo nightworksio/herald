@@ -884,8 +884,9 @@ pub(crate) fn marks() -> String {
 }
 
 pub(crate) fn fake_mac(message: &[u8]) -> Vec<u8> {
-    let derived =
-        herald_core::hex(&[b"HmacSha256", &b"hunter2"[..], b"herald/marker-key/v1"].join(&b'|'));
+    let derived = lunarlight_crypto::encode_hex(
+        &[b"HmacSha256", &b"hunter2"[..], b"herald/marker-key/v1"].join(&b'|'),
+    );
     [b"HmacSha256", derived.as_bytes(), message].join(&b'|')
 }
 

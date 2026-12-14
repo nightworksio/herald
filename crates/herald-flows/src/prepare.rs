@@ -6,7 +6,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use herald_config::{Config, Destination, Pages, Placed, RouteConfig, Uses};
-use herald_core::{DestinationName, Edits, RouteId, SourceName, hex, itself};
+use herald_core::{DestinationName, Edits, RouteId, SourceName, itself};
 use herald_kinds::{
     Credential, Expand, Interacted, Polling, Posts, Queue, Reached, Recorded, Registering, Vouching,
 };
@@ -16,6 +16,7 @@ use herald_ports::{
     Signer,
 };
 use herald_store_markers::{MarkedRoute, MarkersStore};
+use lunarlight_crypto::encode_hex;
 
 use herald_models::{KeyHeader, Model, bedrock};
 
@@ -651,7 +652,7 @@ async fn destination_secrets<'c, G: Signer>(
                 .sign(Algorithm::HmacSha256, &secret, DERIVATION)
                 .await?;
             let name = format!("the marker key of {}", name.as_str());
-            (Secret::new(name, hex(&mac)), true)
+            (Secret::new(name, encode_hex(&mac)), true)
         };
         resolved.insert(
             name,

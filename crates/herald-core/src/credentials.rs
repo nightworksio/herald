@@ -1,19 +1,12 @@
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
+use lunarlight_crypto::encode_base64;
 
 use crate::route::SecretRef;
-
-/// `bytes` in base64 with its padding (RFC 4648 §4).
-#[must_use]
-pub fn base64_of(bytes: &[u8]) -> String {
-    STANDARD.encode(bytes)
-}
 
 /// `user` and `secret` as HTTP Basic credentials take them: the pair
 /// joined by a colon, in base64 (RFC 7617).
 #[must_use]
 pub fn basic(user: &str, secret: &str) -> String {
-    base64_of(format!("{user}:{secret}").as_bytes())
+    encode_base64(format!("{user}:{secret}").as_bytes())
 }
 
 /// Whether a `platform` destination given `token` and `webhook` posts as a
@@ -64,7 +57,6 @@ mod tests {
     #[test]
     fn a_pair_is_joined_by_a_colon_in_base64() {
         assert_eq!(basic("token", "hunter2"), "dG9rZW46aHVudGVyMg==");
-        assert_eq!(base64_of(b"\xfb\xff"), "+/8=");
         assert_eq!(
             basic("Aladdin", "open sesame"),
             "QWxhZGRpbjpvcGVuIHNlc2FtZQ=="

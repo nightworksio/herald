@@ -42,6 +42,7 @@ base64.workspace = true
 herald-compose = { workspace = true, features = ["conformance"] }
 herald-records.workspace = true
 herald-testing.workspace = true
+lunarlight-crypto.workspace = true
 wasm-bindgen-test = "0.3"
 
 [lints]

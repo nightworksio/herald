@@ -1,10 +1,10 @@
-#[cfg(test)]
-use herald_core::hex;
 use herald_ports::{Method, Request, Secret, SecretText};
 use jiff::Timestamp;
 use lunarlight_aws::{
     Credentials, Escaping, PathForm, Payload, Rules, Signer, TokenPlace, Unkeyed,
 };
+#[cfg(test)]
+use lunarlight_crypto::encode_hex;
 
 /// The signature's algorithm, as AWS names it.
 const ALGORITHM: &str = "AWS4-HMAC-SHA256";
@@ -267,7 +267,7 @@ mod tests {
     #[test]
     fn the_signing_key_is_the_one_aws_documents() {
         assert_eq!(
-            hex(&signing_key(
+            encode_hex(&signing_key(
                 include_str!("../fixtures/aws-documented-secret.test.txt").trim(),
                 "20120215",
                 "us-east-1",

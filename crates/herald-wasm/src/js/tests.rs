@@ -207,7 +207,7 @@ const ED25519: &str = include_str!("../../fixtures/ed25519-rfc8410-pkcs8.test.he
 const ED25519_SPKI: &str = "MCowBQYDK2VwAyEAGb9ECWmEzf6FQbrBZ9w7lshQhqowtrbLDFw4rXAxZuE=";
 
 fn unhex(text: &str) -> Vec<u8> {
-    herald_core::unhex(text.trim()).unwrap()
+    lunarlight_crypto::decode_hex(text.trim()).unwrap()
 }
 
 fn pem(der: &[u8]) -> String {
@@ -255,7 +255,7 @@ async fn an_hmac_is_rfc_4231_s_and_verifies_only_for_its_message() {
         .await
         .unwrap();
     assert_eq!(
-        herald_core::hex(&mac),
+        lunarlight_crypto::encode_hex(&mac),
         "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"
     );
     assert!(

@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use herald_config::StatusSignIn;
-use herald_core::{Algorithm, allowed, challenge, form_field, hex, media, same, status};
+use herald_core::{Algorithm, allowed, challenge, form_field, media, same, status};
 use herald_kinds::Unpolled;
 use herald_kinds::{Authorizing, Device, Exchanging, Polled, Viewer, Viewing};
 use herald_pages::{
@@ -21,6 +21,7 @@ use herald_ports::{
     Signer, Store, Verifier,
 };
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_crypto::encode_hex;
 
 use super::replies::{Answered, LOCATION, missing, refusal, replied, unmethodical};
 use super::{Inbound, Serving};
@@ -516,7 +517,7 @@ async fn key<S: Store, C, G: Signer, V, H, P, K>(
         .signer
         .random(RANDOM)
         .await
-        .map(|bytes| hex(&bytes));
+        .map(|bytes| encode_hex(&bytes));
     kept_key(keys, made)
         .await
         .map(|key| Secret::new(NAME, key.key))
@@ -532,7 +533,7 @@ async fn drawn<S, C, G: Signer, V, H, P, K>(
         .signer
         .random(RANDOM)
         .await
-        .map(|bytes| hex(&bytes))
+        .map(|bytes| encode_hex(&bytes))
         .ok_or(RANDOMLESS)
         .map_err(unavailable)
 }

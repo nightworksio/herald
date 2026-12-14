@@ -29,7 +29,7 @@ fn checking(now: Timestamp) -> Checking<'static> {
 }
 
 fn hex(bytes: &[u8]) -> String {
-    herald_core::hex(bytes)
+    lunarlight_crypto::encode_hex(bytes)
 }
 
 fn checked(scheme: Scheme, key: &str, headers: &[(&str, &str)]) -> Result<(), Rejected> {

@@ -1,11 +1,12 @@
 use std::sync::Arc;
 
-use herald_core::{Declined, Facts, Sent, Waits, base64_of};
+use herald_core::{Declined, Facts, Sent, Waits};
 use herald_kinds::Probe;
 use herald_oauth::microsoft::{self, App, Cloud};
 use herald_oauth::{Held, Service};
 use herald_ports::{DynHttp, HttpError, Method, Request, Response, Secret, SecretText};
 use jiff::Timestamp;
+use lunarlight_crypto::encode_base64;
 use serde_json::Value;
 
 use crate::email::repeatable;
@@ -118,7 +119,7 @@ impl Graph {
         .identified()
         .header("Content-Type", SecretText::plain("text/plain"))
         .bearer(token)
-        .body(base64_of(written.message.as_bytes())))
+        .body(encode_base64(written.message.as_bytes())))
     }
 
     /// Sends `written` at `now`, signing in first where it holds no token,

@@ -287,7 +287,7 @@ fn posted(path: &str, headers: &[(&str, &str)], body: &[u8]) -> Vec<u8> {
 fn signature(body: &[u8]) -> String {
     format!(
         "sha256={}",
-        herald_core::hex(&[b"HmacSha256|hook-secret|".as_slice(), body].concat())
+        lunarlight_crypto::encode_hex(&[b"HmacSha256|hook-secret|".as_slice(), body].concat())
     )
 }
 

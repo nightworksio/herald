@@ -223,7 +223,7 @@ fn a_webhook_wakes_a_worker_s_alarm_in_place_of_the_work_it_leaves_elsewhere() {
     let body = br#"{"zen": "Keep it logically awesome."}"#;
     let signature = format!(
         "sha256={}",
-        herald_core::hex(&[b"HmacSha256|hook|".as_slice(), body].concat())
+        lunarlight_crypto::encode_hex(&[b"HmacSha256|hook|".as_slice(), body].concat())
     );
     let headers = [
         ("X-Hub-Signature-256", signature.as_str()),

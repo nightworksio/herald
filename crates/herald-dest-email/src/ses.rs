@@ -1,8 +1,9 @@
 use herald_aws::{Endpoint, Signing, Unsigned, signed};
-use herald_core::{Sent, Waits, base64_of, media};
+use herald_core::{Sent, Waits, media};
 use herald_kinds::Probe;
 use herald_ports::{DynHttp, HttpError, Method, Request, Response, Secret, SecretText};
 use jiff::Timestamp;
+use lunarlight_crypto::encode_base64;
 use serde_json::{Map, Value, json};
 
 use crate::email::{landed, repeatable};
@@ -219,7 +220,7 @@ impl Ses {
             }
         }
         let mut body = json!({
-            "Content": { "Raw": { "Data": base64_of(written.message.as_bytes()) } },
+            "Content": { "Raw": { "Data": encode_base64(written.message.as_bytes()) } },
             "Destination": destination,
             "FromEmailAddress": written.sender.to_string(),
             "ConfigurationOverrides": {

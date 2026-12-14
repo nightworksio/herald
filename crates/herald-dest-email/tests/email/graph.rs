@@ -2,13 +2,14 @@
 //! sent whole in base64 from its user's mailbox, each answer read back, each
 //! cloud's hosts alone, and what the doctor's probe asks.
 
-use herald_core::{Facts, Sent, Step, base64_of};
+use herald_core::{Facts, Sent, Step};
 use herald_dest_email::{Email, GRAPH_BYTES, Graph, Registered};
 use herald_kinds::{Probe, Reach};
 use herald_oauth::microsoft::Cloud;
 use herald_ports::{Base, Method, Secret};
 use herald_testing::ScriptedHttp;
 use jiff::SignedDuration;
+use lunarlight_crypto::encode_base64;
 use serde_json::json;
 
 use crate::common::{
@@ -83,7 +84,7 @@ fn an_app_signs_in_once_and_each_part_is_sent_whole_in_base64_from_its_user_s_ma
     }
     let message = first_message(&body(&requests[1]));
     assert!(message.starts_with("Date: "), "{message}");
-    assert_eq!(body(&requests[1]), base64_of(message.as_bytes()));
+    assert_eq!(body(&requests[1]), encode_base64(message.as_bytes()));
 }
 
 fn first_message(encoded: &str) -> String {

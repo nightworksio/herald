@@ -62,6 +62,7 @@ url.workspace = true
 [dev-dependencies]
 futures-util.workspace = true
 herald-testing.workspace = true
+lunarlight-crypto.workspace = true
 pollster.workspace = true
 
 [lints]

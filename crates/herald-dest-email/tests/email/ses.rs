@@ -4,9 +4,7 @@
 
 use std::fmt::Debug;
 
-use herald_core::{
-    Announcement, Chore, Delivery, Entry, Facts, Sent, Step, Text, Waits, base64_of,
-};
+use herald_core::{Announcement, Chore, Delivery, Entry, Facts, Sent, Step, Text, Waits};
 use herald_dest_email::{
     Addressing, Credentials, Email, Letter, Mailbox, MessageId, Recipients, Ses, regional,
 };
@@ -14,6 +12,7 @@ use herald_kinds::{Audience, Probe, Probing, Reach, Recorded, Signing};
 use herald_ports::{Base, HttpError, Method, Request, Response, Secret};
 use herald_testing::{FakeSigner, ScriptedHttp, sample};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_crypto::encode_base64;
 use serde_json::{Value, json};
 
 use crate::common::undeclared_by;
@@ -204,7 +203,7 @@ fn a_part_is_sent_whole_by_send_email_with_its_recipients_beside_it_and_tracking
             &format!("<p>Added the gate</p>\n\n<p><a href=\"{LINK}\">{LINK}</a></p>"),
         ),
     );
-    assert_eq!(data(body), base64_of(message.as_bytes()));
+    assert_eq!(data(body), encode_base64(message.as_bytes()));
     for unwritten in ["Bcc", "hidden@", "audit@", "In-Reply-To"] {
         assert!(!message.contains(unwritten), "{unwritten}\n{message}");
     }
@@ -222,7 +221,7 @@ fn a_later_part_replies_to_the_first_and_carries_no_link() {
     }
     let bodies = http.bodies();
     let later = expected(1, ("- more", "<ul><li>more</li></ul>"));
-    assert_eq!(data(&bodies[1]), base64_of(later.as_bytes()));
+    assert_eq!(data(&bodies[1]), encode_base64(later.as_bytes()));
     let first = MessageId::of(
         &sample::marker(),
         0,
@@ -250,12 +249,12 @@ fn a_link_that_is_no_web_address_is_left_out_and_an_ampersand_is_written_for_htm
     let bodies = http.bodies();
     assert_eq!(
         data(&bodies[0]),
-        base64_of(expected(0, ("Added the gate", "<p>Added the gate</p>")).as_bytes())
+        encode_base64(expected(0, ("Added the gate", "<p>Added the gate</p>")).as_bytes())
     );
     let linked = "https://example.org/?a=1&amp;b=2";
     assert_eq!(
         data(&bodies[1]),
-        base64_of(
+        encode_base64(
             expected(
                 0,
                 (
