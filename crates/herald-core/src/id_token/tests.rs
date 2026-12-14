@@ -710,6 +710,16 @@ fn a_token_checked_whole_says_when_it_was_issued_and_expires_or_why_it_is_not_ta
         Err(Untaken::Unfit)
     );
     assert_eq!(checked(&about, &rules, &rsa("k2", 256)), Err(Untaken::Key));
+    let unusable = RsaKey {
+        modulus: vec![0],
+        ..rsa("k1", 256)
+    };
+    assert_eq!(checked(&about, &rules, &unusable), Err(Untaken::Unfit));
+    let unnamed = RsaKey {
+        id: None,
+        ..unusable
+    };
+    assert_eq!(checked(&about, &rules, &unnamed), Err(Untaken::Key));
     let mut later = about.clone();
     later["exp"] = json!(NOW - 61);
     assert_eq!(
