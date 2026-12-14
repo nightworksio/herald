@@ -95,23 +95,9 @@ fn decoded(text: &str, label: &str, room: usize) -> Option<Vec<u8>> {
     (held == 0).then_some(der)
 }
 
-/// The contents of the DER element of tag `tag` that `der` opens with, and
-/// what follows it. A length is read in one byte, or in the one or two after
-/// `0x81` or `0x82`, which an RSA key's lengths fit.
-#[must_use]
-pub fn element(der: &[u8], tag: u8) -> Option<(&[u8], &[u8])> {
-    let (&found, rest) = der.split_first()?;
-    let (length, rest) = match rest {
-        [short @ 0..=0x7f, rest @ ..] => (usize::from(*short), rest),
-        [0x81, long, rest @ ..] => (usize::from(*long), rest),
-        [0x82, high, low, rest @ ..] => (usize::from(u16::from_be_bytes([*high, *low])), rest),
-        _ => return None,
-    };
-    (found == tag && rest.len() >= length).then(|| rest.split_at(length))
-}
-
 #[cfg(test)]
 mod tests {
+    use lunarlight_crypto::der::{Reader, Tag, whole};
     use lunarlight_crypto::pem;
     use lunarlight_secret::Secret;
 
@@ -161,13 +147,14 @@ mod tests {
         let key = vec![7; 0x100];
         let pkcs1 = armoured(RSA_PRIVATE_KEY, &STANDARD.encode(&key), RSA_PRIVATE_KEY);
         let wrapped = private_key(&pkcs1).unwrap();
-        let (inner, rest) = element(&wrapped, SEQUENCE).unwrap();
-        assert_eq!(rest, <&[u8]>::default());
-        let (version, inner) = element(inner, INTEGER).unwrap();
-        assert_eq!(version, [0]);
-        let (algorithm, inner) = element(inner, SEQUENCE).unwrap();
-        assert_eq!(algorithm, [&RSA_ENCRYPTION[..], &NULL[..]].concat());
-        assert_eq!(element(inner, OCTET_STRING), Some((&key[..], &[][..])));
+        let mut inner = Reader::new(whole(&wrapped, Tag::SEQUENCE).unwrap());
+        assert_eq!(inner.element(Tag::INTEGER), Some(&[0][..]));
+        assert_eq!(
+            inner.element(Tag::SEQUENCE),
+            Some(&[&RSA_ENCRYPTION[..], &NULL[..]].concat()[..])
+        );
+        assert_eq!(inner.element(Tag::OCTET_STRING), Some(&key[..]));
+        assert_eq!(inner.end(), Some(()));
         let short = armoured(
             RSA_PRIVATE_KEY,
             &STANDARD.encode([7; 0xff]),

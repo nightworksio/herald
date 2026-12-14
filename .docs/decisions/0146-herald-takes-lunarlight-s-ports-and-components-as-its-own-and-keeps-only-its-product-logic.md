@@ -69,7 +69,13 @@ Read at Lunarlight `88f21c6e1`:
 Where a swap answers otherwise than herald's former code, beyond what
 the decisions above say:
 
-- None yet.
+- **An actor's RSA key is read as DER.** The PEM `PUBLIC KEY` an
+  ActivityPub actor publishes is read by Lunarlight's `PublicKey`: a
+  length written in more bytes than it needs, or algorithm parameters
+  other than `NULL`, refuse the key, as X.690 (section 10.1) and RFC 3279
+  (section 2.3.1) write a key, and its numbers reach the verifier in their
+  shortest form. The key's PEM is what is kept; no stored, signed, sent or
+  shown byte changes.
 
 ## Alternatives
 

@@ -10,11 +10,11 @@ use std::fmt;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
-use lunarlight_crypto::{decode_hex, encode_hex};
+use lunarlight_crypto::{PublicKey, decode_hex, encode_hex, pem};
 
 use crate::activity::RSA_SHA256;
 use crate::bounds::Inbound;
-use crate::der::{BIT_STRING, PUBLIC_KEY, RSA_ENCRYPTION, SEQUENCE, element, pem};
+use crate::der::PUBLIC_KEY;
 
 /// Who signs a kind of inbound request, and how: data each source and
 /// destination supplies, over the primitives herald checks (ADR-0007).
@@ -565,14 +565,10 @@ fn parameters(header: &str) -> Option<Vec<(&str, &str)>> {
 /// The DER of the RSA public key an ActivityPub actor publishes as a PEM
 /// `PUBLIC KEY`, as PKCS #1 holds it; nothing where it is not one.
 fn rsa_public_key(text: &str) -> Option<Vec<u8>> {
-    let der = pem(text, PUBLIC_KEY)?;
-    let (info, rest) = element(&der, SEQUENCE)?;
-    let (algorithm, info) = element(info, SEQUENCE)?;
-    let (bits, after) = element(info, BIT_STRING)?;
-    let key = bits.strip_prefix(&[0x00])?;
-    (rest.is_empty() && after.is_empty() && algorithm.starts_with(&RSA_ENCRYPTION))
-        .then(|| key.to_vec())
-        .filter(|key| element(key, SEQUENCE).is_some_and(|(_, after)| after.is_empty()))
+    let block = pem::unarmour(text)
+        .ok()
+        .filter(|block| block.label() == PUBLIC_KEY)?;
+    PublicKey::from_spki(block.der()).ok()?.to_pkcs1()
 }
 
 #[cfg(test)]

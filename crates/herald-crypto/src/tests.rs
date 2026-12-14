@@ -1,5 +1,6 @@
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
+use lunarlight_crypto::der::{Reader, Tag, whole};
 
 use super::*;
 
@@ -93,10 +94,10 @@ fn an_ed25519_signature_verifies_under_its_public_key_only() {
 #[test]
 fn an_rsa_key_github_hands_out_as_pkcs1_signs_as_its_pkcs8_does() {
     let der = unhex(RSA);
-    let (inner, _) = herald_core::der::element(&der, herald_core::der::SEQUENCE).unwrap();
-    let (_, inner) = herald_core::der::element(inner, herald_core::der::INTEGER).unwrap();
-    let (_, inner) = herald_core::der::element(inner, herald_core::der::SEQUENCE).unwrap();
-    let (pkcs1, _) = herald_core::der::element(inner, herald_core::der::OCTET_STRING).unwrap();
+    let mut inner = Reader::new(whole(&der, Tag::SEQUENCE).unwrap());
+    inner.element(Tag::INTEGER).unwrap();
+    inner.element(Tag::SEQUENCE).unwrap();
+    let pkcs1 = inner.element(Tag::OCTET_STRING).unwrap();
     let armoured = format!(
         "-----BEGIN RSA PRIVATE KEY-----\n{}\n-----END RSA PRIVATE KEY-----\n",
         STANDARD.encode(pkcs1)
