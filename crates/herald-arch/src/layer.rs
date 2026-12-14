@@ -84,29 +84,35 @@ impl Layer {
     }
 }
 
+/// The outside crates the domain may name.
+const CORE: &[&str] = &[
+    "base64",
+    "jiff",
+    "lunarlight-clock",
+    "lunarlight-crypto",
+    "lunarlight-csv",
+    "lunarlight-glob",
+    "lunarlight-http",
+    "lunarlight-lines",
+    "lunarlight-token",
+    "lunarlight-units",
+    "lunarlight-version",
+    "lunarlight-webhook",
+    "minijinja",
+    "pulldown-cmark",
+    "regex",
+    "schemars",
+    "serde",
+    "serde_json",
+    "sha2",
+    "toml_datetime",
+    "unicode-segmentation",
+    "url",
+];
+
 fn outside_allowed(layer: Layer) -> &'static [&'static str] {
     match layer {
-        Layer::Core => &[
-            "base64",
-            "jiff",
-            "lunarlight-clock",
-            "lunarlight-crypto",
-            "lunarlight-glob",
-            "lunarlight-http",
-            "lunarlight-token",
-            "lunarlight-version",
-            "lunarlight-webhook",
-            "minijinja",
-            "pulldown-cmark",
-            "regex",
-            "schemars",
-            "serde",
-            "serde_json",
-            "sha2",
-            "toml_datetime",
-            "unicode-segmentation",
-            "url",
-        ],
+        Layer::Core => CORE,
         Layer::Ports => &[
             "aho-corasick",
             "jiff",
@@ -114,7 +120,12 @@ fn outside_allowed(layer: Layer) -> &'static [&'static str] {
             "lunarlight-pace",
             "zeroize",
         ],
-        Layer::Flows => &["futures-util", "jiff"],
+        Layer::Flows => &[
+            "futures-util",
+            "jiff",
+            "lunarlight-crypto",
+            "lunarlight-http",
+        ],
         Layer::Composition => &[
             "async-lock",
             "base64",
@@ -162,7 +173,15 @@ fn outside_allowed(layer: Layer) -> &'static [&'static str] {
             "serde_json",
             "toml",
         ],
-        Layer::Destinations => &["jiff", "schemars", "serde", "serde_json", "url"],
+        Layer::Destinations => &[
+            "jiff",
+            "lunarlight-crypto",
+            "lunarlight-xml",
+            "schemars",
+            "serde",
+            "serde_json",
+            "url",
+        ],
         Layer::Stores => &[
             "base64",
             "jiff",
