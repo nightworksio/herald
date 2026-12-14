@@ -1,5 +1,7 @@
 use std::fmt;
 
+use lunarlight_glob::{Glob, Limits, Options};
+
 /// A pattern a route matches versions against: `*` stands for any run of
 /// characters, `?` for any one character, and every other character for
 /// itself.
@@ -7,6 +9,12 @@ use std::fmt;
 pub struct Pattern(String);
 
 impl Pattern {
+    /// How a pattern is read: over a whole version, a `[` standing for
+    /// itself, at any length.
+    const OPTIONS: Options = Options::new()
+        .segments(false)
+        .limits(Limits::new().bytes(usize::MAX));
+
     /// The pattern `text` writes.
     #[must_use]
     pub fn new(text: impl Into<String>) -> Self {
@@ -22,14 +30,7 @@ impl Pattern {
     /// Whether `text` matches the whole pattern.
     #[must_use]
     pub fn matches(&self, text: &str) -> bool {
-        let text: Vec<char> = text.chars().collect();
-        let wanted: Vec<char> = self.0.chars().collect();
-        crate::glob::wildcards(
-            &wanted,
-            |&part| part == '*',
-            |&part, character| part == '?' || character == part,
-            &text,
-        )
+        Glob::with(&self.0, Self::OPTIONS).is_ok_and(|glob| glob.matches(text))
     }
 }
 
@@ -66,6 +67,9 @@ mod tests {
         assert!(Pattern::new("*a*").matches("aa"));
         assert!(Pattern::new("*-alpine").matches("2.11.7-builder-alpine"));
         assert!(!Pattern::new("*-alpine").matches("2.11.7-alpine3"));
+        assert!(Pattern::new("[1]-*").matches("[1]-x"));
+        assert!(!Pattern::new("[1]-*").matches("1-x"));
+        assert!(!Pattern::new("V?").matches("v1"));
         assert_eq!(Pattern::new("*.*").to_string(), "*.*");
         assert_eq!(Pattern::new("*.*").as_str(), "*.*");
     }
