@@ -485,6 +485,7 @@ fn each_refusal_reads_as_a_sentence() {
             Unbridged::Algorithm,
             "herald neither signs nor checks under the algorithm",
         ),
+        (Unbridged::Cipher, "herald seals nothing with the cipher"),
     ];
     for (refusal, sentence) in said {
         assert_eq!(refusal.to_string(), sentence);
