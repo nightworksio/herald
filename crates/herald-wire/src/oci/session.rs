@@ -128,7 +128,7 @@ impl Reached {
             .map(|address| address.authority())
             .unwrap_or_default()
             .to_ascii_lowercase();
-        let blobs: &[&str] = if host == GHCR { &GHCR_BLOBS } else { &[] };
+        let blobs: &[&str] = if host == GHCR { GHCR_BLOBS } else { &[] };
         Self::new(
             Reach {
                 registry: registry.to_owned(),

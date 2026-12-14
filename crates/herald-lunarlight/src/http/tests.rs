@@ -187,7 +187,7 @@ fn a_request_with_an_expiring_secret_is_sent_by_a_lunarlight_client_without_its_
         seen[0].headers.get("Authorization"),
         Some(
             &lunarlight_secret::SecretText::default()
-                .then_secret(lunarlight_secret::Secret::named("MINTED", "ghs_1"))
+                .and_secret(lunarlight_secret::Secret::named("MINTED", "ghs_1"))
         )
     );
 }

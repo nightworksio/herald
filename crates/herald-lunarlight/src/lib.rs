@@ -40,6 +40,8 @@ pub enum Unbridged {
     Bytes,
     /// A signature algorithm herald neither signs nor checks under.
     Algorithm,
+    /// A cipher herald seals nothing with.
+    Cipher,
 }
 
 impl fmt::Display for Unbridged {
@@ -56,6 +58,7 @@ impl fmt::Display for Unbridged {
             ),
             Self::Bytes => f.write_str("a value is bytes, which herald binds and reads none of"),
             Self::Algorithm => f.write_str("herald neither signs nor checks under the algorithm"),
+            Self::Cipher => f.write_str("herald seals nothing with the cipher"),
         }
     }
 }
@@ -138,8 +141,8 @@ pub fn text_to_lunarlight(text: &SecretText) -> lunarlight_secret::SecretText {
     text.segments().iter().fold(
         lunarlight_secret::SecretText::default(),
         |bridged, segment| match segment {
-            Segment::Plain(plain) => bridged.then(plain.as_str()),
-            Segment::Secret(secret) => bridged.then_secret(lunarlight_secret::Secret::named(
+            Segment::Plain(plain) => bridged.and(plain.as_str()),
+            Segment::Secret(secret) => bridged.and_secret(lunarlight_secret::Secret::named(
                 secret.name(),
                 secret.expose(),
             )),
@@ -478,18 +481,32 @@ pub const fn algorithm_to_herald(
     }
 }
 
-/// `sealing` as Lunarlight holds it.
+/// `sealing` as Lunarlight holds it, sealed with AES-256-GCM, as herald
+/// seals every value.
 #[must_use]
 pub const fn sealing_to_lunarlight(sealing: Sealing<'_>) -> lunarlight_crypto::Sealing<'_> {
     let Sealing { purpose, bound } = sealing;
-    lunarlight_crypto::Sealing { purpose, bound }
+    lunarlight_crypto::Sealing::new(purpose, bound)
 }
 
 /// `sealing` as herald holds it.
-#[must_use]
-pub const fn sealing_to_herald(sealing: lunarlight_crypto::Sealing<'_>) -> Sealing<'_> {
-    let lunarlight_crypto::Sealing { purpose, bound } = sealing;
-    Sealing { purpose, bound }
+///
+/// # Errors
+///
+/// [`Unbridged::Cipher`] where it is sealed with a cipher other than
+/// AES-256-GCM.
+pub const fn sealing_to_herald(
+    sealing: lunarlight_crypto::Sealing<'_>,
+) -> Result<Sealing<'_>, Unbridged> {
+    let lunarlight_crypto::Sealing {
+        purpose,
+        bound,
+        cipher,
+    } = sealing;
+    match cipher {
+        lunarlight_crypto::Cipher::Aes256Gcm => Ok(Sealing { purpose, bound }),
+        lunarlight_crypto::Cipher::ChaCha20Poly1305 => Err(Unbridged::Cipher),
+    }
 }
 
 #[cfg(test)]
