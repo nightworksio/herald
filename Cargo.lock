@@ -1345,6 +1345,7 @@ dependencies = [
  "jiff",
  "lunarlight-crypto",
  "lunarlight-http",
+ "lunarlight-xml",
  "pollster",
  "proptest",
  "schemars",

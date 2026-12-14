@@ -6,6 +6,7 @@ use herald_core::{
 use herald_kinds::{Probe, Probing, Signing};
 use herald_ports::{Base, Dial, DynHttp, HttpError, Response};
 use jiff::Timestamp;
+use lunarlight_xml as xml;
 
 use crate::address::{AddrSpec, Mailbox, Unparsed};
 use crate::copies::{Copying, Mailing};
@@ -564,7 +565,10 @@ fn bodies(text: Option<&Text>, part: u32, link: Option<&str>) -> (String, Option
     let mut plain = text.map(|text| text.body.clone()).unwrap_or_default();
     let mut html = text.and_then(|text| text.html.clone());
     if let Some(link) = link.filter(|link| part == 0 && web_url(link)) {
-        let shown = safe_url(link).replace('&', "&amp;");
+        let safe = safe_url(link);
+        let shown = xml::Escape::new()
+            .attribute(&safe, xml::Quote::Double)
+            .unwrap_or_default();
         appended(&mut plain, link);
         if let Some(html) = &mut html {
             appended(html, &format!("<p><a href=\"{shown}\">{shown}</a></p>"));
