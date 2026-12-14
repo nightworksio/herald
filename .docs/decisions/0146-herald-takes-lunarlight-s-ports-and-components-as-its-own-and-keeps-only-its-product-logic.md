@@ -93,6 +93,12 @@ the decisions above say:
   may hold a comma or a line end, and a quote never closed refuses the
   list, naming its line. A Mastodon export quotes only its comments, so
   every list Mastodon writes reads as before.
+- **A bump pattern is held to 1 KiB.** A view's bump pattern is matched by
+  lunarlight-version's, which refuses a pattern longer than 1024 bytes
+  ("a bump pattern is longer than 1024 bytes"), four times the longest
+  title a forge holds. A title is still read up to its first 256
+  characters, so every package a pattern reads, and the bump groups keyed
+  by it, stay as they were.
 
 ## Alternatives
 

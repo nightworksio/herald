@@ -1,3 +1,5 @@
+use lunarlight_version::PatternError;
+
 use super::*;
 
 fn shipped() -> Vec<BumpPattern> {
@@ -46,11 +48,16 @@ fn the_shipped_patterns_read_dependabot_and_renovate_titles() {
 
 #[test]
 fn a_leading_v_is_dropped_only_before_a_digit() {
-    assert_eq!(version("v2.0"), "2.0");
-    assert_eq!(version("V2"), "2");
-    assert_eq!(version("2.0"), "2.0");
-    assert_eq!(version("vnext"), "vnext");
-    assert_eq!(version("v"), "v");
+    let pattern = BumpPattern::new("{package} {to}").unwrap();
+    for (title, to) in [
+        ("a v2.0", "2.0"),
+        ("a V2", "2"),
+        ("a 2.0", "2.0"),
+        ("a vnext", "vnext"),
+        ("a v", "v"),
+    ] {
+        assert_eq!(pattern.read(title), bump("a", Some(to)), "{title}");
+    }
 }
 
 #[test]
@@ -93,45 +100,55 @@ fn a_title_is_read_up_to_its_longest() {
 
 #[test]
 fn a_pattern_names_its_package_once_and_no_other_placeholder() {
-    assert_eq!(
-        BumpPattern::new("Bump {to}"),
-        Err(NotABumpPattern::NoPackage)
-    );
+    assert_eq!(BumpPattern::new("Bump {to}"), Err(PatternError::NoPackage));
     assert_eq!(
         BumpPattern::new("{package} {package}"),
-        Err(NotABumpPattern::Repeated("package"))
+        Err(PatternError::Repeated {
+            placeholder: "package"
+        })
     );
     assert_eq!(
         BumpPattern::new("{package} {to} {to}"),
-        Err(NotABumpPattern::Repeated("to"))
+        Err(PatternError::Repeated { placeholder: "to" })
     );
     assert_eq!(
         BumpPattern::new("{package} {from} {from}"),
-        Err(NotABumpPattern::Repeated("from"))
+        Err(PatternError::Repeated {
+            placeholder: "from"
+        })
     );
     assert_eq!(
         BumpPattern::new("{package} {by}"),
-        Err(NotABumpPattern::Unknown("by".to_owned()))
+        Err(PatternError::Unknown {
+            placeholder: "by".to_owned()
+        })
     );
     assert_eq!(
         BumpPattern::new("{package} {to"),
-        Err(NotABumpPattern::Unclosed),
+        Err(PatternError::Unclosed),
     );
     assert_eq!(
-        NotABumpPattern::NoPackage.to_string(),
+        PatternError::NoPackage.to_string(),
         "a bump pattern names the package as {package}"
     );
     assert_eq!(
-        NotABumpPattern::Repeated("to").to_string(),
+        PatternError::Repeated { placeholder: "to" }.to_string(),
         "a bump pattern names {to} once"
     );
     assert_eq!(
-        NotABumpPattern::Unclosed.to_string(),
+        PatternError::Unclosed.to_string(),
         "a bump pattern closes each {placeholder}"
     );
     assert_eq!(
-        NotABumpPattern::Unknown("by".to_owned()).to_string(),
+        PatternError::Unknown {
+            placeholder: "by".to_owned()
+        }
+        .to_string(),
         "a bump pattern names {package}, {from} and {to}, not {by}"
+    );
+    assert_eq!(
+        BumpPattern::new(&format!("{{package}}{}", "*".repeat(1024))),
+        Err(PatternError::TooLong { limit: 1024 })
     );
 }
 
