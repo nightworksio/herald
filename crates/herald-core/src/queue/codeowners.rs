@@ -304,14 +304,12 @@ impl Codeowners {
             return owned;
         };
         let sections: BTreeMap<usize, &str> = self.named_sections().collect();
-        for path in changed
+        for ownership in changed
             .into_iter()
             .flat_map(|changed| &changed.paths)
             .filter(|path| path.chars().count() <= MOST_AREA_PATH)
+            .filter_map(|path| read.owners(path).ok())
         {
-            let Ok(ownership) = read.owners(path) else {
-                continue;
-            };
             for rule in ownership.rules() {
                 owned.owners.extend(
                     rule.owners()

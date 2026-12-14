@@ -720,6 +720,19 @@ fn a_token_checked_whole_says_when_it_was_issued_and_expires_or_why_it_is_not_ta
         ..unusable
     };
     assert_eq!(checked(&about, &rules, &unnamed), Err(Untaken::Key));
+    let kidless = IdToken::read(&token(&json!({ "alg": "RS256" }), &about)).unwrap();
+    assert_eq!(
+        answered(kidless.checked(&rules, &unnamed, &Holds, now())),
+        Err(Untaken::Key)
+    );
+    let unnamed_usable = RsaKey {
+        id: None,
+        ..rsa("k1", 256)
+    };
+    assert_eq!(
+        answered(kidless.checked(&rules, &unnamed_usable, &Holds, now())),
+        Ok((Some(at(NOW - 10)), at(NOW + 300)))
+    );
     let mut later = about.clone();
     later["exp"] = json!(NOW - 61);
     assert_eq!(

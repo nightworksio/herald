@@ -285,6 +285,10 @@ fn a_path_past_its_most_characters_and_unread_paths_fall_to_no_one() {
     let read = parsed(Dialect::GitHub, "* @a\n");
     assert_eq!(owners(&read, &[&"x".repeat(MOST_AREA_PATH)]), ["@a"]);
     assert_eq!(
+        owners(&read, &[&"\u{1f600}".repeat(MOST_AREA_PATH)]),
+        ["@a"]
+    );
+    assert_eq!(
         owners(&read, &[&"x".repeat(MOST_AREA_PATH + 1)]),
         Vec::<String>::new()
     );
