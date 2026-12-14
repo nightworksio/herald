@@ -87,17 +87,19 @@ fn silent(waited: std::time::Duration) -> String {
 }
 
 /// `error` as herald's: a column herald does not read where the store would
-/// not read one, a connection made again in vain with why the one before
-/// closed, what the database said or for how long it said nothing, and what
-/// was said otherwise.
+/// not read one; a connection made again in vain, which the driver or the
+/// database told of, with why the one before closed, what the database said
+/// or for how long it said nothing; and what was said otherwise, which for a
+/// question left unanswered is that it was.
 fn worded(error: &StoreError) -> SqlError {
     if error.said().and_then(Said::column).is_some() {
         return SqlError::unavailable(UNREAD_COLUMN);
     }
     let told = told(error);
+    let remade = error.source().is_some() || error.said().is_some();
     let closed = match error.closing() {
-        Some(Closing::Said(said)) => closing(said),
-        Some(Closing::Silent { waited }) => silent(*waited),
+        Some(Closing::Said(said)) if remade => closing(said),
+        Some(Closing::Silent { waited }) if remade => silent(*waited),
         _ => return SqlError::unavailable(told),
     };
     SqlError::unavailable(format_args!(
@@ -312,7 +314,8 @@ mod tests {
     fn a_connection_given_up_on_as_silent_says_for_how_long_the_database_said_nothing() {
         let unmade = |closing: Closing| {
             worded(
-                &StoreError::unavailable("the database did not answer within 10000 ms")
+                &StoreError::unavailable("error connecting")
+                    .with_source(std::io::Error::other("the socket broke"))
                     .with_closing(closing),
             )
         };
@@ -321,7 +324,7 @@ mod tests {
                 waited: std::time::Duration::from_secs(300)
             }),
             SqlError::unavailable(
-                "the connection closed (the database said nothing for 5m) and could not be made again: the database did not answer within 10000 ms"
+                "the connection closed (the database said nothing for 5m) and could not be made again: the socket broke"
             )
         );
         assert_eq!(
@@ -329,8 +332,28 @@ mod tests {
                 waited: std::time::Duration::from_millis(1500)
             }),
             SqlError::unavailable(
-                "the connection closed (the database said nothing for 1500ms) and could not be made again: the database did not answer within 10000 ms"
+                "the connection closed (the database said nothing for 1500ms) and could not be made again: the socket broke"
             )
+        );
+    }
+
+    #[test]
+    fn a_question_left_unanswered_says_so_though_its_connection_closed_silent() {
+        let unanswered = StoreError::unavailable("the database did not answer within 300 ms")
+            .with_closing(Closing::Silent {
+                waited: std::time::Duration::from_millis(300),
+            });
+        assert_eq!(
+            worded(&unanswered),
+            SqlError::unavailable("the database did not answer within 300 ms")
+        );
+        let said = StoreError::unavailable("the database did not answer within 300 ms")
+            .with_closing(Said::new(
+                "terminating connection due to administrator command",
+            ));
+        assert_eq!(
+            worded(&said),
+            SqlError::unavailable("the database did not answer within 300 ms")
         );
     }
 }
