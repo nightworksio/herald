@@ -325,10 +325,14 @@ dependencies = [
  "base64",
  "jiff",
  "lunarlight-clock",
+ "lunarlight-codeowners",
  "lunarlight-crypto",
+ "lunarlight-csv",
  "lunarlight-glob",
  "lunarlight-http",
+ "lunarlight-lines",
  "lunarlight-token",
+ "lunarlight-units",
  "lunarlight-version",
  "lunarlight-webhook",
  "minijinja",
@@ -366,6 +370,8 @@ dependencies = [
  "herald-oauth",
  "herald-ports",
  "jiff",
+ "lunarlight-crypto",
+ "lunarlight-xml",
  "schemars",
  "serde",
  "serde_json",
@@ -459,6 +465,8 @@ dependencies = [
  "herald-store-markers",
  "herald-wire",
  "jiff",
+ "lunarlight-crypto",
+ "lunarlight-http",
 ]
 
 [[package]]
@@ -565,6 +573,7 @@ dependencies = [
  "base64",
  "herald-core",
  "jiff",
+ "lunarlight-crypto",
  "serde_json",
  "sha2",
 ]
@@ -1150,6 +1159,14 @@ dependencies = [
  "sha1",
  "sha2",
  "zeroize",
+]
+
+[[package]]
+name = "lunarlight-csv"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+dependencies = [
+ "lunarlight-lines",
 ]
 
 [[package]]
