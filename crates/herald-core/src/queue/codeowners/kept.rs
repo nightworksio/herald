@@ -1,16 +1,16 @@
-//! A CODEOWNERS file as herald read it, kept in the store beside the pull
-//! requests with the validator its forge answered with, so a file
-//! unchanged since is neither downloaded nor read again (ADR-0074).
+//! A CODEOWNERS file's text, kept in the store beside the pull requests
+//! with the validator its forge answered with, so a file unchanged since
+//! is not downloaded again (ADR-0074).
 
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use super::{Codeowners, Dialect, MOST_CODEOWNERS_LINES, Rule, Skipped, compiled};
+use super::{Codeowners, Dialect};
 use crate::SourceName;
 
 /// The form a kept read is written in: a record of another form is read
 /// again in full.
-pub const KEPT_CODEOWNERS: u32 = 1;
+pub const KEPT_CODEOWNERS: u32 = 2;
 
 /// Which file a kept read is of: a source's, of a repository by its full
 /// path in lower case, at a branch or, where none, the default branch.
@@ -24,8 +24,8 @@ pub struct CodeownersKey {
     pub reference: Option<String>,
 }
 
-/// A CODEOWNERS file as herald read it, with the validator its forge
-/// answered with and the bounds it was read under.
+/// A CODEOWNERS file's text, with the validator its forge answered with
+/// and the bounds it was read under.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KeptCodeowners {
     /// Which file it is.
@@ -44,23 +44,18 @@ pub struct KeptCodeowners {
     file: Form,
 }
 
-/// A read file's lines, the patterns they match by, and what was skipped
-/// or refused.
+/// A read file's forge and text: a record of an older form holds no text.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) struct Form {
     dialect: Dialect,
-    rules: Vec<Rule>,
-    patterns: Vec<String>,
-    sections: Vec<String>,
-    skipped: Vec<Skipped>,
-    refused: Option<String>,
+    text: Option<String>,
 }
 
 impl KeptCodeowners {
     /// `file`, found at `place.0` and answered with the validator
     /// `place.1`, read under `read.0` at `read.1`, as kept under `key`:
-    /// none where its record is longer than the bytes of the file it was
-    /// read under.
+    /// none where it was refused unread, or its record is longer than the
+    /// bytes of the file it was read under.
     #[must_use]
     pub fn of(
         key: CodeownersKey,
@@ -68,6 +63,7 @@ impl KeptCodeowners {
         file: &Codeowners,
         (most, at): ((usize, usize), Timestamp),
     ) -> Option<Self> {
+        let text = file.text.clone()?;
         let kept = Self {
             key,
             form: KEPT_CODEOWNERS,
@@ -75,7 +71,10 @@ impl KeptCodeowners {
             etag: etag.to_owned(),
             at,
             most,
-            file: file.form(),
+            file: Form {
+                dialect: file.dialect,
+                text: Some(text),
+            },
         };
         serde_json::to_vec(&kept)
             .is_ok_and(|written| written.len() <= most.0)
@@ -89,48 +88,13 @@ impl KeptCodeowners {
         self.form == KEPT_CODEOWNERS && self.file.dialect == dialect && self.most == most
     }
 
-    /// The file as herald read it: none where its lines and patterns do
-    /// not pair, it holds more lines than a file is read with, the
-    /// patterns no longer compile together, or it names more areas than
-    /// it was read under.
+    /// The file read again from its text, under the bounds it was read
+    /// under: none where it holds no text, or more bytes than it was read
+    /// under.
     #[must_use]
     pub fn file(&self) -> Option<Codeowners> {
-        let form = self.file.clone();
-        if form.rules.len() != form.patterns.len() || form.rules.len() > MOST_CODEOWNERS_LINES {
-            return None;
-        }
-        let set = if form.patterns.is_empty() {
-            None
-        } else {
-            Some(compiled(&form.patterns).ok()?)
-        };
-        let file = Codeowners {
-            dialect: form.dialect,
-            rules: form.rules,
-            set,
-            sections: form.sections,
-            skipped: form.skipped,
-            refused: form.refused,
-        };
-        (file.named() <= self.most.1).then_some(file)
-    }
-}
-
-impl Codeowners {
-    /// What of it is kept.
-    fn form(&self) -> Form {
-        Form {
-            dialect: self.dialect,
-            rules: self.rules.clone(),
-            patterns: self
-                .set
-                .as_ref()
-                .map(|set| set.patterns().to_vec())
-                .unwrap_or_default(),
-            sections: self.sections.clone(),
-            skipped: self.skipped.clone(),
-            refused: self.refused.clone(),
-        }
+        let text = self.file.text.as_deref()?;
+        (text.len() <= self.most.0).then(|| Codeowners::read(self.file.dialect, text, self.most.1))
     }
 }
 

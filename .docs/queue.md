@@ -263,8 +263,9 @@ doctor --online` says so and names the setting. Where the store keeps
 pull requests, each file read is kept there with the validator its forge
 answered with (ADR-0074): the next round asks the place it was found at
 conditionally, and a file unchanged since costs a `304` answer and is
-neither downloaded nor read again. A kept file read under other bounds,
-or one the store cannot read, is read again in full. As the names are known
+not downloaded again: herald reads the text it kept. A kept file read
+under other bounds or in an older form, or one the store cannot read, is
+read again in full. As the names are known
 only as each file is read, a view's or a route's `areas` of such a source
 are taken as written. `herald doctor` names where and at which branch
 each source reads, and `herald doctor --online` names each line of a

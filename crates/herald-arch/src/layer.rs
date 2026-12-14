@@ -89,6 +89,7 @@ const CORE: &[&str] = &[
     "base64",
     "jiff",
     "lunarlight-clock",
+    "lunarlight-codeowners",
     "lunarlight-crypto",
     "lunarlight-csv",
     "lunarlight-glob",

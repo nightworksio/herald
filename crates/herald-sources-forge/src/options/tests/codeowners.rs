@@ -354,9 +354,8 @@ fn doctor_names_most_areas_and_the_304_a_kept_unchanged_file_costs() {
         github[1]
     );
     assert!(
-        github[1].ends_with(
-            "so one unchanged since costs a 304 answer and is neither downloaded nor read again"
-        ),
+        github[1]
+            .ends_with("so one unchanged since costs a 304 answer and is not downloaded again"),
         "{}",
         github[1]
     );

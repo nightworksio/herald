@@ -265,7 +265,7 @@ impl SourceOptions {
             self.most_codeowners()
         )];
         notes.push(format!(
-            "reads at most {} areas a CODEOWNERS file names, refusing a file naming more whole, which doctor names; raise most_areas, at most {MOST_AREAS}; where the store keeps pull requests, each file read is kept with its forge's validator, so one unchanged since costs a 304 answer and is neither downloaded nor read again",
+            "reads at most {} areas a CODEOWNERS file names, refusing a file naming more whole, which doctor names; raise most_areas, at most {MOST_AREAS}; where the store keeps pull requests, each file read is kept with its forge's validator, so one unchanged since costs a 304 answer and is not downloaded again",
             self.most_areas()
         ));
         if forge == Forge::GitLab {

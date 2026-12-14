@@ -60,33 +60,30 @@ fn a_kept_file_owns_each_path_as_the_file_read() {
         assert_eq!(again.skipped(), read.skipped());
         assert_eq!(again.refused(), read.refused());
         assert_eq!(again.undecided(), read.undecided());
-        assert_eq!(again.form(), read.form());
+        assert_eq!(again.text, read.text);
         assert!(kept.fits(dialect, MOST));
     }
 }
 
 #[test]
-fn a_refused_or_empty_file_is_kept_as_refused_or_empty() {
-    let refused = Codeowners::within(Dialect::GitHub, b"* @a\n", (1, MOST.1));
-    let kept = KeptCodeowners::of(
-        key(),
-        ("CODEOWNERS", "e"),
-        &refused,
-        (MOST, Timestamp::UNIX_EPOCH),
-    )
-    .expect("a refused file is kept");
-    let again = kept.file().expect("a refused file reads back");
-    assert_eq!(again.refused(), refused.refused());
-    assert_eq!(owning(&again, &["a"]), Owned::default());
-    let (empty, kept) = kept_empty();
+fn a_file_refused_unread_is_not_kept_and_one_refused_once_read_is() {
+    let longer = Codeowners::within(Dialect::GitHub, b"* @a\n", (1, MOST.1));
+    assert!(longer.refused().is_some());
+    let at = (MOST, Timestamp::UNIX_EPOCH);
     assert_eq!(
-        kept.file().expect("an empty file reads back").form(),
-        empty.form()
+        KeptCodeowners::of(key(), ("CODEOWNERS", "e"), &longer, at),
+        None
     );
-}
-
-fn kept_empty() -> (Codeowners, KeptCodeowners) {
-    kept(Dialect::GitHub, "# nothing\n")
+    let named = Codeowners::within(Dialect::GitHub, b"a @x\nb @y\n", (MOST.0, 1));
+    let refused =
+        KeptCodeowners::of(key(), ("CODEOWNERS", "e"), &named, ((MOST.0, 1), at.1)).expect("kept");
+    let again = refused.file().expect("a refused file reads back");
+    assert_eq!(again.refused(), named.refused());
+    assert_eq!(owning(&again, &["a"]), Owned::default());
+    let (empty, kept) = kept(Dialect::GitHub, "# nothing\n");
+    let again = kept.file().expect("an empty file reads back");
+    assert_eq!(again.text, empty.text);
+    assert_eq!(again.skipped(), empty.skipped());
 }
 
 #[test]
@@ -125,38 +122,30 @@ fn a_kept_file_fits_only_the_dialect_bounds_and_form_it_was_read_under() {
 }
 
 #[test]
-fn a_kept_file_whose_patterns_do_not_pair_or_compile_reads_back_as_none() {
+fn a_kept_file_without_text_or_longer_than_it_was_read_under_reads_back_as_none() {
     let (_, kept) = kept(Dialect::GitHub, "a @x\nb @y\n");
-    let mut unpaired = kept.clone();
-    unpaired.file.patterns.pop();
-    assert!(unpaired.file().is_none());
-    let mut broken = kept;
-    broken.file.patterns[0] = "(".to_owned();
-    assert!(broken.file().is_none());
+    assert!(kept.file().is_some());
+    let mut older = serde_json::to_value(&kept).expect("written");
+    older["form"] = serde_json::json!(1);
+    older["file"] = serde_json::json!({"dialect": "github", "rules": [], "patterns": []});
+    let older: KeptCodeowners = serde_json::from_value(older).expect("an older form reads");
+    assert!(!older.fits(Dialect::GitHub, MOST));
+    assert!(older.file().is_none());
+    let mut long = kept.clone();
+    long.most.0 = 9;
+    assert!(long.file().is_none());
+    long.most.0 = 10;
+    assert!(long.file().is_some());
 }
 
 #[test]
-fn a_kept_file_holding_more_lines_or_areas_than_it_was_read_under_reads_back_as_none() {
-    let (_, kept) = kept(
-        Dialect::GitHub,
-        "a @x @y
-",
-    );
-    assert!(kept.file().is_some());
+fn a_kept_file_naming_more_areas_than_it_was_read_under_reads_back_refused() {
+    let (_, kept) = kept(Dialect::GitHub, "a @x @y\n");
     let mut named = kept.clone();
     named.most.1 = 2;
-    assert!(named.file().is_some());
+    assert_eq!(named.file().expect("read").refused(), None);
     named.most.1 = 1;
-    assert!(named.file().is_none());
-    let mut long = kept.clone();
-    let (rule, pattern) = (long.file.rules[0].clone(), long.file.patterns[0].clone());
-    long.most.1 = usize::MAX;
-    long.file.rules = vec![rule; MOST_CODEOWNERS_LINES];
-    long.file.patterns = vec![pattern; MOST_CODEOWNERS_LINES];
-    assert!(long.file().is_some());
-    long.file.rules.push(long.file.rules[0].clone());
-    long.file.patterns.push(long.file.patterns[0].clone());
-    assert!(long.file().is_none());
+    assert!(named.file().expect("read").refused().is_some());
 }
 
 #[test]
@@ -167,25 +156,17 @@ fn the_kept_form_is_pinned_to_its_number() {
         written,
         serde_json::json!({
             "key": {"source": "forge", "repository": "o/r", "reference": "main"},
-            "form": 1,
+            "form": 2,
             "path": "CODEOWNERS",
             "etag": "\"e1\"",
             "at": "1970-01-01T00:00:00Z",
             "most": [131_072, 200],
             "file": {
                 "dialect": "gitlab",
-                "rules": [{
-                    "owners": [{"kind": "role", "written": "@@maintainer"}],
-                    "negative": false,
-                    "section": 1
-                }],
-                "patterns": ["(?s)^(?:.*/)?docs/(?:.*/)?[^/]*$"],
-                "sections": ["codeowners", "Docs"],
-                "skipped": [],
-                "refused": null
+                "text": "[Docs] @docs\ndocs/ @@maintainer\n"
             }
         }),
-        "a change to how a file is read changes what is kept: raise KEPT_CODEOWNERS with it"
+        "a change to what is kept: raise KEPT_CODEOWNERS with it"
     );
-    assert_eq!(KEPT_CODEOWNERS, 1);
+    assert_eq!(KEPT_CODEOWNERS, 2);
 }

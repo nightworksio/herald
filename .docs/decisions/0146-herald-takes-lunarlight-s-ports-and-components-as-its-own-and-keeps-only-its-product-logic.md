@@ -99,6 +99,47 @@ the decisions above say:
   title a forge holds. A title is still read up to its first 256
   characters, so every package a pattern reads, and the bump groups keyed
   by it, stay as they were.
+- **A CODEOWNERS file is read by lunarlight-codeowners and kept as its
+  text.** A kept file's record holds the file's text, form 2
+  (`KEPT_CODEOWNERS`), and is read again from it; a record of form 1 is
+  read again in full once, on its source's next poll. The changes below
+  are each how herald reads a file now.
+- **A GitLab entry naming an owner takes no default owners.** An entry
+  whose rest of the line writes anything, even no owner GitLab reads,
+  keeps it in place of its heading's owners: `none/ plain` under
+  `[Docs] @d` gives `none/` no owner. GitLab's
+  `ee/lib/gitlab/code_owners/file.rb` takes
+  `entry_owners.presence || section.default_owners`.
+- **A GitHub or GitLab pattern over 1024 characters is read.** A pattern
+  is skipped only past the 4096 bytes a lunarlight-glob glob holds ("its
+  pattern is longer than a glob holds").
+- **Forgejo patterns are compiled as lunarlight-codeowners compiles
+  them.** A file of 400 lines of `\\w{2}`, once refused for compiling
+  past 16 MiB together, is read; a file past that bound is still refused.
+  `x\{9999}` is skipped as no regular expression that is read ("invalid
+  repeat count"), not as compiling past 256 KiB.
+- **A Forgejo line holding only `\` is no skipped line.** It is read as
+  nothing, as a blank line is.
+- **A Forgejo line of 64 KiB or more ends the file.** It is skipped, and
+  no line after it is read.
+- **A GitLab entry repeating a pattern of its section is named.** The
+  earlier entry is listed as skipped: "line N writes the same pattern in
+  the same section, and GitLab keeps only the last". Who owns a path does
+  not change.
+- **A first GitLab heading `[CODEOWNERS]` opens a section of its own.**
+  Written in another case than `codeowners`, as the file's first heading,
+  it is a section of that name, which names an area.
+- **A GitHub line naming an owner herald cannot name an area by is
+  read.** Such an owner, longer than 128 characters or holding a control
+  character, is left out, and the line still decides the paths it
+  matches, where it was skipped before.
+- **The doctor words a skipped line and a refused file as
+  lunarlight-codeowners does.** It quotes with backticks ("GitHub does
+  not read a pattern starting with `!`"), says "more than are read"
+  without the bound for a line naming too many owners, and refuses a file
+  as "the file is N bytes long, and at most M are read" or "the file has
+  N lines, and at most M are read". The refusals of a file longer than a
+  source reads, or naming more areas than it reads, keep herald's wording.
 
 ## Alternatives
 

@@ -399,7 +399,7 @@ fn an_unchanged_file_whose_kept_form_does_not_read_back_is_read_again_in_full() 
     let places = codeowning(&["CODEOWNERS"], 4096);
     let kept = kept_at("CODEOWNERS", "src/ @org/kept\n", &places);
     let mut written = serde_json::to_value(&kept).unwrap();
-    written["file"]["patterns"] = serde_json::json!(["("]);
+    written["file"]["text"] = serde_json::json!("x".repeat(4097));
     let broken: KeptCodeowners = serde_json::from_value(written).unwrap();
     let http = ScriptedHttp::new(vec![
         text(304, ""),

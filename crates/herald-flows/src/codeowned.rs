@@ -2,8 +2,8 @@
 //! globs, or its repository's CODEOWNERS file, read once a round per
 //! repository and branch, each GitLab top-level `@name` it writes looked
 //! up once (ADR-0071, ADR-0073). Where the store keeps pull requests, each
-//! file read is kept with its forge's validator, and a file unchanged
-//! since is neither downloaded nor read again (ADR-0074).
+//! file read is kept with its text and its forge's validator, and a file
+//! unchanged since is not downloaded again (ADR-0074).
 
 use std::collections::{BTreeMap, BTreeSet};
 

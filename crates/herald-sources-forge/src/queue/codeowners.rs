@@ -34,8 +34,8 @@ pub(crate) const fn dialect(forge: Forge) -> Dialect {
 /// `codeowning.0`'s places it is found at, asked through `http`; none
 /// where it is at none. The place `codeowning.1` was kept from, where it
 /// was read under the same dialect and bounds, is asked conditionally,
-/// and an unchanged file there is the kept one, neither downloaded nor
-/// read (ADR-0074). No more of an answer is downloaded than
+/// and an unchanged file there is the kept one, read from its kept text
+/// and not downloaded (ADR-0074). No more of an answer is downloaded than
 /// `codeowning.most` bytes, or the bytes a file is read by default where
 /// that is more, so a forge's error answer still reads: a longer file is
 /// refused unread.
