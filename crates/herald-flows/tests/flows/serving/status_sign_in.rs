@@ -8,8 +8,9 @@ use herald_core::{
     ActivityDay, Happened, Happening, OfRepository, OnPull, PressAnswer, RunKind, Verb,
 };
 use herald_pages::{COOKIE, Held, PENDING_PURPOSE, Pending, SIGN_IN_HEADERS};
-use herald_ports::{Activity as _, Sealing, Secret};
+use herald_ports::{Activity as _, Sealing};
 use jiff::SignedDuration;
+use lunarlight_secret::Secret;
 
 use super::*;
 
@@ -380,7 +381,7 @@ fn a_pending_sign_in_sealed_for_another_source_or_ended_opens_nothing() {
             purpose: PENDING_PURPOSE,
             bound,
         };
-        let secret = Secret::new("the status page's link key", key.key.clone());
+        let secret = Secret::named("the status page's link key", key.key.clone());
         let held = pollster::block_on(FakeSigner.seal(&secret, sealing, &pending.plain())).unwrap();
         format!("{COOKIE}={}", Held::Pending(held).value())
     };
@@ -392,7 +393,7 @@ fn a_pending_sign_in_sealed_for_another_source_or_ended_opens_nothing() {
         "{COOKIE}={}",
         Held::Pending(
             pollster::block_on(FakeSigner.seal(
-                &Secret::new("the status page's link key", key.key.clone()),
+                &Secret::named("the status page's link key", key.key.clone()),
                 Sealing {
                     purpose: PENDING_PURPOSE,
                     bound: b"gate",

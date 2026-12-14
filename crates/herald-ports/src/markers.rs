@@ -7,8 +7,8 @@ use herald_core::Algorithm;
 
 use crate::crypto::{CryptoError, Signer};
 use crate::http::HttpError;
-use crate::secret::Secret;
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_secret::Secret;
 
 /// Why a destination's posts could not be read.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -70,7 +70,7 @@ impl fmt::Display for MarkersError {
 /// When `signer` cannot compute the MAC.
 pub async fn marker<G: Signer>(
     signer: &G,
-    key: &Secret,
+    key: &Secret<String>,
     message: &[u8],
 ) -> Result<Marker, CryptoError> {
     signer
@@ -122,12 +122,12 @@ mod tests {
         fn sign(
             &self,
             algorithm: Algorithm,
-            key: &Secret,
+            key: &Secret<String>,
             message: &[u8],
         ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
             let signed = if key.expose() == "bad" {
                 Err(CryptoError::BadKey {
-                    name: key.name().to_owned(),
+                    name: key.name().unwrap_or_default().to_owned(),
                 })
             } else {
                 Ok([format!("{algorithm:?}").as_bytes(), message].concat())
@@ -138,7 +138,7 @@ mod tests {
         fn public(
             &self,
             _: Algorithm,
-            _: &Secret,
+            _: &Secret<String>,
         ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
             std::future::ready(Ok(Vec::new()))
         }
@@ -146,18 +146,18 @@ mod tests {
 
     #[test]
     fn a_marker_is_the_hmac_of_its_message_under_the_key() {
-        let key = Secret::new("K", "k");
+        let key = Secret::named("K", "k");
         assert_eq!(
             pollster::block_on(marker(&Echo, &key, b"m")),
             Ok(Marker::of(b"HmacSha256m"))
         );
-        let bad = Secret::new("K", "bad");
+        let bad = Secret::named("K", "bad");
         assert!(pollster::block_on(marker(&Echo, &bad, b"m")).is_err());
     }
 
     #[test]
     fn the_echo_has_no_public_half() {
-        let key = Secret::new("K", "k");
+        let key = Secret::named("K", "k");
         assert_eq!(
             pollster::block_on(Echo.public(Algorithm::Ed25519, &key)),
             Ok(Vec::new())

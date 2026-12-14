@@ -4,9 +4,10 @@
 use herald_core::{ActLine, Sent, Text};
 use herald_dest_matrix::{Matrix, RouteOptions};
 use herald_kinds::{Reach, Telling};
-use herald_ports::{Response, Secret};
+use herald_ports::Response;
 use herald_testing::ScriptedHttp;
 use jiff::Timestamp;
+use lunarlight_secret::Secret;
 use serde_json::json;
 
 const POST: &str = "$post";
@@ -14,7 +15,7 @@ const POST: &str = "$post";
 fn matrix() -> Matrix {
     Matrix::new(
         "https://matrix.example",
-        Secret::new("HERALD_MATRIX_TOKEN", "test-token"),
+        Secret::named("HERALD_MATRIX_TOKEN", "test-token"),
         RouteOptions {
             room: "!abcdefg:matrix.example".to_owned(),
         },

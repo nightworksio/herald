@@ -25,7 +25,7 @@ use herald_core::{
     Event, EventsRead, Listed, Owner, Polled, PrereleaseRule, SecretRef, Selection, Visibility,
 };
 use herald_kinds::{Changed, Credential, Polling, Rounded, SourceConfig as _};
-use herald_ports::{Http, HttpError, Request, Response, Secret};
+use herald_ports::{Http, HttpError, Request, Response};
 use herald_sources_forge::{
     AlertAction, Alerts, ForgeSource, GhcrOptions, GhcrSource, Pulls, RunFrom, Runs, SourceOptions,
     DeploymentAnnounce, DeploymentState, Deployments, Milestones, Transport, ci_deployment,
@@ -34,6 +34,7 @@ use herald_sources_forge::{
 use herald_sources_forge::{Forge, Hooked, Repository, Signals};
 use herald_wire::PARSE_LIMIT;
 use libfuzzer_sys::fuzz_target;
+use lunarlight_secret::Secret;
 
 const FORGES: [Forge; 3] = [Forge::GitHub, Forge::GitLab, Forge::Forgejo];
 
@@ -98,7 +99,7 @@ fn owned(bytes: &[u8]) {
             names: None,
         };
         let Polling::Many(expand) =
-            source.poller(Some(Credential::Named(Secret::new("TOKEN", "t"))), false)
+            source.poller(Some(Credential::Named(Secret::named("TOKEN", "t"))), false)
         else {
             continue;
         };
@@ -158,7 +159,7 @@ fn images(bytes: &[u8]) {
         },
     };
     let Polling::Many(expand) =
-        source.poller(Some(Credential::Named(Secret::new("TOKEN", "t"))), false)
+        source.poller(Some(Credential::Named(Secret::named("TOKEN", "t"))), false)
     else {
         panic!("an owner's images are polled as members");
     };
@@ -627,7 +628,7 @@ fn queued(bytes: &[u8]) {
             },
             names: None,
         };
-        for token in [None, Some(Credential::Named(Secret::new("TOKEN", "t")))] {
+        for token in [None, Some(Credential::Named(Secret::named("TOKEN", "t")))] {
             let Some(queue) = source.queue(token) else {
                 continue;
             };
@@ -772,7 +773,7 @@ fn scoped(http: &Answering, most: herald_kinds::Most) {
             },
             names: None,
         };
-        for token in [None, Some(Credential::Named(Secret::new("TOKEN", "t")))] {
+        for token in [None, Some(Credential::Named(Secret::named("TOKEN", "t")))] {
             let Some(queue) = source.queue(token) else {
                 continue;
             };

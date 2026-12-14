@@ -6,7 +6,7 @@
 use herald_config::{Config, Uses, load};
 use herald_core::SecretRef;
 use herald_peers::multibase::ed25519_public;
-use herald_ports::Secret;
+use lunarlight_secret::Secret;
 
 const FEDERATION: &str = r#"
 [federation]
@@ -65,7 +65,7 @@ fn pushed(config: &Config) -> (String, bool) {
         .reach(
             &config.routes[0].options,
             "",
-            Secret::new("HERALD_KEY_NEW", "k"),
+            Secret::named("HERALD_KEY_NEW", "k"),
         )
         .unwrap();
     let pushed = reached.pushes().unwrap();

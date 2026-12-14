@@ -10,8 +10,9 @@ use herald_core::{media, status};
 use herald_peers::answer::{Answer, Bounds, Unanswered, checked};
 use herald_peers::discovery;
 use herald_peers::keys::{Key, KeySet, Unkeyed, Unrotated};
-use herald_ports::{Algorithm, Http, Method, Request, Response, SecretText, Verifier};
+use herald_ports::{Algorithm, Http, Method, Request, Response, Verifier};
 use jiff::Timestamp;
+use lunarlight_secret::SecretText;
 
 /// Where a peer's discovery document is, and what bounds its answer.
 #[derive(Debug, Clone, Copy)]

@@ -5,8 +5,9 @@ use herald_kinds::{
     GITHUB_TOKEN, Grant, Host, Job, Local, Opened, Opening, Permit, StoreApp, StoreConfig,
     StoreKind, When, call,
 };
-use herald_ports::{Boxed, Method, RecordOptions, Secret};
+use herald_ports::{Boxed, Method, RecordOptions};
 use herald_wire::github;
+use lunarlight_secret::Secret;
 
 use crate::{LockLease, RepoVariables, StoreOptions, Writer};
 
@@ -162,11 +163,13 @@ impl StoreConfig for StoreOptions {
             let writer = if let (Some(app), None) = (&self.app, &self.token) {
                 let minting = Arc::clone(&opening);
                 let (app, repository) = (app.clone(), repository.clone().into_owned());
-                Writer::Minted(Arc::new(move || -> Boxed<'o, Result<Secret, String>> {
-                    let minting = Arc::clone(&minting);
-                    let (app, repository) = (app.clone(), repository.clone());
-                    Box::pin(async move { minting.variables_token(&app, &repository).await })
-                }))
+                Writer::Minted(Arc::new(
+                    move || -> Boxed<'o, Result<Secret<String>, String>> {
+                        let minting = Arc::clone(&minting);
+                        let (app, repository) = (app.clone(), repository.clone());
+                        Box::pin(async move { minting.variables_token(&app, &repository).await })
+                    },
+                ))
             } else {
                 let token = self.token.as_ref().ok_or(ONE_WRITER)?;
                 Writer::Token(opening.secret(token.secret.as_str(), NEEDS_TOKEN).await?)

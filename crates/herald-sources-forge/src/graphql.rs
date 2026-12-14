@@ -7,9 +7,10 @@ use std::collections::BTreeMap;
 
 use herald_core::{Address, Cursor, Event, Identity, Listed, Polled, Signal};
 use herald_kinds::Unpolled;
-use herald_ports::{DynHttp, Erased, Http as _, Method, Request, Response, SecretText};
+use herald_ports::{DynHttp, Erased, Http as _, Method, Request, Response};
 use herald_wire::SourceError;
 use jiff::Timestamp;
+use lunarlight_secret::SecretText;
 use serde::Deserialize;
 use serde_json::{Value, json};
 

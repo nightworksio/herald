@@ -7,10 +7,9 @@ use herald_core::{Sent, Waits};
 use herald_kinds::Probe;
 use herald_oauth::microsoft::{self, App};
 use herald_oauth::{Held, Service, google};
-use herald_ports::{
-    Dial, DynHttp, DynSigner, HttpError, Opening, Request, SecretText, Stream, Streams,
-};
+use herald_ports::{Dial, DynHttp, DynSigner, HttpError, Opening, Request, Stream, Streams};
 use jiff::Timestamp;
+use lunarlight_secret::SecretText;
 
 pub use dialogue::{
     Act, Auth, Errand, Garbled, INJECTED, LINE_MOST, REPLY_LINES, REPLY_MOST, Replies, Reply, SMTP,

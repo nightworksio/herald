@@ -9,8 +9,9 @@ use herald_core::{
     AnswerButton, Answering, Asked, DestinationName, Duration, OfferButton, OfferId, Place,
     Pressed, Stage, Text, Verb, Worded, convert, digest, status, unreserved, worded,
 };
-use herald_ports::{Method, Request, Response, Secret, SecretText};
+use herald_ports::{Method, Request, Response};
 use jiff::Timestamp;
+use lunarlight_secret::{Secret, SecretText};
 use serde_json::{Map, Value, json};
 
 use crate::interactions::{Interactions, Via};
@@ -23,8 +24,8 @@ use crate::request::{BUTTON, CLIENT, HTML, MESSAGE, THREAD, segment};
 pub struct Interacting {
     homeserver: String,
     interactions: Interactions,
-    token: Secret,
-    homeserver_token: Option<Secret>,
+    token: Secret<String>,
+    homeserver_token: Option<Secret<String>>,
 }
 
 /// Where herald's answer to a command goes: the room it was given in,
@@ -233,7 +234,7 @@ impl Interacting {
     /// commands, acting with `token`: the application service's own where
     /// the homeserver pushes to herald, and the bot's where herald syncs.
     #[must_use]
-    pub fn new(homeserver: &str, interactions: Interactions, token: Secret) -> Self {
+    pub fn new(homeserver: &str, interactions: Interactions, token: Secret<String>) -> Self {
         Self {
             homeserver: homeserver.trim_end_matches('/').to_owned(),
             interactions,
@@ -245,7 +246,7 @@ impl Interacting {
     /// How it takes commands, checking each transaction the homeserver
     /// pushes against `token`.
     #[must_use]
-    pub fn presented(self, token: Option<Secret>) -> Self {
+    pub fn presented(self, token: Option<Secret<String>>) -> Self {
         Self {
             homeserver_token: token,
             ..self
@@ -255,7 +256,7 @@ impl Interacting {
     /// The token the homeserver presents with each transaction, where it
     /// is set.
     #[must_use]
-    pub fn homeserver_token(&self) -> Option<&Secret> {
+    pub fn homeserver_token(&self) -> Option<&Secret<String>> {
         self.homeserver_token.as_ref()
     }
 

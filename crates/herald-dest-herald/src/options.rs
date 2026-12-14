@@ -5,7 +5,7 @@ use herald_kinds::{
     Bound, Checking, Destination, DestinationConfig, Fault, Feeding, Placed, Placement, Reached,
 };
 use herald_peers::feed;
-use herald_ports::Secret;
+use lunarlight_secret::Secret;
 use schemars::JsonSchema;
 use serde::Deserialize;
 
@@ -147,7 +147,7 @@ impl DestinationConfig for FeedOptions {
         Some((profile(), None))
     }
 
-    fn reach(&self, placed: &Placed, _: &str, secret: Secret) -> Option<Reached> {
+    fn reach(&self, placed: &Placed, _: &str, secret: Secret<String>) -> Option<Reached> {
         placed.of::<FeedRouteOptions>()?;
         let feeding = self.feeding()?;
         Some(Reached::new(Feed::new(feeding, secret)))

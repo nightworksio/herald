@@ -13,8 +13,8 @@ fn interacting() -> Interacting {
     Interacting::new(interactions, Some(token()), None)
 }
 
-fn token() -> Secret {
-    Secret::new("HERALD_DISCORD_TOKEN", "bot.token-1")
+fn token() -> Secret<String> {
+    Secret::named("HERALD_DISCORD_TOKEN", "bot.token-1")
 }
 
 fn destination() -> DestinationName {
@@ -263,5 +263,8 @@ fn an_interaction_dispatched_is_handed_over_and_others_pass() {
 
 #[test]
 fn a_frame_without_the_token_is_written_as_it_is() {
-    assert_eq!(framed(&json!({ "a": 1 }), &token()).expose(), r#"{"a":1}"#);
+    assert_eq!(
+        framed(&json!({ "a": 1 }), &token()).expose().as_str(),
+        r#"{"a":1}"#
+    );
 }

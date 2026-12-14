@@ -69,7 +69,7 @@ impl FastlyHttp {
             .map_err(HttpError::unreachable)?;
         let mut asked = fastly::Request::new(method, url.as_str());
         for (name, value) in &request.headers {
-            asked.append_header(name.as_str(), value.expose());
+            asked.append_header(name.as_str(), value.expose().as_str());
         }
         asked.set_body(request.body.clone());
         let mut answer = asked

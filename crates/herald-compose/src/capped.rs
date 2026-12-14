@@ -35,7 +35,8 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::task::Poll;
 
-    use herald_ports::{Method, SecretText};
+    use herald_ports::Method;
+    use lunarlight_secret::SecretText;
 
     use super::*;
 

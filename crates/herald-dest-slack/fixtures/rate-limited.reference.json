@@ -47,7 +47,7 @@
           "unfurl_media": false
         },
         "headers": {
-          "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
+          "Authorization": "Bearer [REDACTED:HERALD_SLACK_TOKEN]",
           "Content-Type": "application/json; charset=utf-8",
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
@@ -112,7 +112,7 @@
           "unfurl_media": false
         },
         "headers": {
-          "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
+          "Authorization": "Bearer [REDACTED:HERALD_SLACK_TOKEN]",
           "Content-Type": "application/json; charset=utf-8",
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
@@ -174,7 +174,7 @@
           "unfurl_media": false
         },
         "headers": {
-          "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
+          "Authorization": "Bearer [REDACTED:HERALD_SLACK_TOKEN]",
           "Content-Type": "application/json; charset=utf-8",
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
@@ -232,7 +232,7 @@
           "unfurl_media": false
         },
         "headers": {
-          "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
+          "Authorization": "Bearer [REDACTED:HERALD_SLACK_TOKEN]",
           "Content-Type": "application/json; charset=utf-8",
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },

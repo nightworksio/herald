@@ -6,8 +6,9 @@
 use std::fmt;
 
 use herald_core::{Permission, Rerun, SecretRef};
-use herald_ports::{Boxed, DynHttp, HttpError, OperatorToken, Response, Secret};
+use herald_ports::{Boxed, DynHttp, HttpError, OperatorToken, Response};
 use jiff::SignedDuration;
+use lunarlight_secret::Secret;
 
 use crate::Credential;
 use crate::source::{Installed, Unpolled};
@@ -68,7 +69,7 @@ pub struct Device {
     /// The page they enter it at.
     pub verification: String,
     /// The device code herald asks with.
-    pub device_code: Secret,
+    pub device_code: Secret<String>,
     /// How long herald waits between asks.
     pub interval: SignedDuration,
     /// How long the code lasts.
@@ -289,7 +290,7 @@ mod tests {
         let device = Device {
             user_code: "WDJB-MJHT".to_owned(),
             verification: "https://github.com/login/device".to_owned(),
-            device_code: Secret::new("the device code", "device-value"),
+            device_code: Secret::named("the device code", "device-value"),
             interval: SignedDuration::from_secs(5),
             expires: SignedDuration::from_mins(15),
         };

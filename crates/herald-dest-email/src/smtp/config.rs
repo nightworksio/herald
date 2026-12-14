@@ -3,7 +3,8 @@ use std::net::IpAddr;
 use herald_core::SecretRef;
 use herald_kinds::Fault;
 use herald_oauth::google;
-use herald_ports::{Dial, Opening, Secret, loopback};
+use herald_ports::{Dial, Opening, loopback};
+use lunarlight_secret::Secret;
 
 use super::{Auth, EXCHANGE, Login, Oauth, Smtp, port};
 use crate::address::{AddrSpec, host_name};
@@ -277,7 +278,11 @@ impl DestinationOptions {
 
     /// Its SMTP server, signed in to with `secret`, its credential, and
     /// `read`, a Google client's secret where it is read beside it.
-    pub(crate) fn smtp(&self, secret: Secret, read: Option<Secret>) -> Option<Smtp> {
+    pub(crate) fn smtp(
+        &self,
+        secret: Secret<String>,
+        read: Option<Secret<String>>,
+    ) -> Option<Smtp> {
         let Dial {
             host,
             port,

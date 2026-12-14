@@ -60,7 +60,7 @@ impl Http for WasiHttp {
                 .method(method(&request)?)
                 .uri(url.as_str());
             for (name, value) in &request.headers {
-                asked = asked.header(name.as_str(), value.expose());
+                asked = asked.header(name.as_str(), value.expose().as_str());
             }
             let asked = asked
                 .body(wstd::http::Body::from(request.body.clone()))

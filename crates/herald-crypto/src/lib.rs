@@ -14,7 +14,8 @@ use std::future::{Future, ready};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use herald_keys::{Public, private_key, subject};
-use herald_ports::{Algorithm, CryptoError, Sealing, Secret, Signer, Verifier};
+use herald_ports::{Algorithm, CryptoError, Sealing, Signer, Verifier};
+use lunarlight_secret::Secret;
 use ring::aead::{AES_256_GCM, Aad, LessSafeKey, NONCE_LEN, Nonce, UnboundKey};
 use ring::hkdf::{HKDF_SHA256, Salt};
 use ring::hmac;
@@ -39,22 +40,27 @@ pub struct RingSigner {
 #[derive(Debug, Clone, Copy, Default)]
 pub struct RingVerifier;
 
-fn pkcs8(key: &Secret) -> Option<Zeroizing<Vec<u8>>> {
+fn pkcs8(key: &Secret<String>) -> Option<Zeroizing<Vec<u8>>> {
     private_key(key.expose()).map(Zeroizing::new)
 }
 
 impl RingSigner {
-    fn rsa_pair(&self, key: &Secret) -> Option<Arc<RsaKeyPair>> {
+    fn rsa_pair(&self, key: &Secret<String>) -> Option<Arc<RsaKeyPair>> {
         let mut pairs = self.pairs.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(pair) = pairs.get(key.name()) {
+        if let Some(pair) = pairs.get(key.name().unwrap_or_default()) {
             return Some(Arc::clone(pair));
         }
         let pair = Arc::new(RsaKeyPair::from_pkcs8(&pkcs8(key)?).ok()?);
-        pairs.insert(key.name().to_owned(), Arc::clone(&pair));
+        pairs.insert(key.name().unwrap_or_default().to_owned(), Arc::clone(&pair));
         Some(pair)
     }
 
-    fn signed(&self, algorithm: Algorithm, key: &Secret, message: &[u8]) -> Option<Vec<u8>> {
+    fn signed(
+        &self,
+        algorithm: Algorithm,
+        key: &Secret<String>,
+        message: &[u8],
+    ) -> Option<Vec<u8>> {
         match algorithm {
             Algorithm::HmacSha256 => {
                 let key = hmac::Key::new(hmac::HMAC_SHA256, key.expose().as_bytes());
@@ -79,7 +85,7 @@ impl RingSigner {
         }
     }
 
-    fn public_half(&self, algorithm: Algorithm, key: &Secret) -> Option<Vec<u8>> {
+    fn public_half(&self, algorithm: Algorithm, key: &Secret<String>) -> Option<Vec<u8>> {
         match algorithm {
             Algorithm::HmacSha256 => None,
             Algorithm::Ed25519 => {
@@ -95,7 +101,7 @@ impl RingSigner {
 }
 
 /// The AES-256-GCM key HKDF-SHA256 derives from `key` for `purpose`.
-fn sealing(key: &Secret, purpose: &str) -> Option<LessSafeKey> {
+fn sealing(key: &Secret<String>, purpose: &str) -> Option<LessSafeKey> {
     let extracted = Salt::new(HKDF_SHA256, &[]).extract(key.expose().as_bytes());
     let info = [purpose.as_bytes()];
     let derived = extracted.expand(&info, &AES_256_GCM).ok()?;
@@ -103,7 +109,7 @@ fn sealing(key: &Secret, purpose: &str) -> Option<LessSafeKey> {
 }
 
 /// `plain` sealed under `key` as `with` says, a fresh nonce first.
-fn sealed(key: &Secret, with: Sealing<'_>, plain: &[u8]) -> Option<Vec<u8>> {
+fn sealed(key: &Secret<String>, with: Sealing<'_>, plain: &[u8]) -> Option<Vec<u8>> {
     let sealing = sealing(key, with.purpose)?;
     let mut nonce = [0; NONCE_LEN];
     SystemRandom::new().fill(&mut nonce).ok()?;
@@ -119,7 +125,7 @@ fn sealed(key: &Secret, with: Sealing<'_>, plain: &[u8]) -> Option<Vec<u8>> {
 }
 
 /// What `sealed` holds, sealed under `key` as `with` says.
-fn opened(key: &Secret, with: Sealing<'_>, sealed: &[u8]) -> Option<Vec<u8>> {
+fn opened(key: &Secret<String>, with: Sealing<'_>, sealed: &[u8]) -> Option<Vec<u8>> {
     let sealing = sealing(key, with.purpose)?;
     let (nonce, held) = sealed.split_at_checked(NONCE_LEN)?;
     let nonce = Nonce::try_assume_unique_for_key(nonce).ok()?;
@@ -134,13 +140,13 @@ impl Signer for RingSigner {
     fn sign(
         &self,
         algorithm: Algorithm,
-        key: &Secret,
+        key: &Secret<String>,
         message: &[u8],
     ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
         ready(
             self.signed(algorithm, key, message)
                 .ok_or_else(|| CryptoError::BadKey {
-                    name: key.name().to_owned(),
+                    name: key.name().unwrap_or_default().to_owned(),
                 }),
         )
     }
@@ -148,12 +154,12 @@ impl Signer for RingSigner {
     fn public(
         &self,
         algorithm: Algorithm,
-        key: &Secret,
+        key: &Secret<String>,
     ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
         ready(
             self.public_half(algorithm, key)
                 .ok_or_else(|| CryptoError::BadKey {
-                    name: key.name().to_owned(),
+                    name: key.name().unwrap_or_default().to_owned(),
                 }),
         )
     }
@@ -165,24 +171,24 @@ impl Signer for RingSigner {
 
     fn seal(
         &self,
-        key: &Secret,
+        key: &Secret<String>,
         sealing: Sealing<'_>,
         plain: &[u8],
     ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
         ready(sealed(key, sealing, plain).ok_or(CryptoError::Unsealable {
-            name: key.name().to_owned(),
+            name: key.name().unwrap_or_default().to_owned(),
         }))
     }
 
     fn open(
         &self,
-        key: &Secret,
+        key: &Secret<String>,
         sealing: Sealing<'_>,
         sealed: &[u8],
     ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
         ready(
             opened(key, sealing, sealed).ok_or_else(|| CryptoError::Unsealed {
-                name: key.name().to_owned(),
+                name: key.name().unwrap_or_default().to_owned(),
             }),
         )
     }

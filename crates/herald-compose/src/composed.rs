@@ -225,7 +225,8 @@ where
                     .map(|http| counted(http, &outbound))
             })?
             .bind(binding(&*host, &made))?
-            .hearing(log.heard().clone());
+            .hearing(log.heard().clone())
+            .scrubbing(scrubber.clone());
         let public_outbound = outbound.public();
         let public = Capped::new(
             counted(

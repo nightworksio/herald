@@ -20,13 +20,14 @@ use herald_core::{DestinationName, Hold, Identity, Pending, RouteId, Subscriptio
 use herald_flows::{Connected, Handing, Keys, Ports, Serving, Stop, prepare};
 use herald_ports::{
     Admitted, Clock as _, Deliveries, Http, HttpError, Keyring, KnownKey, Request, Response,
-    Secret, StoreError, Subscriptions, Waiting as _,
+    StoreError, Subscriptions, Waiting as _,
 };
 use herald_records::MemoryKeyring;
 use herald_server::{Heard, HostTimers, Limits, Listener, serve};
 use herald_testing::{
     FakeClock, FakeSecrets, FakeSigner, FakeStore, FakeVerifier, ScriptedSockets,
 };
+use lunarlight_secret::Secret;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::Notify;
@@ -773,7 +774,7 @@ async fn a_round_is_run_where_its_request_carries_the_round_secret() {
     let (listener, address) = listening().await;
     let heard = RefCell::new(Vec::new());
     let stop = Notify::new();
-    let secret = Secret::new("HERALD_ROUND_SECRET", "s3cret");
+    let secret = Secret::named("HERALD_ROUND_SECRET", "s3cret");
     let held = Limits {
         secret: Some(&secret),
         ..limits()
@@ -949,7 +950,7 @@ async fn a_poll_round_steps_the_merge_queues_the_server_runs_after_the_poll_and_
     let (listener, address) = listening().await;
     let heard = RefCell::new(Vec::new());
     let stop = Notify::new();
-    let secret = Secret::new("HERALD_ROUND_SECRET", "s3cret");
+    let secret = Secret::named("HERALD_ROUND_SECRET", "s3cret");
     let held = Limits {
         secret: Some(&secret),
         ..limits()

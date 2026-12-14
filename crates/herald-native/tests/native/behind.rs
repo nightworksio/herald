@@ -3,9 +3,10 @@
 //! passes, its compare-and-set as the database's own (ADR-0119).
 
 use herald_native::NativeSqlite;
-use herald_ports::{Http, HttpError, Request, Response, Secret};
+use herald_ports::{Http, HttpError, Request, Response};
 use herald_records::{Behind, Dialect, RecordStore, Served, SqlRecords};
 use herald_testing::{keyring_conformance, store_conformance};
+use lunarlight_secret::Secret;
 
 const TOKEN: &str = "store-reader";
 
@@ -29,7 +30,7 @@ impl Http for Endpoint {
         let presented = request
             .headers
             .iter()
-            .any(|(name, value)| name == "Authorization" && value.expose() == bearer);
+            .any(|(name, value)| name == "Authorization" && value.expose().as_str() == bearer);
         if !presented {
             return Ok(Response {
                 status: 401,
@@ -62,7 +63,7 @@ fn behind(token: &str) -> Behind<Endpoint> {
             sql: NativeSqlite::in_memory().unwrap(),
         },
         "https://herald.example/store",
-        Secret::new("HERALD_STORE_TOKEN", token),
+        Secret::named("HERALD_STORE_TOKEN", token),
     )
 }
 
@@ -80,7 +81,7 @@ fn records_behind_a_store_endpoint_are_sealed_as_the_server_s_own_are() {
         behind(TOKEN),
         Dialect::Sqlite,
         herald_ports::RecordOptions {
-            seal: Some(Secret::new("HERALD_STORE_KEY", "a key")),
+            seal: Some(Secret::named("HERALD_STORE_KEY", "a key")),
             ..herald_ports::RecordOptions::default()
         },
     ))

@@ -5,12 +5,12 @@ use herald_core::{Cursor, Identity, Signal, SourceName};
 use herald_flows::{
     Fresh, Outcome, Ports, PrepareError, Remembered, Stop, Sweep, UnreadSecret, poll, prepare,
 };
-use herald_ports::SecretError;
 use herald_ports::{Announcements, Cursors};
 use herald_sources_feed::FeedOptions;
 use herald_sources_forge::{ForgeSource, SourceOptions};
 use herald_sources_registry::{Registry, RegistryOptions, RegistrySource};
 use herald_testing::{FakeClock, FakeSigner};
+use lunarlight_secret::SecretError;
 
 use crate::harness::*;
 

@@ -2,7 +2,8 @@
 //! registered and its opt-in roles listed or made (ADR-0016).
 
 use herald_kinds::{Made, Setup, SetupNeeds, SetupStep, SetupTask};
-use herald_ports::{Request, Response, Secret};
+use herald_ports::{Request, Response};
+use lunarlight_secret::Secret;
 
 use crate::config::KIND;
 use crate::interact::{Interacting, accepted, listed, made};
@@ -61,7 +62,7 @@ fn asked(task: SetupTask<'_>) -> Result<(), String> {
 fn request(
     options: &DestinationOptions,
     interactions: &Interactions,
-    bot: Secret,
+    bot: Secret<String>,
     task: SetupTask<'_>,
 ) -> Result<(String, Request), String> {
     asked(task)?;
@@ -267,7 +268,7 @@ mod tests {
             Some("chat's bot token was not read".to_owned())
         );
         let made = || Made {
-            secrets: vec![Secret::new("DISCORD_BOT", "bot")],
+            secrets: vec![Secret::named("DISCORD_BOT", "bot")],
             tokens: Vec::new(),
         };
         let registration = SetupTask::Registration {
@@ -291,13 +292,13 @@ mod tests {
         let (base, request) = request(
             &set,
             set.interactions.as_ref().unwrap(),
-            Secret::new("DISCORD_BOT", "bot"),
+            Secret::named("DISCORD_BOT", "bot"),
             SetupTask::Commands,
         )
         .unwrap();
         assert_eq!(base, "https://discord.com/api/v10");
         assert_eq!(
-            request.url.expose(),
+            request.url.expose().as_str(),
             "https://discord.com/api/v10/applications/123456789012345678/commands"
         );
         assert_eq!(

@@ -2,7 +2,8 @@ use herald_core::{
     ActLine, Announcement, Declined, Entry, NO_PART, Phrase, Step, Subscribe, safe_url, unreserved,
 };
 use herald_kinds::Telling;
-use herald_ports::{Credential, Method, Request, SecretText};
+use herald_ports::{Credential, Method, Request};
+use lunarlight_secret::SecretText;
 use serde_json::{Map, Value, json};
 
 use crate::interact::{acts_block, subscribe_block};

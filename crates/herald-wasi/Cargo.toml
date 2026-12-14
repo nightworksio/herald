@@ -46,5 +46,8 @@ wstd = "0.6"
 [target.'cfg(all(target_arch = "wasm32", target_os = "wasi"))'.dev-dependencies]
 herald-compose = { workspace = true, features = ["conformance"] }
 
+[dependencies]
+lunarlight-secret.workspace = true
+
 [lints]
 workspace = true

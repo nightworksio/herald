@@ -5,7 +5,8 @@ use herald_core::{
     Limits, Links, Markup, Measure, MentionStyle, Pins, Profile, Sent, Step, Symbols, Threads,
 };
 use herald_kinds::{Audience, Fed, Feeding, Reach, Signing, UNADVISED, UnreadPosts};
-use herald_ports::{Base, Boxed, DynHttp, DynMarkers, HttpError, Response, Secret};
+use herald_ports::{Base, Boxed, DynHttp, DynMarkers, HttpError, Response};
+use lunarlight_secret::Secret;
 
 use crate::FeedOptions;
 
@@ -25,13 +26,13 @@ const SHOWN: usize = FeedOptions::ENVELOPE_ALLOWED;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Feed {
     feeding: Feeding,
-    key: Secret,
+    key: Secret<String>,
 }
 
 impl Feed {
     /// A feed listing as `feeding` says, its envelopes proved by `key`.
     #[must_use]
-    pub const fn new(feeding: Feeding, key: Secret) -> Self {
+    pub const fn new(feeding: Feeding, key: Secret<String>) -> Self {
         Self { feeding, key }
     }
 }

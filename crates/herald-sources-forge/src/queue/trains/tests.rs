@@ -1,5 +1,6 @@
-use herald_ports::{Response, Secret};
+use herald_ports::Response;
 use herald_testing::ScriptedHttp;
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 use super::*;
@@ -40,7 +41,7 @@ fn pulled(number: u64) -> Pull {
 }
 
 fn trains(http: &ScriptedHttp, pulls: &mut [Pull]) -> Result<(), Unpolled> {
-    let token = Token::Named(Secret::new("TOKEN", "t"));
+    let token = Token::Named(Secret::named("TOKEN", "t"));
     let trained = pollster::block_on(trained(
         &Erased(http),
         (&origin(), Some(&token)),

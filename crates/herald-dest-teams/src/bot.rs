@@ -12,8 +12,9 @@ use herald_core::{
 use herald_kinds::{Probe, Telling};
 use herald_oauth::microsoft::{App, LIFETIME, SIGN_IN};
 use herald_oauth::{Held, Service};
-use herald_ports::{DynHttp, HttpError, Method, Request, Response, Secret, SecretText};
+use herald_ports::{DynHttp, HttpError, Method, Request, Response};
 use jiff::Timestamp;
+use lunarlight_secret::{Secret, SecretText};
 use serde_json::Value;
 use url::Url;
 
@@ -52,7 +53,7 @@ const fn cannot(what: &'static str) -> Declined {
 #[derive(Clone)]
 pub struct Bot {
     app_id: String,
-    password: Secret,
+    password: Secret<String>,
     login: String,
     tenant: String,
     scope: String,
@@ -101,7 +102,12 @@ impl Bot {
     /// The bot `app_id`, its client secret `password`, signing in and
     /// posting through `hosts`, to the conversation `route` names.
     #[must_use]
-    pub fn new(app_id: &str, password: Secret, hosts: Hosts<'_>, route: &RouteOptions) -> Self {
+    pub fn new(
+        app_id: &str,
+        password: Secret<String>,
+        hosts: Hosts<'_>,
+        route: &RouteOptions,
+    ) -> Self {
         let login = hosts.login.trim_end_matches('/').to_owned();
         let service = hosts.service.trim_end_matches('/').to_owned();
         let bases = [&login, &service]
@@ -177,7 +183,7 @@ impl Bot {
         http: &dyn DynHttp,
         now: Timestamp,
         waits: Waits,
-    ) -> Result<Secret, String> {
+    ) -> Result<Secret<String>, String> {
         match self.token(http, now, waits).await {
             Ok(token) => token.map_err(|sent| SERVICE.unsigned(sent)),
             Err(error) => Err(error.to_string()),
@@ -191,7 +197,7 @@ impl Bot {
         http: &dyn DynHttp,
         now: Timestamp,
         waits: Waits,
-    ) -> Result<Result<Secret, Sent>, HttpError> {
+    ) -> Result<Result<Secret<String>, Sent>, HttpError> {
         SERVICE
             .token(&self.held, (http, now, waits), || {
                 ready(self.signing_in().map_err(|declined| declined.to_string()))

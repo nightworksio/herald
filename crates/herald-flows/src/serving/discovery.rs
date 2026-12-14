@@ -9,8 +9,9 @@ use herald_peers::feed::Envelope;
 use herald_peers::keys::{KeySet, method};
 use herald_peers::multibase::ed25519_public;
 use herald_peers::proof;
-use herald_ports::{Algorithm, Clock, Published, Secret, Signer, Store, StoreError, Written};
+use herald_ports::{Algorithm, Clock, Published, Signer, Store, StoreError, Written};
 use jiff::Timestamp;
+use lunarlight_secret::Secret;
 
 use super::replies::{Answered, missing, refusal, replied};
 use super::{Inbound, Serving};
@@ -89,7 +90,7 @@ pub(crate) async fn proved_set<G: Signer>(
     signer: &G,
     (domain, now): (&str, Timestamp),
     set: &KeySet,
-    oldest: Option<&Secret>,
+    oldest: Option<&Secret<String>>,
 ) -> Envelope {
     let mut keys = set.document(domain);
     if let Some((public, secret)) = set.keys.last().zip(oldest)
@@ -129,7 +130,7 @@ pub(super) async fn public_keys<S, C, G: Signer, V, H, P, K>(
 /// The Ed25519 public keys of the secrets `instance` holds, in order.
 pub(crate) async fn publics<G: Signer>(
     signer: &G,
-    instance: &[Secret],
+    instance: &[Secret<String>],
 ) -> Result<Vec<[u8; ED25519_LENGTH]>, String> {
     let mut keys = Vec::new();
     for key in instance {
@@ -137,11 +138,12 @@ pub(crate) async fn publics<G: Signer>(
             .public(Algorithm::Ed25519, key)
             .await
             .map_err(|error| format!("the federation key cannot be read: {error}"))?;
-        keys.push(
-            ed25519_of(&spki).ok_or_else(|| {
-                format!("the federation key {} is not an Ed25519 key", key.name())
-            })?,
-        );
+        keys.push(ed25519_of(&spki).ok_or_else(|| {
+            format!(
+                "the federation key {} is not an Ed25519 key",
+                key.name().unwrap_or_default()
+            )
+        })?);
     }
     Ok(keys)
 }

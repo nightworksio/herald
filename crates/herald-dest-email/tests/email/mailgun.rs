@@ -7,9 +7,10 @@ use herald_dest_email::{
     Addressing, Email, Letter, MAILGUN_BYTES, Mailbox, Mailgun, MessageId, Recipients, hosted,
 };
 use herald_kinds::{Probe, Probing, Reach, Recorded, Signing};
-use herald_ports::{Base, HttpError, Method, Request, Response, Secret};
+use herald_ports::{Base, HttpError, Method, Request, Response};
 use herald_testing::{FakeSigner, ScriptedHttp, sample};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 use crate::common::undeclared_by;
@@ -34,7 +35,7 @@ fn mailgun(region: &str) -> Mailgun {
     Mailgun::new(
         hosted(region).unwrap(),
         "mg.example.org",
-        Secret::new("MAILGUN_API_KEY", key()),
+        Secret::named("MAILGUN_API_KEY", key()),
     )
 }
 
@@ -267,7 +268,7 @@ fn a_request_carries_the_key_as_basic_credentials_shown_by_its_name_alone() {
     let request = &http.requests()[0];
     assert_eq!(
         header(request, "Authorization").as_deref(),
-        Some("Basic «secret:MAILGUN_API_KEY»")
+        Some("Basic [REDACTED:MAILGUN_API_KEY]")
     );
     let given = request
         .headers
@@ -277,7 +278,7 @@ fn a_request_carries_the_key_as_basic_credentials_shown_by_its_name_alone() {
         .1
         .expose();
     assert_eq!(
-        given,
+        given.as_str(),
         format!("Basic {}", herald_core::basic("api", &key()))
     );
     let shown = format!("{:?} {request} {:?}", email(), mailgun("us"));
@@ -422,7 +423,7 @@ fn the_doctor_reads_the_domain_with_the_key_and_sends_nothing() {
     assert_eq!(request.body.len(), 0);
     assert_eq!(
         header(request, "Authorization").as_deref(),
-        Some("Basic «secret:MAILGUN_API_KEY»")
+        Some("Basic [REDACTED:MAILGUN_API_KEY]")
     );
 }
 

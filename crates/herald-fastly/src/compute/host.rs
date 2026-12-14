@@ -5,7 +5,8 @@ use fastly::{ConfigStore, SecretStore};
 use herald_compose::{EGRESS_GUARDED, Host, KvAt, Reaching, SqlAt, UNOFFERED, Unoffered, plain};
 use herald_crypto::{RingSigner, RingVerifier};
 use herald_environment::SystemClock;
-use herald_ports::{Base, Outbound, Secret, SecretError, Secrets};
+use herald_ports::{Base, Outbound};
+use lunarlight_secret::{Secret, SecretError, Secrets};
 
 use super::http::FastlyHttp;
 use super::kv::{FastlyKv, opened};
@@ -18,13 +19,13 @@ pub(super) const STORE: &str = "herald";
 pub(super) struct StoreSecrets;
 
 impl Secrets for StoreSecrets {
-    fn secret(&self, name: &str) -> impl Future<Output = Result<Secret, SecretError>> + Send {
+    fn get(&self, name: &str) -> impl Future<Output = Result<Secret<String>, SecretError>> + Send {
         let found = SecretStore::open(STORE)
             .ok()
             .and_then(|store| store.try_get(name).ok().flatten())
             .and_then(|secret| String::from_utf8(secret.plaintext().to_vec()).ok())
             .filter(|value| !value.is_empty())
-            .map(|value| Secret::new(name, value))
+            .map(|value| Secret::named(name, value))
             .ok_or_else(|| SecretError::Missing {
                 name: name.to_owned(),
             });

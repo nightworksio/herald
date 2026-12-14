@@ -1,5 +1,6 @@
 use herald_core::SecretRef;
-use herald_ports::{Request, Response, Secret};
+use herald_ports::{Request, Response};
+use lunarlight_secret::Secret;
 
 /// What a destination is asked to set up to take commands (ADR-0016).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -88,7 +89,7 @@ pub struct SetupNeeds<'a> {
 #[derive(Debug, Default)]
 pub struct Made {
     /// Each secret it reads, in the order its needs name them.
-    pub secrets: Vec<Secret>,
+    pub secrets: Vec<Secret<String>>,
     /// Each new token, made by the system's random generator.
     pub tokens: Vec<String>,
 }

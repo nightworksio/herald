@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use super::*;
 use crate::{SourceOptions, Token};
 use herald_core::{Checks, Review};
-use herald_ports::Secret;
+use lunarlight_secret::Secret;
 
 fn answer(status: u16, body: &Value) -> Response {
     Response {
@@ -31,7 +31,7 @@ fn listed(
     answers: Vec<Response>,
 ) -> (Result<Vec<Pull>, Unpolled>, Vec<String>) {
     let origin = origin(forge);
-    let token = Token::Named(Secret::new("TOKEN", "t"));
+    let token = Token::Named(Secret::named("TOKEN", "t"));
     let opened = Opened {
         origin: &origin,
         token: tokened.then_some(&token),
@@ -324,7 +324,7 @@ fn a_cost_names_its_path_requests_and_whether_it_reads_mergeability() {
 fn a_queued_repository_reads_its_pulls_through_its_own_path_at_its_most() {
     let queued = Queued {
         origin: origin(Forge::GitHub),
-        token: Some(Token::Named(Secret::new("TOKEN", "t"))),
+        token: Some(Token::Named(Secret::named("TOKEN", "t"))),
         project: "r".to_owned(),
         graphql: "https://ghe.example/api/graphql".to_owned(),
     };
@@ -349,7 +349,7 @@ fn a_queued_repository_reads_its_pulls_through_its_own_path_at_its_most() {
 fn stated_rows(forge: Forge, tokened: bool, stated: bool, named: &str) -> Vec<Visibility> {
     let queued = Queued {
         origin: origin(forge),
-        token: tokened.then(|| Token::Named(Secret::new("TOKEN", "t"))),
+        token: tokened.then(|| Token::Named(Secret::named("TOKEN", "t"))),
         project: "r".to_owned(),
         graphql: "https://api.github.com/graphql".to_owned(),
     };
@@ -528,7 +528,7 @@ fn predicted(
     answers: Vec<Response>,
 ) -> (Result<Vec<Pull>, Unpolled>, ScriptedHttp) {
     let origin = origin(forge);
-    let token = Token::Named(Secret::new("TOKEN", "t"));
+    let token = Token::Named(Secret::named("TOKEN", "t"));
     let opened = Opened {
         origin: &origin,
         token: tokened.then_some(&token),
@@ -635,7 +635,7 @@ fn changed_at(
     };
     let queued = Queued {
         origin: Origin::new(forge, &options, "o/r"),
-        token: Some(Token::Named(Secret::new("TOKEN", "t"))),
+        token: Some(Token::Named(Secret::named("TOKEN", "t"))),
         project: "r".to_owned(),
         graphql: "https://ghe.example/api/graphql".to_owned(),
     };
@@ -701,7 +701,7 @@ fn a_queued_repository_reads_its_codeowners_and_looks_names_up_through_the_confi
     };
     let queued = Queued {
         origin: Origin::new(Forge::GitLab, &options, "o/r"),
-        token: Some(Token::Named(Secret::new("TOKEN", "t"))),
+        token: Some(Token::Named(Secret::named("TOKEN", "t"))),
         project: "r".to_owned(),
         graphql: String::new(),
     };
@@ -768,7 +768,7 @@ fn a_cost_names_how_each_forge_reads_the_merge_queue() {
 /// queue entry, each request's URL it asked, and each body it posted.
 fn queued(forge: Forge, answers: Vec<Response>) -> (Vec<Pull>, Vec<String>, Vec<Value>) {
     let origin = origin(forge);
-    let token = Token::Named(Secret::new("TOKEN", "t"));
+    let token = Token::Named(Secret::named("TOKEN", "t"));
     let opened = Opened {
         origin: &origin,
         token: Some(&token),

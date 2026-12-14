@@ -1,7 +1,8 @@
 //! The roles a subscription gives: given, taken, listed and made.
 
 use herald_core::{Phrase, unreserved};
-use herald_ports::{Method, Request, Response, SecretText};
+use herald_ports::{Method, Request, Response};
+use lunarlight_secret::SecretText;
 use serde_json::{Value, json};
 
 use super::{Interacting, accepted, text};

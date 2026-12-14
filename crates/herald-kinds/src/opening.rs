@@ -5,8 +5,9 @@ use std::path::Path;
 use std::pin::Pin;
 
 use herald_core::SecretRef;
-use herald_ports::{Boxed, Clock, DynHttp, DynKv, DynSecrets, DynSql, DynStore, Owned, Secret};
+use herald_ports::{Boxed, Clock, DynHttp, DynKv, DynSql, DynStore, Owned};
 use jiff::SignedDuration;
+use lunarlight_secret::{DynSecrets, Secret};
 
 /// The token a store reaching GitHub falls back on, as GitHub Actions sets it.
 pub const GITHUB_TOKEN: &str = "GITHUB_TOKEN";
@@ -60,10 +61,14 @@ pub trait Opening: Send + Sync {
     fn kv<'a>(&'a self, at: KvAt<'a>) -> Local<'a, Result<Owned<dyn DynKv>, String>>;
 
     /// The secret `name`, which the store needs as `why` says.
-    fn secret<'a>(&'a self, name: &'a str, why: &'a str) -> Local<'a, Result<Secret, String>> {
+    fn secret<'a>(
+        &'a self,
+        name: &'a str,
+        why: &'a str,
+    ) -> Local<'a, Result<Secret<String>, String>> {
         Box::pin(async move {
             self.secrets()
-                .secret_boxed(name)
+                .get_boxed(name)
                 .await
                 .map_err(|_| format!("{name} is not set; {why}"))
         })
@@ -75,7 +80,7 @@ pub trait Opening: Send + Sync {
         &'a self,
         named: Option<&'a SecretRef>,
         why: &'a str,
-    ) -> Local<'a, Result<Secret, String>> {
+    ) -> Local<'a, Result<Secret<String>, String>> {
         let name = named.map_or(GITHUB_TOKEN, |named| named.secret.as_str());
         self.secret(name, why)
     }
@@ -88,7 +93,7 @@ pub trait Opening: Send + Sync {
         &'a self,
         _app: &'a str,
         _repository: &'a str,
-    ) -> Boxed<'a, Result<Secret, String>> {
+    ) -> Boxed<'a, Result<Secret<String>, String>> {
         Box::pin(std::future::ready(Err(UNMINTED.to_owned())))
     }
 
@@ -131,7 +136,7 @@ pub enum SqlAt<'a> {
     /// A Postgres database, by its connection URL.
     Postgres {
         /// The connection URL.
-        url: &'a Secret,
+        url: &'a Secret<String>,
         /// How long making a connection may take.
         connect: SignedDuration,
         /// How long one statement may run before the database cancels it.

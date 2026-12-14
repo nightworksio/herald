@@ -1,8 +1,9 @@
 use herald_core::Permission;
 use herald_kinds::Gesture;
-use herald_ports::{Method, Secret};
+use herald_ports::Method;
 use herald_testing::ScriptedHttp;
 use jiff::Timestamp;
+use lunarlight_secret::Secret;
 
 use super::*;
 use crate::SourceOptions;
@@ -21,7 +22,7 @@ pub(super) fn writer(forge: Forge, api: Option<&str>) -> ForgeMergeWriter {
     ForgeMergeWriter {
         origin: Origin::new(forge, &options, "o/r"),
         graphql: crate::graphql::graphql_of(forge, &options),
-        token: Token::Named(Secret::new("HERALD_MERGE", write_value())),
+        token: Token::Named(Secret::named("HERALD_MERGE", write_value())),
     }
 }
 
@@ -71,7 +72,7 @@ pub(super) fn bearer(request: &herald_ports::Request) -> Vec<String> {
         .headers
         .iter()
         .filter(|(name, _)| name.eq_ignore_ascii_case("authorization"))
-        .map(|(_, value)| value.expose())
+        .map(|(_, value)| value.expose().to_string())
         .collect()
 }
 
@@ -95,7 +96,7 @@ fn github_is_asked_to_enqueue_the_pull_request_expecting_its_head_with_the_write
         assert_eq!(handed.unwrap(), Answered::Done);
         let request = &http.requests()[0];
         assert_eq!(request.method, Method::Post);
-        assert_eq!(request.url.expose(), endpoint);
+        assert_eq!(request.url.expose().as_str(), endpoint);
         assert_eq!(bearer(request), [format!("Bearer {}", write_value())]);
         assert_eq!(
             http.bodies()[0],
@@ -184,7 +185,7 @@ fn gitlab_adds_the_merge_request_to_its_train_with_its_head_s_sha_once_its_check
         let request = &http.requests()[0];
         assert_eq!(request.method, Method::Post);
         assert_eq!(
-            request.url.expose(),
+            request.url.expose().as_str(),
             "https://git.example/api/v4/projects/o%2Fr/merge_trains/merge_requests/7"
         );
         assert_eq!(bearer(request), [format!("Bearer {}", write_value())]);
@@ -255,7 +256,7 @@ fn a_refusal_is_shown_short_without_control_characters_or_the_credential() {
 fn a_minted_write_credential_is_hidden_from_a_refusal_too() {
     let mut writer = writer(Forge::GitLab, None);
     let minted = herald_kinds::Minted::default();
-    minted.refresh(Some(Secret::new("github_apps.merger", "ghs_minted")));
+    minted.refresh(Some(Secret::named("github_apps.merger", "ghs_minted")));
     writer.token = Token::Minted(std::sync::Arc::new(minted));
     let (_, refused) = handed(
         &writer,
@@ -318,7 +319,7 @@ fn github_is_asked_to_dequeue_the_pull_request_by_its_node_id_with_the_write_cre
         assert_eq!(took.unwrap(), Answered::Done);
         let request = &http.requests()[0];
         assert_eq!(request.method, Method::Post);
-        assert_eq!(request.url.expose(), endpoint);
+        assert_eq!(request.url.expose().as_str(), endpoint);
         assert_eq!(bearer(request), [format!("Bearer {}", write_value())]);
         assert_eq!(
             http.bodies()[0],
@@ -383,12 +384,15 @@ fn gitlab_cancels_the_merge_request_s_auto_merge_which_takes_it_off_the_train() 
     assert_eq!(took.unwrap(), Answered::Done);
     let asked = &http.requests()[0];
     assert_eq!(asked.method, Method::Get);
-    assert_eq!(asked.url.expose(), "https://gitlab.example/api/v4/version");
+    assert_eq!(
+        asked.url.expose().as_str(),
+        "https://gitlab.example/api/v4/version"
+    );
     assert_eq!(bearer(asked), [format!("Bearer {}", write_value())]);
     let request = &http.requests()[1];
     assert_eq!(request.method, Method::Post);
     assert_eq!(
-        request.url.expose(),
+        request.url.expose().as_str(),
         "https://gitlab.example/api/v4/projects/o%2Fr/merge_requests/7/cancel_merge_when_pipeline_succeeds"
     );
     assert_eq!(bearer(request), [format!("Bearer {}", write_value())]);
@@ -452,7 +456,7 @@ fn gitlab_from_19_5_cancels_by_cancel_auto_merge_and_reads_the_merge_request_it_
     );
     assert_eq!(took.unwrap(), Answered::Done);
     assert_eq!(
-        http.requests()[1].url.expose(),
+        http.requests()[1].url.expose().as_str(),
         "https://gitlab.example/api/v4/projects/o%2Fr/merge_requests/7/cancel_auto_merge"
     );
     assert_eq!(
@@ -545,7 +549,7 @@ fn a_gitlab_naming_19_5_that_does_not_route_cancel_auto_merge_is_asked_the_older
         let urls: Vec<String> = http
             .requests()
             .iter()
-            .map(|request| request.url.expose().clone())
+            .map(|request| request.url.expose().to_string())
             .collect();
         assert_eq!(
             urls[1..],

@@ -1,6 +1,7 @@
 use std::io::Write;
 
-use herald_ports::{Scrubber, Secret};
+use herald_ports::Scrubber;
+use lunarlight_secret::Secret;
 
 use super::world::*;
 use crate::*;
@@ -29,7 +30,7 @@ fn a_failing_run_never_prints_a_token_even_where_a_server_echoes_it() {
     let refused = herald(&setup, &world, &ANNOUNCE);
     assert_eq!(refused.code, STOPPED);
     assert!(
-        refused.out.contains("Bot «secret:HERALD_DISCORD_TOKEN»"),
+        refused.out.contains("Bot [REDACTED:HERALD_DISCORD_TOKEN]"),
         "{}",
         refused.out
     );
@@ -56,16 +57,16 @@ fn a_command_that_reads_the_config_writes_through_the_scrubber() {
         .vars
         .insert("HERALD_ROUND_SECRET".to_owned(), "git-branch".to_owned());
     let stored = herald(&setup, &World::default(), &["store"]);
-    assert_eq!(stored.out, "«secret:HERALD_ROUND_SECRET»\n");
+    assert_eq!(stored.out, "[REDACTED:HERALD_ROUND_SECRET]\n");
 }
 
 #[test]
 fn a_line_left_unfinished_is_scrubbed_when_the_writer_is_flushed() {
     let hidden = vec![
-        Secret::new("LONG", "secret-value-long"),
-        Secret::new("SHORT", "secret-value"),
-        Secret::new("ODD", "ééééééééé"),
-        Secret::new("TINY", "one"),
+        Secret::named("LONG", "secret-value-long"),
+        Secret::named("SHORT", "secret-value"),
+        Secret::named("ODD", "ééééééééé"),
+        Secret::named("TINY", "one"),
     ];
     let scrubber = Scrubber::new(herald_config::Log::SCRUB_FROM);
     for secret in &hidden {
@@ -80,7 +81,7 @@ fn a_line_left_unfinished_is_scrubbed_when_the_writer_is_flushed() {
     scrubbing.flush().unwrap();
     assert_eq!(
         String::from_utf8(written).unwrap(),
-        "one «secret:LONG»\ntwo «secret:SHORT»«secret:ODD»é end"
+        "one [REDACTED:LONG]\ntwo [REDACTED:SHORT][REDACTED:ODD]é end"
     );
 }
 
@@ -110,7 +111,7 @@ fn every_secret_the_run_may_resolve_is_hidden_the_longest_first_line_by_line() {
     let found = hidden(&config, &vars);
     let named: Vec<(&str, &str)> = found
         .iter()
-        .map(|secret| (secret.name(), secret.expose()))
+        .map(|secret| (secret.name().unwrap_or_default(), secret.expose().as_str()))
         .collect();
     assert_eq!(
         named,
@@ -174,7 +175,10 @@ fn a_token_minted_as_the_run_goes_is_scrubbed_where_a_server_echoes_it() {
     let run = herald(&setup, &world, &POLL);
     let written = format!("{}{}", run.out, run.err);
     assert!(!written.contains(&minted), "{written}");
-    assert!(written.contains("«secret:github_apps.herald»"), "{written}");
+    assert!(
+        written.contains("[REDACTED:github_apps.herald]"),
+        "{written}"
+    );
 }
 
 #[test]
@@ -261,7 +265,7 @@ fn a_log_variable_naming_no_level_stops_the_run_before_it_starts() {
 fn a_run_s_log_says_once_where_it_holds_more_secret_values_than_many() {
     let scrubber = Scrubber::new(herald_config::Log::SCRUB_FROM);
     for index in 0..=Scrubber::CROWDED.get() {
-        scrubber.keep(&Secret::new("MANY", format!("value-{index:08}")));
+        scrubber.keep(&Secret::named("MANY", format!("value-{index:08}")));
     }
     let log = herald_compose::Log::of(
         &herald_config::Log::default(),
@@ -307,7 +311,7 @@ fn a_secret_given_in_a_file_is_scrubbed_where_a_server_echoes_it() {
     let written = format!("{}{}", run.out, run.err);
     assert!(!written.contains(&token), "{written}");
     assert!(
-        written.contains("Bot «secret:HERALD_DISCORD_TOKEN»"),
+        written.contains("Bot [REDACTED:HERALD_DISCORD_TOKEN]"),
         "{written}"
     );
 }
@@ -317,11 +321,11 @@ fn herald_composed_natively_scrubs_with_the_run_s_own_scrubber() {
     use herald_compose::Host as _;
     let run = Scrubber::new(herald_config::Log::SCRUB_FROM);
     let token = format!("{}{}", "Sh4".repeat(8), "rd".repeat(6));
-    run.keep(&Secret::new("HERALD_SHARED", token.as_str()));
+    run.keep(&Secret::named("HERALD_SHARED", token.as_str()));
     let connect = NATIVE.scrubbing(run);
     let vars = BTreeMap::new();
     let native = stores::Native::new(&vars, &connect);
     let shared = native.scrubber().map(|scrubber| scrubber.scrubbed(&token));
-    assert_eq!(shared.as_deref(), Some("«secret:HERALD_SHARED»"));
+    assert_eq!(shared.as_deref(), Some("[REDACTED:HERALD_SHARED]"));
     assert!(stores::Native::new(&vars, &NATIVE).scrubber().is_none());
 }

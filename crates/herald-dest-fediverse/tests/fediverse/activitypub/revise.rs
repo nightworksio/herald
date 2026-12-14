@@ -5,10 +5,11 @@ use std::sync::Mutex;
 
 use herald_core::{Entry, Facts, Revision, Sent, Signal, Step};
 use herald_dest_fediverse::{ActivityPub, ActorRouteOptions, Audience};
-use herald_ports::{Http, HttpError, Request, Response, Secret};
+use herald_ports::{Http, HttpError, Request, Response};
 use herald_testing::FakeSigner;
 use herald_testing::sample::announcement;
 use jiff::Timestamp;
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 const POST: &str = "113420000000000001";
@@ -55,7 +56,7 @@ fn actor() -> ActivityPub {
     ActivityPub::new(
         "herald.example",
         "",
-        Secret::new("HERALD_ACTIVITYPUB_KEY", "the-key"),
+        Secret::named("HERALD_ACTIVITYPUB_KEY", "the-key"),
         ActorRouteOptions {
             actor: "php-mutation-gate".to_owned(),
             content_warning: None,

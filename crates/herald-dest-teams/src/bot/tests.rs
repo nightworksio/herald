@@ -4,8 +4,8 @@ use jiff::SignedDuration;
 use super::*;
 use crate::cloud::Cloud;
 
-fn password() -> Secret {
-    Secret::new("HERALD_TEAMS_APP_PASSWORD", ["p&", "1 ="].concat())
+fn password() -> Secret<String> {
+    Secret::named("HERALD_TEAMS_APP_PASSWORD", ["p&", "1 ="].concat())
 }
 
 fn bot(threads: Option<bool>) -> Bot {
@@ -129,7 +129,7 @@ fn it_reaches_its_sign_in_service_and_service_url_and_shows_neither_secret_nor_t
     assert!(bot.threads());
     let shown = format!("{bot:?}");
     assert!(
-        shown.contains("«secret:HERALD_TEAMS_APP_PASSWORD»") && !shown.contains("p&"),
+        shown.contains("[REDACTED:HERALD_TEAMS_APP_PASSWORD]") && !shown.contains("p&"),
         "{shown}"
     );
     assert_eq!(bot, bot.clone());

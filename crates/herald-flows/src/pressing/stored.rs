@@ -266,7 +266,10 @@ pub(super) fn standing(
 async fn held_to<A: Actions>(
     actions: &A,
     approver: &dyn TokenApprover,
-    (api, token): (&dyn herald_ports::DynHttp, &herald_ports::Secret),
+    (api, token): (
+        &dyn herald_ports::DynHttp,
+        &lunarlight_secret::Secret<String>,
+    ),
     (record, login, now): (&ApproveToken, &str, Timestamp),
 ) -> Result<(), Result<String, String>> {
     let Err(unowned) = owned(approver, (api, token), login, now).await else {

@@ -8,9 +8,10 @@ use herald_core::{Sent, Step};
 use herald_dest_email::{
     Copying, Email, Gmail, Grant, List, Mailgun, Position, Recipients, hosted,
 };
-use herald_ports::{HttpError, Request, Secret};
+use herald_ports::{HttpError, Request};
 use herald_testing::ScriptedHttp;
 use jiff::SignedDuration;
+use lunarlight_secret::Secret;
 use serde_json::json;
 
 use crate::common::{
@@ -21,7 +22,7 @@ fn mailgun() -> Mailgun {
     Mailgun::new(
         hosted("eu").unwrap(),
         "mg.example.org",
-        Secret::new("MAILGUN_API_KEY", ["key-", &"m".repeat(32)].concat()),
+        Secret::named("MAILGUN_API_KEY", ["key-", &"m".repeat(32)].concat()),
     )
 }
 
@@ -29,7 +30,7 @@ fn gmail() -> Gmail {
     Gmail::new(Grant::Refresh {
         client_id: "client".to_owned(),
         client_secret: None,
-        refresh_token: Secret::new("GMAIL_REFRESH_TOKEN", ["re", "fresh"].concat()),
+        refresh_token: Secret::named("GMAIL_REFRESH_TOKEN", ["re", "fresh"].concat()),
     })
 }
 

@@ -12,9 +12,9 @@ use crate::crypto::{CryptoError, Sealing, Signer, Verifier};
 use crate::http::{Http, HttpError, Request, Response};
 use crate::kv::{Kv, KvError, Pair, Stamped, Versionstamp};
 use crate::markers::{MarkedThread, Markers, MarkersError};
-use crate::secret::{Secret, SecretError, Secrets};
 use crate::sql::{Changed, Sql, SqlError, Statement};
 use crate::timer::Timer;
+use lunarlight_secret::Secret;
 
 /// A future boxed, as a trait object's methods return one.
 pub type Boxed<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
@@ -49,7 +49,7 @@ pub trait DynSigner: Sync {
     fn sign_boxed<'a>(
         &'a self,
         algorithm: Algorithm,
-        key: &'a Secret,
+        key: &'a Secret<String>,
         message: &'a [u8],
     ) -> Boxed<'a, Result<Vec<u8>, CryptoError>>;
 
@@ -57,13 +57,13 @@ pub trait DynSigner: Sync {
     fn public_boxed<'a>(
         &'a self,
         algorithm: Algorithm,
-        key: &'a Secret,
+        key: &'a Secret<String>,
     ) -> Boxed<'a, Result<Vec<u8>, CryptoError>>;
 
     /// `plain` sealed under `key` as `sealing` says.
     fn seal_boxed<'a>(
         &'a self,
-        key: &'a Secret,
+        key: &'a Secret<String>,
         sealing: Sealing<'a>,
         plain: &'a [u8],
     ) -> Boxed<'a, Result<Vec<u8>, CryptoError>>;
@@ -74,7 +74,7 @@ pub trait DynSigner: Sync {
     /// `sealed` opened under `key` as `sealing` says.
     fn open_boxed<'a>(
         &'a self,
-        key: &'a Secret,
+        key: &'a Secret<String>,
         sealing: Sealing<'a>,
         sealed: &'a [u8],
     ) -> Boxed<'a, Result<Vec<u8>, CryptoError>>;
@@ -84,7 +84,7 @@ impl<G: Signer> DynSigner for G {
     fn sign_boxed<'a>(
         &'a self,
         algorithm: Algorithm,
-        key: &'a Secret,
+        key: &'a Secret<String>,
         message: &'a [u8],
     ) -> Boxed<'a, Result<Vec<u8>, CryptoError>> {
         Box::pin(self.sign(algorithm, key, message))
@@ -93,14 +93,14 @@ impl<G: Signer> DynSigner for G {
     fn public_boxed<'a>(
         &'a self,
         algorithm: Algorithm,
-        key: &'a Secret,
+        key: &'a Secret<String>,
     ) -> Boxed<'a, Result<Vec<u8>, CryptoError>> {
         Box::pin(self.public(algorithm, key))
     }
 
     fn seal_boxed<'a>(
         &'a self,
-        key: &'a Secret,
+        key: &'a Secret<String>,
         sealing: Sealing<'a>,
         plain: &'a [u8],
     ) -> Boxed<'a, Result<Vec<u8>, CryptoError>> {
@@ -113,7 +113,7 @@ impl<G: Signer> DynSigner for G {
 
     fn open_boxed<'a>(
         &'a self,
-        key: &'a Secret,
+        key: &'a Secret<String>,
         sealing: Sealing<'a>,
         sealed: &'a [u8],
     ) -> Boxed<'a, Result<Vec<u8>, CryptoError>> {
@@ -143,18 +143,6 @@ impl<V: Verifier> DynVerifier for V {
         signature: &'a [u8],
     ) -> Boxed<'a, bool> {
         Box::pin(self.verify(algorithm, key, message, signature))
-    }
-}
-
-/// [`Secrets`] as a trait object: every `Secrets` is one.
-pub trait DynSecrets: Sync {
-    /// The secret named `name`.
-    fn secret_boxed<'a>(&'a self, name: &'a str) -> Boxed<'a, Result<Secret, SecretError>>;
-}
-
-impl<S: Secrets> DynSecrets for S {
-    fn secret_boxed<'a>(&'a self, name: &'a str) -> Boxed<'a, Result<Secret, SecretError>> {
-        Box::pin(self.secret(name))
     }
 }
 
@@ -337,19 +325,23 @@ impl Signer for Erased<'_, dyn DynSigner + '_> {
     async fn sign(
         &self,
         algorithm: Algorithm,
-        key: &Secret,
+        key: &Secret<String>,
         message: &[u8],
     ) -> Result<Vec<u8>, CryptoError> {
         self.0.sign_boxed(algorithm, key, message).await
     }
 
-    async fn public(&self, algorithm: Algorithm, key: &Secret) -> Result<Vec<u8>, CryptoError> {
+    async fn public(
+        &self,
+        algorithm: Algorithm,
+        key: &Secret<String>,
+    ) -> Result<Vec<u8>, CryptoError> {
         self.0.public_boxed(algorithm, key).await
     }
 
     async fn seal(
         &self,
-        key: &Secret,
+        key: &Secret<String>,
         sealing: Sealing<'_>,
         plain: &[u8],
     ) -> Result<Vec<u8>, CryptoError> {
@@ -362,7 +354,7 @@ impl Signer for Erased<'_, dyn DynSigner + '_> {
 
     async fn open(
         &self,
-        key: &Secret,
+        key: &Secret<String>,
         sealing: Sealing<'_>,
         sealed: &[u8],
     ) -> Result<Vec<u8>, CryptoError> {
@@ -381,12 +373,6 @@ impl Verifier for Erased<'_, dyn DynVerifier + '_> {
         self.0
             .verify_boxed(algorithm, key, message, signature)
             .await
-    }
-}
-
-impl Secrets for Erased<'_, dyn DynSecrets + '_> {
-    async fn secret(&self, name: &str) -> Result<Secret, SecretError> {
-        self.0.secret_boxed(name).await
     }
 }
 
@@ -416,7 +402,7 @@ mod tests {
             Ok(Response {
                 status: 200,
                 headers: Vec::new(),
-                body: request.url.expose().into_bytes(),
+                body: request.url.expose().as_bytes().to_vec(),
             })
         }
     }
@@ -427,18 +413,18 @@ mod tests {
         async fn sign(
             &self,
             _: Algorithm,
-            key: &Secret,
+            key: &Secret<String>,
             message: &[u8],
         ) -> Result<Vec<u8>, CryptoError> {
             if key.expose().is_empty() {
                 return Err(CryptoError::BadKey {
-                    name: key.name().to_owned(),
+                    name: key.name().unwrap_or_default().to_owned(),
                 });
             }
             Ok(message.iter().rev().copied().collect())
         }
 
-        async fn public(&self, _: Algorithm, key: &Secret) -> Result<Vec<u8>, CryptoError> {
+        async fn public(&self, _: Algorithm, key: &Secret<String>) -> Result<Vec<u8>, CryptoError> {
             Ok(key.expose().as_bytes().to_vec())
         }
     }
@@ -446,29 +432,21 @@ mod tests {
     struct Drawing;
 
     impl Signer for Drawing {
-        async fn sign(&self, _: Algorithm, _: &Secret, _: &[u8]) -> Result<Vec<u8>, CryptoError> {
+        async fn sign(
+            &self,
+            _: Algorithm,
+            _: &Secret<String>,
+            _: &[u8],
+        ) -> Result<Vec<u8>, CryptoError> {
             Ok(Vec::new())
         }
 
-        async fn public(&self, _: Algorithm, _: &Secret) -> Result<Vec<u8>, CryptoError> {
+        async fn public(&self, _: Algorithm, _: &Secret<String>) -> Result<Vec<u8>, CryptoError> {
             Ok(Vec::new())
         }
 
         async fn random(&self, length: usize) -> Option<Vec<u8>> {
             Some((0..length).filter_map(|at| u8::try_from(at).ok()).collect())
-        }
-    }
-
-    struct Named;
-
-    impl Secrets for Named {
-        async fn secret(&self, name: &str) -> Result<Secret, SecretError> {
-            if name.is_empty() {
-                return Err(SecretError::Missing {
-                    name: name.to_owned(),
-                });
-            }
-            Ok(Secret::new(name, "value"))
         }
     }
 
@@ -588,7 +566,7 @@ mod tests {
         let http: Owned<dyn DynHttp + Send> = Owned::new(Box::new(Echo));
         let answered = pollster::block_on(http.send(Request::new(
             crate::http::Method::Get,
-            crate::secret::SecretText::plain("https://example.org/owned"),
+            lunarlight_secret::SecretText::plain("https://example.org/owned"),
         )))
         .unwrap();
         assert_eq!(answered.body, b"https://example.org/owned");
@@ -614,21 +592,6 @@ mod tests {
                 archived: false,
                 locked: true,
             }])
-        );
-    }
-
-    #[test]
-    fn erased_secrets_read_as_the_secrets_they_erase() {
-        let secrets: &dyn DynSecrets = &Named;
-        assert_eq!(
-            pollster::block_on(secrets.secret_boxed("K")),
-            Ok(Secret::new("K", "value"))
-        );
-        assert_eq!(
-            pollster::block_on(secrets.secret_boxed("")),
-            Err(SecretError::Missing {
-                name: String::new()
-            })
         );
     }
 
@@ -700,12 +663,12 @@ mod tests {
         let http: &dyn DynHttp = &Echo;
         let request = Request::new(
             crate::http::Method::Get,
-            crate::secret::SecretText::plain("https://example.org/a"),
+            lunarlight_secret::SecretText::plain("https://example.org/a"),
         );
         let answered = pollster::block_on(Erased(http).send(request)).unwrap();
         assert_eq!(answered.body, b"https://example.org/a");
         let signer: &dyn DynSigner = &Reversed;
-        let key = Secret::new("K", "k");
+        let key = Secret::named("K", "k");
         assert_eq!(
             pollster::block_on(Erased(signer).sign(Algorithm::Ed25519, &key, b"abc")),
             Ok(b"cba".to_vec())
@@ -717,7 +680,7 @@ mod tests {
         assert_eq!(
             pollster::block_on(Erased(signer).sign(
                 Algorithm::Ed25519,
-                &Secret::new("E", ""),
+                &Secret::named("E", ""),
                 b"x"
             )),
             Err(CryptoError::BadKey {

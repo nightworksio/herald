@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use herald_core::Visibility;
-use herald_ports::Secret;
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 use super::*;
@@ -50,7 +50,7 @@ fn owned(forge: Forge, options: &SourceOptions) -> Owned {
         forge,
         ("lemonfiber", None),
         options,
-        (Some(Token::Named(Secret::new("TOKEN", "t"))), 0),
+        (Some(Token::Named(Secret::named("TOKEN", "t"))), 0),
     )
 }
 

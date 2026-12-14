@@ -1,6 +1,6 @@
 use herald_kinds::{Credential, Fault, Permit, Probed, SourceConfig, SourceKind, declares};
-use herald_ports::Secret;
 use herald_testing::{ScriptedHttp, undeclared, unwritten};
+use lunarlight_secret::Secret;
 
 use crate::Declared;
 
@@ -328,7 +328,7 @@ fn a_namespace_source_is_polled_as_its_packages_and_names_no_project() {
 
 fn called(source: &RegistrySource, token: Option<&str>) -> Vec<(&'static str, String)> {
     let http = ScriptedHttp::new(Vec::new());
-    let credential = token.map(|value| Credential::Named(Secret::new("REGISTRY_TOKEN", value)));
+    let credential = token.map(|value| Credential::Named(Secret::named("REGISTRY_TOKEN", value)));
     match source.poller(credential, false) {
         herald_kinds::Polling::One(poll) => {
             let read = pollster::block_on(poll.polled(&http, None, jiff::Timestamp::UNIX_EPOCH));

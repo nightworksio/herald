@@ -1,7 +1,8 @@
 use std::future::Future;
 
-use herald_ports::{Algorithm, CryptoError, Sealing, Secret, Signer, Verifier};
+use herald_ports::{Algorithm, CryptoError, Sealing, Signer, Verifier};
 use js_sys::{Array, Reflect, Uint8Array};
+use lunarlight_secret::Secret;
 use send_wrapper::SendWrapper;
 use wasm_bindgen::{JsCast as _, JsValue};
 
@@ -44,7 +45,11 @@ async fn key(
     .await
 }
 
-async fn signed(algorithm_used: Algorithm, key_held: &Secret, message: &[u8]) -> Option<Vec<u8>> {
+async fn signed(
+    algorithm_used: Algorithm,
+    key_held: &Secret<String>,
+    message: &[u8],
+) -> Option<Vec<u8>> {
     let imported = signing(algorithm_used, key_held)?;
     let subtle = subtle().ok()?;
     let made = key(&subtle, &imported, "sign", false).await.ok()?;
@@ -55,7 +60,7 @@ async fn signed(algorithm_used: Algorithm, key_held: &Secret, message: &[u8]) ->
     Some(bytes(&signature))
 }
 
-async fn public_half(algorithm_used: Algorithm, key_held: &Secret) -> Option<Vec<u8>> {
+async fn public_half(algorithm_used: Algorithm, key_held: &Secret<String>) -> Option<Vec<u8>> {
     let imported = signing(algorithm_used, key_held)?;
     let subtle = subtle().ok()?;
     let made = key(&subtle, &imported, "sign", true).await.ok()?;
@@ -78,7 +83,7 @@ const NONCE: u32 = 12;
 /// `usage`.
 async fn sealing(
     subtle: &Subtle,
-    key: &Secret,
+    key: &Secret<String>,
     purpose: &str,
     usage: &str,
 ) -> Result<JsValue, String> {
@@ -126,7 +131,11 @@ fn drawn(length: u32) -> Option<Uint8Array> {
     Some(bytes)
 }
 
-async fn sealed(key: &Secret, (purpose, bound): (&str, &[u8]), plain: &[u8]) -> Option<Vec<u8>> {
+async fn sealed(
+    key: &Secret<String>,
+    (purpose, bound): (&str, &[u8]),
+    plain: &[u8],
+) -> Option<Vec<u8>> {
     let subtle = subtle().ok()?;
     let made = sealing(&subtle, key, purpose, "encrypt").await.ok()?;
     let nonce = drawn(NONCE)?;
@@ -136,7 +145,11 @@ async fn sealed(key: &Secret, (purpose, bound): (&str, &[u8]), plain: &[u8]) -> 
     Some([nonce.to_vec(), bytes(&held)].concat())
 }
 
-async fn opened(key: &Secret, (purpose, bound): (&str, &[u8]), sealed: &[u8]) -> Option<Vec<u8>> {
+async fn opened(
+    key: &Secret<String>,
+    (purpose, bound): (&str, &[u8]),
+    sealed: &[u8],
+) -> Option<Vec<u8>> {
     let (nonce, held) = sealed.split_at_checked(usize::try_from(NONCE).ok()?)?;
     let subtle = subtle().ok()?;
     let made = sealing(&subtle, key, purpose, "decrypt").await.ok()?;
@@ -165,7 +178,7 @@ impl Signer for WebSigner {
     fn sign(
         &self,
         algorithm: Algorithm,
-        key: &Secret,
+        key: &Secret<String>,
         message: &[u8],
     ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
         let key = key.clone();
@@ -174,7 +187,7 @@ impl Signer for WebSigner {
             signed(algorithm, &key, &message)
                 .await
                 .ok_or_else(|| CryptoError::BadKey {
-                    name: key.name().to_owned(),
+                    name: key.name().unwrap_or_default().to_owned(),
                 })
         })
     }
@@ -182,21 +195,21 @@ impl Signer for WebSigner {
     fn public(
         &self,
         algorithm: Algorithm,
-        key: &Secret,
+        key: &Secret<String>,
     ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
         let key = key.clone();
         SendWrapper::new(async move {
             public_half(algorithm, &key)
                 .await
                 .ok_or_else(|| CryptoError::BadKey {
-                    name: key.name().to_owned(),
+                    name: key.name().unwrap_or_default().to_owned(),
                 })
         })
     }
 
     fn seal(
         &self,
-        key: &Secret,
+        key: &Secret<String>,
         sealing: Sealing<'_>,
         plain: &[u8],
     ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
@@ -210,7 +223,7 @@ impl Signer for WebSigner {
             sealed(&key, (&purpose, &bound), &plain)
                 .await
                 .ok_or(CryptoError::Unsealable {
-                    name: key.name().to_owned(),
+                    name: key.name().unwrap_or_default().to_owned(),
                 })
         })
     }
@@ -226,7 +239,7 @@ impl Signer for WebSigner {
 
     fn open(
         &self,
-        key: &Secret,
+        key: &Secret<String>,
         sealing: Sealing<'_>,
         sealed: &[u8],
     ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
@@ -240,7 +253,7 @@ impl Signer for WebSigner {
             opened(&key, (&purpose, &bound), &sealed)
                 .await
                 .ok_or_else(|| CryptoError::Unsealed {
-                    name: key.name().to_owned(),
+                    name: key.name().unwrap_or_default().to_owned(),
                 })
         })
     }

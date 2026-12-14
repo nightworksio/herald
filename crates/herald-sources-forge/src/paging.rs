@@ -3,9 +3,10 @@
 
 use herald_core::{Event, Validators};
 use herald_kinds::Unpolled;
-use herald_ports::{DynHttp, Erased, Http as _, HttpError, Method, Request, Response, SecretText};
+use herald_ports::{DynHttp, Erased, Http as _, HttpError, Method, Request, Response};
 pub(crate) use herald_wire::back::{Back, Before, Held, Next, Page, Reach, Stamp};
 use herald_wire::{Reading, answered};
+use lunarlight_secret::SecretText;
 use serde::de::DeserializeOwned;
 
 use crate::forge::authorized;

@@ -329,7 +329,7 @@ impl herald_ports::Signer for Drawless {
     async fn sign(
         &self,
         algorithm: herald_ports::Algorithm,
-        key: &herald_ports::Secret,
+        key: &lunarlight_secret::Secret<String>,
         message: &[u8],
     ) -> Result<Vec<u8>, herald_ports::CryptoError> {
         FakeSigner.sign(algorithm, key, message).await
@@ -338,14 +338,14 @@ impl herald_ports::Signer for Drawless {
     async fn public(
         &self,
         algorithm: herald_ports::Algorithm,
-        key: &herald_ports::Secret,
+        key: &lunarlight_secret::Secret<String>,
     ) -> Result<Vec<u8>, herald_ports::CryptoError> {
         FakeSigner.public(algorithm, key).await
     }
 
     async fn seal(
         &self,
-        key: &herald_ports::Secret,
+        key: &lunarlight_secret::Secret<String>,
         sealing: herald_ports::Sealing<'_>,
         plain: &[u8],
     ) -> Result<Vec<u8>, herald_ports::CryptoError> {
@@ -354,7 +354,7 @@ impl herald_ports::Signer for Drawless {
 
     async fn open(
         &self,
-        key: &herald_ports::Secret,
+        key: &lunarlight_secret::Secret<String>,
         sealing: herald_ports::Sealing<'_>,
         sealed: &[u8],
     ) -> Result<Vec<u8>, herald_ports::CryptoError> {

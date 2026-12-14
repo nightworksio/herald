@@ -18,7 +18,7 @@ const CONFIG: &str = "sha256:c0ffee";
 
 const PLATFORM: &str = "sha256:beef";
 
-fn image(options: &OciOptions, token: Option<Secret>) -> Image {
+fn image(options: &OciOptions, token: Option<Secret<String>>) -> Image {
     let repository = options.repository.clone().unwrap_or_default();
     Image::new(
         Arc::new(reaching(options, token)),

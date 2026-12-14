@@ -3,7 +3,8 @@ use herald_flows::{
     Against, Conversation, Previewed, Proof, Publisher, Sampling, Served, Stepped, Wire,
     preview_samples,
 };
-use herald_ports::{Method, Opening, Request, SecretText};
+use herald_ports::{Method, Opening, Request};
+use lunarlight_secret::SecretText;
 use serde_json::json;
 
 use super::{as_json, head, printed_wire, rendered, request_json, unrendered, wire_of};
@@ -95,7 +96,7 @@ fn the_wire_names_each_step_its_requests_a_served_document_or_why_it_sends_none(
         [
             "release to slack:",
             "  post:",
-            "    POST «secret:HERALD_SLACK_WEBHOOK»"
+            "    POST [REDACTED:HERALD_SLACK_WEBHOOK]"
         ]
     );
     let Wire::Sent(steps) = wire else {
@@ -113,7 +114,7 @@ fn the_wire_names_each_step_its_requests_a_served_document_or_why_it_sends_none(
         opening: Opening::StartTls,
         lines: vec![
             "EHLO example.org".to_owned(),
-            "AUTH PLAIN «secret:SMTP_PASSWORD»".to_owned(),
+            "AUTH PLAIN [REDACTED:SMTP_PASSWORD]".to_owned(),
         ],
     };
     same!(
@@ -126,7 +127,7 @@ fn the_wire_names_each_step_its_requests_a_served_document_or_why_it_sends_none(
             "  post:",
             "    connect to smtp.example.org:587 to be upgraded to TLS:",
             "      EHLO example.org",
-            "      AUTH PLAIN «secret:SMTP_PASSWORD»"
+            "      AUTH PLAIN [REDACTED:SMTP_PASSWORD]"
         ]
     );
     for (opening, shown) in [
@@ -145,7 +146,7 @@ fn the_wire_names_each_step_its_requests_a_served_document_or_why_it_sends_none(
         json!([{
             "to": "smtp.example.org:587",
             "opened": "connect to smtp.example.org:587 to be upgraded to TLS:",
-            "lines": ["EHLO example.org", "AUTH PLAIN «secret:SMTP_PASSWORD»"]
+            "lines": ["EHLO example.org", "AUTH PLAIN [REDACTED:SMTP_PASSWORD]"]
         }])
     );
     same!(
@@ -157,17 +158,17 @@ fn the_wire_names_each_step_its_requests_a_served_document_or_why_it_sends_none(
         (
             Publisher::Actor("herald".to_owned()),
             Proof::Key("KEY".to_owned()),
-            "  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:KEY»:",
+            "  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:KEY]:",
         ),
         (
             Publisher::Feed,
             Proof::Key("KEY".to_owned()),
-            "  served, not sent: herald's feed lists this envelope, proved by «secret:KEY»:",
+            "  served, not sent: herald's feed lists this envelope, proved by [REDACTED:KEY]:",
         ),
         (
             Publisher::Peer("north".to_owned()),
             Proof::Key("KEY".to_owned()),
-            "  served, not sent: herald pushes this envelope to the peer north's inbox, proved by «secret:KEY»:",
+            "  served, not sent: herald pushes this envelope to the peer north's inbox, proved by [REDACTED:KEY]:",
         ),
     ] {
         let lines = printed_wire(&shown, &served(by, proof));
@@ -272,15 +273,15 @@ fn json_holds_a_served_document_by_its_publisher_or_why_nothing_is_sent() {
     for (by, said) in [
         (
             Publisher::Actor("herald".to_owned()),
-            json!({ "by": "actor", "name": "herald", "proof": "«secret:KEY»", "document": { "a": 1 } }),
+            json!({ "by": "actor", "name": "herald", "proof": "[REDACTED:KEY]", "document": { "a": 1 } }),
         ),
         (
             Publisher::Feed,
-            json!({ "by": "feed", "name": null, "proof": "«secret:KEY»", "document": { "a": 1 } }),
+            json!({ "by": "feed", "name": null, "proof": "[REDACTED:KEY]", "document": { "a": 1 } }),
         ),
         (
             Publisher::Peer("north".to_owned()),
-            json!({ "by": "peer", "name": "north", "proof": "«secret:KEY»", "document": { "a": 1 } }),
+            json!({ "by": "peer", "name": "north", "proof": "[REDACTED:KEY]", "document": { "a": 1 } }),
         ),
     ] {
         let fields = super::text_json(None, &served(by, Proof::Key("KEY".to_owned())));

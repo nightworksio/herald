@@ -1,8 +1,7 @@
-use herald_ports::{
-    Algorithm, Base, Clock as _, Outbound, SecretError, Secrets as _, Signer as _, Verifier as _,
-};
+use herald_ports::{Algorithm, Base, Clock as _, Outbound, Signer as _, Verifier as _};
 use herald_testing::Failure;
 use jiff::Timestamp;
+use lunarlight_secret::{SecretError, Secrets as _};
 
 use crate::Host;
 
@@ -41,8 +40,8 @@ const BASE: &str = "https://api.example";
 ///
 /// The first way the host fails, as a sentence.
 pub async fn host_conformance<H: Host>(host: &H) -> Result<(), Failure> {
-    let secret = host.secrets().secret(CONFORMANCE_SECRET).await;
-    let unset = host.secrets().secret(UNSET).await;
+    let secret = host.secrets().get(CONFORMANCE_SECRET).await;
+    let unset = host.secrets().get(UNSET).await;
     let verified = match &secret {
         Ok(secret) => match host
             .signer()
@@ -77,7 +76,7 @@ pub async fn host_conformance<H: Host>(host: &H) -> Result<(), Failure> {
         ),
         (
             secret.is_ok_and(|secret| {
-                secret.name() == CONFORMANCE_SECRET && secret.expose() == CONFORMS
+                secret.name() == Some(CONFORMANCE_SECRET) && secret.expose() == CONFORMS
             }),
             "a secret the platform holds was not read as held",
         ),

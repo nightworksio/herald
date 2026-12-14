@@ -274,8 +274,9 @@ impl Infer for Counted<Arc<dyn DynInfer>> {
 
 #[cfg(test)]
 mod tests {
-    use herald_ports::{Method, SecretText};
+    use herald_ports::Method;
     use jiff::SignedDuration;
+    use lunarlight_secret::SecretText;
 
     use super::*;
 
@@ -331,16 +332,16 @@ mod tests {
     }
 
     #[test]
-    fn a_token_sent_again_across_lunarlight_is_held_until_its_expiry_and_the_margin() {
+    fn a_minted_token_sent_again_across_lunarlight_is_held_until_its_expiry_and_the_margin() {
         let clock = herald_testing::FakeClock::at(jiff::Timestamp::UNIX_EPOCH);
         let scrubber = Scrubber::new(herald_config::Log::SCRUB_FROM).timed(clock.clone());
         let counted = Counted::scrubbed(Answering, Arc::new(AtomicUsize::new(0)), scrubber.clone());
         let token = "minted-installation-token-of-the-app";
         let expires = jiff::Timestamp::UNIX_EPOCH + SignedDuration::from_hours(1);
+        let minted = lunarlight_secret::Secret::named("github_apps.release", token);
+        scrubber.keep_until(&minted, expires);
         let request =
-            Request::new(Method::Get, SecretText::plain("https://api.github.com/")).bearer(
-                herald_ports::Secret::expiring("github_apps.release", token, expires),
-            );
+            Request::new(Method::Get, SecretText::plain("https://api.github.com/")).bearer(minted);
         let crossed = herald_lunarlight::request_to_herald(
             herald_lunarlight::request_to_lunarlight(request.clone()),
         )
@@ -351,7 +352,7 @@ mod tests {
             assert!(counted.send(crossed).await.is_ok());
         });
         clock.advance(SignedDuration::from_mins(20));
-        assert_eq!(scrubber.scrubbed(token), "«secret:github_apps.release»");
+        assert_eq!(scrubber.scrubbed(token), "[REDACTED:github_apps.release]");
         clock.advance(SignedDuration::from_mins(1));
         assert_eq!(scrubber.scrubbed(token), token);
     }
@@ -368,7 +369,7 @@ mod tests {
             .retrying(Retrying::new(Retry::STANDARD, Some(timer.clone())));
         let request = |token: &str| {
             Request::new(Method::Get, SecretText::plain("https://forge.example/x"))
-                .bearer(herald_ports::Secret::new("FORGE_TOKEN", token))
+                .bearer(lunarlight_secret::Secret::named("FORGE_TOKEN", token))
         };
         let answer = pollster::block_on(counted.send(request("token\n")));
         assert_eq!(
@@ -381,7 +382,7 @@ mod tests {
         assert_eq!(sent.map(|response| response.status).ok(), Some(200));
         assert_eq!(made.load(Ordering::Relaxed), 1);
         assert_eq!(heard.noted().len(), 1);
-        assert_eq!(scrubber.scrubbed("carried-token"), "«secret:FORGE_TOKEN»");
+        assert_eq!(scrubber.scrubbed("carried-token"), "[REDACTED:FORGE_TOKEN]");
         assert_eq!(timer.waited(), Vec::<std::time::Duration>::new());
     }
 

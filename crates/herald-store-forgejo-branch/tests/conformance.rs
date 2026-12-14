@@ -15,12 +15,13 @@ mod conformance {
     use base64::engine::general_purpose::STANDARD;
     use herald_core::{Identity, Key, RouteId};
     use herald_ports::{
-        Http, HttpError, Ledger, Method, Pins, Request, Response, Schedules, Secret, StoreError,
+        Http, HttpError, Ledger, Method, Pins, Request, Response, Schedules, StoreError,
         Subscriptions, Version, Written,
     };
     use herald_records::RecordBackend;
     use herald_store_forgejo_branch::{ForgejoBranch, ForgejoBranchKind, ForgejoBranchStore};
     use herald_testing::store_conformance;
+    use lunarlight_secret::Secret;
     use serde_json::{Value, json};
 
     const API: &str = "https://forge.example/api/v1";
@@ -250,7 +251,7 @@ mod conformance {
     impl Http for Forgejo {
         async fn send(&self, request: Request) -> Result<Response, HttpError> {
             let mut model = self.model.lock().unwrap();
-            let url = request.url.expose();
+            let url = request.url.expose().to_string();
             let path = url.strip_prefix(PREFIX).unwrap_or(&url).to_owned();
             model
                 .requests
@@ -269,7 +270,7 @@ mod conformance {
                     .iter()
                     .find(|(name, _)| name == "Authorization")
                     .map(|(_, value)| value.redacted()),
-                Some("token «secret:GITHUB_TOKEN»".to_owned())
+                Some("token [REDACTED:GITHUB_TOKEN]".to_owned())
             );
             let body: Value = serde_json::from_slice(&request.body).unwrap_or(Value::Null);
             if request.method == Method::Get {
@@ -298,7 +299,8 @@ mod conformance {
     }
 
     fn store(forgejo: Forgejo) -> ForgejoBranchStore<Forgejo> {
-        ForgejoBranch::new("o/r", Secret::new("GITHUB_TOKEN", "hunter2"), None, API).store(forgejo)
+        ForgejoBranch::new("o/r", Secret::named("GITHUB_TOKEN", "hunter2"), None, API)
+            .store(forgejo)
     }
 
     fn modelled(model: Model) -> ForgejoBranchStore<Forgejo> {
@@ -672,7 +674,7 @@ mod conformance {
     fn an_unreachable_forgejo_is_an_unavailable_store() {
         let branch = ForgejoBranch::new(
             "o/r",
-            Secret::new("T", "t"),
+            Secret::named("T", "t"),
             Some("state"),
             "https://forge.example/api/v1/",
         );

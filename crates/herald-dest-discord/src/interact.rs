@@ -3,7 +3,8 @@
 //! Discord takes (ADR-0016).
 
 use herald_core::Answering;
-use herald_ports::{Method, Request, Response, Secret, SecretText};
+use herald_ports::{Method, Request, Response};
+use lunarlight_secret::{Secret, SecretText};
 use serde_json::Value;
 
 use crate::discord::{API, DISCORD};
@@ -38,7 +39,7 @@ const SHARE: &str = "share";
 pub struct Interacting {
     api: String,
     interactions: Interactions,
-    bot: Option<Secret>,
+    bot: Option<Secret<String>>,
 }
 
 /// Where herald's answer to an interaction goes: the interaction's own
@@ -48,7 +49,7 @@ pub struct Replying {
     /// The interaction's id.
     pub id: String,
     /// The interaction's token.
-    pub token: Secret,
+    pub token: Secret<String>,
 }
 
 fn text<'a>(value: &'a Value, key: &str) -> Option<&'a str> {
@@ -59,7 +60,7 @@ impl Interacting {
     /// How the destination with `interactions` takes commands, giving roles
     /// as the bot whose token is `bot`, at `api` or Discord's own API.
     #[must_use]
-    pub fn new(interactions: Interactions, bot: Option<Secret>, api: Option<&str>) -> Self {
+    pub fn new(interactions: Interactions, bot: Option<Secret<String>>, api: Option<&str>) -> Self {
         Self {
             api: api.unwrap_or(API).trim_end_matches('/').to_owned(),
             interactions,
@@ -107,7 +108,7 @@ impl Interacting {
 
     /// The bot token it joins the gateway with.
     #[must_use]
-    pub fn bot(&self) -> Option<&Secret> {
+    pub fn bot(&self) -> Option<&Secret<String>> {
         self.bot.as_ref()
     }
 

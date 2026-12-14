@@ -6,11 +6,12 @@
 
 use std::future::{Future, ready};
 
-use herald_ports::{Answers, Changed, Secret, Sql, SqlError, Statement, Value};
+use herald_ports::{Answers, Changed, Sql, SqlError, Statement, Value};
 #[cfg(feature = "spin")]
 use herald_ports::{Infer, InferError, Inference};
 #[cfg(feature = "spin")]
 use jiff::SignedDuration;
+use lunarlight_secret::Secret;
 
 use herald_pieces::{STORE, joined, spin_name};
 #[cfg(feature = "spin")]
@@ -155,7 +156,7 @@ pub(super) enum SpinSql {
         label: String,
         busy: SignedDuration,
     },
-    Postgres(Secret),
+    Postgres(Secret<String>),
 }
 
 impl SpinSql {

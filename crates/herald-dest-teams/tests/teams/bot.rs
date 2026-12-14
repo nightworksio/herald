@@ -9,9 +9,10 @@ use herald_dest_teams::{
 use herald_kinds::{
     DestinationConfig, DestinationKind, Fault, Placed, Placing, Probe, Probing, Recorded,
 };
-use herald_ports::{Base, Secret};
+use herald_ports::Base;
 use herald_testing::{Fixture, Replay, sample};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 const PASSWORD: &str = "HERALD_TEAMS_APP_PASSWORD";
@@ -46,8 +47,8 @@ fn route(threads: Option<bool>) -> RouteOptions {
     }
 }
 
-fn password() -> Secret {
-    Secret::new(PASSWORD, ["app-", "password-", "1"].concat())
+fn password() -> Secret<String> {
+    Secret::named(PASSWORD, ["app-", "password-", "1"].concat())
 }
 
 pub(crate) fn reached(threads: Option<bool>) -> herald_kinds::Reached {
@@ -659,7 +660,7 @@ fn a_bot_s_route_is_placed_in_its_conversation_and_shown_without_its_secret() {
     let shown = format!("{:?}", teams(None));
     assert!(
         shown.starts_with("Teams { bot: Bot {")
-            && shown.contains("«secret:HERALD_TEAMS_APP_PASSWORD»")
+            && shown.contains("[REDACTED:HERALD_TEAMS_APP_PASSWORD]")
             && !shown.contains("app-password"),
         "{shown}"
     );

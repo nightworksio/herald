@@ -8,9 +8,10 @@ use std::sync::Arc;
 use herald_core::{Confirm, Offer, PendingSignIn, PressAnswer, Said, SourceName, Stage, Verb};
 use herald_kinds::{Approver, Device, Polled, SignsIn, Source, WriteCredential};
 use herald_ports::{
-    Actions, Base, Clock, Http, OperatorToken, Sealing, Secret, Signer, Store, Version, Written,
+    Actions, Base, Clock, Http, OperatorToken, Sealing, Signer, Store, Version, Written,
 };
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_secret::Secret;
 
 use super::{Answered, Kept, PRESSLESS, Press, doing};
 use crate::budget::Budgeted;
@@ -85,7 +86,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
 
     /// The key a device code is sealed under: the credential of the
     /// destination the press was made on, which herald alone holds.
-    async fn key(&self) -> Result<Secret, String> {
+    async fn key(&self) -> Result<Secret<String>, String> {
         let pressing = self.pressing.ok_or(PRESSLESS)?;
         let reference = self
             .config
@@ -95,7 +96,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
             .ok_or("the destination names no credential a sign-in could be sealed under")?;
         pressing
             .secrets
-            .secret_boxed(&reference.secret)
+            .get_boxed(&reference.secret)
             .await
             .map_err(|error| format!("the destination's credential could not be read: {error}"))
     }
@@ -204,7 +205,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
         let device = Device {
             user_code: String::new(),
             verification: String::new(),
-            device_code: Secret::new("the press's device code", code),
+            device_code: Secret::named("the press's device code", code),
             interval: SignedDuration::from_secs(
                 i64::try_from(signing.interval).unwrap_or(i64::MAX),
             ),

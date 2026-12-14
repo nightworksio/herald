@@ -1,6 +1,7 @@
 use herald_core::{Facts, Sent, Waits};
 use herald_kinds::Probe;
-use herald_ports::{DynHttp, HttpError, Method, Request, Response, Secret, SecretText};
+use herald_ports::{DynHttp, HttpError, Method, Request, Response};
+use lunarlight_secret::{Secret, SecretText};
 use serde_json::{Value, json};
 
 use crate::email::{kept, repeatable};
@@ -36,13 +37,13 @@ const TRACKING: [(&str, &str); 2] = [("open_tracking", "opens"), ("click_trackin
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Resend {
     url: String,
-    key: Secret,
+    key: Secret<String>,
 }
 
 impl Resend {
     /// Resend at the base URL `url`, sending with the API key `key`.
     #[must_use]
-    pub fn new(url: &str, key: Secret) -> Self {
+    pub fn new(url: &str, key: Secret<String>) -> Self {
         Self {
             url: url.to_owned(),
             key,

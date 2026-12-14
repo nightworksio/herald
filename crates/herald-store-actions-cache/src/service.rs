@@ -1,7 +1,8 @@
 use herald_core::Address;
 use herald_core::{media, status};
-use herald_ports::{Http, Method, Request, Response, Secret, SecretText, StoreError};
+use herald_ports::{Http, Method, Request, Response, StoreError};
 use herald_records::Wrote;
+use lunarlight_secret::{Secret, SecretText};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -105,7 +106,7 @@ impl<H: Http + Send> CacheRecords<'_, H> {
             .ok_or_else(|| {
                 StoreError::unreadable(&found.matched_key, "not a generation of herald's records")
             })?;
-        let url = Secret::new(SIGNED, found.signed_download_url);
+        let url = Secret::named(SIGNED, found.signed_download_url);
         let request = Request::new(Method::Get, SecretText::secret(url.clone()));
         let downloaded = self.blob(request, url.expose()).await?;
         let mut generation: Generation = read(&found.matched_key, &downloaded)?;
@@ -128,7 +129,7 @@ impl<H: Http + Send> CacheRecords<'_, H> {
         }
         let bytes = encoded("the cache's generation", generation)?;
         let size = bytes.len();
-        let url = Secret::new(SIGNED, reserved.signed_upload_url);
+        let url = Secret::named(SIGNED, reserved.signed_upload_url);
         let request = Request::new(Method::Put, SecretText::secret(url.clone()))
             .header("x-ms-blob-type", SecretText::plain("BlockBlob"))
             .header(

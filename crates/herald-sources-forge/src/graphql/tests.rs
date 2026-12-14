@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use herald_core::Visibility;
-use herald_ports::Secret;
+use lunarlight_secret::Secret;
 
 use super::*;
 use herald_testing::ScriptedHttp;
@@ -81,7 +81,7 @@ fn watching(
     members: &[(&Listed, Option<&Cursor>, Signals)],
     watched: usize,
 ) -> Vec<Result<Option<Polled>, Unpolled>> {
-    let token = Token::Named(Secret::new("TOKEN", "t"));
+    let token = Token::Named(Secret::named("TOKEN", "t"));
     let asking = Asking {
         forge: Forge::GitHub,
         endpoint: "https://api.github.com/graphql",

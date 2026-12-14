@@ -10,8 +10,9 @@ use std::sync::Arc;
 use herald_config::Config;
 use herald_core::{Permission, SourceName, same};
 use herald_kinds::{Credential, Rerunner, SignIn, Source, UNWRITTEN, WriteCredential};
-use herald_ports::{Base, Clock, DynSecrets, Http, OperatorToken, Secret, Signer, Store, Timer};
+use herald_ports::{Base, Clock, Http, OperatorToken, Signer, Store, Timer};
 use herald_wire::github_app::{Narrowed, Unminted, Wide};
+use lunarlight_secret::{DynSecrets, Secret};
 
 use super::signing::{said, signed_in};
 use super::{Applying, read_credential};
@@ -82,10 +83,10 @@ async fn write_credential(
     config: &Config,
     secrets: &dyn DynSecrets,
     (name, write): (&SourceName, WriteCredential<'_>),
-) -> Result<(Writing, Secret), String> {
+) -> Result<(Writing, Secret<String>), String> {
     match write {
         WriteCredential::Token { secret, .. } => {
-            let read = secrets.secret_boxed(&secret.secret).await;
+            let read = secrets.get_boxed(&secret.secret).await;
             let secret =
                 read.map_err(|error| format!("the write credential could not be read: {error}"))?;
             Ok((Writing::Token(Credential::Named(secret.clone())), secret))
@@ -231,6 +232,9 @@ pub(crate) async fn held_apart<S: Store, C: Clock, G: Signer, H: Http>(
         .await
         .map_err(|error| format!("the source's read credential could not be read: {error}"))?;
     let (mut writing, secret) = write_credential(config, secrets, (name, write)).await?;
+    if let Writing::App { minting, .. } = &mut writing {
+        minting.scrubbing(connected.scrubber.clone());
+    }
     let held = read.as_ref().and_then(|(_, held)| held.as_ref());
     if held.is_some_and(|held| same(held.expose().as_bytes(), secret.expose().as_bytes())) {
         return Err(UNSEPARATED.to_owned());

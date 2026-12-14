@@ -1,5 +1,6 @@
 use herald_crypto::RingSigner;
-use herald_ports::{Algorithm, Secret, Signer as _};
+use herald_ports::{Algorithm, Signer as _};
+use lunarlight_secret::Secret;
 use serde_json::json;
 
 use super::world::*;
@@ -30,7 +31,7 @@ pub(super) fn lambda(world: &World, config: &str, (event, payload): (&str, &str)
     }
     let signature = on_tokio(RingSigner::default().sign(
         Algorithm::HmacSha256,
-        &Secret::new("HERALD_WEBHOOK", "hook-secret"),
+        &Secret::named("HERALD_WEBHOOK", "hook-secret"),
         payload.as_bytes(),
     ))
     .unwrap();

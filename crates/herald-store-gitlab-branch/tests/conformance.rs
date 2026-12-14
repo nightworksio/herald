@@ -15,12 +15,13 @@ mod conformance {
     use base64::engine::general_purpose::STANDARD;
     use herald_core::{Identity, Key, RouteId};
     use herald_ports::{
-        Http, HttpError, Ledger, Method, Pins, Request, Response, Schedules, Secret, StoreError,
+        Http, HttpError, Ledger, Method, Pins, Request, Response, Schedules, StoreError,
         Subscriptions, Version, Written,
     };
     use herald_records::{RecordBackend, Wrote};
     use herald_store_gitlab_branch::{GitLabBranch, GitLabBranchKind, GitLabBranchStore};
     use herald_testing::store_conformance;
+    use lunarlight_secret::Secret;
     use serde_json::{Value, json};
 
     const API: &str = "https://gitlab.example/api/v4";
@@ -225,7 +226,7 @@ mod conformance {
     impl Http for GitLab {
         async fn send(&self, request: Request) -> Result<Response, HttpError> {
             let mut model = self.model.lock().unwrap();
-            let url = request.url.expose();
+            let url = request.url.expose().to_string();
             let path = url
                 .strip_prefix(PREFIX)
                 .unwrap_or_else(|| panic!("{url} is not the project's"))
@@ -242,7 +243,7 @@ mod conformance {
             };
             assert_eq!(
                 header("Authorization"),
-                Some("Bearer «secret:HERALD_STORE_TOKEN»".to_owned())
+                Some("Bearer [REDACTED:HERALD_STORE_TOKEN]".to_owned())
             );
             if let Some((method, status, body)) = model.fail.clone()
                 && method == request.method.as_str()
@@ -285,7 +286,7 @@ mod conformance {
     fn store(gitlab: GitLab) -> GitLabBranchStore<GitLab> {
         GitLabBranch::new(
             "group/sub/project",
-            Secret::new("HERALD_STORE_TOKEN", "hunter2"),
+            Secret::named("HERALD_STORE_TOKEN", "hunter2"),
             None,
             API,
         )
@@ -695,7 +696,7 @@ mod conformance {
     fn an_unreachable_gitlab_is_an_unavailable_store() {
         let branch = GitLabBranch::new(
             "o/r",
-            Secret::new("T", "t"),
+            Secret::named("T", "t"),
             Some("state"),
             "https://gitlab.example/api/v4/",
         );

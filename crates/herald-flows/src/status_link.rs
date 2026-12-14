@@ -4,8 +4,9 @@
 
 use herald_core::{Algorithm, LinkKey};
 use herald_pages::{LINK_LASTS, Link};
-use herald_ports::{LinkKeys, Secret, Signer, Verifier, Written};
+use herald_ports::{LinkKeys, Signer, Verifier, Written};
 use jiff::Timestamp;
+use lunarlight_secret::Secret;
 
 /// The name the key goes by as a secret.
 pub(crate) const NAME: &str = "the status page's link key";
@@ -83,7 +84,7 @@ pub async fn signed_link<G: Signer>(
     let signature = signer
         .sign(
             Algorithm::HmacSha256,
-            &Secret::new(NAME, key.key.clone()),
+            &Secret::named(NAME, key.key.clone()),
             &Link::signed(until),
         )
         .await

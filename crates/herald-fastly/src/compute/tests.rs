@@ -1,11 +1,9 @@
 use fastly::Backend;
 use herald_compose::{Host as _, KvAt};
-use herald_ports::{
-    Base, Http as _, HttpError, Kv as _, Method, Outbound, Request, SecretError, SecretText,
-    Secrets as _, Versionstamp,
-};
+use herald_ports::{Base, Http as _, HttpError, Kv as _, Method, Outbound, Request, Versionstamp};
 use herald_records::KvRecords;
 use herald_testing::{kv_conformance, store_conformance};
+use lunarlight_secret::{SecretError, SecretText, Secrets as _};
 
 use super::host::{FastlyHost, StoreSecrets};
 use super::http::backend_name;
@@ -30,11 +28,11 @@ fn the_service_reads_its_config_store_and_secret_store() {
     let host = FastlyHost::new();
     assert!(host.item("herald.toml").unwrap().contains("fastly-kv"));
     assert_eq!(host.item("ABSENT"), None);
-    let held = pollster::block_on(host.secrets().secret("HERALD_ROUND_SECRET")).unwrap();
+    let held = pollster::block_on(host.secrets().get("HERALD_ROUND_SECRET")).unwrap();
     assert_eq!(held.expose(), "local-round-secret");
-    assert!(pollster::block_on(host.secrets().secret("ABSENT")).is_err());
+    assert!(pollster::block_on(host.secrets().get("ABSENT")).is_err());
     assert!(matches!(
-        pollster::block_on(StoreSecrets.secret("EMPTY")),
+        pollster::block_on(StoreSecrets.get("EMPTY")),
         Err(SecretError::Missing { .. })
     ));
 }

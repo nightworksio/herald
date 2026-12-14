@@ -1,7 +1,6 @@
 use herald_compose::{EGRESS_GUARDED, Host as _};
-use herald_ports::{
-    Base, Http as _, HttpError, Method, Outbound, Request, SecretError, SecretText, Secrets as _,
-};
+use herald_ports::{Base, Http as _, HttpError, Method, Outbound, Request};
+use lunarlight_secret::{SecretError, SecretText, Secrets as _};
 
 use super::host::{HELD, Held, WasiHost};
 
@@ -87,9 +86,9 @@ fn a_variable_the_host_holds_comes_before_its_environment_which_gives_the_rest()
 #[test]
 fn a_secret_the_host_holds_comes_before_its_environment_and_one_it_cannot_read_is_named() {
     let host = holding();
-    let read = |name: &str| wstd::runtime::block_on(host.secrets().secret(name));
+    let read = |name: &str| wstd::runtime::block_on(host.secrets().get(name));
     let secret = read("HERALD_ROUND_SECRET").unwrap();
-    assert_eq!(secret.name(), "HERALD_ROUND_SECRET");
+    assert_eq!(secret.name(), Some("HERALD_ROUND_SECRET"));
     assert_eq!(secret.expose(), "held HERALD_ROUND_SECRET");
     assert_eq!(read("HELD_EMPTY").unwrap().expose(), "from the environment");
     assert_eq!(
@@ -172,7 +171,7 @@ fn each_nonce_the_host_gives_is_new() {
 #[test]
 fn the_host_reads_its_secrets_from_its_environment() {
     let host = hosted();
-    let secret = wstd::runtime::block_on(host.secrets().secret("GITHUB_REPOSITORY")).unwrap();
+    let secret = wstd::runtime::block_on(host.secrets().get("GITHUB_REPOSITORY")).unwrap();
     assert_eq!(secret.expose(), "cli/cli");
 }
 
@@ -239,8 +238,7 @@ fn a_connection_fetches_what_it_may_reach_and_reads_no_further_than_asked() {
 fn a_secret_no_variable_holds_is_joined_from_its_pieces_before_the_environment() {
     let host = holding();
     let read = |name: &str| {
-        wstd::runtime::block_on(host.secrets().secret(name))
-            .map(|secret| secret.expose().to_owned())
+        wstd::runtime::block_on(host.secrets().get(name)).map(|secret| secret.expose().to_owned())
     };
     assert_eq!(read("APP_KEY"), Ok("pieced APP_KEY".to_owned()));
     assert_eq!(
@@ -257,7 +255,7 @@ fn a_secret_no_variable_holds_is_joined_from_its_pieces_before_the_environment()
         Ok("from the environment".to_owned())
     );
     assert!(matches!(
-        wstd::runtime::block_on(host.secrets().secret("TORN")),
+        wstd::runtime::block_on(host.secrets().get("TORN")),
         Err(SecretError::Unavailable { reason, .. }) if reason == "the store did not answer"
     ));
     assert_eq!(host.var("APP_KEY"), None);

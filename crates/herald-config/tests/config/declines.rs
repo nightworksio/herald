@@ -4,7 +4,8 @@
 //! (ADR-0067).
 
 use herald_core::media::JSON;
-use herald_ports::{Response, Secret};
+use herald_ports::Response;
+use lunarlight_secret::Secret;
 
 use crate::addressed::loaded;
 
@@ -51,13 +52,13 @@ fn every_kind_of_destination_decides_which_answers_are_its_platform_s_own_refusa
         let read = destination
             .reads()
             .into_iter()
-            .map(|reference| Secret::new(reference.secret.clone(), "unread"))
+            .map(|reference| Secret::named(reference.secret.clone(), "unread"))
             .collect();
         let reached = destination
             .reach_reading(
                 &route.options,
                 "",
-                (Secret::new("HERALD_PLACE", "unread"), read),
+                (Secret::named("HERALD_PLACE", "unread"), read),
             )
             .unwrap();
         assert_eq!(
@@ -80,7 +81,7 @@ fn a_slack_error_that_may_follow_a_partial_effect_or_says_nothing_of_the_request
     let config = loaded("slack", "").unwrap();
     let route = &config.routes[0];
     let reached = config.destinations[&route.route.destination]
-        .reach(&route.options, "", Secret::new("HERALD_PLACE", "unread"))
+        .reach(&route.options, "", Secret::named("HERALD_PLACE", "unread"))
         .unwrap();
     for error in [
         "fatal_error",

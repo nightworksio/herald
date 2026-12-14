@@ -4,7 +4,8 @@ use herald_core::{
     Limits, Links, Marker, Markup, Measure, MentionRoom, MentionStyle, PinLookups, Pins, Profile,
     ReadBack, Sent, Step, Threads, Waits, Wording,
 };
-use herald_ports::{Http, HttpError, Learned, Request, Secret};
+use herald_ports::{Http, HttpError, Learned, Request};
+use lunarlight_secret::Secret;
 use serde_json::Value;
 
 use crate::options::RouteOptions;
@@ -62,7 +63,7 @@ const MENTION_ROOM: MentionRoom = MentionRoom {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Matrix {
     pub(crate) homeserver: String,
-    pub(crate) token: Secret,
+    pub(crate) token: Secret<String>,
     pub(crate) route: RouteOptions,
     pub(crate) read_back: ReadBack,
     pub(crate) pin_lookups: PinLookups,
@@ -83,7 +84,7 @@ impl Matrix {
     /// The bot account whose access token is `token`, on the homeserver at
     /// `homeserver`, for a route whose Matrix options are `route`.
     #[must_use]
-    pub fn new(homeserver: &str, token: Secret, route: RouteOptions) -> Self {
+    pub fn new(homeserver: &str, token: Secret<String>, route: RouteOptions) -> Self {
         Self {
             homeserver: homeserver.trim_end_matches('/').to_owned(),
             token,

@@ -340,7 +340,7 @@ mod tests {
         let refusing = Budgeted::new(&http, ended, &clock);
         let request = Request::new(
             herald_ports::Method::Get,
-            herald_ports::SecretText::plain("https://forge.example/x"),
+            lunarlight_secret::SecretText::plain("https://forge.example/x"),
         );
         assert!(pollster::block_on(refusing.send(request)).is_err());
         assert_eq!(

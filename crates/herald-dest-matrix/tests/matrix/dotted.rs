@@ -6,10 +6,11 @@ use herald_core::itself::unversioned;
 use herald_core::{Declined, Delivery, Entry, Facts, Sent, Step};
 use herald_dest_matrix::{Matrix, MatrixMarkers, RouteOptions};
 use herald_kinds::{Probe, Probing, Reach, Recorded};
-use herald_ports::{Markers, Response, Secret, USER_AGENT};
+use herald_ports::{Markers, Response, USER_AGENT};
 use herald_testing::sample::{announcement, marker};
 use herald_testing::{Fixture, Replay, ScriptedHttp};
 use jiff::Timestamp;
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 const DOTTED: &str = "the Matrix id in the request's path is empty or a dot segment, which names nothing in a URL path, so this step is not taken";
@@ -17,7 +18,7 @@ const DOTTED: &str = "the Matrix id in the request's path is empty or a dot segm
 fn matrix(room: &str) -> Matrix {
     Matrix::new(
         "https://matrix.example",
-        Secret::new("HERALD_MATRIX_TOKEN", "test-token"),
+        Secret::named("HERALD_MATRIX_TOKEN", "test-token"),
         RouteOptions {
             room: room.to_owned(),
         },
@@ -54,7 +55,7 @@ fn read_exchange(path: &str, body: &Value) -> Value {
             "method": "GET",
             "url": format!("https://matrix.example/_matrix/client/v3{path}"),
             "headers": {
-                "Authorization": "Bearer «secret:HERALD_MATRIX_TOKEN»",
+                "Authorization": "Bearer [REDACTED:HERALD_MATRIX_TOKEN]",
                 "User-Agent": unversioned(USER_AGENT)
             }
         },

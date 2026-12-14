@@ -1,5 +1,6 @@
-use herald_ports::{Roots, Secret};
+use herald_ports::Roots;
 use jiff::SignedDuration;
+use lunarlight_secret::Secret;
 use tokio::net::TcpListener;
 
 use super::*;
@@ -41,7 +42,7 @@ async fn a_plain_connection_carries_bytes_both_ways_and_reads_none_once_closed()
         .unwrap();
     assert_eq!(stream.read().await.unwrap(), b"220 hello\r\n");
     let line =
-        SecretText::plain("AUTH PLAIN ").then_secret(Secret::new("SMTP_PASSWORD", "dmFsdWU="));
+        SecretText::plain("AUTH PLAIN ").and_secret(Secret::named("SMTP_PASSWORD", "dmFsdWU="));
     stream.write(line).await.unwrap();
     assert_eq!(stream.read().await.unwrap(), b"250 ok\r\n");
     assert_eq!(heard(server).await, b"AUTH PLAIN dmFsdWU=");

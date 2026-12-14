@@ -2,9 +2,10 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::future::ready;
 
-use herald_ports::{DynSql, Erased, Kv as _, Secrets as _, Sql as _};
+use herald_ports::{DynSql, Kv as _, Sql as _};
 use herald_testing::{FakeClock, FakeKv, FakeSecrets, ScriptedSql};
 use jiff::Timestamp;
+use lunarlight_secret::Secrets as _;
 
 use super::*;
 
@@ -65,7 +66,7 @@ fn a_secret_the_platform_does_not_set_says_what_needs_it() {
     let host = bare(&[]);
     assert_eq!(
         pollster::block_on(host.secret("NAMED", "the store pushes with it")),
-        Ok(Secret::new("NAMED", "t"))
+        Ok(Secret::named("NAMED", "t"))
     );
     assert_eq!(
         pollster::block_on(host.secret("MISSING", "the store pushes with it")),
@@ -124,8 +125,8 @@ fn what_a_host_opens_answers_as_the_ports_it_erases() {
         Ok(true)
     );
     assert_eq!(
-        pollster::block_on(Erased(host.secrets()).secret("NAMED")),
-        Ok(Secret::new("NAMED", "t"))
+        pollster::block_on(host.secrets().get("NAMED")),
+        Ok(Secret::named("NAMED", "t"))
     );
 }
 

@@ -4,7 +4,8 @@
 use std::future::ready;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use herald_ports::{Boxed, HttpError, Opening, SecretText, Stream, Streams};
+use herald_ports::{Boxed, HttpError, Opening, Stream, Streams};
+use lunarlight_secret::SecretText;
 
 /// Streams whose connections answer each read with the next of its
 /// replies, and an empty read, a closed connection, once they run out. It
@@ -77,7 +78,7 @@ impl Streams for ScriptedStreams {
 
 impl Stream for ScriptedStreams {
     fn write(&mut self, text: SecretText) -> Boxed<'_, Result<(), HttpError>> {
-        self.keep(format!("C: {}", text.expose()));
+        self.keep(format!("C: {}", text.expose().as_str()));
         Box::pin(ready(Ok(())))
     }
 
@@ -99,7 +100,7 @@ impl Stream for ScriptedStreams {
 
 #[cfg(test)]
 mod tests {
-    use herald_ports::Secret;
+    use lunarlight_secret::Secret;
 
     use super::*;
 
@@ -112,7 +113,7 @@ mod tests {
             pollster::block_on(stream.read()),
             Ok(b"220 one\r\n".to_vec())
         );
-        let secret = SecretText::plain("AUTH ").then_secret(Secret::new("SMTP_PASSWORD", "value"));
+        let secret = SecretText::plain("AUTH ").and_secret(Secret::named("SMTP_PASSWORD", "value"));
         assert_eq!(pollster::block_on(stream.write(secret)), Ok(()));
         assert_eq!(pollster::block_on(stream.start_tls()), Ok(()));
         assert_eq!(

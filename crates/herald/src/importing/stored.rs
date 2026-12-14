@@ -11,11 +11,10 @@ use base64::engine::general_purpose::STANDARD;
 use herald_core::{Installation, unreserved};
 use herald_crypto::RingSigner;
 use herald_crypto::sealed::sealed_box;
-use herald_ports::{
-    Algorithm, Http as _, Method, Request, Response, Scrubber, Secret, SecretText, Signer as _,
-};
+use herald_ports::{Algorithm, Http as _, Method, Request, Response, Scrubber, Signer as _};
 use herald_sources_forge::Forge;
 use herald_wire::github_app::{self, Unminted};
+use lunarlight_secret::{Secret, SecretText};
 use serde::Deserialize;
 
 use super::hooks::{Held, Holding};
@@ -43,10 +42,10 @@ pub(crate) enum Credential {
         /// The App's id or client ID.
         issuer: String,
         /// Its private key.
-        key: Secret,
+        key: Secret<String>,
     },
     /// A GitLab or Forgejo token.
-    Token(Secret),
+    Token(Secret<String>),
 }
 
 /// Where the secrets go, and with what.
@@ -169,7 +168,7 @@ pub(crate) async fn stored(
 }
 
 /// A request to `url` as `forge` takes it, carrying `token`.
-fn request(forge: Forge, method: Method, url: String, token: &Secret) -> Request {
+fn request(forge: Forge, method: Method, url: String, token: &Secret<String>) -> Request {
     let request = Request::new(method, SecretText::plain(url));
     match forge {
         Forge::GitHub => herald_wire::github::headed(request).bearer(token.clone()),
@@ -207,7 +206,7 @@ fn presence(forge: &str, status: u16) -> Result<bool, String> {
 struct Store<'a> {
     http: &'a Connection,
     storing: &'a Storing,
-    token: &'a Secret,
+    token: &'a Secret<String>,
 }
 
 impl Store<'_> {
@@ -348,7 +347,7 @@ impl Store<'_> {
 
     /// `url` stored as the secret `name`, unless one exists and is not to
     /// be replaced: the line that says which.
-    async fn put(&self, name: &str, url: &Secret) -> Result<String, String> {
+    async fn put(&self, name: &str, url: &Secret<String>) -> Result<String, String> {
         let repository = self.storing.repository.as_str();
         let exists = self.exists(name).await?;
         if exists && !self.storing.replace {
@@ -402,7 +401,7 @@ impl Store<'_> {
 async fn github(
     http: &Connection,
     storing: &Storing,
-    (issuer, key): (&str, &Secret),
+    (issuer, key): (&str, &Secret<String>),
     hooks: &[(&str, u64)],
     scrubber: &Scrubber,
     lines: &mut Lines,
@@ -463,7 +462,7 @@ async fn github(
 async fn github_with(
     http: &Connection,
     storing: &Storing,
-    token: &Secret,
+    token: &Secret<String>,
     hooks: &[(&str, u64)],
     scrubber: &Scrubber,
 ) -> Result<Lines, String> {
@@ -516,7 +515,7 @@ async fn github_with(
         let classified = super::hooks::posted(&url);
         drop(url);
         let url = match classified {
-            Ok(posted) => Secret::new(*name, posted),
+            Ok(posted) => Secret::named(*name, posted),
             Err(why) => {
                 lines.push(format!("{name} is not stored: {why}"));
                 continue;

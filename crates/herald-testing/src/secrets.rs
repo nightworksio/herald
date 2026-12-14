@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use herald_ports::{Secret, SecretError, Secrets};
+use lunarlight_secret::{Secret, SecretError, Secrets};
 
 /// Secrets from a map, keeping each name asked for, in order, in a list
 /// its clones share.
@@ -30,14 +30,14 @@ impl FakeSecrets {
 }
 
 impl Secrets for FakeSecrets {
-    async fn secret(&self, name: &str) -> Result<Secret, SecretError> {
+    async fn get(&self, name: &str) -> Result<Secret<String>, SecretError> {
         self.asked
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .push(name.to_owned());
         self.values
             .get(name)
-            .map(|value| Secret::new(name, value.clone()))
+            .map(|value| Secret::named(name, value.clone()))
             .ok_or_else(|| SecretError::Missing {
                 name: name.to_owned(),
             })
@@ -52,10 +52,10 @@ mod tests {
     fn a_secret_set_is_read_and_one_not_set_is_missing_and_each_name_asked_is_kept() {
         let secrets = FakeSecrets::default().with("TOKEN", "hunter2");
         let seen = secrets.clone();
-        let secret = pollster::block_on(secrets.secret("TOKEN")).unwrap();
+        let secret = pollster::block_on(secrets.get("TOKEN")).unwrap();
         assert_eq!(secret.expose(), "hunter2");
         assert_eq!(
-            pollster::block_on(secrets.secret("OTHER")),
+            pollster::block_on(secrets.get("OTHER")),
             Err(SecretError::Missing {
                 name: "OTHER".to_owned()
             })

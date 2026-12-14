@@ -143,7 +143,7 @@ fn keep_under(
     let bound = ApproveToken::bound(&ada(), owner);
     let sealed = pollster::block_on(herald_ports::Signer::seal(
         &FakeSigner,
-        &herald_ports::Secret::new(KEY, key),
+        &lunarlight_secret::Secret::named(KEY, key),
         Sealing {
             purpose: "herald approve token",
             bound: bound.as_bytes(),
@@ -929,8 +929,8 @@ fn the_operator_stores_a_person_s_token_held_to_them_and_deletes_it() {
     let config = expiring();
     let store = held(&review_offer());
     let name = SourceName::new("open");
-    let token = herald_ports::Secret::new("the token", "glpat-ada");
-    let by_operator = |script: &Script, token: Option<&herald_ports::Secret>, person: &str| {
+    let token = lunarlight_secret::Secret::named("the token", "glpat-ada");
+    let by_operator = |script: &Script, token: Option<&_>, person: &str| {
         serving_with((&config, &store), script, (NOON, true), |serving| {
             pollster::block_on(herald_flows::approve_token_by_operator(
                 serving,

@@ -4,8 +4,9 @@ use herald_core::{
     Announcement, Bullet, Emphases, Entry, Escape, Facts, Features, Fences, Heading, Limits, Links,
     Markup, Measure, MentionRoom, MentionStyle, Pins, Profile, Sent, Step, Symbols, Threads, Waits,
 };
-use herald_ports::{Base, Http, HttpError, Response, Secret};
+use herald_ports::{Base, Http, HttpError, Response};
 use jiff::Timestamp;
+use lunarlight_secret::Secret;
 use serde_json::Value;
 use url::Url;
 
@@ -57,10 +58,10 @@ pub(crate) const TEAMS: &str = "Microsoft Teams";
 pub const UNCHECKED: &str = "herald cannot ask Microsoft Teams who may read the channel or chat a route posts to; say vouch_unchecked = true on the route where only those meant to may read it";
 
 /// Why a webhook's URL does not take a request.
-pub(crate) fn unaddressed(webhook: &Secret) -> String {
+pub(crate) fn unaddressed(webhook: &Secret<String>) -> String {
     format!(
         "the secret {} holds no HTTPS URL; give it the URL the workflow's trigger, \"When a Teams webhook request is received\", shows",
-        webhook.name()
+        webhook.name().unwrap_or_default()
     )
 }
 
@@ -69,7 +70,7 @@ pub(crate) fn unaddressed(webhook: &Secret) -> String {
 #[derive(Clone, PartialEq, Eq)]
 pub(crate) enum Way {
     Webhook {
-        webhook: Secret,
+        webhook: Secret<String>,
         origin: Option<String>,
     },
     Bot(Box<Bot>),
@@ -98,7 +99,7 @@ impl Teams {
     /// The destination posting through the Workflows webhook whose URL
     /// `webhook` holds.
     #[must_use]
-    pub fn new(webhook: Secret) -> Self {
+    pub fn new(webhook: Secret<String>) -> Self {
         let origin = Url::parse(webhook.expose())
             .ok()
             .filter(|url| url.scheme() == "https" && url.host_str().is_some())

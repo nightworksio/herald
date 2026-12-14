@@ -3,8 +3,9 @@
 
 use herald_core::media;
 use herald_kinds::{Registered, Unpolled};
-use herald_ports::{DynHttp, Erased, Http as _, Method, Request, Response, Secret, SecretText};
+use herald_ports::{DynHttp, Erased, Http as _, Method, Request, Response};
 use herald_wire::SourceError;
+use lunarlight_secret::{Secret, SecretText};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -157,7 +158,7 @@ pub(crate) async fn registered(
     http: &dyn DynHttp,
     (api, token): (&str, Option<&Token>),
     (id, sent): (&str, &[Sent]),
-    (url, secret): (&str, &Secret),
+    (url, secret): (&str, &Secret<String>),
 ) -> Result<Registered, Unpolled> {
     if found(http, (api, token), id, url).await? {
         return Ok(Registered::Found);
@@ -165,7 +166,7 @@ pub(crate) async fn registered(
     let hooks = format!("{api}/projects/{id}/hooks");
     let mut body = serde_json::Map::from_iter([
         ("url".to_owned(), Value::from(url)),
-        ("token".to_owned(), Value::from(secret.expose())),
+        ("token".to_owned(), Value::from(secret.expose().as_str())),
         ("releases_events".to_owned(), Value::Bool(true)),
         ("tag_push_events".to_owned(), Value::Bool(true)),
         ("push_events".to_owned(), Value::Bool(false)),

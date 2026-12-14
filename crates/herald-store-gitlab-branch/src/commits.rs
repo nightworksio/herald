@@ -1,9 +1,10 @@
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use herald_core::{media, status, unreserved};
-use herald_ports::{Http, Method, Response, SecretText, StoreError};
+use herald_ports::{Http, Method, Response, StoreError};
 use herald_records::{Blob, RecordBackend, Wrote};
 use herald_wire::gitlab::{self, GITLAB};
+use lunarlight_secret::SecretText;
 use serde::Deserialize;
 use serde_json::{Value, json};
 

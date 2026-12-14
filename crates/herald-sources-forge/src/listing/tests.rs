@@ -51,7 +51,7 @@ fn a_listing_is_asked_under_both_kept_validators_and_kept_where_unchanged() {
             .headers
             .iter()
             .find(|(header, _)| header == name)
-            .map(|(_, value)| value.expose())
+            .map(|(_, value)| value.expose().to_string())
     };
     assert_eq!(header("If-None-Match").as_deref(), Some("\"old\""));
     assert_eq!(

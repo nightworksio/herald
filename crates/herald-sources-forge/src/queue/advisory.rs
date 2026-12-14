@@ -4,8 +4,9 @@
 
 use herald_core::{Advisories, Advisory, Unread, Visibility};
 use herald_kinds::Unpolled;
-use herald_ports::{DynHttp, Erased, Http as _, Method, Request, SecretText};
+use herald_ports::{DynHttp, Erased, Http as _, Method, Request};
 use herald_wire::answered;
+use lunarlight_secret::SecretText;
 
 use crate::alerts::{ForgeAlert, OPENED, Scanner, github_listed, opened, opened_listing};
 use crate::forge::{OWNER, authorized, whole};
@@ -171,7 +172,7 @@ impl Reader<'_> {
         let mut page = 0;
         loop {
             page += 1;
-            let url = request.url.expose();
+            let url = request.url.expose().to_string();
             let answer = http.send(request).await.map_err(Unpolled::unreachable)?;
             if let Some(limited) = limited(Forge::GitHub, scanner.listed_what(), &answer) {
                 return Err(limited);

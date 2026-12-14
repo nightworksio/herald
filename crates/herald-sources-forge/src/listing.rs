@@ -57,7 +57,7 @@ impl Asked {
         let since = cursor.and_then(|cursor| cursor.reached.get(key).copied());
         let (before, conditional) = ordered.read(since);
         let request = origin.get(path, token)?;
-        let url = request.url.expose();
+        let url = request.url.expose().to_string();
         let (kept, first) = first(http, request, (cursor, key), conditional).await?;
         let parse = origin.reading().parse;
         let numbered = |number: usize| origin.get(&format!("{path}&page={number}"), token);

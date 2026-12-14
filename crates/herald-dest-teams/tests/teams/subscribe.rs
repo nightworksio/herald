@@ -10,9 +10,10 @@ use herald_dest_teams::{
     Bot, Cloud, DestinationOptions, RouteOptions, SUBSCRIBE, Teams, TeamsKind, bot_profile, profile,
 };
 use herald_kinds::{DestinationConfig, DestinationKind, Fault, Placing};
-use herald_ports::{Http, HttpError, Request, Response, Secret};
+use herald_ports::{Http, HttpError, Request, Response};
 use herald_testing::sample;
 use jiff::Timestamp;
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 const MEMBER: &str = "7faf8ab2-3d56-4244-b585-20c8a42ed2b8";
@@ -49,7 +50,7 @@ fn bot(subscribe: Option<Subscribe>, wording: Wording) -> Teams {
     Teams::bot(
         Bot::new(
             "0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9",
-            Secret::new("HERALD_TEAMS_APP_PASSWORD", ["app-", "password"].concat()),
+            Secret::named("HERALD_TEAMS_APP_PASSWORD", ["app-", "password"].concat()),
             Cloud::Public.hosts(),
             &route(subscribe),
         )
@@ -196,7 +197,7 @@ fn members_mentioned_after_the_parts_are_mentioned_in_a_card_of_their_own() {
 
 #[test]
 fn a_webhook_mentions_no_one_and_a_bot_mentions_users_and_takes_commands() {
-    let webhook = Teams::new(Secret::new(
+    let webhook = Teams::new(Secret::named(
         "HERALD_TEAMS_WEBHOOK",
         "https://flows.example/hook",
     ));

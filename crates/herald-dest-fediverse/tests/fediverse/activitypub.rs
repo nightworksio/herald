@@ -10,10 +10,11 @@ use herald_dest_fediverse::{
     accept, actor_document, actor_profile, asked, create, note, webfinger,
 };
 use herald_kinds::Reach as _;
-use herald_ports::{Base, Secret};
+use herald_ports::Base;
 use herald_testing::sample;
 use herald_testing::{FakeSigner, Fixture, Replay};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_secret::Secret;
 use serde_json::json;
 
 const DOMAIN: &str = "herald.example";
@@ -32,7 +33,7 @@ fn reached(key: &str) -> ActivityPub {
     ActivityPub::new(
         DOMAIN,
         "",
-        Secret::new(key, "the-key"),
+        Secret::named(key, "the-key"),
         ActorRouteOptions {
             actor: "php-mutation-gate".to_owned(),
             content_warning: Some("Release notes".to_owned()),
@@ -46,7 +47,7 @@ fn per_project(actor: &str) -> ActivityPub {
     ActivityPub::new(
         DOMAIN,
         "/herald",
-        Secret::new("HERALD_ACTIVITYPUB_KEY", "the-key"),
+        Secret::named("HERALD_ACTIVITYPUB_KEY", "the-key"),
         ActorRouteOptions {
             actor: actor.to_owned(),
             ..plain_route()
@@ -94,7 +95,7 @@ fn an_actor_served_under_a_base_names_every_id_under_it_and_keeps_its_handle() {
     let based = ActivityPub::new(
         DOMAIN,
         "/herald",
-        Secret::new("HERALD_ACTIVITYPUB_KEY", "the-key"),
+        Secret::named("HERALD_ACTIVITYPUB_KEY", "the-key"),
         ActorRouteOptions {
             actor: "php-mutation-gate".to_owned(),
             content_warning: None,
@@ -274,7 +275,7 @@ fn the_post_is_the_note_itself_and_nothing_else_is_asked() {
     let quoted = ActivityPub::new(
         DOMAIN,
         "",
-        Secret::new("HERALD_ACTIVITYPUB_KEY", "the-key"),
+        Secret::named("HERALD_ACTIVITYPUB_KEY", "the-key"),
         ActorRouteOptions {
             actor: "a\"b".to_owned(),
             ..plain_route()
@@ -640,7 +641,7 @@ fn the_actor_serves_its_own_document_webfinger_and_notes() {
             &pollster::block_on(herald_ports::Signer::public(
                 &FakeSigner,
                 herald_ports::Algorithm::RsaSha256,
-                &Secret::new("HERALD_ACTIVITYPUB_KEY", "the-key"),
+                &Secret::named("HERALD_ACTIVITYPUB_KEY", "the-key"),
             ))
             .unwrap(),
             false,

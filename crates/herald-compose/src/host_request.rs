@@ -5,7 +5,7 @@ use std::fmt;
 
 use herald_core::{media, status};
 use herald_flows::{Admission, Inbound, ROUND_SECRET, Reply, Round, refusal, round};
-use herald_ports::Secrets as _;
+use lunarlight_secret::Secrets as _;
 
 use crate::answer::Answer;
 use crate::composed::Composed;
@@ -82,7 +82,7 @@ impl<H: Host + Send> Composed<'_, H> {
     /// `round` run, where `authorization` holds the round secret the host
     /// keeps as [`ROUND_SECRET`].
     pub(crate) async fn round(&self, round: Round, authorization: Option<&str>) -> Answer {
-        let secret = self.secrets().secret(ROUND_SECRET).await.ok();
+        let secret = self.secrets().get(ROUND_SECRET).await.ok();
         if !Round::allowed(authorization, secret.as_ref()) {
             return refusal(status::UNAUTHORIZED, round::unasked()).into();
         }

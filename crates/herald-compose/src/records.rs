@@ -9,10 +9,11 @@ use herald_core::Attempts;
 use herald_flows::{Connected, MINTED_AHEAD, unserved, variables_token};
 use herald_kinds::{KvAt, Local, Opened, Opening, SqlAt};
 use herald_ports::{
-    Base, Boxed, Clock, DynHttp, DynKv, DynSecrets, DynSql, DynStore, Erased, Heard, Http, Keyring,
-    Outbound, Owned, RecordOptions, Scrubber, Secret, SecretError, Secrets, Signer, Store,
+    Base, Boxed, Clock, DynHttp, DynKv, DynSql, DynStore, Erased, Heard, Http, Keyring, Outbound,
+    Owned, RecordOptions, Scrubber, Signer, Store,
 };
 use jiff::Timestamp;
+use lunarlight_secret::{DynSecrets, Secret, SecretError, Secrets};
 
 use crate::counted::{Counted, Deadlines, Retrying};
 use crate::host::Host;
@@ -72,7 +73,7 @@ pub struct Opener<H> {
     deadlines: Option<Deadlines>,
     front: Option<Front>,
     apps: BTreeMap<String, GithubApp>,
-    minted: Mutex<BTreeMap<(String, String), (Secret, Timestamp)>>,
+    minted: Mutex<Minted>,
 }
 
 /// Where the database a Worker keeps records in is reached from elsewhere:
@@ -87,6 +88,10 @@ struct Front {
 /// Why the CLI presents the token at a Worker's store endpoint.
 const PRESENTED: &str = "the CLI presents it at the Worker's store endpoint";
 
+/// Each token minted for an App's repository, by the App and the
+/// repository, with when it expires.
+type Minted = BTreeMap<(String, String), (Secret<String>, Timestamp)>;
+
 /// A host's secrets, each one read known to `scrubber`.
 struct Read<H> {
     host: Arc<H>,
@@ -94,8 +99,8 @@ struct Read<H> {
 }
 
 impl<H: Host + Send> Secrets for Read<H> {
-    fn secret(&self, name: &str) -> impl Future<Output = Result<Secret, SecretError>> + Send {
-        let read = self.host.secrets().secret(name);
+    fn get(&self, name: &str) -> impl Future<Output = Result<Secret<String>, SecretError>> + Send {
+        let read = self.host.secrets().get(name);
         let scrubber = self.scrubber.clone();
         async move {
             let secret = read.await?;
@@ -154,7 +159,7 @@ impl<H: Host> Opener<H> {
 
     /// The token minted for `app` and `repository`, where it is good at
     /// `now` for longer than [`MINTED_AHEAD`].
-    fn held(&self, key: &(String, String), now: Timestamp) -> Option<Secret> {
+    fn held(&self, key: &(String, String), now: Timestamp) -> Option<Secret<String>> {
         self.minted
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -239,7 +244,7 @@ where
         &'a self,
         app: &'a str,
         repository: &'a str,
-    ) -> Boxed<'a, Result<Secret, String>> {
+    ) -> Boxed<'a, Result<Secret<String>, String>> {
         Box::pin(async move {
             let now = self.host.clock().now();
             let key = (app.to_owned(), repository.to_owned());
@@ -250,7 +255,7 @@ where
                 format!("no [github_apps.{app}] is given; name one the config gives")
             })?;
             let name = configured.private_key.secret.as_str();
-            let private = self.secrets.secret(name).await.map_err(|_| {
+            let private = self.secrets.get(name).await.map_err(|_| {
                 format!("{name} is not set; the GitHub App {app} signs the store's tokens with it")
             })?;
             let http = self.connect(&configured.api)?;
@@ -261,6 +266,7 @@ where
                 now,
             )
             .await?;
+            self.secrets.scrubber.keep_until(&token, expires);
             self.minted
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)

@@ -2,8 +2,9 @@ use std::num::NonZeroUsize;
 
 use herald_core::{Chore, Entry, Sent, Size, Step};
 use herald_kinds::{Bound, DestinationConfig, DestinationKind, Fault, Feeding, Placed, Placing};
-use herald_ports::{Base, Secret};
+use herald_ports::Base;
 use herald_testing::{FakeSigner, ScriptedHttp, sample};
+use lunarlight_secret::Secret;
 
 use super::*;
 
@@ -119,8 +120,8 @@ struct Elsewhere;
 
 impl herald_kinds::Placement for Elsewhere {}
 
-fn key() -> Secret {
-    Secret::new("HERALD_FEDERATION_KEY", "k")
+fn key() -> Secret<String> {
+    Secret::named("HERALD_FEDERATION_KEY", "k")
 }
 
 #[test]

@@ -222,32 +222,32 @@ fn a_request_displays_with_its_secrets_redacted() {
     )
     .header(
         "Authorization",
-        SecretText::plain("Bot ").then_secret(Secret::new("TOKEN", "hunter2")),
+        SecretText::plain("Bot ").and_secret(Secret::named("TOKEN", "hunter2")),
     )
     .header("Content-Type", SecretText::plain(herald_core::media::JSON))
     .body(r#"{"content":"hi"}"#);
     assert_eq!(
         request.with_body().to_string(),
-        "POST https://discord.com/api/v10/channels/1/messages\nAuthorization: Bot «secret:TOKEN»\nContent-Type: application/json\n\n{\"content\":\"hi\"}"
+        "POST https://discord.com/api/v10/channels/1/messages\nAuthorization: Bot [REDACTED:TOKEN]\nContent-Type: application/json\n\n{\"content\":\"hi\"}"
     );
     assert_eq!(
         request.to_string(),
-        "POST https://discord.com/api/v10/channels/1/messages\nAuthorization: Bot «secret:TOKEN»\nContent-Type: application/json\n\n16 bytes"
+        "POST https://discord.com/api/v10/channels/1/messages\nAuthorization: Bot [REDACTED:TOKEN]\nContent-Type: application/json\n\n16 bytes"
     );
 }
 
 #[test]
 fn a_request_carries_a_bearer_token_and_herald_s_user_agent() {
     let request = Request::new(Method::Get, SecretText::plain("https://example.org"))
-        .bearer(Secret::new("TOKEN", "hunter2"))
+        .bearer(Secret::named("TOKEN", "hunter2"))
         .identified();
     assert_eq!(
         request.to_string(),
         format!(
-            "GET https://example.org\nAuthorization: Bearer «secret:TOKEN»\nUser-Agent: {USER_AGENT}"
+            "GET https://example.org\nAuthorization: Bearer [REDACTED:TOKEN]\nUser-Agent: {USER_AGENT}"
         )
     );
-    assert_eq!(request.headers[0].1.expose(), "Bearer hunter2");
+    assert_eq!(request.headers[0].1.expose().as_str(), "Bearer hunter2");
 }
 
 #[test]
@@ -255,7 +255,7 @@ fn a_sealed_body_is_sent_as_it_is_and_shown_by_its_length_alone() {
     let request = Request::new(Method::Post, SecretText::plain("https://hub.example/auth"))
         .header(
             "Authorization",
-            SecretText::plain("Bearer ").then_secret(Secret::new("HUB", "pat-1")),
+            SecretText::plain("Bearer ").and_secret(Secret::named("HUB", "pat-1")),
         )
         .sealed_body(r#"{"secret":"pat-1"}"#);
     assert_eq!(request.body, br#"{"secret":"pat-1"}"#);
@@ -396,7 +396,7 @@ fn a_secret_no_header_carries_leaves_the_request_unsendable_naming_it_alone() {
     let carrying = |value: &str| {
         Request::new(Method::Get, SecretText::plain("https://example.org"))
             .identified()
-            .bearer(Secret::new("FORGE_TOKEN", value))
+            .bearer(Secret::named("FORGE_TOKEN", value))
             .unsendable()
     };
     let refused = |held: &str| {
@@ -423,7 +423,7 @@ fn a_secret_no_header_carries_leaves_the_request_unsendable_naming_it_alone() {
         .header("X-Reason", SecretText::plain("één "))
         .header(
             "X-Token",
-            SecretText::plain("ok ").then_secret(Secret::new("KEY", "k")),
+            SecretText::plain("ok ").and_secret(Secret::named("KEY", "k")),
         );
     assert_eq!(plain.unsendable(), None);
 }
@@ -435,7 +435,7 @@ fn a_validator_a_header_cannot_carry_is_not_echoed_so_the_request_asks_without_i
             .conditional(etag, modified)
             .headers
             .iter()
-            .map(|(name, value)| format!("{name}: {}", value.expose()))
+            .map(|(name, value)| format!("{name}: {}", value.expose().as_str()))
             .collect::<Vec<_>>()
     };
     let date = "Wed, 21 Oct 2015 07:28:00 GMT";

@@ -3,8 +3,9 @@ use herald_kinds::{
     DestinationConfig, DestinationKind, Fault, IdTokens, Peered, Placed, Placement, Placing,
     Proving, Pushing,
 };
-use herald_ports::{Base, Secret};
+use herald_ports::Base;
 use herald_testing::{FakeSigner, ScriptedHttp, sample};
+use lunarlight_secret::Secret;
 
 use super::*;
 
@@ -19,8 +20,8 @@ fn checked(text: &str) -> Result<PushOptions, Fault> {
 
 const NAMED: &str = "peer = \"upstream\"\ninbox = \"releases\"";
 
-fn key() -> Secret {
-    Secret::new("HERALD_FEDERATION_KEY", "k")
+fn key() -> Secret<String> {
+    Secret::named("HERALD_FEDERATION_KEY", "k")
 }
 
 fn placed() -> Placed {
@@ -132,8 +133,8 @@ fn a_push_on_github_actions_asks_for_a_fresh_id_token_for_each_push() {
             audience: None,
         })
     );
-    let asking = Secret::new(PushOptions::ACTIONS_TOKEN, "t");
-    let at = Secret::new(
+    let asking = Secret::named(PushOptions::ACTIONS_TOKEN, "t");
+    let at = Secret::named(
         PushOptions::ACTIONS_URL,
         "https://pipelines.actions.example/idtoken?api-version=2.0",
     );
@@ -160,7 +161,7 @@ fn a_push_on_github_actions_asks_for_a_fresh_id_token_for_each_push() {
             "",
             (
                 asking.clone(),
-                vec![Secret::new(PushOptions::ACTIONS_URL, "not a url")],
+                vec![Secret::named(PushOptions::ACTIONS_URL, "not a url")],
             ),
         )
         .unwrap();
@@ -235,7 +236,7 @@ fn a_push_on_another_ci_presents_each_id_token_its_variables_hold_once_in_turn()
             .collect::<Vec<_>>(),
         ["SECOND"]
     );
-    let (first, second) = (Secret::new("FIRST", "a"), Secret::new("SECOND", "b"));
+    let (first, second) = (Secret::named("FIRST", "a"), Secret::named("SECOND", "b"));
     let destination = peered(&several);
     let one = destination
         .reach_reading(&placed(), "", (first.clone(), vec![second.clone()]))

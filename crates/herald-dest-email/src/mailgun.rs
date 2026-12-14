@@ -1,6 +1,7 @@
 use herald_core::{Sent, Waits, status};
 use herald_kinds::Probe;
-use herald_ports::{DynHttp, HttpError, Method, Request, Response, Secret, SecretText};
+use herald_ports::{DynHttp, HttpError, Method, Request, Response};
+use lunarlight_secret::{Secret, SecretText};
 use serde_json::Value;
 
 use crate::email::landed;
@@ -82,7 +83,7 @@ pub fn hosted(region: &str) -> Result<&'static str, String> {
 pub struct Mailgun {
     url: String,
     domain: String,
-    key: Secret,
+    key: Secret<String>,
     tls_required: bool,
 }
 
@@ -90,7 +91,7 @@ impl Mailgun {
     /// Mailgun at the base URL `url`, sending as `domain` with the API key
     /// `key`.
     #[must_use]
-    pub fn new(url: &str, domain: &str, key: Secret) -> Self {
+    pub fn new(url: &str, domain: &str, key: Secret<String>) -> Self {
         Self {
             url: url.to_owned(),
             domain: domain.to_owned(),
@@ -122,7 +123,7 @@ impl Mailgun {
             .identified()
             .header(
                 "Authorization",
-                SecretText::plain("Basic ").then_secret(Secret::new(
+                SecretText::plain("Basic ").and_secret(Secret::named_if(
                     self.key.name(),
                     herald_core::basic(USER, self.key.expose()),
                 )),

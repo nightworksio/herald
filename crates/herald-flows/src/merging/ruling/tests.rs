@@ -1,7 +1,8 @@
 use herald_core::merging::{CheckState, RoleLost};
 use herald_kinds::Proved;
-use herald_ports::{Algorithm, CryptoError, Secret};
+use herald_ports::{Algorithm, CryptoError};
 use herald_testing::{FakeSigner, FakeStore, ScriptedHttp};
+use lunarlight_secret::Secret;
 use serde_json::json;
 
 use super::*;
@@ -291,13 +292,17 @@ impl Signer for Drawing {
     async fn sign(
         &self,
         algorithm: Algorithm,
-        key: &Secret,
+        key: &Secret<String>,
         message: &[u8],
     ) -> Result<Vec<u8>, CryptoError> {
         FakeSigner.sign(algorithm, key, message).await
     }
 
-    async fn public(&self, algorithm: Algorithm, key: &Secret) -> Result<Vec<u8>, CryptoError> {
+    async fn public(
+        &self,
+        algorithm: Algorithm,
+        key: &Secret<String>,
+    ) -> Result<Vec<u8>, CryptoError> {
         FakeSigner.public(algorithm, key).await
     }
 

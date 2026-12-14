@@ -1,6 +1,7 @@
 use herald_core::SecretRef;
 use herald_kinds::{Bound, Fault, Polling, Remembers, SourceConfig, SourceKind};
-use herald_ports::{Request, Response, Secret};
+use herald_ports::{Request, Response};
+use lunarlight_secret::Secret;
 
 use super::*;
 use crate::Declared;
@@ -35,7 +36,7 @@ pub(super) fn header(request: &Request, name: &str) -> Option<String> {
         .headers
         .iter()
         .find(|(held, _)| held.eq_ignore_ascii_case(name))
-        .map(|(_, value)| value.expose())
+        .map(|(_, value)| value.expose().to_string())
 }
 
 /// A token named `TOKEN`.
@@ -46,12 +47,15 @@ pub(super) fn token() -> SecretRef {
 }
 
 /// The token named `TOKEN`, read as `secret`.
-pub(super) fn read_token() -> Secret {
-    Secret::new("TOKEN", "secret")
+pub(super) fn read_token() -> Secret<String> {
+    Secret::named("TOKEN", "secret")
 }
 
 /// The registry `options` name, asked with `token`.
-pub(super) fn reaching(options: &OciOptions, token: Option<Secret>) -> herald_wire::oci::Reached {
+pub(super) fn reaching(
+    options: &OciOptions,
+    token: Option<Secret<String>>,
+) -> herald_wire::oci::Reached {
     options.reached(token)
 }
 

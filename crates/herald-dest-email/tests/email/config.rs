@@ -346,9 +346,9 @@ fn a_route_is_written_and_recalled_whole_and_a_recalled_route_naming_none_is_ref
     );
     assert!(options.recalled("{}").is_none());
     let placed = Placed::new(route(&json!({ "to": "team@example.org" })));
-    let key = herald_ports::Secret::new("AWS_SECRET_ACCESS_KEY", "k".repeat(40));
+    let key = lunarlight_secret::Secret::named("AWS_SECRET_ACCESS_KEY", "k".repeat(40));
     assert!(options.reach(&placed, "", key.clone()).is_none());
-    let id = herald_ports::Secret::new("AWS_ACCESS_KEY_ID", "i".repeat(20));
+    let id = lunarlight_secret::Secret::named("AWS_ACCESS_KEY_ID", "i".repeat(20));
     assert!(
         options
             .reach_reading(&placed, "", (key, vec![id]))
@@ -439,7 +439,7 @@ fn a_mailgun_table_names_its_region_its_domain_and_its_key_and_reads_no_other_se
         .collect();
     assert_eq!(every, ["MAILGUN_API_KEY"]);
     let placed = Placed::new(route(&json!({ "to": "team@example.org" })));
-    let key = herald_ports::Secret::new("MAILGUN_API_KEY", "m".repeat(32));
+    let key = lunarlight_secret::Secret::named("MAILGUN_API_KEY", "m".repeat(32));
     assert!(options.reach(&placed, "", key.clone()).is_some());
     assert!(
         options

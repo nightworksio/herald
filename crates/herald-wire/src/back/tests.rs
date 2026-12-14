@@ -1,5 +1,6 @@
-use herald_ports::{Method, SecretText};
+use herald_ports::Method;
 use herald_testing::ScriptedHttp;
+use lunarlight_secret::SecretText;
 use serde_json::json;
 
 use super::*;

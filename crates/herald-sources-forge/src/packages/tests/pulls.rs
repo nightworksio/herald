@@ -172,7 +172,7 @@ fn a_source_pulling_images_from_a_forge_with_no_registry_named_finds_none_and_as
 
 fn with_job_token(releases: Releases) -> Releases {
     Releases {
-        token: Some(crate::Token::Run(herald_ports::Secret::new(
+        token: Some(crate::Token::Run(lunarlight_secret::Secret::named(
             "GITHUB_TOKEN",
             "job-token",
         ))),
@@ -185,7 +185,7 @@ fn authorization(request: &herald_ports::Request) -> Option<String> {
         .headers
         .iter()
         .find(|(name, _)| name.eq_ignore_ascii_case("Authorization"))
-        .map(|(_, value)| value.expose())
+        .map(|(_, value)| value.expose().to_string())
 }
 
 #[test]
@@ -207,7 +207,7 @@ fn a_source_with_a_token_takes_it_to_ghcr_s_token_service_as_basic_and_nowhere_e
     );
     assert_eq!(authorization(&requests[1]), None);
     assert_eq!(
-        requests[2].url.expose(),
+        requests[2].url.expose().as_str(),
         "https://ghcr.io/token?service=ghcr.io&scope=repository%3Ao%2Fapp%3Apull"
     );
     assert_eq!(

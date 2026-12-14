@@ -4,8 +4,9 @@ use herald_core::{Algorithm, Sent, Waits};
 use herald_kinds::Probe;
 use herald_oauth::google::{self, Assertion};
 use herald_oauth::{Held, Service};
-use herald_ports::{DynHttp, DynSigner, HttpError, Method, Request, Response, Secret, SecretText};
+use herald_ports::{DynHttp, DynSigner, HttpError, Method, Request, Response};
 use jiff::Timestamp;
+use lunarlight_secret::{Secret, SecretText};
 use serde_json::Value;
 
 use crate::email::landed;
@@ -50,9 +51,9 @@ pub enum Grant {
         /// The client's id.
         client_id: String,
         /// The client's secret, where it has one.
-        client_secret: Option<Secret>,
+        client_secret: Option<Secret<String>>,
         /// The refresh token.
-        refresh_token: Secret,
+        refresh_token: Secret<String>,
     },
     /// A Workspace service account acting for the sending user by
     /// domain-wide delegation.
@@ -62,7 +63,7 @@ pub enum Grant {
         /// The user it acts for.
         user: String,
         /// Its private key, PKCS#8 PEM.
-        private_key: Secret,
+        private_key: Secret<String>,
     },
 }
 
@@ -148,7 +149,7 @@ impl Gmail {
 
     /// The request sending `written` with `token`.
     #[must_use]
-    pub fn request(written: &Written, token: Secret) -> Request {
+    pub fn request(written: &Written, token: Secret<String>) -> Request {
         Request::new(Method::Post, SecretText::plain(SEND))
             .identified()
             .header("Content-Type", SecretText::plain("message/rfc822"))

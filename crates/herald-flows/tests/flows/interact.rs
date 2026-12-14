@@ -8,9 +8,10 @@ use herald_flows::{
     Answer, Answered, Connected, Did, Inbound, Job, Ports, Replying, Serving, Webhooks, answer,
     completed, deferral, interact, prepare, press_deferral, replied, work,
 };
-use herald_ports::{Announcements, Secret, Subscriptions};
+use herald_ports::{Announcements, Subscriptions};
 use herald_records::MemoryKeyring;
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner, FakeVerifier};
+use lunarlight_secret::Secret;
 
 use crate::harness::{Failing, Fault, Script, broken, healthy, keys_in};
 use crate::inbound::at;
@@ -25,7 +26,7 @@ pub(crate) const KEY: &str = "0123456789abcdef0123456789abcdef0123456789abcdef01
 pub(crate) const SLACK_CHANNEL: &str = "C0123456789";
 pub(crate) const ROOM: &str = "!room:matrix.example";
 pub(crate) const HOOK: &str = "https://hooks.slack.com/commands/T1/2/abc";
-pub(crate) const TOKEN: &str = "«secret:the interaction's token»";
+pub(crate) const TOKEN: &str = "[REDACTED:the interaction's token]";
 
 fn config(discord: &str) -> Config {
     let text = format!(
@@ -806,7 +807,7 @@ fn completions_list_what_was_announced_in_the_channel() {
 pub(crate) fn discord_replying() -> Replying {
     Replying::new(herald_dest_discord::Replying {
         id: "900".to_owned(),
-        token: Secret::new("the interaction's token", "tok"),
+        token: Secret::named("the interaction's token", "tok"),
     })
 }
 
@@ -878,7 +879,7 @@ fn an_answer_is_sent_in_its_destination_s_parts_and_a_refusal_said() {
             at(),
         ))
         .unwrap_err(),
-        "the host could not be reached: nothing scripted for PATCH https://discord.com/api/v10/webhooks/123456789012345678/«secret:the interaction's token»/messages/@original"
+        "the host could not be reached: nothing scripted for PATCH https://discord.com/api/v10/webhooks/123456789012345678/[REDACTED:the interaction's token]/messages/@original"
     );
     let mismatched = pollster::block_on(replied(
         &world.connected,
@@ -912,7 +913,7 @@ fn a_command_the_gateway_carried_is_deferred_first_and_others_are_not() {
         br#"{"data":{"flags":64},"type":5}"#
     );
     let slack_replying = Replying::new(herald_dest_slack::Replying {
-        url: Secret::new("the command's response URL", HOOK),
+        url: Secret::named("the command's response URL", HOOK),
     });
     assert_eq!(
         pollster::block_on(deferral(

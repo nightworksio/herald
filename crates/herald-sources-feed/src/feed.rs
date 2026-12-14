@@ -2,12 +2,13 @@ use std::collections::BTreeMap;
 
 use herald_core::status;
 use herald_core::{Address, Cursor, Draft, ENTRY_LINK, Event, Kind, Polled, digest};
-use herald_ports::{Method, Request, Response, SecretText};
+use herald_ports::{Method, Request, Response};
 use herald_wire::{SourceError, answered};
 use jiff::Timestamp;
 use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
 use lunarlight_feed::{Entry, Limits, Markup, Options, Text};
+use lunarlight_secret::SecretText;
 
 use crate::html::{plain, within};
 use crate::options::FeedOptions;

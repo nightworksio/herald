@@ -3,8 +3,9 @@
 
 use herald_dest_matrix::{Matrix, RouteOptions};
 use herald_kinds::{Audience, Reach};
-use herald_ports::{Response, Secret};
+use herald_ports::Response;
 use herald_testing::ScriptedHttp;
+use lunarlight_secret::Secret;
 use serde_json::json;
 
 fn answer(body: &serde_json::Value) -> Response {
@@ -19,7 +20,7 @@ fn answer(body: &serde_json::Value) -> Response {
 fn a_room_is_private_only_where_joining_is_closed_and_its_history_not_world_readable() {
     let matrix = Matrix::new(
         "https://matrix.example",
-        Secret::new("HERALD_MATRIX_TOKEN", "test-token"),
+        Secret::named("HERALD_MATRIX_TOKEN", "test-token"),
         RouteOptions {
             room: "!abcdefg:matrix.example".to_owned(),
         },
@@ -69,7 +70,7 @@ fn a_room_is_private_only_where_joining_is_closed_and_its_history_not_world_read
 fn a_restricted_room_is_private_only_where_every_room_it_lets_in_takes_an_invite_or_a_knock() {
     let matrix = Matrix::new(
         "https://matrix.example",
-        Secret::new("HERALD_MATRIX_TOKEN", "test-token"),
+        Secret::named("HERALD_MATRIX_TOKEN", "test-token"),
         RouteOptions {
             room: "!abcdefg:matrix.example".to_owned(),
         },

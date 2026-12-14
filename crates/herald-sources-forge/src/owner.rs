@@ -8,11 +8,10 @@ use herald_core::{
 use herald_kinds::{
     Changed, Expand, Expanded, Poll, Registered, Registering, Rounded, Unlisted, Unpolled,
 };
-use herald_ports::{
-    Boxed, DynHttp, Erased, Http as _, Method, Request, Response, Secret, SecretText,
-};
+use herald_ports::{Boxed, DynHttp, Erased, Http as _, Method, Request, Response};
 use herald_wire::{Reading, SourceError};
 use jiff::SignedDuration;
+use lunarlight_secret::{Secret, SecretText};
 
 use crate::forge::{OWNER, api_of, authorized, whole};
 use crate::graphql::{Asking, polled_together};
@@ -666,7 +665,7 @@ impl Expand for Owned {
         &'a self,
         http: &'a dyn DynHttp,
         repository: &'a Listed,
-        hook: (&'a str, &'a Secret),
+        hook: (&'a str, &'a Secret<String>),
     ) -> Boxed<'a, Result<Registered, Unpolled>> {
         Box::pin(async move {
             let sent = self.sent(&repository.name);

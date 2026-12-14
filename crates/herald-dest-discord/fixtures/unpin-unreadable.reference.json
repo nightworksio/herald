@@ -5,7 +5,7 @@
         "method": "GET",
         "url": "https://discord.com/api/v10/users/@me",
         "headers": {
-          "Authorization": "Bot «secret:HERALD_DISCORD_TOKEN»",
+          "Authorization": "Bot [REDACTED:HERALD_DISCORD_TOKEN]",
           "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, «version»)"
         }
       },
@@ -21,7 +21,7 @@
         "method": "GET",
         "url": "https://discord.com/api/v10/users/@me",
         "headers": {
-          "Authorization": "Bot «secret:HERALD_DISCORD_TOKEN»",
+          "Authorization": "Bot [REDACTED:HERALD_DISCORD_TOKEN]",
           "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, «version»)"
         }
       },
@@ -38,7 +38,7 @@
         "method": "GET",
         "url": "https://discord.com/api/v10/users/@me",
         "headers": {
-          "Authorization": "Bot «secret:HERALD_DISCORD_TOKEN»",
+          "Authorization": "Bot [REDACTED:HERALD_DISCORD_TOKEN]",
           "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, «version»)"
         }
       },
@@ -56,7 +56,7 @@
         "method": "GET",
         "url": "https://discord.com/api/v10/channels/1566184281406177531/messages/pins?limit=50",
         "headers": {
-          "Authorization": "Bot «secret:HERALD_DISCORD_TOKEN»",
+          "Authorization": "Bot [REDACTED:HERALD_DISCORD_TOKEN]",
           "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, «version»)"
         }
       },

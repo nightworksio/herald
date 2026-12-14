@@ -4,10 +4,9 @@ use herald_core::{
     Escape, Facts, Features, Fences, Heading, Limits, Links, Markup, Measure, MentionStyle, Pins,
     Profile, Sent, Step, Threads, Waits, signature_header, signing,
 };
-use herald_ports::{
-    Algorithm, CryptoError, Http, HttpError, Method, Request, Response, Secret, SecretText, Signer,
-};
+use herald_ports::{Algorithm, CryptoError, Http, HttpError, Method, Request, Response, Signer};
 use jiff::Timestamp;
+use lunarlight_secret::{Secret, SecretText};
 use serde_json::Value;
 
 use super::documents::{
@@ -48,7 +47,7 @@ const HTTP_DATE: &str = "%a, %d %b %Y %H:%M:%S GMT";
 pub struct ActivityPub {
     domain: String,
     origin: String,
-    key: Secret,
+    key: Secret<String>,
     route: ActorRouteOptions,
     naming: Option<ActorName>,
     waits: Waits,
@@ -78,7 +77,7 @@ impl ActivityPub {
     /// The actor `route` names on `domain`, served under the path `base`,
     /// signing with `key`.
     #[must_use]
-    pub fn new(domain: &str, base: &str, key: Secret, route: ActorRouteOptions) -> Self {
+    pub fn new(domain: &str, base: &str, key: Secret<String>, route: ActorRouteOptions) -> Self {
         Self {
             domain: domain.to_owned(),
             origin: format!("{domain}{base}"),

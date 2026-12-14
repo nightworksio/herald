@@ -34,7 +34,7 @@ where
                 prepared.name.as_str()
             )
         };
-        let user = match pressing.secrets.secret_boxed(&secret.secret).await {
+        let user = match pressing.secrets.get_boxed(&secret.secret).await {
             Ok(token) => approver
                 .user(api, &token)
                 .await

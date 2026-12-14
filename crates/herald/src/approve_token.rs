@@ -8,7 +8,8 @@ use herald_compose::{Host, Hosting, ServingOn, Through};
 use herald_config::{Config, Uses};
 use herald_core::SourceName;
 use herald_flows::{Handed, approve_token_by_operator, approve_token_shaped};
-use herald_ports::{Keyring, Secret, Store};
+use herald_ports::{Keyring, Store};
+use lunarlight_secret::Secret;
 
 use super::cli::Tokening;
 use super::output::say;
@@ -20,7 +21,7 @@ use super::{Connect, DONE, place};
 struct TokenRequest<'a> {
     source: SourceName,
     person: &'a str,
-    token: Option<Secret>,
+    token: Option<Secret<String>>,
 }
 
 impl<H: Host> Through<H> for TokenRequest<'_> {
@@ -40,7 +41,7 @@ impl<H: Host> Through<H> for TokenRequest<'_> {
 /// # Errors
 ///
 /// Where it cannot be read or is no token.
-fn token_read(input: &mut dyn BufRead) -> Result<Secret, String> {
+fn token_read(input: &mut dyn BufRead) -> Result<Secret<String>, String> {
     let mut line = String::new();
     input
         .read_line(&mut line)

@@ -69,7 +69,17 @@ Read at Lunarlight `88f21c6e1`:
 Where a swap answers otherwise than herald's former code, beyond what
 the decisions above say:
 
-- None yet.
+- A secret Lunarlight hands over with no name is shown as `[REDACTED]`,
+  and an error that names the secret it could not use names it as empty.
+  herald names every secret it reads or mints.
+- Where the scrubber cannot match the values it holds against a text, the
+  whole text is written as `[REDACTED:unscrubbed]`.
+- A token minted for a GitHub App's installation, or opened from the
+  store, is known to the scrubber from when it is minted or opened, until
+  `Scrubber::MARGIN` past its expiry, sent or not: the expiry is kept
+  beside the token, as a Lunarlight secret holds none.
+- A secret given more than one way is named as given "among NAME,
+  NAME_FILE, the secrets directory and the secret store".
 
 ## Alternatives
 

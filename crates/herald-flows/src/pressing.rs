@@ -15,7 +15,8 @@ use herald_core::{
     AnswerButton, Confirm, Doing, Happening, OnPull, PressAnswer, Pressed, Said, Stage, Target,
     Unbound, Verb, Wording,
 };
-use herald_ports::{Actions, Base, Clock, DynSecrets, Http, Signer, Store};
+use herald_ports::{Actions, Base, Clock, Http, Signer, Store};
+use lunarlight_secret::DynSecrets;
 
 use crate::announce::Ports;
 use crate::command_answers::{Answer, wording};

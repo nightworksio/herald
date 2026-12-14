@@ -3,10 +3,11 @@
 //! `HERALD_TEST_POSTGRES`; elsewhere these tests run only where it is set.
 
 use herald_native::{NativePostgres, NativeSql, Timeouts};
-use herald_ports::{Secret, Sql as _, SqlError, Statement, StoreError, Value};
+use herald_ports::{Sql as _, SqlError, Statement, StoreError, Value};
 use herald_records::{Dialect, RecordBackend as _, RecordStore, SqlRecords, Wrote};
 use herald_testing::{keyring_conformance, sql_conformance, store_conformance};
 use jiff::SignedDuration;
+use lunarlight_secret::Secret;
 
 const URL: &str = "HERALD_TEST_POSTGRES";
 
@@ -34,7 +35,7 @@ fn statement(sql: &str, params: Vec<Value>) -> Statement {
 }
 
 async fn fresh(schema: &str) -> Option<NativePostgres> {
-    let sql = NativePostgres::connect(&Secret::new(URL, url()?), TIMEOUTS)
+    let sql = NativePostgres::connect(&Secret::named(URL, url()?), TIMEOUTS)
         .await
         .unwrap();
     sql.transaction(vec![
@@ -294,7 +295,7 @@ async fn a_url_that_does_not_disable_tls_is_reached_over_tls_alone() {
         format!("{base}?application_name=sslmode"),
     ] {
         let Err(SqlError::Unavailable { reason }) =
-            NativePostgres::connect(&Secret::new(URL, plain.as_str()), TIMEOUTS).await
+            NativePostgres::connect(&Secret::named(URL, plain.as_str()), TIMEOUTS).await
         else {
             panic!("a server without TLS is refused for {plain}");
         };
@@ -304,7 +305,7 @@ async fn a_url_that_does_not_disable_tls_is_reached_over_tls_alone() {
         );
     }
     assert_eq!(
-        NativePostgres::connect(&Secret::new(URL, "not a url"), TIMEOUTS)
+        NativePostgres::connect(&Secret::named(URL, "not a url"), TIMEOUTS)
             .await
             .err(),
         Some(SqlError::Unavailable {
@@ -357,7 +358,7 @@ fn refused(role: &str) -> Result<Vec<herald_ports::Changed>, SqlError> {
 
 async fn reconnecting(role: &str) -> Option<(NativePostgres, NativePostgres)> {
     let url = url()?;
-    let admin = NativePostgres::connect(&Secret::new(URL, url.clone()), TIMEOUTS)
+    let admin = NativePostgres::connect(&Secret::named(URL, url.clone()), TIMEOUTS)
         .await
         .unwrap();
     ran(&admin, &format!("DROP ROLE IF EXISTS {role}"))
@@ -366,7 +367,7 @@ async fn reconnecting(role: &str) -> Option<(NativePostgres, NativePostgres)> {
     ran(&admin, &format!("CREATE ROLE {role} LOGIN"))
         .await
         .unwrap();
-    let sql = NativePostgres::connect(&Secret::new(URL, as_role(&url, role)), TIMEOUTS)
+    let sql = NativePostgres::connect(&Secret::named(URL, as_role(&url, role)), TIMEOUTS)
         .await
         .unwrap();
     Some((admin, sql))
@@ -449,7 +450,7 @@ async fn a_statement_that_runs_past_its_timeout_is_cancelled() {
     };
     let separator = if url.contains('?') { '&' } else { '?' };
     let with_options = format!("{url}{separator}options=-c%20lock_timeout%3D1234");
-    let sql = NativePostgres::connect(&Secret::new(URL, with_options), timeouts)
+    let sql = NativePostgres::connect(&Secret::named(URL, with_options), timeouts)
         .await
         .unwrap();
     assert_eq!(format!("{sql:?}"), "NativePostgres { .. }");
@@ -476,7 +477,7 @@ async fn a_database_that_says_nothing_past_the_answer_bound_is_given_up_on_and_m
         answer: SignedDuration::from_millis(300),
         ..TIMEOUTS
     };
-    let sql = NativePostgres::connect(&Secret::new(URL, url), timeouts)
+    let sql = NativePostgres::connect(&Secret::named(URL, url), timeouts)
         .await
         .unwrap();
     assert_eq!(

@@ -11,8 +11,9 @@ use herald_core::{
     Pressed, SourceName, Step, Visibility,
 };
 use herald_flows::{Answer, Outcome, Ports, announce, prepare, press};
-use herald_ports::{Actions, Algorithm, CryptoError, Secret, Signer};
+use herald_ports::{Actions, Algorithm, CryptoError, Signer};
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
+use lunarlight_secret::Secret;
 
 use crate::harness::*;
 
@@ -254,13 +255,17 @@ impl Signer for Drawless {
     async fn sign(
         &self,
         algorithm: Algorithm,
-        key: &Secret,
+        key: &Secret<String>,
         message: &[u8],
     ) -> Result<Vec<u8>, CryptoError> {
         FakeSigner.sign(algorithm, key, message).await
     }
 
-    async fn public(&self, algorithm: Algorithm, key: &Secret) -> Result<Vec<u8>, CryptoError> {
+    async fn public(
+        &self,
+        algorithm: Algorithm,
+        key: &Secret<String>,
+    ) -> Result<Vec<u8>, CryptoError> {
         FakeSigner.public(algorithm, key).await
     }
 }

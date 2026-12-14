@@ -87,7 +87,8 @@ impl Http for ScriptedHttp {
 
 #[cfg(test)]
 mod tests {
-    use herald_ports::{Method, SecretText};
+    use herald_ports::Method;
+    use lunarlight_secret::SecretText;
 
     use super::*;
 
@@ -122,7 +123,10 @@ mod tests {
             [("POST", "/x".to_owned()), ("GET", "/y".to_owned())]
         );
         assert_eq!(http.requests().len(), 2);
-        assert_eq!(http.requests()[1].url.expose(), "https://a.example/y");
+        assert_eq!(
+            http.requests()[1].url.expose().as_str(),
+            "https://a.example/y"
+        );
         assert_eq!(http.bodies(), [serde_json::json!({"a": 1}), Value::Null]);
     }
 }

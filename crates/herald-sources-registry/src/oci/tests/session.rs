@@ -19,7 +19,7 @@ fn challenged(challenge: &str) -> Response {
     with(answer(401, ""), "WWW-Authenticate", challenge)
 }
 
-fn hub(token: Option<Secret>) -> Reached {
+fn hub(token: Option<Secret<String>>) -> Reached {
     let options = OciOptions {
         username: token.as_ref().map(|_| "me".to_owned()),
         ..of("https://registry-1.docker.io", "caddy")
@@ -56,7 +56,7 @@ fn an_anonymous_bearer_challenge_is_answered_from_the_trusted_realm_and_asked_ag
     assert_eq!(pollster::block_on(session.send(again)).unwrap().body, b"[]");
     let requests = http.requests();
     assert_eq!(
-        requests[1].url.expose(),
+        requests[1].url.expose().as_str(),
         "https://auth.docker.io/token?service=registry.docker.io&scope=repository%3Alibrary%2Fcaddy%3Apull"
     );
     assert_eq!(header(&requests[1], "Authorization"), None);
@@ -70,7 +70,7 @@ fn an_anonymous_bearer_challenge_is_answered_from_the_trusted_realm_and_asked_ag
         Some(("Bearer".to_owned(), "anon".to_owned()))
     );
     assert_eq!(
-        requests[2].url.expose(),
+        requests[2].url.expose().as_str(),
         "https://registry-1.docker.io/v2/library/caddy/tags/list"
     );
     assert!(!requests[2].url.redacted().contains("anon"));
@@ -96,7 +96,7 @@ fn a_bearer_challenge_takes_the_username_and_token_to_its_realm_and_the_session_
     assert!(sent(&reached, &http, "/v2/acme/app/tags/list").is_ok());
     let requests = http.requests();
     assert_eq!(
-        requests[1].url.expose(),
+        requests[1].url.expose().as_str(),
         "https://registry.example/token?x=1&scope=repository%3Ax%3Apull"
     );
     assert_eq!(
@@ -277,7 +277,7 @@ fn a_blob_redirected_to_a_cdn_blobs_names_is_fetched_without_the_registry_s_cred
     let requests = http.requests();
     assert_eq!(requests[3].method, Method::Get);
     assert_eq!(
-        requests[3].url.expose(),
+        requests[3].url.expose().as_str(),
         "https://production.cloudfront.docker.com/blobs/a?sig=s3cret"
     );
     assert!(!requests[3].url.redacted().contains("s3cret"));
@@ -297,7 +297,7 @@ fn a_blob_redirected_on_the_registry_is_asked_with_its_credential() {
     assert!(matches!(blob(&reached, &http).unwrap(), Blob::Read(_)));
     let requests = http.requests();
     assert_eq!(
-        requests[3].url.expose(),
+        requests[3].url.expose().as_str(),
         "https://registry-1.docker.io/storage/a"
     );
     assert_eq!(

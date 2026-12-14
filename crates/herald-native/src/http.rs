@@ -285,7 +285,7 @@ pub(crate) async fn sent(
 ) -> Result<Response, HttpError> {
     let mut builder = client.request(method(request.method), url);
     for (name, value) in &request.headers {
-        builder = builder.header(name.as_str(), value.expose());
+        builder = builder.header(name.as_str(), value.expose().as_str());
     }
     let most = request.most;
     let response = builder.body(request.body).send().await.map_err(failed)?;

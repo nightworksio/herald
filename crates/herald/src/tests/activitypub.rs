@@ -3,10 +3,9 @@ use std::sync::Mutex;
 use herald_core::{Addressed, Entry, Sent, Step, activity_claim, key, public_pem};
 use herald_crypto::{RingSigner, RingVerifier};
 use herald_dest_fediverse::{ActivityPub, ActorRouteOptions};
-use herald_ports::{
-    Algorithm, Http, HttpError, Request, Response, Secret, Signer as _, Verifier as _,
-};
+use herald_ports::{Algorithm, Http, HttpError, Request, Response, Signer as _, Verifier as _};
 use herald_testing::sample;
+use lunarlight_secret::Secret;
 
 use crate::*;
 
@@ -47,7 +46,7 @@ fn armoured(hex: &str) -> String {
 
 #[test]
 fn a_delivery_herald_signs_is_one_its_own_inbox_takes_under_the_key_its_actor_publishes() {
-    let secret = Secret::new("HERALD_ACTIVITYPUB_KEY", pkcs8());
+    let secret = Secret::named("HERALD_ACTIVITYPUB_KEY", pkcs8());
     let actor = ActivityPub::new(
         "herald.example",
         "",
@@ -220,7 +219,7 @@ fn doctor_loads_the_actor_s_key_where_it_is_set() {
     let public = public_pem(
         &pollster::block_on(herald_crypto::RingSigner::default().public(
             Algorithm::RsaSha256,
-            &Secret::new("HERALD_ACTIVITYPUB_KEY", pkcs8()),
+            &Secret::named("HERALD_ACTIVITYPUB_KEY", pkcs8()),
         ))
         .unwrap(),
     );
@@ -246,13 +245,13 @@ fn a_run_whose_actor_key_cannot_sign_sends_nothing() {
 #[test]
 fn each_composition_signs_with_the_key_its_config_names_when_it_is_composed() {
     use herald_compose::Host as _;
-    use herald_ports::Secrets as _;
+    use lunarlight_secret::Secrets as _;
 
     let connector = Connector::new(&|_, _| Err(String::new()), &|_, _| Err(String::new()));
     let composed = |hex: &str| {
         let vars = BTreeMap::from([("HERALD_ACTIVITYPUB_KEY".to_owned(), armoured(hex))]);
         let native = crate::stores::Native::new(&vars, &connector);
-        let key = pollster::block_on(native.secrets().secret("HERALD_ACTIVITYPUB_KEY")).unwrap();
+        let key = pollster::block_on(native.secrets().get("HERALD_ACTIVITYPUB_KEY")).unwrap();
         let signer = native.signer();
         let signature = pollster::block_on(signer.sign(Algorithm::RsaSha256, &key, b"note"));
         let public = pollster::block_on(signer.public(Algorithm::RsaSha256, &key));

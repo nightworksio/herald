@@ -498,7 +498,7 @@ fn a_chat_gesture_s_maker_is_found_by_their_username_and_their_role_read_by_thei
     let urls: Vec<String> = http
         .requests()
         .iter()
-        .map(|request| request.url.expose().clone())
+        .map(|request| request.url.expose().to_string())
         .collect();
     assert!(urls[1].ends_with("/users?username=Dev"), "{urls:?}");
     assert!(urls[2].ends_with("/members/all/2"), "{urls:?}");

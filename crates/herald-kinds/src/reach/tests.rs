@@ -185,7 +185,7 @@ impl herald_ports::Signer for Unsigned {
     async fn sign(
         &self,
         _: herald_ports::Algorithm,
-        _: &herald_ports::Secret,
+        _: &lunarlight_secret::Secret<String>,
         _: &[u8],
     ) -> Result<Vec<u8>, herald_ports::CryptoError> {
         Ok(Vec::new())
@@ -194,7 +194,7 @@ impl herald_ports::Signer for Unsigned {
     async fn public(
         &self,
         _: herald_ports::Algorithm,
-        _: &herald_ports::Secret,
+        _: &lunarlight_secret::Secret<String>,
     ) -> Result<Vec<u8>, herald_ports::CryptoError> {
         Ok(Vec::new())
     }

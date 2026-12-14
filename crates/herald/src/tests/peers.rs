@@ -9,7 +9,8 @@ use herald_peers::discovery::Instance;
 use herald_peers::keys::{Key, KeySet, fingerprint, method};
 use herald_peers::message::Covered;
 use herald_peers::multibase::ed25519_public;
-use herald_ports::{Algorithm, Response, Secret, Signer as _};
+use herald_ports::{Algorithm, Response, Signer as _};
+use lunarlight_secret::Secret;
 
 const PKCS8_ED25519: [u8; 16] = [
     0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20,
@@ -21,13 +22,13 @@ pub(super) const OLDER: &str =
 const DOMAIN: &str = "herald.peer.example";
 const DISCOVERY: &str = "https://herald.peer.example/.well-known/herald";
 
-pub(super) fn seeded(seed: &str) -> Secret {
+pub(super) fn seeded(seed: &str) -> Secret<String> {
     let der = [
         &PKCS8_ED25519[..],
         &herald_core::unhex(seed.trim()).unwrap(),
     ]
     .concat();
-    Secret::new(
+    Secret::named(
         "PEER",
         format!(
             "-----BEGIN PRIVATE KEY-----\n{}\n-----END PRIVATE KEY-----\n",

@@ -13,8 +13,9 @@ use herald_compose::GITHUB_TOKEN;
 use herald_config::Config;
 use herald_core::{Address, status, unreserved};
 use herald_flows::Findings;
-use herald_ports::{Http as _, Method, Request, Secret, SecretText};
+use herald_ports::{Http as _, Method, Request};
 use herald_sources_forge::{Forge, ForgeSource};
+use lunarlight_secret::{Secret, SecretText};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
@@ -261,7 +262,7 @@ fn verdict(selected: &Selected, run: Run<'_>) -> Verdict {
 struct Reader<'a> {
     http: &'a Connection,
     api: &'a str,
-    token: &'a Secret,
+    token: &'a Secret<String>,
 }
 
 impl Reader<'_> {
@@ -429,7 +430,7 @@ pub(crate) fn unknown(repository: &str, runs: &[Run<'_>], why: &str) -> Findings
 pub(crate) async fn judged(
     connect: Connect<'_>,
     (api, repository): (&str, &str),
-    token: Option<Secret>,
+    token: Option<Secret<String>>,
     runs: &[Run<'_>],
 ) -> Findings {
     let unknown = |why: &str| unknown(repository, runs, why);
@@ -535,7 +536,7 @@ pub(crate) async fn doctored(
     let Some(api) = api_of(config, &remote.host) else {
         return Findings::default();
     };
-    let token = crate::var(vars, GITHUB_TOKEN).map(|token| Secret::new(GITHUB_TOKEN, token));
+    let token = crate::var(vars, GITHUB_TOKEN).map(|token| Secret::named(GITHUB_TOKEN, token));
     let pins = crate::init::made::pinned(Ci::Actions, directory, herald_action()).await;
     let runs = if pins.is_empty() {
         vec![Run {

@@ -6,8 +6,9 @@
 use herald_core::{Delivery, Entry, Facts, Record, Sent, State, Step};
 use herald_dest_email::{Email, POSTMARK_URL, Parts, Postmark, RESEND_URL, Resend, parental};
 use herald_kinds::{Probe, Reach, Signing};
-use herald_ports::{Base, HttpError, Method, Request, Secret};
+use herald_ports::{Base, HttpError, Method, Request};
 use herald_testing::{FakeSigner, ScriptedHttp};
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 use crate::common::{
@@ -17,12 +18,12 @@ use crate::common::{
 fn postmark() -> Postmark {
     Postmark::new(
         POSTMARK_URL,
-        Secret::new("POSTMARK_SERVER_TOKEN", "p".repeat(36)),
+        Secret::named("POSTMARK_SERVER_TOKEN", "p".repeat(36)),
     )
 }
 
 fn resend() -> Resend {
-    Resend::new(RESEND_URL, Secret::new("RESEND_API_KEY", "r".repeat(36)))
+    Resend::new(RESEND_URL, Secret::named("RESEND_API_KEY", "r".repeat(36)))
 }
 
 fn sent_after(email: &Email, http: &ScriptedHttp, step: &Step, thread: Option<&str>) -> Sent {
@@ -91,7 +92,7 @@ fn postmark_is_sent_each_part_s_fields_with_tracking_off_and_its_token_by_name()
     assert_eq!(request.url.redacted(), "https://api.postmarkapp.com/email");
     assert_eq!(
         header(request, "X-Postmark-Server-Token").as_deref(),
-        Some("«secret:POSTMARK_SERVER_TOKEN»")
+        Some("[REDACTED:POSTMARK_SERVER_TOKEN]")
     );
     assert_eq!(
         header(request, "Accept").as_deref(),
@@ -203,7 +204,7 @@ fn postmark_s_probe_reads_whether_it_takes_the_token_and_the_server_delivers() {
     );
     assert_eq!(
         header(&requests[0], "X-Postmark-Server-Token").as_deref(),
-        Some("«secret:POSTMARK_SERVER_TOKEN»")
+        Some("[REDACTED:POSTMARK_SERVER_TOKEN]")
     );
     let (sandbox, _) = probed(
         &email,
@@ -262,7 +263,7 @@ fn resend_is_sent_each_part_s_fields_once_by_key_and_its_message_id_read_back_as
     );
     assert_eq!(
         header(post, "Authorization").as_deref(),
-        Some("Bearer «secret:RESEND_API_KEY»")
+        Some("Bearer [REDACTED:RESEND_API_KEY]")
     );
     assert_eq!(
         header(post, "Idempotency-Key"),
@@ -287,7 +288,7 @@ fn resend_is_sent_each_part_s_fields_once_by_key_and_its_message_id_read_back_as
     );
     assert_eq!(
         header(read, "Authorization").as_deref(),
-        Some("Bearer «secret:RESEND_API_KEY»")
+        Some("Bearer [REDACTED:RESEND_API_KEY]")
     );
 }
 

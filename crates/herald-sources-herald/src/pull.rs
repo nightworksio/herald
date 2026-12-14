@@ -11,10 +11,9 @@ use herald_peers::feed::BEFORE;
 use herald_peers::keys::{WELL_KNOWN, method};
 use herald_peers::proof;
 use herald_peers::reading::{self, Carried, Enveloped};
-use herald_ports::{
-    Algorithm, Boxed, Erased, Http as _, Method, Request, Response, SecretText, Verifier as _,
-};
+use herald_ports::{Algorithm, Boxed, Erased, Http as _, Method, Request, Response, Verifier as _};
 use jiff::Timestamp;
+use lunarlight_secret::SecretText;
 use serde_json::Value;
 
 use crate::options::{HeraldOptions, NAMESPACE, Verify};

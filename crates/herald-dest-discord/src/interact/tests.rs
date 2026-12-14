@@ -18,8 +18,8 @@ fn interactions(extra: &str) -> Interactions {
     .unwrap()
 }
 
-fn bot() -> Secret {
-    Secret::new("HERALD_DISCORD_TOKEN", "bot-token")
+fn bot() -> Secret<String> {
+    Secret::named("HERALD_DISCORD_TOKEN", "bot-token")
 }
 
 fn interacting(extra: &str) -> Interacting {
@@ -174,7 +174,7 @@ fn typing_a_project_is_read_as_what_was_typed_in_its_channel() {
     );
     let replying = Replying {
         id: "900".to_owned(),
-        token: Secret::new("the interaction's token", "interaction-token"),
+        token: Secret::named("the interaction's token", "interaction-token"),
     };
     assert_eq!(
         received(&interacting(""), &value),
@@ -217,7 +217,7 @@ fn typing_a_project_is_read_as_what_was_typed_in_its_channel() {
         .complete(&replying, &["herald".to_owned()])
         .unwrap();
     assert_eq!(
-        completing.url.expose(),
+        completing.url.expose().as_str(),
         "https://discord.test/api/interactions/900/interaction-token/callback"
     );
     assert_eq!(
@@ -370,7 +370,7 @@ fn registering_puts_every_command_globally_or_in_the_server_named() {
     let global = interacting("").register().unwrap();
     assert_eq!(global.method, Method::Put);
     assert_eq!(
-        global.url.expose(),
+        global.url.expose().as_str(),
         format!("https://discord.test/api/applications/{APPLICATION}/commands")
     );
     assert_eq!(
@@ -381,7 +381,7 @@ fn registering_puts_every_command_globally_or_in_the_server_named() {
         .register()
         .unwrap();
     assert_eq!(
-        guild.url.expose(),
+        guild.url.expose().as_str(),
         format!("https://discord.test/api/applications/{APPLICATION}/guilds/{GUILD}/commands")
     );
     let botless = Interacting::new(interactions(""), None, None);
@@ -396,7 +396,7 @@ fn a_role_is_given_and_taken_by_the_bot_with_a_reason_and_ids_checked() {
     let given = interacting("").role(GUILD, USER, ROLE, true).unwrap();
     assert_eq!(given.method, Method::Put);
     assert_eq!(
-        given.url.expose(),
+        given.url.expose().as_str(),
         format!("https://discord.test/api/guilds/{GUILD}/members/{USER}/roles/{ROLE}")
     );
     let header = |request: &Request, name: &str| {
@@ -404,7 +404,7 @@ fn a_role_is_given_and_taken_by_the_bot_with_a_reason_and_ids_checked() {
             .headers
             .iter()
             .find(|(header, _)| header == name)
-            .map(|(_, value)| value.expose())
+            .map(|(_, value)| value.expose().to_string())
     };
     assert_eq!(
         header(&given, "Authorization").as_deref(),
@@ -442,7 +442,7 @@ fn roles_are_listed_and_made_mentionable_in_a_server_named_by_id() {
     let listing = interacting("").roles(GUILD).unwrap();
     assert_eq!(listing.method, Method::Get);
     assert_eq!(
-        listing.url.expose(),
+        listing.url.expose().as_str(),
         format!("https://discord.test/api/guilds/{GUILD}/roles")
     );
     assert_eq!(interacting("").roles("x"), None);
@@ -504,17 +504,17 @@ fn an_answer_is_deferred_then_edited_into_place_with_the_rest_followed_up() {
     let interacting = interacting("");
     let replying = Replying {
         id: "900".to_owned(),
-        token: Secret::new("the interaction's token", "tok"),
+        token: Secret::named("the interaction's token", "tok"),
     };
     let dotted = Replying {
         id: "..".to_owned(),
-        token: Secret::new("the interaction's token", "tok"),
+        token: Secret::named("the interaction's token", "tok"),
     };
     assert_eq!(interacting.defer(&dotted, false), None);
     let defer = interacting.defer(&replying, false).unwrap();
     assert_eq!(defer.method, Method::Post);
     assert_eq!(
-        defer.url.expose(),
+        defer.url.expose().as_str(),
         "https://discord.test/api/interactions/900/tok/callback"
     );
     assert!(defer.url.redacted().contains("the interaction's token"));
@@ -524,7 +524,7 @@ fn an_answer_is_deferred_then_edited_into_place_with_the_rest_followed_up() {
     assert_eq!(private.len(), 2);
     assert_eq!(private[0].method, Method::Patch);
     assert_eq!(
-        private[0].url.expose(),
+        private[0].url.expose().as_str(),
         format!("https://discord.test/api/webhooks/{APPLICATION}/tok/messages/@original")
     );
     assert_eq!(
@@ -533,7 +533,7 @@ fn an_answer_is_deferred_then_edited_into_place_with_the_rest_followed_up() {
     );
     assert_eq!(private[1].method, Method::Post);
     assert_eq!(
-        private[1].url.expose(),
+        private[1].url.expose().as_str(),
         format!("https://discord.test/api/webhooks/{APPLICATION}/tok")
     );
     assert_eq!(
@@ -631,7 +631,7 @@ fn a_press_of_a_button_that_acts_names_its_offer_post_server_and_presser() {
 fn an_answer_to_a_press_carries_its_button_on_the_answer_in_place_of_the_deferral() {
     let replying = Replying {
         id: "900".to_owned(),
-        token: Secret::new("the interaction's token", "tok"),
+        token: Secret::named("the interaction's token", "tok"),
     };
     let button = herald_core::AnswerButton {
         id: "herald:rerun:x:done".to_owned(),

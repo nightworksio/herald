@@ -6,7 +6,8 @@
 use herald_core::Rerun;
 use herald_core::merging::{StepKind, Update};
 use herald_kinds::{Answered, Done, Entered, Merge, MergeWriter, TakenBack, Unpolled};
-use herald_ports::{Boxed, DynHttp, Erased, Http as _, HttpError, Method, Response, Secret};
+use herald_ports::{Boxed, DynHttp, Erased, Http as _, HttpError, Method, Response};
+use lunarlight_secret::Secret;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -308,7 +309,7 @@ fn gitlab_handed(answer: &Response, held: Option<&str>) -> Answered {
 
 impl ForgeMergeWriter {
     /// The write credential, where it holds one now.
-    fn held(&self) -> Option<Secret> {
+    fn held(&self) -> Option<Secret<String>> {
         self.token.held()
     }
 
@@ -384,7 +385,7 @@ impl ForgeMergeWriter {
             return Answered::Lost;
         };
         let held = self.held();
-        let held = held.as_ref().map(Secret::expose);
+        let held = held.as_ref().map(|secret| secret.expose().as_str());
         match self.origin.forge() {
             Forge::GitHub => github_answered(answer, held, github),
             Forge::GitLab | Forge::Forgejo => gitlab(answer, held),

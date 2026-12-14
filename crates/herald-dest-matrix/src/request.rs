@@ -4,7 +4,8 @@ use herald_core::{
 };
 use herald_core::{media, status};
 use herald_kinds::Telling;
-use herald_ports::{Method, Request, Response, SecretText};
+use herald_ports::{Method, Request, Response};
+use lunarlight_secret::SecretText;
 use serde_json::{Map, Value, json};
 
 use crate::matrix::{MATRIX, Matrix};

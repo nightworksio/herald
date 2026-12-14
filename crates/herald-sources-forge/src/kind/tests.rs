@@ -131,10 +131,9 @@ fn a_forge_source_names_its_secrets_and_reads_its_webhooks() {
             .is_err()
     );
     let herald_kinds::Polling::One(poll) = source.poller(
-        Some(herald_kinds::Credential::Named(herald_ports::Secret::new(
-            "GITHUB_TOKEN",
-            "t",
-        ))),
+        Some(herald_kinds::Credential::Named(
+            lunarlight_secret::Secret::named("GITHUB_TOKEN", "t"),
+        )),
         false,
     ) else {
         panic!("a source of one is polled as one");
@@ -508,7 +507,8 @@ fn a_minted_token_authorizes_a_request_as_its_last_refresh_left_it() {
 
     use herald_kinds::{Credential, Minted};
 
-    use herald_ports::{Method, Request, Secret, SecretText};
+    use herald_ports::{Method, Request};
+    use lunarlight_secret::{Secret, SecretText};
 
     use crate::Token;
 
@@ -520,14 +520,14 @@ fn a_minted_token_authorizes_a_request_as_its_last_refresh_left_it() {
             .headers
             .iter()
             .find(|(name, _)| name == "Authorization")
-            .map(|(_, value)| value.expose().clone())
+            .map(|(_, value)| value.expose().to_string())
     };
     assert_eq!(authorization(), None);
-    minted.refresh(Some(Secret::new("T", "ghs_now")));
+    minted.refresh(Some(Secret::named("T", "ghs_now")));
     assert_eq!(authorization(), Some("Bearer ghs_now".to_owned()));
     assert_eq!(
-        Token::of(Credential::Named(Secret::new("N", "n"))),
-        Token::Named(Secret::new("N", "n"))
+        Token::of(Credential::Named(Secret::named("N", "n"))),
+        Token::Named(Secret::named("N", "n"))
     );
 }
 
@@ -564,7 +564,8 @@ fn a_gitlab_owner_says_who_registers_its_members_webhooks() {
 
 #[test]
 fn a_gitlab_owner_asks_its_members_hooks_and_its_token_s_scopes_at_its_api() {
-    use herald_ports::{Response, Secret};
+    use herald_ports::Response;
+    use lunarlight_secret::Secret;
 
     let source = GitLabKind::checked(SourceOptions {
         repository: None,
@@ -605,7 +606,7 @@ fn a_gitlab_owner_asks_its_members_hooks_and_its_token_s_scopes_at_its_api() {
     );
     assert_eq!(pollster::block_on(expand.may_register(&scripted)), Ok(()));
     assert!(
-        pollster::block_on(expand.register(&scripted, &member, (url, &Secret::new("HOOK", "s"))))
+        pollster::block_on(expand.register(&scripted, &member, (url, &Secret::named("HOOK", "s"))))
             .is_err()
     );
     let asked: Vec<String> = scripted.asked().into_iter().map(|(url, _)| url).collect();

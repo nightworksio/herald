@@ -11,9 +11,10 @@ use herald_dest_email::{
     Addressing, Credentials, Email, Letter, Mailbox, MessageId, Recipients, Ses, regional,
 };
 use herald_kinds::{Audience, Probe, Probing, Reach, Recorded, Signing};
-use herald_ports::{Base, HttpError, Method, Request, Response, Secret};
+use herald_ports::{Base, HttpError, Method, Request, Response};
 use herald_testing::{FakeSigner, ScriptedHttp, sample};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 use crate::common::undeclared_by;
@@ -30,9 +31,9 @@ fn mailbox(text: &str) -> Mailbox {
 
 fn credentials(token: bool) -> Credentials {
     Credentials {
-        access_key_id: Secret::new("AWS_ACCESS_KEY_ID", ["id-", "for-", "tests"].concat()),
-        secret_access_key: Secret::new("AWS_SECRET_ACCESS_KEY", "k".repeat(40)),
-        session_token: token.then(|| Secret::new("AWS_SESSION_TOKEN", "t".repeat(24))),
+        access_key_id: Secret::named("AWS_ACCESS_KEY_ID", ["id-", "for-", "tests"].concat()),
+        secret_access_key: Secret::named("AWS_SECRET_ACCESS_KEY", "k".repeat(40)),
+        session_token: token.then(|| Secret::named("AWS_SESSION_TOKEN", "t".repeat(24))),
     }
 }
 
@@ -299,7 +300,7 @@ fn a_request_is_signed_for_the_region_s_ses_with_the_key_s_id_alone_shown() {
     let authorization = header(plain, "Authorization").unwrap();
     assert!(
         authorization.starts_with(
-            "AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261128/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature="
+            "AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261128/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature="
         ),
         "{authorization}"
     );
@@ -311,7 +312,7 @@ fn a_request_is_signed_for_the_region_s_ses_with_the_key_s_id_alone_shown() {
     );
     assert_eq!(
         header(signed, "X-Amz-Security-Token").as_deref(),
-        Some("«secret:AWS_SESSION_TOKEN»")
+        Some("[REDACTED:AWS_SESSION_TOKEN]")
     );
     assert_eq!(http.bodies()[1]["ConfigurationSetName"], json!("herald"));
     let shown = format!("{tokened:?} {}", requests[1]);
@@ -633,7 +634,7 @@ fn a_key_id_no_header_can_carry_sends_nothing_and_says_why() {
         &regional("eu-west-1", false, false).unwrap(),
         "eu-west-1",
         Credentials {
-            access_key_id: Secret::new("AWS_ACCESS_KEY_ID", "id\r\nX-Injected: 1"),
+            access_key_id: Secret::named("AWS_ACCESS_KEY_ID", "id\r\nX-Injected: 1"),
             ..carried
         },
         None,

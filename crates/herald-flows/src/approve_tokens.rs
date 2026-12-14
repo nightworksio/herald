@@ -6,8 +6,9 @@
 use herald_config::Config;
 use herald_core::{ApproveToken, ApproveTokenKey, SourceName};
 use herald_kinds::{TokenApprover, TokenApproving};
-use herald_ports::{Actions, DynHttp, DynSecrets, Sealing, Secret, Signer, Written};
+use herald_ports::{Actions, DynHttp, Sealing, Signer, Written};
 use jiff::Timestamp;
+use lunarlight_secret::{DynSecrets, Secret};
 
 /// What a stored Approve token is sealed for.
 const PURPOSE: &str = "herald approve token";
@@ -83,9 +84,9 @@ pub fn key_of(config: &Config, name: &SourceName, person: &str) -> Result<Approv
 async fn sealing_key(
     secrets: &dyn DynSecrets,
     approving: &TokenApproving,
-) -> Result<Secret, String> {
+) -> Result<Secret<String>, String> {
     secrets
-        .secret_boxed(&approving.key.secret)
+        .get_boxed(&approving.key.secret)
         .await
         .map_err(|error| format!("the source's approve key could not be read: {error}"))
 }
@@ -96,7 +97,7 @@ async fn sealing_key(
 /// # Errors
 ///
 /// Where it is not.
-pub fn shaped(given: &str) -> Result<Secret, String> {
+pub fn shaped(given: &str) -> Result<Secret<String>, String> {
     let token = given.trim();
     if token.is_empty()
         || token.len() > LONGEST
@@ -104,7 +105,7 @@ pub fn shaped(given: &str) -> Result<Secret, String> {
     {
         return Err(UNSHAPED.to_owned());
     }
-    Ok(Secret::new(NAMED, token))
+    Ok(Secret::named(NAMED, token))
 }
 
 /// What storing a token reaches: the store's actions, the signer, the
@@ -135,7 +136,7 @@ pub(crate) type Held = (Option<Timestamp>, Option<u64>);
 /// `login`.
 pub(crate) async fn owned(
     approver: &dyn TokenApprover,
-    (api, token): (&dyn DynHttp, &Secret),
+    (api, token): (&dyn DynHttp, &Secret<String>),
     login: &str,
     now: Timestamp,
 ) -> Result<Held, Unowned> {
@@ -225,7 +226,7 @@ pub(crate) fn login_of(
 pub(crate) async fn store<A: Actions, G: Signer>(
     keeping: &Keeping<'_, A, G>,
     approver: &dyn TokenApprover,
-    (key, token, login): (&ApproveTokenKey, &Secret, &str),
+    (key, token, login): (&ApproveTokenKey, &Secret<String>, &str),
     now: Timestamp,
 ) -> Result<Option<Timestamp>, String> {
     let (expires, owner) = owned(approver, (keeping.api, token), login, now)
@@ -269,7 +270,7 @@ pub async fn opened<G: Signer>(
     (signer, secrets): (&G, &dyn DynSecrets),
     approving: &TokenApproving,
     record: &ApproveToken,
-) -> Result<Secret, String> {
+) -> Result<Secret<String>, String> {
     let secret = sealing_key(secrets, approving).await?;
     let bound = ApproveToken::bound(&record.key, record.owner);
     let sealing = Sealing {
@@ -284,7 +285,7 @@ pub async fn opened<G: Signer>(
         .await
         .map_err(|error| format!("the stored token does not open: {error}"))?;
     let token = String::from_utf8(opened).map_err(|_| "the stored token opens to no text")?;
-    Ok(Secret::new(NAMED, token))
+    Ok(Secret::named(NAMED, token))
 }
 
 /// What the operator's command did with a person's Approve token.
@@ -308,7 +309,7 @@ pub enum Handed {
 pub async fn by_operator<S, C, G, V, H, P, K>(
     serving: &crate::Serving<'_, S, C, G, V, H, P, K>,
     (name, person): (&SourceName, &str),
-    token: Option<&Secret>,
+    token: Option<&Secret<String>>,
 ) -> Result<Handed, String>
 where
     S: herald_ports::Store,

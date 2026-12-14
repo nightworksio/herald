@@ -2,7 +2,7 @@ use std::future::ready;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use super::*;
-use crate::secret::Secret;
+use lunarlight_secret::Secret;
 
 /// Streams that open every connection asked for, keeping what each is
 /// asked to do.
@@ -44,7 +44,7 @@ impl Streams for Kept {
 
 impl Stream for Opened {
     fn write(&mut self, text: SecretText) -> Boxed<'_, Result<(), HttpError>> {
-        self.keep(format!("write {}", text.expose()));
+        self.keep(format!("write {}", text.expose().as_str()));
         Box::pin(ready(Ok(())))
     }
 
@@ -138,7 +138,7 @@ fn a_connection_upgraded_in_place_carries_no_secret_before_its_upgrade() {
     );
     let mut stream = opened(&fenced, "smtp.example.org", 587, Opening::StartTls).unwrap();
     let secret =
-        || SecretText::plain("AUTH PLAIN ").then_secret(Secret::new("SMTP_PASSWORD", "value"));
+        || SecretText::plain("AUTH PLAIN ").and_secret(Secret::named("SMTP_PASSWORD", "value"));
     pollster::block_on(stream.write(SecretText::plain("EHLO example.org"))).unwrap();
     assert_eq!(
         pollster::block_on(stream.write(secret())),

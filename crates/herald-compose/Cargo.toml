@@ -55,6 +55,7 @@ jiff.workspace = true
 lunarlight-egress.workspace = true
 lunarlight-http.workspace = true
 lunarlight-pace.workspace = true
+lunarlight-secret.workspace = true
 pulldown-cmark.workspace = true
 serde_json.workspace = true
 url.workspace = true

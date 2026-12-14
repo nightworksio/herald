@@ -7,7 +7,8 @@
 
 use herald_core::{Offer, Permission, Phrase, PressAnswer, Said, SourceName, Stage};
 use herald_kinds::{Approval, BotApprover};
-use herald_ports::{Actions, Clock, DynHttp, Http, Secret, Signer, Store, Version};
+use herald_ports::{Actions, Clock, DynHttp, Http, Signer, Store, Version};
+use lunarlight_secret::Secret;
 
 use super::signing::{SOURCELESS, written};
 use super::stored::standing;
@@ -70,7 +71,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
         if let Err(why) = presser_holds(approver, &api, &offer, &login).await {
             return self.refused(why, kept);
         }
-        let token = match pressing.secrets.secret_boxed(&secret.secret).await {
+        let token = match pressing.secrets.get_boxed(&secret.secret).await {
             Ok(token) => token,
             Err(error) => {
                 return self.unavailable(format!("the bot token could not be read: {error}"), kept);
@@ -166,7 +167,7 @@ async fn presser_holds(
 /// Why not, in plain words.
 async fn bot_holds(
     approver: &dyn BotApprover,
-    (api, token): (&dyn DynHttp, &Secret),
+    (api, token): (&dyn DynHttp, &Secret<String>),
     offer: &Offer,
 ) -> Result<String, String> {
     let repository = &offer.target.repository;

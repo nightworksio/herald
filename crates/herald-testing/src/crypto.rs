@@ -1,4 +1,5 @@
-use herald_ports::{Algorithm, CryptoError, Sealing, Secret, Signer, Verifier};
+use herald_ports::{Algorithm, CryptoError, Sealing, Signer, Verifier};
+use lunarlight_secret::Secret;
 
 /// A signer whose signature spells out what was signed, with which key: the
 /// algorithm, the key's value and the message, joined by `|`. A key named
@@ -58,12 +59,12 @@ impl Signer for FakeSigner {
     async fn sign(
         &self,
         algorithm: Algorithm,
-        key: &Secret,
+        key: &Secret<String>,
         message: &[u8],
     ) -> Result<Vec<u8>, CryptoError> {
-        if key.name() == "BAD" {
+        if key.name() == Some("BAD") {
             return Err(CryptoError::BadKey {
-                name: key.name().to_owned(),
+                name: key.name().unwrap_or_default().to_owned(),
             });
         }
         Ok(spelled(algorithm, key.expose().as_bytes(), message))
@@ -73,13 +74,13 @@ impl Signer for FakeSigner {
     /// joined by `|`.
     async fn seal(
         &self,
-        key: &Secret,
+        key: &Secret<String>,
         sealing: Sealing<'_>,
         plain: &[u8],
     ) -> Result<Vec<u8>, CryptoError> {
-        if key.name() == "BAD" {
+        if key.name() == Some("BAD") {
             return Err(CryptoError::Unsealable {
-                name: key.name().to_owned(),
+                name: key.name().unwrap_or_default().to_owned(),
             });
         }
         Ok([
@@ -95,7 +96,7 @@ impl Signer for FakeSigner {
     /// What [`FakeSigner::seal`] sealed under `key` as `sealing` says.
     async fn open(
         &self,
-        key: &Secret,
+        key: &Secret<String>,
         sealing: Sealing<'_>,
         sealed: &[u8],
     ) -> Result<Vec<u8>, CryptoError> {
@@ -111,17 +112,21 @@ impl Signer for FakeSigner {
             .strip_prefix(head.as_slice())
             .map(<[u8]>::to_vec)
             .ok_or_else(|| CryptoError::Unsealed {
-                name: key.name().to_owned(),
+                name: key.name().unwrap_or_default().to_owned(),
             })
     }
 
     /// `public|`, the algorithm and the key's value, joined by `|`; for an
     /// Ed25519 key whose value is 32 bytes, those bytes as the key of a
     /// `SubjectPublicKeyInfo`, as a real Ed25519 key's public half is.
-    async fn public(&self, algorithm: Algorithm, key: &Secret) -> Result<Vec<u8>, CryptoError> {
-        if key.name() == "BAD" {
+    async fn public(
+        &self,
+        algorithm: Algorithm,
+        key: &Secret<String>,
+    ) -> Result<Vec<u8>, CryptoError> {
+        if key.name() == Some("BAD") {
             return Err(CryptoError::BadKey {
-                name: key.name().to_owned(),
+                name: key.name().unwrap_or_default().to_owned(),
             });
         }
         let value = key.expose().as_bytes();
@@ -186,7 +191,7 @@ mod tests {
 
     #[test]
     fn the_verifier_accepts_the_signers_signature_and_nothing_else() {
-        let key = Secret::new("KEY", "k");
+        let key = Secret::named("KEY", "k");
         let signature =
             pollster::block_on(FakeSigner.sign(Algorithm::Ed25519, &key, b"m")).unwrap();
         assert_eq!(signature, b"Ed25519|k|m");
@@ -212,12 +217,12 @@ mod tests {
 
     #[test]
     fn the_public_half_spells_the_algorithm_and_the_key_and_a_bad_key_has_none() {
-        let key = Secret::new("KEY", "k");
+        let key = Secret::named("KEY", "k");
         assert_eq!(
             pollster::block_on(FakeSigner.public(Algorithm::Ed25519, &key)).unwrap(),
             b"Ed25519|public|k"
         );
-        let wide = Secret::new("WIDE", "k".repeat(ED25519_LENGTH));
+        let wide = Secret::named("WIDE", "k".repeat(ED25519_LENGTH));
         assert_eq!(
             pollster::block_on(FakeSigner.public(Algorithm::Ed25519, &wide)).unwrap(),
             [&ED25519_SUBJECT[..], "k".repeat(ED25519_LENGTH).as_bytes()].concat()
@@ -230,7 +235,7 @@ mod tests {
             ]
             .concat()
         );
-        let bad = Secret::new("BAD", "k");
+        let bad = Secret::named("BAD", "k");
         assert_eq!(
             pollster::block_on(FakeSigner.public(Algorithm::Ed25519, &bad)),
             Err(CryptoError::BadKey {
@@ -241,7 +246,7 @@ mod tests {
 
     #[test]
     fn a_sealed_value_spells_its_key_and_purpose_and_opens_only_under_them() {
-        let key = Secret::new("KEY", "k");
+        let key = Secret::named("KEY", "k");
         let with = |purpose, bound| Sealing { purpose, bound };
         let sealed = pollster::block_on(FakeSigner.seal(&key, with("p", b"b"), b"plain")).unwrap();
         assert_eq!(sealed, b"sealed|k|p|b|plain");
@@ -265,7 +270,7 @@ mod tests {
 
     #[test]
     fn a_bad_key_is_refused() {
-        let key = Secret::new("BAD", "k");
+        let key = Secret::named("BAD", "k");
         assert_eq!(
             pollster::block_on(FakeSigner.sign(Algorithm::RsaSha256, &key, b"m")),
             Err(CryptoError::BadKey {

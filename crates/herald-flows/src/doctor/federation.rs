@@ -12,8 +12,9 @@ use herald_kinds::Peering;
 use herald_peers::discovery::{Instance, inbox_of};
 use herald_peers::keys::{Key, fingerprint};
 use herald_peers::multibase::ed25519_public;
-use herald_ports::{Algorithm, Secrets, Signer};
+use herald_ports::{Algorithm, Signer};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_secret::Secrets;
 
 use super::{Gap, Layer};
 
@@ -299,7 +300,7 @@ pub async fn federation<S: Secrets, G: Signer>(
 /// The public key the secret `name` holds, where it is set here and holds
 /// an Ed25519 key.
 async fn own<S: Secrets, G: Signer>(secrets: &S, signer: &G, name: &str) -> Option<Shown> {
-    let secret = secrets.secret(name).await.ok()?;
+    let secret = secrets.get(name).await.ok()?;
     let spki = signer.public(Algorithm::Ed25519, &secret).await.ok()?;
     ed25519_of(&spki).map(|key| Shown::of(&key))
 }

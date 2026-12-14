@@ -3,7 +3,7 @@ use std::future::Future;
 
 use herald_core::Algorithm;
 
-use crate::secret::Secret;
+use lunarlight_secret::Secret;
 
 /// Why a signature could not be made.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -54,7 +54,7 @@ pub trait Signer: Sync {
     fn sign(
         &self,
         algorithm: Algorithm,
-        key: &Secret,
+        key: &Secret<String>,
         message: &[u8],
     ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send;
 
@@ -64,7 +64,7 @@ pub trait Signer: Sync {
     fn public(
         &self,
         algorithm: Algorithm,
-        key: &Secret,
+        key: &Secret<String>,
     ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send;
 
     /// `plain` sealed with AES-256-GCM under a key derived from `key` by
@@ -72,12 +72,12 @@ pub trait Signer: Sync {
     /// nonce first; a host that seals nothing refuses.
     fn seal(
         &self,
-        key: &Secret,
+        key: &Secret<String>,
         _sealing: Sealing<'_>,
         _plain: &[u8],
     ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
         std::future::ready(Err(CryptoError::Unsealable {
-            name: key.name().to_owned(),
+            name: key.name().unwrap_or_default().to_owned(),
         }))
     }
 
@@ -86,12 +86,12 @@ pub trait Signer: Sync {
     /// purpose or bound data, or changed since.
     fn open(
         &self,
-        key: &Secret,
+        key: &Secret<String>,
         _sealing: Sealing<'_>,
         _sealed: &[u8],
     ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
         std::future::ready(Err(CryptoError::Unsealed {
-            name: key.name().to_owned(),
+            name: key.name().unwrap_or_default().to_owned(),
         }))
     }
 

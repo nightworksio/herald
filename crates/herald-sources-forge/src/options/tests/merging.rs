@@ -235,7 +235,7 @@ fn every_forge_gives_a_writer_for_herald_s_own_queue() {
         };
         let with = herald_kinds::WriteWith {
             merging: &merging,
-            credential: herald_kinds::Credential::Named(herald_ports::Secret::new(
+            credential: herald_kinds::Credential::Named(lunarlight_secret::Secret::named(
                 "HERALD_MERGE",
                 "write-value",
             )),

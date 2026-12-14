@@ -4,8 +4,9 @@ use herald_core::{Declined, Facts, Sent, Waits, base64_of};
 use herald_kinds::Probe;
 use herald_oauth::microsoft::{self, App, Cloud};
 use herald_oauth::{Held, Service};
-use herald_ports::{DynHttp, HttpError, Method, Request, Response, Secret, SecretText};
+use herald_ports::{DynHttp, HttpError, Method, Request, Response};
 use jiff::Timestamp;
+use lunarlight_secret::{Secret, SecretText};
 use serde_json::Value;
 
 use crate::email::repeatable;
@@ -44,7 +45,7 @@ pub struct Registered {
     /// Its app registration's id.
     pub client_id: String,
     /// Its client secret.
-    pub client_secret: Secret,
+    pub client_secret: Secret<String>,
 }
 
 /// Microsoft Graph, sending from one user's mailbox as one app, its token
@@ -106,7 +107,7 @@ impl Graph {
     /// # Errors
     ///
     /// Where its user is no path segment.
-    pub fn request(&self, written: &Written, token: Secret) -> Result<Request, Declined> {
+    pub fn request(&self, written: &Written, token: Secret<String>) -> Result<Request, Declined> {
         let user = Declined::segment(&self.user, "sending mailbox")?;
         Ok(Request::new(
             Method::Post,

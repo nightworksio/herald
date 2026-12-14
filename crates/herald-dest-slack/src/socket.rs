@@ -5,7 +5,8 @@
 use std::collections::BTreeMap;
 
 use herald_core::{DestinationName, socket_under};
-use herald_ports::{Method, Request, Response, Secret, SecretText};
+use herald_ports::{Method, Request, Response};
+use lunarlight_secret::{Secret, SecretText};
 use serde_json::{Value, json};
 
 use crate::interact::{Interacting, Received};
@@ -40,7 +41,7 @@ impl Interacting {
     /// The request that opens a Socket Mode connection with the app-level
     /// token `app`.
     #[must_use]
-    pub fn opening(&self, app: &Secret) -> Request {
+    pub fn opening(&self, app: &Secret<String>) -> Request {
         Request::new(
             Method::Post,
             SecretText::plain(format!("{}/{}", self.api(), APPS_CONNECTIONS_OPEN.name())),

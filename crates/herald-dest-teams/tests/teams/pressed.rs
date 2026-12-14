@@ -5,7 +5,7 @@
 use herald_core::{Asked, Command, DestinationName, Phrase, Place, digest};
 use herald_dest_teams::{CHANNEL, Cloud, Interacting, Interactions, Reply, SUBSCRIBE};
 use herald_kinds::{Interacts, Post, Read, Said, Vouched};
-use herald_ports::Secret;
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 const APP: &str = "0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9";
@@ -18,7 +18,7 @@ const CARD: &str = "1481567603816";
 fn bot() -> Interacting {
     Interacting::new(
         APP,
-        Secret::new(
+        Secret::named(
             "HERALD_TEAMS_APP_PASSWORD",
             ["client", "-", "made"].concat(),
         ),

@@ -5,9 +5,10 @@
 use herald_core::{ActLine, Acting, Delivery, Edits, Mentions, Pinning, RoleId, Thread};
 use herald_dest_discord::{Credential, Discord, RouteOptions, Subscribe};
 use herald_kinds::{Probe, Probing, Reach, Recorded};
-use herald_ports::{Response, Secret};
+use herald_ports::Response;
 use herald_testing::ScriptedHttp;
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 const BOT: &str = "1566184281406179999";
@@ -30,7 +31,7 @@ const THREAD: u8 = 11;
 
 fn discord(forum: bool, subscribe: Option<&str>) -> Discord {
     Discord::new(
-        Credential::Bot(Secret::new("HERALD_DISCORD_TOKEN", "test-token")),
+        Credential::Bot(Secret::named("HERALD_DISCORD_TOKEN", "test-token")),
         RouteOptions {
             channel: Some(CHANNEL.to_owned()),
             forum,

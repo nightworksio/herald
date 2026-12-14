@@ -4,7 +4,7 @@
 use std::fmt;
 
 use herald_core::{Asked, Command, DestinationName, Member, OfferButton, Place, Pressed};
-use herald_ports::Secret;
+use lunarlight_secret::Secret;
 use serde_json::Value;
 
 use super::{Interacting, PROJECT, Replying, SHARE, SUB_COMMAND, SUBSCRIBE, text};
@@ -289,7 +289,7 @@ fn replying(value: &Value) -> Result<Replying, UnreadInteraction> {
         .ok_or(UnreadInteraction::NotAnInteraction)?;
     Ok(Replying {
         id: id.to_owned(),
-        token: Secret::new("the interaction's token", token),
+        token: Secret::named("the interaction's token", token),
     })
 }
 

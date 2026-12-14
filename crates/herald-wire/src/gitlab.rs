@@ -1,6 +1,7 @@
 //! The requests GitLab's REST API takes, which its sources and stores share.
 
-use herald_ports::{Method, Request, Response, Secret, SecretText};
+use herald_ports::{Method, Request, Response};
+use lunarlight_secret::{Secret, SecretText};
 
 use crate::link::NextPage;
 
@@ -25,7 +26,7 @@ const PAGE_TOKEN: &str = "page_token=";
 /// carrying `token` as an access token in the OAuth-compliant header
 /// GitLab takes.
 #[must_use]
-pub fn request(method: Method, url: String, token: Secret) -> Request {
+pub fn request(method: Method, url: String, token: Secret<String>) -> Request {
     Request::new(method, SecretText::plain(url))
         .identified()
         .bearer(token)
@@ -75,12 +76,12 @@ mod tests {
         let request = request(
             Method::Get,
             format!("{API}/projects/o%2Fr"),
-            Secret::new("TOKEN", "t0ken-value"),
+            Secret::named("TOKEN", "t0ken-value"),
         );
         assert_eq!(
             request.to_string(),
             format!(
-                "GET https://gitlab.com/api/v4/projects/o%2Fr\nUser-Agent: {USER_AGENT}\nAuthorization: Bearer «secret:TOKEN»"
+                "GET https://gitlab.com/api/v4/projects/o%2Fr\nUser-Agent: {USER_AGENT}\nAuthorization: Bearer [REDACTED:TOKEN]"
             )
         );
     }

@@ -3,7 +3,8 @@
 
 use crate::public::{public, reachable};
 use crate::reach::Reach;
-use herald_ports::{Base, HttpError, Request, Response, SecretText};
+use herald_ports::{Base, HttpError, Request, Response};
+use lunarlight_secret::SecretText;
 use url::Url;
 
 pub use herald_flows::EGRESS_GUARDED;

@@ -1,7 +1,8 @@
 //! The requests Forgejo's API takes, which its sources and stores share.
 
 use herald_core::media;
-use herald_ports::{Method, Request, Secret, SecretText};
+use herald_ports::{Method, Request};
+use lunarlight_secret::{Secret, SecretText};
 
 /// Codeberg's API, the Forgejo most projects are on.
 pub const API: &str = "https://codeberg.org/api/v1";
@@ -11,17 +12,17 @@ pub const FORGEJO: &str = "Forgejo";
 
 /// `request` carrying `token` as Forgejo's API takes one.
 #[must_use]
-pub fn authorized(request: Request, token: Secret) -> Request {
+pub fn authorized(request: Request, token: Secret<String>) -> Request {
     request.header(
         "Authorization",
-        SecretText::plain("token ").then_secret(token),
+        SecretText::plain("token ").and_secret(token),
     )
 }
 
 /// A request to Forgejo's API at `url`, asking for JSON, identified as
 /// herald's, and carrying `token`.
 #[must_use]
-pub fn request(method: Method, url: String, token: Secret) -> Request {
+pub fn request(method: Method, url: String, token: Secret<String>) -> Request {
     authorized(
         Request::new(method, SecretText::plain(url))
             .accepting(media::JSON)
@@ -41,12 +42,12 @@ mod tests {
         let request = request(
             Method::Get,
             format!("{API}/repos/o/r"),
-            Secret::new("TOKEN", "t0ken-value"),
+            Secret::named("TOKEN", "t0ken-value"),
         );
         assert_eq!(
             request.to_string(),
             format!(
-                "GET https://codeberg.org/api/v1/repos/o/r\nAccept: application/json\nUser-Agent: {USER_AGENT}\nAuthorization: token «secret:TOKEN»"
+                "GET https://codeberg.org/api/v1/repos/o/r\nAccept: application/json\nUser-Agent: {USER_AGENT}\nAuthorization: token [REDACTED:TOKEN]"
             )
         );
     }

@@ -4,7 +4,8 @@
 use herald_core::media::JSON;
 use herald_dest_slack::{RouteOptions, Slack};
 use herald_kinds::Reach;
-use herald_ports::{Credential, Response, Secret};
+use herald_ports::{Credential, Response};
+use lunarlight_secret::Secret;
 
 fn answered(body: &str) -> Response {
     Response {
@@ -17,7 +18,7 @@ fn answered(body: &str) -> Response {
 #[test]
 fn only_an_error_that_settles_the_request_is_a_refusal() {
     let slack = Slack::new(
-        Credential::Bot(Secret::new("HERALD_SLACK_TOKEN", "test-token")),
+        Credential::Bot(Secret::named("HERALD_SLACK_TOKEN", "test-token")),
         RouteOptions::default(),
         None,
     );

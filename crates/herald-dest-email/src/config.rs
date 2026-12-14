@@ -3,7 +3,8 @@ use herald_kinds::{
     Checking, DestinationConfig, DestinationKind, Fault, Host, Permit, Placed, Placement, Placing,
     Reached, StandIn,
 };
-use herald_ports::{Dial, Secret};
+use herald_ports::Dial;
+use lunarlight_secret::Secret;
 use url::Url;
 
 use herald_oauth::microsoft::Cloud;
@@ -770,7 +771,7 @@ impl DestinationConfig for DestinationOptions {
         self.smtp_to()
     }
 
-    fn reach(&self, placed: &Placed, base: &str, secret: Secret) -> Option<Reached> {
+    fn reach(&self, placed: &Placed, base: &str, secret: Secret<String>) -> Option<Reached> {
         self.reach_reading(placed, base, (secret, Vec::new()))
     }
 
@@ -778,7 +779,7 @@ impl DestinationConfig for DestinationOptions {
         &self,
         placed: &Placed,
         _: &str,
-        (secret, read): (Secret, Vec<Secret>),
+        (secret, read): (Secret<String>, Vec<Secret<String>>),
     ) -> Option<Reached> {
         let mut read = read.into_iter();
         let carrier: Carrier = match self.transport {

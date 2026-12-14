@@ -112,7 +112,7 @@ impl Http for Script {
             request
                 .headers
                 .iter()
-                .map(|(name, value)| (name.clone(), value.expose()))
+                .map(|(name, value)| (name.clone(), value.expose().to_string()))
                 .collect(),
         );
         if let Some(keyed) = self.keyed.get(&request.url.redacted()) {

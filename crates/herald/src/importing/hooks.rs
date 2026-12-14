@@ -6,8 +6,9 @@
 //! scrubber, only where `--store-secrets` stores it.
 
 use herald_core::{Address, Signal, unreserved};
-use herald_ports::{Http as _, Method, Request, Scrubber, Secret, SecretText};
+use herald_ports::{Http as _, Method, Request, Scrubber};
 use herald_sources_forge::Forge;
+use lunarlight_secret::{Secret, SecretText};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
@@ -31,7 +32,7 @@ pub(crate) enum Holding {
     /// narrowed token minted last.
     GithubHook(u64),
     /// The URL herald's destination posts to, read with the read token.
-    Url(Secret),
+    Url(Secret<String>),
     /// Nothing can be stored, for this reason.
     Unstorable(String),
 }
@@ -59,7 +60,7 @@ pub(crate) struct Reading<'a> {
     /// The repository, organization or group.
     pub(crate) scope: Scope<'a>,
     /// The read token.
-    pub(crate) token: &'a Secret,
+    pub(crate) token: &'a Secret<String>,
     /// Whether URLs are held for `--store-secrets`.
     pub(crate) holding: bool,
 }
@@ -399,7 +400,7 @@ struct MatrixMeta {
 }
 
 /// The request for `url` with `token`, as `forge` takes it.
-fn request(forge: Forge, url: String, token: &Secret) -> Request {
+fn request(forge: Forge, url: String, token: &Secret<String>) -> Request {
     let request = Request::new(Method::Get, SecretText::plain(url));
     match forge {
         Forge::GitHub => herald_wire::github::headed(request).bearer(token.clone()),
@@ -810,8 +811,8 @@ impl Found<'_> {
     }
 
     /// `url` as a secret the run's scrubber knows.
-    fn secret(&self, url: String) -> Secret {
-        let secret = Secret::new("webhook", url);
+    fn secret(&self, url: String) -> Secret<String> {
+        let secret = Secret::named("webhook", url);
         self.scrubber.keep(&secret);
         secret
     }

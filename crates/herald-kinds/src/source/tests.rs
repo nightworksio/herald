@@ -1,7 +1,8 @@
 use std::future::ready;
 
 use herald_core::{Cursor, Kind, Polled, SecretRef};
-use herald_ports::{Base, Boxed, DynHttp, Secret};
+use herald_ports::{Base, Boxed, DynHttp};
+use lunarlight_secret::Secret;
 
 use super::*;
 
@@ -16,7 +17,7 @@ struct Plain {
 
 /// A source that answers nothing new.
 #[derive(Debug)]
-struct Quiet(Option<Secret>, String);
+struct Quiet(Option<Secret<String>>, String);
 
 impl Poll for Quiet {
     fn api(&self) -> &str {
@@ -160,7 +161,7 @@ fn a_source_takes_no_webhook_and_no_moving_tag_where_its_kind_keeps_the_defaults
     assert!(source.merge_reader(&merging, None).is_none());
     let with = crate::WriteWith {
         merging: &merging,
-        credential: Credential::Named(Secret::new("HERALD_MERGE", "write-value")),
+        credential: Credential::Named(Secret::named("HERALD_MERGE", "write-value")),
     };
     assert!(source.merge_writer(with).is_none());
 }
@@ -175,7 +176,7 @@ fn a_source_names_a_route_only_where_its_options_route_to_it() {
 #[test]
 fn a_source_polls_with_the_token_it_is_given() {
     let source = Source::new(tokened());
-    let polling = source.poller(Some(Credential::Named(Secret::new("TOKEN", "t"))), false);
+    let polling = source.poller(Some(Credential::Named(Secret::named("TOKEN", "t"))), false);
     assert_eq!(polling.api(), "https://plain.example");
     let (Polling::One(poll), Polling::One(untokened)) = (polling, source.poller(None, false))
     else {
@@ -384,7 +385,7 @@ fn an_owner_by_default_registers_no_webhook_on_its_members() {
         linked: None,
     };
     assert_eq!(Members.registering(), Registering::Never);
-    let secret = Secret::new("HOOK", "s");
+    let secret = Secret::named("HOOK", "s");
     assert_eq!(
         pollster::block_on(Members.register(
             &crate::reach::tests::Silent,

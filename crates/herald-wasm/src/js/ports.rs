@@ -3,11 +3,12 @@ use std::future::Future;
 use herald_compose::{Reaching, received};
 use herald_lunarlight::Herald;
 use herald_ports::{
-    Changed, Clock, Http, HttpError, Infer, InferError, Inference, Request, Response, Secret,
-    SecretError, Secrets, Sql, SqlError, Statement, Value,
+    Changed, Clock, Http, HttpError, Infer, InferError, Inference, Request, Response, Sql,
+    SqlError, Statement, Value,
 };
 use jiff::Timestamp;
 use js_sys::{Array, BigInt, Uint8Array};
+use lunarlight_secret::{Secret, SecretError, Secrets};
 use lunarlight_store_d1::D1;
 use lunarlight_store_deno_kv::DenoKv;
 use send_wrapper::SendWrapper;
@@ -119,7 +120,7 @@ pub(crate) struct JsSecrets {
 }
 
 impl Secrets for JsSecrets {
-    fn secret(&self, name: &str) -> impl Future<Output = Result<Secret, SecretError>> + Send {
+    fn get(&self, name: &str) -> impl Future<Output = Result<Secret<String>, SecretError>> + Send {
         let host = self.host.clone();
         let name = name.to_owned();
         SendWrapper::new(async move {
@@ -129,7 +130,7 @@ impl Secrets for JsSecrets {
             value
                 .as_string()
                 .filter(|value| !value.is_empty())
-                .map(|value| Secret::new(name.clone(), value))
+                .map(|value| Secret::named(name.clone(), value))
                 .ok_or_else(missing)
         })
     }

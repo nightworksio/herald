@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 
 use herald_core::{Checks, Review, Visibility};
 use herald_kinds::Queue as _;
-use herald_ports::Secret;
 use herald_testing::ScriptedHttp;
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 use super::*;
@@ -48,7 +48,7 @@ fn scoped(forge: Forge, tokened: bool) -> Scoped {
     Scoped::new(
         (forge, "o"),
         &options,
-        tokened.then(|| Token::Named(Secret::new("TOKEN", "t"))),
+        tokened.then(|| Token::Named(Secret::named("TOKEN", "t"))),
         ("https://api.github.com/graphql".to_owned(), owned),
     )
 }

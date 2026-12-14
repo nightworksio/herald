@@ -6,8 +6,9 @@ use std::collections::BTreeSet;
 
 use herald_core::{EventsRead, Owner};
 use herald_kinds::{Changed, Unpolled};
-use herald_ports::{DynHttp, Erased, Http as _, Method, Request, SecretText};
+use herald_ports::{DynHttp, Erased, Http as _, Method, Request};
 use herald_wire::SourceError;
+use lunarlight_secret::SecretText;
 use serde::Deserialize;
 
 use crate::forge::{OWNER, authorized, whole};

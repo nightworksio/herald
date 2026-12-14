@@ -3,7 +3,7 @@ use herald_core::media;
 use tokio::net::TcpListener;
 
 use crate::serving::{answer, serve};
-use herald_ports::{Secret, SecretText};
+use lunarlight_secret::{Secret, SecretText};
 
 fn http(base: &str) -> NativeHttp {
     NativeHttp::new(Reach::new([base]).unwrap(), &Outbound::default()).unwrap()
@@ -23,7 +23,7 @@ async fn a_request_is_sent_as_given_and_its_response_read_back() {
     )
     .header(
         "Authorization",
-        SecretText::plain("Bot ").then_secret(Secret::new("TOKEN", "hunter2")),
+        SecretText::plain("Bot ").and_secret(Secret::named("TOKEN", "hunter2")),
     )
     .header("Content-Type", SecretText::plain(media::JSON))
     .body(r#"{"content":"hi"}"#);
@@ -91,11 +91,11 @@ async fn each_method_is_sent_as_http_spells_it() {
 async fn a_url_outside_the_reach_is_refused_with_its_secrets_redacted() {
     let http = http("https://discord.com/api/v10");
     let url = SecretText::plain("https://example.org/api/webhooks/1/")
-        .then_secret(Secret::new("HERALD_DISCORD_WEBHOOK", "hunter2"));
+        .and_secret(Secret::named("HERALD_DISCORD_WEBHOOK", "hunter2"));
     assert_eq!(
         http.send(Request::new(Method::Post, url)).await,
         Err(HttpError::Refused {
-            url: "https://example.org/api/webhooks/1/«secret:HERALD_DISCORD_WEBHOOK»".to_owned()
+            url: "https://example.org/api/webhooks/1/[REDACTED:HERALD_DISCORD_WEBHOOK]".to_owned()
         })
     );
     assert_eq!(
@@ -132,7 +132,7 @@ async fn a_host_that_cannot_be_reached_says_why_without_its_url() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
     drop(listener);
-    let url = SecretText::plain(format!("{base}/")).then_secret(Secret::new("HOOK", "hunter2"));
+    let url = SecretText::plain(format!("{base}/")).and_secret(Secret::named("HOOK", "hunter2"));
     let Err(HttpError::Unconnected { reason }) =
         http(&base).send(Request::new(Method::Get, url)).await
     else {

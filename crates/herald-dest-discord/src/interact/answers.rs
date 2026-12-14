@@ -2,7 +2,8 @@
 //! the requests that answer through the interaction's webhook.
 
 use herald_core::AnswerButton;
-use herald_ports::{Method, Request, SecretText};
+use herald_ports::{Method, Request};
+use lunarlight_secret::SecretText;
 use serde_json::{Map, Value, json};
 
 use super::{Interacting, Replying};
@@ -23,8 +24,8 @@ impl Interacting {
     fn callback(&self, replying: &Replying, body: String) -> Option<Request> {
         let path = path(&["interactions", &replying.id]).ok()?;
         let url = SecretText::plain(format!("{}{path}/", self.api))
-            .then_secret(replying.token.clone())
-            .then("/callback");
+            .and_secret(replying.token.clone())
+            .and("/callback");
         Some(json(Method::Post, url, None, body))
     }
 
@@ -32,8 +33,8 @@ impl Interacting {
         let path = path(&["webhooks", &self.interactions.application]).ok()?;
         Some(
             SecretText::plain(format!("{}{path}/", self.api))
-                .then_secret(replying.token.clone())
-                .then(rest),
+                .and_secret(replying.token.clone())
+                .and(rest),
         )
     }
 

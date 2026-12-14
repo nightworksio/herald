@@ -7,8 +7,9 @@ use herald_dest_email::{
 };
 use herald_kinds::{Probe, Probing, Reach, Recorded, Signing};
 use herald_oauth::microsoft::Cloud;
-use herald_ports::{HttpError, Opening, Response, Secret};
+use herald_ports::{HttpError, Opening, Response};
 use herald_testing::{FakeSigner, ScriptedHttp, ScriptedStreams};
+use lunarlight_secret::Secret;
 
 use crate::common::{announced, body, dial, email_through, field, minted, now, token};
 
@@ -17,8 +18,8 @@ pub(crate) const OFFERS: &str =
     "250-smtp.example.org\r\n250-AUTH PLAIN LOGIN XOAUTH2\r\n250 8BITMIME\r\n";
 pub(crate) const OK: &str = "250 2.0.0 ok\r\n";
 
-pub(crate) fn password() -> Secret {
-    Secret::new("SMTP_PASSWORD", "value")
+pub(crate) fn password() -> Secret<String> {
+    Secret::named("SMTP_PASSWORD", "value")
 }
 
 pub(crate) fn plain() -> Auth {
@@ -380,7 +381,7 @@ pub(crate) fn microsoft(cloud: Cloud, resource: &str) -> Smtp {
                     cloud,
                     tenant: "contoso.onmicrosoft.com".to_owned(),
                     client_id: "app".to_owned(),
-                    client_secret: Secret::new("SMTP_CLIENT_SECRET", ["s", "3"].concat()),
+                    client_secret: Secret::named("SMTP_CLIENT_SECRET", ["s", "3"].concat()),
                 },
                 resource: resource.to_owned(),
             },
@@ -472,7 +473,7 @@ fn a_tenant_that_is_no_path_segment_asks_for_no_token_and_opens_no_connection() 
                     cloud: Cloud::Public,
                     tenant: "..".to_owned(),
                     client_id: "app".to_owned(),
-                    client_secret: Secret::new("SMTP_CLIENT_SECRET", ["s", "3"].concat()),
+                    client_secret: Secret::named("SMTP_CLIENT_SECRET", ["s", "3"].concat()),
                 },
                 resource: EXCHANGE.to_owned(),
             },

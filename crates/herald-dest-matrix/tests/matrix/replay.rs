@@ -9,10 +9,11 @@ use herald_core::{
     Threads, Waits,
 };
 use herald_dest_matrix::{Matrix, MatrixMarkers, RouteOptions, profile};
-use herald_ports::{Markers, MarkersError, Method, Secret};
+use herald_ports::{Markers, MarkersError, Method};
 use herald_testing::sample::{self, marker, route_marker};
 use herald_testing::{Fixture, Replay};
 use jiff::SignedDuration;
+use lunarlight_secret::Secret;
 
 const HOMESERVER: &str = "https://matrix.example";
 const ROOM: &str = "!abcdefg:matrix.example";
@@ -33,7 +34,7 @@ macro_rules! fixture {
 fn matrix() -> Matrix {
     Matrix::new(
         &format!("{HOMESERVER}/"),
-        Secret::new("HERALD_MATRIX_TOKEN", "test-token"),
+        Secret::named("HERALD_MATRIX_TOKEN", "test-token"),
         RouteOptions {
             room: ROOM.to_owned(),
         },
@@ -129,7 +130,7 @@ fn a_pin_or_an_unpin_is_asked_for_as_a_read_of_the_room_s_pins() {
         let request = matrix().request(&step, &announcement(), &posted()).unwrap();
         assert_eq!(request.method, Method::Get);
         assert_eq!(
-            request.url.expose(),
+            request.url.expose().as_str(),
             "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/state/m.room.pinned_events"
         );
     }

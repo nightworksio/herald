@@ -11,8 +11,9 @@ use herald_core::{
     Room, Text, Waits, Worded, digest, segment, worded,
 };
 use herald_kinds::{Interacts, Post, Read, Replying, Said, Vouching};
-use herald_ports::{Base, Boxed, DynHttp, Method, Request, Response, Secret, SecretText};
+use herald_ports::{Base, Boxed, DynHttp, Method, Request, Response};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_secret::{Secret, SecretText};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use url::Url;
@@ -236,7 +237,7 @@ impl Interacting {
     /// taken where they name a service URL on the origin of `hosts`'
     /// service; none where that service is not an `https` URL of a host.
     #[must_use]
-    pub fn new(app_id: &str, password: Secret, hosts: Hosts<'_>) -> Option<Self> {
+    pub fn new(app_id: &str, password: Secret<String>, hosts: Hosts<'_>) -> Option<Self> {
         Some(Self {
             service: hosts.service.to_owned(),
             origin: origin(hosts.service)?,

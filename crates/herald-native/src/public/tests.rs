@@ -1,4 +1,5 @@
-use herald_ports::{Method, Outbound, SecretText};
+use herald_ports::{Method, Outbound};
+use lunarlight_secret::SecretText;
 
 use super::*;
 use crate::serving::{answer, serve};

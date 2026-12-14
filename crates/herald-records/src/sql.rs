@@ -394,7 +394,7 @@ mod tests {
             opened(),
             Dialect::Sqlite,
             RecordOptions {
-                seal: Some(herald_ports::Secret::new("HERALD_STORE_KEY", "k")),
+                seal: Some(lunarlight_secret::Secret::named("HERALD_STORE_KEY", "k")),
                 ..RecordOptions::default()
             },
         ))

@@ -1,7 +1,8 @@
 use std::fmt;
 
 use herald_core::ACTIVITY_JSON;
-use herald_ports::{Method, Request, SecretText};
+use herald_ports::{Method, Request};
+use lunarlight_secret::SecretText;
 
 use crate::activitypub::STREAMS;
 use serde_json::Value;

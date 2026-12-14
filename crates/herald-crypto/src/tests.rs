@@ -34,7 +34,11 @@ fn unhex(text: &str) -> Vec<u8> {
     herald_core::unhex(text.trim()).unwrap()
 }
 
-fn sign(algorithm: Algorithm, key: &Secret, message: &[u8]) -> Result<Vec<u8>, CryptoError> {
+fn sign(
+    algorithm: Algorithm,
+    key: &Secret<String>,
+    message: &[u8],
+) -> Result<Vec<u8>, CryptoError> {
     pollster::block_on(RingSigner::default().sign(algorithm, key, message))
 }
 
@@ -44,7 +48,7 @@ fn verify(algorithm: Algorithm, key: &[u8], message: &[u8], signature: &[u8]) ->
 
 #[test]
 fn an_hmac_is_rfc_4231_s_and_verifies_only_for_its_message_and_key() {
-    let key = Secret::new("K", "Jefe");
+    let key = Secret::named("K", "Jefe");
     let mac = sign(Algorithm::HmacSha256, &key, b"what do ya want for nothing?").unwrap();
     assert_eq!(
         herald_core::hex(&mac),
@@ -74,7 +78,7 @@ fn an_hmac_is_rfc_4231_s_and_verifies_only_for_its_message_and_key() {
 fn an_ed25519_signature_verifies_under_its_public_key_only() {
     let document = Ed25519KeyPair::generate_pkcs8(&SystemRandom::new()).unwrap();
     let pair = Ed25519KeyPair::from_pkcs8(document.as_ref()).unwrap();
-    let key = Secret::new("ED", pem(document.as_ref()));
+    let key = Secret::named("ED", pem(document.as_ref()));
     let signature = sign(Algorithm::Ed25519, &key, b"hello").unwrap();
     assert!(verify(
         Algorithm::Ed25519,
@@ -101,8 +105,8 @@ fn an_rsa_key_github_hands_out_as_pkcs1_signs_as_its_pkcs8_does() {
         "-----BEGIN RSA PRIVATE KEY-----\n{}\n-----END RSA PRIVATE KEY-----\n",
         STANDARD.encode(pkcs1)
     );
-    let pkcs8 = Secret::new("PKCS8", pem(&der));
-    let github = Secret::new("PKCS1", armoured);
+    let pkcs8 = Secret::named("PKCS8", pem(&der));
+    let github = Secret::named("PKCS1", armoured);
     assert_eq!(
         sign(Algorithm::RsaSha256, &github, b"hello").unwrap(),
         sign(Algorithm::RsaSha256, &pkcs8, b"hello").unwrap()
@@ -113,7 +117,7 @@ fn an_rsa_key_github_hands_out_as_pkcs1_signs_as_its_pkcs8_does() {
 fn an_rsa_signature_verifies_under_its_public_key_only() {
     let der = unhex(RSA);
     let pair = RsaKeyPair::from_pkcs8(&der).unwrap();
-    let key = Secret::new("RSA", pem(&der));
+    let key = Secret::named("RSA", pem(&der));
     let signature = sign(Algorithm::RsaSha256, &key, b"hello").unwrap();
     assert!(verify(
         Algorithm::RsaSha256,
@@ -141,7 +145,7 @@ fn a_secret_that_is_not_a_key_for_the_algorithm_is_named() {
         (Algorithm::RsaSha256, "!!"),
     ] {
         assert_eq!(
-            sign(algorithm, &Secret::new("NOT_A_KEY", value), b"m"),
+            sign(algorithm, &Secret::named("NOT_A_KEY", value), b"m"),
             Err(refused.clone()),
             "{algorithm:?} {value}"
         );
@@ -187,7 +191,7 @@ fn an_activity_signed_by_its_actors_key_verifies_through_the_pem_it_publishes() 
     let signing = format!(
         "(request-target): post /inbox\nhost: herald.example\ndate: {date}\ndigest: {digest}"
     );
-    let key = Secret::new("ACTOR", pem(&unhex(RSA)));
+    let key = Secret::named("ACTOR", pem(&unhex(RSA)));
     let signed = STANDARD.encode(sign(Algorithm::RsaSha256, &key, signing.as_bytes()).unwrap());
     let signature = format!(
         r#"keyId="https://social.example/users/ana#main-key",algorithm="rsa-sha256",headers="(request-target) host date digest",signature="{signed}""#
@@ -220,14 +224,14 @@ fn an_activity_signed_by_its_actors_key_verifies_through_the_pem_it_publishes() 
     }
 }
 
-fn public(algorithm: Algorithm, key: &Secret) -> Result<Vec<u8>, CryptoError> {
+fn public(algorithm: Algorithm, key: &Secret<String>) -> Result<Vec<u8>, CryptoError> {
     pollster::block_on(RingSigner::default().public(algorithm, key))
 }
 
 #[test]
 fn a_public_key_is_published_as_a_subject_public_key_info() {
     let der = unhex(RSA);
-    let rsa = public(Algorithm::RsaSha256, &Secret::new("RSA", pem(&der))).unwrap();
+    let rsa = public(Algorithm::RsaSha256, &Secret::named("RSA", pem(&der))).unwrap();
     assert_eq!(
         rsa,
         herald_keys::pem(SPKI, herald_keys::PUBLIC_KEY).unwrap(),
@@ -235,7 +239,7 @@ fn a_public_key_is_published_as_a_subject_public_key_info() {
     );
     let seed = Ed25519KeyPair::generate_pkcs8(&SystemRandom::new()).unwrap();
     let ed = Ed25519KeyPair::from_pkcs8(seed.as_ref()).unwrap();
-    let published = public(Algorithm::Ed25519, &Secret::new("ED", pem(seed.as_ref()))).unwrap();
+    let published = public(Algorithm::Ed25519, &Secret::named("ED", pem(seed.as_ref()))).unwrap();
     assert_eq!(
         published,
         [
@@ -247,14 +251,14 @@ fn a_public_key_is_published_as_a_subject_public_key_info() {
         .concat()
     );
     for (algorithm, key) in [
-        (Algorithm::HmacSha256, Secret::new("HMAC", "shared")),
-        (Algorithm::RsaSha256, Secret::new("NOT_A_KEY", "nope")),
-        (Algorithm::Ed25519, Secret::new("NOT_A_KEY", "nope")),
+        (Algorithm::HmacSha256, Secret::named("HMAC", "shared")),
+        (Algorithm::RsaSha256, Secret::named("NOT_A_KEY", "nope")),
+        (Algorithm::Ed25519, Secret::named("NOT_A_KEY", "nope")),
     ] {
         assert_eq!(
             public(algorithm, &key),
             Err(CryptoError::BadKey {
-                name: key.name().to_owned()
+                name: key.name().unwrap_or_default().to_owned()
             })
         );
     }
@@ -263,12 +267,12 @@ fn a_public_key_is_published_as_a_subject_public_key_info() {
 #[test]
 fn an_rsa_key_is_parsed_once_per_name_and_read_again_by_a_new_signer() {
     let signer = RingSigner::default();
-    let key = Secret::new("RSA", pem(&unhex(RSA)));
-    let rotated = Secret::new("RSA", pem(&unhex(ROTATED)));
+    let key = Secret::named("RSA", pem(&unhex(RSA)));
+    let rotated = Secret::named("RSA", pem(&unhex(ROTATED)));
     let first = signer.rsa_pair(&key).unwrap();
     assert!(Arc::ptr_eq(&first, &signer.rsa_pair(&key).unwrap()));
     assert!(Arc::ptr_eq(&first, &signer.rsa_pair(&rotated).unwrap()));
-    let published = |signer: &RingSigner, key: &Secret| {
+    let published = |signer: &RingSigner, key: &Secret<String>| {
         pollster::block_on(signer.public(Algorithm::RsaSha256, key)).unwrap()
     };
     let fresh = RingSigner::default();
@@ -285,7 +289,7 @@ fn an_rsa_key_is_parsed_once_per_name_and_read_again_by_a_new_signer() {
     );
     assert!(
         fresh
-            .rsa_pair(&Secret::new("UNPARSED", "not a key"))
+            .rsa_pair(&Secret::named("UNPARSED", "not a key"))
             .is_none()
     );
     assert!(format!("{signer:?}").contains("RSA"));
@@ -294,7 +298,7 @@ fn an_rsa_key_is_parsed_once_per_name_and_read_again_by_a_new_signer() {
 #[test]
 fn a_private_key_s_der_is_overwritten_with_zeroes_when_dropped() {
     fn wiped_on_drop<T: zeroize::ZeroizeOnDrop>(_: &T) {}
-    let mut der = pkcs8(&Secret::new("RSA", pem(&unhex(RSA)))).unwrap();
+    let mut der = pkcs8(&Secret::named("RSA", pem(&unhex(RSA)))).unwrap();
     wiped_on_drop(&der);
     assert_eq!(*der, unhex(RSA));
     zeroize::Zeroize::zeroize(&mut der);
@@ -304,12 +308,12 @@ fn a_private_key_s_der_is_overwritten_with_zeroes_when_dropped() {
 #[test]
 fn a_sealed_value_opens_only_under_its_key_purpose_and_bound_data_unchanged() {
     let signer = RingSigner::default();
-    let key = Secret::new("APP", "the App's key");
+    let key = Secret::named("APP", "the App's key");
     let with = |purpose, bound| Sealing { purpose, bound };
-    let seal = |key: &Secret, sealing: Sealing<'_>, plain: &[u8]| {
+    let seal = |key: &Secret<String>, sealing: Sealing<'_>, plain: &[u8]| {
         pollster::block_on(signer.seal(key, sealing, plain))
     };
-    let open = |key: &Secret, sealing: Sealing<'_>, sealed: &[u8]| {
+    let open = |key: &Secret<String>, sealing: Sealing<'_>, sealed: &[u8]| {
         pollster::block_on(signer.open(key, sealing, sealed))
     };
     let token = with("token", b"bound");
@@ -323,7 +327,7 @@ fn a_sealed_value_opens_only_under_its_key_purpose_and_bound_data_unchanged() {
     assert_eq!(open(&key, with("other", b"bound"), &sealed), refused);
     assert_eq!(open(&key, with("token", b"other"), &sealed), refused);
     assert_eq!(
-        open(&Secret::new("APP", "another key"), token, &sealed),
+        open(&Secret::named("APP", "another key"), token, &sealed),
         refused
     );
     let mut changed = sealed.clone();

@@ -781,7 +781,7 @@ fn a_group_is_asked_only_of_a_project_a_group_holds() {
     let origin = Origin::new(Forge::GitLab, &options, "a/b/r");
     let request = gitlab::group_request(&origin, None, "/milestones").unwrap();
     assert_eq!(
-        request.url.expose(),
+        request.url.expose().as_str(),
         "https://gitlab.com/api/v4/groups/a%2Fb/milestones"
     );
 }

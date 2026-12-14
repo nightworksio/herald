@@ -12,9 +12,9 @@ use herald_kinds::{
     Credential, Device, Granted, OpenPull, Polled, Rerunner, RunNow, SignIn, SignsIn, Unpolled,
 };
 use herald_ports::{
-    Boxed, DynHttp, Erased, Http as _, HttpError, Method, OperatorToken, Request, Response, Secret,
-    SecretText,
+    Boxed, DynHttp, Erased, Http as _, HttpError, Method, OperatorToken, Request, Response,
 };
+use lunarlight_secret::{Secret, SecretText};
 use std::collections::{BTreeMap, BTreeSet};
 
 use jiff::SignedDuration;
@@ -716,7 +716,7 @@ impl SignsIn for ForgeRerunner {
             Ok(Device {
                 user_code: answer.user_code,
                 verification: answer.verification_uri,
-                device_code: Secret::new("the device code", answer.device_code),
+                device_code: Secret::named("the device code", answer.device_code),
                 interval: seconds(answer.interval, INTERVAL),
                 expires: seconds(answer.expires_in, EXPIRES),
             })

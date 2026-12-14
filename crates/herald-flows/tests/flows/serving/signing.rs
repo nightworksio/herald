@@ -1,7 +1,8 @@
 //! The world's signer, and what it fails at.
 
-use herald_ports::{Algorithm, CryptoError, Sealing, Secret, Signer};
+use herald_ports::{Algorithm, CryptoError, Sealing, Signer};
 use herald_testing::{FakeSigner, fake_ed25519};
+use lunarlight_secret::Secret;
 
 /// The world's signer: the fake one, but where the world signs `sized`,
 /// an Ed25519 key of 32 bytes signs as long as a real key's signature is,
@@ -22,12 +23,12 @@ impl Signer for Signing {
     async fn sign(
         &self,
         algorithm: Algorithm,
-        key: &Secret,
+        key: &Secret<String>,
         message: &[u8],
     ) -> Result<Vec<u8>, CryptoError> {
         if self.1 == Broken::Sign {
             return Err(CryptoError::BadKey {
-                name: key.name().to_owned(),
+                name: key.name().unwrap_or_default().to_owned(),
             });
         }
         let value = key.expose().as_bytes();
@@ -39,13 +40,13 @@ impl Signer for Signing {
 
     async fn seal(
         &self,
-        key: &Secret,
+        key: &Secret<String>,
         sealing: Sealing<'_>,
         plain: &[u8],
     ) -> Result<Vec<u8>, CryptoError> {
         if self.1 == Broken::Seal {
             return Err(CryptoError::Unsealable {
-                name: key.name().to_owned(),
+                name: key.name().unwrap_or_default().to_owned(),
             });
         }
         FakeSigner.seal(key, sealing, plain).await
@@ -53,14 +54,18 @@ impl Signer for Signing {
 
     async fn open(
         &self,
-        key: &Secret,
+        key: &Secret<String>,
         sealing: Sealing<'_>,
         sealed: &[u8],
     ) -> Result<Vec<u8>, CryptoError> {
         FakeSigner.open(key, sealing, sealed).await
     }
 
-    async fn public(&self, algorithm: Algorithm, key: &Secret) -> Result<Vec<u8>, CryptoError> {
+    async fn public(
+        &self,
+        algorithm: Algorithm,
+        key: &Secret<String>,
+    ) -> Result<Vec<u8>, CryptoError> {
         FakeSigner.public(algorithm, key).await
     }
 

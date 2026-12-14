@@ -3,7 +3,8 @@
 use std::fmt;
 
 use herald_keys::{Public, jwk_bytes, private_key, rsa_public, subject};
-use herald_ports::{Algorithm, Secret};
+use herald_ports::Algorithm;
+use lunarlight_secret::Secret;
 use zeroize::Zeroizing;
 
 /// How Web Crypto takes one key: the format its bytes are in, the
@@ -48,7 +49,7 @@ fn named(algorithm: Algorithm) -> (&'static str, Option<&'static str>) {
 /// The key `key` signs with under `algorithm`: an HMAC's secret as it is,
 /// and any other key as the PKCS#8 its PEM holds.
 #[must_use]
-pub fn signing(algorithm: Algorithm, key: &Secret) -> Option<Imported> {
+pub fn signing(algorithm: Algorithm, key: &Secret<String>) -> Option<Imported> {
     let (name, hash) = named(algorithm);
     let (format, data) = match algorithm {
         Algorithm::HmacSha256 => ("raw", key.expose().as_bytes().to_vec()),
@@ -115,7 +116,7 @@ mod tests {
 
     #[test]
     fn a_signing_key_is_its_secret_for_hmac_and_its_pkcs8_otherwise() {
-        let hmac = signing(Algorithm::HmacSha256, &Secret::new("K", "Jefe")).unwrap();
+        let hmac = signing(Algorithm::HmacSha256, &Secret::named("K", "Jefe")).unwrap();
         assert_eq!(
             hmac,
             Imported {
@@ -129,7 +130,7 @@ mod tests {
             format!("{hmac:?}"),
             "Imported { format: \"raw\", name: \"HMAC\", hash: Some(\"SHA-256\"), data: 4 bytes }"
         );
-        let key = Secret::new("K", PEM);
+        let key = Secret::named("K", PEM);
         let ed = signing(Algorithm::Ed25519, &key).unwrap();
         assert_eq!((ed.format, ed.name, ed.hash), ("pkcs8", "Ed25519", None));
         assert_eq!(*ed.data, [0, 1, 2]);
@@ -139,7 +140,7 @@ mod tests {
             ("pkcs8", "RSASSA-PKCS1-v1_5", Some("SHA-256"))
         );
         assert_eq!(
-            signing(Algorithm::Ed25519, &Secret::new("K", "not a key!")),
+            signing(Algorithm::Ed25519, &Secret::named("K", "not a key!")),
             None
         );
     }

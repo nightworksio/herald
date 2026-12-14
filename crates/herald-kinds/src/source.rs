@@ -652,7 +652,7 @@ pub trait Expand: fmt::Debug + Send + Sync {
         &'a self,
         _http: &'a dyn DynHttp,
         _repository: &'a Listed,
-        (_url, _secret): (&'a str, &'a herald_ports::Secret),
+        (_url, _secret): (&'a str, &'a lunarlight_secret::Secret<String>),
     ) -> Boxed<'a, Result<Registered, Unpolled>> {
         Box::pin(std::future::ready(Ok(Registered::Found)))
     }

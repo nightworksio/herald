@@ -1,4 +1,4 @@
-use herald_ports::Secret;
+use lunarlight_secret::Secret;
 
 use crate::Bound;
 
@@ -56,7 +56,7 @@ pub struct Fed<'a> {
     /// What it lists.
     pub feeding: Feeding,
     /// The key that proves each envelope: the instance's newest.
-    pub key: &'a Secret,
+    pub key: &'a Secret<String>,
 }
 
 #[cfg(test)]

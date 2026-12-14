@@ -1,6 +1,6 @@
 use herald_core::{Profile, SecretRef, Symbols, WaitOptions, Waits};
-use herald_ports::Secret;
 use jiff::SignedDuration;
+use lunarlight_secret::Secret;
 
 use super::*;
 use crate::reach::tests::{PROFILE, Plain as Reaching};
@@ -47,7 +47,7 @@ impl DestinationConfig for Plain {
         placed.of::<Spot>().map(|_| (PROFILE, Some(PROFILE)))
     }
 
-    fn reach(&self, placed: &Placed, base: &str, _: Secret) -> Option<Reached> {
+    fn reach(&self, placed: &Placed, base: &str, _: Secret<String>) -> Option<Reached> {
         placed.of::<Spot>()?;
         Some(Reached::new(Reaching(if base.is_empty() {
             "https://plain.example"
@@ -105,7 +105,7 @@ impl DestinationConfig for Patient {
         None
     }
 
-    fn reach(&self, _: &Placed, _: &str, _: Secret) -> Option<Reached> {
+    fn reach(&self, _: &Placed, _: &str, _: Secret<String>) -> Option<Reached> {
         None
     }
 }
@@ -246,7 +246,7 @@ fn a_route_is_placed_as_its_kind_and_keeps_every_default() {
 fn a_destination_reaches_and_profiles_only_routes_placed_as_its_kind() {
     let destination = Destination::new(plain("HERALD_KEY"));
     let spot = Placed::new(Spot("here"));
-    let secret = || Secret::new("HERALD_KEY", "key");
+    let secret = || Secret::named("HERALD_KEY", "key");
     assert_eq!(destination.profile(&spot), Some((PROFILE, Some(PROFILE))));
     assert_eq!(destination.profile(&Placed::new(Room)), None);
     assert_eq!(
@@ -262,7 +262,7 @@ fn a_destination_reaches_and_profiles_only_routes_placed_as_its_kind() {
         destination.reach_reading(
             &spot,
             "https://herald.example",
-            (secret(), vec![Secret::new("OTHER", "other")])
+            (secret(), vec![Secret::named("OTHER", "other")])
         ),
         Some(Reached::new(Reaching("https://based.example")))
     );

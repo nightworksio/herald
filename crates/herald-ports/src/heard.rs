@@ -204,7 +204,7 @@ mod tests {
     use jiff::Timestamp;
 
     use super::*;
-    use crate::SecretText;
+    use lunarlight_secret::SecretText;
 
     struct Ticking(AtomicI64);
 

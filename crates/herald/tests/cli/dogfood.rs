@@ -167,7 +167,7 @@ impl State {
 impl Http for Platform {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
         let mut state = self.state.lock().unwrap();
-        let url = request.url.expose();
+        let url = request.url.expose().to_string();
         let body: Value = serde_json::from_slice(&request.body).unwrap_or(Value::Null);
         if let Some(method) = url.strip_prefix(
             "https://results.example/twirp/github.actions.results.api.v1.CacheService/",

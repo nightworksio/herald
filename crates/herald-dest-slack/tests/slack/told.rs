@@ -5,9 +5,10 @@
 use herald_core::{ActLine, Sent, Text};
 use herald_dest_slack::{RouteOptions, Slack};
 use herald_kinds::{Reach, Telling};
-use herald_ports::{Credential, Response, Secret};
+use herald_ports::{Credential, Response};
 use herald_testing::ScriptedHttp;
 use jiff::Timestamp;
+use lunarlight_secret::Secret;
 use serde_json::json;
 
 fn slack(credential: Credential, channel: Option<&str>) -> Slack {
@@ -23,7 +24,7 @@ fn slack(credential: Credential, channel: Option<&str>) -> Slack {
 
 fn bot(channel: Option<&str>) -> Slack {
     slack(
-        Credential::Bot(Secret::new("HERALD_SLACK_TOKEN", "test-token")),
+        Credential::Bot(Secret::named("HERALD_SLACK_TOKEN", "test-token")),
         channel,
     )
 }
@@ -88,7 +89,7 @@ fn a_webhook_a_bot_with_no_channel_or_a_line_slack_has_none_of_tells_nothing() {
         html: None,
     };
     let hook = slack(
-        Credential::Webhook(Secret::new(
+        Credential::Webhook(Secret::named(
             "HERALD_SLACK_WEBHOOK",
             "https://hooks.slack.com/services/T0/B0/xyz",
         )),

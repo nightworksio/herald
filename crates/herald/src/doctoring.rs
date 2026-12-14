@@ -21,7 +21,8 @@ use herald_flows::{
 };
 use herald_kinds::{GITHUB_API_URL, GITHUB_WORKFLOW_REF};
 use herald_native::{NativeSockets, TokioTimer};
-use herald_ports::{Clock as _, Keyring, Secrets as _, Store};
+use herald_ports::{Clock as _, Keyring, Store};
+use lunarlight_secret::Secrets as _;
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -310,7 +311,7 @@ pub(crate) async fn here(
         .collect();
     let mut round_secrets = BTreeSet::new();
     for name in named {
-        if secrets.secret(name).await.is_ok() {
+        if secrets.get(name).await.is_ok() {
             round_secrets.insert(name.to_owned());
         }
     }

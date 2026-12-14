@@ -179,7 +179,10 @@ fn named(answer: &str) -> Replying {
 #[test]
 fn a_reply_to_an_answer_is_read_by_herald_s_account_and_the_answer_s_event() {
     let reads = interacting("").press_reads(&named("$an/swer"));
-    let urls: Vec<String> = reads.iter().map(|read| read.url.expose()).collect();
+    let urls: Vec<String> = reads
+        .iter()
+        .map(|read| read.url.expose().to_string())
+        .collect();
     assert_eq!(
         urls,
         [
@@ -192,7 +195,7 @@ fn a_reply_to_an_answer_is_read_by_herald_s_account_and_the_answer_s_event() {
         .headers
         .iter()
         .find(|(name, _)| name == "Authorization")
-        .map(|(_, value)| value.expose());
+        .map(|(_, value)| value.expose().to_string());
     assert_eq!(header.as_deref(), Some("Bearer as-token"));
     for replying in [
         Replying {

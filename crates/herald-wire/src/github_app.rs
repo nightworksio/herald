@@ -10,9 +10,10 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use herald_core::{Installation, unreserved};
-use herald_ports::{DynHttp, Erased, Http as _, HttpError, Method, Request, Secret, SecretText};
+use herald_ports::{DynHttp, Erased, Http as _, HttpError, Method, Request};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_crypto::encode_base64url;
+use lunarlight_secret::{Secret, SecretText};
 use serde::Deserialize;
 
 use crate::{PARSE_LIMIT, SourceError, answered, github};
@@ -43,7 +44,7 @@ pub enum Unminted {
 /// for: never used, and revoked with itself by [`Wide::revoked`] outside
 /// any budget. Made only by [`narrowed`].
 #[derive(Debug)]
-pub struct Wide(Secret, Permissions);
+pub struct Wide(Secret<String>, Permissions);
 
 impl Wide {
     /// The token revoked at `api` through `http` with itself, and dropped.
@@ -186,7 +187,7 @@ pub struct Found {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InstallationToken {
     /// The token.
-    pub token: Secret,
+    pub token: Secret<String>,
     /// When it expires.
     pub expires: Timestamp,
     /// The id of the installation it is of.
@@ -271,12 +272,12 @@ pub fn assertion(issuer: &str, now: Timestamp) -> String {
 
 /// The JWT of `assertion` signed with `signature`, named `name`.
 #[must_use]
-pub fn jwt(name: &str, assertion: &str, signature: &[u8]) -> Secret {
-    Secret::new(name, format!("{assertion}.{}", encode_base64url(signature)))
+pub fn jwt(name: &str, assertion: &str, signature: &[u8]) -> Secret<String> {
+    Secret::named(name, format!("{assertion}.{}", encode_base64url(signature)))
 }
 
 /// A request to `url` the App asserts itself in with `jwt`.
-fn asserted(method: Method, url: String, jwt: &Secret) -> Request {
+fn asserted(method: Method, url: String, jwt: &Secret<String>) -> Request {
     github::headed(Request::new(method, SecretText::plain(url))).bearer(jwt.clone())
 }
 
@@ -291,7 +292,7 @@ fn asserted(method: Method, url: String, jwt: &Secret) -> Request {
 pub async fn installation_id(
     http: &Erased<'_, dyn DynHttp + '_>,
     (api, installation, known): (&str, Installation<'_>, Option<u64>),
-    jwt: &Secret,
+    jwt: &Secret<String>,
 ) -> Result<Found, Unminted> {
     let lookups = match (known, installation) {
         (Some(id), _) | (None, Installation::Fixed(id)) => return Ok(Found { id, app: None }),
@@ -336,7 +337,7 @@ pub async fn installation_id(
 pub async fn app_of(
     http: &Erased<'_, dyn DynHttp + '_>,
     (api, id): (&str, u64),
-    jwt: &Secret,
+    jwt: &Secret<String>,
 ) -> Result<u64, Unminted> {
     let answer = http
         .send(asserted(
@@ -406,7 +407,11 @@ pub fn keeping_variables(name: &str) -> Narrowed {
 /// # Errors
 ///
 /// Where GitHub could not be asked or did not revoke it.
-pub async fn dropped(http: &dyn DynHttp, api: &str, token: &Secret) -> Result<(), Unminted> {
+pub async fn dropped(
+    http: &dyn DynHttp,
+    api: &str,
+    token: &Secret<String>,
+) -> Result<(), Unminted> {
     revoked(http, api, token).await
 }
 
@@ -416,7 +421,7 @@ pub async fn dropped(http: &dyn DynHttp, api: &str, token: &Secret) -> Result<()
 /// # Errors
 ///
 /// Where GitHub could not be asked or did not revoke it.
-async fn revoked(http: &dyn DynHttp, api: &str, token: &Secret) -> Result<(), Unminted> {
+async fn revoked(http: &dyn DynHttp, api: &str, token: &Secret<String>) -> Result<(), Unminted> {
     let http = Erased(http);
     let request = github::headed(Request::new(
         Method::Delete,
@@ -441,7 +446,7 @@ async fn revoked(http: &dyn DynHttp, api: &str, token: &Secret) -> Result<(), Un
 async fn mint(
     http: &dyn DynHttp,
     (api, installation, known): (&str, Installation<'_>, Option<u64>),
-    (name, jwt): (&str, &Secret),
+    (name, jwt): (&str, &Secret<String>),
     narrowed: Option<&Narrowed>,
 ) -> Result<(InstallationToken, BTreeMap<String, String>, Vec<Named>), Unminted> {
     let http = Erased(http);
@@ -469,7 +474,7 @@ async fn mint(
         repositories,
     } = read::<Answered>(MINTED, &answer.body)?;
     let minted = InstallationToken {
-        token: Secret::expiring(name, token, expires_at),
+        token: Secret::named(name, token),
         expires: expires_at,
         installation: found.id,
         app: found.app,
@@ -487,7 +492,7 @@ async fn mint(
 pub async fn minted(
     http: &dyn DynHttp,
     installation: (&str, Installation<'_>, Option<u64>),
-    asserted: (&str, &Secret),
+    asserted: (&str, &Secret<String>),
 ) -> Result<InstallationToken, Unminted> {
     mint(http, installation, asserted, None)
         .await
@@ -505,7 +510,7 @@ pub async fn minted(
 pub async fn minted_narrowed(
     http: &dyn DynHttp,
     installation: (&str, Installation<'_>, Option<u64>),
-    asserted: (&str, &Secret),
+    asserted: (&str, &Secret<String>),
     narrowed: &Narrowed,
 ) -> Result<Result<InstallationToken, Wide>, Unminted> {
     let (minted, permissions, repositories) =

@@ -13,6 +13,7 @@ publish.workspace = true
 herald-core.workspace = true
 herald-ports.workspace = true
 jiff.workspace = true
+lunarlight-secret.workspace = true
 
 [dev-dependencies]
 herald-testing.workspace = true

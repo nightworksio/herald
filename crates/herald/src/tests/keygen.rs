@@ -3,7 +3,8 @@ use std::path::Path;
 
 use herald_crypto::RingSigner;
 use herald_crypto::keygen::Bits;
-use herald_ports::{Algorithm, Secret, Signer as _};
+use herald_ports::{Algorithm, Signer as _};
+use lunarlight_secret::Secret;
 
 use crate::keygen::keygen;
 use crate::*;
@@ -38,7 +39,7 @@ fn generated(file: &Path, extra: &[&str]) -> (u8, String, String) {
 /// an actor publishes it.
 fn public_of(file: &Path) -> String {
     let private = std::fs::read_to_string(file).unwrap();
-    let secret = Secret::new("KEY", private.as_str());
+    let secret = Secret::named("KEY", private.as_str());
     let der =
         pollster::block_on(RingSigner::default().public(Algorithm::RsaSha256, &secret)).unwrap();
     herald_core::public_pem(&der)

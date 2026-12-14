@@ -1,6 +1,7 @@
 use herald_core::{Asked, DestinationName, Place, Pressed};
-use herald_ports::{Request, Response, SecretText};
+use herald_ports::{Request, Response};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_secret::SecretText;
 
 use crate::Replying;
 

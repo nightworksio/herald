@@ -7,8 +7,9 @@ use std::future::Future;
 
 use herald_core::media::JSON;
 use herald_core::{KeptKeys, KeySet, Untaken};
-use herald_ports::{Http, Method, Request, SecretText, Store, Tokens};
+use herald_ports::{Http, Method, Request, Store, Tokens};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_secret::SecretText;
 
 /// Why an issuer's keys older than they may be used are not read again
 /// where they were fetched, or tried, within their retry.

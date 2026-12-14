@@ -1,7 +1,8 @@
 use herald_config::GithubApp;
 use herald_core::SecretRef;
 use herald_flows::Connected;
-use herald_ports::{Algorithm, CryptoError, Secret, Signer, Tokens as _};
+use herald_ports::{Algorithm, CryptoError, Signer, Tokens as _};
+use lunarlight_secret::Secret;
 
 use super::*;
 
@@ -43,13 +44,17 @@ impl Signer for Unsealing {
     async fn sign(
         &self,
         algorithm: Algorithm,
-        key: &Secret,
+        key: &Secret<String>,
         message: &[u8],
     ) -> Result<Vec<u8>, CryptoError> {
         FakeSigner.sign(algorithm, key, message).await
     }
 
-    async fn public(&self, algorithm: Algorithm, key: &Secret) -> Result<Vec<u8>, CryptoError> {
+    async fn public(
+        &self,
+        algorithm: Algorithm,
+        key: &Secret<String>,
+    ) -> Result<Vec<u8>, CryptoError> {
         FakeSigner.public(algorithm, key).await
     }
 }
@@ -326,7 +331,7 @@ fn an_app_keeping_its_tokens_mints_none_while_the_kept_one_is_good_and_again_onc
     };
     let elsewhere = format!("github_apps.herald/owner/other|{expires}");
     let moved = pollster::block_on(FakeSigner.seal(
-        &Secret::new("HERALD_APP_KEY", "the App's key"),
+        &Secret::named("HERALD_APP_KEY", "the App's key"),
         herald_ports::Sealing {
             purpose: "herald github-app installation token v1",
             bound: elsewhere.as_bytes(),

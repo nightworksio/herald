@@ -13,10 +13,11 @@ use herald_core::{
 };
 use herald_kinds::Signing;
 use herald_ports::{
-    Clock, Fenced, Http, Ledger, Markers, MarkersError, Notes, Pins, Schedules, Secret, Signer,
-    Store, Streams, Subscriptions, Version, Written, marker,
+    Clock, Fenced, Http, Ledger, Markers, MarkersError, Notes, Pins, Schedules, Signer, Store,
+    Streams, Subscriptions, Version, Written, marker,
 };
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_secret::Secret;
 
 mod deliveries;
 mod feeding;
@@ -226,7 +227,7 @@ struct Progress {
     landed: Vec<Step>,
 }
 
-async fn mac<G: Signer>(signer: &G, key: &Secret, message: &[u8]) -> Result<Marker, Stop> {
+async fn mac<G: Signer>(signer: &G, key: &Secret<String>, message: &[u8]) -> Result<Marker, Stop> {
     marker(signer, key, message)
         .await
         .map_err(|error| Stop::Marker(error.to_string()))

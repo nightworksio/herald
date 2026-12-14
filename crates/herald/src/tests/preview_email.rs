@@ -47,7 +47,7 @@ bcc = ["hidden@example.org"]
             "mailed to mail, sample release (plain):",
             "  post:",
             "    POST https://api.au.mailgun.net/v3/mg.example.org/messages.mime",
-            "    Authorization: Basic «secret:MAILGUN_API_KEY»",
+            "    Authorization: Basic [REDACTED:MAILGUN_API_KEY]",
             "    Content-Type: multipart/form-data; boundary=\"=_herald_form\"",
         ]
     );

@@ -267,12 +267,12 @@ fn a_subscribe_button_press_toggles_and_other_presses_are_ignored() {
 #[test]
 fn an_answer_is_one_message_of_sections_seen_by_the_asker_unless_public() {
     let replying = Replying {
-        url: Secret::new("the command's response URL", HOOK),
+        url: Secret::named("the command's response URL", HOOK),
     };
     let parts = ["*one*".to_owned(), "two".to_owned()];
     let answer = interacting("").answered(&replying, &parts, false);
     assert_eq!(answer.method, Method::Post);
-    assert_eq!(answer.url.expose(), HOOK);
+    assert_eq!(answer.url.expose().as_str(), HOOK);
     assert_eq!(
         answer
             .headers
@@ -492,7 +492,7 @@ fn a_button_that_acts_names_its_offer_and_each_but_review_opens_slack_s_confirm_
 #[test]
 fn an_answer_to_a_press_carries_its_button_after_its_sections_for_the_presser_alone() {
     let replying = Replying {
-        url: Secret::new("the press's response URL", HOOK),
+        url: Secret::named("the press's response URL", HOOK),
     };
     let button = herald_core::AnswerButton {
         id: "herald:rerun:x:done".to_owned(),

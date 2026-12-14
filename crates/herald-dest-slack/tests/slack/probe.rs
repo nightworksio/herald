@@ -3,14 +3,14 @@
 use herald_core::{Delivery, Pinning};
 use herald_dest_slack::{Credential, RouteOptions, Slack};
 use herald_kinds::{Probe, Probing, Reach, Recorded};
-use herald_ports::Secret;
 use herald_testing::{Fixture, Replay};
 use jiff::Timestamp;
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 fn slack(team: Option<&str>) -> Slack {
     Slack::new(
-        Credential::Bot(Secret::new("HERALD_SLACK_TOKEN", "xoxb-test")),
+        Credential::Bot(Secret::named("HERALD_SLACK_TOKEN", "xoxb-test")),
         RouteOptions {
             channel: Some("C0123456789".to_owned()),
             subscribe: None,
@@ -131,7 +131,7 @@ fn a_refused_token_or_an_org_wide_one_with_no_team_is_told_so() {
 
 fn hooked(status: u16, said: &str) -> Vec<Probe> {
     let webhook = Slack::new(
-        Credential::Webhook(Secret::new(
+        Credential::Webhook(Secret::named(
             "HERALD_SLACK_WEBHOOK",
             "https://hooks.slack.com/services/T0/B0/xyz",
         )),

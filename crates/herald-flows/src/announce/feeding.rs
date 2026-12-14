@@ -13,7 +13,8 @@ use herald_peers::jcs::canonical;
 use herald_peers::keys::Key as PublicKey;
 use herald_peers::keys::method;
 use herald_peers::proof::unproved;
-use herald_ports::{Algorithm, Ledger, Published, Secret, Signer, Store, Versioned, Written};
+use herald_ports::{Algorithm, Ledger, Published, Signer, Store, Versioned, Written};
+use lunarlight_secret::Secret;
 
 use super::{Outcome, Run, Stop, stopped, stored};
 
@@ -238,7 +239,7 @@ impl<S: Store, C: herald_ports::Clock, G: Signer, H> Run<'_, S, C, G, H> {
     }
 
     /// The public half of the instance's newest key, `key`.
-    pub(super) async fn public(&self, key: &Secret) -> Result<PublicKey, Stop> {
+    pub(super) async fn public(&self, key: &Secret<String>) -> Result<PublicKey, Stop> {
         let spki = self
             .ports
             .signer
@@ -248,7 +249,7 @@ impl<S: Store, C: herald_ports::Clock, G: Signer, H> Run<'_, S, C, G, H> {
         ed25519_of(&spki).ok_or_else(|| {
             Stop::Proof(format!(
                 "the federation key {} is not an Ed25519 key",
-                key.name()
+                key.name().unwrap_or_default()
             ))
         })
     }
@@ -257,7 +258,7 @@ impl<S: Store, C: herald_ports::Clock, G: Signer, H> Run<'_, S, C, G, H> {
     /// half is `public`, as of now.
     pub(super) async fn proved(
         &self,
-        (key, public): (&Secret, &PublicKey),
+        (key, public): (&Secret<String>, &PublicKey),
         instance: &Instance<'_>,
         envelope: &Envelope,
     ) -> Result<Envelope, Stop> {

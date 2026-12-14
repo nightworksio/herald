@@ -3,7 +3,8 @@
 
 use herald_core::SecretRef;
 use herald_kinds::{Made, Served, Setup, SetupNeeds, SetupStep, SetupTask};
-use herald_ports::{Response, Secret};
+use herald_ports::Response;
+use lunarlight_secret::Secret;
 
 use crate::config::KIND;
 use crate::interact::Interacting;
@@ -45,7 +46,7 @@ fn registration(
     let interacting = Interacting::new(
         &options.homeserver,
         interactions.clone(),
-        Secret::new("the application service's token", appservice),
+        Secret::named("the application service's token", appservice),
     );
     let secret_of =
         |named: Option<&SecretRef>| named.map(|named| named.secret.clone()).unwrap_or_default();
@@ -158,7 +159,7 @@ mod tests {
         let interacting = Interacting::new(
             "https://matrix.example",
             pushed.clone(),
-            Secret::new("the application service's token", "as-token"),
+            Secret::named("the application service's token", "as-token"),
         );
         let mut expected = vec!["Keep the homeserver's token as HERALD_MATRIX_HS and the application service's token as HERALD_MATRIX_AS, then give the homeserver's administrator this registration:".to_owned()];
         expected.extend(

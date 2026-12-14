@@ -12,10 +12,11 @@ use herald_core::der::{BIT_STRING, INTEGER, SEQUENCE, element};
 use herald_crypto::keygen::{Bits, rsa_key};
 use herald_crypto::{RingSigner, RingVerifier};
 use herald_flows::{Admission, Answered, Budget, Inbound, Keys, Ports, Serving, Webhooks};
-use herald_ports::{Algorithm, Http, HttpError, Request, Response, Secret, Signer as _};
+use herald_ports::{Algorithm, Http, HttpError, Request, Response, Signer as _};
 use herald_records::MemoryKeyring;
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner, FakeStore};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 const APP: &str = "0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9";
@@ -42,7 +43,7 @@ impl Http for Published {
 /// An RSA key made at run time: its private half, and its modulus and
 /// exponent as a key set lists them.
 struct Pair {
-    private: Secret,
+    private: Secret<String>,
     listed: (String, String),
 }
 
@@ -55,7 +56,7 @@ fn pair() -> Pair {
     let (modulus, rest) = element(public, INTEGER).unwrap();
     let (exponent, _) = element(rest, INTEGER).unwrap();
     Pair {
-        private: Secret::new("the test's RSA key", made.private.as_str()),
+        private: Secret::named("the test's RSA key", made.private.as_str()),
         listed: (
             URL_SAFE_NO_PAD.encode(modulus),
             URL_SAFE_NO_PAD.encode(exponent),

@@ -8,7 +8,7 @@ use herald_config::Config;
 use herald_core::SourceName;
 use herald_environment::EnvSecrets;
 use herald_kinds::{Credential, Polling, Registered, Registering, Unlisted};
-use herald_ports::Secrets;
+use lunarlight_secret::Secrets;
 
 use super::output::say;
 use super::{Connect, DONE, STOPPED};
@@ -40,7 +40,7 @@ pub(crate) async fn set_up_source(
     let token = match source.token() {
         Some(named) => Some(Credential::Named(
             secrets
-                .secret(&named.secret)
+                .get(&named.secret)
                 .await
                 .map_err(|error| error.to_string())?,
         )),
@@ -60,7 +60,7 @@ pub(crate) async fn set_up_source(
     })?;
     let hook = format!("{}{HOOKS}{name}", url.trim_end_matches('/'));
     let webhook = secrets
-        .secret(&named.secret)
+        .get(&named.secret)
         .await
         .map_err(|error| error.to_string())?;
     let http = connect.reach(expand.api())?;

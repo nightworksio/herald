@@ -1,6 +1,7 @@
 use herald_core::media;
 use herald_core::{Announcement, Declined, Entry, NO_PART, Step};
-use herald_ports::{Method, Request, SecretText};
+use herald_ports::{Method, Request};
+use lunarlight_secret::SecretText;
 use serde_json::{Map, Value, json};
 
 use crate::mastodon::{Mastodon, PLATFORM};

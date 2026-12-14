@@ -22,7 +22,6 @@ mod outbound;
 mod record_options;
 mod retry;
 mod scrub;
-mod secret;
 mod socket;
 mod sql;
 mod store;
@@ -34,8 +33,7 @@ pub use credential::Credential;
 pub use crypto::{CryptoError, Sealing, Signer, Verifier};
 pub use dyn_store::{DynActions, DynActivity, DynLinkKeys, DynPulls, DynRecalls, DynStore};
 pub use erased::{
-    Boxed, DynHttp, DynKv, DynMarkers, DynSecrets, DynSigner, DynSql, DynTimer, DynVerifier,
-    Erased, Owned,
+    Boxed, DynHttp, DynKv, DynMarkers, DynSigner, DynSql, DynTimer, DynVerifier, Erased, Owned,
 };
 pub use heard::{Heard, Noted, Passed, Requested, Stored, Touched};
 pub use herald_core::Algorithm;
@@ -49,8 +47,7 @@ pub use operator::{OPERATOR_TOKEN, OperatorToken};
 pub use outbound::{Outbound, Proxy, Roots};
 pub use record_options::RecordOptions;
 pub use retry::Retry;
-pub use scrub::{Kept, Scrubber};
-pub use secret::{REDACTED, Secret, SecretError, SecretText, Secrets, Segment};
+pub use scrub::{Kept, REDACTION, Scrubber};
 pub use socket::{Frame, Socket, Sockets};
 pub use sql::{Answers, Changed, EXACT_INTEGER, Parameters, Sql, SqlError, Statement, Value};
 pub use store::{

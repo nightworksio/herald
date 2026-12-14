@@ -4,9 +4,10 @@
 use herald_core::Delivery;
 use herald_dest_discord::{Credential, Discord, RouteOptions, UNCHECKED};
 use herald_kinds::{Audience, Probe, Probing, Reach, Recorded};
-use herald_ports::{Response, Secret};
+use herald_ports::Response;
 use herald_testing::ScriptedHttp;
 use jiff::Timestamp;
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 const CHANNEL: &str = "1566184281406177531";
@@ -20,7 +21,7 @@ const ADMINISTRATOR: u64 = 1 << 3;
 
 fn bot(channel: &str, viewers: &[&str]) -> Discord {
     Discord::new(
-        Credential::Bot(Secret::new("HERALD_DISCORD_TOKEN", "test-token")),
+        Credential::Bot(Secret::named("HERALD_DISCORD_TOKEN", "test-token")),
         RouteOptions {
             channel: Some(channel.to_owned()),
             forum: false,
@@ -212,7 +213,7 @@ fn a_channel_herald_cannot_read_is_never_taken_as_private() {
         assert!(matches!(audience, Audience::Unread(_)), "{audience:?}");
     };
     let webhook = Discord::new(
-        Credential::Webhook(Secret::new(
+        Credential::Webhook(Secret::named(
             "HERALD_DISCORD_WEBHOOK",
             "https://discord.com/api/webhooks/1/x",
         )),

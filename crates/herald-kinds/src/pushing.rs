@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use herald_core::Waits;
-use herald_ports::Secret;
+use lunarlight_secret::Secret;
 
 /// Where a destination that pushes to a peer pushes, as its options name
 /// it: the peer of `[peers]` and the herald source of the peer's taking
@@ -25,7 +25,7 @@ pub struct Pushing<'a> {
 pub enum Proving<'a> {
     /// The instance's newest key, which proves each envelope and signs
     /// each request.
-    Key(&'a Secret),
+    Key(&'a Secret<String>),
     /// A CI run's ID token, a fresh one for each request where the CI
     /// gives one, presented only where it is meant for `audience`; the
     /// peer proves each envelope itself (ADR-0064).
@@ -44,14 +44,14 @@ pub enum IdTokens<'a> {
     /// Actions gives a job with the `id-token: write` permission.
     Requested {
         /// Where a token is asked for, before its audience.
-        url: &'a Secret,
+        url: &'a Secret<String>,
         /// What asks.
-        token: &'a Secret,
+        token: &'a Secret<String>,
     },
     /// Read from the run's variables, each presented for one push in turn.
     Read {
         /// The tokens.
-        tokens: &'a [Secret],
+        tokens: &'a [Secret<String>],
         /// How many were presented.
         presented: &'a Presented,
     },
@@ -68,28 +68,34 @@ impl Presented {
     /// The first of `tokens` no push presented that `fits`, now held as
     /// presented; one that does not fit stays unpresented.
     #[must_use]
-    pub fn next(&self, tokens: &[Secret], fits: impl Fn(&Secret) -> bool) -> Option<Secret> {
+    pub fn next(
+        &self,
+        tokens: &[Secret<String>],
+        fits: impl Fn(&Secret<String>) -> bool,
+    ) -> Option<Secret<String>> {
         let mut presented = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let token = tokens
             .iter()
-            .find(|token| !presented.contains(token.name()) && fits(token))?;
-        presented.insert(token.name().to_owned());
+            .find(|token| !presented.contains(token.name().unwrap_or_default()) && fits(token))?;
+        presented.insert(token.name().unwrap_or_default().to_owned());
         Some(token.clone())
     }
 
     /// Whether every one of `tokens` was presented.
     #[must_use]
-    pub fn spent(&self, tokens: &[Secret]) -> bool {
+    pub fn spent(&self, tokens: &[Secret<String>]) -> bool {
         let presented = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        tokens.iter().all(|token| presented.contains(token.name()))
+        tokens
+            .iter()
+            .all(|token| presented.contains(token.name().unwrap_or_default()))
     }
 
     /// `token` held as never presented, as its push sent nothing.
-    pub fn unspent(&self, token: &Secret) {
+    pub fn unspent(&self, token: &Secret<String>) {
         self.0
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .remove(token.name());
+            .remove(token.name().unwrap_or_default());
     }
 }
 
@@ -141,8 +147,8 @@ mod tests {
     fn each_token_is_presented_once_across_clones_unless_it_was_unspent() {
         let presented = Presented::default();
         let shared = presented.clone();
-        let tokens = [Secret::new("FIRST", "a"), Secret::new("SECOND", "b")];
-        let any = |_: &Secret| true;
+        let tokens = [Secret::named("FIRST", "a"), Secret::named("SECOND", "b")];
+        let any = |_: &Secret<String>| true;
         assert_eq!(presented.next(&tokens, any), Some(tokens[0].clone()));
         assert_eq!(shared.next(&tokens[..1], any), None);
         assert!(shared.spent(&tokens[..1]) && !shared.spent(&tokens));
@@ -157,8 +163,8 @@ mod tests {
     #[test]
     fn a_token_that_does_not_fit_is_passed_over_and_stays_unpresented() {
         let presented = Presented::default();
-        let tokens = [Secret::new("OTHER", "x"), Secret::new("OURS", "y")];
-        let ours = |token: &Secret| token.expose() == "y";
+        let tokens = [Secret::named("OTHER", "x"), Secret::named("OURS", "y")];
+        let ours = |token: &Secret<String>| token.expose() == "y";
         assert_eq!(presented.next(&tokens, ours), Some(tokens[1].clone()));
         assert_eq!(presented.next(&tokens, ours), None);
         assert!(!presented.spent(&tokens));

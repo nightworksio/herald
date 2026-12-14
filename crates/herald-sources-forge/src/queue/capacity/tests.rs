@@ -1,7 +1,8 @@
 use herald_core::{Capacity, Listed, Overviews, Owner, Visibility};
 use herald_kinds::{Asked, Queue as _, Scope};
-use herald_ports::{Response, Secret};
+use herald_ports::Response;
 use herald_testing::ScriptedHttp;
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 use super::*;
@@ -23,7 +24,7 @@ fn queued(forge: Forge) -> Queued {
     };
     Queued {
         origin: Origin::new(forge, &options, "o/r"),
-        token: Some(Token::Named(Secret::new("TOKEN", "t"))),
+        token: Some(Token::Named(Secret::named("TOKEN", "t"))),
         project: "r".to_owned(),
         graphql: "https://api.github.com/graphql".to_owned(),
     }

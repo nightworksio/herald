@@ -43,7 +43,10 @@ fn anthropic_is_told_the_questions_and_sent_the_state_as_data() {
         KeyHeader::Named(anthropic::HEADER.to_owned()),
     )
     .sent(HOSTILE, &questions(&options));
-    assert_eq!(request.url.expose(), "https://models.example/v1/messages");
+    assert_eq!(
+        request.url.expose().as_str(),
+        "https://models.example/v1/messages"
+    );
     assert_eq!(
         headers(&request),
         [
@@ -54,7 +57,7 @@ fn anthropic_is_told_the_questions_and_sent_the_state_as_data() {
             ),
             (
                 "x-api-key".to_owned(),
-                "«secret:HERALD_MODEL_KEY»".to_owned()
+                "[REDACTED:HERALD_MODEL_KEY]".to_owned()
             ),
         ]
     );
@@ -107,14 +110,14 @@ fn gemini_is_told_the_questions_and_sent_the_state_as_data() {
     )
     .sent(HOSTILE, &questions(&options));
     assert_eq!(
-        request.url.expose(),
+        request.url.expose().as_str(),
         "https://models.example/v1/models/pinned-1:generateContent"
     );
     assert_eq!(
         headers(&request)[1],
         (
             "x-goog-api-key".to_owned(),
-            "«secret:HERALD_MODEL_KEY»".to_owned()
+            "[REDACTED:HERALD_MODEL_KEY]".to_owned()
         )
     );
     assert_eq!(headers(&request).len(), 2);

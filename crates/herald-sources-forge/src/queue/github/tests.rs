@@ -257,7 +257,10 @@ fn a_page_is_asked_of_the_repository_after_its_cursor() {
         queue: false,
     };
     let asked = request("https://ghe.example/api/graphql", "o/r", Some("c1"), ask);
-    assert_eq!(asked.url.expose(), "https://ghe.example/api/graphql");
+    assert_eq!(
+        asked.url.expose().as_str(),
+        "https://ghe.example/api/graphql"
+    );
     assert_eq!(asked.most, 9);
     let body: Value = serde_json::from_slice(&asked.body).unwrap();
     assert_eq!(

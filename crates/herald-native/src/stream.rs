@@ -1,7 +1,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use herald_ports::{Boxed, HttpError, Opening, Outbound, SecretText, Stream, Streams};
+use herald_ports::{Boxed, HttpError, Opening, Outbound, Stream, Streams};
+use lunarlight_secret::SecretText;
 use rustls::ClientConfig;
 use rustls::pki_types::ServerName;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};

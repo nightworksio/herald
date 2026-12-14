@@ -12,7 +12,8 @@ use herald_core::{
 use herald_kinds::{Proving, Reached, Signing};
 use herald_peers::discovery::Instance;
 use herald_peers::jcs::canonical;
-use herald_ports::{CryptoError, Http, HttpError, Request, Response, Secret, Signer};
+use herald_ports::{CryptoError, Http, HttpError, Request, Response, Signer};
+use lunarlight_secret::Secret;
 
 use crate::announce::{PRIVATE, UNSHARED};
 use crate::preview::talking::{Conversation, Talking};
@@ -70,18 +71,18 @@ impl Signer for Unsigning {
     fn sign(
         &self,
         _: Algorithm,
-        key: &Secret,
+        key: &Secret<String>,
         _: &[u8],
     ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
         ready(Err(CryptoError::BadKey {
-            name: key.name().to_owned(),
+            name: key.name().unwrap_or_default().to_owned(),
         }))
     }
 
     fn public(
         &self,
         algorithm: Algorithm,
-        key: &Secret,
+        key: &Secret<String>,
     ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
         self.sign(algorithm, key, &[])
     }
@@ -145,20 +146,20 @@ pub enum Proof {
 }
 
 impl Proof {
-    /// How it is named: a key as `«secret:NAME»`, a token as what it is.
+    /// How it is named: a key as `[REDACTED:NAME]`, a token as what it is.
     #[must_use]
     pub fn named(&self) -> String {
         match self {
-            Self::Key(name) => Secret::new(name.clone(), String::new()).redacted(),
+            Self::Key(name) => Secret::<String>::named(name.clone(), String::new()).redacted(),
             Self::IdToken => crate::announce::ASKED.to_owned(),
         }
     }
 }
 
-/// The secret `reference` names, holding no value: shown as `«secret:NAME»`
+/// The secret `reference` names, holding no value: shown as `[REDACTED:NAME]`
 /// wherever a value would be.
-fn placeholder(reference: &SecretRef) -> Secret {
-    Secret::new(reference.secret.clone(), String::new())
+fn placeholder(reference: &SecretRef) -> Secret<String> {
+    Secret::named(reference.secret.clone(), String::new())
 }
 
 /// What the route `id` of `config` sends to post `announcement` first:
@@ -262,7 +263,7 @@ fn envelope(config: &Config, reached: &Reached, event: &Event) -> Option<Wire> {
         return Some(served(
             enveloped_as(config, (event, Visibility::Public), fed.feeding.envelope),
             Publisher::Feed,
-            Proof::Key(fed.key.name().to_owned()),
+            Proof::Key(fed.key.name().unwrap_or_default().to_owned()),
         ));
     }
     let pushed = reached.pushes()?;
@@ -270,7 +271,7 @@ fn envelope(config: &Config, reached: &Reached, event: &Event) -> Option<Wire> {
         return Some(Wire::Unsent(UNSHARED));
     }
     let proof = match pushed.proving {
-        Proving::Key(key) => Proof::Key(key.name().to_owned()),
+        Proving::Key(key) => Proof::Key(key.name().unwrap_or_default().to_owned()),
         Proving::IdToken { .. } => Proof::IdToken,
     };
     Some(served(
@@ -324,7 +325,7 @@ mod tests {
 
     #[test]
     fn the_signer_of_a_preview_signs_nothing_and_names_the_key() {
-        let key = Secret::new("HERALD_ACTOR_KEY", String::new());
+        let key = Secret::named("HERALD_ACTOR_KEY", String::new());
         let refused = CryptoError::BadKey {
             name: "HERALD_ACTOR_KEY".to_owned(),
         };

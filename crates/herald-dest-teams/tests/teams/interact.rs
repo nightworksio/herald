@@ -9,9 +9,10 @@ use herald_dest_teams::{
     ACTIVITY, CHANNEL, Cloud, DestinationOptions, Hosts, Interacting, MARKUP, Reply, bot_profile,
 };
 use herald_kinds::{Carried, DestinationConfig, Interacts, Post, Read, Replying, Said, Vouched};
-use herald_ports::{Base, Method, Request, Response, Secret, SecretText};
+use herald_ports::{Base, Method, Request, Response};
 use herald_testing::{FakeSecrets, ScriptedHttp};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_secret::{Secret, SecretText};
 use serde_json::{Value, json};
 
 const APP: &str = "0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9";
@@ -20,8 +21,8 @@ const MEMBER: &str = "7FAF8AB2-3D56-4244-B585-20C8A42ED2B8";
 const BOT: &str = "28:0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9";
 const CHANNEL_ID: &str = "19:abc@thread.tacv2";
 
-fn password() -> Secret {
-    Secret::new(
+fn password() -> Secret<String> {
+    Secret::named(
         "HERALD_TEAMS_APP_PASSWORD",
         ["client", "-", "made"].concat(),
     )
@@ -587,7 +588,7 @@ fn an_answer_carries_the_bot_s_token_to_its_service_origin_alone_signing_in_once
             ready.headers,
             [(
                 "Authorization".to_owned(),
-                SecretText::plain("Bearer ").then_secret(Secret::new(
+                SecretText::plain("Bearer ").and_secret(Secret::named(
                     "the Microsoft Teams bot's token",
                     token.clone()
                 ))
@@ -658,7 +659,7 @@ fn a_bot_takes_activities_where_its_table_says_so_and_a_layer_serves_an_endpoint
             session: None,
         })
     );
-    let credential = Secret::new("HERALD_TEAMS_APP_PASSWORD", "x");
+    let credential = Secret::named("HERALD_TEAMS_APP_PASSWORD", "x");
     let secrets = FakeSecrets::default();
     let interacted = pollster::block_on(taking.interacts(&credential, &secrets))
         .unwrap()

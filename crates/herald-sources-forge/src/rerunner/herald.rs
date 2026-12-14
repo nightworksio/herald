@@ -7,7 +7,8 @@ use herald_core::status;
 use herald_kinds::{
     Approval, BotApprover, BotApproving, Holds, MOST_COMMITS, OpenPull, SignsIn as _, Unpolled,
 };
-use herald_ports::{Boxed, DynHttp, Erased, Http as _, Method, Secret};
+use herald_ports::{Boxed, DynHttp, Erased, Http as _, Method};
+use lunarlight_secret::Secret;
 
 use super::stored::Approved;
 use super::{Access, ForgeRerunner};
@@ -138,7 +139,7 @@ impl BotApprover for HeraldApprover {
     fn user<'a>(
         &'a self,
         api: &'a dyn DynHttp,
-        token: &'a Secret,
+        token: &'a Secret<String>,
     ) -> Boxed<'a, Result<(u64, String), Unpolled>> {
         Box::pin(self.reads.user_of(api, token))
     }
@@ -146,7 +147,7 @@ impl BotApprover for HeraldApprover {
     fn approved_by<'a>(
         &'a self,
         api: &'a dyn DynHttp,
-        token: &'a Secret,
+        token: &'a Secret<String>,
         approval: Approval<'a>,
     ) -> Boxed<'a, Result<Vec<String>, Unpolled>> {
         Box::pin(self.reads.approved_with(api, token, approval))

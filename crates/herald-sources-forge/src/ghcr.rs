@@ -15,9 +15,10 @@ use herald_kinds::{
     Call, Credential, Expand, Expanded, Fault, Host, Job, Permit, Poll, Polling, SourceConfig,
     SourceKind, Unlisted, Unpolled, When,
 };
-use herald_ports::{Boxed, DynHttp, Erased, Http as _, Method, Request, Response, SecretText};
+use herald_ports::{Boxed, DynHttp, Erased, Http as _, Method, Request, Response};
 use herald_wire::{PARSE_LIMIT, Reading, SourceError};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_secret::SecretText;
 use serde::Deserialize;
 
 use crate::declared::github::{PACKAGES_DOCUMENTED, PACKAGES_WHY};
@@ -727,12 +728,12 @@ impl Poll for ImageVersions {
             let http = Erased(http);
             let mut owner = self.first;
             let mut request = self.request(owner, cursor)?;
-            let mut asked = request.url.expose();
+            let mut asked = request.url.expose().to_string();
             let mut answer = http.send(request).await.map_err(Unpolled::unreachable)?;
             if let Some(fallback) = self.fallback.filter(|_| answer.status == status::NOT_FOUND) {
                 owner = fallback;
                 request = self.request(owner, cursor)?;
-                asked = request.url.expose();
+                asked = request.url.expose().to_string();
                 answer = http.send(request).await.map_err(Unpolled::unreachable)?;
             }
             if Forge::unchanged(&answer) {

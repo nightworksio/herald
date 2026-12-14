@@ -122,7 +122,11 @@ impl Timer for Forge {
 
 impl Http for Forge {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
-        let mut line = format!("{} {}", request.method.as_str(), request.url.expose());
+        let mut line = format!(
+            "{} {}",
+            request.method.as_str(),
+            request.url.expose().as_str()
+        );
         let body: Value = serde_json::from_slice(&request.body).unwrap_or(Value::Null);
         if body["query"]
             .as_str()
@@ -138,7 +142,7 @@ impl Http for Forge {
         let headers = request
             .headers
             .iter()
-            .map(|(_, value)| value.expose())
+            .map(|(_, value)| value.expose().to_string())
             .collect();
         self.made.fetch_add(1, Ordering::Relaxed);
         self.sent

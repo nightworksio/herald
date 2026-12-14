@@ -6,7 +6,8 @@ use herald_core::{
 };
 use herald_core::{media, status};
 use herald_kinds::{Credential, Hooked, Minted, Unpolled};
-use herald_ports::{Method, Request, Response, Secret, SecretText};
+use herald_ports::{Method, Request, Response};
+use lunarlight_secret::{Secret, SecretText};
 use serde::Deserialize;
 
 use crate::options::{Signals, SourceOptions};
@@ -138,10 +139,10 @@ pub struct Repository {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Token {
     /// A token the config names.
-    Named(Secret),
+    Named(Secret<String>),
     /// The CI run's own token, such as `GITHUB_TOKEN` or GitLab's
     /// `CI_JOB_TOKEN`.
-    Run(Secret),
+    Run(Secret<String>),
     /// A GitHub App's installation token, refreshed before each round, and
     /// none where its minting failed (ADR-0041).
     Minted(Arc<Minted>),
@@ -158,7 +159,7 @@ impl Token {
     }
 
     /// The secret it reads with now, where it holds one.
-    pub(crate) fn held(&self) -> Option<Secret> {
+    pub(crate) fn held(&self) -> Option<Secret<String>> {
         match self {
             Self::Named(secret) | Self::Run(secret) => Some(secret.clone()),
             Self::Minted(minted) => minted.current(),

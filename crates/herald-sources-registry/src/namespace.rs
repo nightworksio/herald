@@ -7,11 +7,10 @@ use std::sync::Arc;
 
 use herald_core::{Listed, Listing, Origin, Owner, Selection, Visibility, media, status};
 use herald_kinds::{Expand, Expanded, Poll, Probed, Unlisted, Unpolled};
-use herald_ports::{
-    Boxed, DynHttp, Erased, Http as _, Method, Request, Response, Secret, SecretText,
-};
+use herald_ports::{Boxed, DynHttp, Erased, Http as _, Method, Request, Response};
 use herald_wire::{SourceError, answered};
 use jiff::SignedDuration;
+use lunarlight_secret::{Secret, SecretText};
 
 use crate::kind::{Versions, bearer};
 use crate::options::{CratesOwner, RegistryOptions, VendorListing};
@@ -36,7 +35,7 @@ pub(crate) struct Namespaced {
     listing_api: Option<String>,
     selection: Selection,
     options: RegistryOptions,
-    token: Option<Secret>,
+    token: Option<Secret<String>>,
 }
 
 impl Namespaced {
@@ -46,7 +45,7 @@ impl Namespaced {
         lister: Lister,
         namespace: &str,
         options: &RegistryOptions,
-        token: Option<Secret>,
+        token: Option<Secret<String>>,
     ) -> Self {
         let registry = lister.registry();
         let asker = Package::new(registry, namespace, options);
@@ -104,7 +103,7 @@ impl Namespaced {
 
     /// A request for `url`, authorised by `bearer` where it is asked of the
     /// registry's own API, conditional on `etag`.
-    fn request(&self, url: String, bearer: Option<&Secret>, etag: Option<&str>) -> Request {
+    fn request(&self, url: String, bearer: Option<&Secret<String>>, etag: Option<&str>) -> Request {
         let request = Request::new(Method::Get, SecretText::plain(url))
             .at_most(self.options.reading(self.registry).parse)
             .accepting(media::JSON)

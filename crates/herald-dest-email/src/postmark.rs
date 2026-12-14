@@ -1,6 +1,7 @@
 use herald_core::{Sent, Waits};
 use herald_kinds::Probe;
-use herald_ports::{DynHttp, HttpError, Method, Request, Response, Secret, SecretText};
+use herald_ports::{DynHttp, HttpError, Method, Request, Response};
+use lunarlight_secret::{Secret, SecretText};
 use serde_json::{Value, json};
 
 use crate::email::landed;
@@ -34,7 +35,7 @@ pub const POSTMARK_NOTE: &str = "sends each message's parts, from which Postmark
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Postmark {
     url: String,
-    token: Secret,
+    token: Secret<String>,
     stream: Option<String>,
 }
 
@@ -42,7 +43,7 @@ impl Postmark {
     /// Postmark at the base URL `url`, sending with the server token
     /// `token` through its default stream.
     #[must_use]
-    pub fn new(url: &str, token: Secret) -> Self {
+    pub fn new(url: &str, token: Secret<String>) -> Self {
         Self {
             url: url.to_owned(),
             token,

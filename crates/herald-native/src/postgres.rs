@@ -3,8 +3,9 @@ use std::future::Future;
 
 use herald_core::Duration;
 use herald_lunarlight::statement_to_lunarlight;
-use herald_ports::{Changed, Secret, Sql, SqlError, Statement};
+use herald_ports::{Changed, Sql, SqlError, Statement};
 use jiff::SignedDuration;
+use lunarlight_secret::Secret;
 use lunarlight_store::{Closing, FailedKind, Said, Sql as _, StoreError};
 use lunarlight_store_postgres::{Columns, Options, Postgres, Timeout};
 
@@ -129,7 +130,7 @@ impl NativePostgres {
     /// # Errors
     ///
     /// When the URL cannot be read, or the database cannot be reached.
-    pub async fn connect(url: &Secret, timeouts: Timeouts) -> Result<Self, SqlError> {
+    pub async fn connect(url: &Secret<String>, timeouts: Timeouts) -> Result<Self, SqlError> {
         let options = Options {
             connect: timed("connect", timeouts.connect)?,
             statement: timed("statement", timeouts.statement)?,
@@ -137,16 +138,16 @@ impl NativePostgres {
             columns: Columns::IntegersAndText,
             ..Options::default()
         };
-        let address = lunarlight_secret::Secret::named(url.name(), url.expose());
-        let postgres = Box::pin(Postgres::connect(&address, &options))
-            .await
-            .map_err(|error| match error.failed() {
-                FailedKind::Unaddressed => SqlError::unavailable(format_args!(
-                    "the secret {} is not a Postgres connection URL",
-                    url.name()
-                )),
-                _ => worded(&error),
-            })?;
+        let postgres =
+            Box::pin(Postgres::connect(url, &options))
+                .await
+                .map_err(|error| match error.failed() {
+                    FailedKind::Unaddressed => SqlError::unavailable(format_args!(
+                        "the secret {} is not a Postgres connection URL",
+                        url.name().unwrap_or_default()
+                    )),
+                    _ => worded(&error),
+                })?;
         Ok(Self { postgres })
     }
 }
@@ -237,7 +238,7 @@ mod tests {
             answer: SignedDuration::from_secs(2),
         };
         let unread = NativePostgres::connect(
-            &Secret::new("DATABASE_URL", "postgres://herald:pw@db:notaport/herald"),
+            &Secret::named("DATABASE_URL", "postgres://herald:pw@db:notaport/herald"),
             timeouts,
         )
         .await;
@@ -259,7 +260,7 @@ mod tests {
             answer: SignedDuration::from_secs(2),
         };
         let unanswered = NativePostgres::connect(
-            &Secret::new(
+            &Secret::named(
                 "DATABASE_URL",
                 format!("postgres://herald@127.0.0.1:{port}/herald?sslmode=disable"),
             ),

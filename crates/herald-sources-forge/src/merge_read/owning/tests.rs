@@ -29,7 +29,7 @@ fn a_commit_github_made_and_signed_gives_its_parents_and_any_other_none() {
     let (http, parents) = made(Forge::GitHub, vec![commit(true, "noreply@github.com")]);
     assert_eq!(parents, Some(vec!["h1".to_owned(), "b1".to_owned()]));
     assert_eq!(
-        http.requests()[0].url.expose(),
+        http.requests()[0].url.expose().as_str(),
         "https://api.github.com/repos/o/r/commits/h2"
     );
     let (_, parents) = made(Forge::GitHub, vec![commit(false, "noreply@github.com")]);
@@ -59,7 +59,7 @@ fn a_commit_github_made_and_signed_gives_its_parents_and_any_other_none() {
     let parents = pollster::block_on(server.forge_made(&http, ("h2", signer))).unwrap();
     assert_eq!(parents, Some(vec!["h1".to_owned(), "b1".to_owned()]));
     assert_eq!(
-        http.requests()[0].url.expose(),
+        http.requests()[0].url.expose().as_str(),
         "https://ghe.example/api/v3/repos/o/r/commits/h2"
     );
     let http = ScriptedHttp::new(vec![commit(true, "noreply@github.com")]);
@@ -104,7 +104,7 @@ fn each_forge_says_whether_a_pull_request_is_merged() {
     ] {
         let http = ScriptedHttp::new(vec![ok(&body)]);
         assert!(pollster::block_on(reader(forge).merged(&http, 7)).unwrap());
-        let url = http.requests()[0].url.expose().clone();
+        let url = http.requests()[0].url.expose().to_string();
         assert!(url.ends_with(path), "{url}");
         let http = ScriptedHttp::new(vec![ok(&json!({ "state": "opened", "merged": false }))]);
         assert!(!pollster::block_on(reader(forge).merged(&http, 7)).unwrap());

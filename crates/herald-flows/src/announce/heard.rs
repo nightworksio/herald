@@ -57,7 +57,7 @@ mod tests {
     use std::sync::Mutex;
 
     use herald_core::media::JSON;
-    use herald_ports::SecretText;
+    use lunarlight_secret::SecretText;
 
     use super::*;
 

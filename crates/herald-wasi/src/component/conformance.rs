@@ -6,10 +6,11 @@
 
 use herald_core::{media, status};
 use herald_flows::Reply;
-use herald_ports::{Parameters, Secret, Sql as _, SqlError, Statement};
+use herald_ports::{Parameters, Sql as _, SqlError, Statement};
 use herald_records::{Dialect, SqlRecords};
 use herald_testing::{sql_conformance, store_conformance};
 use jiff::SignedDuration;
+use lunarlight_secret::Secret;
 
 use super::spin::SpinSql;
 
@@ -72,7 +73,7 @@ pub(super) async fn answered(path: &str) -> Option<Reply> {
             busy: SignedDuration::from_secs(5),
         },
         "/conformance/postgres" => match std::env::var(URL) {
-            Ok(url) => SpinSql::Postgres(Secret::new(URL, url)),
+            Ok(url) => SpinSql::Postgres(Secret::named(URL, url)),
             Err(_) => return Some(plain(status::SERVER_ERROR, format!("{URL} is not set"))),
         },
         _ => return None,

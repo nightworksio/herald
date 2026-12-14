@@ -53,7 +53,13 @@ impl Fake {
     pub(super) fn seen(&self) -> Vec<String> {
         self.requests()
             .iter()
-            .map(|request| format!("{} {}", request.method.as_str(), request.url.expose()))
+            .map(|request| {
+                format!(
+                    "{} {}",
+                    request.method.as_str(),
+                    request.url.expose().as_str()
+                )
+            })
             .collect()
     }
 
@@ -70,7 +76,11 @@ impl Http for Fake {
     )]
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
         let mut faked = self.0.lock().unwrap();
-        let asked = format!("{} {}", request.method.as_str(), request.url.expose());
+        let asked = format!(
+            "{} {}",
+            request.method.as_str(),
+            request.url.expose().as_str()
+        );
         faked.seen.push(request);
         faked
             .answers

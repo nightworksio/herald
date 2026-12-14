@@ -1,5 +1,6 @@
-use herald_ports::{Boxed, HttpError, Opening, SecretText, Stream, Streams};
+use herald_ports::{Boxed, HttpError, Opening, Stream, Streams};
 use js_sys::Uint8Array;
+use lunarlight_secret::SecretText;
 use send_wrapper::SendWrapper;
 use wasm_bindgen::JsCast as _;
 

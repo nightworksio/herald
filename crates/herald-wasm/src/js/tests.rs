@@ -4,13 +4,14 @@ use herald_compose::{Host as _, KvAt, SqlAt};
 use herald_config::{Files as _, Reach, UNCONTAINED, Unread, Within};
 use herald_ports::{
     Algorithm, Base, Binding, Changed, Clock as _, CryptoError, Frame, Http as _, HttpError,
-    InferError, Inference, Kv as _, Method, Opening, Outbound, Request, Sealing, Secret,
-    SecretError, SecretText, Secrets as _, Signer as _, Socket as _, Sockets as _, Sql as _,
-    SqlError, Statement, Streams as _, Timer as _, UNSTREAMED, Value, Verifier as _, Versionstamp,
+    InferError, Inference, Kv as _, Method, Opening, Outbound, Request, Sealing, Signer as _,
+    Socket as _, Sockets as _, Sql as _, SqlError, Statement, Streams as _, Timer as _, UNSTREAMED,
+    Value, Verifier as _, Versionstamp,
 };
 use herald_records::KvRecords;
 use herald_testing::{kv_conformance, store_conformance};
 use js_sys::{Array, Uint8Array};
+use lunarlight_secret::{Secret, SecretError, SecretText, Secrets as _};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
 use wasm_bindgen_test::wasm_bindgen_test;
@@ -251,7 +252,7 @@ fn the_host_waits_between_sendings_on_its_own_timer() {
 async fn an_hmac_is_rfc_4231_s_and_verifies_only_for_its_message() {
     let message = b"what do ya want for nothing?";
     let mac = WebSigner
-        .sign(Algorithm::HmacSha256, &Secret::new("K", "Jefe"), message)
+        .sign(Algorithm::HmacSha256, &Secret::named("K", "Jefe"), message)
         .await
         .unwrap();
     assert_eq!(
@@ -270,7 +271,7 @@ async fn an_hmac_is_rfc_4231_s_and_verifies_only_for_its_message() {
     );
     assert_eq!(
         WebSigner
-            .public(Algorithm::HmacSha256, &Secret::new("K", "Jefe"))
+            .public(Algorithm::HmacSha256, &Secret::named("K", "Jefe"))
             .await,
         Err(CryptoError::BadKey {
             name: "K".to_owned()
@@ -280,7 +281,7 @@ async fn an_hmac_is_rfc_4231_s_and_verifies_only_for_its_message() {
 
 #[wasm_bindgen_test]
 async fn an_ed25519_key_publishes_rfc_8410_s_public_key_and_verifies_its_own_signature() {
-    let key = Secret::new("ED", pem(&unhex(ED25519)));
+    let key = Secret::named("ED", pem(&unhex(ED25519)));
     let public = WebSigner.public(Algorithm::Ed25519, &key).await.unwrap();
     assert_eq!(public, STANDARD.decode(ED25519_SPKI).unwrap());
     let signature = WebSigner
@@ -307,7 +308,7 @@ async fn an_ed25519_key_publishes_rfc_8410_s_public_key_and_verifies_its_own_sig
         WebSigner
             .sign(
                 Algorithm::Ed25519,
-                &Secret::new("BAD", "not a key!"),
+                &Secret::named("BAD", "not a key!"),
                 b"note"
             )
             .await,
@@ -319,7 +320,7 @@ async fn an_ed25519_key_publishes_rfc_8410_s_public_key_and_verifies_its_own_sig
 
 #[wasm_bindgen_test]
 async fn a_sealed_value_opens_only_under_its_key_purpose_and_bound_data_as_ring_opens_it() {
-    let key = Secret::new("APP", "the App's key");
+    let key = Secret::named("APP", "the App's key");
     let token = Sealing {
         purpose: "token",
         bound: b"bound",
@@ -360,7 +361,7 @@ async fn a_sealed_value_opens_only_under_its_key_purpose_and_bound_data_as_ring_
 
 #[wasm_bindgen_test]
 async fn an_rsa_key_publishes_its_spki_and_verifies_through_its_pkcs1() {
-    let key = Secret::new("RSA", pem(&unhex(RSA)));
+    let key = Secret::named("RSA", pem(&unhex(RSA)));
     let public = WebSigner.public(Algorithm::RsaSha256, &key).await.unwrap();
     assert_eq!(
         public,
@@ -390,10 +391,10 @@ async fn the_host_gives_its_variables_secrets_and_time() {
     assert_eq!(hosted.var("EMPTY").as_deref(), None);
     assert_eq!(hosted.var("UNSET").as_deref(), None);
     let secrets = hosted.secrets();
-    assert_eq!(secrets.secret("NOW").await.unwrap().expose(), "now");
-    assert_eq!(secrets.secret("LATER").await.unwrap().expose(), "later");
+    assert_eq!(secrets.get("NOW").await.unwrap().expose(), "now");
+    assert_eq!(secrets.get("LATER").await.unwrap().expose(), "later");
     assert_eq!(
-        secrets.secret("UNSET").await,
+        secrets.get("UNSET").await,
         Err(SecretError::Missing {
             name: "UNSET".to_owned()
         })
@@ -900,7 +901,7 @@ async fn a_connection_is_opened_as_its_opening_names_it_carries_bytes_and_closes
         .unwrap();
     assert_eq!(stream.read().await, Ok(b"220 ready".to_vec()));
     stream
-        .write(SecretText::plain("AUTH ").then_secret(Secret::new("SMTP_PASSWORD", "value")))
+        .write(SecretText::plain("AUTH ").and_secret(Secret::named("SMTP_PASSWORD", "value")))
         .await
         .unwrap();
     stream.start_tls().await.unwrap();

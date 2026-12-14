@@ -42,9 +42,9 @@ fn a_call_takes_its_method_and_each_segment_its_shape_names() {
     assert!(named.matches("GET", "/v2/nginx/tags/list"));
     assert!(!named.matches("GET", "/v2/tags/list"));
     assert!(!named.matches("GET", "/v2/nginx/tags/list/more"));
-    assert!(SECRET.matches("POST", "«secret:WEBHOOK»"));
+    assert!(SECRET.matches("POST", "[REDACTED:WEBHOOK]"));
     assert!(!SECRET.matches("POST", "/api/webhooks/1/x"));
-    assert!(!PINS.matches("PUT", "«secret:WEBHOOK»"));
+    assert!(!PINS.matches("PUT", "[REDACTED:WEBHOOK]"));
     let permits = [Permit {
         feature: "pin each announcement",
         platform_permission: &["Pin Messages"],
@@ -59,9 +59,9 @@ fn a_call_takes_its_method_and_each_segment_its_shape_names() {
         "PUT",
         "/api/v10/channels/1/messages/pins/2"
     ));
-    assert!(declares(&permits, "POST", "«secret:W»"));
+    assert!(declares(&permits, "POST", "[REDACTED:W]"));
     assert!(!declares(&permits, "GET", "/api/v10/channels/1"));
-    assert!(!declares(&[], "POST", "«secret:W»"));
+    assert!(!declares(&[], "POST", "[REDACTED:W]"));
 }
 
 #[test]

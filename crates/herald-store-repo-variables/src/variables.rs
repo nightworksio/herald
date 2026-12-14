@@ -2,10 +2,11 @@ use std::fmt;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use herald_core::status;
-use herald_ports::{Boxed, Http, Method, Response, Secret, StoreError};
+use herald_ports::{Boxed, Http, Method, Response, StoreError};
 use herald_records::{Blob, RecordBackend, RecordStore, Wrote};
 use herald_wire::github::{self, GITHUB};
 use jiff::Timestamp;
+use lunarlight_secret::Secret;
 use serde::Deserialize;
 use serde_json::json;
 
@@ -26,13 +27,13 @@ pub struct RepoVariables {
 
 /// What mints a token that may write the variables, good for minutes yet,
 /// each time it is asked (ADR-0118).
-pub type Mint<'a> = Arc<dyn Fn() -> Boxed<'a, Result<Secret, String>> + Send + Sync + 'a>;
+pub type Mint<'a> = Arc<dyn Fn() -> Boxed<'a, Result<Secret<String>, String>> + Send + Sync + 'a>;
 
 /// What the store writes the variables with.
 #[derive(Clone)]
 pub enum Writer<'a> {
     /// A token the config names.
-    Token(Secret),
+    Token(Secret<String>),
     /// A token of a GitHub App, minted as the store writes (ADR-0118).
     Minted(Mint<'a>),
 }
@@ -48,7 +49,7 @@ impl fmt::Debug for Writer<'_> {
 
 impl Writer<'_> {
     /// The token a request carries now.
-    async fn token(&self) -> Result<Secret, StoreError> {
+    async fn token(&self) -> Result<Secret<String>, StoreError> {
         match self {
             Self::Token(token) => Ok(token.clone()),
             Self::Minted(mint) => (**mint)().await.map_err(StoreError::unavailable),

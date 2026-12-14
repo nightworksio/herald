@@ -1,9 +1,10 @@
 //! Microsoft's clouds and Microsoft Entra's client credentials grant.
 
 use herald_core::Declined;
-use herald_ports::{Request, Secret};
+use herald_ports::Request;
 use jiff::SignedDuration;
 use lunarlight_oauth::vendors::microsoft::{self, default_scope};
+use lunarlight_secret::Secret;
 
 use crate::{asking, form};
 
@@ -65,7 +66,7 @@ pub struct App<'a> {
     /// Its app registration's id.
     pub client_id: &'a str,
     /// Its client secret.
-    pub secret: &'a Secret,
+    pub secret: &'a Secret<String>,
     /// The resource its token is for, which its scope names.
     pub resource: &'a str,
 }

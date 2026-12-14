@@ -101,7 +101,7 @@ async fn a_press_with_no_place_is_answered_as_unavailable_and_said() {
     };
     let told = Answers::of(vec![
         opened(),
-        answer("«secret:the press's response URL»", 200, "ok"),
+        answer("[REDACTED:the press's response URL]", 200, "ok"),
     ]);
     let world = World::new(
         "slack",

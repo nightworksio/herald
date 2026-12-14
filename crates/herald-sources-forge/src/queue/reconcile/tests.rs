@@ -1,6 +1,6 @@
 use herald_core::{Checks, Review, Visibility};
-use herald_ports::Secret;
 use herald_testing::ScriptedHttp;
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 use super::*;
@@ -65,7 +65,7 @@ fn relisted(forge: Forge, tokened: bool, kept: &[Validators], answers: Vec<Respo
         },
         "o/r",
     );
-    let token = Token::Named(Secret::new("TOKEN", "t"));
+    let token = Token::Named(Secret::named("TOKEN", "t"));
     let opened = Opened {
         origin: &origin,
         token: tokened.then_some(&token),
@@ -267,7 +267,7 @@ fn completed(
         },
         "o/r",
     );
-    let token = Token::Named(Secret::new("TOKEN", "t"));
+    let token = Token::Named(Secret::named("TOKEN", "t"));
     let opened = Opened {
         origin: &origin,
         token: tokened.then_some(&token),

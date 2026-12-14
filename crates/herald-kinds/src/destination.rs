@@ -3,7 +3,8 @@ use std::ops::Deref;
 use std::sync::Arc;
 
 use herald_core::{ActLine, Answering, Delivery, Profile, SecretRef, Symbols, WaitOptions, Waits};
-use herald_ports::{Boxed, Dial, DynSecrets, Secret, SecretError};
+use herald_ports::{Boxed, Dial};
+use lunarlight_secret::{DynSecrets, Secret, SecretError};
 
 use crate::setup::Setup;
 use crate::{Feeding, Interacted, Itself, Peered, Placed, Pushing, Reached};
@@ -205,7 +206,7 @@ pub trait DestinationConfig: fmt::Debug + Send + Sync + Itself {
     /// It, reached for a route placed as `placed` with its credential
     /// `secret` and herald's own `base` URL: where `placed` are options of
     /// its kind.
-    fn reach(&self, placed: &Placed, base: &str, secret: Secret) -> Option<Reached>;
+    fn reach(&self, placed: &Placed, base: &str, secret: Secret<String>) -> Option<Reached>;
 
     /// It, reached as [`Self::reach`] reaches it, with each secret
     /// [`Self::reads`] names read, in its order, as `read`.
@@ -213,7 +214,7 @@ pub trait DestinationConfig: fmt::Debug + Send + Sync + Itself {
         &self,
         placed: &Placed,
         base: &str,
-        (secret, read): (Secret, Vec<Secret>),
+        (secret, read): (Secret<String>, Vec<Secret<String>>),
     ) -> Option<Reached> {
         drop(read);
         self.reach(placed, base, secret)
@@ -223,7 +224,7 @@ pub trait DestinationConfig: fmt::Debug + Send + Sync + Itself {
     /// secrets read through `secrets`, where it takes any.
     fn interacts<'a>(
         &'a self,
-        _credential: &'a Secret,
+        _credential: &'a Secret<String>,
         _secrets: &'a dyn DynSecrets,
     ) -> Boxed<'a, Result<Option<Interacted>, SecretError>> {
         Box::pin(std::future::ready(Ok(None)))

@@ -559,7 +559,7 @@ fn hooked(config: &Config, store: &Failing) -> (Vec<Announced>, Script) {
     ))
     .unwrap();
     let script = Script::answering(&[(
-        "«secret:HOOK»?wait=true&with_components=true",
+        "[REDACTED:HOOK]?wait=true&with_components=true",
         200,
         r#"{"id":"5","channel_id":"6"}"#,
     )]);

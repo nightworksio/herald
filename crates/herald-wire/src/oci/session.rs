@@ -1,7 +1,8 @@
 //! A registry as a source reaches it, and one poll's requests to it.
 
 use herald_core::{Address, Glob, ReadFailure, Visibility, status, unreserved, web_url};
-use herald_ports::{DynHttp, Erased, Http as _, Method, Request, Response, Secret, SecretText};
+use herald_ports::{DynHttp, Erased, Http as _, Method, Request, Response};
+use lunarlight_secret::{Secret, SecretText};
 
 use super::wire::{self, Challenge};
 use super::{GHCR, GHCR_BLOBS, LISTED_PAGE, MOST_TAGS};
@@ -28,7 +29,7 @@ pub struct Reached {
     /// Whether the registry is Docker Hub's.
     pub docker_hub: bool,
     /// The account and token it is asked with, where it is given one.
-    pub credentials: Option<(String, Secret)>,
+    pub credentials: Option<(String, Secret<String>)>,
     /// How a poll reads.
     pub reading: Reading,
     /// How many entries one page of a listing asks for.
@@ -85,7 +86,7 @@ impl Reached {
     /// The registry `reach` names, asked with `token` where it names a
     /// username.
     #[must_use]
-    pub fn new(reach: Reach, token: Option<Secret>) -> Self {
+    pub fn new(reach: Reach, token: Option<Secret<String>>) -> Self {
         let registry = reach.registry.trim_end_matches('/').to_owned();
         let auth = reach.auth.map(|auth| auth.trim_end_matches('/').to_owned());
         let mut bases = vec![registry.clone()];
@@ -123,7 +124,7 @@ impl Reached {
     /// where it is given them and with no credential otherwise: every tag
     /// read, none moving, and GitHub's blob host trusted beside ghcr.io.
     #[must_use]
-    pub fn naming(registry: &str, credentials: Option<(String, Secret)>) -> Self {
+    pub fn naming(registry: &str, credentials: Option<(String, Secret<String>)>) -> Self {
         let host = Address::parse(registry)
             .map(|address| address.authority())
             .unwrap_or_default()
@@ -406,15 +407,15 @@ impl<'a> Session<'a> {
         let token = wire::issued(&answer.body).map_err(|error| Failure::read("auth", &error))?;
         let name = self.reached.credentials.as_ref().map_or_else(
             || wire::TOKEN.to_owned(),
-            |(_, secret)| secret.name().to_owned(),
+            |(_, secret)| secret.name().unwrap_or_default().to_owned(),
         );
-        Ok(SecretText::plain("Bearer ").then_secret(Secret::new(name, token)))
+        Ok(SecretText::plain("Bearer ").and_secret(Secret::named(name, token)))
     }
 
     /// The credentials as HTTP Basic, where the source has them.
     fn basic(&self) -> Option<SecretText> {
         self.reached.credentials.as_ref().map(|(username, token)| {
-            SecretText::plain("Basic ").then_secret(Secret::new(
+            SecretText::plain("Basic ").and_secret(Secret::named_if(
                 token.name(),
                 herald_core::basic(username, token.expose()),
             ))
@@ -442,7 +443,7 @@ impl<'a> Session<'a> {
         };
         let request = Request::new(
             Method::Get,
-            SecretText::secret(Secret::new(LOCATION, target.clone())),
+            SecretText::secret(Secret::named(LOCATION, target.clone())),
         )
         .at_most(self.reached.reading.parse)
         .identified();

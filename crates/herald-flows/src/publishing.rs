@@ -18,8 +18,9 @@ use herald_peers::keys::{KeySet, method};
 use herald_peers::multibase::ed25519_public;
 use herald_peers::pages::{Log, Logged, NOJEKYLL, Written, signature_of, statement};
 use herald_peers::proof;
-use herald_ports::{Algorithm, Clock, Http, Published, Secret, Signer, Store, Version};
+use herald_ports::{Algorithm, Clock, Http, Published, Signer, Store, Version};
 use jiff::Timestamp;
+use lunarlight_secret::Secret;
 
 use crate::announce::{Ports, Stop};
 use crate::prepare::{Connected, PreparedPages};
@@ -233,7 +234,7 @@ fn logged(feeds: &[(String, u64, Vec<Written>)]) -> Vec<Logged<'_>> {
 async fn files<G: Signer>(
     instance: &Instance<'_>,
     rendered: &Rendered,
-    ((signer, secret, by), log): ((&G, &Secret, &str), Log),
+    ((signer, secret, by), log): ((&G, &Secret<String>, &str), Log),
 ) -> Result<Vec<(String, String)>, Stop> {
     let url = instance.discovery();
     let discovery = instance.logged(&rendered.keys, &logged(&rendered.feeds), log);

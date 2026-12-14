@@ -13,11 +13,12 @@ mod conformance {
 
     use base64::Engine as _;
     use base64::engine::general_purpose::STANDARD;
-    use herald_ports::{Http, HttpError, RecordOptions, Request, Response, Secret, StoreError};
+    use herald_ports::{Http, HttpError, RecordOptions, Request, Response, StoreError};
     use herald_records::{RecordBackend, Wrote};
     use herald_store_dynamodb::StoreOptions;
     use herald_store_dynamodb::{Credentials, Dynamodb, DynamodbStore};
     use herald_testing::{FakeClock, FakeSecrets, store_conformance};
+    use lunarlight_secret::Secret;
     use serde_json::{Value, json};
 
     /// The most items the model answers a query with in one page.
@@ -145,14 +146,14 @@ mod conformance {
                     .headers
                     .iter()
                     .find(|(header, _)| header.eq_ignore_ascii_case(name))
-                    .map(|(_, value)| value.expose())
+                    .map(|(_, value)| value.expose().to_string())
                     .unwrap_or_default()
             };
             let mut model = self.model.lock().unwrap();
             if !header("Authorization").starts_with("AWS4-HMAC-SHA256 Credential=AKID/") {
                 model.unsigned += 1;
             }
-            assert_eq!(request.url.expose(), "http://localhost:8000/");
+            assert_eq!(request.url.expose().as_str(), "http://localhost:8000/");
             let action = header("X-Amz-Target")
                 .strip_prefix("DynamoDB_20120810.")
                 .unwrap_or_default()
@@ -169,8 +170,8 @@ mod conformance {
             "eu-west-1",
             Some("http://localhost:8000/"),
             Credentials {
-                access_key_id: Secret::new("AWS_ACCESS_KEY_ID", "AKID"),
-                secret_access_key: Secret::new("AWS_SECRET_ACCESS_KEY", "secret"),
+                access_key_id: Secret::named("AWS_ACCESS_KEY_ID", "AKID"),
+                secret_access_key: Secret::named("AWS_SECRET_ACCESS_KEY", "secret"),
                 session_token: None,
             },
         )
@@ -207,9 +208,9 @@ mod conformance {
             "eu-west-1",
             None,
             Credentials {
-                access_key_id: Secret::new("A", "a"),
-                secret_access_key: Secret::new("B", "b"),
-                session_token: Some(Secret::new("C", "c")),
+                access_key_id: Secret::named("A", "a"),
+                secret_access_key: Secret::named("B", "b"),
+                session_token: Some(Secret::named("C", "c")),
             },
         );
         assert_eq!(own.api(), "https://dynamodb.eu-west-1.amazonaws.com");
@@ -226,8 +227,8 @@ mod conformance {
                 "eu-west-1",
                 Some(endpoint),
                 Credentials {
-                    access_key_id: Secret::new("A", "a"),
-                    secret_access_key: Secret::new("B", "b"),
+                    access_key_id: Secret::named("A", "a"),
+                    secret_access_key: Secret::named("B", "b"),
                     session_token: None,
                 },
             )
@@ -373,34 +374,15 @@ mod conformance {
     }
 
     #[test]
-    fn a_credential_or_a_region_lunarlight_cannot_sign_with_is_refused_before_the_store_is_made() {
-        let expiring = Dynamodb::new(
-            "herald",
-            "eu-west-1",
-            Some("http://localhost:8000/"),
-            Credentials {
-                access_key_id: Secret::new("AWS_ACCESS_KEY_ID", "AKID"),
-                secret_access_key: Secret::new("AWS_SECRET_ACCESS_KEY", "secret"),
-                session_token: Some(Secret::expiring(
-                    "AWS_SESSION_TOKEN",
-                    "t",
-                    "2026-11-05T23:00:00Z".parse().unwrap(),
-                )),
-            },
-        );
+    fn a_region_lunarlight_cannot_sign_with_is_refused_before_the_store_is_made() {
         let model = Table::default();
-        assert!(
-            expiring
-                .store(&model, clock(), "seed".to_owned(), RecordOptions::default())
-                .is_err()
-        );
         let unsigned = Dynamodb::new(
             "herald",
             "eu west",
             Some("http://localhost:8000/"),
             Credentials {
-                access_key_id: Secret::new("AWS_ACCESS_KEY_ID", "AKID"),
-                secret_access_key: Secret::new("AWS_SECRET_ACCESS_KEY", "secret"),
+                access_key_id: Secret::named("AWS_ACCESS_KEY_ID", "AKID"),
+                secret_access_key: Secret::named("AWS_SECRET_ACCESS_KEY", "secret"),
                 session_token: None,
             },
         );

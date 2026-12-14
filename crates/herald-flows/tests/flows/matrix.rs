@@ -201,7 +201,7 @@ fn a_matrix_route_keeps_no_thread_chores_and_its_room_lists_no_threads() {
     assert_eq!(script.seen(), Vec::<String>::new());
     let reached = Reached::new(herald_dest_matrix::Matrix::new(
         "https://matrix.example",
-        herald_ports::Secret::new("HERALD_MATRIX_TOKEN", "t0ken"),
+        lunarlight_secret::Secret::named("HERALD_MATRIX_TOKEN", "t0ken"),
         herald_dest_matrix::RouteOptions {
             room: "!releases:matrix.example".to_owned(),
         },

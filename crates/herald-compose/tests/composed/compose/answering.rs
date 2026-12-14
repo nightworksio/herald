@@ -55,7 +55,7 @@ impl Future for Yielding {
 impl Http for Answering {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
         Yielding(false).await;
-        let url = request.url.expose();
+        let url = request.url.expose().to_string();
         if self.unavailable.is_some_and(|path| url.contains(path)) {
             return Ok(Response {
                 status: 503,

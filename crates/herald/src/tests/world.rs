@@ -1,7 +1,8 @@
 use crate::*;
 use herald_core::{Chore, Identity, Key, RouteId, Schedule};
-use herald_ports::{Http, HttpError, Keyring, Method, Request, Response, Schedules, Secret, Store};
+use herald_ports::{Http, HttpError, Keyring, Method, Request, Response, Schedules, Store};
 use herald_store_git_branch::GitBranch;
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
@@ -247,14 +248,14 @@ fn amz_target(request: &Request) -> String {
         .headers
         .iter()
         .find(|(name, _)| name == "X-Amz-Target")
-        .map(|(_, value)| value.expose())
+        .map(|(_, value)| value.expose().to_string())
         .unwrap_or_default()
 }
 
 impl Http for World {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
         let mut state = self.state.lock().unwrap();
-        let url = request.url.expose();
+        let url = request.url.expose().to_string();
         let line = format!("{} {}", request.method.as_str(), url);
         state.seen.push(line.clone());
         if state
@@ -516,12 +517,12 @@ pub(super) const DISTANT: &str = "2100-01-01T00:00:00Z";
 pub(super) fn kept(world: &World) -> impl Store + Keyring + Schedules {
     GitBranch::new(
         "cli/cli",
-        Secret::new("GITHUB_TOKEN", "github-token"),
+        Secret::named("GITHUB_TOKEN", "github-token"),
         None,
         None,
     )
     .store(Connection::new(world.clone()))
-    .sealed(herald_records::Seal::new(Secret::new(
+    .sealed(herald_records::Seal::new(Secret::named(
         "HERALD_STORE_KEY",
         "store-key",
     )))

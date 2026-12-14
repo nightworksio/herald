@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use herald_ports::{
     Algorithm, Answers, Changed, Clock, Method, Pair, Parameters, Request, Response, Sealing,
-    Secret, SecretText, Segment, Stamped, Statement, Timer, Value, Versionstamp,
+    Stamped, Statement, Timer, Value, Versionstamp,
 };
 use jiff::Timestamp;
 
@@ -24,13 +24,6 @@ mod sql;
 /// Why a value has no counterpart on the other side.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Unbridged {
-    /// A herald secret that expires: a Lunarlight secret holds no expiry.
-    Expiring {
-        /// The secret's name.
-        name: String,
-    },
-    /// A Lunarlight secret with no name: every herald secret has one.
-    Unnamed,
     /// A `HEAD` request: herald sends none.
     Head,
     /// A request held to the addresses it may connect to: a herald request
@@ -47,11 +40,6 @@ pub enum Unbridged {
 impl fmt::Display for Unbridged {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Expiring { name } => write!(
-                f,
-                "the secret {name} expires, and a Lunarlight secret holds no expiry"
-            ),
-            Self::Unnamed => f.write_str("the secret has no name, and every herald secret has one"),
             Self::Head => f.write_str("the request is a HEAD, which herald does not send"),
             Self::Addressed => f.write_str(
                 "the request is held to the addresses it may connect to, which a herald request does not hold",
@@ -97,75 +85,6 @@ impl<T: Timer> lunarlight_clock::Timer for Lunarlight<T> {
     }
 }
 
-/// `secret` as Lunarlight holds it, under its name, for Lunarlight to keep
-/// and use as its own, as a credential it signs or asks with: one that
-/// expires is refused, since Lunarlight would hold it past its expiry. A
-/// secret a request carries crosses by [`text_to_lunarlight`].
-///
-/// # Errors
-///
-/// [`Unbridged::Expiring`] where it expires.
-pub fn secret_to_lunarlight(
-    secret: &Secret,
-) -> Result<lunarlight_secret::Secret<String>, Unbridged> {
-    if secret.expires().is_some() {
-        return Err(Unbridged::Expiring {
-            name: secret.name().to_owned(),
-        });
-    }
-    Ok(lunarlight_secret::Secret::named(
-        secret.name(),
-        secret.expose(),
-    ))
-}
-
-/// `secret` as herald holds it, under its name.
-///
-/// # Errors
-///
-/// [`Unbridged::Unnamed`] where it has no name.
-pub fn secret_to_herald(secret: &lunarlight_secret::Secret<String>) -> Result<Secret, Unbridged> {
-    secret
-        .name()
-        .map(|name| Secret::new(name, secret.expose().as_str()))
-        .ok_or(Unbridged::Unnamed)
-}
-
-/// `text` as Lunarlight holds it, segment by segment, each secret under its
-/// name. A secret's expiry, which a Lunarlight secret does not hold, does
-/// not cross: herald's scrubber, told of each secret a request carries as
-/// herald sends it, holds a value sent with an expiry until it can no
-/// longer be valid however it is sent again (ADR-0089).
-#[must_use]
-pub fn text_to_lunarlight(text: &SecretText) -> lunarlight_secret::SecretText {
-    text.segments().iter().fold(
-        lunarlight_secret::SecretText::default(),
-        |bridged, segment| match segment {
-            Segment::Plain(plain) => bridged.and(plain.as_str()),
-            Segment::Secret(secret) => bridged.and_secret(lunarlight_secret::Secret::named(
-                secret.name(),
-                secret.expose(),
-            )),
-        },
-    )
-}
-
-/// `text` as herald holds it, segment by segment.
-///
-/// # Errors
-///
-/// [`Unbridged::Unnamed`] where a secret in it has no name.
-pub fn text_to_herald(text: &lunarlight_secret::SecretText) -> Result<SecretText, Unbridged> {
-    text.segments()
-        .iter()
-        .try_fold(SecretText::default(), |bridged, segment| match segment {
-            lunarlight_secret::Segment::Plain(plain) => Ok(bridged.then(plain.as_str())),
-            lunarlight_secret::Segment::Secret(secret) => {
-                Ok(bridged.then_secret(secret_to_herald(secret)?))
-            }
-        })
-}
-
 /// `method` as Lunarlight names it.
 #[must_use]
 pub const fn method_to_lunarlight(method: Method) -> lunarlight_http::Method {
@@ -195,7 +114,7 @@ pub const fn method_to_herald(method: lunarlight_http::Method) -> Result<Method,
 }
 
 /// `request` as Lunarlight holds it, held to no addresses, each secret in
-/// its URL and its headers crossing as [`text_to_lunarlight`] has it.
+/// its URL and its headers as they are.
 #[must_use]
 pub fn request_to_lunarlight(request: Request) -> lunarlight_http::Request {
     let Request {
@@ -209,11 +128,11 @@ pub fn request_to_lunarlight(request: Request) -> lunarlight_http::Request {
     } = request;
     let mut bridged = lunarlight_http::Headers::new();
     for (name, value) in headers {
-        bridged.add(name, text_to_lunarlight(&value));
+        bridged.add(name, value);
     }
     lunarlight_http::Request {
         method: method_to_lunarlight(method),
-        url: text_to_lunarlight(&url),
+        url,
         headers: bridged,
         body,
         sealed,
@@ -227,9 +146,8 @@ pub fn request_to_lunarlight(request: Request) -> lunarlight_http::Request {
 ///
 /// # Errors
 ///
-/// [`Unbridged::Addressed`] where it is held to addresses,
-/// [`Unbridged::Head`] where it is a `HEAD`, and [`Unbridged::Unnamed`]
-/// where a secret in its URL or its headers has no name.
+/// [`Unbridged::Addressed`] where it is held to addresses, and
+/// [`Unbridged::Head`] where it is a `HEAD`.
 pub fn request_to_herald(request: lunarlight_http::Request) -> Result<Request, Unbridged> {
     let lunarlight_http::Request {
         method,
@@ -246,11 +164,11 @@ pub fn request_to_herald(request: lunarlight_http::Request) -> Result<Request, U
     }
     Ok(Request {
         method: method_to_herald(method)?,
-        url: text_to_herald(&url)?,
+        url,
         headers: headers
             .iter()
-            .map(|(name, value)| Ok((name.clone(), text_to_herald(value)?)))
-            .collect::<Result<_, Unbridged>>()?,
+            .map(|(name, value)| (name.clone(), value.clone()))
+            .collect(),
         body,
         most,
         sealed,

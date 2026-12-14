@@ -1,7 +1,7 @@
 use std::future::Future;
 
 use crate::http::HttpError;
-use crate::secret::SecretText;
+use lunarlight_secret::SecretText;
 
 /// What a socket received next.
 #[derive(Debug, Clone, PartialEq, Eq)]

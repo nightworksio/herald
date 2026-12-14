@@ -4,7 +4,7 @@ use std::net::IpAddr;
 
 use crate::erased::Boxed;
 use crate::http::HttpError;
-use crate::secret::{SecretText, Segment};
+use lunarlight_secret::{SecretText, Segment};
 
 /// How a connection is secured as it opens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

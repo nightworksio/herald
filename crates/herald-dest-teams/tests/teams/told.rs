@@ -5,9 +5,10 @@
 use herald_core::{ActLine, Sent, Text};
 use herald_dest_teams::Teams;
 use herald_kinds::Telling;
-use herald_ports::{Response, Secret};
+use herald_ports::Response;
 use herald_testing::ScriptedHttp;
 use jiff::Timestamp;
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 use super::bot::reached;
@@ -105,7 +106,7 @@ fn a_line_teams_refuses_is_said_and_one_it_cannot_post_is_not_tried() {
         matches!(&sent, Sent::Refused(why) if why.contains("post's id")),
         "{sent:?}"
     );
-    let hook = Teams::new(Secret::new(
+    let hook = Teams::new(Secret::named(
         "HERALD_TEAMS_WEBHOOK",
         "https://contoso.webhook.office.com/hook",
     ));

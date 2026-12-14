@@ -9,8 +9,9 @@ use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::Path;
 
-use herald_ports::{Scrubber, Secret};
+use herald_ports::Scrubber;
 use herald_sources_forge::Forge;
+use lunarlight_secret::Secret;
 use tokio::io::{AsyncBufRead, AsyncBufReadExt as _};
 use toml_edit::{DocumentMut, Item, value};
 
@@ -319,10 +320,10 @@ fn secret(
     name: &str,
     flag: &str,
     scrubber: &Scrubber,
-) -> Result<Secret, String> {
+) -> Result<Secret<String>, String> {
     let value = crate::var(vars, name)
         .ok_or_else(|| format!("{flag} names a variable the environment does not set"))?;
-    let secret = Secret::new(name, value);
+    let secret = Secret::named(name, value);
     scrubber.keep(&secret);
     Ok(secret)
 }

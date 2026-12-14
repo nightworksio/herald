@@ -6,10 +6,9 @@ use herald_config::Config;
 use herald_core::{Listed, SourceName};
 use herald_keys::ed25519_of;
 use herald_kinds::{Expand, Expanded, Polling, Probe, Probing, Standing, Unlisted};
-use herald_ports::{
-    Algorithm, DynHttp, Fenced, Http, SecretError, Secrets, Signer, Streams, Tokens,
-};
+use herald_ports::{Algorithm, DynHttp, Fenced, Http, Signer, Streams, Tokens};
 use jiff::Timestamp;
+use lunarlight_secret::{SecretError, Secrets};
 
 use super::{Findings, Gap, Here, gap, unnamed_gap};
 use crate::Connected;
@@ -28,7 +27,7 @@ pub async fn keys<S: Secrets, G: Signer>(config: &Config, secrets: &S, signer: &
         let Some(reference) = destination.credential().filter(|_| destination.acts()) else {
             continue;
         };
-        let Ok(key) = secrets.secret(&reference.secret).await else {
+        let Ok(key) = secrets.get(&reference.secret).await else {
             continue;
         };
         if let Err(unkeyed) = signs_as_actor(signer, name, &key).await {
@@ -36,7 +35,7 @@ pub async fn keys<S: Secrets, G: Signer>(config: &Config, secrets: &S, signer: &
         }
     }
     for (index, reference) in config.federation.keys.iter().enumerate() {
-        let Ok(key) = secrets.secret(&reference.secret).await else {
+        let Ok(key) = secrets.get(&reference.secret).await else {
             continue;
         };
         let public = signer.public(Algorithm::Ed25519, &key).await;
@@ -57,7 +56,7 @@ pub async fn secrets<S: Secrets>(config: &Config, secrets: &S, here: &Here) -> F
     let mut findings = Findings::default();
     let mut unset = Vec::new();
     for name in config.secrets() {
-        let why = match secrets.secret(name).await {
+        let why = match secrets.get(name).await {
             Ok(_) => continue,
             Err(SecretError::Missing { .. }) if !here.online => {
                 unset.push(name);

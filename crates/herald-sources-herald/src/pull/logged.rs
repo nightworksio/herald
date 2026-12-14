@@ -10,7 +10,8 @@ use herald_peers::digest::content_digest;
 use herald_peers::keys::{WELL_KNOWN, method};
 use herald_peers::pages::{self, Log, signature_of};
 use herald_peers::reading;
-use herald_ports::{Algorithm, Erased, Http as _, Method, Request, SecretText, Verifier as _};
+use herald_ports::{Algorithm, Erased, Http as _, Method, Request, Verifier as _};
+use lunarlight_secret::SecretText;
 
 use super::{Pulled, Shares, unreadable};
 

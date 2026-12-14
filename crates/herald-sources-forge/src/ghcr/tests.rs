@@ -42,7 +42,10 @@ fn answer(status: u16, body: &Value) -> Response {
 fn images(options: &GhcrOptions) -> Images {
     Images::new(
         options,
-        Some(Token::Named(herald_ports::Secret::new("GITHUB_TOKEN", "t"))),
+        Some(Token::Named(lunarlight_secret::Secret::named(
+            "GITHUB_TOKEN",
+            "t",
+        ))),
     )
 }
 
@@ -272,7 +275,7 @@ fn an_owner_s_images_are_listed_page_by_page_an_organization_first_then_a_user()
             .iter()
             .find(|(name, _)| name == "Authorization")
             .map(|(_, value)| value.redacted()),
-        Some("Bearer «secret:GITHUB_TOKEN»".to_owned())
+        Some("Bearer [REDACTED:GITHUB_TOKEN]".to_owned())
     );
     assert_eq!(
         undeclared(&http.called(), |method, path| declares(

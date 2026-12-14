@@ -8,8 +8,9 @@ use herald_kinds::{
     Interacts, Permit, Placed, Placement, Placing, Post, Reached, Read, Replying, Said, Session,
     Setup, StandIn, optional,
 };
-use herald_ports::{Boxed, DynSecrets, Request, Response, Secret, SecretError};
+use herald_ports::{Boxed, Request, Response};
 use jiff::SignedDuration;
+use lunarlight_secret::{DynSecrets, Secret, SecretError};
 
 use crate::held::Syncing;
 use crate::interact::{self, Heard, Interacting, accepted};
@@ -132,7 +133,7 @@ impl DestinationConfig for DestinationOptions {
         Some((matrix::profile(), None))
     }
 
-    fn reach(&self, placed: &Placed, _: &str, secret: Secret) -> Option<Reached> {
+    fn reach(&self, placed: &Placed, _: &str, secret: Secret<String>) -> Option<Reached> {
         let placed = placed.of::<RouteOptions>()?;
         let matrix = Matrix::new(&self.homeserver, secret, placed.clone())
             .reading_back(self.read_back.unwrap_or_default())
@@ -146,7 +147,7 @@ impl DestinationConfig for DestinationOptions {
 
     fn interacts<'a>(
         &'a self,
-        credential: &'a Secret,
+        credential: &'a Secret<String>,
         secrets: &'a dyn DynSecrets,
     ) -> Boxed<'a, Result<Option<Interacted>, SecretError>> {
         Box::pin(async move {
@@ -309,7 +310,7 @@ impl Interacts for Interacting {
     fn posted(&self, endpoint: Endpoint) -> Option<Result<(Scheme, &str), &'static str>> {
         (endpoint == Endpoint::Pushed).then(|| {
             self.homeserver_token()
-                .map(|token| (SCHEME, token.expose()))
+                .map(|token| (SCHEME, token.expose().as_str()))
                 .ok_or("application service for such a destination")
         })
     }

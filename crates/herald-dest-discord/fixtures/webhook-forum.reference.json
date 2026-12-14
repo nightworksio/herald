@@ -3,7 +3,7 @@
     {
       "request": {
         "method": "POST",
-        "url": "«secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true",
+        "url": "[REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true",
         "headers": {
           "Content-Type": "application/json",
           "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, «version»)"
@@ -78,7 +78,7 @@
     {
       "request": {
         "method": "POST",
-        "url": "«secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=1566200000000000030",
+        "url": "[REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=1566200000000000030",
         "headers": {
           "Content-Type": "application/json",
           "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, «version»)"

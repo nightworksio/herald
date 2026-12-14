@@ -7,10 +7,11 @@ use herald_core::{
     path_of_names, pep440_prerelease, prerelease_version, versioned,
 };
 use herald_core::{media, status};
-use herald_ports::{Method, Request, Response, Secret, SecretText};
+use herald_ports::{Method, Request, Response};
 use herald_wire::back::{Back, Next, Stamp};
 use herald_wire::{Reading, SourceError, answered};
 use jiff::Timestamp;
+use lunarlight_secret::{Secret, SecretText};
 
 use crate::options::{CratesOwner, RegistryOptions, TagOrdering};
 use crate::{crates_io, docker_hub, npm, packagist, pypi};
@@ -304,7 +305,7 @@ impl Package {
     /// the registry's API takes, where the registry exchanges one: Docker
     /// Hub's, sent with the account's username in a sealed body.
     #[must_use]
-    pub fn token_request(&self, token: &Secret) -> Option<Request> {
+    pub fn token_request(&self, token: &Secret<String>) -> Option<Request> {
         let username = self.username.as_deref()?;
         self.registry.exchanges_its_token().then(|| {
             let body = serde_json::json!({ "identifier": username, "secret": token.expose() });
@@ -325,15 +326,19 @@ impl Package {
     /// # Errors
     ///
     /// When the registry refused the exchange or answered no token.
-    pub fn exchanged(&self, token: &Secret, response: &Response) -> Result<Secret, SourceError> {
+    pub fn exchanged(
+        &self,
+        token: &Secret<String>,
+        response: &Response,
+    ) -> Result<Secret<String>, SourceError> {
         docker_hub::exchanged(response)
-            .map(|access| Secret::new(token.name(), access))
+            .map(|access| Secret::named_if(token.name(), access))
             .ok_or_else(|| SourceError::Unreadable {
                 what: "Docker Hub's access token",
                 reason: format!(
                     "Docker Hub answered {} to the exchange of {}; check the username and that the token may read the repository",
                     response.status,
-                    token.name()
+                    token.name().unwrap_or_default()
                 ),
             })
     }
@@ -401,9 +406,9 @@ impl Package {
     /// with the user `token` on Packagist, as Private Packagist takes it,
     /// and with `username` on a Python index, and as a bearer token
     /// elsewhere.
-    pub(crate) fn authorised(&self, request: Request, token: &Secret) -> Request {
+    pub(crate) fn authorised(&self, request: Request, token: &Secret<String>) -> Request {
         let basic = |user: &str| {
-            SecretText::plain("Basic ").then_secret(Secret::new(
+            SecretText::plain("Basic ").and_secret(Secret::named_if(
                 token.name(),
                 herald_core::basic(user, token.expose()),
             ))
@@ -420,7 +425,7 @@ impl Package {
 
     /// The request for `url`, accepting what the registry answers in and
     /// carrying `token` where the registry takes one.
-    fn get(&self, url: String, token: Option<&Secret>) -> Request {
+    fn get(&self, url: String, token: Option<&Secret<String>>) -> Request {
         let accepted = match self.registry {
             Registry::PyPi => pypi::SIMPLE_JSON,
             _ => media::JSON,
@@ -438,7 +443,11 @@ impl Package {
     /// The request for the newest versions, conditional on the validators
     /// `cursor` holds, carrying `token` where the registry takes one.
     #[must_use]
-    pub fn versions_request(&self, cursor: Option<&Cursor>, token: Option<&Secret>) -> Request {
+    pub fn versions_request(
+        &self,
+        cursor: Option<&Cursor>,
+        token: Option<&Secret<String>>,
+    ) -> Request {
         let path = match self.registry {
             Registry::Packagist => packagist::path(&self.name),
             Registry::CratesIo => crates_io::path(&self.name, self.reading.page),
@@ -470,7 +479,7 @@ impl Package {
     /// crates.io's `meta.next_page` or Docker Hub's `next` names, where it
     /// is under the registry's API (ADR-0128).
     #[must_use]
-    pub fn next(&self, page: &Response, token: Option<&Secret>) -> Next {
+    pub fn next(&self, page: &Response, token: Option<&Secret<String>>) -> Next {
         let url = match self.registry {
             Registry::CratesIo => crates_io::next(&self.name, self.reading.parse, &page.body)
                 .map(|path| format!("{}{path}", self.api)),

@@ -16,10 +16,11 @@ use std::future::{Future, ready};
 
 use herald_core::{Chore, Entry, Identity, Key, Marker, RouteId, Schedule, Thread, schedules};
 use herald_ports::{
-    Keeping, Keyring, KnownKey, Ledger, Markers, Schedules, Secret, Signer, Store, StoreError,
-    Unkept, Version, Versioned, Written, marker,
+    Keeping, Keyring, KnownKey, Ledger, Markers, Schedules, Signer, Store, StoreError, Unkept,
+    Version, Versioned, Written, marker,
 };
 use jiff::Timestamp;
+use lunarlight_secret::Secret;
 
 /// One route whose posts are read back: the markers it reads, and the key
 /// its markers are computed under.
@@ -32,7 +33,7 @@ pub struct MarkedRoute<M> {
     /// Its destination's posts.
     pub markers: M,
     /// The key its markers are computed under.
-    pub key: Secret,
+    pub key: Secret<String>,
 }
 
 /// The store the routes' own posts make.
@@ -58,7 +59,7 @@ impl<M: Markers, G: Signer> MarkersStore<M, G> {
         Self { routes, signer }
     }
 
-    async fn mark(&self, key: &Secret, message: &[u8]) -> Result<Marker, StoreError> {
+    async fn mark(&self, key: &Secret<String>, message: &[u8]) -> Result<Marker, StoreError> {
         marker(&self.signer, key, message)
             .await
             .map_err(StoreError::unavailable)

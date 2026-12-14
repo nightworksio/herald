@@ -1,7 +1,8 @@
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use herald_ports::{Secret, StoreError};
+use herald_ports::StoreError;
 use hmac::{Hmac, KeyInit, Mac};
+use lunarlight_secret::Secret;
 use serde::{Deserialize, Serialize};
 use sha2::Sha256;
 
@@ -17,7 +18,7 @@ struct Sealed {
 /// the record's path and bytes, so a record written by anyone without the
 /// key, or moved to another path, reads as corrupt.
 #[derive(Debug, Clone)]
-pub struct Seal(Secret);
+pub struct Seal(Secret<String>);
 
 fn unsealed(path: &str) -> StoreError {
     StoreError::corrupt(format_args!("{path} is not sealed by this store's key"))
@@ -26,7 +27,7 @@ fn unsealed(path: &str) -> StoreError {
 impl Seal {
     /// Records sealed with `key`.
     #[must_use]
-    pub const fn new(key: Secret) -> Self {
+    pub const fn new(key: Secret<String>) -> Self {
         Self(key)
     }
 
@@ -73,7 +74,7 @@ mod tests {
     use super::*;
 
     fn seal(key: &str) -> Seal {
-        Seal::new(Secret::new("HERALD_STORE_KEY", key))
+        Seal::new(Secret::named("HERALD_STORE_KEY", key))
     }
 
     #[test]

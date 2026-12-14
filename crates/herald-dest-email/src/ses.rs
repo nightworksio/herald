@@ -1,8 +1,9 @@
 use herald_aws::{Endpoint, Signing, Unsigned, signed};
 use herald_core::{Sent, Waits, base64_of, media};
 use herald_kinds::Probe;
-use herald_ports::{DynHttp, HttpError, Method, Request, Response, Secret, SecretText};
+use herald_ports::{DynHttp, HttpError, Method, Request, Response};
 use jiff::Timestamp;
+use lunarlight_secret::{Secret, SecretText};
 use serde_json::{Map, Value, json};
 
 use crate::email::{landed, repeatable};
@@ -120,11 +121,11 @@ pub fn regional(
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Credentials {
     /// The access key's id.
-    pub access_key_id: Secret,
+    pub access_key_id: Secret<String>,
     /// The secret access key, which leaves only as the signature it makes.
-    pub secret_access_key: Secret,
+    pub secret_access_key: Secret<String>,
     /// The session token of temporary credentials.
-    pub session_token: Option<Secret>,
+    pub session_token: Option<Secret<String>>,
 }
 
 /// Amazon SES in one region, reached with one set of credentials.

@@ -107,7 +107,8 @@ fn doctor_says_what_a_source_announcing_issues_cannot_hear() {
 #[test]
 fn a_gitlab_member_s_hook_sends_what_its_own_signals_take_confidential_issues_only_where_asked() {
     use herald_kinds::Polling;
-    use herald_ports::{Response, Secret};
+    use herald_ports::Response;
+    use lunarlight_secret::Secret;
 
     let member = herald_core::Listed {
         id: "7".to_owned(),
@@ -158,7 +159,7 @@ fn a_gitlab_member_s_hook_sends_what_its_own_signals_take_confidential_issues_on
         let scripted =
             herald_testing::ScriptedHttp::new(vec![answer(200, "[]"), answer(201, r#"{"id":1}"#)]);
         let url = "https://herald.example/hooks/group";
-        pollster::block_on(expand.register(&scripted, &member, (url, &Secret::new("HOOK", "s"))))
+        pollster::block_on(expand.register(&scripted, &member, (url, &Secret::named("HOOK", "s"))))
             .unwrap();
         let posted: Value = serde_json::from_slice(&scripted.requests()[1].body).unwrap();
         for key in [

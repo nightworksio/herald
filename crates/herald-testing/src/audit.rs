@@ -1,7 +1,7 @@
 //! What a recording must never hold: a credential, in any shape herald's
 //! destinations and sources use.
 
-use herald_ports::REDACTED;
+use herald_ports::REDACTION;
 
 const PREFIXES: [(&str, &str); 16] = [
     ("xoxb-", "a Slack bot token"),
@@ -77,7 +77,7 @@ pub fn credentials(text: &str) -> Vec<&'static str> {
 /// clear: a header that only ever carries one, with no secret redacted in it.
 #[must_use]
 pub(crate) fn secret_header(name: &str, value: &str) -> bool {
-    SECRET_HEADERS.contains(&name.to_ascii_lowercase().as_str()) && !value.contains(REDACTED)
+    SECRET_HEADERS.contains(&name.to_ascii_lowercase().as_str()) && !value.contains(REDACTION)
 }
 
 fn webhook_token(text: &str) -> bool {
@@ -89,7 +89,7 @@ fn webhook_token(text: &str) -> bool {
         !id.is_empty()
             && id.chars().all(|digit| digit.is_ascii_digit())
             && !token.is_empty()
-            && !token.starts_with(REDACTED)
+            && !token.starts_with(REDACTION)
     })
 }
 
@@ -103,7 +103,7 @@ fn userinfo(text: &str) -> bool {
         authority.split_once('@').is_some_and(|(user, host)| {
             !host.is_empty()
                 && user.split_once(':').is_some_and(|(_, password)| {
-                    !password.is_empty() && !password.starts_with(REDACTED)
+                    !password.is_empty() && !password.starts_with(REDACTION)
                 })
         })
     })
@@ -159,8 +159,8 @@ mod tests {
         assert_eq!(
             credentials(&shaped(&[
                 "https://discord.com/api/webhooks/123/",
-                REDACTED,
-                "HOOK»"
+                REDACTION,
+                ":HOOK]"
             ])),
             Vec::<&str>::new()
         );
@@ -181,8 +181,8 @@ mod tests {
         assert_eq!(
             credentials(&shaped(&[
                 "postgres://herald:",
-                REDACTED,
-                "URL»@db.example/"
+                REDACTION,
+                ":URL]@db.example/"
             ])),
             Vec::<&str>::new()
         );
@@ -222,7 +222,7 @@ mod tests {
     #[test]
     fn a_header_that_only_carries_credentials_must_carry_a_redacted_one() {
         assert!(secret_header("Authorization", "Bot abc"));
-        assert!(!secret_header("Authorization", "Bot «secret:TOKEN»"));
+        assert!(!secret_header("Authorization", "Bot [REDACTED:TOKEN]"));
         assert!(secret_header("x-slack-signature", "v0=abc"));
         assert!(!secret_header("Content-Type", "application/json"));
     }

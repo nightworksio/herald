@@ -9,10 +9,11 @@ pub mod microsoft;
 use std::future::Future;
 
 use herald_core::{Sent, Waits, media, unreserved};
-use herald_lunarlight::{Unbridged, request_to_herald, secret_to_herald, secret_to_lunarlight};
-use herald_ports::{DynHttp, HttpError, Method, Request, Response, Secret, SecretText, USER_AGENT};
+use herald_lunarlight::{Unbridged, request_to_herald};
+use herald_ports::{DynHttp, HttpError, Method, Request, Response, USER_AGENT};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_oauth::{Client, Encoding, Grant, Preview};
+use lunarlight_secret::{Secret, SecretText};
 use serde::Deserialize;
 
 /// What a token answer may hold, in bytes.
@@ -47,17 +48,13 @@ pub struct Held(lunarlight_oauth::Held);
 impl Held {
     /// The token it holds at `now`, where it holds one still sent.
     #[must_use]
-    pub fn current(&self, now: Timestamp) -> Option<Secret> {
-        let held = self.0.current_at(now);
-        held.and_then(|token| secret_to_herald(&token).ok())
+    pub fn current(&self, now: Timestamp) -> Option<Secret<String>> {
+        self.0.current_at(now)
     }
 
-    /// It, holding `token` until `until`, where the token does not expire
-    /// of itself.
-    pub fn keep(&self, token: &Secret, until: Timestamp) {
-        if let Ok(token) = secret_to_lunarlight(token) {
-            self.0.keep_until(token, until);
-        }
+    /// It, holding `token` until `until`.
+    pub fn keep(&self, token: &Secret<String>, until: Timestamp) {
+        self.0.keep_until(token.clone(), until);
     }
 }
 
@@ -96,7 +93,7 @@ impl Service {
     /// The token `answer` holds and how long it lasts, at most
     /// [`Self::longest`], where it holds one herald can send; its body
     /// wiped either way.
-    fn minted(self, answer: &mut Response) -> Option<(Secret, SignedDuration)> {
+    fn minted(self, answer: &mut Response) -> Option<(Secret<String>, SignedDuration)> {
         let read = serde_json::from_slice::<Answered>(&answer.body).ok();
         answer.wipe();
         let Answered {
@@ -107,7 +104,7 @@ impl Service {
         let lasts = expires_in
             .map_or(SignedDuration::ZERO, SignedDuration::from_secs)
             .clamp(SignedDuration::ZERO, self.longest);
-        Some((Secret::new(self.token, token), lasts))
+        Some((Secret::named(self.token, token), lasts))
     }
 
     /// What a sign-in's `answer` gives: a token and how long it lasts, a
@@ -120,7 +117,7 @@ impl Service {
         self,
         mut answer: Response,
         waits: Waits,
-    ) -> Result<(Secret, SignedDuration), Sent> {
+    ) -> Result<(Secret<String>, SignedDuration), Sent> {
         if let Some(failed) = answer.failure(waits, None, self.name, || refused(&answer)) {
             answer.wipe();
             return Err(failed);
@@ -157,7 +154,7 @@ impl Service {
         held: &Held,
         (http, now, waits): (&dyn DynHttp, Timestamp, Waits),
         asking: impl FnOnce() -> F,
-    ) -> Result<Result<Secret, Sent>, HttpError>
+    ) -> Result<Result<Secret<String>, Sent>, HttpError>
     where
         F: Future<Output = Result<Request, String>>,
     {

@@ -7,9 +7,9 @@ use std::fmt;
 
 use herald_core::{media, status};
 use herald_ports::{
-    Answers, Changed, DynSql, Http, Method, Request, Secret, SecretText, Sql, SqlError, Statement,
-    Value,
+    Answers, Changed, DynSql, Http, Method, Request, Sql, SqlError, Statement, Value,
 };
+use lunarlight_secret::{Secret, SecretText};
 use serde::{Deserialize, Serialize};
 
 use crate::sql::Dialect;
@@ -239,7 +239,7 @@ impl Served<'_> {
 pub struct Behind<H> {
     http: H,
     url: String,
-    token: Secret,
+    token: Secret<String>,
 }
 
 impl<H> fmt::Debug for Behind<H> {
@@ -253,7 +253,7 @@ impl<H> fmt::Debug for Behind<H> {
 impl<H> Behind<H> {
     /// The database served at `url`, reached through `http` with `token`.
     #[must_use]
-    pub fn new(http: H, url: impl Into<String>, token: Secret) -> Self {
+    pub fn new(http: H, url: impl Into<String>, token: Secret<String>) -> Self {
         Self {
             http,
             url: url.into(),

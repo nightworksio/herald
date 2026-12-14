@@ -26,7 +26,7 @@ const APPLICATION: &str = "123456789012345678";
 const CHANNEL: &str = "323456789012345678";
 const GUILD: &str = "223456789012345678";
 const ROLE: &str = "523456789012345678";
-const TOKEN: &str = "«secret:the interaction's token»";
+const TOKEN: &str = "[REDACTED:the interaction's token]";
 const KEY: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
 /// A config whose one destination, `kind`, holds a session: `discord on
@@ -721,7 +721,7 @@ async fn socket_mode_acknowledges_answers_and_reopens_when_slack_disconnects() {
             200,
             r#"{"ok": true, "url": "wss://wss-primary.slack.com/link"}"#,
         ),
-        answer("«secret:the command's response URL»", 200, "ok"),
+        answer("[REDACTED:the command's response URL]", 200, "ok"),
         answer(
             "/apps.connections.open",
             200,
@@ -837,9 +837,9 @@ async fn a_command_beyond_what_the_server_answers_at_once_is_said_and_left() {
             200,
             r#"{"ok": true, "url": "wss://wss-primary.slack.com/link"}"#,
         ),
-        answer("«secret:the command's response URL»", 200, "ok"),
-        answer("«secret:the command's response URL»", 200, "ok"),
-        answer("«secret:the command's response URL»", 200, "ok"),
+        answer("[REDACTED:the command's response URL]", 200, "ok"),
+        answer("[REDACTED:the command's response URL]", 200, "ok"),
+        answer("[REDACTED:the command's response URL]", 200, "ok"),
     ]);
     let world = World::new("slack", answers, sockets).await;
     let refused = Cell::new(0);

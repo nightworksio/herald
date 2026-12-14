@@ -4,9 +4,9 @@
 use herald_core::Delivery;
 use herald_dest_discord::{Credential, Discord, RouteOptions};
 use herald_kinds::{Probe, Probing, Reach, Recorded};
-use herald_ports::Secret;
 use herald_testing::{Fixture, Replay};
 use jiff::Timestamp;
+use lunarlight_secret::Secret;
 
 macro_rules! fixture {
     ($name:literal) => {
@@ -35,7 +35,7 @@ fn reached(credential: Credential, channel: Option<&str>) -> Discord {
 }
 
 fn bot() -> Credential {
-    Credential::Bot(Secret::new("HERALD_DISCORD_TOKEN", "test-token"))
+    Credential::Bot(Secret::named("HERALD_DISCORD_TOKEN", "test-token"))
 }
 
 #[test]
@@ -68,7 +68,7 @@ fn a_bot_that_cannot_see_its_route_s_channel_is_told_so() {
 #[test]
 fn a_webhook_is_asked_for_itself_and_nothing_else() {
     let http = fixture!("probe-webhook");
-    let webhook = Credential::Webhook(Secret::new(
+    let webhook = Credential::Webhook(Secret::named(
         "HERALD_DISCORD_WEBHOOK",
         "https://discord.com/api/webhooks/1/hook",
     ));

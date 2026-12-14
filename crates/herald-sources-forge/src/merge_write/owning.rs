@@ -6,7 +6,7 @@
 use herald_core::Rerun;
 use herald_core::merging::{Message, Method, StepKind, Update};
 use herald_kinds::{Done, Entered, Merge, Unpolled};
-use herald_ports::{HttpError, Method as Verb, Request, Response, Secret};
+use herald_ports::{HttpError, Method as Verb, Request, Response};
 use serde_json::{Map, Value, json};
 
 use super::{ForgeMergeWriter, refusing, said_of};
@@ -154,7 +154,7 @@ impl ForgeMergeWriter {
         };
         let forge = self.origin.forge();
         let held = self.held();
-        let held = held.as_ref().map(Secret::expose);
+        let held = held.as_ref().map(|secret| secret.expose().as_str());
         if conflicts(forge, kind, answer) {
             Done::Conflict(said_of(answer, held))
         } else if refusing(answer.status) {

@@ -8,7 +8,7 @@ use lunarlight_http::{HeaderKind, Headers};
 use zeroize::Zeroize as _;
 
 use crate::outbound::Outbound;
-use crate::secret::{Secret, SecretText, Segment};
+use lunarlight_secret::{Secret, SecretText, Segment};
 
 /// An HTTP method.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -165,10 +165,10 @@ impl Request {
 
     /// The request carrying `token` as its bearer token.
     #[must_use]
-    pub fn bearer(self, token: Secret) -> Self {
+    pub fn bearer(self, token: Secret<String>) -> Self {
         self.header(
             "Authorization",
-            SecretText::plain("Bearer ").then_secret(token),
+            SecretText::plain("Bearer ").and_secret(token),
         )
     }
 
@@ -465,7 +465,7 @@ impl Response {
 
 /// Why a header named `name` cannot carry `secret` as it is written, naming
 /// the secret; none where it can.
-fn uncarried(name: &str, secret: &Secret) -> Option<HttpError> {
+fn uncarried(name: &str, secret: &Secret<String>) -> Option<HttpError> {
     let value = secret.expose();
     let fault = Headers::unwritable(name, value)
         .filter(|fault| matches!(fault.reason(), HeaderKind::Value))?;
@@ -475,7 +475,10 @@ fn uncarried(name: &str, secret: &Secret) -> Option<HttpError> {
         _ => "a character past ASCII",
     };
     Some(HttpError::Unsendable {
-        reason: format!("the secret {} holds {held}", secret.name()),
+        reason: format!(
+            "the secret {} holds {held}",
+            secret.name().unwrap_or_default()
+        ),
     })
 }
 

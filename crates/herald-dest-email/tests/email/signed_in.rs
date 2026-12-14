@@ -9,7 +9,7 @@ use herald_dest_email::{
     GRAPH_BYTES, GRAPH_MOST, GRAPH_NOTE, HEADER_NOTE, MOST_BYTES, RouteOptions, Transport,
 };
 use herald_kinds::{DestinationConfig, DestinationKind, Fault, Placed, Placing};
-use herald_ports::Secret;
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 fn table(base: Value, extra: &Value) -> DestinationOptions {
@@ -106,8 +106,8 @@ fn placed(options: &DestinationOptions, written: &Value) -> Vec<Fault> {
     )
 }
 
-fn secret(name: &str) -> Secret {
-    Secret::new(name, ["va", "lue"].concat())
+fn secret(name: &str) -> Secret<String> {
+    Secret::named(name, ["va", "lue"].concat())
 }
 
 fn names(references: &[&herald_core::SecretRef]) -> Vec<String> {
@@ -117,7 +117,11 @@ fn names(references: &[&herald_core::SecretRef]) -> Vec<String> {
         .collect()
 }
 
-fn reached(options: &DestinationOptions, written: &Value, read: Vec<Secret>) -> Option<Email> {
+fn reached(
+    options: &DestinationOptions,
+    written: &Value,
+    read: Vec<Secret<String>>,
+) -> Option<Email> {
     let reached = options.reach_reading(
         &Placed::new(route(written)),
         "",

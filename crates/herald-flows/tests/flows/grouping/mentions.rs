@@ -129,7 +129,7 @@ fn a_destination_that_edits_no_post_posts_a_late_member_and_a_late_release_anew(
         ", late = \"edit\"",
     );
     let (config, store) = (slack_as(hooked.0, "", hooked.1), healthy());
-    let landed = ("«secret:HERALD_SLACK_WEBHOOK»", 200, "ok");
+    let landed = ("[REDACTED:HERALD_SLACK_WEBHOOK]", 200, "ok");
     let script = Script::answering(&[landed, landed, landed]);
     slacked(
         &config,

@@ -314,7 +314,7 @@ impl Asking<'_> {
         let reading = self.origin.reading();
         let mut answers = Vec::new();
         for (listed, kept, request) in self.listings(cursor)? {
-            let url = request.url.expose();
+            let url = request.url.expose().to_string();
             let answer = http.send(request).await.map_err(Unpolled::unreachable)?;
             let since = cursor.and_then(|cursor| cursor.reached.get(&listed.reached_as()).copied());
             let read = match listed {

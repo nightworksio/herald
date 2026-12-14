@@ -49,7 +49,7 @@ fn sent(http: &ScriptedHttp) -> (Verb, String, Value) {
     );
     (
         request.method,
-        request.url.expose().clone(),
+        request.url.expose().to_string(),
         http.bodies()[0].clone(),
     )
 }

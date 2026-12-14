@@ -9,11 +9,9 @@ use herald_config::GithubApp;
 use herald_core::KeptToken;
 use herald_core::SourceName;
 use herald_kinds::{Installation, Installed, Minted};
-use herald_ports::{
-    Algorithm, Clock, DynSecrets, Http, Sealing, Secret, SecretError, Signer, Store, Tokens,
-    Version,
-};
+use herald_ports::{Algorithm, Clock, Http, Scrubber, Sealing, Signer, Store, Tokens, Version};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_secret::{DynSecrets, Secret, SecretError};
 
 use crate::announce::{Ports, Stop};
 use herald_wire::github_app::{InstallationToken, Narrowed, Unminted, Wide};
@@ -74,12 +72,13 @@ pub struct Minting {
     app: String,
     issuer: String,
     pub(crate) api: String,
-    key: Secret,
+    key: Secret<String>,
     target: Target,
     sources: Vec<SourceName>,
     minted: Arc<Minted>,
     held: Arc<Mutex<Held>>,
     stored: bool,
+    scrubber: Option<Scrubber>,
 }
 
 /// A minting of a write App's installation of its own, never kept in a
@@ -116,7 +115,7 @@ impl Mintings {
         let Some(app) = apps.get(installed.app) else {
             return Ok(None);
         };
-        let key = secrets.secret_boxed(&app.private_key.secret).await?;
+        let key = secrets.get_boxed(&app.private_key.secret).await?;
         let minted = Arc::new(Minted::default());
         self.0.push(Minting {
             app: installed.app.to_owned(),
@@ -128,6 +127,7 @@ impl Mintings {
             minted: Arc::clone(&minted),
             held: Arc::new(Mutex::new(Held::default())),
             stored: app.store_token,
+            scrubber: None,
         });
         Ok(Some(minted))
     }
@@ -142,7 +142,7 @@ impl Minting {
     }
 
     /// The App's private key.
-    pub(crate) const fn key(&self) -> &Secret {
+    pub(crate) const fn key(&self) -> &Secret<String> {
         &self.key
     }
 
@@ -159,6 +159,7 @@ impl Minting {
             minted: Arc::new(Minted::default()),
             held: Arc::new(Mutex::new(Held::default())),
             stored: false,
+            scrubber: self.scrubber.clone(),
         };
         Narrowing { minting, narrowed }
     }
@@ -214,7 +215,7 @@ impl Minting {
     }
 
     /// The App's assertion of itself, signed with its key.
-    async fn jwt<G: Signer>(&self, signer: &G, now: Timestamp) -> Result<Secret, Unminted> {
+    async fn jwt<G: Signer>(&self, signer: &G, now: Timestamp) -> Result<Secret<String>, Unminted> {
         jwt(signer, (&self.app, &self.issuer, &self.key), now).await
     }
 
@@ -242,7 +243,7 @@ impl Minting {
         &self,
         (signer, tokens): (&G, &T),
         now: Timestamp,
-    ) -> (Option<(Secret, Timestamp)>, Option<Version>) {
+    ) -> (Option<(Secret<String>, Timestamp)>, Option<Version>) {
         let Ok(Some(record)) = tokens.token(&self.kept_name()).await else {
             return (None, None);
         };
@@ -255,11 +256,7 @@ impl Minting {
                 .ok()?;
             let token = String::from_utf8(plain).ok()?;
             Some((
-                Secret::expiring(
-                    format!("github_apps.{}", self.app),
-                    token,
-                    record.value.expires,
-                ),
+                Secret::named(format!("github_apps.{}", self.app), token),
                 record.value.expires,
             ))
         };
@@ -273,7 +270,7 @@ impl Minting {
     async fn keep<G: Signer, T: Tokens>(
         &self,
         (signer, (tokens, kind)): (&G, Kept<'_, T>),
-        (token, expires): (&Secret, Timestamp),
+        (token, expires): (&Secret<String>, Timestamp),
         version: Option<Version>,
     ) -> Result<(), String> {
         let bound = self.bound(expires);
@@ -310,6 +307,7 @@ impl Minting {
         let version = match tokens {
             Some((tokens, _)) => match self.kept((signer, tokens), now).await {
                 (Some((token, expires)), _) => {
+                    self.scrubbed(&token, expires);
                     self.minted.refresh(Some(token));
                     self.held
                         .lock()
@@ -339,9 +337,24 @@ impl Minting {
         Ok(unkept)
     }
 
+    /// It, each token it mints or opens known to `scrubber` until it can
+    /// no longer be valid (ADR-0089).
+    pub(crate) fn scrubbing(&mut self, scrubber: Option<Scrubber>) {
+        self.scrubber = scrubber;
+    }
+
+    /// `token`, valid until `expires`, known to its scrubber, where it has
+    /// one, until it can no longer be valid.
+    fn scrubbed(&self, token: &Secret<String>, expires: Timestamp) {
+        if let Some(scrubber) = &self.scrubber {
+            scrubber.keep_until(token, expires);
+        }
+    }
+
     /// `minted` held as its token, with its installation, its App or else
     /// `app`, and when it expires.
     fn hold(&self, minted: InstallationToken, app: Option<u64>) {
+        self.scrubbed(&minted.token, minted.expires);
         self.minted.refresh(Some(minted.token));
         *self.held.lock().unwrap_or_else(PoisonError::into_inner) = Held {
             id: Some(minted.installation),
@@ -476,9 +489,9 @@ pub(crate) async fn refreshed_by<G: Signer, H: Http, T: Tokens>(
 /// makes at `now`, signed by `signer` with `key`.
 async fn jwt<G: Signer>(
     signer: &G,
-    (app, issuer, key): (&str, &str, &Secret),
+    (app, issuer, key): (&str, &str, &Secret<String>),
     now: Timestamp,
-) -> Result<Secret, Unminted> {
+) -> Result<Secret<String>, Unminted> {
     let assertion = herald_wire::github_app::assertion(issuer, now);
     let signature = signer
         .sign(Algorithm::RsaSha256, key, assertion.as_bytes())
@@ -502,11 +515,11 @@ async fn jwt<G: Signer>(
 /// Where the App signs nothing, no token is minted, or the one minted
 /// holds more than it was asked for, saying why.
 pub async fn variables_token<G: Signer, H: Http>(
-    (name, app, key): (&str, &GithubApp, Secret),
+    (name, app, key): (&str, &GithubApp, Secret<String>),
     repository: &str,
     (signer, http): (&G, &H),
     now: Timestamp,
-) -> Result<(Secret, Timestamp), String> {
+) -> Result<(Secret<String>, Timestamp), String> {
     let unminted = |why: &dyn std::fmt::Display| {
         format!("the GitHub App {name} minted no token for the repository's variables: {why}")
     };

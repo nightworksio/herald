@@ -504,7 +504,7 @@ impl Releases {
         let token = self.token.as_ref();
         let releases = if self.signals.takes(Signal::Release) {
             let request = self.origin.releases_request(cursor, token)?;
-            let url = request.url.expose();
+            let url = request.url.expose().to_string();
             let first = self.ask(http, request).await?;
             Some(self.releases_back(http, (first, url), cursor).await?)
         } else {
@@ -513,7 +513,7 @@ impl Releases {
         let kept = cursor.and_then(|cursor| cursor.validators(Signal::Tag));
         let tags = if self.signals.takes(Signal::Tag) {
             let request = self.origin.tags_request(kept, token)?;
-            let url = request.url.expose();
+            let url = request.url.expose().to_string();
             Some((self.ask(http, request).await?, url))
         } else {
             None

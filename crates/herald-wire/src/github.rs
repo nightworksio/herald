@@ -1,7 +1,8 @@
 //! The requests GitHub's REST API takes, from GitHub's own API or a GitHub
 //! Enterprise Server's.
 
-use herald_ports::{Method, Request, Secret, SecretText};
+use herald_ports::{Method, Request};
+use lunarlight_secret::{Secret, SecretText};
 
 /// GitHub's own API, where no GitHub Enterprise Server's is named.
 pub const API: &str = "https://api.github.com";
@@ -108,7 +109,7 @@ pub fn headed(request: Request) -> Request {
 
 /// A request to GitHub's REST API at `url`, carrying `token`.
 #[must_use]
-pub fn request(method: Method, url: String, token: Secret) -> Request {
+pub fn request(method: Method, url: String, token: Secret<String>) -> Request {
     headed(Request::new(method, SecretText::plain(url))).bearer(token)
 }
 
@@ -211,12 +212,12 @@ mod tests {
         let request = request(
             Method::Post,
             "https://api.github.com/repos/o/r".to_owned(),
-            Secret::new("TOKEN", "hunter2"),
+            Secret::named("TOKEN", "hunter2"),
         );
         assert_eq!(
             request.to_string(),
             format!(
-                "POST https://api.github.com/repos/o/r\nAccept: application/vnd.github+json\nX-GitHub-Api-Version: 2022-11-28\nUser-Agent: {USER_AGENT}\nAuthorization: Bearer «secret:TOKEN»"
+                "POST https://api.github.com/repos/o/r\nAccept: application/vnd.github+json\nX-GitHub-Api-Version: 2022-11-28\nUser-Agent: {USER_AGENT}\nAuthorization: Bearer [REDACTED:TOKEN]"
             )
         );
     }

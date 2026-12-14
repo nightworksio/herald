@@ -10,7 +10,8 @@ use herald_config::Config;
 use herald_core::DestinationName;
 use herald_environment::EnvSecrets;
 use herald_kinds::{Made, Served, Setup, SetupStep, SetupTask};
-use herald_ports::{Http, Request, Response, Secrets};
+use herald_ports::{Http, Request, Response};
+use lunarlight_secret::Secrets;
 
 use super::cli::{Discording, Matrixing, Setting, Slacking};
 use super::output::say;
@@ -116,7 +117,7 @@ pub(crate) async fn set_up(
     for named in needs.secrets {
         read.push(
             secrets
-                .secret(&named.secret)
+                .get(&named.secret)
                 .await
                 .map_err(|error| error.to_string())?,
         );

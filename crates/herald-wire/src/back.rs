@@ -374,7 +374,7 @@ pub async fn read<E: Send>(
         let Some(asked) = weighing.onward(after) else {
             break;
         };
-        url = asked.url.expose();
+        url = asked.url.expose().to_string();
         let answer = answered(http.send(asked).await)?;
         read.later.push(answer);
     }

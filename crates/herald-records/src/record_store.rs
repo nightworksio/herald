@@ -878,7 +878,7 @@ mod tests {
 
     #[test]
     fn a_sealed_store_keeps_every_record_and_trusts_none_it_did_not_seal() {
-        let seal = || Seal::new(herald_ports::Secret::new("HERALD_STORE_KEY", "k"));
+        let seal = || Seal::new(lunarlight_secret::Secret::named("HERALD_STORE_KEY", "k"));
         let sealed = RecordStore::new(Memory::default()).sealed(seal());
         pollster::block_on(async {
             herald_testing::store_conformance(&sealed).await.unwrap();

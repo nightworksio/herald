@@ -8,9 +8,10 @@ use herald_core::{DestinationName, Feed, FeedItem, Publication};
 use herald_flows::{Connected, Ports, Publishing, Stop, prepare, publish};
 use herald_peers::keys::method;
 use herald_peers::pages::{Log, listing, signed};
-use herald_ports::{Algorithm, CryptoError, Published as _, Secret, Signer};
+use herald_ports::{Algorithm, CryptoError, Published as _, Signer};
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_secret::Secret;
 
 use crate::harness::{Failing, Fault, NOON, Script, broken, healthy};
 
@@ -477,7 +478,7 @@ impl Signer for Sized {
     async fn sign(
         &self,
         _: Algorithm,
-        key: &Secret,
+        key: &Secret<String>,
         message: &[u8],
     ) -> Result<Vec<u8>, CryptoError> {
         Ok(herald_testing::fake_ed25519(
@@ -486,7 +487,11 @@ impl Signer for Sized {
         ))
     }
 
-    async fn public(&self, algorithm: Algorithm, key: &Secret) -> Result<Vec<u8>, CryptoError> {
+    async fn public(
+        &self,
+        algorithm: Algorithm,
+        key: &Secret<String>,
+    ) -> Result<Vec<u8>, CryptoError> {
         FakeSigner.public(algorithm, key).await
     }
 }
@@ -494,13 +499,22 @@ impl Signer for Sized {
 struct Unsigning;
 
 impl Signer for Unsigning {
-    async fn sign(&self, _: Algorithm, key: &Secret, _: &[u8]) -> Result<Vec<u8>, CryptoError> {
+    async fn sign(
+        &self,
+        _: Algorithm,
+        key: &Secret<String>,
+        _: &[u8],
+    ) -> Result<Vec<u8>, CryptoError> {
         Err(CryptoError::BadKey {
-            name: key.name().to_owned(),
+            name: key.name().unwrap_or_default().to_owned(),
         })
     }
 
-    async fn public(&self, algorithm: Algorithm, key: &Secret) -> Result<Vec<u8>, CryptoError> {
+    async fn public(
+        &self,
+        algorithm: Algorithm,
+        key: &Secret<String>,
+    ) -> Result<Vec<u8>, CryptoError> {
         FakeSigner.public(algorithm, key).await
     }
 }

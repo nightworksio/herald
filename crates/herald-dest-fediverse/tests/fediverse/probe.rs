@@ -4,15 +4,15 @@
 use herald_core::Delivery;
 use herald_dest_fediverse::{Mastodon, RouteOptions};
 use herald_kinds::{Probe, Probing, Reach, Recorded};
-use herald_ports::Secret;
 use herald_testing::{Fixture, Replay};
 use jiff::Timestamp;
+use lunarlight_secret::Secret;
 use serde_json::json;
 
 fn mastodon(route: RouteOptions) -> Mastodon {
     Mastodon::new(
         "https://mastodon.example",
-        Secret::new("HERALD_MASTODON_TOKEN", "test-token"),
+        Secret::named("HERALD_MASTODON_TOKEN", "test-token"),
         route,
     )
 }

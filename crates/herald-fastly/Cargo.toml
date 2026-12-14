@@ -29,5 +29,8 @@ herald-records.workspace = true
 herald-store-fastly-kv.workspace = true
 herald-testing.workspace = true
 
+[dependencies]
+lunarlight-secret.workspace = true
+
 [lints]
 workspace = true

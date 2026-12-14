@@ -1,9 +1,10 @@
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
-use herald_ports::{Http, Secret};
+use herald_ports::Http;
 use herald_records::RecordStore;
 use herald_wire::github;
+use lunarlight_secret::Secret;
 
 use crate::written::Written;
 
@@ -17,14 +18,19 @@ pub struct GitBranch {
     pub(crate) api: String,
     pub(crate) repository: String,
     pub(crate) branch: String,
-    pub(crate) token: Secret,
+    pub(crate) token: Secret<String>,
 }
 
 impl GitBranch {
     /// The branch `branch` of `repository` (`owner/name`), or `herald-state`,
     /// reached at `api` or GitHub's own API with `token`.
     #[must_use]
-    pub fn new(repository: &str, token: Secret, branch: Option<&str>, api: Option<&str>) -> Self {
+    pub fn new(
+        repository: &str,
+        token: Secret<String>,
+        branch: Option<&str>,
+        api: Option<&str>,
+    ) -> Self {
         Self {
             api: github::api(api),
             repository: repository.to_owned(),

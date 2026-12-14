@@ -260,7 +260,7 @@ fn an_actor_reads_no_posts_back_and_delivers_to_its_own_followers() {
     let reached = Reached::new(herald_dest_fediverse::ActivityPub::new(
         "herald.example",
         "",
-        herald_ports::Secret::new("HERALD_ACTIVITYPUB_KEY", "the-key"),
+        lunarlight_secret::Secret::named("HERALD_ACTIVITYPUB_KEY", "the-key"),
         herald_dest_fediverse::ActorRouteOptions {
             actor: "php-mutation-gate".to_owned(),
             content_warning: None,

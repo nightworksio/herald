@@ -9,8 +9,9 @@ use herald_config::{Config, Rule};
 use herald_core::{Printed, Rerun, SourceName, grouped};
 use herald_kinds::UNWRITTEN;
 use herald_kinds::{Credential, Source};
-use herald_ports::{Base, Clock, DynSecrets, Http, Secret, Signer, Store, Timer};
+use herald_ports::{Base, Clock, Http, Signer, Store, Timer};
 use jiff::SignedDuration;
+use lunarlight_secret::{DynSecrets, Secret};
 
 use crate::announce::{Ports, Stop};
 use crate::deciding::decided_rows;
@@ -197,7 +198,7 @@ pub(crate) async fn read_credential<H>(
     (source, connected): (&Source, &Connected<H>),
     secrets: &dyn DynSecrets,
     name: &SourceName,
-) -> Result<Option<(Credential, Option<Secret>)>, String> {
+) -> Result<Option<(Credential, Option<Secret<String>>)>, String> {
     if let Some((minted, key)) = connected.mintings.iter().find_map(|(minting, _)| {
         minting
             .minted_for(name)
@@ -207,7 +208,7 @@ pub(crate) async fn read_credential<H>(
     }
     match source.token() {
         Some(named) => secrets
-            .secret_boxed(&named.secret)
+            .get_boxed(&named.secret)
             .await
             .map(|secret| Some((Credential::Named(secret.clone()), Some(secret))))
             .map_err(|error| error.to_string()),

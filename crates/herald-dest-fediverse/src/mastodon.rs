@@ -2,8 +2,9 @@ use herald_core::{
     Announcement, Bullet, Declined, Emphases, Entry, Escape, Features, Fences, Heading, Limits,
     Links, Markup, Measure, MentionStyle, Pins, Profile, ReadBack, Sent, Step, Threads, Waits,
 };
-use herald_ports::{Http, HttpError, Learned, Request, Secret};
+use herald_ports::{Http, HttpError, Learned, Request};
 use jiff::SignedDuration;
+use lunarlight_secret::Secret;
 
 use crate::options::RouteOptions;
 use crate::read::read;
@@ -37,7 +38,7 @@ pub(crate) const PLATFORM: &str = "Mastodon";
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Mastodon {
     pub(crate) server: String,
-    pub(crate) token: Secret,
+    pub(crate) token: Secret<String>,
     pub(crate) route: RouteOptions,
     pub(crate) read_back: ReadBack,
     pub(crate) waits: Waits,
@@ -55,7 +56,7 @@ impl Mastodon {
     /// The account whose access token is `token`, on the server at `server`,
     /// for a route whose Mastodon options are `route`.
     #[must_use]
-    pub fn new(server: &str, token: Secret, route: RouteOptions) -> Self {
+    pub fn new(server: &str, token: Secret<String>, route: RouteOptions) -> Self {
         Self {
             server: server.trim_end_matches('/').to_owned(),
             token,

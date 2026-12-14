@@ -3,9 +3,10 @@
 use herald_core::Kind;
 use herald_core::PrereleaseRule;
 use herald_core::itself::unversioned;
-use herald_ports::{Response, Secret};
+use herald_ports::Response;
 use herald_sources_forge::{Forge, Hooked, Origin, Repository, Signals, SourceOptions, Token};
 use herald_wire::SourceError;
+use lunarlight_secret::Secret;
 use proptest::prelude::*;
 use serde_json::{Value, json};
 
@@ -218,7 +219,7 @@ fn a_poll_finds_the_published_releases_newest_first() {
 
 #[test]
 fn the_requests_carry_a_forgejo_token_and_ask_codeberg_where_no_api_is_named() {
-    let named = Token::Named(Secret::new("CODEBERG_TOKEN", "hunter2"));
+    let named = Token::Named(Secret::named("CODEBERG_TOKEN", "hunter2"));
     assert_eq!(
         unversioned(
             &source(None)
@@ -230,11 +231,11 @@ fn the_requests_carry_a_forgejo_token_and_ask_codeberg_where_no_api_is_named() {
             "GET https://codeberg.org/api/v1/repos/forgejo/forgejo/releases?limit=30",
             "Accept: application/json",
             "User-Agent: herald/«version» (+https://github.com/nightworksio/herald)",
-            "Authorization: token «secret:CODEBERG_TOKEN»",
+            "Authorization: token [REDACTED:CODEBERG_TOKEN]",
         ]
         .join("\n")
     );
-    let run = Token::Run(Secret::new("GITHUB_TOKEN", "hunter2"));
+    let run = Token::Run(Secret::named("GITHUB_TOKEN", "hunter2"));
     let own = source(Some("https://forge.example/api/v1"));
     assert_eq!(
         unversioned(
@@ -246,7 +247,7 @@ fn the_requests_carry_a_forgejo_token_and_ask_codeberg_where_no_api_is_named() {
             "GET https://forge.example/api/v1/repos/forgejo/forgejo/releases/tags/v17.0.1",
             "Accept: application/json",
             "User-Agent: herald/«version» (+https://github.com/nightworksio/herald)",
-            "Authorization: token «secret:GITHUB_TOKEN»",
+            "Authorization: token [REDACTED:GITHUB_TOKEN]",
         ]
         .join("\n")
     );

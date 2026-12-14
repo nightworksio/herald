@@ -4,8 +4,9 @@
 use std::fmt;
 
 use herald_core::SecretRef;
-use herald_ports::{Boxed, DynHttp, Secret};
+use herald_ports::{Boxed, DynHttp};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_secret::Secret;
 
 use crate::{Approval, OpenPull, Unpolled};
 
@@ -77,7 +78,7 @@ pub trait TokenApprover: fmt::Debug + Send + Sync {
     fn approved_by<'a>(
         &'a self,
         api: &'a dyn DynHttp,
-        token: &'a Secret,
+        token: &'a Secret<String>,
         approval: Approval<'a>,
     ) -> Boxed<'a, Result<Vec<String>, Unpolled>>;
 
@@ -89,7 +90,7 @@ pub trait TokenApprover: fmt::Debug + Send + Sync {
     fn lifetime<'a>(
         &'a self,
         api: &'a dyn DynHttp,
-        token: &'a Secret,
+        token: &'a Secret<String>,
     ) -> Boxed<'a, Result<Lifetime, Unpolled>>;
 
     /// The id and username of the user `token` is of, read through `api`
@@ -101,7 +102,7 @@ pub trait TokenApprover: fmt::Debug + Send + Sync {
     fn user<'a>(
         &'a self,
         api: &'a dyn DynHttp,
-        token: &'a Secret,
+        token: &'a Secret<String>,
     ) -> Boxed<'a, Result<(u64, String), Unpolled>>;
 
     /// The username of the GitLab user `id`, read through `api` with the

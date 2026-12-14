@@ -3,7 +3,8 @@
 
 use herald_core::Delivery;
 use herald_kinds::{Audience, Probe, Recorded};
-use herald_ports::{Credential, Http, Method, SecretText};
+use herald_ports::{Credential, Http, Method};
+use lunarlight_secret::SecretText;
 use serde::Deserialize;
 
 use crate::audience::{Channel, server, within};

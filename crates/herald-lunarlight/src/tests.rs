@@ -2,78 +2,10 @@ use std::net::{IpAddr, Ipv4Addr};
 use std::sync::Mutex;
 
 use super::*;
+use lunarlight_secret::{Secret, SecretText};
 
-fn token() -> Secret {
-    Secret::new("TOKEN", "hunter2")
-}
-
-fn lunarlights_token() -> lunarlight_secret::Secret<String> {
-    lunarlight_secret::Secret::named("TOKEN", "hunter2")
-}
-
-fn expiring() -> Secret {
-    Secret::expiring(
-        "MINTED",
-        "ghs_1",
-        Timestamp::from_second(1_800_000_000).unwrap(),
-    )
-}
-
-fn unnamed() -> lunarlight_secret::Secret<String> {
-    lunarlight_secret::Secret::new("hunter2")
-}
-
-#[test]
-fn a_named_secret_crosses_either_way_whole() {
-    assert_eq!(secret_to_lunarlight(&token()), Ok(lunarlights_token()));
-    assert_eq!(secret_to_herald(&lunarlights_token()), Ok(token()));
-    let crossed = secret_to_herald(&lunarlights_token()).unwrap();
-    assert_eq!(crossed.expires(), None);
-    assert_eq!(crossed.expose(), "hunter2");
-}
-
-#[test]
-fn an_expiring_secret_or_an_unnamed_one_does_not_cross() {
-    assert_eq!(
-        secret_to_lunarlight(&expiring()),
-        Err(Unbridged::Expiring {
-            name: "MINTED".to_owned()
-        })
-    );
-    assert_eq!(secret_to_herald(&unnamed()), Err(Unbridged::Unnamed));
-}
-
-fn texts() -> (SecretText, lunarlight_secret::SecretText) {
-    (
-        SecretText::plain("Bot ").then_secret(token()).then("!"),
-        lunarlight_secret::SecretText::plain("Bot ")
-            .and_secret(lunarlights_token())
-            .and("!"),
-    )
-}
-
-#[test]
-fn a_text_crosses_either_way_segment_by_segment() {
-    let (heralds, lunarlights) = texts();
-    assert_eq!(text_to_lunarlight(&heralds), lunarlights.clone());
-    assert_eq!(text_to_herald(&lunarlights), Ok(heralds));
-    assert_eq!(
-        text_to_lunarlight(&SecretText::default()),
-        lunarlight_secret::SecretText::default()
-    );
-}
-
-#[test]
-fn a_text_s_expiring_secret_crosses_without_its_expiry_and_an_unnamed_one_does_not_cross() {
-    assert_eq!(
-        text_to_lunarlight(&SecretText::plain("Bearer ").then_secret(expiring())),
-        lunarlight_secret::SecretText::plain("Bearer ")
-            .and_secret(lunarlight_secret::Secret::named("MINTED", "ghs_1"))
-    );
-    assert_eq!(
-        text_to_herald(&lunarlight_secret::SecretText::plain("Bearer ").and_secret(unnamed())),
-        Err(Unbridged::Unnamed)
-    );
+fn token() -> Secret<String> {
+    Secret::named("TOKEN", "hunter2")
 }
 
 const METHODS: [(Method, lunarlight_http::Method); 5] = [
@@ -97,7 +29,8 @@ fn each_method_herald_sends_crosses_either_way_and_a_head_does_not() {
 }
 
 fn requests() -> (Request, lunarlight_http::Request) {
-    let (heralds, lunarlights) = texts();
+    let heralds = SecretText::plain("Bot ").and_secret(token()).and("!");
+    let lunarlights = heralds.clone();
     (
         Request::new(Method::Post, SecretText::plain("https://example.org/a"))
             .header("Authorization", heralds)
@@ -133,34 +66,6 @@ fn a_request_crosses_either_way_whole() {
 }
 
 #[test]
-fn a_request_s_expiring_secret_crosses_to_lunarlight_without_its_expiry_and_back_plain() {
-    let minted = || SecretText::plain("Bearer ").then_secret(expiring());
-    let lunarlights = || {
-        lunarlight_secret::SecretText::plain("Bearer ")
-            .and_secret(lunarlight_secret::Secret::named("MINTED", "ghs_1"))
-    };
-    let heralds = Request::new(Method::Get, SecretText::plain("https://example.org/a"));
-    let headed = request_to_lunarlight(heralds.clone().header("Authorization", minted()));
-    assert_eq!(headed.headers.get("Authorization"), Some(&lunarlights()));
-    let addressed = request_to_lunarlight(Request {
-        url: minted(),
-        ..heralds
-    });
-    assert_eq!(addressed.url, lunarlights());
-    let back = request_to_herald(addressed).unwrap();
-    let crossed = back
-        .url
-        .segments()
-        .iter()
-        .find_map(|segment| match segment {
-            Segment::Secret(secret) => Some(secret.clone()),
-            Segment::Plain(_) => None,
-        });
-    assert_eq!(crossed.as_ref().map(Secret::expires), Some(None));
-    assert_eq!(crossed, Some(expiring()));
-}
-
-#[test]
 fn a_request_herald_cannot_hold_does_not_cross_to_herald() {
     let (_, lunarlights) = requests();
     let addressed = lunarlight_http::Request {
@@ -175,19 +80,9 @@ fn a_request_herald_cannot_hold_does_not_cross_to_herald() {
     assert_eq!(request_to_herald(unaddressable), Err(Unbridged::Addressed));
     let head = lunarlight_http::Request {
         method: lunarlight_http::Method::Head,
-        ..lunarlights.clone()
+        ..lunarlights
     };
     assert_eq!(request_to_herald(head), Err(Unbridged::Head));
-    let unnamed_url = lunarlight_http::Request {
-        url: lunarlight_secret::SecretText::secret(unnamed()),
-        ..lunarlights.clone()
-    };
-    assert_eq!(request_to_herald(unnamed_url), Err(Unbridged::Unnamed));
-    let unnamed_header = lunarlights.header(
-        "Authorization",
-        lunarlight_secret::SecretText::secret(unnamed()),
-    );
-    assert_eq!(request_to_herald(unnamed_header), Err(Unbridged::Unnamed));
 }
 
 #[test]
@@ -459,16 +354,6 @@ fn a_timer_waits_as_the_timer_it_bridges() {
 #[test]
 fn each_refusal_reads_as_a_sentence() {
     let said = [
-        (
-            Unbridged::Expiring {
-                name: "MINTED".to_owned(),
-            },
-            "the secret MINTED expires, and a Lunarlight secret holds no expiry",
-        ),
-        (
-            Unbridged::Unnamed,
-            "the secret has no name, and every herald secret has one",
-        ),
         (
             Unbridged::Head,
             "the request is a HEAD, which herald does not send",

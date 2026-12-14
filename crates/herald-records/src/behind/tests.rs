@@ -1,5 +1,6 @@
-use herald_ports::{Response, Secret, SqlError};
+use herald_ports::{Response, SqlError};
 use herald_testing::{ScriptedHttp, ScriptedSql};
+use lunarlight_secret::Secret;
 
 use super::*;
 
@@ -21,7 +22,7 @@ fn behind(answers: Vec<Response>) -> Behind<ScriptedHttp> {
     Behind::new(
         ScriptedHttp::new(answers),
         URL,
-        Secret::new("HERALD_STORE_TOKEN", "t0ken"),
+        Secret::named("HERALD_STORE_TOKEN", "t0ken"),
     )
 }
 
@@ -57,7 +58,7 @@ fn a_transaction_is_one_request_carrying_its_statements_and_reads_back_each_answ
     assert!(request.sealed);
     let shown = request.to_string();
     assert!(
-        shown.contains("Authorization: Bearer «secret:HERALD_STORE_TOKEN»"),
+        shown.contains("Authorization: Bearer [REDACTED:HERALD_STORE_TOKEN]"),
         "{shown}"
     );
     assert!(shown.contains("Content-Type: application/json"), "{shown}");

@@ -1,4 +1,5 @@
-use herald_ports::{Method, Secret, SecretText};
+use herald_ports::Method;
+use lunarlight_secret::{Secret, SecretText};
 use serde_json::json;
 
 use super::*;
@@ -11,7 +12,7 @@ fn message(content: &str) -> Request {
     )
     .header(
         "Authorization",
-        SecretText::plain("Bot ").then_secret(Secret::new("TOKEN", "hunter2")),
+        SecretText::plain("Bot ").and_secret(Secret::named("TOKEN", "hunter2")),
     )
     .body(json!({ "content": content }).to_string())
 }
@@ -20,7 +21,7 @@ fn fixture() -> Fixture {
     Fixture::from_json(
         r#"{"exchanges":[{
             "request":{"method":"POST","url":"https://discord.com/api/v10/channels/1/messages",
-                "headers":{"Authorization":"Bot «secret:TOKEN»"},"body":{"content":"hi"}},
+                "headers":{"Authorization":"Bot [REDACTED:TOKEN]"},"body":{"content":"hi"}},
             "response":{"status":200,"headers":{"Content-Type":"application/json"},"body":{"id":"9"}}
         }]}"#,
     )
@@ -36,7 +37,7 @@ fn a_request_is_recorded_with_its_secrets_redacted_and_its_json_as_json() {
             url: "https://discord.com/api/v10/channels/1/messages".to_owned(),
             headers: BTreeMap::from([(
                 "Authorization".to_owned(),
-                "Bot «secret:TOKEN»".to_owned()
+                "Bot [REDACTED:TOKEN]".to_owned()
             )]),
             body: Some(json!({ "content": "hi" })),
         }
@@ -150,7 +151,7 @@ fn a_secret_that_scrubbing_would_hide_is_found_before_it_is_scrubbed() {
     )
     .header(
         "Authorization",
-        SecretText::plain("Bot ").then_secret(Secret::new("TOKEN", digits)),
+        SecretText::plain("Bot ").and_secret(Secret::named("TOKEN", digits)),
     )
     .body(json!({ "content": "hi" }).to_string());
     let mut answered = echo(digits);
@@ -215,7 +216,7 @@ fn a_secret_sent_through_the_recorder_never_reaches_the_written_file() {
     pollster::block_on(recorder.send(message("hi"))).unwrap();
     let written = recorder.fixture(&Scrub::default()).unwrap().to_json();
     assert!(!written.contains("hunter2"), "{written}");
-    assert!(written.contains("«secret:TOKEN»"));
+    assert!(written.contains("[REDACTED:TOKEN]"));
 }
 
 #[test]

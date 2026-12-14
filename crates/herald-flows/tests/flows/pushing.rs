@@ -11,9 +11,10 @@ use herald_kinds::{DestinationKind as _, Permit, declares};
 use herald_peers::digest::content_digest;
 use herald_peers::keys::method;
 use herald_peers::multibase::ed25519_public;
-use herald_ports::{Algorithm, CryptoError, Ledger, Secret, Signer};
+use herald_ports::{Algorithm, CryptoError, Ledger, Signer};
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner, fake_ed25519, path_of};
 use jiff::SignedDuration;
+use lunarlight_secret::Secret;
 use serde_json::Value;
 
 use crate::harness::{Failing, Fault, NOON, Script, event, healthy, outcome};
@@ -23,7 +24,7 @@ use crate::pulls::{DOMAIN, OLD};
 pub(crate) const PUSHED_TO: &str = "POST https://herald.example/v1/inbox/inbox";
 /// A request for the run's ID token meant for the peer.
 const ASKED: &str =
-    "GET «secret:ACTIONS_ID_TOKEN_REQUEST_URL»&audience=https%3A%2F%2Fherald.example";
+    "GET [REDACTED:ACTIONS_ID_TOKEN_REQUEST_URL]&audience=https%3A%2F%2Fherald.example";
 
 /// Why an event that is not public is pushed to no peer that takes no
 /// private events.
@@ -87,13 +88,17 @@ impl Signer for Sized {
     async fn sign(
         &self,
         _: Algorithm,
-        key: &Secret,
+        key: &Secret<String>,
         message: &[u8],
     ) -> Result<Vec<u8>, CryptoError> {
         Ok(fake_ed25519(key.expose().as_bytes(), message))
     }
 
-    async fn public(&self, algorithm: Algorithm, key: &Secret) -> Result<Vec<u8>, CryptoError> {
+    async fn public(
+        &self,
+        algorithm: Algorithm,
+        key: &Secret<String>,
+    ) -> Result<Vec<u8>, CryptoError> {
         FakeSigner.public(algorithm, key).await
     }
 }

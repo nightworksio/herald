@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 
 use herald_core::{Scheme, SourceName, status};
 use herald_kinds::{Hooked, Source};
-use herald_ports::{Clock, Secret, Store, Verifier};
+use herald_ports::{Clock, Store, Verifier};
+use lunarlight_secret::Secret;
 
 use super::jobs::{Job, Member};
 use super::replies::{Answered, missing, refused, text_reply, unread};
@@ -18,8 +19,8 @@ use crate::verification::{Checking, Verified, admitted, verified};
 /// and each GitHub App's, by the App (ADR-0041).
 #[derive(Debug, Clone, Default)]
 pub struct Webhooks {
-    pub(crate) sources: BTreeMap<SourceName, Secret>,
-    pub(crate) apps: BTreeMap<String, Secret>,
+    pub(crate) sources: BTreeMap<SourceName, Secret<String>>,
+    pub(crate) apps: BTreeMap<String, Secret<String>>,
 }
 
 /// What a delivery whose release is left to announce is answered.
@@ -52,7 +53,7 @@ fn accepted(job: Job, what: &str) -> Answered {
 /// `secret`, verified and admitted once, or the answer refusing it.
 async fn checked<S: Store, C: Clock, G, V: Verifier, H, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
-    (to, scheme, secret): (&str, Scheme, &Secret),
+    (to, scheme, secret): (&str, Scheme, &Secret<String>),
     inbound: &Inbound<'_>,
 ) -> Result<Verified, Box<Answered>> {
     let store = serving.ports.store;

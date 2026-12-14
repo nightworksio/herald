@@ -3,10 +3,9 @@ use std::future::{Future, ready};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use herald_kinds::{KvAt, SqlAt};
-use herald_ports::{
-    Base, CryptoError, Http, HttpError, Request, Response, Secret, Signer, Verifier,
-};
+use herald_ports::{Base, CryptoError, Http, HttpError, Request, Response, Signer, Verifier};
 use herald_testing::{FakeClock, FakeKv, FakeSecrets, FakeSigner, FakeVerifier, ScriptedSql};
+use lunarlight_secret::Secret;
 
 use super::*;
 
@@ -45,18 +44,22 @@ impl Signer for Signing {
     async fn sign(
         &self,
         algorithm: Algorithm,
-        key: &Secret,
+        key: &Secret<String>,
         message: &[u8],
     ) -> Result<Vec<u8>, CryptoError> {
         if self.0 == Fault::RefusesToSign {
             return Err(CryptoError::BadKey {
-                name: key.name().to_owned(),
+                name: key.name().unwrap_or_default().to_owned(),
             });
         }
         FakeSigner.sign(algorithm, key, message).await
     }
 
-    async fn public(&self, algorithm: Algorithm, key: &Secret) -> Result<Vec<u8>, CryptoError> {
+    async fn public(
+        &self,
+        algorithm: Algorithm,
+        key: &Secret<String>,
+    ) -> Result<Vec<u8>, CryptoError> {
         FakeSigner.public(algorithm, key).await
     }
 }

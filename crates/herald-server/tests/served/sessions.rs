@@ -354,7 +354,7 @@ async fn socket_mode_acknowledges_answers_and_reopens_when_slack_disconnects() {
             200,
             r#"{"ok": true, "url": "wss://wss-primary.slack.com/link"}"#,
         ),
-        answer("«secret:the command's response URL»", 200, "ok"),
+        answer("[REDACTED:the command's response URL]", 200, "ok"),
         answer(
             "/apps.connections.open",
             200,
@@ -393,9 +393,9 @@ async fn a_command_beyond_what_the_server_answers_at_once_is_said_and_left() {
             200,
             r#"{"ok": true, "url": "wss://wss-primary.slack.com/link"}"#,
         ),
-        answer("«secret:the command's response URL»", 200, "ok"),
-        answer("«secret:the command's response URL»", 200, "ok"),
-        answer("«secret:the command's response URL»", 200, "ok"),
+        answer("[REDACTED:the command's response URL]", 200, "ok"),
+        answer("[REDACTED:the command's response URL]", 200, "ok"),
+        answer("[REDACTED:the command's response URL]", 200, "ok"),
     ]);
     let world = World::new("slack", answers, sockets).await;
     let unanswered = |line: &str| line.ends_with("was not answered: no more is answered at once");

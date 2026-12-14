@@ -49,6 +49,7 @@ herald-store-markers.workspace = true
 herald-store-postgres.workspace = true
 herald-store-repo-variables.workspace = true
 herald-store-sqlite.workspace = true
+lunarlight-secret.workspace = true
 
 [lints]
 workspace = true

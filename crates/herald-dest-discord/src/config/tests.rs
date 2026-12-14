@@ -54,8 +54,8 @@ fn nothing(_: &str) -> Result<String, String> {
     Err("no file".to_owned())
 }
 
-fn secret() -> Secret {
-    Secret::new("HERALD_DISCORD_TOKEN", "bot-token")
+fn secret() -> Secret<String> {
+    Secret::named("HERALD_DISCORD_TOKEN", "bot-token")
 }
 
 fn messages(faults: &[Fault]) -> Vec<(Option<&str>, &str)> {
@@ -264,7 +264,7 @@ fn interacting(interactions: &Value) -> Interacting {
 fn reply() -> Reply {
     Reply {
         id: "900".to_owned(),
-        token: Secret::new("interaction", "interaction-token"),
+        token: Secret::named("interaction", "interaction-token"),
     }
 }
 
@@ -450,7 +450,7 @@ fn every_id_in_a_discord_path_is_percent_encoded_in_its_one_place() {
     let url =
         crate::request::endpoint("https://discord.com/api/v10", &["channels", "1?x=#"]).unwrap();
     assert_eq!(
-        url.expose(),
+        url.expose().as_str(),
         "https://discord.com/api/v10/channels/1%3Fx%3D%23"
     );
 }

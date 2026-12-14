@@ -17,10 +17,11 @@ use herald_pages::{
     ended, named,
 };
 use herald_ports::{
-    Activity as _, Base, Clock, DynSecrets, Http, LinkKeys as _, OperatorToken, Sealing, Secret,
-    Signer, Store, Verifier,
+    Activity as _, Base, Clock, Http, LinkKeys as _, OperatorToken, Sealing, Signer, Store,
+    Verifier,
 };
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_secret::{DynSecrets, Secret};
 
 use super::replies::{Answered, LOCATION, missing, refusal, replied, unmethodical};
 use super::{Inbound, Serving};
@@ -234,7 +235,7 @@ async fn done<S: Store, C: Clock, G: Signer, V, H: Http, P, K>(
         let asked = Device {
             user_code,
             verification,
-            device_code: Secret::new("the device code", device_code),
+            device_code: Secret::named("the device code", device_code),
             interval: SignedDuration::ZERO,
             expires: until.duration_since(serving.ports.clock.now()),
         };
@@ -470,7 +471,7 @@ fn reached<'s, S, C, G, V, H, P, K>(
 async fn client_secret<H>(
     reached: &Reached<'_, H>,
     sign_in: &StatusSignIn,
-) -> Result<Secret, Box<Answered>> {
+) -> Result<Secret<String>, Box<Answered>> {
     let reference = sign_in
         .client_secret
         .as_ref()
@@ -478,7 +479,7 @@ async fn client_secret<H>(
         .map_err(unavailable)?;
     reached
         .secrets
-        .secret_boxed(&reference.secret)
+        .get_boxed(&reference.secret)
         .await
         .map_err(|error| {
             unavailable(format!(
@@ -504,7 +505,7 @@ fn callback<S, C, G, V, H, P, K>(
 /// The link key, made and kept where the store keeps none, as a secret.
 async fn key<S: Store, C, G: Signer, V, H, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
-) -> Result<Secret, Box<Answered>> {
+) -> Result<Secret<String>, Box<Answered>> {
     let keys = serving
         .ports
         .store
@@ -519,7 +520,7 @@ async fn key<S: Store, C, G: Signer, V, H, P, K>(
         .map(|bytes| hex(&bytes));
     kept_key(keys, made)
         .await
-        .map(|key| Secret::new(NAME, key.key))
+        .map(|key| Secret::named(NAME, key.key))
         .map_err(unavailable)
 }
 

@@ -4,7 +4,8 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll};
 
-use herald_ports::{Frame, HttpError, SecretText, Socket, Sockets};
+use herald_ports::{Frame, HttpError, Socket, Sockets};
+use lunarlight_secret::SecretText;
 
 use crate::lock;
 
@@ -111,7 +112,7 @@ impl Socket for ScriptedSocket {
             Some(left) => *left -= 1,
             None => {}
         }
-        lock(&self.sent).push(frame.expose());
+        lock(&self.sent).push(frame.expose().to_string());
         Ok(())
     }
 

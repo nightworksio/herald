@@ -115,7 +115,7 @@ fn a_dry_run_prints_every_request_redacted_and_sends_and_keeps_nothing() {
     );
     assert!(
         dry.out
-            .contains("Authorization: Bot «secret:HERALD_DISCORD_TOKEN»")
+            .contains("Authorization: Bot [REDACTED:HERALD_DISCORD_TOKEN]")
     );
     assert!(!dry.out.contains("discord-token"));
     assert!(

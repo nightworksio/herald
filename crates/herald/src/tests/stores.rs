@@ -328,7 +328,7 @@ fn postgres(name: &str) -> Option<String> {
     let schema = format!("{name}_{}", std::process::id());
     on_tokio(async {
         let sql = herald_native::NativePostgres::connect(
-            &herald_ports::Secret::new("URL", url.as_str()),
+            &lunarlight_secret::Secret::named("URL", url.as_str()),
             herald_native::Timeouts {
                 connect: herald_store_postgres::CONNECT_TIMEOUT,
                 statement: herald_store_postgres::STATEMENT_TIMEOUT,
@@ -418,7 +418,7 @@ fn a_postgres_store_that_cannot_be_reached_or_read_stops_the_run() {
     on_tokio(async {
         use herald_ports::Sql as _;
         let sql = herald_native::NativePostgres::connect(
-            &herald_ports::Secret::new("URL", url.as_str()),
+            &lunarlight_secret::Secret::named("URL", url.as_str()),
             herald_native::Timeouts {
                 connect: herald_store_postgres::CONNECT_TIMEOUT,
                 statement: herald_store_postgres::STATEMENT_TIMEOUT,

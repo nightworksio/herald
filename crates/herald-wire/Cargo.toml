@@ -16,6 +16,7 @@ jiff.workspace = true
 lunarlight-crypto.workspace = true
 lunarlight-http.workspace = true
 lunarlight-oci.workspace = true
+lunarlight-secret.workspace = true
 lunarlight-version.workspace = true
 serde.workspace = true
 serde_json.workspace = true

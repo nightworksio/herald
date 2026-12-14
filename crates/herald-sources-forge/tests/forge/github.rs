@@ -3,9 +3,10 @@
 use herald_core::PrereleaseRule;
 use herald_core::itself::unversioned;
 use herald_core::{Cursor, Kind, Polled, Problem, prerelease_version};
-use herald_ports::{Response, Secret};
+use herald_ports::Response;
 use herald_sources_forge::{Forge, Hooked, Origin, Repository, Signals, SourceOptions, Token};
 use herald_wire::SourceError;
+use lunarlight_secret::Secret;
 use proptest::prelude::*;
 use serde_json::{Value, json};
 
@@ -586,7 +587,7 @@ fn a_poll_with_nothing_new_or_a_refusal_says_so() {
 
 #[test]
 fn the_requests_ask_conditionally_with_herald_s_user_agent() {
-    let token = Token::Run(Secret::new("GITHUB_TOKEN", "hunter2"));
+    let token = Token::Run(Secret::named("GITHUB_TOKEN", "hunter2"));
     let cursor = Cursor {
         seen: Vec::new(),
         etag: Some("W/\"abc\"".to_owned()),
@@ -604,7 +605,7 @@ fn the_requests_ask_conditionally_with_herald_s_user_agent() {
             "Accept: application/vnd.github+json",
             "X-GitHub-Api-Version: 2022-11-28",
             "User-Agent: herald/«version» (+https://github.com/nightworksio/herald)",
-            "Authorization: Bearer «secret:GITHUB_TOKEN»",
+            "Authorization: Bearer [REDACTED:GITHUB_TOKEN]",
             "If-None-Match: W/\"abc\"",
             "If-Modified-Since: Sat, 31 Oct 2026 05:17:30 GMT",
         ]

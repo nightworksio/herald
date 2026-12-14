@@ -4,9 +4,10 @@ use herald_flows::{
     Answered, Connected, Did, FollowError, Followed, Handing, Inbound, Job, Outcome, Ports,
     Serving, Stop, answer, busy, prepare, unplaced, unworked, work,
 };
-use herald_ports::{Admitted, Algorithm, CryptoError, Deliveries, Ledger, Secret, Signer};
+use herald_ports::{Admitted, Algorithm, CryptoError, Deliveries, Ledger, Signer};
 use herald_records::MemoryKeyring;
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner, FakeTimer, FakeVerifier};
+use lunarlight_secret::Secret;
 
 use crate::harness::{Failing, Fault, Script, allowed, broken, healthy, keys_in};
 use crate::inbound::{ANA, ANA_KEY, FOLLOW, activity, at, borrowed, document};
@@ -379,15 +380,20 @@ fn unadmitted() -> Outcome {
 struct Keyless;
 
 impl Signer for Keyless {
-    async fn sign(&self, _: Algorithm, key: &Secret, _: &[u8]) -> Result<Vec<u8>, CryptoError> {
+    async fn sign(
+        &self,
+        _: Algorithm,
+        key: &Secret<String>,
+        _: &[u8],
+    ) -> Result<Vec<u8>, CryptoError> {
         Err(CryptoError::BadKey {
-            name: key.name().to_owned(),
+            name: key.name().unwrap_or_default().to_owned(),
         })
     }
 
-    async fn public(&self, _: Algorithm, key: &Secret) -> Result<Vec<u8>, CryptoError> {
+    async fn public(&self, _: Algorithm, key: &Secret<String>) -> Result<Vec<u8>, CryptoError> {
         Err(CryptoError::BadKey {
-            name: key.name().to_owned(),
+            name: key.name().unwrap_or_default().to_owned(),
         })
     }
 }
@@ -431,7 +437,7 @@ fn an_actor_whose_key_cannot_be_read_is_not_served() {
         )
     );
     assert_eq!(
-        pollster::block_on(Keyless.sign(Algorithm::RsaSha256, &Secret::new("K", "v"), b"")),
+        pollster::block_on(Keyless.sign(Algorithm::RsaSha256, &Secret::named("K", "v"), b"")),
         Err(CryptoError::BadKey {
             name: "K".to_owned()
         })

@@ -510,7 +510,7 @@ impl Asking<'_> {
         let parse = self.origin.reading().parse;
         let mut answers = Vec::new();
         for listing in self.listings(cursor)? {
-            let url = listing.request.url.expose();
+            let url = listing.request.url.expose().to_string();
             let answer = http
                 .send(listing.request)
                 .await

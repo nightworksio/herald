@@ -11,7 +11,8 @@ use herald_kinds::{
 };
 use herald_peers::discovery::inbox_of;
 use herald_peers::feed;
-use herald_ports::{Base, Boxed, DynHttp, DynMarkers, HttpError, Method, Response, Secret};
+use herald_ports::{Base, Boxed, DynHttp, DynMarkers, HttpError, Method, Response};
+use lunarlight_secret::Secret;
 use schemars::JsonSchema;
 use serde::Deserialize;
 
@@ -372,7 +373,7 @@ impl DestinationConfig for PushOptions {
         Some((profile(), None))
     }
 
-    fn reach(&self, placed: &Placed, base: &str, secret: Secret) -> Option<Reached> {
+    fn reach(&self, placed: &Placed, base: &str, secret: Secret<String>) -> Option<Reached> {
         self.reach_reading(placed, base, (secret, Vec::new()))
     }
 
@@ -380,7 +381,7 @@ impl DestinationConfig for PushOptions {
         &self,
         placed: &Placed,
         _: &str,
-        (secret, read): (Secret, Vec<Secret>),
+        (secret, read): (Secret<String>, Vec<Secret<String>>),
     ) -> Option<Reached> {
         placed.of::<PushRouteOptions>()?;
         let peered = self.peered.as_ref()?;
@@ -433,17 +434,17 @@ pub struct Push {
 #[derive(Debug, Clone, PartialEq)]
 enum Proof {
     /// The instance's newest key.
-    Key(Secret),
+    Key(Secret<String>),
     /// A token asked of GitHub Actions for each push.
     Requested {
         /// Where.
-        url: Secret,
+        url: Secret<String>,
         /// With what.
-        token: Secret,
+        token: Secret<String>,
     },
     /// The run's tokens read from its variables, and which of them were
     /// presented.
-    Read(Vec<Secret>, herald_kinds::Presented),
+    Read(Vec<Secret<String>>, herald_kinds::Presented),
 }
 
 impl Reach for Push {

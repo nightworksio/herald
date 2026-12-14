@@ -24,9 +24,10 @@ use herald_config::{Config, Uses};
 use herald_core::media;
 use herald_environment::{EnvSecrets, SystemClock};
 use herald_flows::{Admission, Inbound, Reply};
-use herald_ports::{Clock as _, Http, Method, Request, Secret, SecretText, Secrets as _};
+use herald_ports::{Clock as _, Http, Method, Request};
 use herald_server::Heard;
 use jiff::Timestamp;
+use lunarlight_secret::{Secret, SecretText, Secrets as _};
 use serde_json::{Value, json};
 
 use super::output::Logged;
@@ -76,9 +77,9 @@ enum Unread {
 /// The function's region and its role's credentials, as Lambda sets them.
 struct Role {
     region: String,
-    access_key_id: Secret,
-    secret_access_key: Secret,
-    session_token: Option<Secret>,
+    access_key_id: Secret<String>,
+    secret_access_key: Secret<String>,
+    session_token: Option<Secret<String>>,
 }
 
 impl Role {
@@ -97,9 +98,9 @@ impl Role {
         }
         Ok(Self {
             region,
-            access_key_id: secrets.secret(id).await.map_err(|_| Unread::Unset(id))?,
-            secret_access_key: secrets.secret(key).await.map_err(|_| Unread::Unset(key))?,
-            session_token: secrets.secret(token).await.ok(),
+            access_key_id: secrets.get(id).await.map_err(|_| Unread::Unset(id))?,
+            secret_access_key: secrets.get(key).await.map_err(|_| Unread::Unset(key))?,
+            session_token: secrets.get(token).await.ok(),
         })
     }
 

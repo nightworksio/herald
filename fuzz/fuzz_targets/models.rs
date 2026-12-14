@@ -7,8 +7,9 @@ use std::collections::BTreeMap;
 
 use herald_core::{Options, Question};
 use herald_models::{Asked, KeyHeader, Model, Speaks, bedrock};
-use herald_ports::{Response, Secret};
+use herald_ports::Response;
 use libfuzzer_sys::fuzz_target;
+use lunarlight_secret::Secret;
 
 fuzz_target!(|bytes: &[u8]| {
     let options = Options::new(BTreeMap::from([
@@ -41,8 +42,8 @@ fuzz_target!(|bytes: &[u8]| {
             tokens: 512,
             aws: Some(bedrock::Keys {
                 region: "eu-west-1".to_owned(),
-                access_key_id: Secret::new("AWS_ACCESS_KEY_ID", "AKIDEXAMPLE"),
-                secret_access_key: Secret::new("AWS_SECRET_ACCESS_KEY", "fuzzed"),
+                access_key_id: Secret::named("AWS_ACCESS_KEY_ID", "AKIDEXAMPLE"),
+                secret_access_key: Secret::named("AWS_SECRET_ACCESS_KEY", "fuzzed"),
                 session_token: None,
             }),
             binding: Some("AI".to_owned()),

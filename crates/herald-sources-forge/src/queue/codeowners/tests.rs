@@ -1,6 +1,7 @@
 use herald_core::{CodeOwner, CodeownersRef};
-use herald_ports::{Response, Secret};
+use herald_ports::Response;
 use herald_testing::ScriptedHttp;
+use lunarlight_secret::Secret;
 
 use super::*;
 use crate::SourceOptions;
@@ -51,7 +52,7 @@ fn read_kept(
     codeowning: &Codeowning,
     kept: Option<&KeptCodeowners>,
 ) -> Result<Option<Found>, Unpolled> {
-    let token = Token::Named(Secret::new("TOKEN", "t"));
+    let token = Token::Named(Secret::named("TOKEN", "t"));
     pollster::block_on(found(
         &Erased(http),
         (&origin(forge), Some(&token)),
@@ -296,7 +297,7 @@ impl herald_ports::Http for Capped {
 fn no_more_of_a_file_than_the_source_reads_is_downloaded_and_a_longer_one_is_refused_unread() {
     let most = herald_core::MOST_CODEOWNERS_READ + 16;
     let body = format!("*.md @docs\n#{}\n", "x".repeat(most - 12));
-    let token = Token::Named(Secret::new("TOKEN", "t"));
+    let token = Token::Named(Secret::named("TOKEN", "t"));
     let asked = |places: &Codeowning, answers: Vec<Response>| {
         let http = Capped(ScriptedHttp::new(answers));
         let read = pollster::block_on(found(

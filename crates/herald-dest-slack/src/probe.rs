@@ -4,7 +4,8 @@
 use herald_core::Delivery;
 use herald_core::status;
 use herald_kinds::Probe;
-use herald_ports::{Credential, Http, Secret, SecretText};
+use herald_ports::{Credential, Http};
+use lunarlight_secret::{Secret, SecretText};
 use serde_json::{Map, Value};
 
 use crate::read::{json, quoted, text};
@@ -50,7 +51,7 @@ fn lacking(granted: &str, delivery: &Delivery) -> Vec<String> {
 
 /// What Slack answers an empty post to the incoming webhook `url`, which
 /// it refuses before anything reaches the channel.
-async fn webhook<H: Http>(slack: &Slack, http: &H, url: &Secret) -> Probe {
+async fn webhook<H: Http>(slack: &Slack, http: &H, url: &Secret<String>) -> Probe {
     let empty = posted_json(
         slack,
         SecretText::secret(url.clone()),

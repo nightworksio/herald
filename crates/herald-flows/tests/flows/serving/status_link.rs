@@ -220,15 +220,20 @@ impl LinkKeys for Raced {
 struct Unsigning;
 
 impl Signer for Unsigning {
-    async fn sign(&self, _: Algorithm, key: &Secret, _: &[u8]) -> Result<Vec<u8>, CryptoError> {
+    async fn sign(
+        &self,
+        _: Algorithm,
+        key: &Secret<String>,
+        _: &[u8],
+    ) -> Result<Vec<u8>, CryptoError> {
         Err(CryptoError::Unsealable {
-            name: key.name().to_owned(),
+            name: key.name().unwrap_or_default().to_owned(),
         })
     }
 
-    async fn public(&self, _: Algorithm, key: &Secret) -> Result<Vec<u8>, CryptoError> {
+    async fn public(&self, _: Algorithm, key: &Secret<String>) -> Result<Vec<u8>, CryptoError> {
         Err(CryptoError::Unsealable {
-            name: key.name().to_owned(),
+            name: key.name().unwrap_or_default().to_owned(),
         })
     }
 }

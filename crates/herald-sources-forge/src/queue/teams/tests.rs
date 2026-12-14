@@ -1,6 +1,7 @@
 use herald_kinds::Queue as _;
-use herald_ports::{Response, Secret};
+use herald_ports::Response;
 use herald_testing::ScriptedHttp;
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 use super::*;
@@ -34,7 +35,7 @@ fn origin(forge: Forge, api: Option<&str>, repository: &str) -> Origin {
 }
 
 fn read(http: &ScriptedHttp, origin: &Origin, owner: &str) -> Result<Teamed, Unpolled> {
-    let token = Token::Named(Secret::new("TOKEN", "t"));
+    let token = Token::Named(Secret::named("TOKEN", "t"));
     let read = pollster::block_on(teams(&Erased(http), (origin, Some(&token)), owner));
     assert_eq!(
         crate::declared::undeclared(origin.forge(), origin.api(), &http.called()),
