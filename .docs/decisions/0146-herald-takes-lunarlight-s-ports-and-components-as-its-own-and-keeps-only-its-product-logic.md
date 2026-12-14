@@ -1,0 +1,94 @@
+# ADR-0146: herald takes Lunarlight's ports and components as its own, and keeps only its product logic
+
+**Status:** Accepted; supersedes [ADR-0143](0143-herald-takes-lunarlight-components-behind-its-own-apis.md) decisions 1, 3 and 8 and its `public` row; amends [ADR-0005](0005-an-announcement-is-sent-once-and-finished-if-interrupted.md), [ADR-0090](0090-a-forgejo-repository-keeps-herald-s-records-on-a-branch-as-a-github-one-does.md) and [ADR-0103](0103-a-gitlab-project-keeps-herald-s-records-on-a-branch-as-numbered-versions-each-written-by-one-commit.md) on how a branch holds herald's records
+**Date:** 2026-12-14
+
+## Context
+
+ADR-0143 took Lunarlight's components behind herald's own APIs: herald kept
+its types, its ports and its errors, and converted to and from Lunarlight's
+in `herald-lunarlight`. Lunarlight's ports were lifted from herald's, so
+most conversions carried a value across unchanged, and each kept two
+definitions of the same thing in step.
+
+Lunarlight now holds a component for most of what herald does that is not
+herald's own product: its HTTP, key-value, SQL, secret, clock, timer,
+crypto, socket and retry ports; their adapters for each host; the forge
+APIs, registries, chat services, mail, models, feeds, webhooks,
+ActivityPub, signatures, CI output, YAML, TOML editing, git config, JSON
+Schema and the test fakes. Each answers the same in Rust, TypeScript and
+PHP, held to shared test vectors.
+
+Read at Lunarlight `88f21c6e1`:
+
+- A `lunarlight_secret::Secret` shows as `[REDACTED:NAME]`, where herald's
+  showed as `«secret:NAME»`.
+- `lunarlight-store-forge`'s `BranchKv` keeps each value in a file on a
+  branch with a write stamp on its first line, and refuses a file without
+  one. The records herald keeps on a branch hold no stamp.
+- `lunarlight-egress`'s `outward::internal` judges an IPv4-compatible
+  address in `::/96` by the IPv4 address it carries.
+
+## Decision
+
+1. **herald uses Lunarlight's ports and types directly.** Where a
+   Lunarlight component does a piece of work, herald calls it and names its
+   types: `Secret`, `SecretText`, `Request`, `Response`, `HttpError`,
+   `Http`, `Kv`, `Sql`, `Clock`, `Timer`, the crypto, socket and retry
+   ports, and every component's own. `herald-ports` keeps herald's product
+   ports alone: the record store and its parts, markers, the keyring,
+   inference, the operator token. `herald-lunarlight`'s bridges are
+   removed. ADR-0143 decision 1 is superseded.
+2. **herald's product logic stays herald's.** Events, routes and the
+   ledger, merge queues and their views, templates and announcement
+   wording, the record store and its catalog, the config's schema and
+   presets, the flows and the CLI's wizards, the peer federation protocol,
+   the Actions-cache and repository-variables stores, the status page and
+   the composition of all of it are herald's code.
+3. **A swap is one concern per commit, and herald's tests keep their
+   answers.** A test whose only change is a type, a constructor or an
+   import moves with the swap. A test whose answer would change stops the
+   swap until this ADR lists the difference, as ADR-0143's list does.
+   ADR-0143 decision 3 is superseded.
+4. **A secret shows as Lunarlight shows it, `[REDACTED:NAME]`**, in logs,
+   previews, `herald doctor` and every page of the documentation.
+5. **A branch keeps herald's records as `BranchKv` keeps a value**, with
+   its write stamp on the first line, on GitHub, GitLab and Forgejo. A
+   branch written before this decision is rewritten once, as the
+   `## Migration` section of the change that makes it says.
+6. **An address is public where Lunarlight's `outward::internal` says it
+   is.** herald's own refusal of `::/96` is removed; an IPv4-compatible
+   address is judged by the IPv4 address it carries.
+7. **What is listed.** ADR-0143's table of facades (decision 8) is
+   superseded: a crate's `Cargo.toml` names the Lunarlight crates it uses.
+   Where a swap answers otherwise than herald's former code, the
+   difference is listed below, with the owner's decision.
+
+## Differences
+
+Where a swap answers otherwise than herald's former code, beyond what
+the decisions above say:
+
+- None yet.
+
+## Alternatives
+
+- **Keep herald's surface (ADR-0143).** Every port and value is defined
+  twice and converted at each crossing, and every Lunarlight change is
+  followed by a bridge change. Rejected by the owner on 2026-12-14.
+- **Keep `«secret:NAME»`**, with Lunarlight letting a consumer choose its
+  marker. herald would differ from every other Lunarlight consumer in the
+  one place a reader looks for a leak. Rejected by the owner on 2026-12-14.
+- **Keep herald's branch stores, or have `BranchKv` read a file without a
+  stamp.** The first keeps a second branch store; the second makes
+  Lunarlight read a format no Lunarlight store writes. The owner chose a
+  one-time rewrite on 2026-12-14.
+- **Keep refusing all of `::/96`.** Decided against by the owner on
+  2026-12-14: herald follows Lunarlight's shared rule.
+
+## Consequences
+
+- herald's crates name Lunarlight's types, and a Lunarlight change to one
+  reaches herald's code at the next revision.
+- A deployment that keeps its records on a branch rewrites them once.
+- The logs and previews show secrets as `[REDACTED:NAME]`.

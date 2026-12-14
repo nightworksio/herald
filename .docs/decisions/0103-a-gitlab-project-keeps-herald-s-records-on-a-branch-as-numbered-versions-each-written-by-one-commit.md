@@ -1,6 +1,6 @@
 # ADR-0103: A GitLab project keeps herald's records on a branch, as numbered versions each written by one commit
 
-**Status:** Accepted
+**Status:** Accepted; how a branch holds herald's records amended by [ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md) on 2026-12-14
 **Date:** 2026-11-28
 
 ## Context
