@@ -14,6 +14,7 @@ base64.workspace = true
 jiff.workspace = true
 lunarlight-clock.workspace = true
 lunarlight-crypto.workspace = true
+lunarlight-csv.workspace = true
 lunarlight-glob.workspace = true
 lunarlight-http.workspace = true
 lunarlight-token.workspace = true

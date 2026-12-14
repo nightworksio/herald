@@ -2,6 +2,7 @@
 //! an ActivityPub destination write it: the mode, who takes a follow, the
 //! follower caps, and shared block lists.
 
+use lunarlight_csv::{Delimiter, Reading};
 use schemars::JsonSchema;
 use serde::Deserialize;
 use url::{Host, Url};
@@ -89,13 +90,17 @@ const SEVERITIES: [&str; 2] = ["suspend", "silence"];
 ///
 /// # Errors
 ///
-/// The first row whose domain is not one, naming its line.
+/// Where the text is no CSV, and else the first row whose domain is not
+/// one, naming its line.
 fn blocked_domains(csv: &str) -> Result<Vec<String>, String> {
+    let table = Reading::new()
+        .delimiter(Delimiter::Comma)
+        .text(csv)
+        .map_err(|error| format!("{error}; give the list as Mastodon exports it"))?;
     let mut blocked = Vec::new();
-    for (index, row) in csv.lines().enumerate() {
-        let mut fields = row.split(',').map(str::trim);
-        let domain = fields.next().unwrap_or_default();
-        let severity = fields.next().unwrap_or_default();
+    for row in table.rows() {
+        let domain = row.cell(0).trim();
+        let severity = row.cell(1).trim();
         if domain.is_empty() || matches!(domain, "domain" | "#domain") {
             continue;
         }
@@ -109,7 +114,7 @@ fn blocked_domains(csv: &str) -> Result<Vec<String>, String> {
         if !crate::domain(&ascii) {
             return Err(format!(
                 "line {} names no domain; give each row a domain first",
-                index + 1
+                row.line()
             ));
         }
         blocked.push(ascii);
@@ -191,6 +196,19 @@ mod tests {
         assert_eq!(
             blocked_domains("https://spam.example/users/x\n"),
             Err("line 1 names no domain; give each row a domain first".to_owned())
+        );
+        assert_eq!(
+            blocked_domains(
+                "\"quoted.example\",\"suspend\"\nok.example,suspend,\"a\nb\"\nbad!,x\n"
+            ),
+            Ok(listed(&["quoted.example", "ok.example"]))
+        );
+        assert_eq!(
+            blocked_domains("ok.example\n\"open.example,suspend\n"),
+            Err(
+                "line 2: a quoted cell has no closing quote; give the list as Mastodon exports it"
+                    .to_owned()
+            )
         );
     }
 

@@ -88,6 +88,11 @@ the decisions above say:
   against `[server.work] spare`
   (`herald-compose/src/composed/stepping.rs:70`), by the owner's rule
   that wording takes Lunarlight's.
+- **A shared block list is read as CSV.** lunarlight-csv reads the list
+  as RFC 4180 writes CSV: a quoted cell is read without its quotes and
+  may hold a comma or a line end, and a quote never closed refuses the
+  list, naming its line. A Mastodon export quotes only its comments, so
+  every list Mastodon writes reads as before.
 
 ## Alternatives
 
