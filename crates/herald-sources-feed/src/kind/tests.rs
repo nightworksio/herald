@@ -77,6 +77,7 @@ fn a_feed_s_url_is_written_or_named_by_the_secret_holding_it() {
         FeedUrl::Plain("https://blog.example/feed.xml".to_owned())
     );
     assert_eq!(written.token(), None);
+    assert_eq!(written.projects(), ["blog.example"]);
     let held = secret_options();
     assert_eq!(
         held.url,
@@ -178,6 +179,17 @@ fn a_feed_whose_secret_is_unread_or_no_web_address_fails_its_poll_naming_the_sec
         "{failed}"
     );
     assert!(!failed.contains("hunter2"), "{failed}");
+    let herald_kinds::Polling::One(written) = options("ftp://feed.example/x").poller(None, false)
+    else {
+        panic!("a source of one is polled as one");
+    };
+    let failed = pollster::block_on(written.polled(&http, None, jiff::Timestamp::UNIX_EPOCH))
+        .unwrap_err()
+        .into_reason();
+    assert!(
+        failed.contains("\"ftp://feed.example/x\" is not a web address"),
+        "{failed}"
+    );
     assert_eq!(http.called(), Vec::new());
 }
 
