@@ -5,8 +5,10 @@
 
 use herald_kinds::{Unpolled, Writers, WritingApp};
 use herald_ports::{Answered as _, Answering as _};
-use herald_wire::yaml::{MOST_BYTES, Yaml, get};
+use herald_wire::yaml::{MOST_BYTES, options, why};
+use lunarlight_ci::workflow::{Access, Workflow, WorkflowKind};
 use lunarlight_http::DynHttp;
+use lunarlight_yaml::Kind;
 use serde::Deserialize;
 
 use super::ForgeMergeReader;
@@ -38,9 +40,6 @@ const INSTALLATIONS: &str = "the Apps installed on the repository's owner";
 
 /// The access that writes, as GitHub names it.
 const WRITE: &str = "write";
-
-/// The permission that grants every scope write.
-const WRITE_ALL: &str = "write-all";
 
 /// The scope of a repository's contents, as GitHub names it.
 const CONTENTS: &str = "contents";
@@ -213,35 +212,28 @@ async fn text(
 /// contents: each job by its own permissions, else by the workflow's, else
 /// by the repository's default; or why it was not read.
 fn written(text: &str) -> Result<Writes, String> {
-    let Some(workflow) =
-        herald_wire::yaml::loaded(text).map_err(|why| format!("it is a file {why}"))?
-    else {
-        return Ok(Writes::No);
+    let workflow = match Workflow::read(text, &options()) {
+        Ok(workflow) => workflow,
+        Err(error) => {
+            return match error.reason() {
+                WorkflowKind::Yaml(Kind::Empty) => Ok(Writes::No),
+                WorkflowKind::Yaml(kind) => Err(format!("it is a file {}", why(kind, &error))),
+                _ => Err(format!("it is a file that is not a workflow ({error})")),
+            };
+        }
     };
-    let top = get(&workflow, "permissions");
+    let top = workflow.permissions();
     let mut writes = Writes::No;
-    for (_, job) in get(&workflow, "jobs")
-        .and_then(Yaml::as_hash)
-        .into_iter()
-        .flatten()
-    {
-        match get(job, "permissions").or(top) {
-            Some(permissions) if grants(permissions) => return Ok(Writes::Yes),
+    for job in workflow.jobs() {
+        match job.permissions().or(top) {
+            Some(permissions) if permissions.access(CONTENTS) == Access::Write => {
+                return Ok(Writes::Yes);
+            }
             Some(_) => {}
             None => writes = Writes::ByDefault,
         }
     }
     Ok(writes)
-}
-
-/// Whether `permissions`, as a workflow or a job writes them, grants write
-/// to the repository's contents.
-fn grants(permissions: &Yaml) -> bool {
-    match permissions {
-        Yaml::String(all) => all == WRITE_ALL,
-        Yaml::Hash(_) => get(permissions, CONTENTS).and_then(Yaml::as_str) == Some(WRITE),
-        _ => false,
-    }
 }
 
 /// Each App installed on the repository's owner with Contents write, or

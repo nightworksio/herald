@@ -107,6 +107,7 @@ lunarlight-units = { git = "https://github.com/nightworksio/lunarlight", rev = "
 lunarlight-version = { git = "https://github.com/nightworksio/lunarlight", rev = "4ce778cc5ff8d4d834f485b0ee28593375809c36" }
 lunarlight-webhook = { git = "https://github.com/nightworksio/lunarlight", rev = "4ce778cc5ff8d4d834f485b0ee28593375809c36" }
 lunarlight-xml = { git = "https://github.com/nightworksio/lunarlight", rev = "4ce778cc5ff8d4d834f485b0ee28593375809c36" }
+lunarlight-yaml = { git = "https://github.com/nightworksio/lunarlight", rev = "4ce778cc5ff8d4d834f485b0ee28593375809c36" }
 cargo_metadata = "0.23"
 libtest-mimic = "0.8"
 minijinja = { version = "3", default-features = false, features = ["builtins", "fuel", "multi_template", "serde"] }
@@ -139,7 +140,6 @@ tokio = { version = "1", default-features = false }
 tokio-rustls = { version = "0.26", default-features = false }
 webpki-roots = "1"
 zeroize = { version = "1.9", default-features = false, features = ["alloc"] }
-yaml-rust2 = { version = "0.13.2", default-features = false }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

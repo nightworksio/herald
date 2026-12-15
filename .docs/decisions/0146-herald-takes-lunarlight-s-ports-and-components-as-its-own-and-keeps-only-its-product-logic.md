@@ -476,6 +476,22 @@ the decisions above say:
   each line of a value kept or sent with its expiry is held on its own
   too.
 
+- A workflow file is read by `lunarlight-yaml`, a plain `<<` read as
+  the key it is written as, as GitHub's reader reads it (the owner's
+  decision). A file with a key twice, a tag, a key that is no scalar,
+  more than one document, an integer past 64 bits, or values that say
+  more than 1 MiB once its aliases are expanded is not read, said as
+  `which is not read (line N: …)`, where herald read its first document
+  and the last of two keys. A file that is no YAML is said as `which is
+  not YAML (line N: the text is not YAML)`, in place of the parser's own
+  message. `herald init` reads a step's `uses`, `run`, `with` and `env`
+  values only where they are text: a number or a boolean names no token.
+- The check of who may write a GitHub repository's branches reads a
+  workflow's permissions as `lunarlight-ci`'s `Workflow` reads them, and
+  a workflow in a shape the runner refuses, such as a permission that is
+  not `read`, `write` or `none`, is not read, said as `it is a file that
+  is not a workflow (line N: …)`, where herald took it to grant nothing.
+
 ## Alternatives
 
 - **Keep herald's surface (ADR-0143).** Every port and value is defined

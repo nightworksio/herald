@@ -219,7 +219,7 @@ fn each_known_step_is_read_with_its_token_and_its_line() {
         ),
     ];
     for (text, expected) in table {
-        let found = made("release.yml", &text);
+        let found = made("release.yml", &text).unwrap();
         assert_eq!(found.first(), expected.as_ref(), "{text}");
     }
 }
@@ -357,7 +357,7 @@ fn on_forgejo_any_release_a_workflow_makes_is_a_doubt() {
 #[test]
 fn an_anchor_s_step_is_read_where_its_alias_stands() {
     let text = "on: push\njobs:\n  a:\n    steps:\n      - &publish\n        run: gh release create v1\n        env:\n          GH_TOKEN: ${{ github.token }}\n  b:\n    steps:\n      - *publish\n";
-    let found = made("release.yml", text);
+    let found = made("release.yml", text).unwrap();
     assert_eq!(
         found
             .iter()

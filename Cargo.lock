@@ -1160,12 +1160,14 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-gitconfig",
  "lunarlight-http",
+ "lunarlight-lines",
  "lunarlight-redact",
  "lunarlight-schema",
  "lunarlight-secret",
  "lunarlight-shown",
  "lunarlight-socket",
  "lunarlight-store",
+ "lunarlight-yaml",
  "pollster",
  "rpassword",
  "same-file",
@@ -1176,7 +1178,6 @@ dependencies = [
  "tokio",
  "toml",
  "toml_edit",
- "yaml-rust2",
 ]
 
 [[package]]
@@ -1856,9 +1857,11 @@ dependencies = [
  "herald-testing",
  "herald-wire",
  "jiff",
+ "lunarlight-ci",
  "lunarlight-codeowners",
  "lunarlight-http",
  "lunarlight-secret",
+ "lunarlight-yaml",
  "pollster",
  "proptest",
  "schemars",
@@ -2218,10 +2221,10 @@ dependencies = [
  "lunarlight-oci",
  "lunarlight-secret",
  "lunarlight-version",
+ "lunarlight-yaml",
  "pollster",
  "serde",
  "serde_json",
- "yaml-rust2",
 ]
 
 [[package]]
@@ -5693,16 +5696,6 @@ dependencies = [
  "rusticata-macros",
  "thiserror 2.0.21",
  "time",
-]
-
-[[package]]
-name = "yaml-rust2"
-version = "0.13.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4a8af4469040402b7fe43c26575bab9a3069f0717c4a2931ecf4fb8728ee4cec"
-dependencies = [
- "arraydeque",
- "hashlink",
 ]
 
 [[package]]

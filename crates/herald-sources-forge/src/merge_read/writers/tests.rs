@@ -192,15 +192,23 @@ fn a_job_s_permissions_stand_in_place_of_the_workflow_s() {
             "jobs:\n  a:\n    permissions:\n      contents: read\n  b:\n    runs-on: x\n",
             Writes::ByDefault,
         ),
-        (
-            "permissions:\n  - contents\njobs:\n  a:\n    runs-on: x\n",
-            Writes::No,
-        ),
         ("on: push\n", Writes::No),
         ("", Writes::No),
     ] {
         assert_eq!(written(text), Ok(writes), "{text}");
     }
+}
+
+#[test]
+fn a_workflow_github_refuses_is_not_read() {
+    assert_eq!(
+        written("permissions:\n  - contents\njobs:\n  a:\n    runs-on: x\n"),
+        Err("it is a file that is not a workflow (line 2: a value is not in the shape a runner reads a workflow in)".to_owned())
+    );
+    assert_eq!(
+        written("jobs: {}\njobs: {}\n"),
+        Err("it is a file which is not read (line 2: a mapping has a key twice)".to_owned())
+    );
 }
 
 #[test]

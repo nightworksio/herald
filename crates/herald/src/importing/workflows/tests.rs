@@ -178,20 +178,22 @@ fn a_file_that_is_not_yaml_or_is_empty_is_told_unread() {
 
 #[test]
 fn a_secret_is_read_from_its_expression_alone_and_an_announcer_by_its_owner_and_name() {
-    let secret = |text: &str| secret_of(&Yaml::String(text.to_owned()));
+    let read = |text: &str| herald_wire::yaml::loaded(text).unwrap().unwrap();
+    let secret = |text: &str| secret_of(read(&format!("{text:?}")).root());
     assert_eq!(secret("${{ secrets.A_1 }}").as_deref(), Some("A_1"));
     assert_eq!(secret("${{secrets.B}}").as_deref(), Some("B"));
     assert_eq!(secret("${{ secrets.A-1 }}"), None);
     assert_eq!(secret("${{ vars.A }}"), None);
     assert_eq!(secret("https://hooks.slack.com/x"), None);
-    assert_eq!(secret_of(&Yaml::Integer(1)), None);
+    let one = read("1");
+    assert_eq!(secret_of(one.root()), None);
     assert_eq!(
         announcer("SlackAPI/slack-github-action@abc"),
         Some(Chat::Slack)
     );
     assert_eq!(announcer("slackapi/slack-github-action-fork@v1"), None);
-    assert_eq!(strings(Some(&Yaml::Integer(1))), Vec::<String>::new());
-    assert_eq!(triggers(Some(&Yaml::Integer(1))).len(), 0);
+    assert_eq!(strings(Some(one.root())), Vec::<String>::new());
+    assert_eq!(triggers(Some(one.root())).len(), 0);
 }
 
 /// A workflow holding `values` values once its alias is expanded.

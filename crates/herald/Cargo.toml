@@ -50,10 +50,12 @@ lunarlight-clock.workspace = true
 lunarlight-crypto.workspace = true
 lunarlight-gitconfig.workspace = true
 lunarlight-http.workspace = true
+lunarlight-lines.workspace = true
 lunarlight-redact.workspace = true
 lunarlight-secret.workspace = true
 lunarlight-shown.workspace = true
 lunarlight-socket.workspace = true
+lunarlight-yaml.workspace = true
 rpassword.workspace = true
 same-file.workspace = true
 schemars.workspace = true
@@ -62,7 +64,6 @@ serde_json.workspace = true
 tokio = { workspace = true, features = ["fs", "io-std", "io-util", "macros", "net", "rt", "signal"] }
 toml = { workspace = true, features = ["display"] }
 toml_edit.workspace = true
-yaml-rust2.workspace = true
 
 [dev-dependencies]
 base64.workspace = true

@@ -5,12 +5,11 @@
 //! refs they name an action at are read too, so `herald doctor --online`
 //! judges herald's Action at each (ADR-0117).
 
-use std::collections::HashMap;
 use std::path::Path;
 
-use herald_wire::yaml::refused;
-use yaml_rust2::parser::{Event, MarkedEventReceiver, Parser};
-use yaml_rust2::scanner::{Marker, TScalarStyle};
+use herald_wire::yaml::{Node, loaded};
+use lunarlight_lines::{Ends, Place};
+use lunarlight_yaml::{Style, Value};
 
 use super::workflow::Ci;
 use crate::importing::workflows::listed;
@@ -248,12 +247,12 @@ fn judged(ci: Ci, dir: &str, files: &[(String, Result<String, String>)]) -> Dete
     let mut unread = None;
     for (name, read) in files {
         let why = match read {
-            Ok(text) => match refused(text) {
-                None => {
-                    found.extend(made(name, text));
+            Ok(text) => match made(name, text) {
+                Ok(made) => {
+                    found.extend(made);
                     continue;
                 }
-                Some(why) => why,
+                Err(why) => why,
             },
             Err(why) => why.clone(),
         };
@@ -294,200 +293,50 @@ fn judged(ci: Ci, dir: &str, files: &[(String, Result<String, String>)]) -> Dete
     }
 }
 
-/// A value of a workflow file, with the line it begins on.
-#[derive(Debug, Clone)]
-struct Node {
-    line: usize,
-    value: Value,
+/// The text of a workflow file read, which the line of a value is counted
+/// in.
+#[derive(Clone, Copy)]
+struct Read<'t> {
+    text: &'t str,
 }
 
-/// What a node holds.
-#[derive(Debug, Clone)]
-enum Value {
-    Text { text: String, literal: bool },
-    Table(Vec<(String, Node)>),
-    List(Vec<Node>),
-}
-
-impl Node {
-    /// The value of `key`, where it is a table holding it.
-    fn get(&self, key: &str) -> Option<&Self> {
-        let Value::Table(entries) = &self.value else {
-            return None;
-        };
-        entries
-            .iter()
-            .find(|(name, _)| name == key)
-            .map(|(_, node)| node)
+impl Read<'_> {
+    /// The line `node` begins on, from one.
+    fn line(&self, node: Node<'_>) -> usize {
+        Place::new(self.text, Ends::All, node.text_at(self.text)).line()
     }
 
-    /// Its text, where it is one.
-    fn text(&self) -> Option<&str> {
-        match &self.value {
-            Value::Text { text, .. } => Some(text),
-            _ => None,
-        }
-    }
-
-    /// Its entries, where it is a table.
-    fn entries(&self) -> &[(String, Self)] {
-        match &self.value {
-            Value::Table(entries) => entries,
-            _ => &[],
-        }
-    }
-
-    /// Its items, where it is a list.
-    fn items(&self) -> &[Self] {
-        match &self.value {
-            Value::List(items) => items,
-            _ => &[],
-        }
-    }
-
-    /// The line the `index`th line of its text is on: where it is a
-    /// literal block, counted from the line it is marked at, its first line
-    /// that is not blank; else that line.
-    fn line_of(&self, index: usize) -> usize {
-        match &self.value {
-            Value::Text {
-                text,
-                literal: true,
-            } => {
-                let blank = text
-                    .lines()
-                    .take_while(|line| line.trim().is_empty())
-                    .count();
-                self.line + index.saturating_sub(blank)
-            }
-            _ => self.line,
+    /// The line the `index`th line of the text `node` holds is on: where
+    /// it is a literal block, counted from the line after its mark; where
+    /// it is a folded block, which is one line, that line; else the line it
+    /// begins on.
+    fn line_of(&self, node: Node<'_>, index: usize) -> usize {
+        let line = self.line(node);
+        match node.style() {
+            Some(Style::Literal) => line + 1 + index,
+            Some(Style::Folded) => line + 1,
+            _ => line,
         }
     }
 }
 
-/// A table or a list open while a workflow file is read.
-enum Open {
-    Table {
-        line: usize,
-        anchor: usize,
-        entries: Vec<(String, Node)>,
-        key: Option<String>,
-    },
-    List {
-        line: usize,
-        anchor: usize,
-        items: Vec<Node>,
-    },
-}
-
-impl Open {
-    /// It closed: its anchor and its node.
-    fn closed(self) -> (usize, Node) {
-        match self {
-            Self::Table {
-                line,
-                anchor,
-                entries,
-                ..
-            } => (
-                anchor,
-                Node {
-                    line,
-                    value: Value::Table(entries),
-                },
-            ),
-            Self::List {
-                line,
-                anchor,
-                items,
-            } => (
-                anchor,
-                Node {
-                    line,
-                    value: Value::List(items),
-                },
-            ),
-        }
+/// The members of `node`, where it is a mapping.
+fn members(node: Node<'_>) -> Vec<(&str, Node<'_>)> {
+    match node.value() {
+        Value::Mapping(mapping) => mapping
+            .members()
+            .map(|(key, value)| (key.name(), value))
+            .collect(),
+        _ => Vec::new(),
     }
 }
 
-/// A workflow file read into nodes: its first document, each anchor's
-/// node, and the tables and lists open.
-#[derive(Default)]
-struct Tree {
-    root: Option<Node>,
-    anchors: HashMap<usize, Node>,
-    open: Vec<Open>,
-}
-
-impl Tree {
-    /// `node`, closed under `anchor`, taken into what is open.
-    fn take(&mut self, anchor: usize, node: Node) {
-        if anchor != 0 {
-            self.anchors.insert(anchor, node.clone());
-        }
-        match self.open.last_mut() {
-            Some(Open::Table { entries, key, .. }) => match key.take() {
-                Some(name) => entries.push((name, node)),
-                None => *key = Some(node.text().unwrap_or_default().to_owned()),
-            },
-            Some(Open::List { items, .. }) => items.push(node),
-            None => {
-                self.root.get_or_insert(node);
-            }
-        }
+/// The items of `node`, where it is a sequence.
+fn items(node: Node<'_>) -> Vec<Node<'_>> {
+    match node.value() {
+        Value::Sequence(sequence) => sequence.items().collect(),
+        _ => Vec::new(),
     }
-}
-
-impl MarkedEventReceiver for Tree {
-    fn on_event(&mut self, event: Event, marker: Marker) {
-        let line = marker.line();
-        match event {
-            Event::Scalar(text, style, anchor, _) => {
-                let literal = style == TScalarStyle::Literal;
-                self.take(
-                    anchor,
-                    Node {
-                        line,
-                        value: Value::Text { text, literal },
-                    },
-                );
-            }
-            Event::Alias(anchor) => {
-                let node = self.anchors.get(&anchor).cloned().unwrap_or(Node {
-                    line,
-                    value: Value::List(Vec::new()),
-                });
-                self.take(0, node);
-            }
-            Event::MappingStart(anchor, _) => self.open.push(Open::Table {
-                line,
-                anchor,
-                entries: Vec::new(),
-                key: None,
-            }),
-            Event::SequenceStart(anchor, _) => self.open.push(Open::List {
-                line,
-                anchor,
-                items: Vec::new(),
-            }),
-            Event::MappingEnd | Event::SequenceEnd => {
-                if let Some((anchor, node)) = self.open.pop().map(Open::closed) {
-                    self.take(anchor, node);
-                }
-            }
-            _ => {}
-        }
-    }
-}
-
-/// The workflow `text`, where it loads.
-fn loaded(text: &str) -> Option<Node> {
-    let mut tree = Tree::default();
-    Parser::new_from_str(text)
-        .load(&mut tree, false)
-        .ok()
-        .and(tree.root)
 }
 
 /// The refs the workflows `ci` runs in `directory` name the action
@@ -505,17 +354,15 @@ fn pins(files: &[(String, Result<String, String>)], action: &str) -> Vec<String>
     let action = action.to_ascii_lowercase();
     let mut found = Vec::new();
     for text in files.iter().filter_map(|(_, read)| read.as_ref().ok()) {
-        if refused(text).is_some() {
-            continue;
-        }
-        let Some(workflow) = loaded(text) else {
+        let Ok(Some(document)) = loaded(text) else {
             continue;
         };
-        for (_, job) in workflow.get("jobs").map(Node::entries).unwrap_or_default() {
-            for step in job.get("steps").map(Node::items).unwrap_or_default() {
+        let workflow = document.root();
+        for (_, job) in workflow.get("jobs").map(members).unwrap_or_default() {
+            for step in job.get("steps").map(items).unwrap_or_default() {
                 let Some((named, reference)) = step
                     .get("uses")
-                    .and_then(Node::text)
+                    .and_then(Node::as_str)
                     .and_then(|uses| uses.split_once('@'))
                 else {
                     continue;
@@ -533,38 +380,45 @@ fn pins(files: &[(String, Result<String, String>)], action: &str) -> Vec<String>
     found
 }
 
-/// Each step of the workflow `name`, whose text is `text` and loads, that
-/// makes a release.
-fn made(name: &str, text: &str) -> Vec<Making> {
-    let Some(workflow) = loaded(text) else {
-        return Vec::new();
+/// Each step of the workflow `name`, whose text is `text`, that makes a
+/// release, or why it is not read.
+fn made(name: &str, text: &str) -> Result<Vec<Making>, String> {
+    let Some(document) = loaded(text)? else {
+        return Ok(Vec::new());
     };
+    let workflow = document.root();
+    let read = &Read { text };
     let mut found = Vec::new();
-    for (job_name, job) in workflow.get("jobs").map(Node::entries).unwrap_or_default() {
-        for step in job.get("steps").map(Node::items).unwrap_or_default() {
+    for (job_name, job) in workflow.get("jobs").map(members).unwrap_or_default() {
+        for step in job.get("steps").map(items).unwrap_or_default() {
             let envs = [step.get("env"), job.get("env"), workflow.get("env")];
             let making = step
                 .get("uses")
-                .and_then(|uses| acted(uses, step, &envs))
-                .or_else(|| step.get("run").and_then(|run| commanded(run, &envs)));
+                .and_then(|uses| acted(read, uses, step, &envs))
+                .or_else(|| step.get("run").and_then(|run| commanded(read, run, &envs)));
             if let Some((line, named, token)) = making {
                 found.push(Making {
                     file: name.to_owned(),
                     line,
-                    job: job_name.clone(),
+                    job: job_name.to_owned(),
                     named,
                     token,
                 });
             }
         }
     }
-    found
+    Ok(found)
 }
 
-/// The line, the action and the token of `step`, whose `uses` is `uses`,
-/// where it is a known action that makes a release.
-fn acted(uses: &Node, step: &Node, envs: &[Option<&Node>]) -> Option<(usize, String, Token)> {
-    let named = action_named(uses.text()?);
+/// The line, the action and the token of `step` of `read`, whose `uses`
+/// is `uses`, where it is a known action that makes a release.
+fn acted(
+    read: &Read<'_>,
+    uses: Node<'_>,
+    step: Node<'_>,
+    envs: &[Option<Node<'_>>],
+) -> Option<(usize, String, Token)> {
+    let named = action_named(uses.as_str()?);
     let action = ACTIONS
         .iter()
         .find(|action| named == action.uses || named.starts_with(&format!("{}/", action.uses)))?;
@@ -572,7 +426,7 @@ fn acted(uses: &Node, step: &Node, envs: &[Option<&Node>]) -> Option<(usize, Str
     if let Some((input, word)) = action.making {
         let holds = with
             .and_then(|with| with.get(input))
-            .and_then(Node::text)
+            .and_then(Node::as_str)
             .is_some_and(|value| value.contains(word));
         if !holds {
             return None;
@@ -581,11 +435,11 @@ fn acted(uses: &Node, step: &Node, envs: &[Option<&Node>]) -> Option<(usize, Str
     let token = match action.given {
         Given::Input(input) => with
             .and_then(|with| with.get(input))
-            .and_then(Node::text)
+            .and_then(Node::as_str)
             .map_or(Token::Own, classified),
         Given::Env(vars) => from_env(vars, envs),
     };
-    Some((uses.line, action.uses.to_owned(), token))
+    Some((read.line(uses), action.uses.to_owned(), token))
 }
 
 /// The `owner/repo[/path]` an action's `uses` names, in lowercase, by
@@ -605,10 +459,14 @@ fn action_named(uses: &str) -> String {
     }
 }
 
-/// The line, the command and the token of the first command in `run` that
-/// makes a release.
-fn commanded(run: &Node, envs: &[Option<&Node>]) -> Option<(usize, String, Token)> {
-    let text = run.text()?;
+/// The line, the command and the token of the first command in `run`, of
+/// `read`, that makes a release.
+fn commanded(
+    read: &Read<'_>,
+    run: Node<'_>,
+    envs: &[Option<Node<'_>>],
+) -> Option<(usize, String, Token)> {
+    let text = run.as_str()?;
     let mut lines = text.lines().enumerate();
     while let Some((index, first)) = lines.next() {
         let mut command = first.to_owned();
@@ -631,7 +489,7 @@ fn commanded(run: &Node, envs: &[Option<&Node>]) -> Option<(usize, String, Token
             Reads::Env(vars) => from_env(vars, envs),
             Reads::Text => from_text(&command, envs),
         };
-        return Some((run.line_of(index), known.named.to_owned(), token));
+        return Some((read.line_of(run, index), known.named.to_owned(), token));
     }
     None
 }
@@ -659,7 +517,7 @@ fn runs(known: &Command, words: &[&str]) -> bool {
 
 /// The token the first of `vars` set in `envs`, the step's, its job's and
 /// its workflow's environment in that order, holds.
-fn from_env(vars: &[&str], envs: &[Option<&Node>]) -> Token {
+fn from_env(vars: &[&str], envs: &[Option<Node<'_>>]) -> Token {
     vars.iter().find_map(|var| set(var, envs)).map_or_else(
         || Token::Other(format!("no {} set", vars.join(" or "))),
         classified,
@@ -667,15 +525,15 @@ fn from_env(vars: &[&str], envs: &[Option<&Node>]) -> Token {
 }
 
 /// The value `var` is set to in the first of `envs` that sets it.
-fn set<'n>(var: &str, envs: &[Option<&'n Node>]) -> Option<&'n str> {
+fn set<'n>(var: &str, envs: &[Option<Node<'n>>]) -> Option<&'n str> {
     envs.iter()
         .flatten()
-        .find_map(|env| env.get(var).and_then(Node::text))
+        .find_map(|env| env.get(var).and_then(Node::as_str))
 }
 
 /// The token `command` names: the run's own where it names it, else the
 /// first environment variable it reads that `envs` sets.
-fn from_text(command: &str, envs: &[Option<&Node>]) -> Token {
+fn from_text(command: &str, envs: &[Option<Node<'_>>]) -> Token {
     if matches!(classified(command), Token::Own) {
         return Token::Own;
     }

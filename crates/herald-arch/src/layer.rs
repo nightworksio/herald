@@ -202,15 +202,16 @@ const KITS: &[&str] = &[
     "lunarlight-store",
     "lunarlight-version",
     "lunarlight-xml",
+    "lunarlight-yaml",
     "serde",
     "serde_json",
     "sha2",
-    "yaml-rust2",
 ];
 
 /// The outside crates the sources layer may name.
 const SOURCES: &[&str] = &[
     "jiff",
+    "lunarlight-ci",
     "lunarlight-codeowners",
     "lunarlight-crypto",
     "lunarlight-feed",
@@ -218,6 +219,7 @@ const SOURCES: &[&str] = &[
     "lunarlight-markdown",
     "lunarlight-redact",
     "lunarlight-secret",
+    "lunarlight-yaml",
     "quick-xml",
     "schemars",
     "serde",
