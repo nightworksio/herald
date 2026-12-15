@@ -22,13 +22,15 @@ pub struct NativeSockets {
     silence: Duration,
 }
 
-/// One connection [`NativeSockets`] opened, held to its silence.
+/// One connection [`NativeSockets`] opened, held to its silence. A read
+/// that broke off is the last: each after it says the socket closed.
 pub struct NativeSocket {
     place: SecretText,
     socket: Box<dyn DynWebSocket>,
     silence: Duration,
     heard: Instant,
     pinged: bool,
+    ended: bool,
 }
 
 impl NativeSockets {
@@ -66,6 +68,7 @@ impl WebSockets for NativeSockets {
             silence: self.silence,
             heard: Instant::now(),
             pinged: false,
+            ended: false,
         }))
     }
 }
@@ -80,6 +83,9 @@ impl WebSocket for NativeSocket {
     }
 
     async fn receive(&mut self) -> Result<Received, HttpError> {
+        if self.ended {
+            return Ok(Received::Closed(None));
+        }
         loop {
             let Ok(received) = timeout_at(self.heard + self.silence, self.socket.receive()).await
             else {
@@ -95,6 +101,7 @@ impl WebSocket for NativeSocket {
             };
             self.heard = Instant::now();
             self.pinged = false;
+            self.ended = received.is_err();
             return received;
         }
     }

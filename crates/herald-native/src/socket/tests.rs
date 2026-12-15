@@ -60,6 +60,30 @@ async fn a_connection_dropped_without_a_close_is_broken_and_then_closed() {
 }
 
 #[tokio::test]
+async fn a_connection_reset_is_broken_once_and_then_closed() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move {
+        let (stream, _) = listener.accept().await.unwrap();
+        let socket = tokio_tungstenite::accept_async(stream).await.unwrap();
+        let stream = socket.into_inner();
+        stream.set_zero_linger().unwrap();
+        drop(stream);
+    });
+    let mut socket = opened(&sockets(), &format!("ws://{address}/"))
+        .await
+        .unwrap();
+    server.await.unwrap();
+    let reset = heard(&mut socket).await;
+    assert!(
+        matches!(&reset, Err(error) if error.unanswered() == UnansweredKind::Broken),
+        "{reset:?}"
+    );
+    assert_eq!(heard(&mut socket).await, Ok(Received::Closed(None)));
+    assert_eq!(heard(&mut socket).await, Ok(Received::Closed(None)));
+}
+
+#[tokio::test]
 async fn a_connection_carries_text_frames_both_ways_and_says_how_it_closed() {
     use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 
