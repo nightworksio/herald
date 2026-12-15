@@ -267,7 +267,7 @@ fn a_stopped_route_is_said_with_its_reason() {
 #[test]
 fn text_is_escaped_for_html() {
     assert_eq!(
-        escaped("a & <b> \"c\" 'd'"),
+        HTML.escape("a & <b> \"c\" 'd'"),
         "a &amp; &lt;b&gt; &quot;c&quot; &#39;d&#39;"
     );
 }

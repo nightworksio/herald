@@ -1,8 +1,13 @@
+use lunarlight_xml::HtmlEscape;
 use pulldown_cmark::{CodeBlockKind, CowStr, Event, LinkType, Options, Parser, Tag, TagEnd, html};
 
 use crate::escaping::safe_url;
 use crate::profile::{Bullet, Escape, Fences, Heading, Links, Markup};
 use crate::symbols::Symbols;
+
+/// How text is written where a dialect reads HTML entities: `&`, `<` and
+/// `>` escaped, quotes and control characters as they are.
+const ENTITIES: HtmlEscape = HtmlEscape::new().quotes(false);
 
 /// A text converted to a destination's dialect.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -65,7 +70,7 @@ pub fn escaped(text: &str) -> String {
 pub fn literal(text: &str, markup: Markup) -> Text {
     let body = match markup.escape {
         Escape::Backslash => backslashed(text),
-        Escape::Entities => entities(text),
+        Escape::Entities => ENTITIES.escape(text).into_owned(),
         Escape::Neutral => neutralised(text),
     };
     if !markup.html {
@@ -458,8 +463,8 @@ impl Writer {
     fn inline_code(&mut self, code: &str) {
         match self.markup.escape {
             Escape::Neutral => self.push(&neutralised(code)),
-            Escape::Entities if code.contains('`') => self.push(&entities(code)),
-            Escape::Entities => self.push(&format!("`{}`", entities(code))),
+            Escape::Entities if code.contains('`') => self.push(&ENTITIES.escape(code)),
+            Escape::Entities => self.push(&format!("`{}`", ENTITIES.escape(code))),
             Escape::Backslash if self.markup.fences == Fences::None => {
                 self.push(&backslashed(code));
             }
@@ -504,8 +509,8 @@ impl Writer {
 
     fn escape(&self, text: &str) -> String {
         match self.markup.escape {
-            Escape::Entities if self.code => entities(&unfenced(text)),
-            Escape::Entities => entities(text),
+            Escape::Entities if self.code => ENTITIES.escape(&unfenced(text)).into_owned(),
+            Escape::Entities => ENTITIES.escape(text).into_owned(),
             Escape::Backslash if self.code && self.markup.fences != Fences::None => {
                 unfenced(&neutralised(text))
             }
@@ -513,12 +518,6 @@ impl Writer {
             Escape::Neutral => neutralised(text),
         }
     }
-}
-
-fn entities(text: &str) -> String {
-    text.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
 }
 
 fn backslashed(text: &str) -> String {

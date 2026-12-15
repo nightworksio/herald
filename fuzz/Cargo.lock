@@ -306,6 +306,7 @@ dependencies = [
  "lunarlight-token",
  "lunarlight-version",
  "lunarlight-webhook",
+ "lunarlight-xml",
  "minijinja",
  "pulldown-cmark",
  "regex",
@@ -548,6 +549,7 @@ dependencies = [
  "herald-core",
  "jiff",
  "lunarlight-crypto",
+ "lunarlight-xml",
  "serde",
  "serde_json",
 ]

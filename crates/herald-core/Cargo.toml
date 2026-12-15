@@ -19,6 +19,7 @@ lunarlight-http.workspace = true
 lunarlight-token.workspace = true
 lunarlight-version.workspace = true
 lunarlight-webhook = { workspace = true, features = ["id-token"] }
+lunarlight-xml.workspace = true
 minijinja.workspace = true
 pulldown-cmark.workspace = true
 regex.workspace = true

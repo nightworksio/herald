@@ -12,7 +12,7 @@ use jiff::{SignedDuration, Timestamp};
 use lunarlight_crypto::{decode_base64url, encode_base64url};
 use serde::{Deserialize, Serialize};
 
-use crate::html::escaped;
+use crate::html::HTML;
 
 /// Where a viewer asks for a device code, under the server's base.
 pub const DEVICE: &str = "/status/device";
@@ -280,7 +280,7 @@ pub struct Linked<'a> {
 impl Linked<'_> {
     /// `path` under the base, escaped.
     fn at(&self, path: &str) -> String {
-        escaped(&format!("{}{path}", self.base))
+        HTML.escape(&format!("{}{path}", self.base)).into_owned()
     }
 
     /// A page titled `title` holding `body`.
@@ -349,11 +349,11 @@ impl Linked<'_> {
             "<p>Enter <code>{}</code> at <a href=\"{}\">{}</a>, then press Done.</p>\n\
              <form method=\"post\" action=\"{}\"><input type=\"hidden\" name=\"token\" value=\"{}\">\
              <button type=\"submit\">Done</button></form>",
-            escaped(user_code),
-            escaped(verification),
-            escaped(verification),
+            HTML.escape(user_code),
+            HTML.escape(verification),
+            HTML.escape(verification),
             self.at(DONE),
-            escaped(token)
+            HTML.escape(token)
         );
         self.page("herald status: sign in", false, &body)
     }

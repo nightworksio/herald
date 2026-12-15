@@ -5,7 +5,7 @@
 //! (ADR-0110).
 
 use herald_core::{Offer, OfferId, allowed, digest, media, same, status};
-use herald_pages::escaped;
+use herald_pages::HTML;
 use herald_ports::{Actions, Keyring, Store, Version, Written};
 use lunarlight_clock::Clock;
 use lunarlight_crypto::{Sealer, Verifier};
@@ -153,10 +153,10 @@ where
                 .on(&waiting.offer.destination, &waiting.user)
                 .map_or("", |(name, _)| name);
             let form = FORM
-                .replace("{person}", &escaped(person))
+                .replace("{person}", &HTML.escape(person))
                 .replace(
                     "{source}",
-                    &escaped(source.map_or("", |name| name.as_str())),
+                    &HTML.escape(source.map_or("", |name| name.as_str())),
                 )
                 .replace("{whose}", if whose { WHOSE } else { "" })
                 .replace("{also}", if expiry { ALSO } else { "" });
@@ -262,5 +262,5 @@ where
 
 /// The page saying no token was kept, for `why`, answered `status`.
 fn unkept(status: u16, why: &str) -> Answered {
-    page(status, format!("{UNKEPT}{}{UNKEPT_END}", escaped(why)))
+    page(status, format!("{UNKEPT}{}{UNKEPT_END}", HTML.escape(why)))
 }

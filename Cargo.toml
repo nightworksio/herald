@@ -99,6 +99,7 @@ lunarlight-store-sqlite = { git = "https://github.com/nightworksio/lunarlight", 
 lunarlight-store-spin = { git = "https://github.com/nightworksio/lunarlight", rev = "10723394f23b151bb3e5185a0d8a266916533fb4" }
 lunarlight-token = { git = "https://github.com/nightworksio/lunarlight", rev = "10723394f23b151bb3e5185a0d8a266916533fb4" }
 lunarlight-webhook = { git = "https://github.com/nightworksio/lunarlight", rev = "10723394f23b151bb3e5185a0d8a266916533fb4" }
+lunarlight-xml = { git = "https://github.com/nightworksio/lunarlight", rev = "10723394f23b151bb3e5185a0d8a266916533fb4" }
 lunarlight-version = { git = "https://github.com/nightworksio/lunarlight", rev = "10723394f23b151bb3e5185a0d8a266916533fb4" }
 cargo_metadata = "0.23"
 libtest-mimic = "0.8"
