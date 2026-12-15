@@ -432,6 +432,13 @@ the decisions above say:
   Windows a `\` parts the path, as before, and a name Windows gives a
   device, such as `CON`, is refused.
 
+- On GitHub Actions, the masks are written as Lunarlight's `masks`
+  writes them, each secret's whole value and then each of its lines, one
+  secret after another, where herald wrote every value and line of them
+  together, the longest first. The runner masks the same values. A warning
+  annotation is Lunarlight's `Annotation`, its title escaped as a
+  property is; herald's two titles hold nothing that is escaped.
+
 ## Alternatives
 
 - **Keep herald's surface (ADR-0143).** Every port and value is defined

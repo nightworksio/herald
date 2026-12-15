@@ -86,7 +86,7 @@ fn a_line_left_unfinished_is_scrubbed_when_the_writer_is_flushed() {
 }
 
 #[test]
-fn every_secret_the_run_may_resolve_is_hidden_the_longest_first_line_by_line() {
+fn every_secret_the_run_may_resolve_is_hidden_by_its_name_but_white_space() {
     let config = read(
         &setup(CONFIG)
             .directory
@@ -116,12 +116,10 @@ fn every_secret_the_run_may_resolve_is_hidden_the_longest_first_line_by_line() {
     assert_eq!(
         named,
         [
-            ("HERALD_DISCORD_TOKEN", "first\nsecond-line"),
             ("AWS_SECRET_ACCESS_KEY", "aws-secret-key"),
-            ("HERALD_ROUND_SECRET", "round-secret"),
-            ("HERALD_DISCORD_TOKEN", "second-line"),
-            ("HERALD_DISCORD_TOKEN", "first"),
             ("CI_JOB_TOKEN", "job"),
+            ("HERALD_DISCORD_TOKEN", "first\nsecond-line"),
+            ("HERALD_ROUND_SECRET", "round-secret"),
         ]
     );
 }
