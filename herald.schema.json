@@ -6144,6 +6144,28 @@
       },
       "additionalProperties": false
     },
+    "FeedUrl": {
+      "description": "Where a feed is read: its URL as the config writes it, or the secret\nthat holds it.",
+      "anyOf": [
+        {
+          "description": "The feed's URL, RSS 2.0, Atom 1.0 or JSON Feed 1.1.",
+          "type": [
+            "string",
+            "object"
+          ],
+          "if": {
+            "type": "object"
+          },
+          "then": {
+            "$ref": "#/$defs/Variable"
+          }
+        },
+        {
+          "description": "The secret holding the feed's URL, for a URL that carries a credential.",
+          "$ref": "#/$defs/SecretRef"
+        }
+      ]
+    },
     "Files": {
       "description": "`[files]`: the directories beside its own whose files the config may\nname. A template's `file`, a source's `members.file`, a block list's\n`file` and `http.ca_file` are read only beside the config or in one of\nthese, every link followed; a file elsewhere stops the load. Each\ndirectory lies inside one the host's `HERALD_FILES_ALLOWED` lists, or\ninside the config's own where the host lists none (ADR-0092 decision\n8).",
       "type": "object",
@@ -12429,6 +12451,12 @@
               "format": "uint",
               "minimum": 1
             },
+            "most_tags": {
+              "description": "The most tags the registry's listing of an image `packages` names\nreads, where `packages_through = \"registry\"`; at most 100000. An\nimage listing more is refused for the round. The cursor remembers\nevery tag, so where absent it is 10000, or as many as the store\nkeeps in one record where that is fewer, which the doctor names; a\nvalue the store's records cannot hold is refused (ADR-0042,\nADR-0128).",
+              "type": "integer",
+              "format": "uint",
+              "minimum": 1
+            },
             "moving": {
               "description": "The container tags that move from one image to the next, which are\nnever announced, as globs as `include` writes them; `[\"latest\",\n\"sha256-*\"]` where absent, as a `sha256-<digest>` tag holds a\nsignature or attestation and names no version.",
               "type": "array",
@@ -12567,7 +12595,7 @@
               }
             },
             "remembered": {
-              "description": "How many identities the cursor remembers, newest first; 500 where\nabsent, and at least `page`.",
+              "description": "How many identities the cursor remembers, newest first: where\nabsent, 500, or every identity one poll may list of tags, image tags,\nruns, check suites, statuses, deployments, milestones and GitLab's\nreleases, which a listing tells by their identity alone, where that\nis more; and at least `page` and that many. A store whose records\nare too small lowers `pages`, then `most_packages` or `most_tags`,\nthen `page`, where the source names none (ADR-0128).",
               "type": "integer",
               "format": "uint",
               "minimum": 1
@@ -12973,6 +13001,12 @@
               "format": "uint",
               "minimum": 1
             },
+            "most_tags": {
+              "description": "The most tags the registry's listing of an image `packages` names\nreads, where `packages_through = \"registry\"`; at most 100000. An\nimage listing more is refused for the round. The cursor remembers\nevery tag, so where absent it is 10000, or as many as the store\nkeeps in one record where that is fewer, which the doctor names; a\nvalue the store's records cannot hold is refused (ADR-0042,\nADR-0128).",
+              "type": "integer",
+              "format": "uint",
+              "minimum": 1
+            },
             "moving": {
               "description": "The container tags that move from one image to the next, which are\nnever announced, as globs as `include` writes them; `[\"latest\",\n\"sha256-*\"]` where absent, as a `sha256-<digest>` tag holds a\nsignature or attestation and names no version.",
               "type": "array",
@@ -13111,7 +13145,7 @@
               }
             },
             "remembered": {
-              "description": "How many identities the cursor remembers, newest first; 500 where\nabsent, and at least `page`.",
+              "description": "How many identities the cursor remembers, newest first: where\nabsent, 500, or every identity one poll may list of tags, image tags,\nruns, check suites, statuses, deployments, milestones and GitLab's\nreleases, which a listing tells by their identity alone, where that\nis more; and at least `page` and that many. A store whose records\nare too small lowers `pages`, then `most_packages` or `most_tags`,\nthen `page`, where the source names none (ADR-0128).",
               "type": "integer",
               "format": "uint",
               "minimum": 1
@@ -13517,6 +13551,12 @@
               "format": "uint",
               "minimum": 1
             },
+            "most_tags": {
+              "description": "The most tags the registry's listing of an image `packages` names\nreads, where `packages_through = \"registry\"`; at most 100000. An\nimage listing more is refused for the round. The cursor remembers\nevery tag, so where absent it is 10000, or as many as the store\nkeeps in one record where that is fewer, which the doctor names; a\nvalue the store's records cannot hold is refused (ADR-0042,\nADR-0128).",
+              "type": "integer",
+              "format": "uint",
+              "minimum": 1
+            },
             "moving": {
               "description": "The container tags that move from one image to the next, which are\nnever announced, as globs as `include` writes them; `[\"latest\",\n\"sha256-*\"]` where absent, as a `sha256-<digest>` tag holds a\nsignature or attestation and names no version.",
               "type": "array",
@@ -13655,7 +13695,7 @@
               }
             },
             "remembered": {
-              "description": "How many identities the cursor remembers, newest first; 500 where\nabsent, and at least `page`.",
+              "description": "How many identities the cursor remembers, newest first: where\nabsent, 500, or every identity one poll may list of tags, image tags,\nruns, check suites, statuses, deployments, milestones and GitLab's\nreleases, which a listing tells by their identity alone, where that\nis more; and at least `page` and that many. A store whose records\nare too small lowers `pages`, then `most_packages` or `most_tags`,\nthen `page`, where the source names none (ADR-0128).",
               "type": "integer",
               "format": "uint",
               "minimum": 1
@@ -13936,7 +13976,7 @@
               }
             },
             "remembered": {
-              "description": "How many identities each image's cursor remembers; 500 where\nabsent, and at least `page`.",
+              "description": "How many identities each image's cursor remembers: where absent,\n500, or every tag one poll may list, `pages` times `page`, where that\nis more; and at least `page` and that many (ADR-0128).",
               "type": "integer",
               "format": "uint",
               "minimum": 1
@@ -14127,7 +14167,7 @@
               "$ref": "#/$defs/Size"
             },
             "remembered": {
-              "description": "How many identities the cursor remembers, newest first; 500 where\nabsent, and at least `page`.",
+              "description": "How many identities the cursor remembers, newest first: where\nabsent, 500, or on Docker Hub every tag one poll may list, `pages`\ntimes `page`, where that is more; and at least `page` and that many\n(ADR-0128).",
               "type": "integer",
               "format": "uint",
               "minimum": 1
@@ -14368,7 +14408,7 @@
               "$ref": "#/$defs/Size"
             },
             "remembered": {
-              "description": "How many identities the cursor remembers, newest first; 500 where\nabsent, and at least `page`.",
+              "description": "How many identities the cursor remembers, newest first: where\nabsent, 500, or on Docker Hub every tag one poll may list, `pages`\ntimes `page`, where that is more; and at least `page` and that many\n(ADR-0128).",
               "type": "integer",
               "format": "uint",
               "minimum": 1
@@ -14609,7 +14649,7 @@
               "$ref": "#/$defs/Size"
             },
             "remembered": {
-              "description": "How many identities the cursor remembers, newest first; 500 where\nabsent, and at least `page`.",
+              "description": "How many identities the cursor remembers, newest first: where\nabsent, 500, or on Docker Hub every tag one poll may list, `pages`\ntimes `page`, where that is more; and at least `page` and that many\n(ADR-0128).",
               "type": "integer",
               "format": "uint",
               "minimum": 1
@@ -14850,7 +14890,7 @@
               "$ref": "#/$defs/Size"
             },
             "remembered": {
-              "description": "How many identities the cursor remembers, newest first; 500 where\nabsent, and at least `page`.",
+              "description": "How many identities the cursor remembers, newest first: where\nabsent, 500, or on Docker Hub every tag one poll may list, `pages`\ntimes `page`, where that is more; and at least `page` and that many\n(ADR-0128).",
               "type": "integer",
               "format": "uint",
               "minimum": 1
@@ -15091,7 +15131,7 @@
               "$ref": "#/$defs/Size"
             },
             "remembered": {
-              "description": "How many identities the cursor remembers, newest first; 500 where\nabsent, and at least `page`.",
+              "description": "How many identities the cursor remembers, newest first: where\nabsent, 500, or on Docker Hub every tag one poll may list, `pages`\ntimes `page`, where that is more; and at least `page` and that many\n(ADR-0128).",
               "type": "integer",
               "format": "uint",
               "minimum": 1
@@ -15403,6 +15443,10 @@
               "default": 0,
               "minimum": 0
             },
+            "guard_path": {
+              "description": "Whether the path of a URL a secret holds is guarded whole, as a\nsecret may be held there: the path, and each segment of it and each\npart of a segment up to one of its dots of at least 8 bytes, kept\nout of everything its entries show; true where absent. `false` says\nthe path is only the feed's address, its credential in its query,\nas a GitLab or GitHub repository's feed authenticated by\n`?feed_token=` or `?token=` is, whose entries link under its path:\nthen only a part of the path that looks like a token, of at least 8\nbytes holding a letter and a digit or of at least 20, is guarded, so\na repository or user named like one, such as `project2024`, still\nshows no title, body or whole link. A secret in the path is told\nonly where it is at least 8 bytes long (ADR-0003).",
+              "type": "boolean"
+            },
             "kind": {
               "type": "string",
               "const": "feed"
@@ -15424,20 +15468,11 @@
               "minimum": 1
             },
             "url": {
-              "description": "The feed's URL, RSS 2.0, Atom 1.0 or JSON Feed 1.1.",
-              "type": [
-                "string",
-                "object"
-              ],
+              "description": "The feed's URL, RSS 2.0, Atom 1.0 or JSON Feed 1.1; or `{ secret =\n\"NAME\" }`, the secret holding it, for a URL that carries a\ncredential, such as a private feed's token: sent as a secret, and\nprinted nowhere. A feed read from a secret claims no project in the\nconfig, as its host is known only once the secret is read. No part\nof its URL (the URL itself, each query value, each query name of at\nleast 8 bytes or with no value, its user, its password, its\nfragment, and its path as `guard_path` says) is in anything its\nentries show: a link holding one shows its origin, and a title or\nbody holding one is not shown; where a value, a name with no value,\nthe user, the password or the fragment is shorter than 8 bytes,\nevery link shows its origin alone and no title or body is shown\n(ADR-0003).",
+              "$ref": "#/$defs/FeedUrl",
               "examples": [
                 "https://example.org/feed.xml"
-              ],
-              "if": {
-                "type": "object"
-              },
-              "then": {
-                "$ref": "#/$defs/Variable"
-              }
+              ]
             }
           },
           "additionalProperties": false,
@@ -15817,7 +15852,7 @@
               "$ref": "#/$defs/Duration"
             },
             "keep_ledger": {
-              "description": "How long a ledger entry, and where each of its deliveries to a\nfollower's inbox stands, is kept after a run last claimed it; \"90d\"\nwhere absent.",
+              "description": "How long a ledger entry, and where each of its deliveries to a\nfollower's inbox stands, is kept after a run last claimed it or\nmarked it found again: a poll that finds an item a listing tells by\nits identity alone marks its entry found at most once each half of\nit; \"90d\" where absent.",
               "$ref": "#/$defs/Keep"
             },
             "keep_notes": {
@@ -15888,7 +15923,7 @@
               "$ref": "#/$defs/Duration"
             },
             "keep_ledger": {
-              "description": "How long a ledger entry, and where each of its deliveries to a\nfollower's inbox stands, is kept after a run last claimed it; \"90d\"\nwhere absent.",
+              "description": "How long a ledger entry, and where each of its deliveries to a\nfollower's inbox stands, is kept after a run last claimed it or\nmarked it found again: a poll that finds an item a listing tells by\nits identity alone marks its entry found at most once each half of\nit; \"90d\" where absent.",
               "$ref": "#/$defs/Keep"
             },
             "keep_notes": {
@@ -15960,7 +15995,7 @@
               "$ref": "#/$defs/Duration"
             },
             "keep_ledger": {
-              "description": "How long a ledger entry, and where each of its deliveries to a\nfollower's inbox stands, is kept after a run last claimed it; \"90d\"\nwhere absent.",
+              "description": "How long a ledger entry, and where each of its deliveries to a\nfollower's inbox stands, is kept after a run last claimed it or\nmarked it found again: a poll that finds an item a listing tells by\nits identity alone marks its entry found at most once each half of\nit; \"90d\" where absent.",
               "$ref": "#/$defs/Keep"
             },
             "keep_notes": {
@@ -16035,7 +16070,7 @@
               "$ref": "#/$defs/Duration"
             },
             "keep_ledger": {
-              "description": "How long a ledger entry, and where each of its deliveries to a\nfollower's inbox stands, is kept after a run last claimed it; \"90d\"\nwhere absent.",
+              "description": "How long a ledger entry, and where each of its deliveries to a\nfollower's inbox stands, is kept after a run last claimed it or\nmarked it found again: a poll that finds an item a listing tells by\nits identity alone marks its entry found at most once each half of\nit; \"90d\" where absent.",
               "$ref": "#/$defs/Keep"
             },
             "keep_notes": {
@@ -16110,7 +16145,7 @@
               "$ref": "#/$defs/Duration"
             },
             "keep_ledger": {
-              "description": "How long a ledger entry, and where each of its deliveries to a\nfollower's inbox stands, is kept after a run last claimed it; \"90d\"\nwhere absent.",
+              "description": "How long a ledger entry, and where each of its deliveries to a\nfollower's inbox stands, is kept after a run last claimed it or\nmarked it found again: a poll that finds an item a listing tells by\nits identity alone marks its entry found at most once each half of\nit; \"90d\" where absent.",
               "$ref": "#/$defs/Keep"
             },
             "keep_notes": {
@@ -16186,7 +16221,7 @@
               "$ref": "#/$defs/Duration"
             },
             "keep_ledger": {
-              "description": "How long a ledger entry, and where each of its deliveries to a\nfollower's inbox stands, is kept after a run last claimed it; \"90d\"\nwhere absent.",
+              "description": "How long a ledger entry, and where each of its deliveries to a\nfollower's inbox stands, is kept after a run last claimed it or\nmarked it found again: a poll that finds an item a listing tells by\nits identity alone marks its entry found at most once each half of\nit; \"90d\" where absent.",
               "$ref": "#/$defs/Keep"
             },
             "keep_notes": {
@@ -16283,7 +16318,7 @@
               "$ref": "#/$defs/Duration"
             },
             "keep_ledger": {
-              "description": "How long a ledger entry, and where each of its deliveries to a\nfollower's inbox stands, is kept after a run last claimed it; \"90d\"\nwhere absent.",
+              "description": "How long a ledger entry, and where each of its deliveries to a\nfollower's inbox stands, is kept after a run last claimed it or\nmarked it found again: a poll that finds an item a listing tells by\nits identity alone marks its entry found at most once each half of\nit; \"90d\" where absent.",
               "$ref": "#/$defs/Keep"
             },
             "keep_notes": {
@@ -16393,7 +16428,7 @@
               "$ref": "#/$defs/Duration"
             },
             "keep_ledger": {
-              "description": "How long a ledger entry, and where each of its deliveries to a\nfollower's inbox stands, is kept after a run last claimed it; \"90d\"\nwhere absent.",
+              "description": "How long a ledger entry, and where each of its deliveries to a\nfollower's inbox stands, is kept after a run last claimed it or\nmarked it found again: a poll that finds an item a listing tells by\nits identity alone marks its entry found at most once each half of\nit; \"90d\" where absent.",
               "$ref": "#/$defs/Keep"
             },
             "keep_notes": {
@@ -16487,7 +16522,7 @@
               "$ref": "#/$defs/Duration"
             },
             "keep_ledger": {
-              "description": "How long a ledger entry, and where each of its deliveries to a\nfollower's inbox stands, is kept after a run last claimed it; \"90d\"\nwhere absent.",
+              "description": "How long a ledger entry, and where each of its deliveries to a\nfollower's inbox stands, is kept after a run last claimed it or\nmarked it found again: a poll that finds an item a listing tells by\nits identity alone marks its entry found at most once each half of\nit; \"90d\" where absent.",
               "$ref": "#/$defs/Keep"
             },
             "keep_notes": {
@@ -16581,7 +16616,7 @@
               "$ref": "#/$defs/Duration"
             },
             "keep_ledger": {
-              "description": "How long a ledger entry, and where each of its deliveries to a\nfollower's inbox stands, is kept after a run last claimed it; \"90d\"\nwhere absent.",
+              "description": "How long a ledger entry, and where each of its deliveries to a\nfollower's inbox stands, is kept after a run last claimed it or\nmarked it found again: a poll that finds an item a listing tells by\nits identity alone marks its entry found at most once each half of\nit; \"90d\" where absent.",
               "$ref": "#/$defs/Keep"
             },
             "keep_notes": {
@@ -16664,7 +16699,7 @@
               "$ref": "#/$defs/Duration"
             },
             "keep_ledger": {
-              "description": "How long a ledger entry, and where each of its deliveries to a\nfollower's inbox stands, is kept after a run last claimed it; \"90d\"\nwhere absent.",
+              "description": "How long a ledger entry, and where each of its deliveries to a\nfollower's inbox stands, is kept after a run last claimed it or\nmarked it found again: a poll that finds an item a listing tells by\nits identity alone marks its entry found at most once each half of\nit; \"90d\" where absent.",
               "$ref": "#/$defs/Keep"
             },
             "keep_notes": {
@@ -16765,7 +16800,7 @@
               "$ref": "#/$defs/Duration"
             },
             "keep_ledger": {
-              "description": "How long a ledger entry, and where each of its deliveries to a\nfollower's inbox stands, is kept after a run last claimed it; \"90d\"\nwhere absent.",
+              "description": "How long a ledger entry, and where each of its deliveries to a\nfollower's inbox stands, is kept after a run last claimed it or\nmarked it found again: a poll that finds an item a listing tells by\nits identity alone marks its entry found at most once each half of\nit; \"90d\" where absent.",
               "$ref": "#/$defs/Keep"
             },
             "keep_notes": {

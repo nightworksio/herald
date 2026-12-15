@@ -291,6 +291,8 @@ static JOINED: Cursor = Cursor {
     polled: std::collections::BTreeSet::new(),
     reached: std::collections::BTreeMap::new(),
     unpublished: None,
+    began: None,
+    signals_began: std::collections::BTreeMap::new(),
 };
 
 /// The members `chunk` polled together through `http`, as one request

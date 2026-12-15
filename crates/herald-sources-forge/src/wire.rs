@@ -24,6 +24,9 @@ pub(crate) struct ForgeRelease {
     pub(crate) prerelease: Option<bool>,
     pub(crate) published: Option<Timestamp>,
     pub(crate) released: Released,
+    /// Whether its forge fixes `published` when it publishes it, as GitHub
+    /// and Forgejo do, and not GitLab, whose `released_at` its author sets.
+    pub(crate) fixed: bool,
 }
 
 /// What the forge did to a release a webhook names.
@@ -167,7 +170,9 @@ pub(crate) fn event(
         occurred,
         released: found.released,
     };
-    drafted(what, repository, signalled, rule).map(Some)
+    let fixed = found.fixed;
+    drafted(what, repository, signalled, rule)
+        .map(|event| Some(if fixed { event.at_fixed_time() } else { event }))
 }
 
 /// The event the tag `found` of `repository` announces, at `url`, its

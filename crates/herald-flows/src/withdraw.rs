@@ -231,6 +231,7 @@ fn running<'a, S, C, G, H>(
         http,
         holder: run,
         lease: config.announce.lease,
+        kept: config.retention.ledger,
         seen: Visibility::Public,
         view: None,
         advised: false,

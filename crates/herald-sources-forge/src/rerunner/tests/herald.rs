@@ -150,6 +150,7 @@ fn a_gitlab_source_approving_as_herald_builds_a_herald_approver_and_no_other_sou
         forge,
         options: botted(approve),
         names: None,
+        fitted: None,
     };
     let built = source(Forge::GitLab, None).bot_approver(None).unwrap();
     assert_eq!(

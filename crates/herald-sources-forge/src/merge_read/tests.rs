@@ -479,6 +479,7 @@ fn a_forge_source_reads_a_merge_queue_s_repository_on_its_own_forge() {
             ..SourceOptions::default()
         },
         names: None,
+        fitted: None,
     };
     let merging = herald_kinds::Merging {
         forge: "gitlab",

@@ -745,7 +745,7 @@ impl Origin {
             forge,
             api: api_of(forge, options),
             repository: repository.to_owned(),
-            reading: options.reading(),
+            reading: options.reading(forge),
         }
     }
 

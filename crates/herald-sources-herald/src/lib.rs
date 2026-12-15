@@ -188,6 +188,7 @@ impl SourceConfig for HeraldOptions {
                 .saturating_add(self.tombstones)
                 .saturating_mul(tombstone),
             besides: &["tombstones", "peer_share"],
+            every: true,
         })
     }
 

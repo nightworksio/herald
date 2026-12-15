@@ -586,8 +586,10 @@ impl Package {
             links,
             occurred: found.published,
         };
+        let fixed = self.registry != Registry::DockerHub;
         Event::normalise(draft)
             .map(|event| event.from_origin(self.origin()))
+            .map(|event| if fixed { event.at_fixed_time() } else { event })
             .map_err(|problem| SourceError::Invalid { what, problem })
     }
 }

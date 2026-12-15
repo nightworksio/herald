@@ -36,6 +36,7 @@ fn a_repository_s_areas_are_its_narrowest_override_s_or_the_source_s() {
         forge: Forge::GitHub,
         options: options.clone(),
         names: None,
+        fitted: None,
     };
     let source: &dyn herald_kinds::SourceConfig = &source;
     assert_eq!(

@@ -234,6 +234,7 @@ impl Asking<'_> {
             {
                 let identity = self.located(&tag.location, &tag.name);
                 if cursor.is_some_and(|cursor| cursor.seen.contains(&identity)) {
+                    found.listed.push(identity);
                     continue;
                 }
                 if !seen_packages(cursor) {
