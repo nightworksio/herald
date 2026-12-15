@@ -189,7 +189,6 @@ const TESTING: &[&str] = &[
 /// The outside crates the kits layer may name.
 const KITS: &[&str] = &[
     "base64",
-    "hmac",
     "jiff",
     "lunarlight-aws",
     "lunarlight-clock",

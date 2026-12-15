@@ -517,6 +517,11 @@ the decisions above say:
   TOML reader refuses the file`, where herald quoted `toml_edit`'s
   message.
 
+- The store's seal is Lunarlight's `hmac` and `hmac_holds`, HMAC-SHA256
+  over the path, a zero byte and the record, compared in constant time.
+  The seal of every record is the same; a store key that is empty seals
+  nothing, as `SharedKey` refuses it.
+
 ## Alternatives
 
 - **Keep herald's surface (ADR-0143).** Every port and value is defined

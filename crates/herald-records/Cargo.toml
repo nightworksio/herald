@@ -11,16 +11,15 @@ publish.workspace = true
 
 [dependencies]
 base64.workspace = true
-hmac.workspace = true
 jiff.workspace = true
 herald-core.workspace = true
 herald-ports.workspace = true
+lunarlight-crypto.workspace = true
 lunarlight-http.workspace = true
 lunarlight-secret.workspace = true
 lunarlight-store.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-sha2.workspace = true
 
 [dev-dependencies]
 herald-testing.workspace = true

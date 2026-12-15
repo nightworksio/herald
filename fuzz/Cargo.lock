@@ -582,14 +582,13 @@ dependencies = [
  "base64",
  "herald-core",
  "herald-ports",
- "hmac",
  "jiff",
+ "lunarlight-crypto",
  "lunarlight-http",
  "lunarlight-secret",
  "lunarlight-store",
  "serde",
  "serde_json",
- "sha2",
 ]
 
 [[package]]

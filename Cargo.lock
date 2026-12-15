@@ -1194,13 +1194,11 @@ version = "0.3.1"
 dependencies = [
  "herald-core",
  "herald-ports",
- "hmac",
  "jiff",
  "lunarlight-aws",
  "lunarlight-crypto",
  "lunarlight-http",
  "lunarlight-secret",
- "sha2 0.11.3",
 ]
 
 [[package]]
@@ -1770,15 +1768,14 @@ dependencies = [
  "herald-core",
  "herald-ports",
  "herald-testing",
- "hmac",
  "jiff",
+ "lunarlight-crypto",
  "lunarlight-http",
  "lunarlight-secret",
  "lunarlight-store",
  "pollster",
  "serde",
  "serde_json",
- "sha2 0.11.3",
 ]
 
 [[package]]
