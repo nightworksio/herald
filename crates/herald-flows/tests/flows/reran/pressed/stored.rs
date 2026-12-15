@@ -6,9 +6,9 @@
 
 use herald_core::{ApproveToken, ApproveTokenKey, PressAnswer};
 use herald_flows::{Answered, Inbound, Serving, Webhooks, answer};
-use herald_ports::Sealing;
 use herald_records::MemoryKeyring;
 use herald_testing::FakeVerifier;
+use lunarlight_crypto::Sealing;
 
 use super::*;
 use crate::harness::keys_in;
@@ -141,13 +141,10 @@ fn keep_under(
     (expires, owner): (Option<Timestamp>, Option<u64>),
 ) {
     let bound = ApproveToken::bound(&ada(), owner);
-    let sealed = pollster::block_on(herald_ports::Signer::seal(
+    let sealed = pollster::block_on(herald_ports::sealed_with(
         &FakeSigner,
         &lunarlight_secret::Secret::named(KEY, key),
-        Sealing {
-            purpose: "herald approve token",
-            bound: bound.as_bytes(),
-        },
+        Sealing::new("herald approve token", bound.as_bytes()),
         token.as_bytes(),
     ))
     .unwrap();

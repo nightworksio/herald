@@ -292,9 +292,11 @@ dependencies = [
  "herald-store-sqlite",
  "jiff",
  "lunarlight-clock",
+ "lunarlight-crypto",
  "lunarlight-egress",
  "lunarlight-http",
  "lunarlight-pace",
+ "lunarlight-rand",
  "lunarlight-secret",
  "lunarlight-store",
  "pulldown-cmark",
@@ -373,6 +375,7 @@ dependencies = [
  "herald-oauth",
  "herald-ports",
  "jiff",
+ "lunarlight-crypto",
  "lunarlight-http",
  "lunarlight-secret",
  "schemars",
@@ -389,6 +392,7 @@ dependencies = [
  "herald-kinds",
  "herald-ports",
  "jiff",
+ "lunarlight-crypto",
  "lunarlight-http",
  "lunarlight-secret",
  "schemars",
@@ -479,7 +483,9 @@ dependencies = [
  "herald-wire",
  "jiff",
  "lunarlight-clock",
+ "lunarlight-crypto",
  "lunarlight-http",
+ "lunarlight-rand",
  "lunarlight-secret",
 ]
 
@@ -531,6 +537,7 @@ dependencies = [
  "herald-ports",
  "jiff",
  "lunarlight-clock",
+ "lunarlight-crypto",
  "lunarlight-http",
  "lunarlight-secret",
  "lunarlight-store",
@@ -539,10 +546,6 @@ dependencies = [
 [[package]]
 name = "herald-lunarlight"
 version = "0.3.1"
-dependencies = [
- "herald-ports",
- "lunarlight-crypto",
-]
 
 [[package]]
 name = "herald-models"
@@ -601,6 +604,7 @@ dependencies = [
  "herald-core",
  "jiff",
  "lunarlight-clock",
+ "lunarlight-crypto",
  "lunarlight-egress",
  "lunarlight-http",
  "lunarlight-pace",
@@ -682,6 +686,7 @@ dependencies = [
  "herald-peers",
  "herald-ports",
  "jiff",
+ "lunarlight-crypto",
  "lunarlight-http",
  "lunarlight-secret",
  "schemars",
@@ -846,6 +851,7 @@ dependencies = [
  "herald-kinds",
  "herald-ports",
  "jiff",
+ "lunarlight-crypto",
  "lunarlight-secret",
  "schemars",
  "serde",

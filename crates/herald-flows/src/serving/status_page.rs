@@ -12,10 +12,12 @@ use herald_pages::{
     CSS, HEADERS, JSON, LINKED, Link, PAGE, Page, SIGN_IN_HEADERS, STYLE, STYLESHEET, Viewed,
     proxied,
 };
-use herald_ports::{Activity as _, LinkKeys as _, Signer, Store, Verifier};
+use herald_ports::{Activity as _, LinkKeys as _, Store};
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
+use lunarlight_crypto::{Sealer, Signer, Verifier};
 use lunarlight_http::Http;
+use lunarlight_rand::Random;
 
 use super::replies::{Answered, headed, refusal, replied, unmethodical};
 use super::status_sign_in::{PATHS, forged, offered, signing, viewer};
@@ -35,7 +37,15 @@ const KEYLESS: &str =
 
 /// The reply to `inbound` at `path`, where it is one of the page's and the
 /// config serves the page.
-pub(super) async fn served<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P, K>(
+pub(super) async fn served<
+    S: Store,
+    C: Clock,
+    G: Signer + Sealer + Random,
+    V: Verifier,
+    H: Http,
+    P,
+    K,
+>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     path: &str,
     inbound: &Inbound<'_>,

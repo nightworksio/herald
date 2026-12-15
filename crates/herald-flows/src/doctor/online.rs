@@ -6,8 +6,9 @@ use herald_config::Config;
 use herald_core::{Listed, SourceName};
 use herald_keys::ed25519_of;
 use herald_kinds::{Expand, Expanded, Polling, Probe, Probing, Standing, Unlisted};
-use herald_ports::{Algorithm, Fenced, Signer, Streams, Tokens};
+use herald_ports::{Fenced, Streams, Tokens, public_half};
 use jiff::Timestamp;
+use lunarlight_crypto::{Algorithm, Sealer, Signer};
 use lunarlight_http::{DynHttp, Http};
 use lunarlight_secret::{SecretError, Secrets};
 
@@ -39,7 +40,7 @@ pub async fn keys<S: Secrets, G: Signer>(config: &Config, secrets: &S, signer: &
         let Ok(key) = secrets.get(&reference.secret).await else {
             continue;
         };
-        let public = signer.public(Algorithm::Ed25519, &key).await;
+        let public = public_half(signer, Algorithm::Ed25519, &key).await;
         if public.as_deref().ok().and_then(ed25519_of).is_none() {
             findings.mistakes.push(format!(
                 "federation.keys[{index}]: the secret {} is not an Ed25519 private key; give one as PKCS#8 PEM, such as openssl genpkey -algorithm ed25519 writes",
@@ -89,7 +90,7 @@ pub async fn secrets<S: Secrets>(config: &Config, secrets: &S, here: &Here) -> F
 /// `connected` gives the route and the connections `streams` opens to what
 /// it names, with nothing posted, `running` the workflow file doctor runs
 /// from (ADR-0002, ADR-0087, ADR-0094).
-pub async fn online<H: Http, G: Signer>(
+pub async fn online<H: Http, G: Signer + Sealer>(
     connected: &Connected<H>,
     (signer, now): (&G, Timestamp),
     streams: &dyn Streams,
@@ -294,7 +295,7 @@ async fn hooks<H: Http>(
 
 /// The sources whose App's token could not be minted at `now`, signed by
 /// `signer`, each named as a gap into `findings`.
-async fn unminted<H: Http, G: Signer>(
+async fn unminted<H: Http, G: Signer + Sealer>(
     connected: &Connected<H>,
     (signer, now): (&G, Timestamp),
     findings: &mut Findings,
@@ -323,7 +324,7 @@ async fn unminted<H: Http, G: Signer>(
 /// through `connected` at `now`, signed by `signer`, and kept in the store
 /// `kind`'s `tokens`: a gap for each App whose token the store does not
 /// keep (ADR-0041).
-pub async fn kept_tokens<H: Http, G: Signer, T: Tokens>(
+pub async fn kept_tokens<H: Http, G: Signer + Sealer, T: Tokens>(
     connected: &Connected<H>,
     (signer, tokens, now): (&G, Option<&T>, Timestamp),
     kind: &str,
@@ -354,7 +355,7 @@ pub async fn kept_tokens<H: Http, G: Signer, T: Tokens>(
 /// What each owner source lists, asked through the `Http` `connected` gives
 /// it (ADR-0029): a mistake where a listing passes a cap, or where two
 /// members, of one owner or of two, share a project name.
-async fn owned<H: Http, G: Signer>(
+async fn owned<H: Http, G: Signer + Sealer>(
     connected: &Connected<H>,
     (signer, now): (&G, Timestamp),
 ) -> Findings {

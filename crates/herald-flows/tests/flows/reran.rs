@@ -83,8 +83,8 @@ fn secrets() -> FakeSecrets {
         .with("HERALD_DISCORD_TOKEN", "discord-value")
         .with("HERALD_GITHUB_TOKEN", "read-value")
         .with("HERALD_RERUN", "write-value")
-        .with("HERALD_RERUN_KEY", "the App's key")
-        .with("HERALD_READER_KEY", "the reading App's key")
+        .with("HERALD_RERUN_KEY", &herald_testing::rsa_pem(2))
+        .with("HERALD_READER_KEY", &herald_testing::rsa_pem(3))
 }
 
 /// The plan's answers: the failed runs on `h1`, and run 42's jobs, whose
@@ -768,13 +768,14 @@ fn a_source_that_cannot_be_made_ready_refuses_its_jobs_saying_why() {
     let sign_in = r#"sign_in = { client_id = "Iv23liClient" }"#;
     let app = r#"write = { app = "rerun" }
 sign_in = { client_id = "Iv23liClient" }"#;
+    let key = herald_testing::rsa_pem(2);
     let without = |name: &str| {
         let mut held = FakeSecrets::default();
         for (secret, value) in [
             ("HERALD_DISCORD_TOKEN", "discord-value"),
             ("HERALD_GITHUB_TOKEN", "read-value"),
             ("HERALD_RERUN", "write-value"),
-            ("HERALD_RERUN_KEY", "the App's key"),
+            ("HERALD_RERUN_KEY", key.as_str()),
         ] {
             if secret != name {
                 held = held.with(secret, value);
@@ -890,7 +891,7 @@ fn a_source_reading_as_an_app_is_held_apart_from_its_write_credential_by_the_app
         ],
         planned(),
     ]);
-    let shared = secrets().with("HERALD_RERUN", "the reading App's key");
+    let shared = secrets().with("HERALD_RERUN", &herald_testing::rsa_pem(3));
     let applied = apply((&config, &store, &shared), &script, (CHOSEN, None));
     assert_eq!(refused(&applied), herald_flows::UNSEPARATED);
     let tokenless = config_reading("", TOKEN_WRITE);

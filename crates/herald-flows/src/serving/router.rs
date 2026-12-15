@@ -7,10 +7,12 @@ use herald_kinds::Endpoint;
 use herald_pages::{CRAB, CRAB_PNG, MARK, MARK_PNG};
 use herald_peers::discovery::{API, NODEINFO, NODEINFO_LINKS};
 use herald_peers::keys::WELL_KNOWN;
-use herald_ports::{Keyring, Signer, Store, Verifier};
+use herald_ports::{Keyring, Store};
 use herald_records::STORE;
 use lunarlight_clock::Clock;
+use lunarlight_crypto::{Sealer, Signer, Verifier};
 use lunarlight_http::Http;
+use lunarlight_rand::Random;
 
 use super::actors::{actor, counted, documented, domain, fingered, inboxed, noted, outboxed};
 use super::apps::{posted, standing};
@@ -84,7 +86,15 @@ pub fn under<'a>(base: &str, path: &'a str) -> Option<&'a str> {
 /// (ADR-0119), and `/`, each feed's archive and herald's mark (ADR-0141).
 /// Every webhook and activity is verified and admitted before it is parsed
 /// (ADR-0007, ADR-0013), and its work is left for after the reply.
-pub async fn answer<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P: Http, K: Keyring>(
+pub async fn answer<
+    S: Store,
+    C: Clock,
+    G: Signer + Sealer + Random,
+    V: Verifier,
+    H: Http,
+    P: Http,
+    K: Keyring,
+>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     inbound: &Inbound<'_>,
 ) -> Answered {
@@ -123,7 +133,15 @@ pub async fn answer<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P: Http
 
 /// The reply to `method` on `path`, a path under one of the prefixes the
 /// server routes by: the HTTP API, command endpoints, webhooks and actors.
-async fn prefixed<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P: Http, K: Keyring>(
+async fn prefixed<
+    S: Store,
+    C: Clock,
+    G: Signer + Sealer + Random,
+    V: Verifier,
+    H: Http,
+    P: Http,
+    K: Keyring,
+>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     method: &str,
     path: &str,

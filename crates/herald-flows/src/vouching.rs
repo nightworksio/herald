@@ -11,11 +11,11 @@ use herald_core::{
     IdToken, KeySet, TokenAlgorithm, TokenRules, Untaken, bearer, digest, jwks_uri_on, signs_with,
 };
 use herald_kinds::{Vouched, Vouching};
-use herald_ports::{Store, Verifier};
+use herald_ports::Store;
 use jiff::Timestamp;
+use lunarlight_crypto::Verifier;
 use lunarlight_http::Http;
 
-use crate::oidc::Checking;
 use crate::published::{Publisher, got, keys};
 use crate::verification::Rejected;
 
@@ -91,7 +91,7 @@ pub(crate) async fn vouched<S: Store, H: Http, V: Verifier>(
     }
     let key = keys.key(Some(named)).ok_or(Rejected::Unvouched(UNKEYED))?;
     token
-        .checked(&rules, key, &Checking(verifier), now)
+        .checked(&rules, key, verifier, now)
         .await
         .map_err(|untaken| unvouched(&untaken))?;
     let claims = vouching

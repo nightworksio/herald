@@ -11,10 +11,12 @@
 
 use herald_core::{Offer, Permission, PressAnswer, Printed, Said, SnoozeKey, Snoozed, Verb};
 use herald_kinds::{Approval, Granted, Unpolled};
-use herald_ports::{Actions, OperatorToken, Signer, Store, Version, Written};
+use herald_ports::{Actions, OperatorToken, Store, Version, Written};
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
+use lunarlight_crypto::{Sealer, Signer};
 use lunarlight_http::Http;
+use lunarlight_rand::Random;
 
 use super::signing::{Reading, written};
 use super::{Answered, Kept, Press, doing};
@@ -54,7 +56,7 @@ pub(super) fn approvable(author: Option<&str>, login: &str) -> Result<(), String
     }
 }
 
-impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
+impl<S: Store, C: Clock, G: Signer + Sealer + Random, H: Http> Press<'_, '_, S, C, G, H> {
     /// The Done press of a presser signed in as `login`, finished.
     pub(super) async fn done<A: Actions>(
         &self,

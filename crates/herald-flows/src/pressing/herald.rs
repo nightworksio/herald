@@ -7,9 +7,11 @@
 
 use herald_core::{Offer, Permission, Phrase, PressAnswer, Said, SourceName, Stage};
 use herald_kinds::{Approval, BotApprover};
-use herald_ports::{Actions, Signer, Store, Version};
+use herald_ports::{Actions, Store, Version};
 use lunarlight_clock::Clock;
+use lunarlight_crypto::{Sealer, Signer};
 use lunarlight_http::{DynHttp, Http};
+use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
 
 use super::signing::{SOURCELESS, written};
@@ -35,7 +37,7 @@ const BOT_LEAST: Permission = Permission::Write;
 /// The press's offer, as read, and the version it was read at.
 type Pressing<'a, A> = (&'a A, Offer, Version);
 
-impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
+impl<S: Store, C: Clock, G: Signer + Sealer + Random, H: Http> Press<'_, '_, S, C, G, H> {
     /// The Review press of the presser known on the forge as `login` on the
     /// source `name`, whose `approver` approves as herald.
     pub(super) async fn as_herald<A: Actions>(

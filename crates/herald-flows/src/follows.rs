@@ -5,7 +5,8 @@ use std::fmt;
 
 use herald_core::{DestinationName, Sent, Subscription};
 use herald_kinds::{Activity, Federates};
-use herald_ports::{Signer, Store, StoreError, Subscriptions, Unread};
+use herald_ports::{Store, StoreError, Subscriptions, Unread};
+use lunarlight_crypto::Signer;
 use lunarlight_http::Http;
 
 use crate::acting::{Acting, Found, Standing, Wanted, found};

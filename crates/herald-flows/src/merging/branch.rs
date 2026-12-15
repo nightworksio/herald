@@ -7,8 +7,9 @@ use herald_config::Config;
 use herald_core::Printed;
 use herald_core::merging::{Method, Runs};
 use herald_kinds::{Branched, Methods};
-use herald_ports::{Signer, Store};
+use herald_ports::Store;
 use lunarlight_clock::Clock;
+use lunarlight_crypto::{Sealer, Signer};
 use lunarlight_http::Http;
 
 use crate::{Connected, Ports};
@@ -49,7 +50,7 @@ pub struct BranchSaid {
 /// # Errors
 ///
 /// Where the branch was not read: why, where `printed` prints failures.
-pub async fn merge_branch<S: Store, C: Clock, G: Signer, H: Http>(
+pub async fn merge_branch<S: Store, C: Clock, G: Signer + Sealer, H: Http>(
     flow: (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     (name, printed): (&str, Printed),
 ) -> Result<BranchSaid, Option<String>> {

@@ -22,7 +22,7 @@ const ACTOR: &str = "https://herald.example/users/gate";
 const ANA: &str = "https://social.example/users/ana";
 
 fn key() -> Secret<String> {
-    Secret::named("HERALD_ACTIVITYPUB_KEY", "the-key")
+    herald_testing::rsa_key("HERALD_ACTIVITYPUB_KEY", 1)
 }
 
 fn route(actor: &str) -> ActorRouteOptions {

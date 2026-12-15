@@ -9,10 +9,11 @@ use herald_config::GithubApp;
 use herald_core::KeptToken;
 use herald_core::SourceName;
 use herald_kinds::{Installation, Installed, Minted};
-use herald_ports::{Algorithm, Scrubber, Sealing, Signer, Store, Tokens, Version};
+use herald_ports::{Scrubber, Store, Tokens, Version, opened_with, sealed_with, signature};
 use herald_wire::github_app::{InstallationToken, Narrowed, Unminted, Wide};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::Clock;
+use lunarlight_crypto::{Algorithm, Sealer, Sealing, Signer};
 use lunarlight_http::{DynHttp, Http};
 use lunarlight_secret::{DynSecrets, Secret, SecretError};
 
@@ -23,10 +24,7 @@ const PURPOSE: &str = "herald github-app installation token v1";
 
 /// Sealing a token for its purpose, bound to `bound`.
 const fn sealing(bound: &str) -> Sealing<'_> {
-    Sealing {
-        purpose: PURPOSE,
-        bound: bound.as_bytes(),
-    }
+    Sealing::new(PURPOSE, bound.as_bytes())
 }
 
 /// How long before a token expires it is minted again.
@@ -241,7 +239,7 @@ impl Minting {
     /// The token `tokens` keeps for the installation, opened by `signer`,
     /// with when it expires, where it is good at `now` for longer than
     /// [`AHEAD`]; and the version of the record either way.
-    async fn kept<G: Signer, T: Tokens>(
+    async fn kept<G: Sealer, T: Tokens>(
         &self,
         (signer, tokens): (&G, &T),
         now: Timestamp,
@@ -252,11 +250,12 @@ impl Minting {
         let opened = async {
             let sealed = record.value.sealed_bytes()?;
             let bound = self.bound(record.value.expires);
-            let plain = signer
-                .open(&self.key, sealing(&bound), &sealed)
+            let plain = opened_with(signer, &self.key, sealing(&bound), &sealed)
                 .await
                 .ok()?;
-            let token = String::from_utf8(plain).ok()?;
+            let token = std::str::from_utf8(plain.expose())
+                .map(str::to_owned)
+                .ok()?;
             Some((
                 Secret::named(format!("github_apps.{}", self.app), token),
                 record.value.expires,
@@ -269,17 +268,21 @@ impl Minting {
     /// `token`, expiring at `expires`, sealed by `signer` and kept in the
     /// store `kind`'s `tokens` over the record at `version`; or why it is
     /// not, so a later run mints it again.
-    async fn keep<G: Signer, T: Tokens>(
+    async fn keep<G: Sealer, T: Tokens>(
         &self,
         (signer, (tokens, kind)): (&G, Kept<'_, T>),
         (token, expires): (&Secret<String>, Timestamp),
         version: Option<Version>,
     ) -> Result<(), String> {
         let bound = self.bound(expires);
-        let sealed = signer
-            .seal(&self.key, sealing(&bound), token.expose().as_bytes())
-            .await
-            .map_err(|error| format!("it could not be sealed: {error}"))?;
+        let sealed = sealed_with(
+            signer,
+            &self.key,
+            sealing(&bound),
+            token.expose().as_bytes(),
+        )
+        .await
+        .map_err(|error| format!("it could not be sealed: {error}"))?;
         let kept = KeptToken::new(self.kept_name(), &sealed, expires);
         tokens
             .put_token(&kept, version)
@@ -293,7 +296,7 @@ impl Minting {
     /// while good for longer than [`AHEAD`]; else one minted through `http`,
     /// signed by `signer`, and kept, with why it is not kept where it is
     /// not.
-    async fn refreshed<G: Signer, H: Http, T: Tokens>(
+    async fn refreshed<G: Signer + Sealer, H: Http, T: Tokens>(
         &self,
         (signer, http, tokens): (&G, &H, Option<Kept<'_, T>>),
         now: Timestamp,
@@ -431,7 +434,7 @@ pub(crate) struct Refreshed {
 /// Each installation of `mintings` given a token good for the round, kept
 /// in the store `kind`; why the sources reading one that could not be
 /// minted are not polled; and each token not kept.
-pub(crate) async fn refreshed<S: Store, C: Clock, G: Signer, H: Http>(
+pub(crate) async fn refreshed<S: Store, C: Clock, G: Signer + Sealer, H: Http>(
     mintings: &[(Minting, H)],
     ports: &Ports<'_, S, C, G>,
     kind: &str,
@@ -461,7 +464,7 @@ pub(crate) async fn refreshed<S: Store, C: Clock, G: Signer, H: Http>(
 
 /// Each installation of `mintings` given a token good at `now`, signed by
 /// `signer` and kept in `tokens` where its App keeps them.
-pub(crate) async fn refreshed_by<G: Signer, H: Http, T: Tokens>(
+pub(crate) async fn refreshed_by<G: Signer + Sealer, H: Http, T: Tokens>(
     mintings: &[(Minting, H)],
     (signer, tokens): (&G, Option<Kept<'_, T>>),
     now: Timestamp,
@@ -495,8 +498,7 @@ async fn jwt<G: Signer>(
     now: Timestamp,
 ) -> Result<Secret<String>, Unminted> {
     let assertion = herald_wire::github_app::assertion(issuer, now);
-    let signature = signer
-        .sign(Algorithm::RsaSha256, key, assertion.as_bytes())
+    let signature = signature(signer, Algorithm::RsaPkcs1Sha256, key, assertion.as_bytes())
         .await
         .map_err(|error| {
             Unminted::Unreadable(format!(

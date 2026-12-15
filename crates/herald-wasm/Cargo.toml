@@ -17,10 +17,10 @@ herald-compose.workspace = true
 herald-config.workspace = true
 herald-core.workspace = true
 herald-flows.workspace = true
-herald-keys.workspace = true
 herald-ports.workspace = true
 jiff.workspace = true
 lunarlight-clock.workspace = true
+lunarlight-crypto.workspace = true
 lunarlight-http.workspace = true
 lunarlight-secret.workspace = true
 lunarlight-store.workspace = true
@@ -34,17 +34,20 @@ models = ["herald-compose/models"]
 herald-records = { workspace = true, optional = true }
 herald-testing = { workspace = true, optional = true }
 js-sys = "0.3"
+lunarlight-rand.workspace = true
 lunarlight-store-d1.workspace = true
 lunarlight-store-deno-kv.workspace = true
 send_wrapper = { version = "0.6", features = ["futures"] }
 wasm-bindgen = "0.2.130"
 wasm-bindgen-futures = "0.4"
 
+[dev-dependencies]
+herald-testing.workspace = true
+
 [target.'cfg(target_arch = "wasm32")'.dev-dependencies]
 base64.workspace = true
 herald-compose = { workspace = true, features = ["conformance"] }
 herald-records.workspace = true
-herald-testing.workspace = true
 wasm-bindgen-test = "0.3"
 
 [lints]

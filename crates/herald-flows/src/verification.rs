@@ -11,10 +11,9 @@ use herald_dest_fediverse::{
     ActorError, ActorKey, KeyOwner, activity_json, actor_key, actor_of, confirms, key_request,
     same_origin,
 };
-use herald_ports::{
-    Admitted, Answering as _, Deliveries, Keyring, KnownKey, Store, StoreError, Verifier,
-};
+use herald_ports::{Admitted, Answering as _, Deliveries, Keyring, KnownKey, Store, StoreError};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_crypto::Verifier;
 use lunarlight_http::Http;
 use lunarlight_secret::SecretText;
 
@@ -315,10 +314,7 @@ async fn signed<V: Verifier>(verifier: &V, key: &[u8], claim: &Claim) -> Result<
         }
     };
     for signature in &claim.signatures {
-        if verifier
-            .verify(algorithm, key, &claim.message, signature)
-            .await
-        {
+        if herald_ports::verified(verifier, algorithm, key, &claim.message, signature).await {
             return Ok(());
         }
     }

@@ -34,7 +34,7 @@ fn delegated(key: &str) -> Email {
     email_named(Gmail::new(Grant::Delegated {
         service_account: "herald@project.iam.gserviceaccount.com".to_owned(),
         user: "releases@example.org".to_owned(),
-        private_key: Secret::named(key, ["pe", "m"].concat()),
+        private_key: herald_testing::rsa_key(key, 5),
     }))
 }
 
@@ -127,7 +127,12 @@ fn a_service_account_signs_an_assertion_for_its_user_with_its_key_and_exchanges_
     assert_eq!(said["iat"], now().as_second());
     assert_eq!(
         decoded(signature),
-        format!("RsaSha256|pem|{head}.{claims}").into_bytes()
+        [
+            b"RsaPkcs1Sha256|".as_slice(),
+            &herald_testing::rsa_der(5),
+            format!("|{head}.{claims}").as_bytes()
+        ]
+        .concat()
     );
 }
 

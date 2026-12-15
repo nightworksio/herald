@@ -96,10 +96,9 @@ fn signed_over(answered: &Answered, inbound: &Inbound<'_>, url: &str) -> Vec<Com
         header(answered, "content-digest"),
         Some(content_digest(&answered.reply.body).as_str())
     );
-    let key: [u8; 32] = NEW_KEY.as_bytes().try_into().unwrap();
     assert_eq!(
         shown.covered.keyid,
-        herald_peers::keys::method("herald.example", &key)
+        herald_peers::keys::method("herald.example", &NEW_KEY)
     );
     assert_eq!(shown.covered.expires - shown.covered.created, 300);
     assert_eq!(shown.covered.nonce, None);
@@ -107,7 +106,7 @@ fn signed_over(answered: &Answered, inbound: &Inbound<'_>, url: &str) -> Vec<Com
         shown.signature,
         [
             b"Ed25519|".as_slice(),
-            NEW_KEY.as_bytes(),
+            NEW_KEY.as_slice(),
             b"|",
             &shown.base
         ]
@@ -245,16 +244,7 @@ fn an_answer_that_cannot_be_signed_is_refused() {
         answered.refused.as_deref(),
         Some("the message's URL https://not a host/v1/other names no host")
     );
-    for (key, why) in [
-        (
-            "HERALD_KEY_RSA",
-            "the federation key HERALD_KEY_RSA is not an Ed25519 key",
-        ),
-        (
-            "BAD",
-            "the federation key cannot be read: the secret BAD is not a key for this signature; give a private key as PEM, PKCS#8 or an RSA key's PKCS#1",
-        ),
-    ] {
+    for key in ["HERALD_KEY_RSA", "BAD"] {
         let text = format!(
             "{}\n[federation]\ndomain = \"herald.example\"\nkeys = [{{ secret = \"{key}\" }}]\n",
             config_text()
@@ -269,7 +259,12 @@ fn an_answer_that_cannot_be_signed_is_refused() {
         let world = World::with(unfed, Script::default());
         let answered = world.answer(&get("/v1/other"));
         assert_eq!(answered.reply.status, 500, "{key}");
-        assert_eq!(answered.refused.as_deref(), Some(why));
+        assert_eq!(
+            answered.refused,
+            Some(format!(
+                "the federation key cannot be read: the key {key} is not a key EdDSA signs or verifies with; give an Ed25519 key"
+            ))
+        );
     }
 }
 

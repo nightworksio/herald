@@ -12,8 +12,8 @@ use super::*;
 const URL: &str = "https://herald.example/.well-known/herald";
 const MOST: usize = 4096;
 
-fn key(text: &str) -> Key {
-    text.as_bytes().try_into().unwrap()
+fn key(raw: [u8; 32]) -> Key {
+    raw.as_slice().try_into().unwrap()
 }
 
 fn served() -> (Config, Response) {

@@ -2,7 +2,7 @@ use std::future::ready;
 
 use herald_core::{Announcement, Chore, Delivery, Entry, Profile, Sent, Step};
 use herald_kinds::{Audience, Federates, Reach, Signing, UNADVISED, UnreadPosts};
-use herald_ports::{Base, Boxed, DynMarkers, DynSigner, Erased, Unread};
+use herald_ports::{Base, Boxed, DynMarkers, Unread};
 use lunarlight_http::{DynHttp, Response};
 
 use super::deliver::ActivityPub;
@@ -30,8 +30,16 @@ impl Reach for ActivityPub {
         entry: &'a Entry,
     ) -> Boxed<'a, Result<Sent, Unread>> {
         Box::pin(async move {
-            let signer: Erased<'_, dyn DynSigner + '_> = Erased(signing.signer);
-            Self::send(self, http, &signer, signing.now, step, announcement, entry).await
+            Self::send(
+                self,
+                http,
+                signing.signer,
+                signing.now,
+                step,
+                announcement,
+                entry,
+            )
+            .await
         })
     }
 

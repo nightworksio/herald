@@ -39,7 +39,10 @@ fn a_hand_over_whose_capability_cannot_be_drawn_or_kept_gives_no_page() {
         (&config, &store),
         &none,
         (&review(Stage::Pressed), NOON),
-        (Some(keyed()), &super::super::queued::Drawless),
+        (
+            Some(keyed()),
+            &crate::serving::Signing(false, crate::serving::Broken::Random),
+        ),
     );
     assert!(drawless.trouble.is_some());
     assert!(!drawless.said.contains(SERVER), "{}", drawless.said);

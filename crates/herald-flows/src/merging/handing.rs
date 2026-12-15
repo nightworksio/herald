@@ -10,9 +10,10 @@ use std::sync::Arc;
 use herald_config::MergeQueue;
 use herald_core::merging::{GestureRecord, HandOff, HandedOff, Heads, Left, unvouched};
 use herald_kinds::{Answered, Branched, Entered, MergeReader, Source, WriteWith};
-use herald_ports::{Actions, Base, Signer, Store, Version, Versioned, Written};
+use herald_ports::{Actions, Base, Store, Version, Versioned, Written};
 use herald_wire::github_app::handing_off;
 use lunarlight_clock::Clock;
+use lunarlight_crypto::Signer;
 use lunarlight_http::{DynHttp, Http};
 
 use super::{

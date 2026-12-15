@@ -9,7 +9,6 @@ use herald_testing::FakeSigner;
 use herald_testing::sample::announcement;
 use jiff::Timestamp;
 use lunarlight_http::{Headers, Http, HttpError, Request, Response};
-use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 const POST: &str = "113420000000000001";
@@ -52,7 +51,7 @@ fn actor() -> ActivityPub {
     ActivityPub::new(
         "herald.example",
         "",
-        Secret::named("HERALD_ACTIVITYPUB_KEY", "the-key"),
+        herald_testing::rsa_key("HERALD_ACTIVITYPUB_KEY", 1),
         ActorRouteOptions {
             actor: "php-mutation-gate".to_owned(),
             content_warning: None,

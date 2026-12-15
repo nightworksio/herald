@@ -5,9 +5,10 @@
 use herald_core::{
     Event, HeldEvent, Hold, Identity, Pending, Quiet, QuietEdits, RouteId, SourceName, told_until,
 };
-use herald_ports::{Signer, Store, Versioned, Waiting, Written};
+use herald_ports::{Store, Versioned, Waiting, Written};
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
+use lunarlight_crypto::Signer;
 use lunarlight_http::Http;
 
 use crate::announce::{Outcome, Run, Stop, stopped, stored};

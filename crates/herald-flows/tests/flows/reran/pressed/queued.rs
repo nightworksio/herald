@@ -7,6 +7,7 @@
 use herald_core::merging::{ChatKey, ChatMark, ChatMarks};
 
 use super::*;
+use crate::serving::{Broken, Signing};
 
 const QUEUE: &str = "[merge_queues.main]\nsource = \"open\"\nbranch = \"main\"\nenter = { chat = true }\nleast = \"maintain\"\n";
 
@@ -312,7 +313,7 @@ fn a_chat_gesture_that_cannot_be_read_written_or_drawn_is_not_recorded() {
         (&config, &store),
         &scripted(&[token(), read_as(&maintainer(), ("h1", "author"))]),
         (&press_of(Verb::Queue, Stage::Done), NOON),
-        (Some(secrets()), &Drawless),
+        (Some(secrets()), &Signing(false, Broken::Random)),
     );
     assert!(
         answer.said.contains("drew no random bytes"),
@@ -320,46 +321,6 @@ fn a_chat_gesture_that_cannot_be_read_written_or_drawn_is_not_recorded() {
         answer.said
     );
     assert_eq!(marks(&store), None);
-}
-
-/// A host that signs and seals as the fake one does and draws nothing.
-pub(super) struct Drawless;
-
-impl herald_ports::Signer for Drawless {
-    async fn sign(
-        &self,
-        algorithm: herald_ports::Algorithm,
-        key: &lunarlight_secret::Secret<String>,
-        message: &[u8],
-    ) -> Result<Vec<u8>, herald_ports::CryptoError> {
-        FakeSigner.sign(algorithm, key, message).await
-    }
-
-    async fn public(
-        &self,
-        algorithm: herald_ports::Algorithm,
-        key: &lunarlight_secret::Secret<String>,
-    ) -> Result<Vec<u8>, herald_ports::CryptoError> {
-        FakeSigner.public(algorithm, key).await
-    }
-
-    async fn seal(
-        &self,
-        key: &lunarlight_secret::Secret<String>,
-        sealing: herald_ports::Sealing<'_>,
-        plain: &[u8],
-    ) -> Result<Vec<u8>, herald_ports::CryptoError> {
-        FakeSigner.seal(key, sealing, plain).await
-    }
-
-    async fn open(
-        &self,
-        key: &lunarlight_secret::Secret<String>,
-        sealing: herald_ports::Sealing<'_>,
-        sealed: &[u8],
-    ) -> Result<Vec<u8>, herald_ports::CryptoError> {
-        FakeSigner.open(key, sealing, sealed).await
-    }
 }
 
 #[test]

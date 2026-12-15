@@ -10,8 +10,9 @@ use herald_core::{media, status};
 use herald_peers::answer::{Answer, Bounds, Unanswered, checked};
 use herald_peers::discovery;
 use herald_peers::keys::{Key, KeySet, Unkeyed, Unrotated};
-use herald_ports::{Algorithm, Answered as _, Answering as _, Verifier};
+use herald_ports::{Answered as _, Answering as _, verified};
 use jiff::Timestamp;
+use lunarlight_crypto::{Algorithm, Verifier};
 use lunarlight_http::{Http, Method, Response};
 use lunarlight_secret::SecretText;
 
@@ -127,7 +128,7 @@ pub async fn discovered<H: Http, V: Verifier>(
 /// It cannot be fetched or is not vouched for as [`discovered`] says, or
 /// its set's proof is missing, by a key `held` does not hold, or does not
 /// hold.
-pub async fn handed_over<H: Http, V: Verifier>(
+pub async fn handed_over<H: Http, V: Verifier + ?Sized>(
     http: &H,
     verifier: &V,
     reading: Reading<'_>,
@@ -137,14 +138,14 @@ pub async fn handed_over<H: Http, V: Verifier>(
     vouched(verifier, reading, &response, &held.keys).await?;
     match discovery::handed_over(response.whole(), held, reading.domain) {
         Ok(rotation) => {
-            let proved = verifier
-                .verify(
-                    Algorithm::Ed25519,
-                    &rotation.by,
-                    &rotation.proof.message,
-                    &rotation.proof.signature,
-                )
-                .await;
+            let proved = verified(
+                verifier,
+                Algorithm::Ed25519,
+                &rotation.by,
+                &rotation.proof.message,
+                &rotation.proof.signature,
+            )
+            .await;
             if proved {
                 Ok(Some(rotation.set))
             } else {
@@ -172,7 +173,7 @@ async fn fetched<H: Http>(http: &H, reading: Reading<'_>) -> Result<Response, Un
 
 /// The key among `trusted` that signed `response`, checked through
 /// `verifier` over what herald demands of an answer to `reading`.
-async fn vouched<V: Verifier>(
+async fn vouched<V: Verifier + ?Sized>(
     verifier: &V,
     reading: Reading<'_>,
     response: &Response,
@@ -188,9 +189,14 @@ async fn vouched<V: Verifier>(
     };
     let (by, shown) = checked(&answer, reading.domain, trusted, reading.bounds)
         .map_err(Undiscovered::Unanswered)?;
-    if verifier
-        .verify(Algorithm::Ed25519, by, &shown.base, &shown.signature)
-        .await
+    if verified(
+        verifier,
+        Algorithm::Ed25519,
+        by,
+        &shown.base,
+        &shown.signature,
+    )
+    .await
     {
         Ok(*by)
     } else {

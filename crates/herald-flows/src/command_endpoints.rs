@@ -7,9 +7,11 @@
 use herald_core::{Asked, DestinationName, Place, Pressed, Scheme};
 use herald_core::{media, status};
 use herald_kinds::{Endpoint, Interacted, Post, Read, Replying, Said};
-use herald_ports::{Keyring, Signer, Store, Verifier};
+use herald_ports::{Keyring, Store};
 use lunarlight_clock::Clock;
+use lunarlight_crypto::{Sealer, Signer, Verifier};
 use lunarlight_http::Http;
+use lunarlight_rand::Random;
 
 use crate::command_answers::{completed, unlisted};
 use crate::pressing::press;
@@ -66,7 +68,7 @@ fn json_reply(said: Said) -> Answered {
 pub(crate) async fn commanded<
     S: Store,
     C: Clock,
-    G: Signer,
+    G: Signer + Sealer + Random,
     V: Verifier,
     H: Http,
     P,
@@ -167,7 +169,7 @@ async fn admit<S: Store, C: Clock, G, V: Verifier, H, P, K>(
     Ok(verified)
 }
 
-async fn answered<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P, K>(
+async fn answered<S: Store, C: Clock, G: Signer + Sealer + Random, V: Verifier, H: Http, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     destination: &DestinationName,
     interacting: &Interacted,
@@ -258,7 +260,15 @@ async fn completions<S: Store, C, G, V, H, P, K>(
 /// What `then` says, once the delivery a request carries inside it is
 /// admitted once among those kept under `namespace`; a delivery admitted
 /// before is answered `replayed`.
-async fn redelivered<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P, K>(
+async fn redelivered<
+    S: Store,
+    C: Clock,
+    G: Signer + Sealer + Random,
+    V: Verifier,
+    H: Http,
+    P,
+    K,
+>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     destination: &DestinationName,
     interacting: &Interacted,

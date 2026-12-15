@@ -3,9 +3,11 @@
 
 use herald_config::Config;
 use herald_core::{Event, HeldEvent, SourceName};
-use herald_ports::{Signer, Store};
+use herald_ports::Store;
 use lunarlight_clock::Clock;
+use lunarlight_crypto::Signer;
 use lunarlight_http::Http;
+use lunarlight_rand::Random;
 
 use super::{Asked, Outcome, Run, Within, stopped};
 use crate::grouping::Grouped;
@@ -14,7 +16,7 @@ use crate::grouping::Grouped;
 /// within `within`: withdrawn where the forge withdrew it, held where the
 /// route's quiet hours hold it (ADR-0096), gathered where the route groups
 /// (ADR-0045), and announced otherwise.
-pub(super) async fn announced_on<S: Store, C: Clock, G: Signer, H: Http>(
+pub(super) async fn announced_on<S: Store, C: Clock, G: Signer + Random, H: Http>(
     running: &Run<'_, S, C, G, H>,
     config: &Config,
     (source, within): (&SourceName, Within<'_>),

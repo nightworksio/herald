@@ -3,12 +3,12 @@ use std::future::{Future, ready};
 use std::sync::Arc;
 
 use herald_kinds::{KvAt, SqlAt};
-use herald_ports::{
-    Base, Binding, DynInfer, Heard, Outbound, Scrubber, Signer, Streams, Unstreamed, Verifier,
-};
+use herald_ports::{Base, Binding, DynInfer, Heard, Outbound, Scrubber, Streams, Unstreamed};
 use lunarlight_clock::{Clock, DynTimer};
+use lunarlight_crypto::{Sealer, Signer, Verifier};
 use lunarlight_egress::Proxy;
 use lunarlight_http::Http;
+use lunarlight_rand::Random;
 use lunarlight_secret::Secrets;
 use lunarlight_store::{
     Answer, Dialect, Kv, Pair, Sql, Stamped, Statement, StoreError, Versionstamp,
@@ -23,8 +23,8 @@ pub trait Host: Sync {
     type Secrets: Secrets;
     /// The time.
     type Clock: Clock + Clone;
-    /// What signs.
-    type Signer: Signer + Clone;
+    /// What signs, seals and draws random bytes.
+    type Signer: Signer + Sealer + Random + Clone;
     /// What verifies.
     type Verifier: Verifier;
     /// A database the platform offers.

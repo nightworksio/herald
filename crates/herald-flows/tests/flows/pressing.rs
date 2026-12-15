@@ -11,11 +11,13 @@ use herald_core::{
     Pressed, SourceName, Step, Visibility,
 };
 use herald_flows::{Answer, Outcome, Ports, announce, prepare, press};
-use herald_ports::{Actions, Algorithm, CryptoError, Signer};
+use herald_ports::Actions;
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
-use lunarlight_secret::Secret;
+use lunarlight_crypto::Signer;
+use lunarlight_rand::Random;
 
 use crate::harness::*;
+use crate::serving::{Broken, Signing};
 
 const TEAM: &str = "T0123456789";
 const CHANNEL: &str = "C0123456789";
@@ -125,7 +127,7 @@ fn announced(config: &Config, store: &Failing, script: &Script, event: &Event) -
     announced_by(&FakeSigner, config, store, script, event)
 }
 
-fn announced_by<G: Signer>(
+fn announced_by<G: Signer + Random>(
     signer: &G,
     config: &Config,
     store: &Failing,
@@ -248,28 +250,6 @@ fn a_post_whose_offer_cannot_be_kept_stops_saying_so() {
     );
 }
 
-/// A host that signs as the fake one does and draws no random bytes.
-struct Drawless;
-
-impl Signer for Drawless {
-    async fn sign(
-        &self,
-        algorithm: Algorithm,
-        key: &Secret<String>,
-        message: &[u8],
-    ) -> Result<Vec<u8>, CryptoError> {
-        FakeSigner.sign(algorithm, key, message).await
-    }
-
-    async fn public(
-        &self,
-        algorithm: Algorithm,
-        key: &Secret<String>,
-    ) -> Result<Vec<u8>, CryptoError> {
-        FakeSigner.public(algorithm, key).await
-    }
-}
-
 fn offer_stop(outcome: &Outcome) -> Option<&str> {
     match outcome {
         Outcome::Stopped {
@@ -282,7 +262,13 @@ fn offer_stop(outcome: &Outcome) -> Option<&str> {
 
 #[test]
 fn a_post_stops_where_the_host_draws_no_offer_id_or_the_store_keeps_no_offer() {
-    let drawn = announced_by(&Drawless, &config(""), &healthy(), &posted(), &pulled(true));
+    let drawn = announced_by(
+        &Signing(false, Broken::Random),
+        &config(""),
+        &healthy(),
+        &posted(),
+        &pulled(true),
+    );
     assert_eq!(
         offer_stop(&drawn),
         Some("the host drew no random bytes for an offer's id"),

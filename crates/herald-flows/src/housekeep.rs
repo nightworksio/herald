@@ -6,11 +6,13 @@ use herald_config::Config;
 use herald_core::{DestinationName, Retention, Schedule, Sent, due};
 use herald_ports::{
     Activity, Decisions, Deliveries, Inboxes, Keyring, Ledger, Notes, Published, Pulls, Schedules,
-    Signer, Store,
+    Store,
 };
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::Clock;
+use lunarlight_crypto::Signer;
 use lunarlight_http::Http;
+use lunarlight_rand::Random;
 
 use crate::announce::{Ports, Stop};
 use crate::prepare::Connected;
@@ -56,7 +58,7 @@ pub enum Chored {
 /// # Errors
 ///
 /// Where [`housekeep`] stops, or the held events cannot be read.
-pub async fn housekeep_announcing<S: Store, C: Clock, G: Signer, H: Http, K: Keyring>(
+pub async fn housekeep_announcing<S: Store, C: Clock, G: Signer + Random, H: Http, K: Keyring>(
     (config, connected, ports): (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     keys: &Keys<'_, K>,
     run: &str,

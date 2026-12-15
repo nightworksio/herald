@@ -1,9 +1,15 @@
-use herald_ports::{Algorithm, CryptoError, Sealing, Signer, Verifier};
+use lunarlight_crypto::{
+    Algorithm, CryptoError, KeyKind, MOST_RSA_BYTES, Material, PrivateKey, PublicKey, Sealer,
+    Sealing, SharedKey, Signer, SigningKey, Verifier, VerifyingKey,
+    der::{Tag, integer, write},
+};
+use lunarlight_rand::{Random, RandomError};
 use lunarlight_secret::Secret;
 
 /// A signer whose signature spells out what was signed, with which key: the
-/// algorithm, the key's value and the message, joined by `|`. A key named
-/// `BAD` is refused.
+/// algorithm, the key's bytes and the message, joined by `|`. A key's bytes
+/// are a shared key's secret, an Ed25519 key's seed, which is its public key
+/// here, and any other private key's PKCS#8. A key named `BAD` is refused.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct FakeSigner;
 
@@ -12,15 +18,75 @@ pub struct FakeSigner;
 #[derive(Debug, Default)]
 pub struct FakeVerifier;
 
-/// The DER of an Ed25519 `SubjectPublicKeyInfo` before its 32-byte key.
-const ED25519_SUBJECT: [u8; 12] = [
-    0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00,
+/// The DER of an Ed25519 PKCS#8 private key before its 32-byte seed
+/// (RFC 8410).
+const ED25519_PKCS8: [u8; 16] = [
+    0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20,
 ];
-/// The bytes of an Ed25519 public key.
+/// The bytes of an Ed25519 seed and public key.
 const ED25519_LENGTH: usize = 32;
 
 /// The bytes of an Ed25519 signature.
 const SIGNATURE_LENGTH: usize = 64;
+
+/// The DER of the `rsaEncryption` object identifier.
+const RSA_ENCRYPTION: [u8; 9] = [0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01];
+
+/// The PEM of the PKCS#8 of the Ed25519 private key whose seed is 32 bytes
+/// of `seed`: what [`FakeSigner`] publishes the seed of as its public half.
+#[must_use]
+pub fn ed25519_pem(seed: u8) -> String {
+    let der = [&ED25519_PKCS8[..], &[seed; ED25519_LENGTH]].concat();
+    lunarlight_crypto::pem::armour_private(&Secret::new(der))
+        .expose()
+        .clone()
+}
+
+/// [`ed25519_pem`] of `seed` in a secret named `name`.
+#[must_use]
+pub fn ed25519_key(name: &str, seed: u8) -> Secret<String> {
+    Secret::named(name, ed25519_pem(seed))
+}
+
+/// The PKCS#8 of an RSA private key each of whose numbers but its public
+/// exponent, 65537, is seven bytes of `seed` and a 1: written as an RSA key
+/// is, a key of its own for each `seed`, and a key [`FakeSigner`] signs with
+/// alone.
+#[must_use]
+pub fn rsa_der(seed: u8) -> Vec<u8> {
+    let number = integer(&[seed, seed, seed, seed, seed, seed, seed, 1]);
+    let exponent = integer(&[1, 0, 1]);
+    let mut numbers = vec![integer(&[0]), number.clone(), exponent];
+    numbers.extend(std::iter::repeat_n(number, 6));
+    let parts: Vec<&[u8]> = numbers.iter().map(Vec::as_slice).collect();
+    let pkcs1 = write(Tag::SEQUENCE, &parts);
+    let algorithm = write(
+        Tag::SEQUENCE,
+        &[&write(Tag::OID, &[&RSA_ENCRYPTION]), &write(Tag::NULL, &[])],
+    );
+    write(
+        Tag::SEQUENCE,
+        &[
+            &integer(&[0]),
+            &algorithm,
+            &write(Tag::OCTET_STRING, &[&pkcs1]),
+        ],
+    )
+}
+
+/// The PEM of [`rsa_der`] of `seed`.
+#[must_use]
+pub fn rsa_pem(seed: u8) -> String {
+    lunarlight_crypto::pem::armour_private(&Secret::new(rsa_der(seed)))
+        .expose()
+        .clone()
+}
+
+/// [`rsa_pem`] of `seed` in a secret named `name`.
+#[must_use]
+pub fn rsa_key(name: &str, seed: u8) -> Secret<String> {
+    Secret::named(name, rsa_pem(seed))
+}
 
 /// A stand-in for the Ed25519 signature of `message` by the key whose
 /// public half is `key`: 64 bytes folded from both, so what checks a
@@ -45,47 +111,96 @@ fn spelled(algorithm: Algorithm, key: &[u8], message: &[u8]) -> Vec<u8> {
     [format!("{algorithm:?}").as_bytes(), key, message].join(&b'|')
 }
 
+/// The bytes a key it is handed holds: a shared key's secret, an Ed25519
+/// key's seed and any other private key's PKCS#8.
+fn held(key: SigningKey<'_>) -> Vec<u8> {
+    match key {
+        SigningKey::Shared(shared) => shared.secret().expose().clone(),
+        SigningKey::Private(private) if private.kind() == KeyKind::Ed25519 => {
+            seed(private).to_vec()
+        }
+        SigningKey::Private(private) => private.pkcs8_der().expose().clone(),
+    }
+}
+
+/// The seed of the Ed25519 key `key`: the last 32 bytes of its PKCS#8.
+fn seed(key: &PrivateKey) -> &[u8] {
+    let der = key.pkcs8_der().expose();
+    der.get(der.len().saturating_sub(ED25519_LENGTH)..)
+        .unwrap_or_default()
+}
+
+/// The refusal of a key named `BAD`.
+fn refused(name: Option<&str>) -> Option<CryptoError> {
+    (name == Some("BAD")).then(|| CryptoError::Refused {
+        name: name.map(str::to_owned),
+    })
+}
+
 /// How many draws [`FakeSigner`] made from its generator in this process.
 static DRAWN: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
-impl Signer for FakeSigner {
-    /// `length` bytes, each the count of draws made before this one in the
+impl Random for FakeSigner {
+    /// `bytes`, each the count of draws made before this one in the
     /// process, plus one.
-    async fn random(&self, length: usize) -> Option<Vec<u8>> {
+    fn fill(&self, bytes: &mut [u8]) -> Result<(), RandomError> {
         let drawn = DRAWN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        Some(vec![drawn.wrapping_add(1); length])
+        bytes.fill(drawn.wrapping_add(1));
+        Ok(())
     }
+}
 
+impl Signer for FakeSigner {
     async fn sign(
         &self,
         algorithm: Algorithm,
-        key: &Secret<String>,
+        key: SigningKey<'_>,
         message: &[u8],
     ) -> Result<Vec<u8>, CryptoError> {
-        if key.name() == Some("BAD") {
-            return Err(CryptoError::BadKey {
-                name: key.name().unwrap_or_default().to_owned(),
-            });
+        if let Some(refusal) = refused(key.name()) {
+            return Err(refusal);
         }
-        Ok(spelled(algorithm, key.expose().as_bytes(), message))
+        let key = key.fitting(algorithm)?;
+        Ok(spelled(algorithm, &held(key), message))
     }
 
-    /// `sealed|`, the key's value, the purpose, the bound data and `plain`,
+    /// An Ed25519 key's seed as its public key, as [`ed25519_key`] says, and
+    /// any other key's PKCS#8 as an RSA modulus.
+    async fn public(&self, key: &PrivateKey) -> Result<PublicKey, CryptoError> {
+        if let Some(refusal) = refused(key.name()) {
+            return Err(refusal);
+        }
+        let der = key.pkcs8_der().expose();
+        let public = match key.kind() {
+            KeyKind::Ed25519 => PublicKey::ed25519(seed(key)),
+            _ => PublicKey::rsa(
+                der.get(..der.len().min(MOST_RSA_BYTES)).unwrap_or_default(),
+                &[1, 0, 1],
+            ),
+        };
+        public.map_err(|_| CryptoError::Refused {
+            name: key.name().map(str::to_owned),
+        })
+    }
+}
+
+impl Sealer for FakeSigner {
+    /// `sealed|`, the key's bytes, the purpose, the bound data and `plain`,
     /// joined by `|`.
     async fn seal(
         &self,
-        key: &Secret<String>,
+        key: &SharedKey,
         sealing: Sealing<'_>,
         plain: &[u8],
     ) -> Result<Vec<u8>, CryptoError> {
-        if key.name() == Some("BAD") {
+        if refused(key.name()).is_some() {
             return Err(CryptoError::Unsealable {
-                name: key.name().unwrap_or_default().to_owned(),
+                name: key.name().map(str::to_owned),
             });
         }
         Ok([
             b"sealed",
-            key.expose().as_bytes(),
+            key.secret().expose().as_slice(),
             sealing.purpose.as_bytes(),
             sealing.bound,
             plain,
@@ -96,13 +211,13 @@ impl Signer for FakeSigner {
     /// What [`FakeSigner::seal`] sealed under `key` as `sealing` says.
     async fn open(
         &self,
-        key: &Secret<String>,
+        key: &SharedKey,
         sealing: Sealing<'_>,
         sealed: &[u8],
-    ) -> Result<Vec<u8>, CryptoError> {
+    ) -> Result<Secret<Vec<u8>>, CryptoError> {
         let head = [
             b"sealed",
-            key.expose().as_bytes(),
+            key.secret().expose().as_slice(),
             sealing.purpose.as_bytes(),
             sealing.bound,
             b"",
@@ -110,30 +225,10 @@ impl Signer for FakeSigner {
         .join(&b'|');
         sealed
             .strip_prefix(head.as_slice())
-            .map(<[u8]>::to_vec)
+            .map(|plain| Secret::new(plain.to_vec()))
             .ok_or_else(|| CryptoError::Unsealed {
-                name: key.name().unwrap_or_default().to_owned(),
+                name: key.name().map(str::to_owned),
             })
-    }
-
-    /// `public|`, the algorithm and the key's value, joined by `|`; for an
-    /// Ed25519 key whose value is 32 bytes, those bytes as the key of a
-    /// `SubjectPublicKeyInfo`, as a real Ed25519 key's public half is.
-    async fn public(
-        &self,
-        algorithm: Algorithm,
-        key: &Secret<String>,
-    ) -> Result<Vec<u8>, CryptoError> {
-        if key.name() == Some("BAD") {
-            return Err(CryptoError::BadKey {
-                name: key.name().unwrap_or_default().to_owned(),
-            });
-        }
-        let value = key.expose().as_bytes();
-        if algorithm == Algorithm::Ed25519 && value.len() == ED25519_LENGTH {
-            return Ok([&ED25519_SUBJECT[..], value].concat());
-        }
-        Ok(spelled(algorithm, b"public", value))
     }
 }
 
@@ -141,12 +236,19 @@ impl Verifier for FakeVerifier {
     async fn verify(
         &self,
         algorithm: Algorithm,
-        key: &[u8],
+        key: VerifyingKey<'_>,
         message: &[u8],
         signature: &[u8],
-    ) -> bool {
-        spelled(algorithm, key, message) == signature
-            || (algorithm == Algorithm::Ed25519 && fake_ed25519(key, message) == signature)
+    ) -> Result<bool, CryptoError> {
+        let key = match key.fitting(algorithm)? {
+            VerifyingKey::Shared(shared) => shared.secret().expose().clone(),
+            VerifyingKey::Public(public) => match public.material() {
+                Material::Ed25519(raw) => raw.to_vec(),
+                _ => public.to_pkcs1().unwrap_or_default(),
+            },
+        };
+        Ok(spelled(algorithm, &key, message) == signature
+            || (algorithm == Algorithm::Ed25519 && fake_ed25519(&key, message) == signature))
     }
 }
 
@@ -154,34 +256,53 @@ impl Verifier for FakeVerifier {
 mod tests {
     use super::*;
 
+    fn sign(algorithm: Algorithm, key: SigningKey<'_>) -> Result<Vec<u8>, CryptoError> {
+        pollster::block_on(FakeSigner.sign(algorithm, key, b"m"))
+    }
+
+    fn verify(algorithm: Algorithm, key: VerifyingKey<'_>, signature: &[u8]) -> bool {
+        pollster::block_on(FakeVerifier.verify(algorithm, key, b"m", signature)) == Ok(true)
+    }
+
+    fn private(key: &Secret<String>) -> PrivateKey {
+        PrivateKey::from_pem(key).unwrap()
+    }
+
+    fn shared(name: &str, value: &str) -> SharedKey {
+        SharedKey::from_text(&Secret::named(name, value)).unwrap()
+    }
+
     #[test]
     fn each_draw_is_its_count_in_the_process_as_many_bytes_as_asked() {
-        let first = pollster::block_on(FakeSigner.random(3)).unwrap();
+        let first = FakeSigner.bytes(3).unwrap();
         assert_eq!(first.len(), 3);
         assert!(first.iter().all(|byte| *byte == first[0]));
-        let next = pollster::block_on(FakeSigner.random(2)).unwrap();
+        let next = FakeSigner.bytes(2).unwrap();
         assert_eq!(next, vec![first[0].wrapping_add(1); 2]);
     }
 
     #[test]
     fn the_verifier_accepts_a_fake_ed25519_signature_for_its_key_alone() {
-        let signature = fake_ed25519(b"key", b"message");
+        let signature = fake_ed25519(&[9; 32], b"m");
         assert_eq!(signature.len(), 64);
-        assert!(pollster::block_on(FakeVerifier.verify(
+        let key = PublicKey::ed25519(&[9; 32]).unwrap();
+        assert!(verify(
             Algorithm::Ed25519,
-            b"key",
-            b"message",
+            VerifyingKey::Public(&key),
             &signature
-        )));
-        for (algorithm, key, message) in [
-            (Algorithm::HmacSha256, &b"key"[..], &b"message"[..]),
-            (Algorithm::Ed25519, b"kez", b"message"),
-            (Algorithm::Ed25519, b"key", b"messagf"),
-        ] {
-            assert!(!pollster::block_on(
-                FakeVerifier.verify(algorithm, key, message, &signature)
-            ));
-        }
+        ));
+        let other = PublicKey::ed25519(&[8; 32]).unwrap();
+        assert!(!verify(
+            Algorithm::Ed25519,
+            VerifyingKey::Public(&other),
+            &signature
+        ));
+        let hmac = shared("K", "key");
+        assert!(!verify(
+            Algorithm::HmacSha256,
+            VerifyingKey::Shared(&hmac),
+            &signature
+        ));
         assert_ne!(fake_ed25519(b"xy", b""), fake_ed25519(b"yx", b""));
         assert_ne!(fake_ed25519(&[0; 64], b""), fake_ed25519(&[0; 65], b""));
         let mut wrapped = vec![0; 63];
@@ -191,100 +312,114 @@ mod tests {
 
     #[test]
     fn the_verifier_accepts_the_signers_signature_and_nothing_else() {
-        let key = Secret::named("KEY", "k");
-        let signature =
-            pollster::block_on(FakeSigner.sign(Algorithm::Ed25519, &key, b"m")).unwrap();
-        assert_eq!(signature, b"Ed25519|k|m");
-        assert!(pollster::block_on(FakeVerifier.verify(
-            Algorithm::Ed25519,
-            b"k",
-            b"m",
-            &signature
-        )));
-        assert!(!pollster::block_on(FakeVerifier.verify(
+        let key = shared("KEY", "k");
+        let signature = sign(Algorithm::HmacSha256, SigningKey::Shared(&key)).unwrap();
+        assert_eq!(signature, b"HmacSha256|k|m");
+        assert!(verify(
             Algorithm::HmacSha256,
-            b"k",
-            b"m",
+            VerifyingKey::Shared(&key),
             &signature
-        )));
-        assert!(!pollster::block_on(FakeVerifier.verify(
-            Algorithm::Ed25519,
-            b"x",
-            b"m",
+        ));
+        let other = shared("KEY", "x");
+        assert!(!verify(
+            Algorithm::HmacSha256,
+            VerifyingKey::Shared(&other),
             &signature
-        )));
+        ));
+        let rsa = PublicKey::rsa(&[0xC5; 256], &[1, 0, 1]).unwrap();
+        let pkcs1 = rsa.to_pkcs1().unwrap();
+        let signed = spelled(Algorithm::RsaPkcs1Sha256, &pkcs1, b"m");
+        assert!(verify(
+            Algorithm::RsaPkcs1Sha256,
+            VerifyingKey::Public(&rsa),
+            &signed
+        ));
+        assert_eq!(
+            pollster::block_on(FakeVerifier.verify(
+                Algorithm::Ed25519,
+                VerifyingKey::Shared(&key),
+                b"m",
+                &signature
+            )),
+            Err(CryptoError::WrongKey {
+                algorithm: Algorithm::Ed25519,
+                name: Some("KEY".to_owned())
+            })
+        );
     }
 
     #[test]
-    fn the_public_half_spells_the_algorithm_and_the_key_and_a_bad_key_has_none() {
-        let key = Secret::named("KEY", "k");
+    fn a_private_key_signs_as_its_pkcs8_and_only_under_its_own_algorithm() {
+        let ed = private(&ed25519_key("ED", 7));
         assert_eq!(
-            pollster::block_on(FakeSigner.public(Algorithm::Ed25519, &key)).unwrap(),
-            b"Ed25519|public|k"
-        );
-        let wide = Secret::named("WIDE", "k".repeat(ED25519_LENGTH));
-        assert_eq!(
-            pollster::block_on(FakeSigner.public(Algorithm::Ed25519, &wide)).unwrap(),
-            [&ED25519_SUBJECT[..], "k".repeat(ED25519_LENGTH).as_bytes()].concat()
+            sign(Algorithm::Ed25519, SigningKey::Private(&ed)),
+            Ok([b"Ed25519|".as_slice(), &[7; 32], b"|m"].concat())
         );
         assert_eq!(
-            pollster::block_on(FakeSigner.public(Algorithm::RsaSha256, &wide)).unwrap(),
-            [
-                b"RsaSha256|public|".as_slice(),
-                "k".repeat(ED25519_LENGTH).as_bytes()
-            ]
-            .concat()
-        );
-        let bad = Secret::named("BAD", "k");
-        assert_eq!(
-            pollster::block_on(FakeSigner.public(Algorithm::Ed25519, &bad)),
-            Err(CryptoError::BadKey {
-                name: "BAD".to_owned()
+            sign(Algorithm::RsaPkcs1Sha256, SigningKey::Private(&ed)),
+            Err(CryptoError::WrongKey {
+                algorithm: Algorithm::RsaPkcs1Sha256,
+                name: Some("ED".to_owned())
             })
+        );
+        let rsa = private(&rsa_key("RSA", 4));
+        assert_eq!(rsa.kind(), KeyKind::Rsa);
+        assert_eq!(rsa.pkcs8_der().expose(), &rsa_der(4));
+        assert!(sign(Algorithm::RsaPkcs1Sha256, SigningKey::Private(&rsa)).is_ok());
+        assert_ne!(rsa_der(2), rsa_der(3));
+    }
+
+    #[test]
+    fn the_public_half_is_an_ed25519_seed_or_the_pkcs8_as_a_modulus_and_a_bad_key_has_none() {
+        let ed = private(&ed25519_key("ED", 7));
+        let public = pollster::block_on(FakeSigner.public(&ed)).unwrap();
+        assert_eq!(public, PublicKey::ed25519(&[7; 32]).unwrap());
+        let rsa = private(&rsa_key("RSA", 4));
+        let public = pollster::block_on(FakeSigner.public(&rsa)).unwrap();
+        assert_eq!(
+            public,
+            PublicKey::rsa(rsa.pkcs8_der().expose(), &[1, 0, 1]).unwrap()
+        );
+        let bad = private(&ed25519_key("BAD", 7));
+        let refused = Some(CryptoError::Refused {
+            name: Some("BAD".to_owned()),
+        });
+        assert_eq!(pollster::block_on(FakeSigner.public(&bad)).err(), refused);
+        assert_eq!(
+            sign(Algorithm::Ed25519, SigningKey::Private(&bad)).err(),
+            refused
         );
     }
 
     #[test]
     fn a_sealed_value_spells_its_key_and_purpose_and_opens_only_under_them() {
-        let key = Secret::named("KEY", "k");
-        let with = |purpose, bound| Sealing { purpose, bound };
+        let key = shared("KEY", "k");
+        let with = Sealing::new;
         let sealed = pollster::block_on(FakeSigner.seal(&key, with("p", b"b"), b"plain")).unwrap();
         assert_eq!(sealed, b"sealed|k|p|b|plain");
         assert_eq!(
-            pollster::block_on(FakeSigner.open(&key, with("p", b"b"), &sealed)),
-            Ok(b"plain".to_vec())
+            pollster::block_on(FakeSigner.open(&key, with("p", b"b"), &sealed))
+                .unwrap()
+                .expose()
+                .as_slice(),
+            b"plain"
+        );
+        let unsealed = Some(CryptoError::Unsealed {
+            name: Some("KEY".to_owned()),
+        });
+        assert_eq!(
+            pollster::block_on(FakeSigner.open(&key, with("p", b"c"), &sealed)).err(),
+            unsealed
         );
         assert_eq!(
-            pollster::block_on(FakeSigner.open(&key, with("p", b"c"), &sealed)),
-            Err(CryptoError::Unsealed {
-                name: "KEY".to_owned()
-            })
+            pollster::block_on(FakeSigner.open(&key, with("other", b"b"), &sealed)).err(),
+            unsealed
         );
+        let bad = shared("BAD", "k");
         assert_eq!(
-            pollster::block_on(FakeSigner.open(&key, with("other", b"b"), &sealed)),
-            Err(CryptoError::Unsealed {
-                name: "KEY".to_owned()
-            })
-        );
-    }
-
-    #[test]
-    fn a_bad_key_is_refused() {
-        let key = Secret::named("BAD", "k");
-        assert_eq!(
-            pollster::block_on(FakeSigner.sign(Algorithm::RsaSha256, &key, b"m")),
-            Err(CryptoError::BadKey {
-                name: "BAD".to_owned()
-            })
-        );
-        let sealing = Sealing {
-            purpose: "p",
-            bound: b"b",
-        };
-        assert_eq!(
-            pollster::block_on(FakeSigner.seal(&key, sealing, b"plain")),
+            pollster::block_on(FakeSigner.seal(&bad, with("p", b"b"), b"plain")),
             Err(CryptoError::Unsealable {
-                name: "BAD".to_owned()
+                name: Some("BAD".to_owned())
             })
         );
     }

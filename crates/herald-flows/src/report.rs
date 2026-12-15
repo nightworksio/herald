@@ -12,10 +12,12 @@ use herald_core::{
     grouped, joined, report_event, steps, teams_reach, teams_reach_each,
 };
 use herald_kinds::{Asked, Queue, Scope, Teamed};
-use herald_ports::{Cursors, Signer, Store, Versioned};
+use herald_ports::{Cursors, Store, Versioned};
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
+use lunarlight_crypto::{Sealer, Signer};
 use lunarlight_http::Http;
+use lunarlight_rand::Random;
 
 use crate::announce::{Outcome, Ports, Stop, Within, announce_within};
 use crate::budget::Budgeted;
@@ -314,7 +316,7 @@ async fn forge_teams<S: Store, C: Clock, G: Signer, H: Http>(
 ///
 /// Where the config has no such view, or a source it reads could not be
 /// read.
-pub async fn queue<S: Store, C: Clock, G: Signer, H: Http>(
+pub async fn queue<S: Store, C: Clock, G: Signer + Sealer, H: Http>(
     config: &Config,
     connected: &Connected<H>,
     ports: &Ports<'_, S, C, G>,
@@ -397,7 +399,7 @@ struct Part<'a> {
 
 /// `report`'s window that began at `start`, showing `part`, announced to
 /// the routes naming the report among those `part` may reach.
-async fn announced_part<S: Store, C: Clock, G: Signer, H: Http>(
+async fn announced_part<S: Store, C: Clock, G: Signer + Random, H: Http>(
     (config, connected, ports): (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     (name, report, start): (&str, &Report, Timestamp),
     part: Part<'_>,
@@ -629,7 +631,7 @@ impl Begun<'_> {
     /// Its parts no section reaches sent now to each route its cursor
     /// records no section sent to, with no advisory read; the rest kept
     /// for after the recall.
-    async fn plainly<S: Store, C: Clock, G: Signer, H: Http>(
+    async fn plainly<S: Store, C: Clock, G: Signer + Random, H: Http>(
         &mut self,
         flow: (&Config, &Connected<H>, &Ports<'_, S, C, G>),
         run: &str,
@@ -655,7 +657,7 @@ impl Begun<'_> {
 /// `part` of the report `begun` shows, shown `advisories` or the withheld
 /// line where its surface is told of the section, announced to its routes,
 /// those of `advised` sealed.
-async fn sent<S: Store, C: Clock, G: Signer, H: Http>(
+async fn sent<S: Store, C: Clock, G: Signer + Random, H: Http>(
     flow: (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     (begun, advised): (&Begun<'_>, &[RouteId]),
     ((shown, visibility, routes, living, surface), advisories): (Parted, Option<&Advisories>),
@@ -790,7 +792,7 @@ async fn checked<S: Store, C: Clock, G: Signer, H: Http>(
 /// advisories, each recorded in its cursor first, sent them once they are
 /// read, leaving `kept` of the run's requests for the posts of every report
 /// still waiting; then its cursor settled.
-async fn finished<S: Store, C: Clock, G: Signer, H: Http>(
+async fn finished<S: Store, C: Clock, G: Signer + Random, H: Http>(
     flow: (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     mut begun: Begun<'_>,
     (run, kept): (&str, usize),
@@ -868,7 +870,7 @@ async fn finished<S: Store, C: Clock, G: Signer, H: Http>(
 /// recall, and the sections. Until the recall, the run keeps
 /// [`crate::recall::RECALL_REQUESTS`] of its requests for each recorded
 /// post it may recall, the same however long its section was (ADR-0067).
-pub(crate) async fn reported<S: Store, C: Clock, G: Signer, H: Http>(
+pub(crate) async fn reported<S: Store, C: Clock, G: Signer + Random, H: Http>(
     flow: (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     run: &str,
 ) -> Vec<Swept> {
@@ -935,7 +937,7 @@ pub(crate) async fn reported<S: Store, C: Clock, G: Signer, H: Http>(
 /// The report round: each installation's token minted for it, every held
 /// record due released (ADR-0096), then every report whose window began
 /// announced, as [`crate::poll`] does after its sources (ADR-0055).
-pub async fn report<S: Store, C: Clock, G: Signer, H: Http>(
+pub async fn report<S: Store, C: Clock, G: Signer + Sealer + Random, H: Http>(
     config: &Config,
     connected: &Connected<H>,
     ports: &Ports<'_, S, C, G>,

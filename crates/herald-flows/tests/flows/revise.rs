@@ -192,7 +192,8 @@ fn an_edited_release_edits_its_post_only_where_the_route_takes_edits_and_never_p
 #[test]
 fn a_note_s_update_reaches_each_follower_its_create_reached_and_no_other() {
     let (config, mut store) = (activitypub(), healthy());
-    let secrets = FakeSecrets::default().with("HERALD_ACTIVITYPUB_KEY", "the-key");
+    let secrets =
+        FakeSecrets::default().with("HERALD_ACTIVITYPUB_KEY", &herald_testing::rsa_pem(1));
     pollster::block_on(store.subscribe(&follower(
         "php-mutation-gate",
         "https://social.example/users/ana",

@@ -15,9 +15,11 @@ use herald_core::{
     AnswerButton, Confirm, Doing, Happening, OnPull, PressAnswer, Pressed, Said, Stage, Target,
     Unbound, Verb, Wording,
 };
-use herald_ports::{Actions, Base, Signer, Store};
+use herald_ports::{Actions, Base, Store};
 use lunarlight_clock::Clock;
+use lunarlight_crypto::{Sealer, Signer};
 use lunarlight_http::Http;
+use lunarlight_rand::Random;
 use lunarlight_secret::DynSecrets;
 
 use crate::announce::Ports;
@@ -74,7 +76,7 @@ impl<H> std::fmt::Debug for Presses<'_, H> {
 /// What herald answers `pressed`, made on a destination of `connected`,
 /// with what the store of `ports` keeps, signing in through `pressing`
 /// where the host reads write credentials for presses.
-pub async fn press<S: Store, C: Clock, G: Signer, H: Http>(
+pub async fn press<S: Store, C: Clock, G: Signer + Sealer + Random, H: Http>(
     (config, connected, ports): (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     pressing: Option<&Presses<'_, H>>,
     pressed: &Pressed,
@@ -159,7 +161,7 @@ struct Press<'p, 'q, S, C, G, H> {
 /// What a press is answered with, and what its entry keeps.
 type Answered = (Answer, Kept);
 
-impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
+impl<S: Store, C: Clock, G: Signer + Sealer + Random, H: Http> Press<'_, '_, S, C, G, H> {
     /// `said`, to the presser alone, beside `kept`.
     fn told(&self, said: &Said, kept: Kept) -> Answered {
         let answer = Answer {

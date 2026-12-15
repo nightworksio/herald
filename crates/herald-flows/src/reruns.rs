@@ -6,9 +6,11 @@
 use herald_config::{Config, Rule, ViewConfig};
 use herald_core::{Board, Checks, Pull, Rerun, RerunPlan, RouteId, SourceName, rerun_event};
 use herald_kinds::Plan;
-use herald_ports::{Signer, Store};
+use herald_ports::Store;
 use lunarlight_clock::Clock;
+use lunarlight_crypto::Signer;
 use lunarlight_http::Http;
+use lunarlight_rand::Random;
 
 use crate::announce::{Ports, Stop, Within, announce_within};
 use crate::budget::Budgeted;
@@ -137,7 +139,7 @@ pub(crate) async fn plans<'b, S: Store, C: Clock, G: Signer, H: Http>(
 ///
 /// Where a source's runs could not be read, the host's limit is near, or
 /// a plan makes no event.
-pub(crate) async fn planned<S: Store, C: Clock, G: Signer, H: Http>(
+pub(crate) async fn planned<S: Store, C: Clock, G: Signer + Random, H: Http>(
     (config, connected, ports): (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     (name, rule): (&str, &Rule),
     (view, shown): (&ViewConfig, &Board),

@@ -12,9 +12,10 @@ use herald_core::itself::USER_AGENT;
 use herald_core::{Installation, unreserved};
 use herald_crypto::RingSigner;
 use herald_crypto::sealed::sealed_box;
-use herald_ports::{Algorithm, Answered as _, Answering as _, Asking as _, Scrubber, Signer as _};
+use herald_ports::{Answered as _, Answering as _, Asking as _, Scrubber, signature};
 use herald_sources_forge::Forge;
 use herald_wire::github_app::{self, Unminted};
+use lunarlight_crypto::Algorithm;
 use lunarlight_http::{Method, Request, Response};
 use lunarlight_secret::{Secret, SecretText};
 use serde::Deserialize;
@@ -412,10 +413,14 @@ async fn github(
 ) -> Result<(), String> {
     let (api, repository) = (storing.api.as_str(), storing.repository.as_str());
     let assertion = github_app::assertion(issuer, jiff::Timestamp::now());
-    let signature = RingSigner::default()
-        .sign(Algorithm::RsaSha256, key, assertion.as_bytes())
-        .await
-        .map_err(|error| format!("the App's private key signs nothing: {error}"))?;
+    let signature = signature(
+        &RingSigner::default(),
+        Algorithm::RsaPkcs1Sha256,
+        key,
+        assertion.as_bytes(),
+    )
+    .await
+    .map_err(|error| format!("the App's private key signs nothing: {error}"))?;
     let jwt = github_app::jwt("github_apps.import", &assertion, &signature);
     let name = repository.rsplit('/').next().unwrap_or_default();
     let minted = github_app::minted_narrowed(

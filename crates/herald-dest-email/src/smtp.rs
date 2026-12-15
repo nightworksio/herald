@@ -8,8 +8,9 @@ use herald_kinds::Probe;
 use herald_oauth::microsoft::{self, App};
 use herald_oauth::{Held, Service, google};
 use herald_ports::Unread;
-use herald_ports::{Dial, DynSigner, Opening, Stream, Streams, dialled};
+use herald_ports::{Dial, Opening, Stream, Streams, dialled};
 use jiff::Timestamp;
+use lunarlight_crypto::DynSigner;
 use lunarlight_http::{DynHttp, HttpError, Request, UnansweredKind};
 use lunarlight_secret::SecretText;
 

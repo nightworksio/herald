@@ -122,11 +122,16 @@ fn reached(
     written: &Value,
     read: Vec<Secret<String>>,
 ) -> Option<Email> {
-    let reached = options.reach_reading(
-        &Placed::new(route(written)),
-        "",
-        (secret("CREDENTIAL"), read),
-    )?;
+    reached_with(secret("CREDENTIAL"), options, written, read)
+}
+
+fn reached_with(
+    credential: Secret<String>,
+    options: &DestinationOptions,
+    written: &Value,
+    read: Vec<Secret<String>>,
+) -> Option<Email> {
+    let reached = options.reach_reading(&Placed::new(route(written)), "", (credential, read))?;
     reached.of::<Email>().cloned()
 }
 
@@ -571,7 +576,13 @@ fn a_graph_or_service_account_table_sends_from_its_user_else_from_s_address() {
         (json!({}), "releases@example.org"),
         (json!({ "user": "other@example.org" }), "other@example.org"),
     ] {
-        let email = reached(&delegated(&extra), &to, Vec::new()).unwrap();
+        let email = reached_with(
+            herald_testing::rsa_key("CREDENTIAL", 5),
+            &delegated(&extra),
+            &to,
+            Vec::new(),
+        )
+        .unwrap();
         let form = crate::common::body(&sent_through(&email)[0]);
         let assertion = crate::common::field(&form, "assertion").unwrap();
         let claims = assertion.split('.').nth(1).unwrap();

@@ -10,9 +10,11 @@ use herald_core::{
     Entry, Event, Group, Hold, Key, Pending, QUIET_MOST, QuietDeliver, Reach, RouteId, SourceName,
     Subject, Visibility, shown,
 };
-use herald_ports::{Ledger, Signer, Store, Versioned, Waiting, Written};
+use herald_ports::{Ledger, Store, Versioned, Waiting, Written};
 use lunarlight_clock::Clock;
+use lunarlight_crypto::Signer;
 use lunarlight_http::Http;
+use lunarlight_rand::Random;
 
 use crate::announce::{
     Announced, Outcome, Ports, Run, Stop, Within, announce_within, kept_latest, stored,
@@ -53,7 +55,7 @@ struct Releasing<'a, 'p, S, C, G, H> {
 /// hours, under `run`: each whose hours ended announced as its route
 /// delivers them, or let go where the config no longer lets it reach the
 /// route; each of a route there no longer is forgotten.
-pub(crate) async fn released<S: Store, C: Clock, G: Signer, H: Http>(
+pub(crate) async fn released<S: Store, C: Clock, G: Signer + Random, H: Http>(
     config: &Config,
     connected: &Connected<H>,
     ports: &Ports<'_, S, C, G>,
@@ -112,7 +114,7 @@ pub(crate) async fn released<S: Store, C: Clock, G: Signer, H: Http>(
     swept
 }
 
-impl<S: Store, C: Clock, G: Signer, H: Http> Releasing<'_, '_, S, C, G, H> {
+impl<S: Store, C: Clock, G: Signer + Random, H: Http> Releasing<'_, '_, S, C, G, H> {
     fn route(&self) -> &RouteId {
         &self.prepared.config.route.id
     }

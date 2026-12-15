@@ -9,10 +9,12 @@ use herald_core::{
     Visibility, group_identity, group_template, shown,
 };
 use herald_kinds::Remembers;
-use herald_ports::{Ledger, Signer, Store, Versioned, Waiting, Written};
+use herald_ports::{Ledger, Store, Versioned, Waiting, Written};
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
+use lunarlight_crypto::Signer;
 use lunarlight_http::Http;
+use lunarlight_rand::Random;
 
 use crate::announce::{Announced, Outcome, Ports, Run, Stop, kept_latest, stopped, stored};
 use crate::poll::{Fresh, Sweep, Swept};
@@ -175,7 +177,7 @@ pub(crate) fn fits(pending: &Pending, most: Option<usize>) -> bool {
     most.is_none_or(|most| pending.bytes().saturating_add(Remembers::REST) <= most)
 }
 
-impl<S: Store, C: Clock, G: Signer, H: Http> Grouped<'_, '_, S, C, G, H> {
+impl<S: Store, C: Clock, G: Signer + Random, H: Http> Grouped<'_, '_, S, C, G, H> {
     fn route(&self) -> &RouteId {
         &self.run.route.config.route.id
     }
@@ -594,7 +596,7 @@ fn raced(key: &str) -> Stop {
 /// What a round did with the group `key` of `route` its record `kept`
 /// holds, under `run`: forgotten where the route no longer groups or the
 /// group's ledger entry would be, and announced where it is due.
-pub(crate) async fn round<S: Store, C: Clock, G: Signer, H: Http>(
+pub(crate) async fn round<S: Store, C: Clock, G: Signer + Random, H: Http>(
     config: &Config,
     connected: &Connected<H>,
     ports: &Ports<'_, S, C, G>,

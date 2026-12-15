@@ -349,7 +349,8 @@ fn connected(config: &Config, script: &Script) -> herald_flows::Connected<Script
 }
 
 fn connected_for(config: &Config, script: &Script, uses: Uses) -> herald_flows::Connected<Script> {
-    let secrets = FakeSecrets::default().with("HERALD_ACTIVITYPUB_KEY", "the-key");
+    let secrets =
+        FakeSecrets::default().with("HERALD_ACTIVITYPUB_KEY", &herald_testing::rsa_pem(1));
     let prepared = pollster::block_on(prepare(config, &secrets, &FakeSigner, uses)).unwrap();
     prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap()
 }

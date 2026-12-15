@@ -18,9 +18,10 @@ use herald_peers::keys::{KeySet, method};
 use herald_peers::multibase::ed25519_public;
 use herald_peers::pages::{Log, Logged, NOJEKYLL, Written, signature_of, statement};
 use herald_peers::proof;
-use herald_ports::{Algorithm, Published, Signer, Store, Version};
+use herald_ports::{Published, Store, Version, signature};
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
+use lunarlight_crypto::{Algorithm, Signer};
 use lunarlight_http::Http;
 use lunarlight_secret::Secret;
 
@@ -246,8 +247,7 @@ async fn files<G: Signer>(
         log.published,
     )
     .map_err(proving)?;
-    let signature = signer
-        .sign(Algorithm::Ed25519, secret, unproved.message())
+    let signature = signature(signer, Algorithm::Ed25519, secret, unproved.message())
         .await
         .map_err(proving)?;
     let mut files: Vec<(String, String)> = rendered

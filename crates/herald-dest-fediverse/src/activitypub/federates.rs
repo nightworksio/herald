@@ -2,8 +2,9 @@ use std::sync::Arc;
 
 use herald_core::Sent;
 use herald_kinds::{Activity, Federates, Inboxes, Reached};
-use herald_ports::{Boxed, CryptoError, DynSigner, Erased, Unread};
+use herald_ports::{Boxed, Unread};
 use jiff::Timestamp;
+use lunarlight_crypto::{CryptoError, DynSigner};
 use lunarlight_http::DynHttp;
 use serde_json::Value;
 
@@ -45,7 +46,7 @@ impl Federates for ActivityPub {
     }
 
     fn document<'a>(&'a self, signer: &'a dyn DynSigner) -> Boxed<'a, Result<String, CryptoError>> {
-        Box::pin(async move { Self::document(self, &Erased(signer)).await })
+        Box::pin(async move { Self::document(self, signer).await })
     }
 
     fn owns(&self, note: &str, key: &str) -> bool {
@@ -127,7 +128,7 @@ impl Federates for ActivityPub {
     ) -> Boxed<'a, Result<Sent, Unread>> {
         Box::pin(async move {
             let activity: Value = serde_json::from_str(answer).unwrap_or(Value::Null);
-            Self::post(self, http, &Erased(signer), now, inbox, &activity).await
+            Self::post(self, http, signer, now, inbox, &activity).await
         })
     }
 }

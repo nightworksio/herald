@@ -4,10 +4,9 @@ use herald_flows::{
     Answered, Connected, Did, FollowError, Followed, Handing, Inbound, Job, Outcome, Ports,
     Serving, Stop, answer, busy, prepare, unplaced, unworked, work,
 };
-use herald_ports::{Admitted, Algorithm, CryptoError, Deliveries, Ledger, Signer};
+use herald_ports::{Admitted, Deliveries, Ledger};
 use herald_records::MemoryKeyring;
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner, FakeTimer, FakeVerifier};
-use lunarlight_secret::Secret;
 
 use crate::harness::{Failing, Fault, Script, allowed, broken, healthy, keys_in};
 use crate::inbound::{ANA, ANA_KEY, FOLLOW, activity, at, borrowed, document};
@@ -18,10 +17,14 @@ pub(crate) const EVENT: &str =
 pub(crate) const ACTOR: &str = "https://herald.example/users/php-mutation-gate";
 
 const APP_TOKEN: &str = "app-token";
-/// The newest federation key, as the fake signer reads an Ed25519 key.
-pub(crate) const NEW_KEY: &str = "new-federation-key-of-32-bytes!!";
-/// An older federation key.
-pub(crate) const OLD_KEY: &str = "old-federation-key-of-32-bytes!!";
+/// The seed of the newest federation key.
+pub(crate) const NEW_SEED: u8 = 0x4e;
+/// The newest federation key's public key, as the fake signer reads it.
+pub(crate) const NEW_KEY: [u8; 32] = [NEW_SEED; 32];
+/// The seed of an older federation key.
+pub(crate) const OLD_SEED: u8 = 0x6f;
+/// The older federation key's public key.
+pub(crate) const OLD_KEY: [u8; 32] = [OLD_SEED; 32];
 
 pub(crate) fn config() -> Config {
     load(
@@ -82,12 +85,12 @@ body = "{{ event.body }}"
 
 fn secrets() -> FakeSecrets {
     FakeSecrets::default()
-        .with("HERALD_ACTIVITYPUB_KEY", "the-key")
+        .with("HERALD_ACTIVITYPUB_KEY", &herald_testing::rsa_pem(1))
         .with("HERALD_WEBHOOK", "hook-secret")
-        .with("HERALD_APP_KEY", "the App's key")
-        .with("HERALD_KEY_NEW", NEW_KEY)
-        .with("HERALD_KEY_OLD", OLD_KEY)
-        .with("HERALD_KEY_RSA", "not an Ed25519 key")
+        .with("HERALD_APP_KEY", &herald_testing::rsa_pem(2))
+        .with("HERALD_KEY_NEW", &herald_testing::ed25519_pem(NEW_SEED))
+        .with("HERALD_KEY_OLD", &herald_testing::ed25519_pem(OLD_SEED))
+        .with("HERALD_KEY_RSA", &herald_testing::rsa_pem(1))
         .with("BAD", "unreadable")
         .with("HERALD_STATUS_SECRET", "client-secret-value")
         .with("HERALD_DISCORD_TOKEN", "hunter2")
@@ -374,27 +377,6 @@ fn unadmitted() -> Outcome {
     }
 }
 
-struct Keyless;
-
-impl Signer for Keyless {
-    async fn sign(
-        &self,
-        _: Algorithm,
-        key: &Secret<String>,
-        _: &[u8],
-    ) -> Result<Vec<u8>, CryptoError> {
-        Err(CryptoError::BadKey {
-            name: key.name().unwrap_or_default().to_owned(),
-        })
-    }
-
-    async fn public(&self, _: Algorithm, key: &Secret<String>) -> Result<Vec<u8>, CryptoError> {
-        Err(CryptoError::BadKey {
-            name: key.name().unwrap_or_default().to_owned(),
-        })
-    }
-}
-
 #[test]
 fn an_actor_whose_key_cannot_be_read_is_not_served() {
     let world = World::new(Script::default());
@@ -404,7 +386,7 @@ fn an_actor_whose_key_cannot_be_read_is_not_served() {
         recorded: None,
         store: &world.store,
         clock: &clock,
-        signer: &Keyless,
+        signer: &Signing(false, Broken::Key),
         budget: herald_flows::Budget::UNBOUNDED,
     };
     let keys = keys_in(&world.keyring);
@@ -430,14 +412,8 @@ fn an_actor_whose_key_cannot_be_read_is_not_served() {
     assert_eq!(
         answered.refused.as_deref(),
         Some(
-            "the actor's key cannot be read: the secret HERALD_ACTIVITYPUB_KEY is not a key for this signature; give a private key as PEM, PKCS#8 or an RSA key's PKCS#1"
+            "the actor's key cannot be read: the key HERALD_ACTIVITYPUB_KEY is refused here: its size, or a number in it, is not one this implementation signs, verifies, agrees or seals with"
         )
-    );
-    assert_eq!(
-        pollster::block_on(Keyless.sign(Algorithm::RsaSha256, &Secret::named("K", "v"), b"")),
-        Err(CryptoError::BadKey {
-            name: "K".to_owned()
-        })
     );
 }
 
@@ -921,7 +897,7 @@ fn work_with_no_place_whose_delivery_cannot_be_released_names_the_release_for_th
 #[test]
 fn a_webhook_secret_that_is_not_set_stops_the_server_before_it_serves() {
     let config = config();
-    let unset = FakeSecrets::default().with("HERALD_ACTIVITYPUB_KEY", "the-key");
+    let unset = FakeSecrets::default().with("HERALD_ACTIVITYPUB_KEY", &herald_testing::rsa_pem(1));
     let polled = pollster::block_on(prepare(&config, &unset, &FakeSigner, Uses::Polls));
     assert!(polled.is_ok());
     assert_eq!(

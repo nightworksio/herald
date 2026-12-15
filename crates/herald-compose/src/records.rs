@@ -9,10 +9,11 @@ use herald_core::Attempts;
 use herald_flows::{Connected, MINTED_AHEAD, unserved, variables_token};
 use herald_kinds::{KvAt, Local, Opened, Opening, SqlAt};
 use herald_ports::{
-    Base, Boxed, DynStore, Erased, Heard, Keyring, Outbound, RecordOptions, Scrubber, Signer, Store,
+    Base, Boxed, DynStore, Erased, Heard, Keyring, Outbound, RecordOptions, Scrubber, Store,
 };
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
+use lunarlight_crypto::Signer;
 use lunarlight_http::{DynHttp, Http};
 use lunarlight_secret::{DynSecrets, Secret, SecretError, Secrets};
 use lunarlight_store::{DynKv, DynSql};

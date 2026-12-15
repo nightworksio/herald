@@ -179,27 +179,6 @@ impl Http for Silent {
     }
 }
 
-struct Unsigned;
-
-impl herald_ports::Signer for Unsigned {
-    async fn sign(
-        &self,
-        _: herald_ports::Algorithm,
-        _: &lunarlight_secret::Secret<String>,
-        _: &[u8],
-    ) -> Result<Vec<u8>, herald_ports::CryptoError> {
-        Ok(Vec::new())
-    }
-
-    async fn public(
-        &self,
-        _: herald_ports::Algorithm,
-        _: &lunarlight_secret::Secret<String>,
-    ) -> Result<Vec<u8>, herald_ports::CryptoError> {
-        Ok(Vec::new())
-    }
-}
-
 #[test]
 fn a_reached_destination_is_its_kind_equal_only_to_the_same_and_keeps_every_default() {
     let reached = Reached::new(Plain("https://plain.example"));
@@ -331,7 +310,7 @@ fn a_reached_destination_sends_and_keeps_house_through_the_ports_it_is_handed() 
     let announcement = sample::announcement();
     let signing = Signing {
         streams: &herald_ports::Unstreamed,
-        signer: &Unsigned,
+        signer: &herald_testing::FakeSigner,
         now: Timestamp::UNIX_EPOCH,
     };
     let sent = pollster::block_on(reached.send(

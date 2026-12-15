@@ -905,7 +905,7 @@ fn a_call_that_cannot_be_made_or_an_app_token_never_minted_is_recorded_unsent() 
     );
     let store = healthy();
     let forge = scripted();
-    let held = the_secrets().with("HERALD_MERGER_KEY", "the App's key");
+    let held = the_secrets().with("HERALD_MERGER_KEY", &herald_testing::rsa_pem(2));
     let unminted = run_config(&as_app, (&store, &forge, &held), (true, Budget::UNBOUNDED));
     assert!(
         matches!(&unminted[..], [Next::Took(Took::Refused(why))] if why.starts_with("the write App's token could not be minted")),

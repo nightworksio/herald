@@ -13,12 +13,14 @@ use herald_core::{
 };
 use herald_kinds::Signing;
 use herald_ports::{
-    Fenced, Ledger, Markers, MarkersError, Notes, Pins, Schedules, Signer, Store, Streams,
-    Subscriptions, Version, Written, marker,
+    Fenced, Ledger, Markers, MarkersError, Notes, Pins, Schedules, Store, Streams, Subscriptions,
+    Version, Written, marker,
 };
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::Clock;
+use lunarlight_crypto::Signer;
 use lunarlight_http::Http;
+use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
 
 mod deliveries;
@@ -239,7 +241,7 @@ pub(crate) fn stored(error: impl std::fmt::Display) -> Stop {
     Stop::Store(error.to_string())
 }
 
-impl<'a, S: Store, C: Clock, G: Signer, H: Http> Run<'a, S, C, G, H> {
+impl<'a, S: Store, C: Clock, G: Signer + Random, H: Http> Run<'a, S, C, G, H> {
     async fn marks(&self, key: &Key) -> Result<Marks, Stop> {
         let secret = &self.route.marker_key;
         let route = &self.route.config.route.id;
@@ -492,7 +494,7 @@ impl<'a, S: Store, C: Clock, G: Signer, H: Http> Run<'a, S, C, G, H> {
         } else {
             announcement.mentioned = mentioned;
         }
-        announcement.acts = self.acts(event).await?;
+        announcement.acts = self.acts(event)?;
         Ok(announcement)
     }
 
@@ -813,7 +815,7 @@ pub(crate) fn stopped(reason: Stop) -> Outcome {
 
 /// `event`, from `source`, sent to every route of `connected` that takes it,
 /// each step once (ADR-0005). `run` names this run in the leases it takes.
-pub async fn announce<S: Store, C: Clock, G: Signer, H: Http>(
+pub async fn announce<S: Store, C: Clock, G: Signer + Random, H: Http>(
     config: &Config,
     connected: &Connected<H>,
     ports: &Ports<'_, S, C, G>,

@@ -3,15 +3,20 @@ use base64::engine::general_purpose::STANDARD;
 use herald_compose::{Host as _, KvAt, SqlAt};
 use herald_config::{Files as _, Reach, UNCONTAINED, Unread, Within};
 use herald_ports::{
-    Algorithm, Answered as _, Answering as _, Base, Binding, CryptoError, Frame, InferError,
-    Inference, Opening, Outbound, Sealing, Signer as _, Socket as _, Sockets as _, Streams as _,
-    UNSTREAMED, Verifier as _, dialled, out_of_reach,
+    Answered as _, Answering as _, Base, Binding, Frame, InferError, Inference, Opening, Outbound,
+    Socket as _, Sockets as _, Streams as _, UNSTREAMED, dialled, opened_with, out_of_reach,
+    public_half, sealed_with, signature, verified,
 };
 use herald_records::KvRecords;
 use herald_testing::{kv_conformance, store_conformance};
 use js_sys::{Array, Uint8Array};
 use lunarlight_clock::{Clock as _, Timer as _};
+use lunarlight_crypto::{
+    Algorithm, Cipher, CryptoError, NONCE_LENGTH, PrivateKey, PublicKey, Sealing, SharedKey,
+    Signer as _, SigningKey, TAG_LENGTH, Verifier as _, VerifyingKey,
+};
 use lunarlight_http::{Http as _, HttpError, Method, Request, UnansweredKind};
+use lunarlight_rand::Random as _;
 use lunarlight_secret::{Secret, SecretError, SecretText, Secrets as _};
 use lunarlight_store::{Answer, Dialect, Kv as _, Sql as _, Statement, Value, Versionstamp};
 use wasm_bindgen::prelude::*;
@@ -253,30 +258,35 @@ fn the_host_waits_between_sendings_on_its_own_timer() {
 #[wasm_bindgen_test]
 async fn an_hmac_is_rfc_4231_s_and_verifies_only_for_its_message() {
     let message = b"what do ya want for nothing?";
-    let mac = WebSigner
-        .sign(Algorithm::HmacSha256, &Secret::named("K", "Jefe"), message)
+    let key = Secret::named("K", "Jefe");
+    let mac = signature(&WebSigner, Algorithm::HmacSha256, &key, message)
         .await
         .unwrap();
     assert_eq!(
         herald_core::hex(&mac),
         "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"
     );
-    assert!(
-        WebVerifier
-            .verify(Algorithm::HmacSha256, b"Jefe", message, &mac)
-            .await
-    );
-    assert!(
-        !WebVerifier
-            .verify(Algorithm::HmacSha256, b"Jefe", b"else", &mac)
-            .await
-    );
+    assert!(verified(&WebVerifier, Algorithm::HmacSha256, b"Jefe", message, &mac).await);
+    assert!(!verified(&WebVerifier, Algorithm::HmacSha256, b"Jefe", b"else", &mac).await);
     assert_eq!(
-        WebSigner
-            .public(Algorithm::HmacSha256, &Secret::named("K", "Jefe"))
+        public_half(&WebSigner, Algorithm::HmacSha256, &key).await,
+        Err(CryptoError::WrongKey {
+            algorithm: Algorithm::HmacSha256,
+            name: Some("K".to_owned())
+        })
+    );
+    let shared = SharedKey::from_text(&key).unwrap();
+    assert_eq!(
+        WebVerifier
+            .verify(
+                Algorithm::HmacSha512,
+                VerifyingKey::Shared(&shared),
+                message,
+                &mac
+            )
             .await,
-        Err(CryptoError::BadKey {
-            name: "K".to_owned()
+        Err(CryptoError::Unsupported {
+            algorithm: Algorithm::HmacSha512
         })
     );
 }
@@ -284,105 +294,139 @@ async fn an_hmac_is_rfc_4231_s_and_verifies_only_for_its_message() {
 #[wasm_bindgen_test]
 async fn an_ed25519_key_publishes_rfc_8410_s_public_key_and_verifies_its_own_signature() {
     let key = Secret::named("ED", pem(&unhex(ED25519)));
-    let public = WebSigner.public(Algorithm::Ed25519, &key).await.unwrap();
+    let public = public_half(&WebSigner, Algorithm::Ed25519, &key)
+        .await
+        .unwrap();
     assert_eq!(public, STANDARD.decode(ED25519_SPKI).unwrap());
-    let signature = WebSigner
-        .sign(Algorithm::Ed25519, &key, b"note")
+    let signed = signature(&WebSigner, Algorithm::Ed25519, &key, b"note")
         .await
         .unwrap();
     let raw = &public[12..];
-    assert!(
-        WebVerifier
-            .verify(Algorithm::Ed25519, raw, b"note", &signature)
-            .await
+    assert!(verified(&WebVerifier, Algorithm::Ed25519, raw, b"note", &signed).await);
+    assert!(!verified(&WebVerifier, Algorithm::Ed25519, raw, b"other", &signed).await);
+    assert!(!verified(&WebVerifier, Algorithm::Ed25519, b"short", b"note", &signed).await);
+    assert_eq!(
+        signature(
+            &WebSigner,
+            Algorithm::Ed25519,
+            &Secret::named("BAD", "not a key!"),
+            b"note"
+        )
+        .await,
+        Err(CryptoError::WrongKey {
+            algorithm: Algorithm::Ed25519,
+            name: Some("BAD".to_owned())
+        })
     );
-    assert!(
-        !WebVerifier
-            .verify(Algorithm::Ed25519, raw, b"other", &signature)
-            .await
-    );
-    assert!(
-        !WebVerifier
-            .verify(Algorithm::Ed25519, b"short", b"note", &signature)
-            .await
-    );
+    let private = PrivateKey::from_pem(&key).unwrap();
     assert_eq!(
         WebSigner
             .sign(
-                Algorithm::Ed25519,
-                &Secret::named("BAD", "not a key!"),
+                Algorithm::RsaPkcs1Sha256,
+                SigningKey::Private(&private),
                 b"note"
             )
             .await,
-        Err(CryptoError::BadKey {
-            name: "BAD".to_owned()
+        Err(CryptoError::WrongKey {
+            algorithm: Algorithm::RsaPkcs1Sha256,
+            name: Some("ED".to_owned())
         })
+    );
+}
+
+#[wasm_bindgen_test]
+async fn a_key_web_crypto_signs_nothing_with_is_refused_and_still_gives_its_public_half() {
+    let fake = herald_testing::rsa_key("FAKE", 4);
+    let name = Some("FAKE".to_owned());
+    assert_eq!(
+        signature(&WebSigner, Algorithm::RsaPkcs1Sha256, &fake, b"note").await,
+        Err(CryptoError::Refused { name })
+    );
+    let public = PublicKey::rsa(&[4, 4, 4, 4, 4, 4, 4, 1], &[1, 0, 1]).unwrap();
+    assert_eq!(
+        public_half(&WebSigner, Algorithm::RsaPkcs1Sha256, &fake).await,
+        Ok(public.to_spki())
     );
 }
 
 #[wasm_bindgen_test]
 async fn a_sealed_value_opens_only_under_its_key_purpose_and_bound_data_as_ring_opens_it() {
     let key = Secret::named("APP", "the App's key");
-    let token = Sealing {
-        purpose: "token",
-        bound: b"bound",
+    let token = Sealing::new("token", b"bound");
+    let opened = |sealing, sealed: Vec<u8>| {
+        let key = key.clone();
+        async move {
+            opened_with(&WebSigner, &key, sealing, &sealed)
+                .await
+                .map(|opened| opened.expose().clone())
+        }
     };
-    let sealed = WebSigner.seal(&key, token, b"ghs_minted").await.unwrap();
-    assert_eq!(sealed.len(), 12 + 10 + 16);
+    let sealed = sealed_with(&WebSigner, &key, token, b"ghs_minted")
+        .await
+        .unwrap();
+    assert_eq!(sealed.len(), NONCE_LENGTH + 10 + TAG_LENGTH);
     assert_eq!(
-        WebSigner.open(&key, token, &sealed).await,
+        opened(token, sealed.clone()).await,
         Ok(b"ghs_minted".to_vec())
     );
     let refused = Err(CryptoError::Unsealed {
-        name: "APP".to_owned(),
+        name: Some("APP".to_owned()),
     });
-    let other = Sealing {
-        purpose: "other",
-        ..token
-    };
-    let moved = Sealing {
-        bound: b"other",
-        ..token
-    };
-    assert_eq!(WebSigner.open(&key, other, &sealed).await, refused);
-    assert_eq!(WebSigner.open(&key, moved, &sealed).await, refused);
-    assert_eq!(WebSigner.open(&key, token, &sealed[..8]).await, refused);
+    let other = Sealing::new("other", b"bound");
+    let moved = Sealing::new("token", b"other");
+    assert_eq!(opened(other, sealed.clone()).await, refused);
+    assert_eq!(opened(moved, sealed.clone()).await, refused);
+    assert_eq!(opened(token, sealed[..8].to_vec()).await, refused);
     assert_eq!(
-        WebSigner
-            .open(
-                &key,
-                token,
-                &unhex(
-                    "000102030405060708090a0b47ec349fd84f0dda1c482d086372fa4ec7df8ddeac7f830d93c1"
-                )
-            )
-            .await,
+        opened(
+            token,
+            unhex("000102030405060708090a0b47ec349fd84f0dda1c482d086372fa4ec7df8ddeac7f830d93c1")
+        )
+        .await,
         Ok(b"ghs_minted".to_vec())
     );
+    let chacha = token.with_cipher(Cipher::ChaCha20Poly1305);
+    assert_eq!(
+        sealed_with(&WebSigner, &key, chacha, b"ghs_minted").await,
+        Err(CryptoError::Unsealable {
+            name: Some("APP".to_owned())
+        })
+    );
+    assert_eq!(opened(chacha, sealed).await, refused);
+}
+
+#[wasm_bindgen_test]
+fn the_host_draws_as_many_random_bytes_as_asked_and_each_draw_anew() {
+    let first = WebSigner.bytes(32).unwrap();
+    assert_eq!(first.len(), 32);
+    assert_ne!(WebSigner.bytes(32).unwrap(), first);
 }
 
 #[wasm_bindgen_test]
 async fn an_rsa_key_publishes_its_spki_and_verifies_through_its_pkcs1() {
     let key = Secret::named("RSA", pem(&unhex(RSA)));
-    let public = WebSigner.public(Algorithm::RsaSha256, &key).await.unwrap();
-    assert_eq!(
-        public,
-        herald_keys::pem(RSA_SPKI, herald_keys::PUBLIC_KEY).unwrap()
-    );
-    let signature = WebSigner
-        .sign(Algorithm::RsaSha256, &key, b"(request-target): post /inbox")
+    let public = public_half(&WebSigner, Algorithm::RsaPkcs1Sha256, &key)
         .await
         .unwrap();
+    assert_eq!(public, PublicKey::from_pem(RSA_SPKI).unwrap().to_spki());
+    let signed = signature(
+        &WebSigner,
+        Algorithm::RsaPkcs1Sha256,
+        &key,
+        b"(request-target): post /inbox",
+    )
+    .await
+    .unwrap();
     let pkcs1 = &public[24..];
     assert!(
-        WebVerifier
-            .verify(
-                Algorithm::RsaSha256,
-                pkcs1,
-                b"(request-target): post /inbox",
-                &signature
-            )
-            .await
+        verified(
+            &WebVerifier,
+            Algorithm::RsaPkcs1Sha256,
+            pkcs1,
+            b"(request-target): post /inbox",
+            &signed
+        )
+        .await
     );
 }
 

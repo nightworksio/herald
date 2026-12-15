@@ -2,14 +2,16 @@
 //! into (ADR-0048).
 
 use herald_core::{Identity, Key, Pending, Step, group_identity};
-use herald_ports::{Ledger, Signer, Store, Versioned, Waiting, Written};
+use herald_ports::{Ledger, Store, Versioned, Waiting, Written};
 use lunarlight_clock::Clock;
+use lunarlight_crypto::Signer;
 use lunarlight_http::Http;
+use lunarlight_rand::Random;
 
 use super::{Grouped, raced};
 use crate::announce::{Outcome, stopped, stored};
 
-impl<S: Store, C: Clock, G: Signer, H: Http> Grouped<'_, '_, S, C, G, H> {
+impl<S: Store, C: Clock, G: Signer + Random, H: Http> Grouped<'_, '_, S, C, G, H> {
     /// The release `identity` taken out of the group `key`'s record, and
     /// the group's post brought to the members left, or withdrawn where
     /// none is left; the steps that landed, or what stopped it.

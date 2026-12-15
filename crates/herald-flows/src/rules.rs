@@ -11,9 +11,11 @@ use herald_config::{Config, Rule};
 use herald_core::{
     Address, Pull, SnoozeKey, SourceName, dequeue_event, dequeues, grouped, nudge_event, nudges,
 };
-use herald_ports::{Actions, Signer, Store};
+use herald_ports::{Actions, Store};
 use lunarlight_clock::Clock;
+use lunarlight_crypto::Signer;
 use lunarlight_http::Http;
+use lunarlight_rand::Random;
 
 use crate::announce::{Ports, Stop, announce};
 use crate::deciding::decided_rows;
@@ -26,7 +28,7 @@ use crate::report::{Reads, due, settled, view_pulls};
 /// waiting first, up to its `most`, then an alert on each that left the
 /// merge queue for a reason it names, the latest first, up to its `most`,
 /// each seen as its repository is, then its alerts on its view's release.
-pub(crate) async fn nudged<S: Store, C: Clock, G: Signer, H: Http>(
+pub(crate) async fn nudged<S: Store, C: Clock, G: Signer + Random, H: Http>(
     flow: (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     (name, rule): (&str, &Rule),
     run: &str,

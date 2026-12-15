@@ -7,7 +7,8 @@ use herald_peers::discovery::Instance;
 use herald_peers::keys::{Key, KeySet, fingerprint, method};
 use herald_peers::message::Covered;
 use herald_peers::multibase::ed25519_public;
-use herald_ports::{Algorithm, Signer as _};
+use herald_ports::{public_half, signature};
+use lunarlight_crypto::Algorithm;
 use lunarlight_http::{Headers, Response};
 use lunarlight_secret::Secret;
 
@@ -40,8 +41,12 @@ pub(super) fn seeded(seed: &str) -> Secret<String> {
 }
 
 fn public(seed: &str) -> Key {
-    let spki = pollster::block_on(RingSigner::default().public(Algorithm::Ed25519, &seeded(seed)))
-        .unwrap();
+    let spki = pollster::block_on(public_half(
+        &RingSigner::default(),
+        Algorithm::Ed25519,
+        &seeded(seed),
+    ))
+    .unwrap();
     spki[spki.len() - 32..].try_into().unwrap()
 }
 
@@ -84,7 +89,8 @@ fn served(seeds: &[&str], sequence: u64) -> Response {
         fields: &headers,
     };
     let base = covered.base(&message).unwrap();
-    let signature = pollster::block_on(RingSigner::default().sign(
+    let signature = pollster::block_on(signature(
+        &RingSigner::default(),
         Algorithm::Ed25519,
         &seeded(seeds[0]),
         &base,

@@ -85,9 +85,9 @@ keys = [{ secret = "HERALD_KEY" }]
 
 fn secrets() -> FakeSecrets {
     FakeSecrets::default()
-        .with("HERALD_ACTIVITYPUB_KEY", "the-key")
+        .with("HERALD_ACTIVITYPUB_KEY", &herald_testing::rsa_pem(1))
         .with("HERALD_WEBHOOK", "hook-secret")
-        .with("HERALD_KEY", "new-federation-key-of-32-bytes!!")
+        .with("HERALD_KEY", &herald_testing::ed25519_pem(0x4e))
 }
 
 /// An `Http` that answers every request 202 once `open` lets it.

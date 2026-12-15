@@ -5,8 +5,9 @@ use herald_core::{
     Escape, Facts, Features, Fences, Heading, Limits, Links, Markup, Measure, MentionStyle, Pins,
     Profile, Sent, Step, Threads, Waits, signature_header, signing,
 };
-use herald_ports::{Algorithm, Answered as _, Answering as _, CryptoError, Signer, Unread};
+use herald_ports::{Answered as _, Answering as _, Unread, public_half, signature};
 use jiff::Timestamp;
+use lunarlight_crypto::{Algorithm, CryptoError, Signer};
 use lunarlight_http::{Http, Method, Response};
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::Value;
@@ -165,7 +166,7 @@ impl ActivityPub {
     /// # Errors
     ///
     /// When a delivery got no response at all.
-    pub async fn send<H: Http + ?Sized, G: Signer>(
+    pub async fn send<H: Http + ?Sized, G: Signer + ?Sized>(
         &self,
         http: &H,
         signer: &G,
@@ -207,7 +208,7 @@ impl ActivityPub {
     /// Delivers to `inbox` the Note's `Create`, its `Update` to the
     /// revision `entry` brings it to once the deliveries landed, or its
     /// `Delete` where `entry` withdraws it.
-    async fn deliver<H: Http + ?Sized, G: Signer>(
+    async fn deliver<H: Http + ?Sized, G: Signer + ?Sized>(
         &self,
         http: &H,
         signer: &G,
@@ -244,8 +245,8 @@ impl ActivityPub {
     /// # Errors
     ///
     /// When `signer` cannot read the public key.
-    pub async fn document<G: Signer>(&self, signer: &G) -> Result<String, CryptoError> {
-        let public = signer.public(Algorithm::RsaSha256, &self.key).await?;
+    pub async fn document<G: Signer + ?Sized>(&self, signer: &G) -> Result<String, CryptoError> {
+        let public = public_half(signer, Algorithm::RsaPkcs1Sha256, &self.key).await?;
         Ok(actor_document(
             &self.origin,
             &self.route.actor,
@@ -354,7 +355,7 @@ impl ActivityPub {
     /// # Errors
     ///
     /// When the inbox gave no response at all.
-    pub async fn post<H: Http + ?Sized, G: Signer>(
+    pub async fn post<H: Http + ?Sized, G: Signer + ?Sized>(
         &self,
         http: &H,
         signer: &G,
@@ -374,9 +375,13 @@ impl ActivityPub {
             audience: &host,
         };
         let delivered = signing(to, &date, body.as_bytes());
-        let signature = match signer
-            .sign(Algorithm::RsaSha256, &self.key, delivered.string.as_bytes())
-            .await
+        let signature = match signature(
+            signer,
+            Algorithm::RsaPkcs1Sha256,
+            &self.key,
+            delivered.string.as_bytes(),
+        )
+        .await
         {
             Ok(signature) => signature,
             Err(error) => return Ok(refused(error.to_string())),

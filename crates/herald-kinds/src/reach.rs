@@ -9,10 +9,11 @@ use herald_core::{
     Text,
 };
 use herald_ports::{
-    Answered as _, Base, Boxed, Dial, DynMarkers, DynSigner, MarkedThread, Markers, MarkersError,
-    Streams, Unread,
+    Answered as _, Base, Boxed, Dial, DynMarkers, MarkedThread, Markers, MarkersError, Streams,
+    Unread,
 };
 use jiff::Timestamp;
+use lunarlight_crypto::DynSigner;
 use lunarlight_http::{DynHttp, Response};
 
 use crate::{Fed, Federates, Itself, Pushed};

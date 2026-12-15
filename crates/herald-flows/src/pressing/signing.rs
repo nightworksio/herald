@@ -7,10 +7,14 @@ use std::sync::Arc;
 
 use herald_core::{Confirm, Offer, PendingSignIn, PressAnswer, Said, SourceName, Stage, Verb};
 use herald_kinds::{Approver, Device, Polled, SignsIn, Source, WriteCredential};
-use herald_ports::{Actions, Base, OperatorToken, Sealing, Signer, Store, Version, Written};
+use herald_ports::{
+    Actions, Base, OperatorToken, Store, Version, Written, opened_with, sealed_with,
+};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::Clock;
+use lunarlight_crypto::{Sealer, Sealing, Signer};
 use lunarlight_http::Http;
+use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
 
 use super::{Answered, Kept, PRESSLESS, Press, doing};
@@ -46,7 +50,7 @@ pub(super) struct Reading<'a, H> {
     pub(super) web: H,
 }
 
-impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
+impl<S: Store, C: Clock, G: Signer + Sealer + Random, H: Http> Press<'_, '_, S, C, G, H> {
     /// The source `offer` is read through, what signs its presser in, its
     /// approver for a Review press where it approves as the person, else
     /// its rerunner, and a connection to its sign-in's web root.
@@ -126,15 +130,14 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
         let expires = now.checked_add(lasts).unwrap_or(Timestamp::MAX);
         let user = self.pressed.user.as_str();
         let bound = bound(&offer, user, expires);
-        let sealing = Sealing {
-            purpose: PURPOSE,
-            bound: bound.as_bytes(),
-        };
-        let sealed = match self
-            .ports
-            .signer
-            .seal(&key, sealing, device.device_code.expose().as_bytes())
-            .await
+        let sealing = Sealing::new(PURPOSE, bound.as_bytes());
+        let sealed = match sealed_with(
+            self.ports.signer,
+            &key,
+            sealing,
+            device.device_code.expose().as_bytes(),
+        )
+        .await
         {
             Ok(sealed) => sealed,
             Err(error) => {
@@ -187,20 +190,15 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
             |trouble: String| Box::new((Said::Refused(trouble), PressAnswer::Unavailable));
         let key = self.key().await.map_err(unavailable)?;
         let bound = bound(offer, user, signing.expires);
-        let sealing = Sealing {
-            purpose: PURPOSE,
-            bound: bound.as_bytes(),
-        };
+        let sealing = Sealing::new(PURPOSE, bound.as_bytes());
         let sealed = signing.sealed_bytes().ok_or_else(|| {
             unavailable("the sign-in kept is not sealed as herald seals".to_owned())
         })?;
-        let opened = self
-            .ports
-            .signer
-            .open(&key, sealing, &sealed)
+        let opened = opened_with(self.ports.signer, &key, sealing, &sealed)
             .await
             .map_err(|error| unavailable(error.to_string()))?;
-        let code = String::from_utf8(opened)
+        let code = std::str::from_utf8(opened.expose())
+            .map(str::to_owned)
             .map_err(|_| unavailable("the sign-in kept opens to no text".to_owned()))?;
         let device = Device {
             user_code: String::new(),

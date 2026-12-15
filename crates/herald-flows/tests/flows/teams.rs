@@ -132,7 +132,7 @@ fn token(header: &Value, claims: &Value, pair: &Pair) -> String {
         encoded(&serde_json::to_vec(claims).unwrap())
     );
     let key = herald_keys::rsa_public(&pair.modulus, &pair.exponent);
-    let signature = [b"RsaSha256".as_slice(), &key, signed.as_bytes()].join(&b'|');
+    let signature = [b"RsaPkcs1Sha256".as_slice(), &key, signed.as_bytes()].join(&b'|');
     format!("{signed}.{}", encoded(&signature))
 }
 

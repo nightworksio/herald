@@ -1,12 +1,12 @@
 use std::fmt;
 use std::future::Future;
 
-use herald_core::Algorithm;
 use herald_core::{Entry, Key, Marker, Sent};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_crypto::{Algorithm, CryptoError, Signer};
 use lunarlight_secret::Secret;
 
-use crate::crypto::{CryptoError, Signer};
+use crate::crypto::signature;
 use crate::http::Unread;
 
 /// Why a destination's posts could not be read.
@@ -67,13 +67,12 @@ impl fmt::Display for MarkersError {
 /// # Errors
 ///
 /// When `signer` cannot compute the MAC.
-pub async fn marker<G: Signer>(
+pub async fn marker<G: Signer + ?Sized>(
     signer: &G,
     key: &Secret<String>,
     message: &[u8],
 ) -> Result<Marker, CryptoError> {
-    signer
-        .sign(Algorithm::HmacSha256, key, message)
+    signature(signer, Algorithm::HmacSha256, key, message)
         .await
         .map(|mac| Marker::of(&mac))
 }
@@ -121,13 +120,11 @@ mod tests {
         fn sign(
             &self,
             algorithm: Algorithm,
-            key: &Secret<String>,
+            key: lunarlight_crypto::SigningKey<'_>,
             message: &[u8],
         ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
-            let signed = if key.expose() == "bad" {
-                Err(CryptoError::BadKey {
-                    name: key.name().unwrap_or_default().to_owned(),
-                })
+            let signed = if key.name() == Some("BAD") {
+                Err(CryptoError::Refused { name: None })
             } else {
                 Ok([format!("{algorithm:?}").as_bytes(), message].concat())
             };
@@ -136,10 +133,10 @@ mod tests {
 
         fn public(
             &self,
-            _: Algorithm,
-            _: &Secret<String>,
-        ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
-            std::future::ready(Ok(Vec::new()))
+            _: &lunarlight_crypto::PrivateKey,
+        ) -> impl Future<Output = Result<lunarlight_crypto::PublicKey, CryptoError>> + Send
+        {
+            std::future::ready(Err(CryptoError::Refused { name: None }))
         }
     }
 
@@ -150,17 +147,15 @@ mod tests {
             pollster::block_on(marker(&Echo, &key, b"m")),
             Ok(Marker::of(b"HmacSha256m"))
         );
-        let bad = Secret::named("K", "bad");
+        let bad = Secret::named("BAD", "k");
         assert!(pollster::block_on(marker(&Echo, &bad, b"m")).is_err());
     }
 
     #[test]
     fn the_echo_has_no_public_half() {
-        let key = Secret::named("K", "k");
-        assert_eq!(
-            pollster::block_on(Echo.public(Algorithm::Ed25519, &key)),
-            Ok(Vec::new())
-        );
+        let key =
+            lunarlight_crypto::PrivateKey::from_pem(&crate::crypto::tests::ed25519()).unwrap();
+        assert!(pollster::block_on(Echo.public(&key)).is_err());
     }
 
     #[test]

@@ -27,7 +27,9 @@ herald-wire.workspace = true
 herald-store-markers.workspace = true
 jiff.workspace = true
 lunarlight-clock.workspace = true
+lunarlight-crypto.workspace = true
 lunarlight-http.workspace = true
+lunarlight-rand.workspace = true
 lunarlight-secret.workspace = true
 
 [dev-dependencies]

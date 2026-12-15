@@ -1,12 +1,13 @@
 use std::sync::Arc;
 
 use herald_core::itself::USER_AGENT;
-use herald_core::{Algorithm, Sent, Waits};
+use herald_core::{Sent, Waits};
 use herald_kinds::Probe;
 use herald_oauth::google::{self, Assertion};
 use herald_oauth::{Held, Service};
-use herald_ports::{Answered as _, Answering as _, Asking as _, DynSigner, Unread};
+use herald_ports::{Answered as _, Answering as _, Asking as _, Unread, signature};
 use jiff::Timestamp;
+use lunarlight_crypto::{Algorithm, DynSigner};
 use lunarlight_http::{DynHttp, Method, Request, Response};
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::Value;
@@ -96,12 +97,14 @@ impl Grant {
                     issued: now,
                 }
                 .signing_input()?;
-                let signature = signer
-                    .sign_boxed(Algorithm::RsaSha256, private_key, input.as_bytes())
-                    .await
-                    .map_err(|error| {
-                        format!("the service account's key could not sign: {error}")
-                    })?;
+                let signature = signature(
+                    signer,
+                    Algorithm::RsaPkcs1Sha256,
+                    private_key,
+                    input.as_bytes(),
+                )
+                .await
+                .map_err(|error| format!("the service account's key could not sign: {error}"))?;
                 google::asserting(&input, &signature)
             }
         }

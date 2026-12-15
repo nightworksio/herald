@@ -72,7 +72,7 @@ fn secrets() -> FakeSecrets {
             "HERALD_SLACK_WEBHOOK",
             "https://hooks.slack.com/services/T/B/x",
         )
-        .with("HERALD_ACTIVITYPUB_KEY", "k")
+        .with("HERALD_ACTIVITYPUB_KEY", &herald_testing::rsa_pem(1))
 }
 
 /// What withdrawing `identity` from `route`, or every route, did, or would.

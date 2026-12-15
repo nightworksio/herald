@@ -164,7 +164,7 @@ fn the_actor_declines_nothing_and_is_never_shown_a_section_and_mastodon_declines
     let actor = herald_dest_fediverse::ActivityPub::new(
         "herald.example",
         "",
-        Secret::named("HERALD_ACTIVITYPUB_KEY", "the-key"),
+        herald_testing::rsa_key("HERALD_ACTIVITYPUB_KEY", 1),
         herald_dest_fediverse::ActorRouteOptions {
             actor: "gate".to_owned(),
             content_warning: None,

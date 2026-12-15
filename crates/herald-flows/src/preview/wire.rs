@@ -6,13 +6,13 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use herald_config::{Config, RouteConfig};
 use herald_core::{
-    Algorithm, Announcement, Entry, Event, Facts, Pinning, RouteId, STAND_IN, SecretRef, Step,
-    Visibility, itself, status, steps,
+    Announcement, Entry, Event, Facts, Pinning, RouteId, STAND_IN, SecretRef, Step, Visibility,
+    itself, status, steps,
 };
 use herald_kinds::{Proving, Reached, Signing};
 use herald_peers::discovery::Instance;
 use herald_peers::jcs::canonical;
-use herald_ports::{CryptoError, Signer};
+use lunarlight_crypto::{Algorithm, CryptoError, PrivateKey, PublicKey, Signer, SigningKey};
 use lunarlight_http::{Headers, Http, HttpError, Request, Response};
 use lunarlight_secret::Secret;
 
@@ -70,21 +70,23 @@ struct Unsigning;
 impl Signer for Unsigning {
     fn sign(
         &self,
-        _: Algorithm,
-        key: &Secret<String>,
+        algorithm: Algorithm,
+        key: SigningKey<'_>,
         _: &[u8],
     ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
-        ready(Err(CryptoError::BadKey {
-            name: key.name().unwrap_or_default().to_owned(),
+        ready(Err(CryptoError::WrongKey {
+            algorithm,
+            name: key.name().map(str::to_owned),
         }))
     }
 
     fn public(
         &self,
-        algorithm: Algorithm,
-        key: &Secret<String>,
-    ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
-        self.sign(algorithm, key, &[])
+        key: &PrivateKey,
+    ) -> impl Future<Output = Result<PublicKey, CryptoError>> + Send {
+        ready(Err(CryptoError::Refused {
+            name: key.name().map(str::to_owned),
+        }))
     }
 }
 
@@ -321,21 +323,31 @@ fn served(document: Option<String>, by: Publisher, proof: Proof) -> Wire {
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_crypto::SharedKey;
+
     use super::*;
 
     #[test]
     fn the_signer_of_a_preview_signs_nothing_and_names_the_key() {
-        let key = Secret::named("HERALD_ACTOR_KEY", String::new());
-        let refused = CryptoError::BadKey {
-            name: "HERALD_ACTOR_KEY".to_owned(),
-        };
+        let shared = SharedKey::from_text(&Secret::named("HOOK_SECRET", STAND_IN)).unwrap();
         assert_eq!(
-            pollster::block_on(Unsigning.sign(Algorithm::RsaSha256, &key, b"message")),
-            Err(refused.clone())
+            pollster::block_on(Unsigning.sign(
+                Algorithm::HmacSha256,
+                SigningKey::Shared(&shared),
+                b"message"
+            )),
+            Err(CryptoError::WrongKey {
+                algorithm: Algorithm::HmacSha256,
+                name: Some("HOOK_SECRET".to_owned())
+            })
         );
+        let key = herald_testing::ed25519_key("HERALD_FEED_KEY", 7);
+        let key = PrivateKey::from_pem(&key).unwrap();
         assert_eq!(
-            pollster::block_on(Unsigning.public(Algorithm::RsaSha256, &key)),
-            Err(refused)
+            pollster::block_on(Unsigning.public(&key)),
+            Err(CryptoError::Refused {
+                name: Some("HERALD_FEED_KEY".to_owned())
+            })
         );
     }
 }

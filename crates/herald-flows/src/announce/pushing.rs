@@ -17,9 +17,10 @@ use herald_peers::keys::method;
 use herald_peers::message::{Covered, Message};
 use herald_peers::request::demanded;
 use herald_ports::{
-    Algorithm, Answered as _, Answering as _, Asking as _, Ledger, Signer, Store, Versioned,
+    Answered as _, Answering as _, Asking as _, Ledger, Store, Versioned, signature,
 };
 use lunarlight_clock::Clock;
+use lunarlight_crypto::{Algorithm, Signer};
 use lunarlight_http::{Http, Method, Request};
 use lunarlight_secret::{Secret, SecretText};
 
@@ -285,10 +286,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Run<'_, S, C, G, H> {
             fields: &fields,
         };
         let base = covered.base(&message).map_err(unprovable)?;
-        let signature = self
-            .ports
-            .signer
-            .sign(Algorithm::Ed25519, secret, &base)
+        let signature = signature(self.ports.signer, Algorithm::Ed25519, secret, &base)
             .await
             .map_err(unprovable)?;
         fields.extend(covered.fields(&signature));

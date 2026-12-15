@@ -81,13 +81,13 @@ fn a_webhook_signed_with_another_secret_is_forged() {
 #[test]
 fn a_discord_interaction_is_checked_as_ed25519_over_its_timestamp_and_body() {
     let message = [b"1800000000".as_slice(), BODY].concat();
-    let signed = hex(&[b"Ed25519|\x0a\xff|".as_slice(), &message].concat());
+    let signed = hex(&[b"Ed25519|".as_slice(), &[0x0a; 32], b"|", &message].concat());
     let headers = [
         ("X-Signature-Ed25519", signed.as_str()),
         ("X-Signature-Timestamp", "1800000000"),
     ];
     assert_eq!(
-        checked(herald_dest_discord::SCHEME, "0aff", &headers),
+        checked(herald_dest_discord::SCHEME, &"0a".repeat(32), &headers),
         Ok(())
     );
 }
@@ -95,7 +95,7 @@ fn a_discord_interaction_is_checked_as_ed25519_over_its_timestamp_and_body() {
 #[test]
 fn a_discord_interaction_delivered_twice_is_a_replay() {
     let message = [b"1800000000".as_slice(), BODY].concat();
-    let signed = hex(&[b"Ed25519|\x0a\xff|".as_slice(), &message].concat());
+    let signed = hex(&[b"Ed25519|".as_slice(), &[0x0a; 32], b"|", &message].concat());
     let headers = [
         ("X-Signature-Ed25519", signed.as_str()),
         ("X-Signature-Timestamp", "1800000000"),
@@ -106,7 +106,7 @@ fn a_discord_interaction_delivered_twice_is_a_replay() {
             let verified = verified(
                 &FakeVerifier,
                 herald_dest_discord::SCHEME,
-                "0aff",
+                &"0a".repeat(32),
                 &headers,
                 BODY,
                 checking(now()),
@@ -412,7 +412,7 @@ fn signed(body: &[u8]) -> Vec<u8> {
     .unwrap()
     .message;
     let public = herald_core::key(herald_dest_fediverse::ACTOR_SCHEME, ACTOR_KEY).unwrap();
-    [b"RsaSha256|".as_slice(), &public, b"|", &message].concat()
+    [b"RsaPkcs1Sha256|".as_slice(), &public, b"|", &message].concat()
 }
 
 pub(crate) fn borrowed(headers: &[(String, String)]) -> Vec<(&str, &str)> {

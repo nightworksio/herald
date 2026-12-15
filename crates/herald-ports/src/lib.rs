@@ -26,11 +26,10 @@ mod store;
 mod stream;
 
 pub use credential::Credential;
-pub use crypto::{CryptoError, Sealing, Signer, Verifier};
+pub use crypto::{opened_with, public_half, sealed_with, signature, verified};
 pub use dyn_store::{DynActions, DynActivity, DynLinkKeys, DynPulls, DynRecalls, DynStore};
-pub use erased::{Boxed, DynMarkers, DynSigner, DynVerifier, Erased};
+pub use erased::{Boxed, DynMarkers, Erased};
 pub use heard::{Heard, Noted, Passed, Requested, Stored, Touched};
-pub use herald_core::Algorithm;
 pub use http::{
     ADDRESSED, Answered, Answering, Asking, Base, LATE, OUT_OF_REACH, Unread, out_of_reach,
     request, signed, whole,

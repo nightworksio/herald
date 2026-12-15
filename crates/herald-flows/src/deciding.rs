@@ -17,9 +17,10 @@ use herald_core::{
     state,
 };
 use herald_models::{Asked, Model, bedrock};
-use herald_ports::{Answering as _, Decisions, Signer, Store};
+use herald_ports::{Answering as _, Decisions, Store};
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
+use lunarlight_crypto::Signer;
 use lunarlight_http::{Http, Request};
 
 use crate::announce::Ports;

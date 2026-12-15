@@ -12,8 +12,9 @@ use herald_kinds::{
 };
 use herald_models::{KeyHeader, Model, bedrock};
 use herald_peers::discovery::Instance;
-use herald_ports::{Algorithm, Base, Binding, CryptoError, DynInfer, Heard, Scrubber, Signer};
+use herald_ports::{Base, Binding, DynInfer, Heard, Scrubber, public_half, signature};
 use herald_store_markers::{MarkedRoute, MarkersStore};
+use lunarlight_crypto::{Algorithm, CryptoError, Signer};
 use lunarlight_http::Http;
 use lunarlight_secret::{Secret, SecretError, Secrets};
 
@@ -621,8 +622,7 @@ pub(crate) async fn signs_as_actor<G: Signer>(
     destination: &DestinationName,
     key: &Secret<String>,
 ) -> Result<(), PrepareError> {
-    signer
-        .public(Algorithm::RsaSha256, key)
+    public_half(signer, Algorithm::RsaPkcs1Sha256, key)
         .await
         .map(drop)
         .map_err(|_| PrepareError::Unkeyed {
@@ -660,9 +660,7 @@ async fn destination_secrets<'c, G: Signer>(
         let (marker_key, derived) = if let Some(key) = &installation {
             (key.clone(), false)
         } else {
-            let mac = signer
-                .sign(Algorithm::HmacSha256, &secret, DERIVATION)
-                .await?;
+            let mac = signature(signer, Algorithm::HmacSha256, &secret, DERIVATION).await?;
             let name = format!("the marker key of {}", name.as_str());
             (Secret::named(name, hex(&mac)), true)
         };

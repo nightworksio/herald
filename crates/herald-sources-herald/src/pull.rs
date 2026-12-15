@@ -12,8 +12,9 @@ use herald_peers::feed::BEFORE;
 use herald_peers::keys::{WELL_KNOWN, method};
 use herald_peers::proof;
 use herald_peers::reading::{self, Carried, Enveloped};
-use herald_ports::{Algorithm, Answered as _, Answering as _, Boxed, Erased, Verifier as _};
+use herald_ports::{Answered as _, Answering as _, Boxed, verified};
 use jiff::Timestamp;
+use lunarlight_crypto::Algorithm;
 use lunarlight_http::{Method, Response};
 use lunarlight_secret::SecretText;
 use serde_json::Value;
@@ -541,9 +542,14 @@ async fn fetched(
         None => checked(&answer, &trust.domain, &trust.keys, bounds),
     }
     .map_err(refused)?;
-    if !Erased(pulling.verifier)
-        .verify(Algorithm::Ed25519, by, &shown.base, &shown.signature)
-        .await
+    if !verified(
+        pulling.verifier,
+        Algorithm::Ed25519,
+        by,
+        &shown.base,
+        &shown.signature,
+    )
+    .await
     {
         return Err(Unpulled::Unreadable(
             "the feed's answer's signature does not hold".to_owned(),
@@ -572,9 +578,14 @@ async fn proved(
                 shown.method
             ))
         })?;
-    if !Erased(pulling.verifier)
-        .verify(Algorithm::Ed25519, key, &shown.message, &shown.signature)
-        .await
+    if !verified(
+        pulling.verifier,
+        Algorithm::Ed25519,
+        key,
+        &shown.message,
+        &shown.signature,
+    )
+    .await
     {
         return Err(Unpulled::Unreadable(
             "an envelope's proof does not hold".to_owned(),

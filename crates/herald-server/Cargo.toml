@@ -21,7 +21,9 @@ hyper = { version = "1", features = ["http1", "server"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
 jiff.workspace = true
 lunarlight-clock.workspace = true
+lunarlight-crypto.workspace = true
 lunarlight-http.workspace = true
+lunarlight-rand.workspace = true
 lunarlight-secret.workspace = true
 tokio = { workspace = true, features = ["macros", "net", "rt", "sync", "time"] }
 

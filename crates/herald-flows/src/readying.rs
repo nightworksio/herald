@@ -8,10 +8,12 @@ use herald_core::{
     Alerting, Cursor, ReleaseVerdict, Row, SourceName, Told, Visibility, readied, readied_event,
     told_of,
 };
-use herald_ports::{Signer, Store, Versioned};
+use herald_ports::{Store, Versioned};
 use jiff::tz::TimeZone;
 use lunarlight_clock::Clock;
+use lunarlight_crypto::Signer;
 use lunarlight_http::Http;
+use lunarlight_rand::Random;
 
 use crate::announce::{Ports, Stop, Within, announce_within};
 use crate::poll::Fresh;
@@ -33,7 +35,7 @@ pub(crate) type Alerted = (Vec<Fresh>, BTreeMap<Visibility, ReleaseVerdict>);
 /// # Errors
 ///
 /// Where an alert's event could not be made.
-pub(crate) async fn alerted<S: Store, C: Clock, G: Signer, H: Http>(
+pub(crate) async fn alerted<S: Store, C: Clock, G: Signer + Random, H: Http>(
     (config, connected, ports): (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     (name, rule): (&str, &Rule),
     (view, read, decided): (&ViewConfig, &Read, &[Row]),

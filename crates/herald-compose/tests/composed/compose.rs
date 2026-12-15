@@ -740,7 +740,7 @@ body = "{{ event.body }}"
     )
     .unwrap();
     let host = Hosting {
-        secrets: FakeSecrets::default().with("KEY", "k"),
+        secrets: FakeSecrets::default().with("KEY", &herald_testing::rsa_pem(1)),
         ..Hosting::default()
     };
     let composed =

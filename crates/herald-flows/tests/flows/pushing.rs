@@ -11,14 +11,16 @@ use herald_kinds::{DestinationKind as _, Permit, declares};
 use herald_peers::digest::content_digest;
 use herald_peers::keys::method;
 use herald_peers::multibase::ed25519_public;
-use herald_ports::{Algorithm, CryptoError, Ledger, Signer};
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner, fake_ed25519, path_of};
+use herald_ports::Ledger;
+use herald_testing::{FakeClock, FakeSecrets, FakeSigner, path_of};
 use jiff::SignedDuration;
-use lunarlight_secret::Secret;
+use lunarlight_crypto::Signer;
+use lunarlight_rand::Random;
 use serde_json::Value;
 
 use crate::harness::{Failing, Fault, NOON, Script, event, healthy, outcome};
-use crate::pulls::{DOMAIN, OLD};
+use crate::pulls::{DOMAIN, OLD, OLD_SEED};
+use crate::serving::{Broken, Signing};
 
 /// Where the peer's inbox is.
 pub(crate) const PUSHED_TO: &str = "POST https://herald.example/v1/inbox/inbox";
@@ -80,29 +82,6 @@ withdraw = "delete"
     .unwrap()
 }
 
-/// A signer whose signatures are as long as an Ed25519 signature, as a
-/// peer reading a proof demands.
-struct Sized;
-
-impl Signer for Sized {
-    async fn sign(
-        &self,
-        _: Algorithm,
-        key: &Secret<String>,
-        message: &[u8],
-    ) -> Result<Vec<u8>, CryptoError> {
-        Ok(fake_ed25519(key.expose().as_bytes(), message))
-    }
-
-    async fn public(
-        &self,
-        algorithm: Algorithm,
-        key: &Secret<String>,
-    ) -> Result<Vec<u8>, CryptoError> {
-        FakeSigner.public(algorithm, key).await
-    }
-}
-
 /// An instance pushing each event of `gate` to its peer `receiver`.
 pub(crate) struct Sender {
     config: Config,
@@ -158,7 +137,7 @@ impl Sender {
         answers: &[(&str, u16, &str)],
     ) -> Self {
         let secrets = FakeSecrets::default()
-            .with("PUSH_KEY", str::from_utf8(&OLD).unwrap())
+            .with("PUSH_KEY", &herald_testing::ed25519_pem(OLD_SEED))
             .with("HERALD_MARKER", "marker-key")
             .with("HERALD_ID_TOKEN", tokens.0)
             .with("HERALD_ID_TOKEN_2", tokens.1)
@@ -206,10 +185,10 @@ impl Sender {
     /// [`Sender::announced`], each signature as long as an Ed25519
     /// signature, so a peer's inbox reads its proof.
     pub(crate) fn announced_to_a_peer(&self, event: &Event) -> Outcome {
-        self.signed(&Sized, event)
+        self.signed(&Signing(true, Broken::Nothing), event)
     }
 
-    fn signed<G: Signer>(&self, signer: &G, event: &Event) -> Outcome {
+    fn signed<G: Signer + Random>(&self, signer: &G, event: &Event) -> Outcome {
         let ports = Ports {
             streams: &herald_ports::Unstreamed,
             recorded: None,
@@ -667,7 +646,7 @@ fn a_test_message_is_pushed_to_no_peer() {
 #[test]
 fn doctor_counts_a_route_to_a_push_as_federation_s() {
     let sender = Sender::new(true, &[]);
-    let secrets = FakeSecrets::default().with("PUSH_KEY", str::from_utf8(&OLD).unwrap());
+    let secrets = FakeSecrets::default().with("PUSH_KEY", &herald_testing::ed25519_pem(OLD_SEED));
     let layer = crate::doctoring::actions();
     let shown = pollster::block_on(herald_flows::federation(
         &sender.config,

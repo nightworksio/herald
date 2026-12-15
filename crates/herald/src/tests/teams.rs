@@ -12,10 +12,11 @@ use herald_core::der::{BIT_STRING, INTEGER, SEQUENCE, element};
 use herald_crypto::keygen::{Bits, rsa_key};
 use herald_crypto::{RingSigner, RingVerifier};
 use herald_flows::{Admission, Answered, Budget, Inbound, Keys, Ports, Serving, Webhooks};
-use herald_ports::{Algorithm, Signer as _};
+use herald_ports::signature;
 use herald_records::MemoryKeyring;
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner, FakeStore};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_crypto::Algorithm;
 use lunarlight_http::{Headers, Http, HttpError, Request, Response};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
@@ -78,8 +79,9 @@ fn token(kid: &str, pair: &Pair, now: Timestamp) -> String {
             "serviceUrl": SERVICE,
         }))
     );
-    let signature = pollster::block_on(RingSigner::default().sign(
-        Algorithm::RsaSha256,
+    let signature = pollster::block_on(signature(
+        &RingSigner::default(),
+        Algorithm::RsaPkcs1Sha256,
         &pair.private,
         signed.as_bytes(),
     ))

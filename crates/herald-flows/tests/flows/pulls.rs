@@ -29,7 +29,8 @@ pub(crate) const PEER: &str = "https://peer.example";
 pub(crate) const DOMAIN: &str = "peer.example";
 pub(crate) const FEED: &str = "https://peer.example/v1/feeds/releases";
 pub(crate) const DISCOVERY: &str = "https://peer.example/.well-known/herald";
-pub(crate) const OLD: [u8; 32] = [7; 32];
+pub(crate) const OLD_SEED: u8 = 7;
+pub(crate) const OLD: [u8; 32] = [OLD_SEED; 32];
 pub(crate) const NEW: [u8; 32] = [8; 32];
 pub(crate) const ORIGIN: [u8; 32] = [9; 32];
 
@@ -125,7 +126,9 @@ pub(crate) fn swept(config: &Config, store: &Failing, peer: &Peer) -> Vec<Sweep>
 /// Everything one round pulling `config`'s source did, its answers coming
 /// from `peer`.
 pub(crate) fn rounded(config: &Config, store: &Failing, peer: &Peer) -> Vec<Swept> {
-    let secrets = FakeSecrets::default().with("HERALD_KEY", "federation-key-of-32-bytes!!!!!!");
+    let secrets = FakeSecrets::default()
+        .with("HERALD_KEY", &herald_testing::ed25519_pem(0x66))
+        .with("HERALD_ACTIVITYPUB_KEY", &herald_testing::rsa_pem(1));
     let prepared = pollster::block_on(prepare(config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(peer.0.clone())).unwrap();
     let clock = FakeClock::at(NOON);

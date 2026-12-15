@@ -6,8 +6,9 @@
 use herald_config::Config;
 use herald_core::{ApproveToken, ApproveTokenKey, SourceName};
 use herald_kinds::{TokenApprover, TokenApproving};
-use herald_ports::{Actions, Sealing, Signer, Written};
+use herald_ports::{Actions, Written, opened_with, sealed_with};
 use jiff::Timestamp;
+use lunarlight_crypto::{Sealer, Sealing};
 use lunarlight_http::DynHttp;
 use lunarlight_secret::{DynSecrets, Secret};
 
@@ -224,7 +225,7 @@ pub(crate) fn login_of(
 /// Where GitLab says it no longer works, has ended or is another user's,
 /// it could not be asked, the key could not be read, or the record could
 /// not be written.
-pub(crate) async fn store<A: Actions, G: Signer>(
+pub(crate) async fn store<A: Actions, G: Sealer>(
     keeping: &Keeping<'_, A, G>,
     approver: &dyn TokenApprover,
     (key, token, login): (&ApproveTokenKey, &Secret<String>, &str),
@@ -235,13 +236,8 @@ pub(crate) async fn store<A: Actions, G: Signer>(
         .map_err(|unowned| unowned.why)?;
     let secret = sealing_key(keeping.secrets, approver.approving()).await?;
     let bound = ApproveToken::bound(key, owner);
-    let sealing = Sealing {
-        purpose: PURPOSE,
-        bound: bound.as_bytes(),
-    };
-    let sealed = keeping
-        .signer
-        .seal(&secret, sealing, token.expose().as_bytes())
+    let sealing = Sealing::new(PURPOSE, bound.as_bytes());
+    let sealed = sealed_with(keeping.signer, &secret, sealing, token.expose().as_bytes())
         .await
         .map_err(|error| format!("the token could not be sealed: {error}"))?;
     let record = ApproveToken::new(key.clone(), &sealed, now, (expires, owner));
@@ -267,25 +263,23 @@ pub(crate) async fn store<A: Actions, G: Signer>(
 ///
 /// Where the key could not be read, or the record does not open under it
 /// for its source and person.
-pub async fn opened<G: Signer>(
+pub async fn opened<G: Sealer>(
     (signer, secrets): (&G, &dyn DynSecrets),
     approving: &TokenApproving,
     record: &ApproveToken,
 ) -> Result<Secret<String>, String> {
     let secret = sealing_key(secrets, approving).await?;
     let bound = ApproveToken::bound(&record.key, record.owner);
-    let sealing = Sealing {
-        purpose: PURPOSE,
-        bound: bound.as_bytes(),
-    };
+    let sealing = Sealing::new(PURPOSE, bound.as_bytes());
     let sealed = record
         .sealed_bytes()
         .ok_or("the stored token is not sealed as herald seals")?;
-    let opened = signer
-        .open(&secret, sealing, &sealed)
+    let opened = opened_with(signer, &secret, sealing, &sealed)
         .await
         .map_err(|error| format!("the stored token does not open: {error}"))?;
-    let token = String::from_utf8(opened).map_err(|_| "the stored token opens to no text")?;
+    let token = std::str::from_utf8(opened.expose())
+        .map(str::to_owned)
+        .map_err(|_| "the stored token opens to no text")?;
     Ok(Secret::named(NAMED, token))
 }
 
@@ -315,7 +309,7 @@ pub async fn by_operator<S, C, G, V, H, P, K>(
 where
     S: herald_ports::Store,
     C: lunarlight_clock::Clock,
-    G: Signer,
+    G: Sealer,
     H: lunarlight_http::Http,
 {
     let approver = approver(serving.config, name, read_of(serving.connected, name))?;
@@ -365,7 +359,7 @@ pub async fn doctored<S, C, G, V, H, P, K>(
 where
     S: herald_ports::Store,
     C: lunarlight_clock::Clock,
-    G: Signer,
+    G: Sealer,
     H: lunarlight_http::Http,
 {
     let mut findings = crate::Findings::default();

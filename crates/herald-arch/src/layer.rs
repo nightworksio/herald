@@ -7,8 +7,8 @@ pub enum Layer {
     Ports,
     /// The fakes, the replaying `Http` and the conformance suites.
     Testing,
-    /// herald's ports and values as Lunarlight's, and back, for every crate
-    /// after it that hands a value to Lunarlight.
+    /// Bridges between herald's values and Lunarlight's, which names no
+    /// outside crate: herald's generic ports are Lunarlight's own.
     Bridges,
     /// What siblings of a later layer share: records kept one per path and
     /// the SQL the SQL stores run, the kinds' registry, keys' encodings,
@@ -129,6 +129,7 @@ const PORTS: &[&str] = &[
     "aho-corasick",
     "jiff",
     "lunarlight-clock",
+    "lunarlight-crypto",
     "lunarlight-egress",
     "lunarlight-http",
     "lunarlight-pace",
@@ -142,7 +143,9 @@ const FLOWS: &[&str] = &[
     "futures-util",
     "jiff",
     "lunarlight-clock",
+    "lunarlight-crypto",
     "lunarlight-http",
+    "lunarlight-rand",
     "lunarlight-secret",
 ];
 
@@ -152,9 +155,11 @@ const COMPOSITION: &[&str] = &[
     "base64",
     "jiff",
     "lunarlight-clock",
+    "lunarlight-crypto",
     "lunarlight-egress",
     "lunarlight-http",
     "lunarlight-pace",
+    "lunarlight-rand",
     "lunarlight-secret",
     "lunarlight-store",
     "pulldown-cmark",
@@ -167,15 +172,17 @@ const TESTING: &[&str] = &[
     "futures-util",
     "jiff",
     "lunarlight-clock",
+    "lunarlight-crypto",
     "lunarlight-http",
+    "lunarlight-rand",
     "lunarlight-secret",
     "lunarlight-store",
     "serde",
     "serde_json",
 ];
 
-/// The outside crates the bridges layer may name.
-const BRIDGES: &[&str] = &["lunarlight-crypto"];
+/// The outside crates the bridges layer may name: none.
+const BRIDGES: &[&str] = &[];
 
 /// The outside crates the kits layer may name.
 const KITS: &[&str] = &[
@@ -201,6 +208,7 @@ const KITS: &[&str] = &[
 const SOURCES: &[&str] = &[
     "jiff",
     "lunarlight-codeowners",
+    "lunarlight-crypto",
     "lunarlight-feed",
     "lunarlight-http",
     "lunarlight-markdown",
@@ -215,6 +223,7 @@ const SOURCES: &[&str] = &[
 /// The outside crates the destinations layer may name.
 const DESTINATIONS: &[&str] = &[
     "jiff",
+    "lunarlight-crypto",
     "lunarlight-http",
     "lunarlight-secret",
     "schemars",
@@ -228,6 +237,7 @@ const STORES: &[&str] = &[
     "base64",
     "jiff",
     "lunarlight-clock",
+    "lunarlight-crypto",
     "lunarlight-http",
     "lunarlight-secret",
     "lunarlight-store-dynamodb",
@@ -369,7 +379,7 @@ mod tests {
         assert!(Layer::Kits.allows_outside("base64"));
         assert!(!Layer::Kits.allows_outside("url"));
         assert!(Layer::Testing < Layer::Kits && Layer::Kits < Layer::Sources);
-        assert!(Layer::Bridges.allows_outside("lunarlight-crypto"));
+        assert!(!Layer::Bridges.allows_outside("lunarlight-crypto"));
         assert!(!Layer::Bridges.allows_outside("lunarlight-store"));
         assert!(!Layer::Bridges.allows_outside("serde_json"));
         assert!(Layer::Testing < Layer::Bridges && Layer::Bridges < Layer::Kits);

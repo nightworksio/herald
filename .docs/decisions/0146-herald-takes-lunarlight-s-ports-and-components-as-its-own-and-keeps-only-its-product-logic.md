@@ -135,6 +135,19 @@ the decisions above say:
   connection URL".
 - A column Spin's database answers in a type herald keeps no records in
   is said as refused, as a column the native database answers so is.
+- A key that cannot sign, give its public key, seal or open says so as
+  Lunarlight's `CryptoError` does. A secret that is not a key of the kind
+  the algorithm takes, or cannot be read as a key at all, is "the key
+  NAME is not a key RS256 signs or verifies with; give an RSA key", where
+  herald said "the secret NAME is not a key for this signature; give a
+  private key as PEM, PKCS#8 or an RSA key's PKCS#1". A key ring or Web
+  Crypto does not take is "the key NAME is refused here", and sealing
+  says "nothing can be sealed under the key NAME here" and "what was
+  sealed under the key NAME cannot be opened", where herald named the
+  secret and the host.
+- An empty secret is no key: an HMAC or a seal under it is refused, as
+  Lunarlight's `SharedKey` refuses it. A run never holds an empty
+  secret, as the environment reads one as missing.
 
 ## Alternatives
 

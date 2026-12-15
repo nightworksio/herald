@@ -111,7 +111,7 @@ pub(crate) fn event(version: &str) -> Event {
 pub(crate) fn secrets() -> FakeSecrets {
     FakeSecrets::default()
         .with("HERALD_DISCORD_TOKEN", "hunter2")
-        .with("HERALD_APP_KEY", "the App's key")
+        .with("HERALD_APP_KEY", &herald_testing::rsa_pem(2))
         .with("BAD", "a key that signs nothing")
 }
 

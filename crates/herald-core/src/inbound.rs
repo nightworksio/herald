@@ -10,6 +10,7 @@ use std::fmt;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_crypto::Algorithm;
 
 use crate::activity::RSA_SHA256;
 use crate::bounds::Inbound;
@@ -92,17 +93,6 @@ pub enum KeyForm {
     Whsec,
     /// As a PEM public key, of RSA.
     RsaPem,
-}
-
-/// A signature algorithm herald signs or verifies with.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Algorithm {
-    /// HMAC over SHA-256, keyed by a shared secret.
-    HmacSha256,
-    /// Ed25519.
-    Ed25519,
-    /// RSASSA-PKCS1-v1_5 over SHA-256, for ActivityPub's HTTP signatures.
-    RsaSha256,
 }
 
 /// The kind of signature a scheme carries.
@@ -525,7 +515,7 @@ pub fn activity_claim(
     }
     let delivery = crate::hex(&signature);
     Ok(Claim {
-        kind: Signature::Signed(Algorithm::RsaSha256),
+        kind: Signature::Signed(Algorithm::RsaPkcs1Sha256),
         message: lines.join("\n").into_bytes(),
         signatures: vec![signature],
         delivery: Some(delivery),
