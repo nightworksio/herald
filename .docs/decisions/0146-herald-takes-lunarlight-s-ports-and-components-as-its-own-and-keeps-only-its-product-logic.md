@@ -210,6 +210,22 @@ the decisions above say:
   stands for no address it may connect to", where herald's could not be
   reached.
 
+- The native binary's SQLite and Postgres stores are Lunarlight's, and an
+  error says what Lunarlight's store says, where herald worded it from
+  what SQLite, the driver or the database said: a statement SQLite cannot
+  read is "statement 1: near \"NOT\": syntax error", without the statement
+  and the offset; a column herald does not read names its place, its type
+  and to cast it to text, "statement 2: a column is of the type float8;
+  cast it to text in the statement", where herald said "a column holds
+  neither an integer nor text"; what the database said is its SQLSTATE,
+  "error 57P01", where herald quoted its message, severity, detail and
+  hint; a connection made again in vain is "the connection ended (error
+  57P01) and could not be made again: error 28000"; a URL that cannot be
+  read is "[REDACTED:NAME] is not the address of a database"; and a
+  SQLite file that cannot be made "cannot be made". A row holding bytes
+  is refused as "a value is bytes, which herald binds and reads none of",
+  as the D1 store refuses one.
+
 ## Alternatives
 
 - **Keep herald's surface (ADR-0143).** Every port and value is defined

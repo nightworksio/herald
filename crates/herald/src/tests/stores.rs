@@ -250,7 +250,7 @@ fn a_sqlite_file_that_cannot_be_opened_stops_the_run() {
     let file = setup.directory.path().join("missing/herald.sqlite");
     assert!(
         stopped.err.starts_with(&format!(
-            "the sqlite store {} could not be opened: the store could not be reached: {} could not be made:",
+            "the sqlite store {} could not be opened: the store could not be reached: {} cannot be made:",
             file.display(),
             file.display()
         )),
@@ -289,7 +289,7 @@ fn a_sqlite_file_a_newer_herald_laid_out_stops_the_run() {
     use lunarlight_store::Sql as _;
     let setup = setup(&CONFIG.replace("kind = \"git-branch\"", "kind = \"sqlite\""));
     let file = setup.directory.path().join("herald.sqlite");
-    let newer = herald_native::NativeSqlite::open(&file, herald_store_sqlite::BUSY).unwrap();
+    let newer = herald_native::NativeSql::sqlite(&file, herald_store_sqlite::BUSY).unwrap();
     let statement = |sql: &str| lunarlight_store::Statement::change(sql, vec![]);
     tokio::runtime::Builder::new_current_thread()
         .build()
@@ -327,7 +327,7 @@ fn postgres(name: &str) -> Option<String> {
     let url = url?;
     let schema = format!("{name}_{}", std::process::id());
     on_tokio(async {
-        let sql = herald_native::NativePostgres::connect(
+        let sql = herald_native::NativeSql::postgres(
             &lunarlight_secret::Secret::named("URL", url.as_str()),
             herald_native::Timeouts {
                 connect: herald_store_postgres::CONNECT_TIMEOUT,
@@ -417,7 +417,7 @@ fn a_postgres_store_that_cannot_be_reached_or_read_stops_the_run() {
     };
     on_tokio(async {
         use lunarlight_store::Sql as _;
-        let sql = herald_native::NativePostgres::connect(
+        let sql = herald_native::NativeSql::postgres(
             &lunarlight_secret::Secret::named("URL", url.as_str()),
             herald_native::Timeouts {
                 connect: herald_store_postgres::CONNECT_TIMEOUT,

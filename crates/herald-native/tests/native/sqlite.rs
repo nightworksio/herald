@@ -1,7 +1,7 @@
 //! The `sqlite` store's records in a real SQLite database, through the
 //! conformance suite every store passes.
 
-use herald_native::{NativeSql, NativeSqlite};
+use herald_native::NativeSql;
 use herald_ports::StoreError;
 use herald_records::{RecordBackend as _, RecordStore, SqlRecords, Wrote};
 use herald_testing::{keyring_conformance, sql_conformance, store_conformance};
@@ -18,32 +18,32 @@ fn run<F: std::future::Future>(future: F) -> F::Output {
         .block_on(future)
 }
 
-fn opened(sql: NativeSqlite) -> SqlRecords<NativeSqlite> {
+fn opened(sql: NativeSql) -> SqlRecords<NativeSql> {
     run(SqlRecords::open(sql)).unwrap()
 }
 
 #[test]
 fn a_sqlite_database_keeps_every_record_a_store_keeps() {
-    let store = RecordStore::new(opened(NativeSqlite::in_memory().unwrap()));
+    let store = RecordStore::new(opened(NativeSql::in_memory().unwrap()));
     run(store_conformance(&store)).unwrap();
-    let keyring = RecordStore::new(opened(NativeSqlite::in_memory().unwrap()));
+    let keyring = RecordStore::new(opened(NativeSql::in_memory().unwrap()));
     run(keyring_conformance(&keyring)).unwrap();
 }
 
 #[test]
 fn a_sqlite_database_and_the_native_database_over_one_pass_the_database_suite() {
     let file = tempfile::tempdir().unwrap();
-    let opened = NativeSqlite::open(&file.path().join("herald.sqlite"), BUSY).unwrap();
+    let opened = NativeSql::sqlite(&file.path().join("herald.sqlite"), BUSY).unwrap();
     run(sql_conformance(&opened)).unwrap();
-    run(sql_conformance(&NativeSqlite::in_memory().unwrap())).unwrap();
-    let native = NativeSql::Sqlite(NativeSqlite::in_memory().unwrap());
+    run(sql_conformance(&NativeSql::in_memory().unwrap())).unwrap();
+    let native = NativeSql::in_memory().unwrap();
     assert_eq!(native.dialect(), Dialect::Sqlite);
     run(sql_conformance(&native)).unwrap();
 }
 
 #[test]
 fn the_native_database_keeps_a_sqlite_file_s_records() {
-    let sql = NativeSql::Sqlite(NativeSqlite::in_memory().unwrap());
+    let sql = NativeSql::in_memory().unwrap();
     let store = run(SqlRecords::kept(
         sql,
         herald_ports::RecordOptions::default(),
@@ -54,7 +54,7 @@ fn the_native_database_keeps_a_sqlite_file_s_records() {
 
 #[test]
 fn a_record_is_replaced_only_as_it_was_read_and_never_takes_a_version_back() {
-    let records = opened(NativeSqlite::in_memory().unwrap());
+    let records = opened(NativeSql::in_memory().unwrap());
     let write = |bytes: &[u8], replacing: Option<&str>| {
         run(records.write("ledger/a.json", bytes, replacing)).unwrap()
     };
@@ -92,7 +92,7 @@ fn a_record_is_replaced_only_as_it_was_read_and_never_takes_a_version_back() {
 
 #[test]
 fn a_directory_lists_only_what_lies_beneath_it() {
-    let records = opened(NativeSqlite::in_memory().unwrap());
+    let records = opened(NativeSql::in_memory().unwrap());
     for path in [
         "subscriptions/slack/p/a.json",
         "subscriptions/slack/p/b.json",
@@ -116,7 +116,7 @@ fn a_directory_lists_only_what_lies_beneath_it() {
 fn a_database_file_is_its_owner_s_alone_and_keeps_its_records_when_reopened() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("herald.sqlite");
-    let records = opened(NativeSqlite::open(&path, BUSY).unwrap());
+    let records = opened(NativeSql::sqlite(&path, BUSY).unwrap());
     run(records.write("cursors/a.json", b"{}", None)).unwrap();
     drop(records);
     #[cfg(unix)]
@@ -125,19 +125,19 @@ fn a_database_file_is_its_owner_s_alone_and_keeps_its_records_when_reopened() {
         let mode = std::fs::metadata(&path).unwrap().permissions().mode();
         assert_eq!(mode & 0o777, 0o600);
     }
-    let reopened = opened(NativeSqlite::open(&path, BUSY).unwrap());
+    let reopened = opened(NativeSql::sqlite(&path, BUSY).unwrap());
     assert_eq!(
         run(reopened.read("cursors/a.json")).unwrap().unwrap().bytes,
         b"{}"
     );
     let missing = directory.path().join("missing/herald.sqlite");
-    let Err(unmade) = NativeSqlite::open(&missing, BUSY) else {
+    let Err(unmade) = NativeSql::sqlite(&missing, BUSY) else {
         panic!("a file in a missing directory cannot be made");
     };
     assert!(
         unmade
             .to_string()
-            .contains(&format!("{} could not be made:", missing.display())),
+            .contains(&format!("{} cannot be made:", missing.display())),
         "{unmade}"
     );
 }
@@ -146,7 +146,7 @@ fn a_database_file_is_its_owner_s_alone_and_keeps_its_records_when_reopened() {
 fn a_transaction_waits_for_the_lock_no_longer_than_it_was_given_and_holds_up_nothing() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("herald.sqlite");
-    let sql = NativeSqlite::open(&path, SignedDuration::from_millis(600)).unwrap();
+    let sql = NativeSql::sqlite(&path, SignedDuration::from_millis(600)).unwrap();
     let holder = rusqlite::Connection::open(&path).unwrap();
     holder.execute_batch("BEGIN IMMEDIATE").unwrap();
     let statement = Statement::change("CREATE TABLE t (a INTEGER)", vec![]);
@@ -171,7 +171,7 @@ fn a_transaction_waits_for_the_lock_no_longer_than_it_was_given_and_holds_up_not
 #[test]
 fn a_database_another_herald_laid_out_is_refused() {
     let statement = |sql: &str| Statement::change(sql, vec![]);
-    let newer = NativeSqlite::in_memory().unwrap();
+    let newer = NativeSql::in_memory().unwrap();
     run(newer.transaction(vec![
         statement("CREATE TABLE herald_meta (id INTEGER PRIMARY KEY, layout BIGINT, made BIGINT)"),
         statement("INSERT INTO herald_meta VALUES (1, 3, 0)"),
@@ -184,7 +184,7 @@ fn a_database_another_herald_laid_out_is_refused() {
                 .to_owned()
         })
     );
-    let foreign = NativeSqlite::in_memory().unwrap();
+    let foreign = NativeSql::in_memory().unwrap();
     run(foreign.transaction(vec![
         statement("CREATE TABLE herald_meta (id INTEGER PRIMARY KEY, layout TEXT, made BIGINT)"),
         statement("INSERT INTO herald_meta VALUES (1, 'x', 0)"),
@@ -200,7 +200,7 @@ fn a_database_another_herald_laid_out_is_refused() {
 
 #[test]
 fn each_statement_answers_its_rows_and_the_rows_it_changed() {
-    let sql = NativeSqlite::in_memory().unwrap();
+    let sql = NativeSql::in_memory().unwrap();
     let statement = |sql: &str, params: Vec<Value>| {
         if sql.starts_with("SELECT") {
             Statement::query(sql, params)
@@ -233,40 +233,45 @@ fn each_statement_answers_its_rows_and_the_rows_it_changed() {
     ]));
     assert_eq!(
         refused.map_err(|error| error.to_string()),
-        Err("the store refused: a column holds neither an integer nor text".to_owned())
+        Err(
+            "the store refused: statement 2: a column holds a fraction; cast it to text in the statement"
+                .to_owned()
+        )
     );
     let count = run(sql.transaction(vec![statement("SELECT count(*) FROM t", vec![])])).unwrap();
     assert_eq!(count[0].rows, [[Value::Integer(2)]]);
     assert_eq!(
         run(sql.transaction(vec![statement("NOT SQL", vec![])])).map_err(|error| error.to_string()),
-        Err("the store refused: near \"NOT\": syntax error in NOT SQL at offset 0".to_owned())
+        Err("the store refused: statement 1: near \"NOT\": syntax error".to_owned())
     );
 }
 
 #[test]
-fn a_statement_sqlite_cannot_read_is_refused_in_sqlite_s_words_with_where() {
-    let sql = NativeSqlite::in_memory().unwrap();
+fn a_statement_sqlite_cannot_read_is_refused_in_sqlite_s_words() {
+    let sql = NativeSql::in_memory().unwrap();
     assert_eq!(
         run(sql.transaction(vec![Statement::change("NOT SQL", vec![])]))
             .err()
             .map(|error| error.to_string()),
-        Some("the store refused: near \"NOT\": syntax error in NOT SQL at offset 0".to_owned())
+        Some("the store refused: statement 1: near \"NOT\": syntax error".to_owned())
     );
     assert_eq!(
         run(sql.transaction(vec![Statement::change("SELECT", vec![])]))
             .err()
             .map(|error| error.to_string()),
-        Some("the store refused: incomplete input".to_owned())
+        Some("the store refused: statement 1: incomplete input".to_owned())
     );
 }
 
 #[test]
 fn a_column_of_bytes_is_one_herald_does_not_read() {
-    let sql = NativeSqlite::in_memory().unwrap();
+    let sql = NativeSql::in_memory().unwrap();
     assert_eq!(
         run(sql.transaction(vec![Statement::query("SELECT x'00'", vec![])]))
             .err()
             .map(|error| error.to_string()),
-        Some("the store refused: a column holds neither an integer nor text".to_owned())
+        Some(
+            "the store refused: a value is bytes, which herald binds and reads none of".to_owned()
+        )
     );
 }
