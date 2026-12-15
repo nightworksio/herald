@@ -13,6 +13,8 @@ use jiff::SignedDuration;
 
 use crate::harness::*;
 
+mod found;
+
 #[test]
 fn an_event_is_announced_once_and_a_rerun_sends_nothing() {
     let store = healthy();

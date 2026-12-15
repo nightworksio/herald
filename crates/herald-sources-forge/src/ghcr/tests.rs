@@ -118,6 +118,7 @@ fn a_ghcr_source_takes_an_owner_and_a_token_and_checks_each_key() {
         (
             GhcrOptions {
                 page: NonZeroUsize::new(600),
+                remembered: NonZeroUsize::new(500),
                 ..options()
             },
             "the cursor remembers 500 identities, fewer than the 600 one poll reads; make remembered at least page",
@@ -910,4 +911,35 @@ fn an_image_announces_its_newest_page_and_each_tag_made_at_or_after_the_newest_t
         .unwrap()
         .unwrap();
     assert_eq!(tags(first), ["ghcr.io/nightworksio/a/v4"]);
+}
+
+#[test]
+fn a_ghcr_cursor_is_fitted_to_a_small_store_where_its_options_name_no_bound() {
+    let source = GhcrKind::checked(options()).unwrap();
+    let each = "ghcr.io".len() + 1 + 255 + 1 + 133;
+    let remembers = source.remembers(0).unwrap();
+    assert_eq!((remembers.identities, remembers.each), (500, each));
+    let fitted = source.fitted(48_000, 0).unwrap();
+    let fitted = fitted.of::<GhcrSource>().unwrap();
+    assert_eq!(
+        fitted.options.remembered,
+        NonZeroUsize::new((48_000 - 4096) / each)
+    );
+    let named = GhcrKind::checked(GhcrOptions {
+        remembered: NonZeroUsize::new(500),
+        ..options()
+    })
+    .unwrap();
+    assert!(named.fitted(48_000, 0).is_none());
+    assert!(source.fitted(Remembers::REST, 0).is_none());
+    let small = source.fitted(4096 + 5 * each, 0).unwrap();
+    let small = small.of::<GhcrSource>().unwrap();
+    assert_eq!(
+        (small.options.pages, small.options.page, small.fitted),
+        (
+            NonZeroUsize::new(1),
+            NonZeroUsize::new(5),
+            Some(&["pages", "page"][..])
+        )
+    );
 }

@@ -317,13 +317,17 @@ releases, versions or entries the first poll announces, and the first poll of a 
 `page` (30), how many of the newest releases, versions or entries one page
 a poll reads asks for; `pages` (4, at most 16), how many pages of a listing a later poll
 reads back until a page holds what the poll before read, a poll stopped there named by
-`herald status` and `herald doctor` ([ADR-0128](.docs/decisions/0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md)); `remembered` (500, at least `page`), how many its cursor remembers;
+`herald status` and `herald doctor`; tags are read newest first on GitLab and Forgejo, through
+GitHub's GraphQL API, newest tagged commit first, where a GitHub source has a token, and whole, every
+page up to `pages` each poll with no `304` to spare it, where one has none, as GitHub's REST API lists
+them by name ([ADR-0128](.docs/decisions/0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md)); `remembered`, how many its cursor remembers: 500, or where more, every identity one poll may list of items a listing tells by their identity alone (tags, image tags, runs, check suites, statuses, deployments, milestones and GitLab's releases), and at least `page` and that many. An item whose time its forge fixes (a GitHub or Forgejo release, a pull request, an issue, an alert, a package or registry version other than an image tag, a dated feed entry) is never announced once older than the newest of its signal the source's first poll of it found, or than `keep_ledger`; a store whose records are too small for the cursor lowers `pages`, then `most_packages` or `most_tags`, then `page` where the source names none, and `herald doctor` names the value ([ADR-0128](.docs/decisions/0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md));
 and `parse` ("4MiB", "16MiB" on Packagist and "32MiB" on npm, and at most four times that), the most of an answer it parses. A `github`, `gitlab` or `forgejo` repository source's `missing = "wait"` reads its repository or project answered 404 as nothing yet, never a failed poll, and `herald doctor --online` names it ([ADR-0129](.docs/decisions/0129-a-source-may-wait-for-the-repository-it-names.md)).
 
 Housekeeping also forgets what the store keeps past `[store]`'s
 `keep_deliveries` (each webhook delivery's id, "7d", and at least "3d"),
 `keep_ledger` (each ledger entry and its deliveries to followers' inboxes,
-"90d" after a run last claimed it) and `keep_notes` (each Note herald's
+"90d" after a run last claimed it or marked it found again, which a poll does
+at most once each half of it for an item a listing tells by its identity alone) and `keep_notes` (each Note herald's
 actors published, "forever"). `keep_ledger` and `keep_notes` also take
 `"forever"`; `keep_activity` ("14d") forgets each day of the activity record [`herald status`](.docs/status.md) reads.
 
@@ -527,6 +531,11 @@ packages = ["herald"]
 packages_through = "registry"
 ```
 
+Its cursor remembers every tag of each image, so `most_tags` (10000, at
+most 100000) bounds each image's listing, an image listing more refused
+for the round; a store whose records cannot hold that many lowers it
+where the source names none, and `herald doctor` names the value
+([ADR-0128](.docs/decisions/0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md)).
 A private image on a registry other than ghcr.io needs the packages API
 and its token. `herald doctor --permissions` names which way each source
 reads, and where its token goes. An owner source lists them once a round for all its
@@ -584,6 +593,45 @@ a `[merge_queues.<name>]` table merges what a writer queues, by `herald merge-qu
 PyPI, a package not yet published (`unpublished = "wait"`), every
 package of a namespace, an owner's container images on ghcr and an image
 on any OCI registry: [`.docs/registries.md`](.docs/registries.md).
+
+### Feeds
+
+A feed whose URL carries a credential, such as a private feed's token,
+names the secret that holds the URL, so the URL is sent as a secret and
+printed nowhere:
+
+```toml
+[sources.mine]
+kind = "feed"
+url = { secret = "HERALD_PRIVATE_FEED" }
+```
+
+`herald doctor` notes a written URL with a user, or a query parameter
+named for a credential (`token`, `feed_token`, `private_token`,
+`access_token`, `api_key`, `key`, `secret`, `password`, `auth`, `sig` or
+`signature`). An entry is named by the feed's host, a digest of its URL
+and the entry's id, link or a digest of its title and date; a feed read
+from a secret names each entry by a digest. Where any part of its URL
+(the URL itself, each query value, each query name of 8 bytes or more or
+with no value, its user, password or fragment, and its path as
+`guard_path` says) is in an entry's link, written or percent-decoded and
+in any case, the link shows its origin alone; a feed or entry title or a
+body holding one is not shown; and where a query value, valueless name,
+user, password or fragment is shorter than 8 bytes, every link shows its
+origin alone and no title or body is shown. `guard_path` (true) guards
+the path whole, and each segment of it and each part of a segment up to
+one of its dots of 8 bytes or more; `guard_path = false` says the path is
+only the feed's address and guards only the parts of it that look like a
+token (8 bytes or more with a letter and a digit, or 20 or more). A
+repository's feed authenticated by `?feed_token=` (GitLab) or `?token=`
+(GitHub) shares its path with every entry it links, so it sets
+`guard_path = false` to keep its titles and links, and `herald doctor
+--online` notes one left unset; a repository or user named like a token,
+such as `project2024`, still shows no title, body or whole link. A secret
+in the path is told only where it is 8 bytes or more.
+A cursor holding entries by the feed's URL is read under these names, so no entry is
+announced again; an entry announced under its feed's URL is withdrawn
+under that identity.
 
 ### Edits to a late or edited release
 
@@ -676,7 +724,9 @@ finish is finished by the next round.
 `herald withdraw releases github.com/212613049/v2.103.3` withdraws a
 release from one route whatever its `withdraw` says, `--every-route` from
 every route, and `--dry-run` prints what each would remove. The identity
-is the forge's host, the repository's id and the tag.
+is the forge's host, the repository's id and the tag. Any event, a feed
+entry among them, is named by its identity as `herald status` and the
+activity record print it.
 
 ### An app's own events
 
@@ -816,8 +866,8 @@ License 3.0 (`LicenseRef-Hippocratic-3.0`): `lunarlight-aws`,
 `lunarlight-egress`, `lunarlight-feed`, `lunarlight-glob`, `lunarlight-http`,
 `lunarlight-ip`, `lunarlight-json`, `lunarlight-lines`, `lunarlight-markdown`,
 `lunarlight-named`, `lunarlight-native`, `lunarlight-oauth`, `lunarlight-oci`,
-`lunarlight-pace`, `lunarlight-port`, `lunarlight-rand`, `lunarlight-secret`,
-`lunarlight-shown`, `lunarlight-socket`, `lunarlight-store`,
+`lunarlight-pace`, `lunarlight-port`, `lunarlight-rand`, `lunarlight-redact`,
+`lunarlight-secret`, `lunarlight-shown`, `lunarlight-socket`, `lunarlight-store`,
 `lunarlight-store-d1`, `lunarlight-store-deno-kv`, `lunarlight-store-dynamodb`,
 `lunarlight-store-fastly-kv`, `lunarlight-store-js`,
 `lunarlight-store-postgres`, `lunarlight-store-sqlite`, `lunarlight-token`,

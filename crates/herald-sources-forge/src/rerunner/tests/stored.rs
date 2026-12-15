@@ -171,6 +171,7 @@ fn a_gitlab_source_taking_stored_tokens_builds_a_stored_approver_and_no_other_so
         forge,
         options: taking.clone(),
         names: None,
+        fitted: None,
     };
     let built = source(Forge::GitLab).token_approver(None).unwrap();
     assert_eq!(built.approving().key.secret, "HERALD_APPROVE_KEY");

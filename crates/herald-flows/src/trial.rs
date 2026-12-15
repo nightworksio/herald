@@ -123,6 +123,7 @@ pub async fn trial<S: Store, C: Clock, G: Signer, H: Http>(
                     http,
                     holder: run,
                     lease: config.announce.lease,
+                    kept: config.retention.ledger,
                     seen: Visibility::Public,
                     view: None,
                     advised: false,

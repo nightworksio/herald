@@ -443,7 +443,7 @@ fn a_listing_reads_every_page_the_forge_names_and_keeps_what_the_selection_takes
     assert_eq!(source.keep_members(), crate::KEEP_MEMBERS);
     assert_eq!(
         source.remembered(),
-        SourceOptions::default().reading().remembered
+        SourceOptions::default().reading(Forge::GitHub).remembered
     );
     assert!(source.remembered() > 1);
 }

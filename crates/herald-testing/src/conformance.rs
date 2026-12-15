@@ -305,6 +305,8 @@ fn cursor_at(seen: &[&str], etag: &str) -> Cursor {
         polled: [Signal::Release, Signal::Issue].into(),
         reached: BTreeMap::from([("run".to_owned(), NOON)]),
         unpublished: Some(NOON),
+        began: Some(NOON),
+        signals_began: BTreeMap::from([(Signal::Release, NOON)]),
         projects: identities
             .iter()
             .map(|identity| (identity.clone(), "conformance".to_owned()))
@@ -380,8 +382,8 @@ async fn ledger<S: Ledger>(store: &S) -> Result<(), Failure> {
     checks.done()
 }
 
-/// Whether expiring forgets each entry no run claimed since, keeps the rest
-/// and answers the key of each it forgot.
+/// Whether expiring forgets each entry no run claimed and no poll found
+/// again since, keeps the rest and answers the key of each it forgot.
 async fn expired_entries<S: Ledger>(
     store: &S,
     checks: &mut Checks,
@@ -390,8 +392,12 @@ async fn expired_entries<S: Ledger>(
     let later = NOON + jiff::SignedDuration::from_hours(1);
     let old = Entry::new(key("old")).claimed_by("run", NOON, later);
     let new = Entry::new(key("new")).claimed_by("run", later, later);
+    let refound = Entry::new(key("refound"))
+        .claimed_by("run", NOON, later)
+        .found_at(later);
     checks.written(store.put_entry(&old, None).await?);
     checks.written(store.put_entry(&new, None).await?);
+    checks.written(store.put_entry(&refound, None).await?);
     let expired = store.expire_entries(later).await?;
     checks.ensure(
         store.entry(&old.key).await?.is_none(),
@@ -400,6 +406,10 @@ async fn expired_entries<S: Ledger>(
     checks.ensure(
         store.entry(&new.key).await?.is_some(),
         "an entry claimed at the expiry was forgotten",
+    );
+    checks.ensure(
+        store.entry(&refound.key).await?.as_ref().map(|kept| &kept.value) == Some(&refound),
+        "an entry a poll found again at the expiry was forgotten, or kept without when it was found",
     );
     checks.ensure(
         store.entry(unclaimed).await?.is_some(),

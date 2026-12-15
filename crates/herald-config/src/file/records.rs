@@ -18,8 +18,10 @@ pub(crate) struct RecordsFile {
     #[schemars(with = "Option<Duration>")]
     pub(crate) deliveries: Option<Spanned<Duration>>,
     /// How long a ledger entry, and where each of its deliveries to a
-    /// follower's inbox stands, is kept after a run last claimed it; "90d"
-    /// where absent.
+    /// follower's inbox stands, is kept after a run last claimed it or
+    /// marked it found again: a poll that finds an item a listing tells by
+    /// its identity alone marks its entry found at most once each half of
+    /// it; "90d" where absent.
     #[serde(rename = "keep_ledger")]
     pub(crate) ledger: Option<Keep>,
     /// How long a Note herald's ActivityPub actors published is kept, and

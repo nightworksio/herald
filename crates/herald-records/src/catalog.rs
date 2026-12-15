@@ -60,6 +60,7 @@ pub const RECORDS: &[Record] = &[
                 "lease",
                 "wanted",
                 "claimed",
+                "found",
                 "revision",
                 "group",
                 "withdrawn",
@@ -68,7 +69,9 @@ pub const RECORDS: &[Record] = &[
                 "strays",
             ],
         }],
-        kept: &["`store.keep_ledger`, \"90d\" after a run last claimed it"],
+        kept: &[
+            "`store.keep_ledger`, \"90d\" after a run last claimed it or marked it found again",
+        ],
         encrypted: NOTHING,
         unencrypted: NOTHING,
         noted: NOTHING,
@@ -101,6 +104,8 @@ pub const RECORDS: &[Record] = &[
                     "polled",
                     "reached",
                     "unpublished",
+                    "began",
+                    "signals_began",
                 ],
             },
             Fields {

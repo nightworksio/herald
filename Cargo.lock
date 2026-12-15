@@ -1739,12 +1739,16 @@ dependencies = [
  "herald-wire",
  "jiff",
  "lunarlight-feed",
+ "lunarlight-http",
  "lunarlight-markdown",
+ "lunarlight-redact",
+ "lunarlight-secret",
  "pollster",
  "proptest",
  "pulldown-cmark",
  "schemars",
  "serde",
+ "toml",
 ]
 
 [[package]]
@@ -2654,6 +2658,11 @@ version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
 
 [[package]]
+name = "lunarlight-calendar"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+
+[[package]]
 name = "lunarlight-cbor"
 version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
@@ -2769,6 +2778,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-ident"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+dependencies = [
+ "lunarlight-calendar",
+]
+
+[[package]]
 name = "lunarlight-ip"
 version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
@@ -2880,6 +2897,25 @@ version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
 dependencies = [
  "lunarlight-port",
+]
+
+[[package]]
+name = "lunarlight-redact"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+dependencies = [
+ "aho-corasick",
+ "base64",
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-http",
+ "lunarlight-ident",
+ "lunarlight-json",
+ "lunarlight-named",
+ "lunarlight-secret",
+ "regex",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

@@ -100,6 +100,8 @@ pub struct Event {
     visibility: Option<Visibility>,
     #[serde(skip_serializing_if = "Option::is_none")]
     origin: Option<Box<Origin>>,
+    #[serde(skip)]
+    fixed: bool,
 }
 
 /// An event as its JSON holds it, checked again as it is read back.
@@ -182,6 +184,7 @@ impl Event {
             occurred: draft.occurred,
             visibility: None,
             origin: None,
+            fixed: false,
         })
     }
 
@@ -405,6 +408,26 @@ impl Event {
     #[must_use]
     pub fn occurred(&self) -> Timestamp {
         self.occurred
+    }
+
+    /// The event, its time fixed for its identity: whenever its source
+    /// finds it again it names the same time, so a poll tells it as old by
+    /// that time alone (ADR-0128). A release by when it was published, a
+    /// version by when it was made, a pull request's, issue's or alert's
+    /// opening by when it was opened and each later action by its own time,
+    /// which its identity names.
+    #[must_use]
+    pub const fn at_fixed_time(mut self) -> Self {
+        self.fixed = true;
+        self
+    }
+
+    /// Whether its time is fixed for its identity; not where its source
+    /// dates it by when it last changed, by what it points at, or by when
+    /// it was read, or where it was read back from its JSON.
+    #[must_use]
+    pub const fn fixed_time(&self) -> bool {
+        self.fixed
     }
 }
 

@@ -15,6 +15,13 @@ use crate::name;
 /// The most variables GitHub lists in one page.
 const PAGE: usize = 30;
 
+/// The most variables GitHub keeps in one repository.
+const MOST_VARIABLES: usize = 500;
+
+/// What frees room where the repository holds as many variables as GitHub
+/// keeps.
+const FULL: &str = "lower [store] keep_ledger and the other keeps, or keep herald's records in a store that holds more";
+
 /// Where the records are kept: a repository's Actions variables.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RepoVariables {
@@ -202,8 +209,18 @@ impl<H: Http> VariableRecords<'_, H> {
     async fn created(&self, name: &str, value: &str) -> Result<Wrote, StoreError> {
         let body = json!({ "name": name, "value": value });
         let response = self.send(Method::Post, "", Some(body)).await?;
+        if response.succeeded() {
+            return Ok(Wrote::Written);
+        }
+        if response.status == status::CONFLICT && self.variable(name).await?.is_some() {
+            return Ok(Wrote::Conflict);
+        }
+        if self.page(1).await?.total_count >= MOST_VARIABLES {
+            return Err(StoreError::refused(format_args!(
+                "the repository holds {MOST_VARIABLES} variables, the most GitHub keeps in one, and each record herald keeps is one; {FULL}"
+            )));
+        }
         match response.status {
-            _ if response.succeeded() => Ok(Wrote::Written),
             status::CONFLICT => Ok(Wrote::Conflict),
             _ => Err(answered(&response)),
         }

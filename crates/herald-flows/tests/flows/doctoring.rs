@@ -784,6 +784,7 @@ fn online_a_namespace_listing_a_package_outside_it_is_a_gap_at_the_namespace_key
                 namespace: Some("acme".to_owned()),
                 ..herald_sources_registry::RegistryOptions::default()
             },
+            fitted: None,
         }),
     );
     let own =

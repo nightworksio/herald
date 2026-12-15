@@ -177,6 +177,9 @@ pub(crate) struct Run<'a, S, C, G, H> {
     pub(crate) http: &'a H,
     pub(crate) holder: &'a str,
     pub(crate) lease: SignedDuration,
+    /// How long the ledger keeps an entry no run claimed since, for ever
+    /// where `None`.
+    pub(crate) kept: Option<SignedDuration>,
     /// Who may see the event, as the routing worked it out: its own
     /// visibility, its origin's, private for an owner's member saying
     /// nothing of it, and public otherwise.
@@ -206,6 +209,7 @@ impl<S, C, G, H> Clone for Run<'_, S, C, G, H> {
             http: self.http,
             holder: self.holder,
             lease: self.lease,
+            kept: self.kept,
             seen: self.seen,
             view: self.view,
             advised: self.advised,
@@ -603,6 +607,37 @@ impl<'a, S: Store, C: Clock, G: Signer, H: Http> Run<'a, S, C, G, H> {
         Ok((announcement, wanted, (revision, parts)))
     }
 
+    /// What the route did with an event it announced before, found again:
+    /// nothing, the entry of an event told by its identity alone, whose
+    /// time is not fixed, marked found where the ledger would forget it
+    /// within half its keep, so it is kept while its source still lists it,
+    /// with at most one write each half keep (ADR-0005, ADR-0128).
+    async fn found_again(
+        &self,
+        record: Option<herald_ports::Versioned<Entry>>,
+        subject: Subject<'_>,
+        now: Timestamp,
+    ) -> Outcome {
+        let (Some(record), Some(kept)) = (record, self.kept) else {
+            return Outcome::AlreadyAnnounced;
+        };
+        let half = now.checked_sub(kept / 2).unwrap_or(Timestamp::MIN);
+        if subject.event.fixed_time() || !record.value.expired(half) {
+            return Outcome::AlreadyAnnounced;
+        }
+        let found = record.value.found_at(now);
+        match self
+            .ports
+            .store
+            .ledger()
+            .put_entry(&found, Some(record.version))
+            .await
+        {
+            Ok(_) => Outcome::AlreadyAnnounced,
+            Err(error) => stopped(stored(error)),
+        }
+    }
+
     /// The steps the announcement `key` still needs, bringing a post that
     /// changed to `revision` where the route edits it, and its ledger entry
     /// claimed for this run; or else what the route did instead: an earlier
@@ -666,7 +701,9 @@ impl<'a, S: Store, C: Clock, G: Signer, H: Http> Run<'a, S, C, G, H> {
             (None, _) => (wanted.to_vec(), revision),
         };
         let planned = match plan(entry, &wanted, self.holder, now) {
-            Plan::Complete => return Err(Claim::Done(Outcome::AlreadyAnnounced)),
+            Plan::Complete => {
+                return Err(Claim::Done(self.found_again(record, subject, now).await));
+            }
             Plan::Held { by, until } => return Err(Claim::Done(Outcome::Held { by, until })),
             Plan::Send(planned) => planned,
         };

@@ -265,6 +265,7 @@ fn a_source_naming_no_bound_fits_its_tombstones_first_and_its_pages_to_what_is_l
             per: PAGE_MOST,
             beside: 2000 * tombstone,
             besides: &["tombstones", "peer_share"],
+            every: true,
         }
     );
     let fit = |source: &HeraldOptions, most: usize, peers: usize| {
