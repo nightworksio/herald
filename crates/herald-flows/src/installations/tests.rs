@@ -1,5 +1,7 @@
 use std::num::NonZeroUsize;
 
+use herald_ports::Scrubs as _;
+
 use super::*;
 
 const TOKEN: &str = "ghs_minted-installation-token";
@@ -28,8 +30,8 @@ fn token() -> InstallationToken {
     }
 }
 
-fn scrubber() -> Scrubber {
-    Scrubber::new(NonZeroUsize::new(8).unwrap())
+fn scrubber() -> Learned {
+    herald_ports::scrubber(NonZeroUsize::new(8).unwrap())
 }
 
 #[test]

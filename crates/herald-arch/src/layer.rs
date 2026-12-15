@@ -126,13 +126,13 @@ const CORE: &[&str] = &[
 
 /// The outside crates the ports layer may name.
 const PORTS: &[&str] = &[
-    "aho-corasick",
     "jiff",
     "lunarlight-clock",
     "lunarlight-crypto",
     "lunarlight-egress",
     "lunarlight-http",
     "lunarlight-pace",
+    "lunarlight-redact",
     "lunarlight-secret",
     "lunarlight-socket",
     "lunarlight-store",
@@ -147,6 +147,7 @@ const FLOWS: &[&str] = &[
     "lunarlight-crypto",
     "lunarlight-http",
     "lunarlight-rand",
+    "lunarlight-redact",
     "lunarlight-secret",
     "lunarlight-socket",
 ];
@@ -161,6 +162,7 @@ const COMPOSITION: &[&str] = &[
     "lunarlight-http",
     "lunarlight-pace",
     "lunarlight-rand",
+    "lunarlight-redact",
     "lunarlight-secret",
     "lunarlight-socket",
     "lunarlight-store",
@@ -256,6 +258,7 @@ const CONFIG: &[&str] = &[
     "jiff",
     "lunarlight-egress",
     "lunarlight-files",
+    "lunarlight-redact",
     "lunarlight-secret",
     "schemars",
     "serde",

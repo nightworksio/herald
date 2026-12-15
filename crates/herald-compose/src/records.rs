@@ -8,13 +8,12 @@ use herald_config::{ConfiguredStore, GithubApp};
 use herald_core::Attempts;
 use herald_flows::{Connected, MINTED_AHEAD, unserved, variables_token};
 use herald_kinds::{KvAt, Local, Opened, Opening, SqlAt};
-use herald_ports::{
-    Base, Boxed, DynStore, Erased, Heard, Keyring, Outbound, RecordOptions, Scrubber, Store,
-};
+use herald_ports::{Base, Boxed, DynStore, Erased, Heard, Keyring, Outbound, RecordOptions, Store};
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
 use lunarlight_crypto::Signer;
 use lunarlight_http::{DynHttp, Http};
+use lunarlight_redact::Learned;
 use lunarlight_secret::{DynSecrets, Secret, SecretError, Secrets};
 use lunarlight_store::{DynKv, DynSql};
 
@@ -98,7 +97,7 @@ type Minted = BTreeMap<(String, String), (Secret<String>, Timestamp)>;
 /// A host's secrets, each one read known to `scrubber`.
 struct Read<H> {
     host: Arc<H>,
-    scrubber: Scrubber,
+    scrubber: Learned,
 }
 
 impl<H: Host + Send> Secrets for Read<H> {
@@ -122,7 +121,7 @@ impl<H: Host> Opener<H> {
         host: Arc<H>,
         outbound: Outbound,
         made: Arc<AtomicUsize>,
-        scrubber: Scrubber,
+        scrubber: Learned,
     ) -> Self {
         Self {
             secrets: Read {

@@ -149,8 +149,8 @@ the decisions above say:
   whole text is written as `[REDACTED:unscrubbed]`.
 - A token minted for a GitHub App's installation, or opened from the
   store, is known to the scrubber from when it is minted or opened, until
-  `Scrubber::MARGIN` past its expiry, sent or not: the expiry is kept
-  beside the token, as a Lunarlight secret holds none.
+  `Learned::MARGIN` past its expiry, sent or not, as
+  `Learned::keep_until` holds it.
 - A secret given more than one way is named as given "among NAME,
   NAME_FILE, the secrets directory and the secret store".
 - A request that comes to no answer says so as Lunarlight's `HttpError`
@@ -462,6 +462,19 @@ the decisions above say:
   summary keeps within the 1 MiB a runner takes for a step's summary, as
   Lunarlight's `Summary` keeps it, leaving out the last rows that do not
   fit and saying how many, where herald wrote every row.
+
+- The scrubber is Lunarlight's `Learned`, finding each secret by its
+  value alone, as `[REDACTED:NAME]`; no key and no shape of Lunarlight's
+  redactor is turned on. Where two values held overlap in a text, the
+  whole of them is one marker, `[REDACTED]` where their names differ,
+  where herald wrote the longest that starts first and then what follows
+  it. A name other than 1 to 64 ASCII letters, digits, `-`, `.` and `_`
+  is written as `[REDACTED]`. A marker already in a text is left as it
+  is, and no value is looked for across it. A secret that carries when it
+  expires is held until `Learned::MARGIN` past that, where herald held
+  every secret it read for as long as it ran (the owner's decision), and
+  each line of a value kept or sent with its expiry is held on its own
+  too.
 
 ## Alternatives
 

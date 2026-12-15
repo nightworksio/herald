@@ -234,7 +234,7 @@ fn a_connection_scrubbing_holds_its_scrubber() {
         heard: Heard::default(),
         scrubber: None,
     };
-    let scrubber = Scrubber::new(std::num::NonZeroUsize::new(8).unwrap());
+    let scrubber = herald_ports::scrubber(std::num::NonZeroUsize::new(8).unwrap());
     let scrubbing = connected.scrubbing(scrubber);
     assert!(scrubbing.scrubber.is_some());
 }

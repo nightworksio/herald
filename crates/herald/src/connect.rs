@@ -7,8 +7,9 @@ use std::sync::Arc;
 
 use herald_flows::Missed;
 use herald_native::{NativeHttp, public_http};
-use herald_ports::{Base, Heard, Outbound, Scrubber};
+use herald_ports::{Base, Heard, Outbound, Scrubs as _};
 use lunarlight_http::{Http, HttpError, Request, Response};
+use lunarlight_redact::Learned;
 
 use crate::worded;
 
@@ -61,7 +62,7 @@ pub struct Connector<'a> {
     reaching: Making<'a>,
     waiting: Waiting<'a>,
     outbound: Outbound,
-    scrubber: Option<Scrubber>,
+    scrubber: Option<Learned>,
     heard: Heard,
     missed: Option<Missed>,
     paced: bool,
@@ -72,14 +73,14 @@ pub struct Connector<'a> {
 /// hear it.
 struct Watched {
     connection: Connection,
-    scrubber: Option<Scrubber>,
+    scrubber: Option<Learned>,
     heard: Heard,
 }
 
 impl Http for Watched {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
         if let Some(scrubber) = &self.scrubber {
-            scrubber.sent(&request);
+            scrubber.sent_in(&request);
         }
         self.heard.sending(&self.connection, request).await
     }
@@ -126,7 +127,7 @@ impl<'a> Connector<'a> {
     /// The same connections, each secret a request carries made known to
     /// `scrubber`.
     #[must_use]
-    pub fn scrubbing(self, scrubber: Scrubber) -> Self {
+    pub fn scrubbing(self, scrubber: Learned) -> Self {
         Self {
             scrubber: Some(scrubber),
             ..self
@@ -164,7 +165,7 @@ impl<'a> Connector<'a> {
 
     /// The scrubber the run's output shares, where it has one.
     #[must_use]
-    pub fn scrubber(&self) -> Option<Scrubber> {
+    pub fn scrubber(&self) -> Option<Learned> {
         self.scrubber.clone()
     }
 

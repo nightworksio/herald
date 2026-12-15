@@ -1,6 +1,7 @@
 use std::io::Write;
 
-use herald_ports::Scrubber;
+use herald_ports::Scrubs as _;
+use lunarlight_redact::Learned;
 use lunarlight_secret::Secret;
 
 use super::world::*;
@@ -68,7 +69,7 @@ fn a_line_left_unfinished_is_scrubbed_when_the_writer_is_flushed() {
         Secret::named("ODD", "ééééééééé"),
         Secret::named("TINY", "one"),
     ];
-    let scrubber = Scrubber::new(herald_config::Log::SCRUB_FROM);
+    let scrubber = herald_ports::scrubber(herald_config::Log::SCRUB_FROM);
     for secret in &hidden {
         scrubber.keep(secret);
     }
@@ -81,7 +82,7 @@ fn a_line_left_unfinished_is_scrubbed_when_the_writer_is_flushed() {
     scrubbing.flush().unwrap();
     assert_eq!(
         String::from_utf8(written).unwrap(),
-        "one [REDACTED:LONG]\ntwo [REDACTED:SHORT][REDACTED:ODD]é end"
+        "one [REDACTED]\ntwo [REDACTED:SHORT][REDACTED:ODD] end"
     );
 }
 
@@ -261,8 +262,8 @@ fn a_log_variable_naming_no_level_stops_the_run_before_it_starts() {
 
 #[test]
 fn a_run_s_log_says_once_where_it_holds_more_secret_values_than_many() {
-    let scrubber = Scrubber::new(herald_config::Log::SCRUB_FROM);
-    for index in 0..=Scrubber::CROWDED.get() {
+    let scrubber = herald_ports::scrubber(herald_config::Log::SCRUB_FROM);
+    for index in 0..=Learned::CROWDED.get() {
         scrubber.keep(&Secret::named("MANY", format!("value-{index:08}")));
     }
     let log = herald_compose::Log::of(
@@ -317,7 +318,7 @@ fn a_secret_given_in_a_file_is_scrubbed_where_a_server_echoes_it() {
 #[test]
 fn herald_composed_natively_scrubs_with_the_run_s_own_scrubber() {
     use herald_compose::Host as _;
-    let run = Scrubber::new(herald_config::Log::SCRUB_FROM);
+    let run = herald_ports::scrubber(herald_config::Log::SCRUB_FROM);
     let token = format!("{}{}", "Sh4".repeat(8), "rd".repeat(6));
     run.keep(&Secret::named("HERALD_SHARED", token.as_str()));
     let connect = NATIVE.scrubbing(run);

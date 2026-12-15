@@ -3,12 +3,13 @@ use std::future::{Future, ready};
 use std::sync::Arc;
 
 use herald_kinds::{KvAt, SqlAt};
-use herald_ports::{Base, Binding, DynInfer, Heard, Outbound, Scrubber, Unstreamed};
+use herald_ports::{Base, Binding, DynInfer, Heard, Outbound, Unstreamed};
 use lunarlight_clock::{Clock, DynTimer};
 use lunarlight_crypto::{Sealer, Signer, Verifier};
 use lunarlight_egress::Proxy;
 use lunarlight_http::Http;
 use lunarlight_rand::Random;
+use lunarlight_redact::Learned;
 use lunarlight_secret::Secrets;
 use lunarlight_socket::DynDialer;
 use lunarlight_store::{
@@ -91,7 +92,7 @@ pub trait Host: Sync {
     /// The scrubber everything it writes shares, where it keeps one beside
     /// herald's composition; herald composed on it keeps its own where it
     /// keeps none (ADR-0089).
-    fn scrubber(&self) -> Option<Scrubber> {
+    fn scrubber(&self) -> Option<Learned> {
         None
     }
 

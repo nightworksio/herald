@@ -13,11 +13,12 @@ use herald_flows::{
     report, stood, unplaced, work,
 };
 use herald_kinds::{GITHUB_REPOSITORY, Opened};
-use herald_ports::{Base, Heard, Kept, Keyring, Outbound, Scrubber, Store};
+use herald_ports::{Base, Heard, Keyring, Outbound, Store};
 use herald_records::{Memory, MemoryKeyring, RecordStore};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::{Clock as _, Timer};
 use lunarlight_pace::AtOnce;
+use lunarlight_redact::{Kept, Learned};
 use lunarlight_socket::{DynDialer, WebSockets};
 
 use crate::ASKS_MODELS;
@@ -304,7 +305,7 @@ fn spared(
 /// # Errors
 ///
 /// Where a variable names no level or format.
-fn logged<H: Host>(host: &H, config: &Config, scrubber: Scrubber) -> Result<(Log, Heard), String>
+fn logged<H: Host>(host: &H, config: &Config, scrubber: Learned) -> Result<(Log, Heard), String>
 where
     H::Clock: Send + 'static,
 {

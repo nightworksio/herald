@@ -9,8 +9,8 @@ use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::Path;
 
-use herald_ports::Scrubber;
 use herald_sources_forge::Forge;
+use lunarlight_redact::Learned;
 use lunarlight_secret::Secret;
 use tokio::io::{AsyncBufRead, AsyncBufReadExt as _};
 use toml_edit::{DocumentMut, Item, value};
@@ -319,7 +319,7 @@ fn secret(
     vars: &BTreeMap<String, String>,
     name: &str,
     flag: &str,
-    scrubber: &Scrubber,
+    scrubber: &Learned,
 ) -> Result<Secret<String>, String> {
     let value = crate::var(vars, name)
         .ok_or_else(|| format!("{flag} names a variable the environment does not set"))?;
@@ -342,7 +342,7 @@ fn api_of(forge: Forge, given: Option<&str>) -> String {
 async fn hooked(
     hooking: &Hooking,
     vars: &BTreeMap<String, String>,
-    (connect, scrubber): (Connect<'_>, &Scrubber),
+    (connect, scrubber): (Connect<'_>, &Learned),
 ) -> Result<Read, String> {
     let forge = hooking.forge.forge();
     let scoped = &hooking.scope;
@@ -497,7 +497,7 @@ async fn finish(
     path: &str,
     read: Read,
     vars: &BTreeMap<String, String>,
-    (connect, scrubber): (Connect<'_>, &Scrubber),
+    (connect, scrubber): (Connect<'_>, &Learned),
     asking: &mut Asking<'_>,
 ) -> Result<u8, String> {
     let Read {

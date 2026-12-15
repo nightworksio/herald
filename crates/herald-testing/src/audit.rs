@@ -1,7 +1,7 @@
 //! What a recording must never hold: a credential, in any shape herald's
 //! destinations and sources use.
 
-use herald_ports::REDACTION;
+use lunarlight_secret::REDACTED_PREFIX;
 
 const PREFIXES: [(&str, &str); 16] = [
     ("xoxb-", "a Slack bot token"),
@@ -77,7 +77,7 @@ pub fn credentials(text: &str) -> Vec<&'static str> {
 /// clear: a header that only ever carries one, with no secret redacted in it.
 #[must_use]
 pub(crate) fn secret_header(name: &str, value: &str) -> bool {
-    SECRET_HEADERS.contains(&name.to_ascii_lowercase().as_str()) && !value.contains(REDACTION)
+    SECRET_HEADERS.contains(&name.to_ascii_lowercase().as_str()) && !value.contains(REDACTED_PREFIX)
 }
 
 fn webhook_token(text: &str) -> bool {
@@ -89,7 +89,7 @@ fn webhook_token(text: &str) -> bool {
         !id.is_empty()
             && id.chars().all(|digit| digit.is_ascii_digit())
             && !token.is_empty()
-            && !token.starts_with(REDACTION)
+            && !token.starts_with(REDACTED_PREFIX)
     })
 }
 
@@ -103,7 +103,7 @@ fn userinfo(text: &str) -> bool {
         authority.split_once('@').is_some_and(|(user, host)| {
             !host.is_empty()
                 && user.split_once(':').is_some_and(|(_, password)| {
-                    !password.is_empty() && !password.starts_with(REDACTION)
+                    !password.is_empty() && !password.starts_with(REDACTED_PREFIX)
                 })
         })
     })
@@ -159,7 +159,7 @@ mod tests {
         assert_eq!(
             credentials(&shaped(&[
                 "https://discord.com/api/webhooks/123/",
-                REDACTION,
+                REDACTED_PREFIX,
                 ":HOOK]"
             ])),
             Vec::<&str>::new()
@@ -181,7 +181,7 @@ mod tests {
         assert_eq!(
             credentials(&shaped(&[
                 "postgres://herald:",
-                REDACTION,
+                REDACTED_PREFIX,
                 ":URL]@db.example/"
             ])),
             Vec::<&str>::new()

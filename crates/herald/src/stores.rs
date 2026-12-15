@@ -48,7 +48,7 @@ impl<'a> Native<'a> {
 }
 
 impl Host for Native<'_> {
-    fn scrubber(&self) -> Option<herald_ports::Scrubber> {
+    fn scrubber(&self) -> Option<lunarlight_redact::Learned> {
         self.connect.scrubber()
     }
 

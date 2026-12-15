@@ -8,7 +8,6 @@ use std::path::{Path, PathBuf};
 
 use herald_core::public_pem;
 use herald_crypto::keygen::{Bits, rsa_key};
-use herald_ports::Scrubber;
 use lunarlight_secret::Secret;
 
 use crate::output::{Scrubbing, say};
@@ -90,7 +89,7 @@ pub(crate) fn keygen(
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> u8 {
-    let scrubber = Scrubber::new(herald_config::Log::SCRUB_FROM);
+    let scrubber = herald_ports::scrubber(herald_config::Log::SCRUB_FROM);
     let out = &mut Scrubbing::new(out, scrubber.clone());
     let err = &mut Scrubbing::new(err, scrubber.clone());
     if !force && file.exists() {

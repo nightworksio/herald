@@ -139,7 +139,7 @@ fn each_request_a_store_s_connection_sends_is_heard_by_what_its_opener_hears_wit
         std::sync::Arc::new(Hosting::default()),
         herald_ports::Outbound::default(),
         std::sync::Arc::default(),
-        herald_ports::Scrubber::new(herald_config::Log::SCRUB_FROM),
+        herald_ports::scrubber(herald_config::Log::SCRUB_FROM),
     )
     .hearing(heard.clone());
     let http = herald_kinds::Opening::connect(&opener, "https://store.example").unwrap();

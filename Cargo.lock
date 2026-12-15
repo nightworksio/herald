@@ -1160,6 +1160,7 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-gitconfig",
  "lunarlight-http",
+ "lunarlight-redact",
  "lunarlight-schema",
  "lunarlight-secret",
  "lunarlight-shown",
@@ -1246,6 +1247,7 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-pace",
  "lunarlight-rand",
+ "lunarlight-redact",
  "lunarlight-secret",
  "lunarlight-socket",
  "lunarlight-store",
@@ -1295,6 +1297,7 @@ dependencies = [
  "lunarlight-files",
  "lunarlight-http",
  "lunarlight-pace",
+ "lunarlight-redact",
  "lunarlight-secret",
  "schemars",
  "serde",
@@ -1572,6 +1575,7 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-http",
  "lunarlight-rand",
+ "lunarlight-redact",
  "lunarlight-secret",
  "lunarlight-socket",
  "lunarlight-store",
@@ -1742,7 +1746,6 @@ dependencies = [
 name = "herald-ports"
 version = "0.3.1"
 dependencies = [
- "aho-corasick",
  "herald-core",
  "jiff",
  "lunarlight-clock",
@@ -1750,6 +1753,7 @@ dependencies = [
  "lunarlight-egress",
  "lunarlight-http",
  "lunarlight-pace",
+ "lunarlight-redact",
  "lunarlight-secret",
  "lunarlight-socket",
  "lunarlight-store",

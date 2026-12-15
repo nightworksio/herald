@@ -10,9 +10,10 @@ use std::io::Write;
 use herald_compose::{Log, Told};
 use herald_config::{Config, LogFormat};
 use herald_flows::{Gap, ROUND_SECRET};
-use herald_ports::Scrubber;
+use herald_ports::Scrubs as _;
 use herald_store_actions_cache::RUNTIME_TOKEN;
 use lunarlight_ci::{Annotation, Level, Variables, inert, masks};
+use lunarlight_redact::Learned;
 use lunarlight_secret::Secret;
 use lunarlight_shown::is_format;
 
@@ -42,12 +43,12 @@ pub(crate) fn hidden(config: &Config, vars: &BTreeMap<String, String>) -> Vec<Se
 /// (ADR-0007, ADR-0089).
 pub(crate) struct Scrubbing<'a> {
     inner: &'a mut dyn Write,
-    scrubber: Scrubber,
+    scrubber: Learned,
     line: Vec<u8>,
 }
 
 impl<'a> Scrubbing<'a> {
-    pub(crate) fn new(inner: &'a mut dyn Write, scrubber: Scrubber) -> Self {
+    pub(crate) fn new(inner: &'a mut dyn Write, scrubber: Learned) -> Self {
         Self {
             inner,
             scrubber,

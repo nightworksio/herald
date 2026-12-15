@@ -6,8 +6,8 @@ use herald_core::{
     SecretRef, SourceName, Templates,
 };
 use herald_kinds::{ConfiguredStore, Destination, Placed, Registering, Source};
-use herald_ports::Scrubber;
 use jiff::SignedDuration;
+use lunarlight_redact::Learned;
 
 use crate::oidc::{Oidc, Replay};
 use crate::peers::Peer;
@@ -620,8 +620,8 @@ impl Log {
 
     /// The scrubber it describes, knowing no secret yet.
     #[must_use]
-    pub fn scrubber(&self) -> Scrubber {
-        Scrubber::new(self.scrub_from).crowded_past(self.scrub_warn_past)
+    pub fn scrubber(&self) -> Learned {
+        herald_ports::scrubber(self.scrub_from).crowded_past(self.scrub_warn_past)
     }
 }
 
@@ -631,7 +631,7 @@ impl Default for Log {
             level: Level::default(),
             format: LogFormat::default(),
             scrub_from: Self::SCRUB_FROM,
-            scrub_warn_past: Scrubber::CROWDED,
+            scrub_warn_past: Learned::CROWDED,
         }
     }
 }

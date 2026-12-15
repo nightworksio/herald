@@ -3,13 +3,15 @@
 //! every host (ADR-0089).
 
 use std::borrow::Cow;
+use std::num::NonZeroUsize;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use herald_config::{Level, LogFormat};
 use herald_flows::Missed;
-use herald_ports::{Heard, Scrubber};
+use herald_ports::{Heard, Scrubs as _};
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
+use lunarlight_redact::Learned;
 
 /// The variable naming the least grave line the log writes, in place of
 /// the config's `[log] level`.
@@ -82,7 +84,8 @@ impl PartialEq<String> for Told {
 }
 
 /// How herald's log writes: the least grave line it writes, how it writes
-/// each, what scrubs each, the clock a JSON line takes its time from, what
+/// each, what scrubs each and how many values it holds before the log says
+/// so, the clock a JSON line takes its time from, what
 /// hears what a run does for its `debug` lines, and what hears an activity
 /// entry the run could not keep, and the values still to fill it says
 /// once.
@@ -90,7 +93,8 @@ impl PartialEq<String> for Told {
 pub struct Log {
     level: Level,
     format: LogFormat,
-    scrubber: Scrubber,
+    scrubber: Learned,
+    warn_past: NonZeroUsize,
     clock: Arc<dyn Clock + Send>,
     heard: Heard,
     missed: Missed,
@@ -138,7 +142,7 @@ impl Log {
     pub fn of<'v>(
         config: &herald_config::Log,
         var: impl Fn(&str) -> Option<Cow<'v, str>>,
-        scrubber: Scrubber,
+        scrubber: Learned,
         clock: impl Clock + Send + 'static,
     ) -> Result<Self, String> {
         let named = |variable: &str, name: &str, takes: String| {
@@ -158,6 +162,7 @@ impl Log {
             level,
             format: format.unwrap_or(config.format),
             scrubber,
+            warn_past: config.scrub_warn_past,
             heard: hearing(level, &clock),
             clock,
             missed: Missed::default(),
@@ -186,6 +191,7 @@ impl Log {
                 .and_then(LogFormat::named)
                 .unwrap_or(config.format),
             scrubber: config.scrubber(),
+            warn_past: config.scrub_warn_past,
             heard: hearing(level, &clock),
             clock,
             missed: Missed::default(),
@@ -277,7 +283,7 @@ impl Log {
 
     /// What scrubs each line.
     #[must_use]
-    pub const fn scrubber(&self) -> &Scrubber {
+    pub const fn scrubber(&self) -> &Learned {
         &self.scrubber
     }
 
@@ -332,7 +338,7 @@ impl Log {
         self.scrubber.crowded().map(|held| {
             Told::warn(format!(
                 "herald holds {held} secret values to scrub, more than [log] scrub_warn_past, {}; each is still scrubbed until it can no longer be valid, and scrub_warn_past may be raised where a run sends this many",
-                self.scrubber.many()
+                self.warn_past
             ))
         })
     }
