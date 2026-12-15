@@ -64,6 +64,7 @@ herald-testing = { path = "crates/herald-testing" }
 herald-wasm = { path = "crates/herald-wasm" }
 herald-wire = { path = "crates/herald-wire" }
 lunarlight-aws = { git = "https://github.com/nightworksio/lunarlight", rev = "6bc9ef7b19eaf1629119244ae4eb4fa1e1450531" }
+lunarlight-aws-lambda = { git = "https://github.com/nightworksio/lunarlight", rev = "6bc9ef7b19eaf1629119244ae4eb4fa1e1450531" }
 lunarlight-backoff = { git = "https://github.com/nightworksio/lunarlight", rev = "6bc9ef7b19eaf1629119244ae4eb4fa1e1450531" }
 lunarlight-ci = { git = "https://github.com/nightworksio/lunarlight", rev = "6bc9ef7b19eaf1629119244ae4eb4fa1e1450531" }
 lunarlight-clock = { git = "https://github.com/nightworksio/lunarlight", rev = "6bc9ef7b19eaf1629119244ae4eb4fa1e1450531" }

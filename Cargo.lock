@@ -1105,6 +1105,8 @@ dependencies = [
  "herald-wire",
  "jiff",
  "jsonschema",
+ "lunarlight-aws",
+ "lunarlight-aws-lambda",
  "lunarlight-ci",
  "lunarlight-clock",
  "lunarlight-crypto",
@@ -2704,6 +2706,19 @@ dependencies = [
  "sha2 0.11.3",
  "url",
  "zeroize",
+]
+
+[[package]]
+name = "lunarlight-aws-lambda"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+dependencies = [
+ "jiff",
+ "lunarlight-aws",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-port",
+ "lunarlight-secret",
 ]
 
 [[package]]

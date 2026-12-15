@@ -226,6 +226,28 @@ the decisions above say:
   is refused as "a value is bytes, which herald binds and reads none of",
   as the D1 store refuses one.
 
+- `herald lambda` takes its invocations through Lunarlight's Lambda
+  runtime, `lunarlight-aws-lambda`, and reads and writes each HTTP
+  request as `lunarlight-aws`' payload 2.0, where herald read the runtime
+  API's answers and the payload itself. A request is read only as an event
+  of `version` `2.0`, its `cookies` joined into one `cookie` header, and
+  one that cannot be read, a body said to be base64 that is not say, fails
+  as `Runtime.UnreadableEvent` with why, where herald took it for no
+  request at all. An answer writes each header once, its values joined by
+  `,`, and each `Set-Cookie` into `cookies`. An event herald does not take
+  fails as `Runtime.UnhandledEvent`, where herald's `errorType` was
+  `Unanswered`, and every failure carries Lambda's
+  `Lambda-Runtime-Function-Error-Type` header. A wait for an invocation
+  that timed out is asked again; an invocation without an id stops the
+  function; one whose deadline is no moment, or whose event is longer than
+  6 MiB, fails as `Runtime.UnreadableInvocation`; an answer the runtime API
+  refuses is followed by a failure, `Runtime.RefusedAnswer`; and a `5xx`
+  to an answer or a failure stops the function, "the runtime API answered
+  500; the function stops", where herald took none of them for a stop. An
+  unset `AWS_LAMBDA_RUNTIME_API` says "AWS_LAMBDA_RUNTIME_API is not set,
+  so this is not running as a Lambda function's runtime", and one naming
+  no host and port is refused.
+
 ## Alternatives
 
 - **Keep herald's surface (ADR-0143).** Every port and value is defined
