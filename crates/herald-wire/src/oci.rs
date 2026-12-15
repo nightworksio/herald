@@ -26,6 +26,9 @@ pub const LISTED_PAGE: usize = lunarlight_oci::PAGE_TAGS;
 /// other.
 pub const MOST_TAGS: NonZeroUsize = NonZeroUsize::new(lunarlight_oci::MOST_TAGS).unwrap();
 
+/// The most a source's `most_tags` may be.
+pub const MOST_TAGS_ALLOWED: usize = 100_000;
+
 /// Whether `repository` is written as a registry names a repository: names
 /// of letters, digits, '.', '_' and '-', joined by '/'.
 #[must_use]

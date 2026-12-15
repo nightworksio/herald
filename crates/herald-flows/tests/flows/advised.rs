@@ -7,9 +7,10 @@ use std::collections::BTreeMap;
 use herald_config::{Config, Uses, load};
 use herald_core::{Board, Listed, Listing, Membership, Owner, SourceName, Visibility};
 use herald_flows::{Budget, Connected, Outcome, Ports, Sweep, Swept, prepare, recalls};
-use herald_ports::{Cursors, Response, Store};
+use herald_ports::{Cursors, Store};
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_http::Response;
 use serde_json::{Value, json};
 
 use crate::advisories::{
@@ -157,11 +158,13 @@ fn queued(config: &Config, store: &Failing, answers: &[(String, u16, String)]) -
 
 fn answer(body: String, next: Option<String>) -> Response {
     Response {
+        most: usize::MAX,
         status: 200,
-        headers: next
-            .map(|next| vec![("link".to_owned(), format!("<{next}>; rel=\"next\""))])
-            .unwrap_or_default(),
-        body: body.into_bytes(),
+        headers: lunarlight_http::Headers::received(
+            next.map(|next| vec![("link".to_owned(), format!("<{next}>; rel=\"next\""))])
+                .unwrap_or_default(),
+        ),
+        body: Some(body.into_bytes()),
     }
 }
 

@@ -70,6 +70,13 @@ fn a_server_is_reached_over_tls_on_465_where_nothing_else_is_said() {
 }
 
 #[test]
+fn a_host_the_config_takes_and_no_connection_is_made_to_is_dialled_by_none() {
+    let numbered = json!({ "host": "mail.123" });
+    assert_eq!(faults(&numbered), []);
+    assert_eq!(options(&numbered).streams_to(), None);
+}
+
+#[test]
 fn a_plain_session_is_taken_to_a_loopback_host_alone() {
     assert_eq!(
         faults(&json!({ "tls": "none" })),

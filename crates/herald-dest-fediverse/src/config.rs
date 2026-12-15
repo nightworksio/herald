@@ -5,7 +5,7 @@ use herald_kinds::{
     Checking, DestinationConfig, DestinationKind, Fault, Host, Inherited, Permit, Placed,
     Placement, Placing, Reached,
 };
-use herald_ports::Secret;
+use lunarlight_secret::Secret;
 
 use crate::activitypub::{ACTOR, named_actor};
 use crate::activitypub::{ActivityPub, ActorOptions, ActorRouteOptions, actor_profile};
@@ -77,7 +77,7 @@ impl DestinationConfig for DestinationOptions {
         Some((mastodon::profile(placed.of::<RouteOptions>()?), None))
     }
 
-    fn reach(&self, placed: &Placed, _: &str, secret: Secret) -> Option<Reached> {
+    fn reach(&self, placed: &Placed, _: &str, secret: Secret<String>) -> Option<Reached> {
         let placed = placed.of::<RouteOptions>()?;
         Some(Reached::new(
             Mastodon::new(&self.server, secret, placed.clone())
@@ -136,7 +136,7 @@ impl DestinationConfig for ActorOptions {
         Some((actor_profile(), None))
     }
 
-    fn reach(&self, placed: &Placed, base: &str, secret: Secret) -> Option<Reached> {
+    fn reach(&self, placed: &Placed, base: &str, secret: Secret<String>) -> Option<Reached> {
         let placed = placed.of::<ActorRouteOptions>()?;
         Some(Reached::new(
             ActivityPub::new(&self.domain, base, secret, placed.clone())

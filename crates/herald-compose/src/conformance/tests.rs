@@ -3,10 +3,15 @@ use std::future::{Future, ready};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use herald_kinds::{KvAt, SqlAt};
-use herald_ports::{
-    Base, CryptoError, Http, HttpError, Request, Response, Secret, Signer, Verifier,
-};
+use herald_ports::{Base, out_of_reach};
 use herald_testing::{FakeClock, FakeKv, FakeSecrets, FakeSigner, FakeVerifier, ScriptedSql};
+use lunarlight_crypto::{
+    CryptoError, PrivateKey, PublicKey, Sealer, Sealing, SharedKey, Signer, SigningKey, Verifier,
+    VerifyingKey,
+};
+use lunarlight_http::{Http, HttpError, Request, Response};
+use lunarlight_rand::{Random, RandomError};
+use lunarlight_secret::Secret;
 
 use super::*;
 
@@ -32,9 +37,7 @@ struct Unsent;
 
 impl Http for Unsent {
     fn send(&self, request: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
-        ready(Err(HttpError::Refused {
-            url: request.url.redacted(),
-        }))
+        ready(Err(out_of_reach(&request.url)))
     }
 }
 
@@ -45,19 +48,45 @@ impl Signer for Signing {
     async fn sign(
         &self,
         algorithm: Algorithm,
-        key: &Secret,
+        key: SigningKey<'_>,
         message: &[u8],
     ) -> Result<Vec<u8>, CryptoError> {
         if self.0 == Fault::RefusesToSign {
-            return Err(CryptoError::BadKey {
-                name: key.name().to_owned(),
+            return Err(CryptoError::Refused {
+                name: key.name().map(str::to_owned),
             });
         }
         FakeSigner.sign(algorithm, key, message).await
     }
 
-    async fn public(&self, algorithm: Algorithm, key: &Secret) -> Result<Vec<u8>, CryptoError> {
-        FakeSigner.public(algorithm, key).await
+    async fn public(&self, key: &PrivateKey) -> Result<PublicKey, CryptoError> {
+        FakeSigner.public(key).await
+    }
+}
+
+impl Sealer for Signing {
+    async fn seal(
+        &self,
+        key: &SharedKey,
+        sealing: Sealing<'_>,
+        plain: &[u8],
+    ) -> Result<Vec<u8>, CryptoError> {
+        FakeSigner.seal(key, sealing, plain).await
+    }
+
+    async fn open(
+        &self,
+        key: &SharedKey,
+        sealing: Sealing<'_>,
+        sealed: &[u8],
+    ) -> Result<Secret<Vec<u8>>, CryptoError> {
+        FakeSigner.open(key, sealing, sealed).await
+    }
+}
+
+impl Random for Signing {
+    fn fill(&self, bytes: &mut [u8]) -> Result<(), RandomError> {
+        FakeSigner.fill(bytes)
     }
 }
 
@@ -65,13 +94,13 @@ impl Verifier for Signing {
     async fn verify(
         &self,
         algorithm: Algorithm,
-        key: &[u8],
+        key: VerifyingKey<'_>,
         message: &[u8],
         signature: &[u8],
-    ) -> bool {
+    ) -> Result<bool, CryptoError> {
         match self.0 {
-            Fault::VerifiesEverything => true,
-            Fault::VerifiesNothing => false,
+            Fault::VerifiesEverything => Ok(true),
+            Fault::VerifiesNothing => Ok(false),
             _ => {
                 FakeVerifier
                     .verify(algorithm, key, message, signature)
@@ -279,4 +308,19 @@ fn a_host_with_no_timer_of_its_own_pauses_nothing_and_waits_before_no_request() 
     let host = hosted(Fault::Conforming);
     assert!(host.pauser().is_none());
     assert!(host.timer().is_none());
+}
+
+#[test]
+fn the_hosts_signer_seals_opens_and_draws_as_the_fake_does() {
+    let signing = Signing(Fault::Conforming);
+    let key = SharedKey::from_text(&Secret::named(CONFORMANCE_SECRET, CONFORMS)).unwrap();
+    let sealing = Sealing::new("conformance", b"bound");
+    let sealed = pollster::block_on(signing.seal(&key, sealing, MESSAGE)).unwrap();
+    assert_eq!(
+        sealed,
+        pollster::block_on(FakeSigner.seal(&key, sealing, MESSAGE)).unwrap()
+    );
+    let opened = pollster::block_on(signing.open(&key, sealing, &sealed)).unwrap();
+    assert_eq!(opened.expose(), MESSAGE);
+    assert_eq!(signing.bytes(3).unwrap().len(), 3);
 }

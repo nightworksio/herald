@@ -5,8 +5,8 @@
 use herald_compose::GITHUB_TOKEN;
 use herald_config::Granted;
 use herald_core::Address;
-use herald_ports::Secret;
 use herald_sources_forge::Forge;
+use lunarlight_secret::Secret;
 
 use super::workflow::{Ci, checkout};
 use super::{Ran, Trying};
@@ -32,7 +32,8 @@ pub(super) async fn allowed(
     else {
         return Vec::new();
     };
-    let token = crate::var(trying.vars, GITHUB_TOKEN).map(|token| Secret::new(GITHUB_TOKEN, token));
+    let token =
+        crate::var(trying.vars, GITHUB_TOKEN).map(|token| Secret::named(GITHUB_TOKEN, token));
     let (action, pin) = checkout().split_once('@').unwrap_or_default();
     let runs = [
         Run {

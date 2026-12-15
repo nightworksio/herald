@@ -5,8 +5,12 @@ use std::path::Path;
 use std::pin::Pin;
 
 use herald_core::SecretRef;
-use herald_ports::{Boxed, Clock, DynHttp, DynKv, DynSecrets, DynSql, DynStore, Owned, Secret};
+use herald_ports::{Boxed, DynStore};
 use jiff::SignedDuration;
+use lunarlight_clock::Clock;
+use lunarlight_http::DynHttp;
+use lunarlight_secret::{DynSecrets, Secret};
+use lunarlight_store::{Dialect, DynKv, DynSql};
 
 /// The token a store reaching GitHub falls back on, as GitHub Actions sets it.
 pub const GITHUB_TOKEN: &str = "GITHUB_TOKEN";
@@ -39,7 +43,7 @@ pub trait Opening: Send + Sync {
     /// # Errors
     ///
     /// Where `base` cannot be reached from here, saying why.
-    fn connect(&self, base: &str) -> Result<Owned<dyn DynHttp + Send>, String>;
+    fn connect(&self, base: &str) -> Result<Box<dyn DynHttp + Send>, String>;
 
     /// The variable `name`, where the platform sets it and it is not empty.
     fn var(&self, name: &str) -> Option<Cow<'_, str>>;
@@ -48,22 +52,26 @@ pub trait Opening: Send + Sync {
     fn secrets(&self) -> &dyn DynSecrets;
 
     /// The time.
-    fn clock(&self) -> Owned<dyn Clock>;
+    fn clock(&self) -> Box<dyn Clock>;
 
     /// A nonce no other run or job takes (ADR-0005).
     fn nonce(&self) -> String;
 
     /// The database at `at`.
-    fn sql<'a>(&'a self, at: SqlAt<'a>) -> Local<'a, Result<Owned<dyn DynSql>, String>>;
+    fn sql<'a>(&'a self, at: SqlAt<'a>) -> Local<'a, Result<Box<dyn DynSql>, String>>;
 
     /// The key-value store at `at`.
-    fn kv<'a>(&'a self, at: KvAt<'a>) -> Local<'a, Result<Owned<dyn DynKv>, String>>;
+    fn kv<'a>(&'a self, at: KvAt<'a>) -> Local<'a, Result<Box<dyn DynKv>, String>>;
 
     /// The secret `name`, which the store needs as `why` says.
-    fn secret<'a>(&'a self, name: &'a str, why: &'a str) -> Local<'a, Result<Secret, String>> {
+    fn secret<'a>(
+        &'a self,
+        name: &'a str,
+        why: &'a str,
+    ) -> Local<'a, Result<Secret<String>, String>> {
         Box::pin(async move {
             self.secrets()
-                .secret_boxed(name)
+                .get_boxed(name)
                 .await
                 .map_err(|_| format!("{name} is not set; {why}"))
         })
@@ -75,7 +83,7 @@ pub trait Opening: Send + Sync {
         &'a self,
         named: Option<&'a SecretRef>,
         why: &'a str,
-    ) -> Local<'a, Result<Secret, String>> {
+    ) -> Local<'a, Result<Secret<String>, String>> {
         let name = named.map_or(GITHUB_TOKEN, |named| named.secret.as_str());
         self.secret(name, why)
     }
@@ -88,7 +96,7 @@ pub trait Opening: Send + Sync {
         &'a self,
         _app: &'a str,
         _repository: &'a str,
-    ) -> Boxed<'a, Result<Secret, String>> {
+    ) -> Boxed<'a, Result<Secret<String>, String>> {
         Box::pin(std::future::ready(Err(UNMINTED.to_owned())))
     }
 
@@ -131,7 +139,7 @@ pub enum SqlAt<'a> {
     /// A Postgres database, by its connection URL.
     Postgres {
         /// The connection URL.
-        url: &'a Secret,
+        url: &'a Secret<String>,
         /// How long making a connection may take.
         connect: SignedDuration,
         /// How long one statement may run before the database cancels it.
@@ -149,6 +157,19 @@ pub enum SqlAt<'a> {
         /// The object's name.
         object: &'a str,
     },
+}
+
+impl SqlAt<'_> {
+    /// The SQL the database speaks: Postgres's for a Postgres database,
+    /// and SQLite's for every other, D1 and a Durable Object's storage
+    /// among them.
+    #[must_use]
+    pub const fn dialect(self) -> Dialect {
+        match self {
+            Self::Postgres { .. } => Dialect::Postgres,
+            Self::Sqlite { .. } | Self::D1(_) | Self::DurableObject { .. } => Dialect::Sqlite,
+        }
+    }
 }
 
 /// Where a store's key-value store is.

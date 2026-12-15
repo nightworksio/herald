@@ -1,4 +1,6 @@
-use herald_ports::{Method, Secret, SecretText};
+use herald_core::itself::USER_AGENT;
+use lunarlight_http::Method;
+use lunarlight_secret::{Secret, SecretText};
 use serde_json::json;
 
 use super::*;
@@ -11,7 +13,7 @@ fn message(content: &str) -> Request {
     )
     .header(
         "Authorization",
-        SecretText::plain("Bot ").then_secret(Secret::new("TOKEN", "hunter2")),
+        SecretText::plain("Bot ").and_secret(Secret::named("TOKEN", "hunter2")),
     )
     .body(json!({ "content": content }).to_string())
 }
@@ -20,7 +22,7 @@ fn fixture() -> Fixture {
     Fixture::from_json(
         r#"{"exchanges":[{
             "request":{"method":"POST","url":"https://discord.com/api/v10/channels/1/messages",
-                "headers":{"Authorization":"Bot «secret:TOKEN»"},"body":{"content":"hi"}},
+                "headers":{"Authorization":"Bot [REDACTED:TOKEN]"},"body":{"content":"hi"}},
             "response":{"status":200,"headers":{"Content-Type":"application/json"},"body":{"id":"9"}}
         }]}"#,
     )
@@ -36,7 +38,7 @@ fn a_request_is_recorded_with_its_secrets_redacted_and_its_json_as_json() {
             url: "https://discord.com/api/v10/channels/1/messages".to_owned(),
             headers: BTreeMap::from([(
                 "Authorization".to_owned(),
-                "Bot «secret:TOKEN»".to_owned()
+                "Bot [REDACTED:TOKEN]".to_owned()
             )]),
             body: Some(json!({ "content": "hi" })),
         }
@@ -67,7 +69,7 @@ fn a_user_agent_is_recorded_with_herald_s_version_shown_whatever_it_is() {
             "If-None-Match",
             SecretText::plain(herald_core::itself::VERSION),
         )
-        .identified();
+        .identified(USER_AGENT);
     assert_eq!(
         Recorded::of(&request).headers,
         BTreeMap::from([
@@ -88,20 +90,25 @@ fn a_replay_answers_the_request_it_holds_next() {
     let replay = Replay::of(fixture());
     let response = pollster::block_on(replay.send(message("hi"))).unwrap();
     assert_eq!(response.status, 200);
-    assert_eq!(response.header("content-type"), Some("application/json"));
-    assert_eq!(response.body, br#"{"id":"9"}"#);
+    assert_eq!(
+        response
+            .headers
+            .get("content-type")
+            .map(|value| value.expose().to_string())
+            .as_deref(),
+        Some("application/json")
+    );
+    assert_eq!(response.whole(), br#"{"id":"9"}"#);
     assert_eq!(replay.finish(), Ok(()));
 }
 
 #[test]
 fn a_replay_refuses_a_request_it_does_not_hold_and_says_so() {
     let replay = Replay::of(fixture());
-    let refused = pollster::block_on(replay.send(message("bye")));
+    let refused = pollster::block_on(replay.send(message("bye"))).unwrap_err();
     assert_eq!(
-        refused,
-        Err(HttpError::Refused {
-            url: "https://discord.com/api/v10/channels/1/messages".to_owned()
-        })
+        refused.to_string(),
+        "https://discord.com/api/v10/channels/1/messages may not be reached: the fixture expects another request next"
     );
     let problems = replay.finish().unwrap_err();
     assert!(problems.contains(r#""content":"bye""#), "{problems}");
@@ -150,7 +157,7 @@ fn a_secret_that_scrubbing_would_hide_is_found_before_it_is_scrubbed() {
     )
     .header(
         "Authorization",
-        SecretText::plain("Bot ").then_secret(Secret::new("TOKEN", digits)),
+        SecretText::plain("Bot ").and_secret(Secret::named("TOKEN", digits)),
     )
     .body(json!({ "content": "hi" }).to_string());
     let mut answered = echo(digits);
@@ -177,6 +184,35 @@ fn a_failed_send_records_nothing() {
     assert_eq!(recorder.fixture(&Scrub::default()), Ok(Fixture::default()));
 }
 
+/// Answers every request with the same four bytes, as much as it reads.
+struct Long;
+
+impl Http for Long {
+    async fn send(&self, request: Request) -> Result<Response, HttpError> {
+        Ok(
+            Response::new(200, lunarlight_http::Headers::new(), b"long".to_vec())
+                .within(request.reads()),
+        )
+    }
+}
+
+#[test]
+fn a_response_longer_than_its_request_reads_is_handed_back_unrecorded() {
+    let recorder = Recorder::new(Long);
+    let shorter = pollster::block_on(recorder.send(message("hi").at_most(1))).unwrap();
+    assert_eq!((shorter.status, shorter.body), (200, None));
+    assert_eq!(
+        recorder.fixture(&Scrub::default()).unwrap().exchanges.len(),
+        0
+    );
+    let whole = pollster::block_on(recorder.send(message("hi"))).unwrap();
+    assert_eq!(whole.body, Some(b"long".to_vec()));
+    assert_eq!(
+        recorder.fixture(&Scrub::default()).unwrap().exchanges.len(),
+        1
+    );
+}
+
 #[test]
 fn an_answer_gives_back_its_body_as_it_was_recorded() {
     let answer = |body| Answer {
@@ -184,9 +220,9 @@ fn an_answer_gives_back_its_body_as_it_was_recorded() {
         headers: BTreeMap::new(),
         body,
     };
-    assert_eq!(answer(None).response().body, b"");
-    assert_eq!(answer(Some(json!("text"))).response().body, b"text");
-    assert_eq!(answer(Some(json!([1]))).response().body, b"[1]");
+    assert_eq!(answer(None).response().whole(), b"");
+    assert_eq!(answer(Some(json!("text"))).response().whole(), b"text");
+    assert_eq!(answer(Some(json!([1]))).response().whole(), b"[1]");
 }
 
 #[test]
@@ -215,7 +251,7 @@ fn a_secret_sent_through_the_recorder_never_reaches_the_written_file() {
     pollster::block_on(recorder.send(message("hi"))).unwrap();
     let written = recorder.fixture(&Scrub::default()).unwrap().to_json();
     assert!(!written.contains("hunter2"), "{written}");
-    assert!(written.contains("«secret:TOKEN»"));
+    assert!(written.contains("[REDACTED:TOKEN]"));
 }
 
 #[test]

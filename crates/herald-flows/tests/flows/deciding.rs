@@ -365,11 +365,11 @@ struct Counting(Script);
 
 static MADE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
-impl herald_ports::Http for Counting {
+impl lunarlight_http::Http for Counting {
     async fn send(
         &self,
-        request: herald_ports::Request,
-    ) -> Result<herald_ports::Response, herald_ports::HttpError> {
+        request: lunarlight_http::Request,
+    ) -> Result<lunarlight_http::Response, lunarlight_http::HttpError> {
         MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         self.0.send(request).await
     }

@@ -7,9 +7,9 @@ use herald_core::{
     STATE_REASON, Signal, Visibility,
 };
 use herald_kinds::Unpolled;
-use herald_ports::{DynHttp, Erased};
 use herald_wire::SourceError;
 use jiff::Timestamp;
+use lunarlight_http::DynHttp;
 
 use crate::forge::Repository;
 use crate::listing::Named;
@@ -98,8 +98,9 @@ impl ForgeIssue {
             occurred: self.occurred,
         };
         let confidential = self.confidential;
-        let event =
-            Event::normalise(draft).map_err(|problem| SourceError::Invalid { what, problem })?;
+        let event = Event::normalise(draft)
+            .map(Event::at_fixed_time)
+            .map_err(|problem| SourceError::Invalid { what, problem })?;
         Ok(if confidential {
             event.seen_as(Visibility::Private)
         } else {
@@ -319,7 +320,7 @@ impl Asking<'_> {
     /// conditional on what `cursor` keeps, with its answer.
     pub(crate) async fn asked(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         cursor: Option<&Cursor>,
     ) -> Result<Asked, Unpolled> {
         let page = self.origin.reading().page;

@@ -1,3 +1,5 @@
+use lunarlight_http::Headers;
+
 use super::*;
 
 pub(super) fn questions(options: &Options) -> [Question<'_>; 1] {
@@ -14,11 +16,7 @@ pub(super) fn answered(
 ) -> Result<BTreeMap<String, Answer>, Unanswered> {
     let options = options();
     model(speaks, None, KeyHeader::Bearer).answers(
-        &Response {
-            status: 200,
-            headers: Vec::new(),
-            body: body.to_string().into_bytes(),
-        },
+        &Response::new(200, Headers::new(), body.to_string().into_bytes()),
         &questions(&options),
     )
 }
@@ -43,7 +41,10 @@ fn anthropic_is_told_the_questions_and_sent_the_state_as_data() {
         KeyHeader::Named(anthropic::HEADER.to_owned()),
     )
     .sent(HOSTILE, &questions(&options));
-    assert_eq!(request.url.expose(), "https://models.example/v1/messages");
+    assert_eq!(
+        request.url.expose().as_str(),
+        "https://models.example/v1/messages"
+    );
     assert_eq!(
         headers(&request),
         [
@@ -54,7 +55,7 @@ fn anthropic_is_told_the_questions_and_sent_the_state_as_data() {
             ),
             (
                 "x-api-key".to_owned(),
-                "«secret:HERALD_MODEL_KEY»".to_owned()
+                "[REDACTED:HERALD_MODEL_KEY]".to_owned()
             ),
         ]
     );
@@ -107,14 +108,14 @@ fn gemini_is_told_the_questions_and_sent_the_state_as_data() {
     )
     .sent(HOSTILE, &questions(&options));
     assert_eq!(
-        request.url.expose(),
+        request.url.expose().as_str(),
         "https://models.example/v1/models/pinned-1:generateContent"
     );
     assert_eq!(
         headers(&request)[1],
         (
             "x-goog-api-key".to_owned(),
-            "«secret:HERALD_MODEL_KEY»".to_owned()
+            "[REDACTED:HERALD_MODEL_KEY]".to_owned()
         )
     );
     assert_eq!(headers(&request).len(), 2);

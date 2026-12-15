@@ -3,7 +3,9 @@ use herald_core::{
     Announcement, Button, Chore, Declined, Delivery, Entry, Phrase, Step, Wording, digest,
     unreserved,
 };
-use herald_ports::{Credential, Method, Request, Secret, SecretText};
+use herald_ports::Credential;
+use lunarlight_http::{Method, Request};
+use lunarlight_secret::{Secret, SecretText};
 use serde_json::{Map, Value, json};
 
 use crate::discord::{DISCORD, Discord};
@@ -98,12 +100,12 @@ const NO_INBOX: Declined = Declined::Cannot {
 };
 
 /// A request to Discord, sent as the bot where `bot` holds its token.
-pub(crate) fn bare(method: Method, url: SecretText, bot: Option<&Secret>) -> Request {
+pub(crate) fn bare(method: Method, url: SecretText, bot: Option<&Secret<String>>) -> Request {
     let request = Request::new(method, url).header("User-Agent", SecretText::plain(USER_AGENT));
     match bot {
         Some(token) => request.header(
             "Authorization",
-            SecretText::plain("Bot ").then_secret(token.clone()),
+            SecretText::plain("Bot ").and_secret(token.clone()),
         ),
         None => request,
     }
@@ -111,7 +113,12 @@ pub(crate) fn bare(method: Method, url: SecretText, bot: Option<&Secret>) -> Req
 
 /// A request to Discord carrying `body` as JSON, sent as the bot where
 /// `bot` holds its token.
-pub(crate) fn json(method: Method, url: SecretText, bot: Option<&Secret>, body: String) -> Request {
+pub(crate) fn json(
+    method: Method,
+    url: SecretText,
+    bot: Option<&Secret<String>>,
+    body: String,
+) -> Request {
     bare(method, url, bot)
         .header("Content-Type", SecretText::plain(media::JSON))
         .body(body)
@@ -318,7 +325,7 @@ pub(crate) fn step(
 
 fn webhook(
     discord: &Discord,
-    url: &Secret,
+    url: &Secret<String>,
     step: &Step,
     announcement: &Announcement,
     delivery: &Delivery,
@@ -333,7 +340,7 @@ fn webhook(
             }
             Ok(json(
                 Method::Post,
-                SecretText::secret(url.clone()).then("?wait=true&with_components=true"),
+                SecretText::secret(url.clone()).and("?wait=true&with_components=true"),
                 None,
                 body.to_string(),
             ))
@@ -341,8 +348,8 @@ fn webhook(
         Step::Chunk(index) => {
             let target = match thread(entry)? {
                 Some(thread) => SecretText::secret(url.clone())
-                    .then(format!("?wait=true&thread_id={}", unreserved(thread))),
-                None => SecretText::secret(url.clone()).then("?wait=true"),
+                    .and(format!("?wait=true&thread_id={}", unreserved(thread))),
+                None => SecretText::secret(url.clone()).and("?wait=true"),
             };
             Ok(json(
                 Method::Post,

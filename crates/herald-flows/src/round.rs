@@ -1,7 +1,7 @@
 //! The scheduled rounds a host with no timer of its own asks for over HTTP.
 
 use herald_core::{bearer, same};
-use herald_ports::Secret;
+use lunarlight_secret::Secret;
 
 /// The variable naming the secret a request for a round carries, on a host
 /// whose only way in is HTTP.
@@ -51,7 +51,7 @@ impl Round {
     /// Whether `authorization`, a request's header, holds `secret`. With no
     /// secret set no request is one, and the comparison reads every byte.
     #[must_use]
-    pub fn allowed(authorization: Option<&str>, secret: Option<&Secret>) -> bool {
+    pub fn allowed(authorization: Option<&str>, secret: Option<&Secret<String>>) -> bool {
         authorization
             .and_then(bearer)
             .zip(secret)
@@ -86,11 +86,11 @@ mod tests {
 
     #[test]
     fn a_round_is_allowed_only_with_the_secret_that_is_set() {
-        let secret = Secret::new("HERALD_ROUND_SECRET", "s3cret");
+        let secret = Secret::named("HERALD_ROUND_SECRET", "s3cret");
         assert!(Round::allowed(Some("Bearer s3cret"), Some(&secret)));
         assert!(!Round::allowed(Some("Bearer s3cres"), Some(&secret)));
         assert!(!Round::allowed(Some("Bearer s3cre"), Some(&secret)));
-        let doubled = Secret::new("HERALD_ROUND_SECRET", "aa");
+        let doubled = Secret::named("HERALD_ROUND_SECRET", "aa");
         assert!(!Round::allowed(Some("Bearer bb"), Some(&doubled)));
         assert!(!Round::allowed(Some("s3cret"), Some(&secret)));
         assert!(!Round::allowed(None, Some(&secret)));

@@ -19,7 +19,7 @@ fn a_post_of_a_destination_taking_commands_names_those_that_press_its_buttons() 
     let matrix = || {
         Matrix::new(
             "https://matrix.example",
-            herald_ports::Secret::new("HERALD_MATRIX_TOKEN", "t0ken"),
+            lunarlight_secret::Secret::named("HERALD_MATRIX_TOKEN", "t0ken"),
             crate::options::RouteOptions {
                 room: "!r:x".to_owned(),
             },

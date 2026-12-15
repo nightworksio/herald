@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use herald_config::StatusSignIn;
-use herald_core::{Algorithm, allowed, challenge, form_field, media, same, status};
+use herald_core::{allowed, challenge, form_field, media, same, status};
 use herald_kinds::Unpolled;
 use herald_kinds::{Authorizing, Device, Exchanging, Polled, Viewer, Viewing};
 use herald_pages::{
@@ -17,11 +17,15 @@ use herald_pages::{
     ended, named,
 };
 use herald_ports::{
-    Activity as _, Base, Clock, DynSecrets, Http, LinkKeys as _, OperatorToken, Sealing, Secret,
-    Signer, Store, Verifier,
+    Activity as _, Base, LinkKeys as _, OperatorToken, Store, opened_with, sealed_with, signature,
+    verified,
 };
 use jiff::{SignedDuration, Timestamp};
-use lunarlight_crypto::encode_hex;
+use lunarlight_clock::Clock;
+use lunarlight_crypto::{Algorithm, Sealer, Sealing, Signer, Verifier, encode_hex};
+use lunarlight_http::Http;
+use lunarlight_rand::Random;
+use lunarlight_secret::{DynSecrets, Secret};
 
 use super::replies::{Answered, LOCATION, missing, refusal, replied, unmethodical};
 use super::{Inbound, Serving};
@@ -99,7 +103,7 @@ struct Reached<'s, H> {
 
 /// The reply to `inbound` at `path`, one of [`PATHS`], where the page is
 /// read by `sign_in`.
-pub(super) async fn signing<S: Store, C: Clock, G: Signer, V, H: Http, P, K>(
+pub(super) async fn signing<S: Store, C: Clock, G: Signer + Sealer + Random, V, H: Http, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     sign_in: &StatusSignIn,
     path: &str,
@@ -141,15 +145,14 @@ pub(super) async fn viewer<S: Store, C: Clock, G, V: Verifier, H, P, K>(
     let Some(key) = kept else {
         return Ok(None);
     };
-    let signed = serving
-        .verifier
-        .verify(
-            Algorithm::HmacSha256,
-            key.value.key.as_bytes(),
-            &Viewed::signed(&held),
-            &signature,
-        )
-        .await;
+    let signed = verified(
+        serving.verifier,
+        Algorithm::HmacSha256,
+        key.value.key.as_bytes(),
+        &Viewed::signed(&held),
+        &signature,
+    )
+    .await;
     let now = serving.ports.clock.now();
     Ok(signed
         .then(|| Viewed::read(&held))
@@ -177,7 +180,7 @@ fn linked<'s, S, C, G, V, H, P, K>(serving: &'s Serving<'_, S, C, G, V, H, P, K>
 
 /// A device code asked for the viewer and shown with a Done form, the code
 /// kept sealed in the cookie.
-async fn device<S: Store, C: Clock, G: Signer, V, H: Http, P, K>(
+async fn device<S: Store, C: Clock, G: Sealer + Random, V, H: Http, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     sign_in: &StatusSignIn,
     inbound: &Inbound<'_>,
@@ -189,7 +192,7 @@ async fn device<S: Store, C: Clock, G: Signer, V, H: Http, P, K>(
         let reached = reached(serving, sign_in)?;
         let web = Budgeted::new(&reached.web, serving.ports.budget, serving.ports.clock);
         let device = reached.viewer.device(&web).await.map_err(unpolled)?;
-        let token = drawn(serving).await?;
+        let token = drawn(serving)?;
         let lasts = device.expires.min(DEVICE_MOST);
         let html = linked(serving).device((&device.user_code, &device.verification), &token, false);
         let pending = Pending::Device {
@@ -207,7 +210,7 @@ async fn device<S: Store, C: Clock, G: Signer, V, H: Http, P, K>(
 
 /// The device code the cookie keeps asked after once: the viewer signed in
 /// where they finished, shown the code again where they have not.
-async fn done<S: Store, C: Clock, G: Signer, V, H: Http, P, K>(
+async fn done<S: Store, C: Clock, G: Signer + Sealer + Random, V, H: Http, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     sign_in: &StatusSignIn,
     inbound: &Inbound<'_>,
@@ -235,7 +238,7 @@ async fn done<S: Store, C: Clock, G: Signer, V, H: Http, P, K>(
         let asked = Device {
             user_code,
             verification,
-            device_code: Secret::new("the device code", device_code),
+            device_code: Secret::named("the device code", device_code),
             interval: SignedDuration::ZERO,
             expires: until.duration_since(serving.ports.clock.now()),
         };
@@ -259,14 +262,14 @@ async fn done<S: Store, C: Clock, G: Signer, V, H: Http, P, K>(
 
 /// The viewer sent to the forge's authorize page with a state and a PKCE
 /// challenge, the state and the verifier kept sealed in the cookie.
-async fn redirect<S: Store, C: Clock, G: Signer, V, H: Http, P, K>(
+async fn redirect<S: Store, C: Clock, G: Sealer + Random, V, H: Http, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     sign_in: &StatusSignIn,
 ) -> Answered {
     let sent = async {
         let reached = reached(serving, sign_in)?;
-        let state = drawn(serving).await?;
-        let verifier = drawn(serving).await?;
+        let state = drawn(serving)?;
+        let verifier = drawn(serving)?;
         let callback = callback(serving)?;
         let authorize = reached
             .viewer
@@ -295,7 +298,7 @@ async fn redirect<S: Store, C: Clock, G: Signer, V, H: Http, P, K>(
 /// The viewer the forge sent back with a code and the pending sign-in's
 /// state signed in, the code exchanged with the client secret and the
 /// verifier.
-async fn called_back<S: Store, C: Clock, G: Signer, V, H: Http, P, K>(
+async fn called_back<S: Store, C: Clock, G: Signer + Sealer + Random, V, H: Http, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     sign_in: &StatusSignIn,
     inbound: &Inbound<'_>,
@@ -338,7 +341,7 @@ async fn called_back<S: Store, C: Clock, G: Signer, V, H: Http, P, K>(
 /// The viewer holding `token` signed in: the repositories they administer
 /// among those the record names read once with it, and kept in a cookie
 /// signed under the link key for as long as `sign_in` says.
-async fn signed<S: Store, C: Clock, G: Signer, V, H: Http, P, K>(
+async fn signed<S: Store, C: Clock, G: Signer + Random, V, H: Http, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     sign_in: &StatusSignIn,
     reached: &Reached<'_, H>,
@@ -354,14 +357,14 @@ async fn signed<S: Store, C: Clock, G: Signer, V, H: Http, P, K>(
     };
     let key = key(serving).await?;
     let held = viewed.held();
-    let signature = serving
-        .ports
-        .signer
-        .sign(Algorithm::HmacSha256, &key, &Viewed::signed(&held))
-        .await
-        .map_err(|error| {
-            unavailable(format!("the viewer's cookie could not be signed: {error}"))
-        })?;
+    let signature = signature(
+        serving.ports.signer,
+        Algorithm::HmacSha256,
+        &key,
+        &Viewed::signed(&held),
+    )
+    .await
+    .map_err(|error| unavailable(format!("the viewer's cookie could not be signed: {error}")))?;
     let Some(cookie) = Held::Viewed { held, signature }.fitted(sign_in.signed_in_for, true) else {
         return Err(Box::new(cookied(*forbidden(OVERFULL), ended())));
     };
@@ -471,7 +474,7 @@ fn reached<'s, S, C, G, V, H, P, K>(
 async fn client_secret<H>(
     reached: &Reached<'_, H>,
     sign_in: &StatusSignIn,
-) -> Result<Secret, Box<Answered>> {
+) -> Result<Secret<String>, Box<Answered>> {
     let reference = sign_in
         .client_secret
         .as_ref()
@@ -479,7 +482,7 @@ async fn client_secret<H>(
         .map_err(unavailable)?;
     reached
         .secrets
-        .secret_boxed(&reference.secret)
+        .get_boxed(&reference.secret)
         .await
         .map_err(|error| {
             unavailable(format!(
@@ -503,9 +506,9 @@ fn callback<S, C, G, V, H, P, K>(
 }
 
 /// The link key, made and kept where the store keeps none, as a secret.
-async fn key<S: Store, C, G: Signer, V, H, P, K>(
+async fn key<S: Store, C, G: Random, V, H, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
-) -> Result<Secret, Box<Answered>> {
+) -> Result<Secret<String>, Box<Answered>> {
     let keys = serving
         .ports
         .store
@@ -515,24 +518,24 @@ async fn key<S: Store, C, G: Signer, V, H, P, K>(
     let made = serving
         .ports
         .signer
-        .random(RANDOM)
-        .await
+        .bytes(RANDOM)
+        .ok()
         .map(|bytes| encode_hex(&bytes));
     kept_key(keys, made)
         .await
-        .map(|key| Secret::new(NAME, key.key))
+        .map(|key| Secret::named(NAME, key.key))
         .map_err(unavailable)
 }
 
 /// A new random value, in lowercase hex.
-async fn drawn<S, C, G: Signer, V, H, P, K>(
+fn drawn<S, C, G: Random, V, H, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
 ) -> Result<String, Box<Answered>> {
     serving
         .ports
         .signer
-        .random(RANDOM)
-        .await
+        .bytes(RANDOM)
+        .ok()
         .map(|bytes| encode_hex(&bytes))
         .ok_or(RANDOMLESS)
         .map_err(unavailable)
@@ -541,35 +544,32 @@ async fn drawn<S, C, G: Signer, V, H, P, K>(
 /// What `pending` is sealed under and bound to: the link key, for the
 /// pending purpose, bound to `sign_in`'s source.
 fn sealing(sign_in: &StatusSignIn) -> Sealing<'_> {
-    Sealing {
-        purpose: PENDING_PURPOSE,
-        bound: sign_in.source.as_str().as_bytes(),
-    }
+    Sealing::new(PENDING_PURPOSE, sign_in.source.as_str().as_bytes())
 }
 
 /// The `Set-Cookie` value keeping `pending` sealed for `lasts`, sent back
 /// on the forge's redirect too.
-async fn sealed<S: Store, C, G: Signer, V, H, P, K>(
+async fn sealed<S: Store, C, G: Sealer + Random, V, H, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     sign_in: &StatusSignIn,
     pending: &Pending,
     lasts: SignedDuration,
 ) -> Result<String, Box<Answered>> {
     let key = key(serving).await?;
-    let sealed = serving
-        .ports
-        .signer
-        .seal(&key, sealing(sign_in), &pending.plain())
-        .await
-        .map_err(|error| {
-            unavailable(format!("the pending sign-in could not be sealed: {error}"))
-        })?;
+    let sealed = sealed_with(
+        serving.ports.signer,
+        &key,
+        sealing(sign_in),
+        &pending.plain(),
+    )
+    .await
+    .map_err(|error| unavailable(format!("the pending sign-in could not be sealed: {error}")))?;
     Ok(Held::Pending(sealed).cookie(lasts, false))
 }
 
 /// The pending sign-in `inbound`'s cookie keeps sealed under the kept key,
 /// where it has not ended.
-async fn pending<S: Store, C: Clock, G: Signer, V, H, P, K>(
+async fn pending<S: Store, C: Clock, G: Sealer + Random, V, H, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     sign_in: &StatusSignIn,
     inbound: &Inbound<'_>,
@@ -578,15 +578,11 @@ async fn pending<S: Store, C: Clock, G: Signer, V, H, P, K>(
         return Err(forbidden(UNPENDING));
     };
     let key = key(serving).await?;
-    let opened = serving
-        .ports
-        .signer
-        .open(&key, sealing(sign_in), &sealed)
-        .await;
+    let opened = opened_with(serving.ports.signer, &key, sealing(sign_in), &sealed).await;
     let now = serving.ports.clock.now();
     opened
         .ok()
-        .and_then(|opened| Pending::read(&opened))
+        .and_then(|opened| Pending::read(opened.expose()))
         .filter(|pending| pending.until() > now)
         .ok_or(UNPENDING)
         .map_err(forbidden)

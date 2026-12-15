@@ -11,12 +11,11 @@ mod conformance {
     use std::sync::{Arc, Mutex};
 
     use herald_core::{Entry, Identity, Key, RecordKind, RouteId, Subscription};
-    use herald_ports::{
-        Http, HttpError, Ledger, Method, Request, Response, Secret, Store, StoreError,
-        Subscriptions, Version, Written,
-    };
+    use herald_ports::{Ledger, Store, StoreError, Subscriptions, Version, Written};
     use herald_store_actions_cache::{ActionsCache, ActionsCacheStore, Blobs};
     use herald_testing::store_conformance;
+    use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response};
+    use lunarlight_secret::Secret;
     use serde_json::{Value, json};
 
     const RESULTS: &str = "https://results.example/";
@@ -39,11 +38,7 @@ mod conformance {
     }
 
     fn answer(status: u16, body: &Value) -> Response {
-        Response {
-            status,
-            headers: Vec::new(),
-            body: body.to_string().into_bytes(),
-        }
+        Response::new(status, Headers::new(), body.to_string().into_bytes())
     }
 
     impl State {
@@ -51,11 +46,7 @@ mod conformance {
             if let Some((failing, status, answered)) = &self.fail
                 && failing == method
             {
-                return Response {
-                    status: *status,
-                    headers: Vec::new(),
-                    body: answered.clone().into_bytes(),
-                };
+                return Response::new(*status, Headers::new(), answered.clone().into_bytes());
             }
             assert_eq!(
                 body["version"],
@@ -120,11 +111,11 @@ mod conformance {
             if method == Method::Put {
                 assert!(path.ends_with("?sig=write"));
                 self.uploads.push((key, body));
-                return Response {
-                    status: self.upload_status.unwrap_or(201),
-                    headers: Vec::new(),
-                    body: Vec::new(),
-                };
+                return Response::new(
+                    self.upload_status.unwrap_or(201),
+                    Headers::new(),
+                    Vec::new(),
+                );
             }
             let data = self
                 .entries
@@ -132,18 +123,14 @@ mod conformance {
                 .find(|(held, _)| *held == key)
                 .and_then(|(_, data)| data.clone())
                 .unwrap_or_default();
-            Response {
-                status: 200,
-                headers: Vec::new(),
-                body: data,
-            }
+            Response::new(200, Headers::new(), data)
         }
     }
 
     impl Http for Cache {
         async fn send(&self, request: Request) -> Result<Response, HttpError> {
             let mut state = self.state.lock().unwrap();
-            let url = request.url.expose();
+            let url = request.url.expose().to_string();
             if let Some(method) = url.strip_prefix(SERVICE) {
                 assert_eq!(
                     request
@@ -151,14 +138,14 @@ mod conformance {
                         .iter()
                         .find(|(name, _)| name == "Authorization")
                         .map(|(_, value)| value.redacted()),
-                    Some("Bearer «secret:ACTIONS_RUNTIME_TOKEN»".to_owned())
+                    Some("Bearer [REDACTED:ACTIONS_RUNTIME_TOKEN]".to_owned())
                 );
                 let body: Value = serde_json::from_slice(&request.body).unwrap_or(Value::Null);
                 return Ok(state.twirp(method, &body));
             }
             assert_eq!(
                 request.url.redacted(),
-                "«secret:the Actions cache's signed URL»"
+                "[REDACTED:the Actions cache's signed URL]"
             );
             Ok(state.blob(request.method, &url, request.body))
         }
@@ -184,7 +171,7 @@ mod conformance {
     ];
 
     fn store(cache: &Cache) -> ActionsCacheStore<'static, Cache> {
-        ActionsCache::new(RESULTS, Secret::new("ACTIONS_RUNTIME_TOKEN", "t"), None)
+        ActionsCache::new(RESULTS, Secret::named("ACTIONS_RUNTIME_TOKEN", "t"), None)
             .keeping(&EVERY)
             .store(cache.clone(), blobs(cache))
     }
@@ -206,13 +193,13 @@ mod conformance {
     #[test]
     fn the_store_keeps_only_its_ledger_cursors_schedules_and_deliveries_unless_told() {
         let cache = Cache::default();
-        let plain = ActionsCache::new(RESULTS, Secret::new("ACTIONS_RUNTIME_TOKEN", "t"), None)
+        let plain = ActionsCache::new(RESULTS, Secret::named("ACTIONS_RUNTIME_TOKEN", "t"), None)
             .store(cache.clone(), blobs(&cache));
         assert!(plain.cursors().is_some() && plain.deliveries().is_some());
         assert!(plain.subscriptions().is_none() && plain.inboxes().is_none());
         assert!(plain.pins().is_none() && plain.notes().is_none());
         assert!(plain.announcements().is_none());
-        let told = ActionsCache::new(RESULTS, Secret::new("ACTIONS_RUNTIME_TOKEN", "t"), None)
+        let told = ActionsCache::new(RESULTS, Secret::named("ACTIONS_RUNTIME_TOKEN", "t"), None)
             .keeping(&[RecordKind::Pins])
             .store(cache.clone(), blobs(&cache));
         assert!(told.pins().is_some() && told.notes().is_none());
@@ -301,7 +288,7 @@ mod conformance {
         let cache = Cache::default();
         let entry = Entry::new(key("a"));
         pollster::block_on(store(&cache).put_entry(&entry, None)).unwrap();
-        let tagged = ActionsCache::new(RESULTS, Secret::new("ACTIONS_RUNTIME_TOKEN", "t"), None)
+        let tagged = ActionsCache::new(RESULTS, Secret::named("ACTIONS_RUNTIME_TOKEN", "t"), None)
             .keeping(&EVERY)
             .refusing(Some("this run is on refs/tags/v1".to_owned()))
             .store(cache.clone(), blobs(&cache));
@@ -471,7 +458,7 @@ mod conformance {
 
     impl Http for Unreachable {
         async fn send(&self, _: Request) -> Result<Response, HttpError> {
-            Err(HttpError::TimedOut)
+            Err(herald_testing::late())
         }
     }
 
@@ -479,14 +466,16 @@ mod conformance {
     fn an_unreachable_cache_is_an_unavailable_store() {
         let cache = ActionsCache::new(
             "https://results.example/",
-            Secret::new("ACTIONS_RUNTIME_TOKEN", "t"),
+            Secret::named("ACTIONS_RUNTIME_TOKEN", "t"),
             Some("state"),
         );
         assert_eq!(cache.results(), "https://results.example");
         let store = cache.store(Unreachable, Box::new(|_| Ok(Unreachable)));
         assert_eq!(
             pollster::block_on(store.entry(&key("a"))),
-            Err(unavailable("the host did not answer in time"))
+            Err(unavailable(
+                "https://elsewhere.example did not answer in time: no answer is scripted"
+            ))
         );
         assert!(format!("{:?}", store.records()).contains("CacheRecords"));
     }

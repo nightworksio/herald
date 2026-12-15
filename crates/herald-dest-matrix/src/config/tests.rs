@@ -1,6 +1,7 @@
 use herald_core::{ReadBack, Waits};
 use herald_kinds::{Connect, Effect};
 use herald_testing::FakeSecrets;
+use lunarlight_http::Headers;
 use serde_json::{Value, json};
 
 use super::*;
@@ -38,8 +39,8 @@ fn nothing(_: &str) -> Result<String, String> {
     Err("no file".to_owned())
 }
 
-fn token() -> Secret {
-    Secret::new("HERALD_MATRIX_TOKEN", "bot-token")
+fn token() -> Secret<String> {
+    Secret::named("HERALD_MATRIX_TOKEN", "bot-token")
 }
 
 fn secrets() -> FakeSecrets {
@@ -90,11 +91,7 @@ fn read(interacting: &Interacting, method: &str, path: &[&str], body: &Value) ->
 }
 
 fn response(status: u16, body: &Value) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }
+    Response::new(status, Headers::new(), body.to_string().into_bytes())
 }
 
 #[test]
@@ -225,7 +222,7 @@ fn commands_are_taken_with_the_tokens_the_homeserver_and_herald_present() {
     let pushed = interacted(&options(Some(appservice())));
     assert_eq!(
         pushed.homeserver_token(),
-        Some(&Secret::new("HERALD_MATRIX_HS", "hs-token"))
+        Some(&Secret::named("HERALD_MATRIX_HS", "hs-token"))
     );
     assert_eq!(Interacts::api(&pushed), "https://matrix.example");
     assert_eq!(

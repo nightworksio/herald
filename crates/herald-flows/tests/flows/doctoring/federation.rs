@@ -12,7 +12,8 @@ use herald_testing::{FakeSecrets, FakeSigner};
 
 use super::{actions, loaded};
 
-const OWN: [u8; 32] = [b'k'; 32];
+const OWN_SEED: u8 = b'k';
+const OWN: [u8; 32] = [OWN_SEED; 32];
 const PINNED: [u8; 32] = [5; 32];
 
 /// The section of a config with a key set here and one not, a private
@@ -60,7 +61,8 @@ destination = "mirror"
 "#,
         pinned = ed25519_public(&PINNED),
     ));
-    let secrets = FakeSecrets::default().with("HERALD_FED_KEY", str::from_utf8(&OWN).unwrap());
+    let secrets =
+        FakeSecrets::default().with("HERALD_FED_KEY", &herald_testing::ed25519_pem(OWN_SEED));
     pollster::block_on(federation(
         &config,
         &actions(),

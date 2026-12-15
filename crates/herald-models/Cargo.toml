@@ -12,6 +12,8 @@ publish.workspace = true
 [dependencies]
 herald-core.workspace = true
 herald-ports.workspace = true
+lunarlight-http.workspace = true
+lunarlight-secret.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 

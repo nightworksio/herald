@@ -7,7 +7,9 @@ use herald_core::status;
 use herald_kinds::{
     Approval, BotApprover, BotApproving, Holds, MOST_COMMITS, OpenPull, SignsIn as _, Unpolled,
 };
-use herald_ports::{Boxed, DynHttp, Erased, Http as _, Method, Secret};
+use herald_ports::{Answered as _, Answering as _, Boxed};
+use lunarlight_http::{DynHttp, Method};
+use lunarlight_secret::Secret;
 
 use super::stored::Approved;
 use super::{Access, ForgeRerunner};
@@ -120,17 +122,14 @@ impl BotApprover for HeraldApprover {
             let reads = &self.reads;
             let url = format!("{}/members/all/{id}", reads.base(repository)?);
             let request = reads.request(Method::Get, url, reads.read.as_ref());
-            let answer = Erased(api)
-                .send(request)
-                .await
-                .map_err(Unpolled::unreachable)?;
+            let answer = api.answer(request).await.map_err(Unpolled::unreachable)?;
             if answer.status == status::NOT_FOUND {
                 return Ok(Holds::Nothing);
             }
             let what = "a person's role";
             crate::limited::checked(reads.forge, what, &answer)?;
-            let access: Access =
-                herald_wire::read(what, reads.parse, &answer.body).map_err(Unpolled::unreadable)?;
+            let access: Access = herald_wire::read(what, reads.parse, answer.whole())
+                .map_err(Unpolled::unreadable)?;
             Ok(gitlab_role(access.access_level).map_or(Holds::Nothing, Holds::Role))
         })
     }
@@ -138,7 +137,7 @@ impl BotApprover for HeraldApprover {
     fn user<'a>(
         &'a self,
         api: &'a dyn DynHttp,
-        token: &'a Secret,
+        token: &'a Secret<String>,
     ) -> Boxed<'a, Result<(u64, String), Unpolled>> {
         Box::pin(self.reads.user_of(api, token))
     }
@@ -146,7 +145,7 @@ impl BotApprover for HeraldApprover {
     fn approved_by<'a>(
         &'a self,
         api: &'a dyn DynHttp,
-        token: &'a Secret,
+        token: &'a Secret<String>,
         approval: Approval<'a>,
     ) -> Boxed<'a, Result<Vec<String>, Unpolled>> {
         Box::pin(self.reads.approved_with(api, token, approval))

@@ -4,7 +4,8 @@
 
 use herald_core::Delivery;
 use herald_kinds::{Probe, Recorded};
-use herald_ports::Http;
+use herald_ports::{Answered as _, Answering as _};
+use lunarlight_http::Http;
 use serde::Deserialize;
 
 use crate::acts::{acts, needed};
@@ -95,7 +96,7 @@ pub(crate) struct Placed<'a> {
 /// What the bot `bot` lacks in the channel `placed` names, of what a route
 /// delivering as `delivery`, its announcements `recorded` so, needs, asked
 /// through `http`.
-pub(crate) async fn lacking<H: Http>(
+pub(crate) async fn lacking<H: Http + ?Sized>(
     discord: &Discord,
     http: &H,
     (bot, placed): (&str, Placed<'_>),
@@ -147,14 +148,14 @@ pub(crate) async fn lacking<H: Http>(
 }
 
 /// The bot's membership of `guild`, read through `http`, or why it is not.
-async fn member<H: Http>(
+async fn member<H: Http + ?Sized>(
     discord: &Discord,
     http: &H,
     guild: &str,
     bot: &str,
 ) -> Result<Member, String> {
     let path = path(&["guilds", guild, "members", bot]).map_err(|declined| declined.to_string())?;
-    let answer = http.send(get(discord, &path)).await.map_err(|error| {
+    let answer = http.answer(get(discord, &path)).await.map_err(|error| {
         format!("Discord could not be asked which roles the bot holds: {error}")
     })?;
     if !answer.succeeded() {
@@ -163,7 +164,7 @@ async fn member<H: Http>(
             answer.status
         ));
     }
-    serde_json::from_slice(&answer.body)
+    serde_json::from_slice(answer.whole())
         .map_err(|_| "Discord's answer did not say which roles the bot holds".to_owned())
 }
 

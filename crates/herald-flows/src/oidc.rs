@@ -16,11 +16,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use herald_config::{App, Config, Oidc, Replay, Taking};
 use herald_core::{
-    IdToken, KeySet, Signatures, TokenAlgorithm, TokenRules, Untaken, digest, discovery_of,
-    jwks_uri,
+    IdToken, KeySet, TokenAlgorithm, TokenRules, Untaken, digest, discovery_of, jwks_uri,
 };
-use herald_ports::{Admitted, Algorithm, Deliveries, DynVerifier, Erased, Http, Store, Verifier};
+use herald_ports::{Admitted, Deliveries, Store};
 use jiff::Timestamp;
+use lunarlight_crypto::DynVerifier;
+use lunarlight_http::Http;
 
 use crate::published::{Publisher, got, keys};
 
@@ -99,9 +100,7 @@ pub(crate) async fn taken<'c, S: Store, H: Http>(
     .await?;
     let key = keys.key(token.key_id()).ok_or(Untaken::Key)?;
     let rules = TokenRules::id_token(&entry.issuer, &entry.audience, (entry.skew, entry.lifetime));
-    let (issued, expires) = token
-        .checked(&rules, key, &Checking(&Erased(verifier)), now)
-        .await?;
+    let (issued, expires) = token.checked(&rules, key, verifier, now).await?;
     let (app, found, entry) = matched(&token, &held)?;
     let valid = (issued.ok_or(Untaken::Time(Untaken::NO_ISSUE))?, expires);
     if found.replay == Replay::Once {
@@ -189,29 +188,6 @@ fn matched<'c>(
         }
     }
     Err(first.unwrap_or(Untaken::Issuer))
-}
-
-/// What checks a signature made with `algorithm`.
-const fn signed_with(algorithm: TokenAlgorithm) -> Algorithm {
-    match algorithm {
-        TokenAlgorithm::Rs256 => Algorithm::RsaSha256,
-    }
-}
-
-/// An ID token's signature checked by herald's verifier.
-pub(crate) struct Checking<'v, V>(pub(crate) &'v V);
-
-impl<V: Verifier> Signatures for Checking<'_, V> {
-    fn hold(
-        &self,
-        algorithm: TokenAlgorithm,
-        key: &[u8],
-        message: &[u8],
-        signature: &[u8],
-    ) -> impl Future<Output = bool> + Send {
-        self.0
-            .verify(signed_with(algorithm), key, message, signature)
-    }
 }
 
 /// The key set of `entry`'s issuer and its body as read through `http`

@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 
 use herald_core::{Options, Question};
-use herald_ports::{Response, Secret};
+use lunarlight_http::{Headers, Response};
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 use super::*;
@@ -27,7 +28,7 @@ fn model(speaks: Speaks, key: Option<&str>, header: KeyHeader) -> Model {
         speaks,
         base: "https://models.example/v1/".to_owned(),
         model: "pinned-1".to_owned(),
-        key: key.map(|key| Secret::new("HERALD_MODEL_KEY", key)),
+        key: key.map(|key| Secret::named("HERALD_MODEL_KEY", key)),
         header,
         most: 1_000,
         tokens: 512,
@@ -45,11 +46,11 @@ impl Model {
     }
 }
 
-fn body(request: &herald_ports::Request) -> Value {
+fn body(request: &lunarlight_http::Request) -> Value {
     serde_json::from_slice(&request.body).unwrap()
 }
 
-fn headers(request: &herald_ports::Request) -> Vec<(String, String)> {
+fn headers(request: &lunarlight_http::Request) -> Vec<(String, String)> {
     request
         .headers
         .iter()
@@ -67,15 +68,18 @@ fn typesafe_is_asked_every_question_as_a_choice_of_the_state() {
     }];
     let request = model(Speaks::TypeSafe, Some("sk-1"), KeyHeader::Bearer)
         .sent("{\"title\":\"Fix\"}", &questions);
-    assert_eq!(request.url.expose(), "https://models.example/v1/systemone");
-    assert_eq!(request.most, 1_000);
+    assert_eq!(
+        request.url.expose().as_str(),
+        "https://models.example/v1/systemone"
+    );
+    assert_eq!(request.most, Some(1_000));
     assert_eq!(
         headers(&request),
         [
             ("Content-Type".to_owned(), "application/json".to_owned()),
             (
                 "Authorization".to_owned(),
-                "Bearer «secret:HERALD_MODEL_KEY»".to_owned()
+                "Bearer [REDACTED:HERALD_MODEL_KEY]".to_owned()
             )
         ]
     );
@@ -108,12 +112,15 @@ fn an_openai_server_is_told_the_questions_and_sent_the_state_as_data() {
     )
     .sent(HOSTILE, &questions);
     assert_eq!(
-        request.url.expose(),
+        request.url.expose().as_str(),
         "https://models.example/v1/chat/completions"
     );
     assert_eq!(
         headers(&request)[1],
-        ("api-key".to_owned(), "«secret:HERALD_MODEL_KEY»".to_owned())
+        (
+            "api-key".to_owned(),
+            "[REDACTED:HERALD_MODEL_KEY]".to_owned()
+        )
     );
     let sent = body(&request);
     assert_eq!(sent["model"], "pinned-1");
@@ -152,11 +159,7 @@ fn an_openai_server_is_told_the_questions_and_sent_the_state_as_data() {
 }
 
 fn answered(status: u16, body: &Value) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }
+    Response::new(status, Headers::new(), body.to_string().into_bytes())
 }
 
 #[test]

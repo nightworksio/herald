@@ -6,13 +6,15 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use herald_config::{Config, RouteConfig};
 use herald_core::{
-    Algorithm, Announcement, Entry, Event, Facts, Pinning, RouteId, SecretRef, Step, Visibility,
-    itself, status, steps,
+    Announcement, Entry, Event, Facts, Pinning, RouteId, SecretRef, Step, Visibility, itself,
+    status, steps,
 };
 use herald_kinds::{Proving, Reached, Signing};
 use herald_peers::discovery::Instance;
 use herald_peers::jcs::canonical;
-use herald_ports::{CryptoError, Http, HttpError, Request, Response, Secret, Signer};
+use lunarlight_crypto::{Algorithm, CryptoError, PrivateKey, PublicKey, Signer, SigningKey};
+use lunarlight_http::{Headers, Http, HttpError, Request, Response};
+use lunarlight_secret::Secret;
 
 use crate::announce::{PRIVATE, UNSHARED};
 use crate::preview::talking::{Conversation, Talking};
@@ -54,12 +56,11 @@ impl Http for Recording {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .push(request);
-        ready(Ok(Response {
-            status: status::OK,
-            headers: Vec::new(),
-            body: format!(r#"{{"id":"{DRY_ID}","access_token":"{DRY_ID}","expires_in":3600}}"#)
-                .into_bytes(),
-        }))
+        ready(Ok(Response::new(
+            status::OK,
+            Headers::new(),
+            format!(r#"{{"id":"{DRY_ID}","access_token":"{DRY_ID}","expires_in":3600}}"#),
+        )))
     }
 }
 
@@ -69,21 +70,23 @@ struct Unsigning;
 impl Signer for Unsigning {
     fn sign(
         &self,
-        _: Algorithm,
-        key: &Secret,
+        algorithm: Algorithm,
+        key: SigningKey<'_>,
         _: &[u8],
     ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
-        ready(Err(CryptoError::BadKey {
-            name: key.name().to_owned(),
+        ready(Err(CryptoError::WrongKey {
+            algorithm,
+            name: key.name().map(str::to_owned),
         }))
     }
 
     fn public(
         &self,
-        algorithm: Algorithm,
-        key: &Secret,
-    ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
-        self.sign(algorithm, key, &[])
+        key: &PrivateKey,
+    ) -> impl Future<Output = Result<PublicKey, CryptoError>> + Send {
+        ready(Err(CryptoError::Refused {
+            name: key.name().map(str::to_owned),
+        }))
     }
 }
 
@@ -145,26 +148,26 @@ pub enum Proof {
 }
 
 impl Proof {
-    /// How it is named: a key as `«secret:NAME»`, a token as what it is.
+    /// How it is named: a key as `[REDACTED:NAME]`, a token as what it is.
     #[must_use]
     pub fn named(&self) -> String {
         match self {
-            Self::Key(name) => Secret::new(name.clone(), String::new()).redacted(),
+            Self::Key(name) => Secret::<String>::named(name.clone(), String::new()).redacted(),
             Self::IdToken => crate::announce::ASKED.to_owned(),
         }
     }
 }
 
-/// The secret `reference` names, holding no value: shown as `«secret:NAME»`
-/// wherever a value would be.
-fn placeholder(reference: &SecretRef) -> Secret {
-    Secret::new(reference.secret.clone(), String::new())
+/// The secret `reference` names as Lunarlight's stand-in for it: shown as
+/// `[REDACTED:NAME]` wherever a value would be.
+fn placeholder(reference: &SecretRef) -> Secret<String> {
+    Secret::stand_in(reference.secret.clone())
 }
 
 /// What the route `id` of `config` sends to post `announcement` first:
 /// each step its delivery asks of its destination, written by the
-/// destination's own request builder, every secret a placeholder that holds
-/// no value, every id an earlier step's answer gives [`DRY_ID`], and nothing
+/// destination's own request builder, every secret Lunarlight's stand-in
+/// for it, every id an earlier step's answer gives [`DRY_ID`], and nothing
 /// sent (ADR-0095). Where its pins are kept in the store, it unpins
 /// nothing: a route's first post finds no pin of its own there.
 pub async fn wired(
@@ -262,7 +265,7 @@ fn envelope(config: &Config, reached: &Reached, event: &Event) -> Option<Wire> {
         return Some(served(
             enveloped_as(config, (event, Visibility::Public), fed.feeding.envelope),
             Publisher::Feed,
-            Proof::Key(fed.key.name().to_owned()),
+            Proof::Key(fed.key.name().unwrap_or_default().to_owned()),
         ));
     }
     let pushed = reached.pushes()?;
@@ -270,7 +273,7 @@ fn envelope(config: &Config, reached: &Reached, event: &Event) -> Option<Wire> {
         return Some(Wire::Unsent(UNSHARED));
     }
     let proof = match pushed.proving {
-        Proving::Key(key) => Proof::Key(key.name().to_owned()),
+        Proving::Key(key) => Proof::Key(key.name().unwrap_or_default().to_owned()),
         Proving::IdToken { .. } => Proof::IdToken,
     };
     Some(served(
@@ -320,21 +323,32 @@ fn served(document: Option<String>, by: Publisher, proof: Proof) -> Wire {
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_crypto::SharedKey;
+    use lunarlight_secret::STAND_IN;
+
     use super::*;
 
     #[test]
     fn the_signer_of_a_preview_signs_nothing_and_names_the_key() {
-        let key = Secret::new("HERALD_ACTOR_KEY", String::new());
-        let refused = CryptoError::BadKey {
-            name: "HERALD_ACTOR_KEY".to_owned(),
-        };
+        let shared = SharedKey::from_text(&Secret::named("HOOK_SECRET", STAND_IN)).unwrap();
         assert_eq!(
-            pollster::block_on(Unsigning.sign(Algorithm::RsaSha256, &key, b"message")),
-            Err(refused.clone())
+            pollster::block_on(Unsigning.sign(
+                Algorithm::HmacSha256,
+                SigningKey::Shared(&shared),
+                b"message"
+            )),
+            Err(CryptoError::WrongKey {
+                algorithm: Algorithm::HmacSha256,
+                name: Some("HOOK_SECRET".to_owned())
+            })
         );
+        let key = herald_testing::ed25519_key("HERALD_FEED_KEY", 7);
+        let key = PrivateKey::from_pem(&key).unwrap();
         assert_eq!(
-            pollster::block_on(Unsigning.public(Algorithm::RsaSha256, &key)),
-            Err(refused)
+            pollster::block_on(Unsigning.public(&key)),
+            Err(CryptoError::Refused {
+                name: Some("HERALD_FEED_KEY".to_owned())
+            })
         );
     }
 }

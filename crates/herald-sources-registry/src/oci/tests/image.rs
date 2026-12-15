@@ -6,11 +6,11 @@ use herald_core::{
 };
 use herald_kinds::{Permit, Poll, Probed, Unpolled, When, declares};
 use herald_testing::{ScriptedHttp, undeclared};
+use herald_wire::oci::Failure;
 use jiff::Timestamp;
 
 use super::super::image::{Image, invalid};
 use super::*;
-use herald_wire::oci::Failure;
 
 const REGISTRY: &str = "https://registry.example";
 
@@ -18,7 +18,7 @@ const CONFIG: &str = "sha256:c0ffee";
 
 const PLATFORM: &str = "sha256:beef";
 
-fn image(options: &OciOptions, token: Option<Secret>) -> Image {
+fn image(options: &OciOptions, token: Option<Secret<String>>) -> Image {
     let repository = options.repository.clone().unwrap_or_default();
     Image::new(
         Arc::new(reaching(options, token)),
@@ -64,7 +64,8 @@ fn config(created: &str) -> Response {
 
 fn undated(response: Response) -> Response {
     Response {
-        headers: Vec::new(),
+        most: usize::MAX,
+        headers: Headers::new(),
         ..response
     }
 }

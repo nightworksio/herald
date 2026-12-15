@@ -5,7 +5,8 @@ use herald_flows::{
     Admission, Applying, PlansAsked, RerunApplied, RerunPlans, SigningIn, Stop, rerun_apply,
     rerun_plans,
 };
-use herald_ports::{Base, Keyring, Store, Timer};
+use herald_ports::{Base, Keyring, Store};
+use lunarlight_clock::Timer;
 
 use super::{Composed, ServingOn, TIMEOUT_MS, Through};
 use crate::counted::Counted;

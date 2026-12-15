@@ -9,8 +9,9 @@ use herald_compose::{Host, Hosting, ServingOn, Through, Told, told};
 use herald_config::{Config, Uses};
 use herald_flows::ROUND_SECRET;
 use herald_native::{NativeSockets, TokioTimer};
-use herald_ports::{Keyring, Secret, Store};
+use herald_ports::{Keyring, Store};
 use herald_server::{Heard, HostTimers, Limits, serve};
+use lunarlight_secret::Secret;
 
 use super::output::Logged;
 use super::stores::composed;
@@ -21,7 +22,7 @@ struct Listening<'a, 'o, F> {
     sockets: NativeSockets,
     listener: tokio::net::TcpListener,
     timers: Option<HostTimers<'a>>,
-    secret: Option<Secret>,
+    secret: Option<Secret<String>>,
     out: RefCell<&'a mut Logged<'o>>,
     stop: F,
 }
@@ -155,7 +156,7 @@ pub(crate) async fn serving(
     let secret = vars
         .get(ROUND_SECRET)
         .filter(|value| !value.is_empty())
-        .map(|value| Secret::new(ROUND_SECRET, value.clone()));
+        .map(|value| Secret::named(ROUND_SECRET, value.clone()));
     let address = listen
         .map(ToOwned::to_owned)
         .or_else(|| vars.get(LISTEN).filter(|value| !value.is_empty()).cloned())

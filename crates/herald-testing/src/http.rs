@@ -3,13 +3,15 @@
 use std::collections::VecDeque;
 use std::sync::Mutex;
 
-use herald_ports::{Http, HttpError, Request, Response};
+use lunarlight_http::{Http, HttpError, Request, Response, UnansweredKind};
+use lunarlight_secret::SecretText;
 use serde_json::Value;
 
 use crate::lock;
 
 /// An `Http` answering each request with the next scripted response, and
-/// keeping each request; a request past the last answer times out.
+/// keeping each request; a request past the last answer times out, as
+/// [`UNSCRIPTED`] says.
 #[derive(Debug)]
 pub struct ScriptedHttp {
     answers: Mutex<VecDeque<Response>>,
@@ -74,29 +76,66 @@ impl ScriptedHttp {
     }
 }
 
+/// Why a request past the last scripted answer timed out.
+pub const UNSCRIPTED: &str = "no answer is scripted";
+
+/// `request`'s timing out, as a fake that has no answer for it says.
+#[must_use]
+pub fn timed_out(request: &Request) -> HttpError {
+    HttpError::new(UnansweredKind::TimedOut, &request.url, UNSCRIPTED)
+}
+
+/// What a [`ScriptedHttp`] past its last answer says of a request to `url`.
+#[must_use]
+pub fn unscripted(url: &str) -> HttpError {
+    HttpError::new(
+        UnansweredKind::TimedOut,
+        &SecretText::plain(url),
+        UNSCRIPTED,
+    )
+}
+
+/// Where a scripted failure was asked to go.
+pub const ELSEWHERE: &str = "https://elsewhere.example";
+
+/// A request to [`ELSEWHERE`] that came to no answer, as `kind` says.
+#[must_use]
+pub fn unanswered(kind: UnansweredKind) -> HttpError {
+    HttpError::new(kind, &SecretText::plain(ELSEWHERE), UNSCRIPTED)
+}
+
+/// A request to [`ELSEWHERE`] that timed out.
+#[must_use]
+pub fn late() -> HttpError {
+    unanswered(UnansweredKind::TimedOut)
+}
+
 impl Http for ScriptedHttp {
     #[expect(
         clippy::unused_async_trait_impl,
         reason = "a fake answers at once, and is written as the async trait it fakes"
     )]
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
+        let late = timed_out(&request);
         lock(&self.requests).push(request);
-        lock(&self.answers).pop_front().ok_or(HttpError::TimedOut)
+        lock(&self.answers).pop_front().ok_or(late)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use herald_ports::{Method, SecretText};
+    use lunarlight_http::{Headers, Method};
+    use lunarlight_secret::SecretText;
 
     use super::*;
 
     #[test]
     fn a_scripted_http_answers_in_order_keeps_each_request_and_then_times_out() {
         let http = ScriptedHttp::new(vec![Response {
+            most: usize::MAX,
             status: 200,
-            headers: Vec::new(),
-            body: b"{}".to_vec(),
+            headers: Headers::new(),
+            body: Some(b"{}".to_vec()),
         }]);
         let first = Request::new(Method::Post, SecretText::plain("https://a.example/x"))
             .conditional(Some("\"e\""), None);
@@ -107,8 +146,8 @@ mod tests {
         let second = Request::new(Method::Get, SecretText::plain("https://a.example/y"));
         assert_eq!(pollster::block_on(http.send(first)).unwrap().status, 200);
         assert_eq!(
-            pollster::block_on(http.send(second)),
-            Err(HttpError::TimedOut)
+            pollster::block_on(http.send(second.clone())),
+            Err(timed_out(&second))
         );
         assert_eq!(
             http.asked(),
@@ -122,7 +161,10 @@ mod tests {
             [("POST", "/x".to_owned()), ("GET", "/y".to_owned())]
         );
         assert_eq!(http.requests().len(), 2);
-        assert_eq!(http.requests()[1].url.expose(), "https://a.example/y");
+        assert_eq!(
+            http.requests()[1].url.expose().as_str(),
+            "https://a.example/y"
+        );
         assert_eq!(http.bodies(), [serde_json::json!({"a": 1}), Value::Null]);
     }
 }

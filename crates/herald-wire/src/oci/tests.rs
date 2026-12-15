@@ -1,6 +1,6 @@
-use herald_ports::Response;
 use herald_testing::ScriptedHttp;
 use jiff::Timestamp;
+use lunarlight_http::{Headers, Response};
 
 use super::*;
 
@@ -12,16 +12,13 @@ const CHALLENGE: &str =
     r#"Bearer realm="https://ghcr.io/token",service="ghcr.io",scope="repository:acme/app:pull""#;
 
 fn answer(status: u16, body: &str) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.as_bytes().to_vec(),
-    }
+    Response::new(status, Headers::new(), body.as_bytes().to_vec())
 }
 
 fn challenged() -> Response {
     Response {
-        headers: vec![("WWW-Authenticate".to_owned(), CHALLENGE.to_owned())],
+        most: usize::MAX,
+        headers: Headers::received([("WWW-Authenticate", CHALLENGE)]),
         ..answer(401, "")
     }
 }
@@ -57,12 +54,12 @@ fn pulled(
     pollster::block_on(repository.pulled(http, unseen, most, now()))
 }
 
-fn authorization(request: &herald_ports::Request) -> Option<String> {
+fn authorization(request: &lunarlight_http::Request) -> Option<String> {
     request
         .headers
         .iter()
         .find(|(name, _)| name.eq_ignore_ascii_case("Authorization"))
-        .map(|(_, value)| value.expose())
+        .map(|(_, value)| value.expose().to_string())
 }
 
 #[test]
@@ -84,12 +81,12 @@ fn a_public_pull_lists_every_tag_with_an_anonymous_token_and_dates_the_last_unse
     );
     let requests = http.requests();
     assert_eq!(
-        requests[1].url.expose(),
+        requests[1].url.expose().as_str(),
         "https://ghcr.io/token?service=ghcr.io&scope=repository%3Aacme%2Fapp%3Apull"
     );
     assert_eq!(authorization(&requests[1]), None);
     assert_eq!(
-        requests[3].url.expose(),
+        requests[3].url.expose().as_str(),
         "https://ghcr.io/v2/acme/app/manifests/2.0"
     );
     assert_eq!(requests.len(), 4);
@@ -101,7 +98,7 @@ fn a_pull_with_credentials_takes_them_to_the_token_service_as_basic_and_its_toke
         GHCR_URL,
         Some((
             "herald".to_owned(),
-            herald_ports::Secret::new("GITHUB_TOKEN", "job-token"),
+            lunarlight_secret::Secret::named("GITHUB_TOKEN", "job-token"),
         )),
     );
     let http = ScriptedHttp::new(vec![
@@ -152,10 +149,11 @@ fn a_repository_the_registry_has_none_of_lists_nothing_and_fails_a_pull() {
     assert_eq!(failure.why, "the registry has no repository acme/app");
     assert_eq!(failure.status, Some(404));
     let paged = Response {
-        headers: vec![(
+        most: usize::MAX,
+        headers: Headers::received(vec![(
             "Link".to_owned(),
             r#"</v2/acme/app/tags/list?n=1000&last=1.0>; rel="next""#.to_owned(),
-        )],
+        )]),
         ..tags(&["1.0"])
     };
     let http = ScriptedHttp::new(vec![paged, answer(404, "")]);
@@ -223,7 +221,8 @@ fn blob(reached: &Reached, http: &ScriptedHttp) -> Result<Blob, Failure> {
 
 fn redirect(location: &str) -> Response {
     Response {
-        headers: vec![("Location".to_owned(), location.to_owned())],
+        most: usize::MAX,
+        headers: Headers::received(vec![("Location".to_owned(), location.to_owned())]),
         ..answer(307, "")
     }
 }
@@ -252,7 +251,7 @@ fn a_blob_redirected_on_the_registry_is_asked_with_its_token_and_on_its_blob_hos
         assert_eq!(read.status, 200);
         let requests = http.requests();
         assert_eq!(requests.len(), 4);
-        assert_eq!(requests[3].url.expose(), asked);
+        assert_eq!(requests[3].url.expose().as_str(), asked);
         assert_eq!(authorization(&requests[3]).as_deref(), token);
     }
 }
@@ -281,10 +280,11 @@ fn a_blob_redirected_anywhere_else_or_to_an_address_naming_a_user_is_not_followe
 
 fn challenged_from(origin: &str) -> Response {
     Response {
-        headers: vec![(
+        most: usize::MAX,
+        headers: Headers::received(vec![(
             "WWW-Authenticate".to_owned(),
             format!(r#"Bearer realm="{origin}/token",service="registry""#),
-        )],
+        )]),
         ..answer(401, "")
     }
 }
@@ -314,7 +314,7 @@ fn a_token_is_asked_of_the_auth_the_registry_trusts_and_of_no_other_origin() {
     );
     let requests = http.requests();
     assert_eq!(
-        requests[1].url.expose(),
+        requests[1].url.expose().as_str(),
         "https://auth.example/token?service=registry&scope=repository%3Aacme%2Fapp%3Apull"
     );
     assert_eq!(authorization(&requests[2]).as_deref(), Some("Bearer anon"));
@@ -342,10 +342,11 @@ fn a_listing_may_hold_as_many_tags_as_most_tags_and_not_one_more() {
 fn a_tag_whose_image_names_no_time_is_dated_when_the_registry_answered_for_it() {
     let reached = Reached::naming(GHCR_URL, None);
     let manifest = Response {
-        headers: vec![(
+        most: usize::MAX,
+        headers: Headers::received(vec![(
             "Date".to_owned(),
             "Tue, 17 Nov 2026 11:00:00 GMT".to_owned(),
-        )],
+        )]),
         ..answer(200, r#"{"config":{"digest":"sha256:a"}}"#)
     };
     let http = ScriptedHttp::new(vec![

@@ -1,41 +1,41 @@
-use std::sync::Arc;
 use std::time::Duration;
 
-use futures_util::{SinkExt as _, StreamExt as _};
-use herald_compose::SocketReach;
-use herald_ports::{Frame, HttpError, SecretText, Socket, Sockets};
-use rustls::ClientConfig;
-use tokio::net::TcpStream;
-use tokio::time::{Instant, timeout, timeout_at};
-use tokio_tungstenite::tungstenite::Message;
-use tokio_tungstenite::{Connector, MaybeTlsStream, WebSocketStream};
+use herald_compose::{SocketReach, unqueried};
+use lunarlight_clock::Timeout;
+use lunarlight_egress::{Egress, Outward, Policy};
+use lunarlight_egress_tokio::{BuildError, Native, SystemResolver};
+use lunarlight_http::{HttpError, UnansweredKind};
+use lunarlight_secret::SecretText;
+use lunarlight_socket::{DynWebSocket, Handshake, Received, WebSocket, WebSockets};
+use tokio::time::{Instant, timeout_at};
 
-use crate::http::{BuildError, provider, tls};
-
-/// `Sockets` over `tokio-tungstenite` with rustls and the Mozilla roots,
-/// opening `wss` connections under the domains it is given alone, and plain
-/// `ws` only on a loopback host (ADR-0007). A connection that hears nothing
-/// for its silence is pinged, and taken as lost where it hears nothing for
-/// as long again; one that does not open within its silence is not opened.
+/// `WebSockets` over Lunarlight's tokio egress, opening `wss` connections
+/// under the domains it is given alone, and plain `ws` only on a loopback
+/// host (ADR-0007), each directly, to the URL of its handshake alone. A
+/// connection that does not open within its silence is not opened, and one
+/// that hears nothing for its silence is pinged, and taken as broken off
+/// where it hears nothing for as long again.
 #[derive(Debug, Clone)]
 pub struct NativeSockets {
     reach: SocketReach,
-    tls: Arc<ClientConfig>,
+    sockets: Egress<Native, SystemResolver>,
     silence: Duration,
 }
 
-/// One connection [`NativeSockets`] opened.
-#[derive(Debug)]
+/// One connection [`NativeSockets`] opened, held to its silence. A read
+/// that broke off is the last: each after it says the socket closed.
 pub struct NativeSocket {
-    stream: WebSocketStream<MaybeTlsStream<TcpStream>>,
+    place: SecretText,
+    socket: Box<dyn DynWebSocket>,
     silence: Duration,
     heard: Instant,
     pinged: bool,
+    ended: bool,
 }
 
 impl NativeSockets {
-    /// Sockets reaching only hosts under `domains`, each connection pinged
-    /// after `silence` and lost after as long again.
+    /// Sockets reaching only hosts under `domains`, each connection opened
+    /// within `silence`, pinged after it and lost after as long again.
     ///
     /// # Errors
     ///
@@ -44,71 +44,74 @@ impl NativeSockets {
         domains: impl IntoIterator<Item = &'a str>,
         silence: Duration,
     ) -> Result<Self, BuildError> {
+        let policy = Policy {
+            connect: Timeout::new(silence).unwrap_or(Policy::STANDARD.connect),
+            ..Policy::STANDARD
+        }
+        .outward(Outward::InternalAllowed);
         Ok(Self {
             reach: SocketReach::under(domains),
-            tls: Arc::new(tls(provider())?),
+            sockets: lunarlight_egress_tokio::client(policy)?,
             silence,
         })
     }
 }
 
-impl Sockets for NativeSockets {
-    type Socket = NativeSocket;
-
-    async fn open(&self, url: &str) -> Result<NativeSocket, HttpError> {
-        let parsed = self.reach.admitted(url)?;
-        let connecting = tokio_tungstenite::connect_async_tls_with_config(
-            parsed.as_str(),
-            None,
-            false,
-            Some(Connector::Rustls(Arc::clone(&self.tls))),
-        );
-        let (stream, _) = timeout(self.silence, connecting)
-            .await
-            .map_err(|_| {
-                HttpError::unreachable(format_args!("it did not open within {:?}", self.silence))
-            })?
-            .map_err(HttpError::unreachable)?;
-        Ok(NativeSocket {
-            stream,
+impl WebSockets for NativeSockets {
+    async fn open(&self, handshake: Handshake) -> Result<Box<dyn DynWebSocket>, HttpError> {
+        self.reach.admitted(&handshake)?;
+        let place = unqueried(&handshake.url.expose());
+        let socket = self.sockets.open(handshake).await?;
+        Ok(Box::new(NativeSocket {
+            place,
+            socket,
             silence: self.silence,
             heard: Instant::now(),
             pinged: false,
-        })
+            ended: false,
+        }))
     }
 }
 
-impl Socket for NativeSocket {
-    async fn send(&mut self, frame: SecretText) -> Result<(), HttpError> {
-        self.stream
-            .send(Message::text(frame.expose()))
-            .await
-            .map_err(HttpError::unreachable)
+impl WebSocket for NativeSocket {
+    async fn send(&mut self, text: SecretText) -> Result<(), HttpError> {
+        self.socket.send(text).await
     }
 
-    async fn receive(&mut self) -> Frame {
+    async fn send_binary(&mut self, bytes: Vec<u8>) -> Result<(), HttpError> {
+        self.socket.send_binary(bytes).await
+    }
+
+    async fn receive(&mut self) -> Result<Received, HttpError> {
+        if self.ended {
+            return Ok(Received::Closed(None));
+        }
         loop {
-            let message = match timeout_at(self.heard + self.silence, self.stream.next()).await {
-                Err(_) if self.pinged => return Frame::Closed(None),
-                Err(_) => {
-                    self.pinged = true;
-                    self.heard = Instant::now();
-                    let _ = self.stream.send(Message::Ping(Vec::new().into())).await;
-                    continue;
+            let Ok(received) = timeout_at(self.heard + self.silence, self.socket.receive()).await
+            else {
+                if self.pinged {
+                    let silence = self.silence;
+                    let why = format!("nothing was heard within {silence:?} of a ping");
+                    return Err(HttpError::new(UnansweredKind::Broken, &self.place, why));
                 }
-                Ok(Some(Ok(message))) => message,
-                Ok(Some(Err(_)) | None) => return Frame::Closed(None),
+                self.pinged = true;
+                self.heard = Instant::now();
+                let _ = self.socket.ping().await;
+                continue;
             };
             self.heard = Instant::now();
             self.pinged = false;
-            match message {
-                Message::Text(text) => return Frame::Text(text.as_str().to_owned()),
-                Message::Close(close) => {
-                    return Frame::Closed(close.map(|close| u16::from(close.code)));
-                }
-                _ => {}
-            }
+            self.ended = received.is_err();
+            return received;
         }
+    }
+
+    async fn ping(&mut self) -> Result<bool, HttpError> {
+        self.socket.ping().await
+    }
+
+    async fn close(&mut self, code: u16) {
+        self.socket.close(code).await;
     }
 }
 

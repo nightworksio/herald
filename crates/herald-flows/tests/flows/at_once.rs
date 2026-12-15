@@ -6,8 +6,9 @@ use std::task::{Context, Poll};
 use herald_config::{Config, Uses};
 use herald_core::{RouteId, SourceName};
 use herald_flows::{Announced, Outcome, Ports, Sweep, announce, poll, prepare};
-use herald_ports::{Announcements, Http, HttpError, Request, Response};
+use herald_ports::Announcements;
 use herald_testing::{FakeClock, FakeSigner};
+use lunarlight_http::{Headers, Http, HttpError, Request, Response, UnansweredKind};
 
 use crate::harness::{Failing, Fault, NOON, event, healthy, loaded, secrets};
 
@@ -64,14 +65,14 @@ impl Http for ByPath {
             .answers
             .iter()
             .find(|(end, _)| path.ends_with(end))
-            .ok_or_else(|| HttpError::Unreachable {
-                reason: format!("nothing answers {path}"),
+            .ok_or_else(|| {
+                HttpError::new(
+                    UnansweredKind::Broken,
+                    &request.url,
+                    herald_testing::UNSCRIPTED,
+                )
             })?;
-        Ok(Response {
-            status: 200,
-            headers: Vec::new(),
-            body: body.as_bytes().to_vec(),
-        })
+        Ok(Response::new(200, Headers::new(), body.as_bytes().to_vec()))
     }
 }
 

@@ -4,7 +4,7 @@
 
 use herald_core::Rerun;
 use herald_kinds::{Plan, Unpolled};
-use herald_ports::{DynHttp, Erased};
+use lunarlight_http::DynHttp;
 use serde::Deserialize;
 
 use super::{Opened, PAGE, failed};
@@ -82,7 +82,7 @@ impl Opened<'_> {
     /// Where the runs could not be asked or read.
     pub async fn planned(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         failed: (&str, &str),
         most: usize,
     ) -> Result<Plan, Unpolled> {
@@ -101,7 +101,7 @@ impl Opened<'_> {
 /// Where the runs could not be asked or read.
 pub(crate) async fn planned(
     (origin, token): (&Origin, Option<&Token>),
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     (head, check): (&str, &str),
     most: usize,
 ) -> Result<Plan, Unpolled> {

@@ -7,8 +7,7 @@ use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::Clock;
 use lunarlight_crypto::jws::Compact;
 use lunarlight_crypto::{
-    Algorithm, CryptoError, Jwk, JwkSet, PublicKey, Verifier, VerifyingKey, decode_base64url,
-    encode_base64url,
+    Algorithm, Jwk, JwkSet, PublicKey, Verifier, decode_base64url, encode_base64url,
 };
 use lunarlight_http::percent::{self, Kept};
 use lunarlight_http::{Base, Plain};
@@ -65,51 +64,6 @@ impl TokenAlgorithm {
     const fn lunarlight(self) -> Algorithm {
         match self {
             Self::Rs256 => Algorithm::RsaPkcs1Sha256,
-        }
-    }
-
-    /// The algorithm Lunarlight names `algorithm`, of those herald checks.
-    fn of(algorithm: Algorithm) -> Option<Self> {
-        Self::ALL
-            .into_iter()
-            .find(|ours| ours.lunarlight() == algorithm)
-    }
-}
-
-/// Checks an ID token's signature by an issuer's RSA key, as herald's
-/// verifier does.
-pub trait Signatures: Sync {
-    /// Whether `signature` is the signature of `message` under `algorithm`
-    /// by the RSA key whose PKCS#1 `RSAPublicKey` is `key`.
-    fn hold(
-        &self,
-        algorithm: TokenAlgorithm,
-        key: &[u8],
-        message: &[u8],
-        signature: &[u8],
-    ) -> impl Future<Output = bool> + Send;
-}
-
-/// [`Signatures`] as Lunarlight's rules ask a signature to be checked.
-struct Through<'s, S>(&'s S);
-
-impl<S: Signatures> Verifier for Through<'_, S> {
-    fn verify(
-        &self,
-        algorithm: Algorithm,
-        key: VerifyingKey<'_>,
-        message: &[u8],
-        signature: &[u8],
-    ) -> impl Future<Output = Result<bool, CryptoError>> + Send {
-        let public = match key {
-            VerifyingKey::Public(public) => public.to_pkcs1(),
-            VerifyingKey::Shared(_) => None,
-        };
-        async move {
-            match (TokenAlgorithm::of(algorithm), public) {
-                (Some(ours), Some(key)) => Ok(self.0.hold(ours, &key, message, signature).await),
-                _ => Err(CryptoError::Unsupported { algorithm }),
-            }
         }
     }
 }
@@ -477,18 +431,18 @@ impl IdToken {
     }
 
     /// When it was issued, where it says, and when it expires, where
-    /// `key` signed it, as `signatures` checks the signature, and
+    /// `key` signed it, as `verifier` checks the signature, and
     /// `rules` hold all of it at `now`.
     ///
     /// # Errors
     ///
     /// Why `rules` do not hold it, its key is not one a signature is
     /// checked with, or its signature does not hold.
-    pub async fn checked(
+    pub async fn checked<V: Verifier + ?Sized>(
         &self,
         rules: &TokenRules,
         key: &RsaKey,
-        signatures: &impl Signatures,
+        verifier: &V,
         now: Timestamp,
     ) -> Result<(Option<Timestamp>, Timestamp), Untaken> {
         let jwk = PublicKey::rsa(&key.modulus, &key.exponent)
@@ -501,12 +455,7 @@ impl IdToken {
         let unusable = jwk.is_none() && key.id.is_some() && key.id.as_deref() == self.key_id();
         let checked = rules
             .0
-            .check(
-                &Through(signatures),
-                &self.written(),
-                &JwkSet::of(jwk),
-                &At(now),
-            )
+            .check(&verifier, &self.written(), &JwkSet::of(jwk), &At(now))
             .await
             .map_err(|refused| match Untaken::refused(&refused) {
                 Untaken::Key if unusable => Untaken::Unfit,

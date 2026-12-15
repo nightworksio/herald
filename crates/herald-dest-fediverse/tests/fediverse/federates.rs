@@ -12,16 +12,17 @@ use herald_kinds::{
     Activity, DestinationConfig, DestinationKind, Fault, Federates, Inboxes, Placed, Placing,
     Reach, Reached,
 };
-use herald_ports::{Base, Secret};
+use herald_ports::Base;
 use herald_testing::sample;
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 const DOMAIN: &str = "herald.example";
 const ACTOR: &str = "https://herald.example/users/gate";
 const ANA: &str = "https://social.example/users/ana";
 
-fn key() -> Secret {
-    Secret::new("HERALD_ACTIVITYPUB_KEY", "the-key")
+fn key() -> Secret<String> {
+    herald_testing::rsa_key("HERALD_ACTIVITYPUB_KEY", 1)
 }
 
 fn route(actor: &str) -> ActorRouteOptions {
@@ -95,7 +96,7 @@ fn a_mastodon_destination_reads_as_its_account_waiting_as_mastodon_does() {
     let placed = Placed::new(routed.clone());
     assert_eq!(options.profile(&placed), Some((profile(&routed), None)));
     assert_eq!(options.profile(&Placed::new(route("gate"))), None);
-    let secret = Secret::new("HERALD_MASTODON_TOKEN", "token");
+    let secret = Secret::named("HERALD_MASTODON_TOKEN", "token");
     let reached = options.reach(&placed, "", secret.clone());
     assert_eq!(
         reached,

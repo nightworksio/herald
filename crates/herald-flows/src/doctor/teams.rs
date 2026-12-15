@@ -6,7 +6,7 @@
 
 use herald_config::Config;
 use herald_kinds::{Teamed, Unpolled};
-use herald_ports::{DynHttp, Http};
+use lunarlight_http::{DynHttp, Http};
 
 use super::{Findings, gap};
 use crate::Connected;

@@ -5,71 +5,59 @@ use std::time::Duration;
 use herald_compose::{Composed, Left, SocketReach, Told, told};
 use herald_core::DestinationName;
 use herald_flows::{Job, Place, Taker};
-use herald_ports::{Frame, HttpError, SecretText, Socket, Sockets, Timer};
-use js_sys::Promise;
+use js_sys::{Function, Promise};
+use lunarlight_clock::{Timeout, Timer};
+use lunarlight_egress::{Egress, NoResolver, Outward, Policy, Unkept};
+use lunarlight_egress_workers::Workers;
+use lunarlight_http::HttpError;
+use lunarlight_socket::{DynWebSocket, Handshake, WebSockets};
 use send_wrapper::SendWrapper;
-use wasm_bindgen::JsCast as _;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 
-use super::bindings::{SocketObject, SocketsObject, log, set_timeout};
+use super::bindings::{log, set_timeout};
 use super::host::JsHost;
-use super::{member, settled};
-use crate::numbers::count;
 
-/// The WebSocket connections the host opens, to what sessions may reach.
+/// The WebSocket connections the Worker opens through Lunarlight's Workers
+/// egress, to what sessions may reach, each opened within its silence.
 pub(crate) struct JsSockets {
-    pub(crate) opener: SendWrapper<SocketsObject>,
-    pub(crate) reach: SocketReach,
+    reach: SocketReach,
+    sockets: Egress<Workers, NoResolver>,
 }
 
-/// One connection the host opened.
-pub(crate) struct JsSocket(SendWrapper<SocketObject>);
-
-impl Sockets for JsSockets {
-    type Socket = JsSocket;
-
-    fn open(&self, url: &str) -> impl Future<Output = Result<JsSocket, HttpError>> + Send {
-        let admitted = self.reach.admitted(url);
-        let opener = self.opener.clone();
-        SendWrapper::new(async move {
-            let url = admitted?;
-            let socket = settled(opener.open(url.as_str()))
-                .await
-                .map_err(|reason| HttpError::Unreachable { reason })?;
-            Ok(JsSocket(SendWrapper::new(socket.unchecked_into())))
+impl JsSockets {
+    /// Sockets reaching only hosts under `domains`, each connection opened
+    /// within `silence`, made with `connect`, `cloudflare:sockets`' own.
+    ///
+    /// # Errors
+    ///
+    /// Where Lunarlight's Workers egress cannot keep the policy.
+    pub(crate) fn under<'a>(
+        domains: impl IntoIterator<Item = &'a str>,
+        silence: Duration,
+        connect: Function,
+    ) -> Result<Self, Unkept> {
+        Ok(Self {
+            reach: SocketReach::under(domains),
+            sockets: lunarlight_egress_workers::client(socket_policy(silence), connect)?,
         })
     }
 }
 
-impl Socket for JsSocket {
-    fn send(&mut self, frame: SecretText) -> impl Future<Output = Result<(), HttpError>> + Send {
-        let socket = self.0.clone();
-        SendWrapper::new(async move {
-            settled(socket.send(&frame.expose()))
-                .await
-                .map(|_| ())
-                .map_err(|reason| HttpError::Unreachable { reason })
-        })
+/// What a session's connection is held to: opened within `silence`, or
+/// Lunarlight's standard where `silence` is zero, anywhere
+/// [`SocketReach`] admits, as a native session's is.
+pub(crate) fn socket_policy(silence: Duration) -> Policy {
+    Policy {
+        connect: Timeout::new(silence).unwrap_or(Policy::STANDARD.connect),
+        ..Policy::STANDARD
     }
+    .outward(Outward::InternalAllowed)
+}
 
-    fn receive(&mut self) -> impl Future<Output = Frame> + Send {
-        let socket = self.0.clone();
-        SendWrapper::new(async move {
-            let Ok(received) = settled(socket.receive()).await else {
-                return Frame::Closed(None);
-            };
-            member(&received, "text").as_string().map_or_else(
-                || {
-                    Frame::Closed(
-                        member(&received, "closed")
-                            .as_f64()
-                            .and_then(count)
-                            .and_then(|code| u16::try_from(code).ok()),
-                    )
-                },
-                Frame::Text,
-            )
-        })
+impl WebSockets for JsSockets {
+    async fn open(&self, handshake: Handshake) -> Result<Box<dyn DynWebSocket>, HttpError> {
+        self.reach.admitted(&handshake)?;
+        self.sockets.open(handshake).await
     }
 }
 

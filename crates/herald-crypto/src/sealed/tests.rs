@@ -2,8 +2,8 @@ use crypto_box::SecretKey;
 
 use super::*;
 
-fn value() -> Secret {
-    Secret::new(
+fn value() -> Secret<String> {
+    Secret::named(
         "HERALD_DISCORD_WEBHOOK",
         "https://discord.com/api/webhooks/1/canary",
     )

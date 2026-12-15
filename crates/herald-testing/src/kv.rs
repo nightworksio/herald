@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 
-use herald_ports::{Kv, KvError, Pair, Stamped, Versionstamp};
+use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
 
 use crate::lock;
 
@@ -12,7 +12,7 @@ pub struct FakeKv {
 }
 
 impl Kv for FakeKv {
-    async fn get(&self, key: &[String]) -> Result<Option<Stamped>, KvError> {
+    async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
         Ok(lock(&self.state).1.get(key).cloned())
     }
 
@@ -21,7 +21,7 @@ impl Kv for FakeKv {
         key: &[String],
         value: Vec<u8>,
         expected: Option<Versionstamp>,
-    ) -> Result<Option<Versionstamp>, KvError> {
+    ) -> Result<Option<Versionstamp>, StoreError> {
         let mut state = lock(&self.state);
         let current = state.1.get(key).map(|stamped| stamped.versionstamp.clone());
         if current != expected {
@@ -39,7 +39,7 @@ impl Kv for FakeKv {
         Ok(Some(versionstamp))
     }
 
-    async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, KvError> {
+    async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
         let mut state = lock(&self.state);
         if state.1.get(key).map(|stamped| &stamped.versionstamp) != Some(&expected) {
             return Ok(false);
@@ -48,7 +48,7 @@ impl Kv for FakeKv {
         Ok(true)
     }
 
-    async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, KvError> {
+    async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
         Ok(lock(&self.state)
             .1
             .iter()

@@ -85,7 +85,10 @@ fn discord_s_commands_are_registered_in_every_server() {
         .unanswered
         .push(format!("/applications/{APPLICATION}/commands"));
     let silent = herald(&setup, &world, &["discord", "commands"]);
-    assert_eq!(silent.err, "the host did not answer in time\n");
+    assert_eq!(
+        silent.err,
+        "https://elsewhere.example did not answer in time: no answer is scripted\n"
+    );
 }
 
 #[test]

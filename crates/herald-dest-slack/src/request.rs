@@ -1,8 +1,11 @@
+use herald_core::itself::USER_AGENT;
 use herald_core::{
     ActLine, Announcement, Declined, Entry, NO_PART, Phrase, Step, Subscribe, safe_url, unreserved,
 };
 use herald_kinds::Telling;
-use herald_ports::{Credential, Method, Request, SecretText};
+use herald_ports::{Asking as _, Credential};
+use lunarlight_http::{Method, Request};
+use lunarlight_secret::SecretText;
 use serde_json::{Map, Value, json};
 
 use crate::interact::{acts_block, subscribe_block};
@@ -39,9 +42,9 @@ pub(crate) fn sent(method: Method, url: SecretText, slack: &Slack) -> Request {
 }
 
 fn authorised(request: Request, slack: &Slack) -> Request {
-    let request = request.identified();
+    let request = request.identified(USER_AGENT);
     match &slack.credential {
-        Credential::Bot(token) => request.bearer(token.clone()),
+        Credential::Bot(token) => request.bearing(token.clone()),
         Credential::Webhook(_) => request,
     }
 }

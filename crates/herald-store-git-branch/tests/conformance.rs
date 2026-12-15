@@ -13,12 +13,11 @@ mod conformance {
     use base64::Engine as _;
     use base64::engine::general_purpose::STANDARD;
     use herald_core::{Identity, Key, RouteId};
-    use herald_ports::{
-        Http, HttpError, Ledger, Method, Pins, Request, Response, Schedules, Secret, StoreError,
-        Subscriptions,
-    };
+    use herald_ports::{Ledger, Pins, Schedules, StoreError, Subscriptions};
     use herald_store_git_branch::{GitBranch, GitBranchStore};
     use herald_testing::store_conformance;
+    use lunarlight_http::{Http, HttpError, Method, Request, Response};
+    use lunarlight_secret::Secret;
     use serde_json::{Value, json};
 
     const PREFIX: &str = "https://api.github.com/repos/o/r";
@@ -48,12 +47,13 @@ mod conformance {
 
     fn answer(status: u16, body: &Value) -> Response {
         Response {
+            most: usize::MAX,
             status,
-            headers: Vec::new(),
+            headers: lunarlight_http::Headers::new(),
             body: if body.is_null() {
-                Vec::new()
+                Some(Vec::new())
             } else {
-                body.to_string().into_bytes()
+                Some(body.to_string().into_bytes())
             },
         }
     }
@@ -184,7 +184,7 @@ mod conformance {
     impl Http for GitHub {
         async fn send(&self, request: Request) -> Result<Response, HttpError> {
             let mut model = self.model.lock().unwrap();
-            let url = request.url.expose();
+            let url = request.url.expose().to_string();
             let path = url.strip_prefix(PREFIX).unwrap_or(&url).to_owned();
             model
                 .requests
@@ -203,7 +203,7 @@ mod conformance {
                     .iter()
                     .find(|(name, _)| name == "Authorization")
                     .map(|(_, value)| value.redacted()),
-                Some("Bearer «secret:GITHUB_TOKEN»".to_owned())
+                Some("Bearer [REDACTED:GITHUB_TOKEN]".to_owned())
             );
             let body: Value = serde_json::from_slice(&request.body).unwrap_or(Value::Null);
             let file = path.strip_prefix("/contents/").map(ToOwned::to_owned);
@@ -226,7 +226,7 @@ mod conformance {
     }
 
     fn store(github: GitHub) -> GitBranchStore<GitHub> {
-        GitBranch::new("o/r", Secret::new("GITHUB_TOKEN", "hunter2"), None, None).store(github)
+        GitBranch::new("o/r", Secret::named("GITHUB_TOKEN", "hunter2"), None, None).store(github)
     }
 
     fn key() -> Key {
@@ -360,7 +360,7 @@ mod conformance {
     #[test]
     fn a_run_reads_what_it_wrote_though_the_branch_still_answers_the_record_before() {
         let github = lagging();
-        let store = GitBranch::new("o/r", Secret::new("GITHUB_TOKEN", "hunter2"), None, None)
+        let store = GitBranch::new("o/r", Secret::named("GITHUB_TOKEN", "hunter2"), None, None)
             .store(&github);
         let entry = herald_core::Entry::new(key());
         let versions: Vec<_> = [None, Some(1), Some(2)]
@@ -409,7 +409,7 @@ mod conformance {
                 ..Model::default()
             }),
         };
-        let store = GitBranch::new("o/r", Secret::new("GITHUB_TOKEN", "hunter2"), None, None)
+        let store = GitBranch::new("o/r", Secret::named("GITHUB_TOKEN", "hunter2"), None, None)
             .store(&github);
         pollster::block_on(store.put_pinned(&RouteId::new("r"), "1")).unwrap();
         github.model.lock().unwrap().race = 1;
@@ -567,7 +567,7 @@ mod conformance {
         let github = GitHub {
             model: Mutex::new(model),
         };
-        let store = GitBranch::new("o/r", Secret::new("GITHUB_TOKEN", "hunter2"), None, None)
+        let store = GitBranch::new("o/r", Secret::named("GITHUB_TOKEN", "hunter2"), None, None)
             .store(&github);
         let mut wrote = Ok(());
         for route in routes {
@@ -691,7 +691,7 @@ mod conformance {
 
     impl Http for Unreachable {
         async fn send(&self, _: Request) -> Result<Response, HttpError> {
-            Err(HttpError::TimedOut)
+            Err(herald_testing::late())
         }
     }
 
@@ -699,7 +699,7 @@ mod conformance {
     fn an_unreachable_github_is_an_unavailable_store() {
         let branch = GitBranch::new(
             "o/r",
-            Secret::new("T", "t"),
+            Secret::named("T", "t"),
             Some("state"),
             Some("https://ghe.example/api/v3/"),
         );
@@ -708,7 +708,8 @@ mod conformance {
         assert_eq!(
             pollster::block_on(store.entry(&key())),
             Err(StoreError::Unavailable {
-                reason: "the host did not answer in time".to_owned()
+                reason: "https://elsewhere.example did not answer in time: no answer is scripted"
+                    .to_owned()
             })
         );
     }

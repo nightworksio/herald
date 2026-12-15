@@ -5,7 +5,9 @@
 use std::fmt;
 
 use herald_core::{Permission, SecretRef};
-use herald_ports::{Boxed, DynHttp, Secret};
+use herald_ports::Boxed;
+use lunarlight_http::DynHttp;
+use lunarlight_secret::Secret;
 
 use crate::{Approval, Holds, OpenPull, Unpolled};
 
@@ -102,7 +104,7 @@ pub trait BotApprover: fmt::Debug + Send + Sync {
     fn user<'a>(
         &'a self,
         api: &'a dyn DynHttp,
-        token: &'a Secret,
+        token: &'a Secret<String>,
     ) -> Boxed<'a, Result<(u64, String), Unpolled>>;
 
     /// `approval` given through `api` with `token`: the usernames the
@@ -114,7 +116,7 @@ pub trait BotApprover: fmt::Debug + Send + Sync {
     fn approved_by<'a>(
         &'a self,
         api: &'a dyn DynHttp,
-        token: &'a Secret,
+        token: &'a Secret<String>,
         approval: Approval<'a>,
     ) -> Boxed<'a, Result<Vec<String>, Unpolled>>;
 

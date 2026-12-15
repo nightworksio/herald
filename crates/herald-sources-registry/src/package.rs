@@ -1,16 +1,18 @@
 use std::collections::BTreeMap;
-
 use std::collections::BTreeSet;
 
+use herald_core::itself::USER_AGENT;
 use herald_core::{
     Address, Cursor, Draft, Event, Kind, Origin, Polled, RELEASE_LINK, Signal, Visibility,
     path_of_names, pep440_prerelease, prerelease_version, versioned,
 };
 use herald_core::{media, status};
-use herald_ports::{Method, Request, Response, Secret, SecretText};
+use herald_ports::{Answered as _, Asking as _};
 use herald_wire::back::{Back, Next, Stamp};
 use herald_wire::{Reading, SourceError, answered};
 use jiff::Timestamp;
+use lunarlight_http::{Method, Request, Response};
+use lunarlight_secret::{Secret, SecretText};
 
 use crate::options::{CratesOwner, RegistryOptions, TagOrdering};
 use crate::{crates_io, docker_hub, npm, packagist, pypi};
@@ -304,7 +306,7 @@ impl Package {
     /// the registry's API takes, where the registry exchanges one: Docker
     /// Hub's, sent with the account's username in a sealed body.
     #[must_use]
-    pub fn token_request(&self, token: &Secret) -> Option<Request> {
+    pub fn token_request(&self, token: &Secret<String>) -> Option<Request> {
         let username = self.username.as_deref()?;
         self.registry.exchanges_its_token().then(|| {
             let body = serde_json::json!({ "identifier": username, "secret": token.expose() });
@@ -314,7 +316,7 @@ impl Package {
             )
             .at_most(docker_hub::TOKEN_ANSWER)
             .header("Content-Type", SecretText::plain(media::JSON))
-            .identified()
+            .identified(USER_AGENT)
             .sealed_body(body.to_string())
         })
     }
@@ -325,15 +327,19 @@ impl Package {
     /// # Errors
     ///
     /// When the registry refused the exchange or answered no token.
-    pub fn exchanged(&self, token: &Secret, response: &Response) -> Result<Secret, SourceError> {
+    pub fn exchanged(
+        &self,
+        token: &Secret<String>,
+        response: &Response,
+    ) -> Result<Secret<String>, SourceError> {
         docker_hub::exchanged(response)
-            .map(|access| Secret::new(token.name(), access))
+            .map(|access| Secret::named_if(token.name(), access))
             .ok_or_else(|| SourceError::Unreadable {
                 what: "Docker Hub's access token",
                 reason: format!(
                     "Docker Hub answered {} to the exchange of {}; check the username and that the token may read the repository",
                     response.status,
-                    token.name()
+                    token.name().unwrap_or_default()
                 ),
             })
     }
@@ -401,9 +407,9 @@ impl Package {
     /// with the user `token` on Packagist, as Private Packagist takes it,
     /// and with `username` on a Python index, and as a bearer token
     /// elsewhere.
-    pub(crate) fn authorised(&self, request: Request, token: &Secret) -> Request {
+    pub(crate) fn authorised(&self, request: Request, token: &Secret<String>) -> Request {
         let basic = |user: &str| {
-            SecretText::plain("Basic ").then_secret(Secret::new(
+            SecretText::plain("Basic ").and_secret(Secret::named_if(
                 token.name(),
                 herald_core::basic(user, token.expose()),
             ))
@@ -414,13 +420,13 @@ impl Package {
                 "Authorization",
                 basic(self.username.as_deref().unwrap_or_default()),
             ),
-            _ => request.bearer(token.clone()),
+            _ => request.bearing(token.clone()),
         }
     }
 
     /// The request for `url`, accepting what the registry answers in and
     /// carrying `token` where the registry takes one.
-    fn get(&self, url: String, token: Option<&Secret>) -> Request {
+    fn get(&self, url: String, token: Option<&Secret<String>>) -> Request {
         let accepted = match self.registry {
             Registry::PyPi => pypi::SIMPLE_JSON,
             _ => media::JSON,
@@ -428,7 +434,7 @@ impl Package {
         let request = Request::new(Method::Get, SecretText::plain(url))
             .at_most(self.reading.parse)
             .accepting(accepted)
-            .identified();
+            .identified(USER_AGENT);
         match token.filter(|_| self.registry.takes_token()) {
             Some(token) => self.authorised(request, token),
             None => request,
@@ -438,7 +444,11 @@ impl Package {
     /// The request for the newest versions, conditional on the validators
     /// `cursor` holds, carrying `token` where the registry takes one.
     #[must_use]
-    pub fn versions_request(&self, cursor: Option<&Cursor>, token: Option<&Secret>) -> Request {
+    pub fn versions_request(
+        &self,
+        cursor: Option<&Cursor>,
+        token: Option<&Secret<String>>,
+    ) -> Request {
         let path = match self.registry {
             Registry::Packagist => packagist::path(&self.name),
             Registry::CratesIo => crates_io::path(&self.name, self.reading.page),
@@ -470,11 +480,11 @@ impl Package {
     /// crates.io's `meta.next_page` or Docker Hub's `next` names, where it
     /// is under the registry's API (ADR-0128).
     #[must_use]
-    pub fn next(&self, page: &Response, token: Option<&Secret>) -> Next {
+    pub fn next(&self, page: &Response, token: Option<&Secret<String>>) -> Next {
         let url = match self.registry {
-            Registry::CratesIo => crates_io::next(&self.name, self.reading.parse, &page.body)
+            Registry::CratesIo => crates_io::next(&self.name, self.reading.parse, page.whole())
                 .map(|path| format!("{}{path}", self.api)),
-            Registry::DockerHub => docker_hub::next(self.reading.parse, &page.body),
+            Registry::DockerHub => docker_hub::next(self.reading.parse, page.whole()),
             Registry::Packagist | Registry::Npm | Registry::PyPi => None,
         };
         match url {
@@ -499,7 +509,7 @@ impl Package {
         let mut found = Vec::new();
         for response in read.pages() {
             answered(api.versions, response)?;
-            let body = &response.body;
+            let body = response.whole();
             found.extend(match self.registry {
                 Registry::Packagist => packagist::found(api, self.reading.parse, &self.name, body)?,
                 Registry::CratesIo => crates_io::found(api, self.reading.parse, body)?,
@@ -576,8 +586,10 @@ impl Package {
             links,
             occurred: found.published,
         };
+        let fixed = self.registry != Registry::DockerHub;
         Event::normalise(draft)
             .map(|event| event.from_origin(self.origin()))
+            .map(|event| if fixed { event.at_fixed_time() } else { event })
             .map_err(|problem| SourceError::Invalid { what, problem })
     }
 }

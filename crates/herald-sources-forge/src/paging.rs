@@ -3,9 +3,13 @@
 
 use herald_core::{Event, Validators};
 use herald_kinds::Unpolled;
-use herald_ports::{DynHttp, Erased, Http as _, HttpError, Method, Request, Response, SecretText};
+use herald_ports::Answered as _;
+use herald_ports::Answering as _;
+use herald_ports::Unread;
 pub(crate) use herald_wire::back::{Back, Before, Held, Next, Page, Reach, Stamp};
 use herald_wire::{Reading, answered};
+use lunarlight_http::{DynHttp, Method, Request, Response};
+use lunarlight_secret::SecretText;
 use serde::de::DeserializeOwned;
 
 use crate::forge::authorized;
@@ -39,7 +43,7 @@ pub(crate) const fn page(forge: Forge) -> usize {
 /// Where a request could not be made or asked, the rate limit was reached,
 /// or a page is not a listing.
 pub(crate) async fn paged<T: DeserializeOwned>(
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     forge: Forge,
     ask: &(dyn Fn(&str) -> Result<Request, Unpolled> + Sync),
     (most, what): (usize, &'static str),
@@ -53,7 +57,7 @@ pub(crate) async fn paged<T: DeserializeOwned>(
     let mut ended = false;
     for number in 1..=most.div_ceil(size) {
         let request = ask(&format!("{sized}={size}&page={number}"))?;
-        let answer = http.send(request).await.map_err(|_| {
+        let answer = http.answer(request).await.map_err(|_| {
             Unpolled::Unreachable(format!("the forge's {what} could not be reached"))
         })?;
         if let Some(limited) = limited(forge, what, &answer) {
@@ -63,7 +67,7 @@ pub(crate) async fn paged<T: DeserializeOwned>(
             return Ok(None);
         }
         answered(what, &answer).map_err(Unpolled::unread)?;
-        let listed: Vec<T> = serde_json::from_slice(&answer.body).map_err(|_| {
+        let listed: Vec<T> = serde_json::from_slice(answer.whole()).map_err(|_| {
             Unpolled::Unreadable(format!("the forge's {what} is not one herald reads"))
         })?;
         let more = match forge {
@@ -130,7 +134,8 @@ impl<'a> Further<'a> {
                 Request::new(Method::Get, SecretText::plain(url)).at_most(self.reading.parse);
             return Ok(Next::Asked(authorized(self.forge, request, self.token)));
         }
-        if page.header(herald_wire::link::LINK).is_none() && held.items() >= self.reading.page {
+        if page.headers.get(herald_wire::link::LINK).is_none() && held.items() >= self.reading.page
+        {
             return numbered(number).map(Next::Asked);
         }
         Ok(Next::Ended)
@@ -147,13 +152,13 @@ impl<'a> Further<'a> {
 /// Where a further page could not be named or asked, or answered that the
 /// forge's rate limit was reached.
 pub(crate) async fn read_back(
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     (forge, what): (Forge, &str),
     (first, reach): ((Response, String), Reach<'_>),
     next: &(dyn Fn(Page<'_>, &Held, usize) -> Result<Next, Unpolled> + Sync),
     held: &(dyn Fn(&Response) -> Option<Held> + Sync),
 ) -> Result<Back, Unpolled> {
-    let answered = |sent: Result<Response, HttpError>| -> Result<Response, Unpolled> {
+    let answered = |sent: Result<Response, Unread>| -> Result<Response, Unpolled> {
         let answer = sent.map_err(Unpolled::unreachable)?;
         limited(forge, what, &answer).map_or(Ok(answer), Err)
     };
@@ -171,7 +176,7 @@ pub(crate) async fn read_back(
 /// Where a further page could not be asked, or answered that the forge's
 /// rate limit was reached.
 pub(crate) async fn back(
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     further: Further<'_>,
     (first, before): ((Response, String), Before<'_>),
     numbered: &(dyn Fn(usize) -> Result<Request, Unpolled> + Sync),

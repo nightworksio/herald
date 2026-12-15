@@ -6,8 +6,10 @@
 use std::fmt;
 
 use herald_core::{Permission, Rerun, SecretRef};
-use herald_ports::{Boxed, DynHttp, HttpError, OperatorToken, Response, Secret};
+use herald_ports::{Boxed, OperatorToken, Unread};
 use jiff::SignedDuration;
+use lunarlight_http::{DynHttp, Response};
+use lunarlight_secret::Secret;
 
 use crate::Credential;
 use crate::source::{Installed, Unpolled};
@@ -68,7 +70,7 @@ pub struct Device {
     /// The page they enter it at.
     pub verification: String,
     /// The device code herald asks with.
-    pub device_code: Secret,
+    pub device_code: Secret<String>,
     /// How long herald waits between asks.
     pub interval: SignedDuration,
     /// How long the code lasts.
@@ -226,7 +228,7 @@ pub trait Rerunner: SignsIn {
         write: &'a dyn DynHttp,
         credential: Credential,
         job: (&'a str, &'a Rerun),
-    ) -> Boxed<'a, Result<Result<Response, HttpError>, Unpolled>>;
+    ) -> Boxed<'a, Result<Result<Response, Unread>, Unpolled>>;
 }
 
 /// The one approval a person signed in through a source's approving App or
@@ -289,7 +291,7 @@ mod tests {
         let device = Device {
             user_code: "WDJB-MJHT".to_owned(),
             verification: "https://github.com/login/device".to_owned(),
-            device_code: Secret::new("the device code", "device-value"),
+            device_code: Secret::named("the device code", "device-value"),
             interval: SignedDuration::from_secs(5),
             expires: SignedDuration::from_mins(15),
         };

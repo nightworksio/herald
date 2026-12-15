@@ -13,8 +13,10 @@ use herald_compose::GITHUB_TOKEN;
 use herald_config::Config;
 use herald_core::{Address, status, unreserved};
 use herald_flows::Findings;
-use herald_ports::{Http as _, Method, Request, Secret, SecretText};
+use herald_ports::{Answered as _, Answering as _, Asking as _};
 use herald_sources_forge::{Forge, ForgeSource};
+use lunarlight_http::Method;
+use lunarlight_secret::{Secret, SecretText};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
@@ -261,25 +263,25 @@ fn verdict(selected: &Selected, run: Run<'_>) -> Verdict {
 struct Reader<'a> {
     http: &'a Connection,
     api: &'a str,
-    token: &'a Secret,
+    token: &'a Secret<String>,
 }
 
 impl Reader<'_> {
     /// `T`, read at `path` under the API, a token needing `scope` to read
     /// it; or why it was not.
     async fn read<T: DeserializeOwned>(&self, path: &str, scope: &str) -> Result<T, String> {
-        let request = herald_wire::github::headed(Request::new(
+        let request = herald_wire::github::headed(lunarlight_http::Request::new(
             Method::Get,
             SecretText::plain(format!("{}/{path}", self.api)),
         ))
-        .bearer(self.token.clone());
+        .bearing(self.token.clone());
         let answer = self
             .http
-            .send(request)
+            .answer(request)
             .await
             .map_err(|error| format!("GitHub could not be asked: {error}"))?;
         match answer.status {
-            status::OK => herald_wire::read(SETTINGS, herald_wire::PARSE_LIMIT, &answer.body)
+            status::OK => herald_wire::read(SETTINGS, herald_wire::PARSE_LIMIT, answer.whole())
                 .map_err(|error| format!("GitHub's answer could not be read: {error}")),
             status::UNAUTHORIZED | status::FORBIDDEN | status::NOT_FOUND => Err(format!(
                 "GitHub answered {}: the token may not read them, which takes a classic token's {scope} scope",
@@ -429,7 +431,7 @@ pub(crate) fn unknown(repository: &str, runs: &[Run<'_>], why: &str) -> Findings
 pub(crate) async fn judged(
     connect: Connect<'_>,
     (api, repository): (&str, &str),
-    token: Option<Secret>,
+    token: Option<Secret<String>>,
     runs: &[Run<'_>],
 ) -> Findings {
     let unknown = |why: &str| unknown(repository, runs, why);
@@ -535,7 +537,7 @@ pub(crate) async fn doctored(
     let Some(api) = api_of(config, &remote.host) else {
         return Findings::default();
     };
-    let token = crate::var(vars, GITHUB_TOKEN).map(|token| Secret::new(GITHUB_TOKEN, token));
+    let token = crate::var(vars, GITHUB_TOKEN).map(|token| Secret::named(GITHUB_TOKEN, token));
     let pins = crate::init::made::pinned(Ci::Actions, directory, herald_action()).await;
     let runs = if pins.is_empty() {
         vec![Run {

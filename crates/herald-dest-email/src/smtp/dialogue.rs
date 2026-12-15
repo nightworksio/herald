@@ -1,6 +1,6 @@
 use herald_core::{Facts, Sent, Waits};
-use herald_ports::{Secret, SecretText};
 use lunarlight_crypto::encode_base64;
+use lunarlight_secret::{Secret, SecretText};
 
 use crate::message::{Position, Written};
 
@@ -177,21 +177,21 @@ pub enum Auth {
         /// The user name.
         username: String,
         /// The password.
-        password: Secret,
+        password: Secret<String>,
     },
     /// `AUTH LOGIN` with a user name and a password.
     Login {
         /// The user name.
         username: String,
         /// The password.
-        password: Secret,
+        password: Secret<String>,
     },
     /// `AUTH XOAUTH2` with a user name and an access token.
     Xoauth2 {
         /// The user name.
         username: String,
         /// The token.
-        token: Secret,
+        token: Secret<String>,
     },
 }
 
@@ -216,23 +216,23 @@ impl Auth {
                 value.push(0);
                 value.extend_from_slice(password.expose().as_bytes());
                 SecretText::plain("AUTH PLAIN ")
-                    .then_secret(encoded(password, &value))
-                    .then("\r\n")
+                    .and_secret(encoded(password, &value))
+                    .and("\r\n")
             }
             Self::Login { .. } => SecretText::plain("AUTH LOGIN\r\n"),
             Self::Xoauth2 { username, token } => {
                 let value = format!("user={username}\x01auth=Bearer {}\x01\x01", token.expose());
                 SecretText::plain("AUTH XOAUTH2 ")
-                    .then_secret(encoded(token, value.as_bytes()))
-                    .then("\r\n")
+                    .and_secret(encoded(token, value.as_bytes()))
+                    .and("\r\n")
             }
         }
     }
 }
 
 /// A secret holding `value` in base64, named as `named`.
-fn encoded(named: &Secret, value: &[u8]) -> Secret {
-    Secret::new(named.name(), encode_base64(value))
+fn encoded(named: &Secret<String>, value: &[u8]) -> Secret<String> {
+    Secret::named_if(named.name(), encode_base64(value))
 }
 
 /// What a session does next.
@@ -437,8 +437,7 @@ impl<'a> Session<'a> {
             (Auth::Login { password, .. }, 334) => {
                 self.at = At::Proving;
                 Act::Say(
-                    SecretText::secret(encoded(password, password.expose().as_bytes()))
-                        .then("\r\n"),
+                    SecretText::secret(encoded(password, password.expose().as_bytes())).and("\r\n"),
                 )
             }
             _ => self.failed(reply, "refused herald's sign-in"),

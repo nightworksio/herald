@@ -1,6 +1,7 @@
 use herald_core::DestinationName;
 use herald_kinds::{Connect, Effect, Replying, Session};
-use herald_ports::{Response, Secret, SecretText};
+use lunarlight_http::Response;
+use lunarlight_secret::{Secret, SecretText};
 
 use crate::interact::{Interacting, Received};
 use crate::interactions::Via;
@@ -12,7 +13,7 @@ const DISABLED: &str = "Slack turned Socket Mode off for the app, so its command
 /// Slack's Socket Mode, opened with the destination's app-level token.
 pub(crate) struct Socketed<'a> {
     interacting: &'a Interacting,
-    app: &'a Secret,
+    app: &'a Secret<String>,
 }
 
 impl<'a> Socketed<'a> {

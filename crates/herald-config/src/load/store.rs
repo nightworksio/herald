@@ -271,10 +271,9 @@ impl Loader<'_> {
         }
     }
 
-    /// Whether the store keeps the cursor of every source remembering every
-    /// identity it lists, where `[peers]` names `peers` instances, each
-    /// whose options name no bound fitted to the most the store's records
-    /// hold (ADR-0042).
+    /// Whether the store keeps the cursor of every source, where `[peers]`
+    /// names `peers` instances, each whose options name no bound fitted to
+    /// the most the store's records hold (ADR-0042, ADR-0128).
     pub(super) fn remembering(
         &mut self,
         (store, peers): (Option<&ConfiguredStore>, usize),
@@ -293,6 +292,9 @@ impl Loader<'_> {
             let span = spans.get(name).cloned().unwrap_or_default();
             let path = format!("sources.{}.{}", name.as_str(), remembers.key);
             if store.reads_posts() {
+                if !remembers.every {
+                    continue;
+                }
                 self.error(
                     &span,
                     &path,

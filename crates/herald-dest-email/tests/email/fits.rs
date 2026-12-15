@@ -5,8 +5,8 @@
 use herald_core::{Candidate, Delivery, Entry, Marks, Sent, Step, Text};
 use herald_dest_email::{Addressing, Copying, Email, Mailgun, hosted};
 use herald_kinds::{Reach, Signing};
-use herald_ports::Secret;
 use herald_testing::{FakeSigner, ScriptedHttp};
+use lunarlight_secret::Secret;
 use serde_json::json;
 
 use crate::common::{announced, json as answered, mailbox, now, recipients};
@@ -24,7 +24,7 @@ fn email(copying: Copying) -> Email {
         Mailgun::new(
             hosted("us").unwrap(),
             "mg.example.org",
-            Secret::new("MAILGUN_API_KEY", ["key-", &"m".repeat(32)].concat()),
+            Secret::named("MAILGUN_API_KEY", ["key-", &"m".repeat(32)].concat()),
         ),
     )
     .copying(copying)

@@ -2,7 +2,8 @@ use std::future::ready;
 
 use herald_core::{Announcement, Chore, Delivery, Entry, Profile, Sent, Step};
 use herald_kinds::{Audience, Probe, Probing, Reach, Signing};
-use herald_ports::{Base, Boxed, DynHttp, DynMarkers, Erased, HttpError, Response};
+use herald_ports::{Base, Boxed, DynMarkers, Unread};
+use lunarlight_http::{DynHttp, Response};
 
 use crate::markers::MastodonMarkers;
 use crate::mastodon::Mastodon;
@@ -26,8 +27,8 @@ impl Reach for Mastodon {
         announcement: &'a Announcement,
         _: &'a Delivery,
         entry: &'a Entry,
-    ) -> Boxed<'a, Result<Sent, HttpError>> {
-        Box::pin(async move { Self::send(self, &Erased(http), step, announcement, entry).await })
+    ) -> Boxed<'a, Result<Sent, Unread>> {
+        Box::pin(async move { Self::send(self, http, step, announcement, entry).await })
     }
 
     fn housekeep<'a>(
@@ -35,18 +36,18 @@ impl Reach for Mastodon {
         _: &'a dyn DynHttp,
         _: Chore,
         _: &'a str,
-    ) -> Boxed<'a, Result<Sent, HttpError>> {
+    ) -> Boxed<'a, Result<Sent, Unread>> {
         Box::pin(ready(Ok(Sent::Refused(
             cannot("archive or lock a thread").to_string(),
         ))))
     }
 
     fn posts<'a>(&'a self, http: &'a dyn DynHttp) -> Box<dyn DynMarkers + 'a> {
-        Box::new(MastodonMarkers::new(self, Erased(http)))
+        Box::new(MastodonMarkers::new(self, http))
     }
 
     fn audience<'a>(&'a self, http: &'a dyn DynHttp) -> Boxed<'a, Audience> {
-        Box::pin(async move { crate::audience::audience(self, &Erased(http)).await })
+        Box::pin(async move { crate::audience::audience(self, http).await })
     }
 
     fn keeps_edits(&self) -> bool {
@@ -63,6 +64,6 @@ impl Reach for Mastodon {
         _: &'a Delivery,
         _: Probing<'a>,
     ) -> Boxed<'a, Vec<Probe>> {
-        Box::pin(async move { crate::probe::probe(self, &Erased(http)).await })
+        Box::pin(async move { crate::probe::probe(self, http).await })
     }
 }

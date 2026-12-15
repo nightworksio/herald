@@ -4,8 +4,9 @@
 use std::collections::BTreeSet;
 
 use herald_core::{status, unreserved};
-use herald_ports::{DynHttp, Request, Response};
+use herald_ports::Answered as _;
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_http::{DynHttp, Request, Response};
 
 use super::session::{Blob, Failure, Reached, Session};
 use super::wire::{self, Manifested};
@@ -106,7 +107,7 @@ impl<'a> Repository<'a> {
             first = false;
             answered(wire::TAGS, &answer).map_err(|error| Failure::read("repository", &error))?;
             answered_at = answered_at.or_else(|| answer.date());
-            let listed = wire::tags(reading.parse, &answer.body)
+            let listed = wire::tags(reading.parse, answer.whole())
                 .map_err(|error| Failure::read("repository", &error))?;
             if let Some(repeated) = listed.iter().find(|tag| known.contains(*tag)) {
                 return Err(Failure::at(
@@ -181,7 +182,9 @@ impl<'a> Repository<'a> {
                 match session.blob(request).await? {
                     Blob::Read(answer) => {
                         answered(wire::CONFIG, &answer)
-                            .and_then(|()| wire::created(self.reached.reading.parse, &answer.body))
+                            .and_then(|()| {
+                                wire::created(self.reached.reading.parse, answer.whole())
+                            })
                             .map(|created| dated.created = created)
                             .map_err(|error| Failure::read("repository", &error))?;
                     }
@@ -194,7 +197,7 @@ impl<'a> Repository<'a> {
 
     fn manifested(self, answer: &Response) -> Result<Manifested, Failure> {
         answered(wire::MANIFEST, answer)
-            .and_then(|()| wire::manifested(self.reached.reading.parse, &answer.body))
+            .and_then(|()| wire::manifested(self.reached.reading.parse, answer.whole()))
             .map_err(|error| Failure::read("repository", &error))
     }
 

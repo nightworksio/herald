@@ -11,10 +11,13 @@ exclude_loopback = true
 # that adds the page links to one the site does not hold yet.
 # techcommunity.microsoft.com answers 403 to lychee, and lychee 0.24.2 has no
 # per-host accept, so the one blog link ADR-0094 cites there is excluded.
+# developer.fermyon.com answers GitHub's runners 400 at times for a page it
+# holds, so the one page deploy/README.md cites there is excluded.
 exclude = [
   '^https://raw\.githubusercontent\.com/nightworksio/herald/main/',
   '^https://nightworksio\.github\.io/herald/decisions\.html$',
   '^https://techcommunity\.microsoft\.com/blog/Exchange/updated-exchange-online-smtp-auth-basic-authentication-deprecation-timeline/4489835$',
+  '^https://developer\.fermyon\.com/cloud/variables$',
 ]
 max_retries = 3
 retry_wait_time = 3

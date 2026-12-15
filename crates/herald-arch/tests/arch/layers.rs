@@ -12,7 +12,7 @@ fn every_crate_names_only_the_layers_before_it() {
         .manifest_path(manifest)
         .exec()
         .unwrap();
-    let workspace = Workspace::from_metadata(&metadata);
+    let workspace = Workspace::from_metadata(&metadata).unwrap();
     assert!(workspace.has("herald-core"), "the workspace was not read");
     let found: Vec<String> = violations(&workspace)
         .iter()

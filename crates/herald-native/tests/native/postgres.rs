@@ -2,11 +2,13 @@
 //! conformance suite every store passes. CI hands its Postgres service in
 //! `HERALD_TEST_POSTGRES`; elsewhere these tests run only where it is set.
 
-use herald_native::{NativePostgres, NativeSql, Timeouts};
-use herald_ports::{Secret, Sql as _, SqlError, Statement, StoreError, Value};
-use herald_records::{Dialect, RecordBackend as _, RecordStore, SqlRecords, Wrote};
+use herald_native::{NativeSql, Timeouts};
+use herald_ports::StoreError;
+use herald_records::{RecordBackend as _, RecordStore, SqlRecords, Wrote};
 use herald_testing::{keyring_conformance, sql_conformance, store_conformance};
 use jiff::SignedDuration;
+use lunarlight_secret::Secret;
+use lunarlight_store::{Answer, Dialect, Sql as _, Statement, Value};
 
 const URL: &str = "HERALD_TEST_POSTGRES";
 
@@ -25,6 +27,11 @@ fn url() -> Option<String> {
     url
 }
 
+/// What a transaction answered, its error as it reads.
+fn shown<T>(answered: Result<T, lunarlight_store::StoreError>) -> Result<T, String> {
+    answered.map_err(|error| error.to_string())
+}
+
 fn statement(sql: &str, params: Vec<Value>) -> Statement {
     if sql.starts_with("SELECT") {
         Statement::query(sql, params)
@@ -33,8 +40,8 @@ fn statement(sql: &str, params: Vec<Value>) -> Statement {
     }
 }
 
-async fn fresh(schema: &str) -> Option<NativePostgres> {
-    let sql = NativePostgres::connect(&Secret::new(URL, url()?), TIMEOUTS)
+async fn fresh(schema: &str) -> Option<NativeSql> {
+    let sql = NativeSql::postgres(&Secret::named(URL, url()?), TIMEOUTS)
         .await
         .unwrap();
     sql.transaction(vec![
@@ -47,12 +54,8 @@ async fn fresh(schema: &str) -> Option<NativePostgres> {
     Some(sql)
 }
 
-async fn opened(schema: &str) -> Option<SqlRecords<NativePostgres>> {
-    Some(
-        SqlRecords::open(fresh(schema).await?, Dialect::Postgres)
-            .await
-            .unwrap(),
-    )
+async fn opened(schema: &str) -> Option<SqlRecords<NativeSql>> {
+    Some(SqlRecords::open(fresh(schema).await?).await.unwrap())
 }
 
 #[tokio::test]
@@ -72,14 +75,12 @@ async fn a_postgres_database_and_the_native_database_over_one_pass_the_database_
     let Some(sql) = fresh("suite").await else {
         return;
     };
-    let parameters = Dialect::Postgres.parameters();
-    sql_conformance(&sql, parameters).await.unwrap();
+    assert_eq!(sql.dialect(), Dialect::Postgres);
+    sql_conformance(&sql).await.unwrap();
     let Some(sql) = fresh("native_suite").await else {
         return;
     };
-    sql_conformance(&NativeSql::Postgres(Box::new(sql)), parameters)
-        .await
-        .unwrap();
+    sql_conformance(&sql).await.unwrap();
 }
 
 #[tokio::test]
@@ -87,8 +88,8 @@ async fn the_native_database_keeps_a_postgres_database_s_records() {
     let Some(sql) = fresh("native").await else {
         return;
     };
-    let sql = NativeSql::Postgres(Box::new(sql));
-    let records = SqlRecords::open(sql, Dialect::Postgres).await.unwrap();
+    let sql = sql;
+    let records = SqlRecords::open(sql).await.unwrap();
     store_conformance(&RecordStore::new(records)).await.unwrap();
 }
 
@@ -189,7 +190,7 @@ async fn a_database_a_newer_herald_laid_out_is_refused() {
     .await
     .unwrap();
     assert_eq!(
-        SqlRecords::open(sql, Dialect::Postgres).await.err(),
+        SqlRecords::open(sql).await.err(),
         Some(StoreError::Corrupt {
             reason: "a newer herald laid the database out; run that herald or a later one"
                 .to_owned()
@@ -232,19 +233,18 @@ async fn each_statement_answers_its_rows_and_the_rows_it_changed() {
         ])
         .await;
     assert_eq!(
-        refused,
-        Err(SqlError::Unavailable {
-            reason: "a column holds neither an integer nor text".to_owned()
-        })
+        shown(refused),
+        Err(
+            "the store refused: statement 2: a column is of the type float8; cast it to text in the statement"
+                .to_owned()
+        )
     );
     let count = sql
         .transaction(vec![statement("SELECT count(*) FROM t", vec![])])
         .await
         .unwrap();
     assert_eq!(count[0].rows, [[Value::Integer(2)]]);
-    let Err(SqlError::Unavailable { reason }) =
-        sql.transaction(vec![statement("NOT SQL", vec![])]).await
-    else {
+    let Err(reason) = shown(sql.transaction(vec![statement("NOT SQL", vec![])]).await) else {
         panic!("a statement that is no SQL is refused");
     };
     assert!(reason.contains("syntax error"), "{reason}");
@@ -255,14 +255,21 @@ async fn a_column_of_a_type_herald_does_not_read_is_refused_and_its_transaction_
     let Some(sql) = fresh("kinds").await else {
         return;
     };
-    let unread = SqlError::Unavailable {
-        reason: "a column holds neither an integer nor text".to_owned(),
+    let unread = |place: usize, kind: &str| {
+        Err(format!(
+            "the store refused: statement {place}: a column is of the type {kind}; cast it to text in the statement"
+        ))
     };
-    for kind in ["7::int2", "'ab'::char(3)", "'n'::name", "'\\x00'::bytea"] {
+    for (selected, kind) in [
+        ("7::int2", "int2"),
+        ("'ab'::char(3)", "bpchar"),
+        ("'n'::name", "name"),
+        ("'\\x00'::bytea", "bytea"),
+    ] {
         let refused = sql
-            .transaction(vec![statement(&format!("SELECT {kind}"), vec![])])
+            .transaction(vec![statement(&format!("SELECT {selected}"), vec![])])
             .await;
-        assert_eq!(refused, Err(unread.clone()), "{kind}");
+        assert_eq!(shown(refused), unread(1, kind), "{selected}");
     }
     sql.transaction(vec![statement("CREATE TABLE t (a BIGINT)", vec![])])
         .await
@@ -273,7 +280,7 @@ async fn a_column_of_a_type_herald_does_not_read_is_refused_and_its_transaction_
             statement("SELECT '\\x00'::bytea", vec![]),
         ])
         .await;
-    assert_eq!(refused, Err(unread));
+    assert_eq!(shown(refused), unread(2, "bytea"));
     let count = sql
         .transaction(vec![statement("SELECT count(*) FROM t", vec![])])
         .await
@@ -293,8 +300,8 @@ async fn a_url_that_does_not_disable_tls_is_reached_over_tls_alone() {
         format!("{base}?sslmode=prefer"),
         format!("{base}?application_name=sslmode"),
     ] {
-        let Err(SqlError::Unavailable { reason }) =
-            NativePostgres::connect(&Secret::new(URL, plain.as_str()), TIMEOUTS).await
+        let Err(reason) =
+            shown(NativeSql::postgres(&Secret::named(URL, plain.as_str()), TIMEOUTS).await)
         else {
             panic!("a server without TLS is refused for {plain}");
         };
@@ -304,12 +311,10 @@ async fn a_url_that_does_not_disable_tls_is_reached_over_tls_alone() {
         );
     }
     assert_eq!(
-        NativePostgres::connect(&Secret::new(URL, "not a url"), TIMEOUTS)
-            .await
-            .err(),
-        Some(SqlError::Unavailable {
-            reason: format!("the secret {URL} is not a Postgres connection URL")
-        })
+        shown(NativeSql::postgres(&Secret::named(URL, "not a url"), TIMEOUTS).await).err(),
+        Some(format!(
+            "the store's address could not be read: [REDACTED:{URL}] is not the address of a database"
+        ))
     );
 }
 
@@ -319,20 +324,18 @@ fn as_role(url: &str, role: &str) -> String {
     url.to_string()
 }
 
-async fn ran(sql: &NativePostgres, text: &str) -> Result<Vec<herald_ports::Changed>, SqlError> {
-    sql.transaction(vec![statement(text, vec![])]).await
+async fn ran(sql: &NativeSql, text: &str) -> Result<Vec<Answer>, String> {
+    shown(sql.transaction(vec![statement(text, vec![])]).await)
 }
 
 /// The answer to the first transaction once the connection's closing
 /// has been seen: a transaction already on the closed connection fails
 /// with what the database said, and is never run again.
-async fn after_closing(sql: &NativePostgres) -> Result<Vec<herald_ports::Changed>, SqlError> {
+async fn after_closing(sql: &NativeSql) -> Result<Vec<Answer>, String> {
     for _ in 0..100 {
         let answered = ran(sql, "SELECT 1").await;
         match &answered {
-            Err(SqlError::Unavailable { reason })
-                if !reason.starts_with("the connection closed (") =>
-            {
+            Err(reason) if !reason.contains(": the connection ended (") => {
                 tokio::time::sleep(std::time::Duration::from_millis(20)).await;
             }
             _ => return answered,
@@ -347,17 +350,15 @@ fn ended(role: &str) -> String {
     )
 }
 
-fn refused(role: &str) -> Result<Vec<herald_ports::Changed>, SqlError> {
-    Err(SqlError::Unavailable {
-        reason: format!(
-            "the connection closed (db error: FATAL: terminating connection due to administrator command) and could not be made again: role \"{role}\" is not permitted to log in"
-        ),
-    })
+fn refused(role: &str) -> Result<Vec<Answer>, String> {
+    Err(format!(
+        "the store refused: the connection ended (terminating connection due to administrator command, error 57P01) and could not be made again: role \"{role}\" is not permitted to log in (error 28000)"
+    ))
 }
 
-async fn reconnecting(role: &str) -> Option<(NativePostgres, NativePostgres)> {
+async fn reconnecting(role: &str) -> Option<(NativeSql, NativeSql)> {
     let url = url()?;
-    let admin = NativePostgres::connect(&Secret::new(URL, url.clone()), TIMEOUTS)
+    let admin = NativeSql::postgres(&Secret::named(URL, url.clone()), TIMEOUTS)
         .await
         .unwrap();
     ran(&admin, &format!("DROP ROLE IF EXISTS {role}"))
@@ -366,13 +367,13 @@ async fn reconnecting(role: &str) -> Option<(NativePostgres, NativePostgres)> {
     ran(&admin, &format!("CREATE ROLE {role} LOGIN"))
         .await
         .unwrap();
-    let sql = NativePostgres::connect(&Secret::new(URL, as_role(&url, role)), TIMEOUTS)
+    let sql = NativeSql::postgres(&Secret::named(URL, as_role(&url, role)), TIMEOUTS)
         .await
         .unwrap();
     Some((admin, sql))
 }
 
-async fn dropped(admin: &NativePostgres, sql: NativePostgres, role: &str) {
+async fn dropped(admin: &NativeSql, sql: NativeSql, role: &str) {
     drop(sql);
     ran(admin, &ended(role)).await.unwrap();
     ran(admin, &format!("DROP ROLE {role}")).await.unwrap();
@@ -427,9 +428,10 @@ async fn a_connection_the_database_closed_during_a_statement_is_said_why_as_betw
     });
     assert_eq!(
         statement,
-        Err(SqlError::Unavailable {
-            reason: "terminating connection due to administrator command".to_owned()
-        })
+        Err(
+            "the store could not be reached: statement 1: terminating connection due to administrator command (error 57P01)"
+                .to_owned()
+        )
     );
     assert_eq!(after_closing(&sql).await, refused(role));
     ran(&admin, &format!("ALTER ROLE {role} LOGIN"))
@@ -449,10 +451,10 @@ async fn a_statement_that_runs_past_its_timeout_is_cancelled() {
     };
     let separator = if url.contains('?') { '&' } else { '?' };
     let with_options = format!("{url}{separator}options=-c%20lock_timeout%3D1234");
-    let sql = NativePostgres::connect(&Secret::new(URL, with_options), timeouts)
+    let sql = NativeSql::postgres(&Secret::named(URL, with_options), timeouts)
         .await
         .unwrap();
-    assert_eq!(format!("{sql:?}"), "NativePostgres { .. }");
+    assert_eq!(format!("{sql:?}"), "Postgres(Postgres { .. })");
     assert_eq!(
         ran(&sql, "SELECT current_setting('lock_timeout')")
             .await
@@ -460,10 +462,13 @@ async fn a_statement_that_runs_past_its_timeout_is_cancelled() {
             .rows,
         [[Value::Text("1234ms".to_owned())]]
     );
-    let Err(SqlError::Unavailable { reason }) = ran(&sql, "SELECT pg_sleep(2)::text").await else {
+    let Err(reason) = ran(&sql, "SELECT pg_sleep(2)::text").await else {
         panic!("a statement past its timeout is cancelled");
     };
-    assert!(reason.contains("statement timeout"), "{reason}");
+    assert!(
+        reason.ends_with("canceling statement due to statement timeout (error 57014)"),
+        "{reason}"
+    );
     assert!(ran(&sql, "SELECT 1").await.is_ok());
 }
 
@@ -476,14 +481,12 @@ async fn a_database_that_says_nothing_past_the_answer_bound_is_given_up_on_and_m
         answer: SignedDuration::from_millis(300),
         ..TIMEOUTS
     };
-    let sql = NativePostgres::connect(&Secret::new(URL, url), timeouts)
+    let sql = NativeSql::postgres(&Secret::named(URL, url), timeouts)
         .await
         .unwrap();
     assert_eq!(
         ran(&sql, "SELECT pg_sleep(2)::text").await,
-        Err(SqlError::Unavailable {
-            reason: "the database did not answer within 300 ms".to_owned()
-        })
+        Err("the store could not be reached: the database did not answer within 300 ms".to_owned())
     );
     assert!(ran(&sql, "SELECT 1").await.is_ok());
 }

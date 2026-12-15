@@ -12,8 +12,9 @@ use herald_config::{Config, Uses};
 use herald_core::digest;
 use herald_crypto::{RingSigner, RingVerifier};
 use herald_environment::{EnvSecrets, SystemClock};
-use herald_native::{NativePostgres, NativeSql, NativeSqlite, NativeStreams, Timeouts};
-use herald_ports::{Base, Outbound, Streams};
+use herald_native::{NativeSql, NativeStreams, Timeouts};
+use herald_ports::{Base, Outbound};
+use lunarlight_socket::DynDialer;
 
 use super::output::say;
 use super::{Connect, Connection, DONE, STOPPED};
@@ -59,13 +60,13 @@ impl Host for Native<'_> {
         self.connect.missed()
     }
 
-    fn timer(&self) -> Option<std::sync::Arc<dyn herald_ports::DynTimer + Send + Sync>> {
+    fn timer(&self) -> Option<std::sync::Arc<dyn lunarlight_clock::DynTimer + Send + Sync>> {
         self.connect
             .is_paced()
             .then(|| std::sync::Arc::new(herald_native::TokioTimer) as _)
     }
 
-    fn pauser(&self) -> Option<&dyn herald_ports::DynTimer> {
+    fn pauser(&self) -> Option<&dyn lunarlight_clock::DynTimer> {
         Some(&herald_native::TokioTimer)
     }
 
@@ -81,7 +82,7 @@ impl Host for Native<'_> {
         self.connect.reach_within(base, outbound)
     }
 
-    fn streams(&self, outbound: &Outbound) -> Result<Box<dyn Streams + Send>, String> {
+    fn streams(&self, outbound: &Outbound) -> Result<Box<dyn DynDialer + Send>, String> {
         Ok(Box::new(NativeStreams::new(outbound)?))
     }
 
@@ -111,22 +112,20 @@ impl Host for Native<'_> {
 
     async fn sql(&self, at: SqlAt<'_>) -> Result<NativeSql, String> {
         match at {
-            SqlAt::Sqlite { file, busy } => NativeSqlite::open(file, busy).map(NativeSql::Sqlite),
+            SqlAt::Sqlite { file, busy } => NativeSql::sqlite(file, busy),
             SqlAt::Postgres {
                 url,
                 connect,
                 statement,
                 answer,
-            } => NativePostgres::connect(
-                url,
-                Timeouts {
+            } => {
+                let timeouts = Timeouts {
                     connect,
                     statement,
                     answer,
-                },
-            )
-            .await
-            .map(|sql| NativeSql::Postgres(Box::new(sql))),
+                };
+                NativeSql::postgres(url, timeouts).await
+            }
             SqlAt::D1(_) | SqlAt::DurableObject { .. } => return Err(UNOFFERED.to_owned()),
         }
         .map_err(|error| error.to_string())

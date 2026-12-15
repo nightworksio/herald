@@ -13,9 +13,10 @@ use herald_compose::Reach;
 use herald_core::{Chore, Entry, Facts, Sent, Step};
 use herald_dest_discord::{Credential, Discord, DiscordMarkers, RouteOptions};
 use herald_native::NativeHttp;
-use herald_ports::{HttpError, Markers, Secret};
+use herald_ports::{Markers, Unread};
 use herald_testing::sample::{announcement, delivery, marker, route_marker};
 use herald_testing::{Ids, Recorder, Scrub};
+use lunarlight_secret::Secret;
 
 const TOKEN: &str = "HERALD_DISCORD_TOKEN";
 const CHANNEL: &str = "HERALD_DISCORD_CHANNEL";
@@ -31,24 +32,24 @@ const TEST_BOT: &str = "1566190000000000099";
 const FIRST_ID: u64 = 1_566_200_000_000_000_001;
 
 struct Setup {
-    token: Secret,
+    token: Secret<String>,
     channel: String,
     role: String,
     forum: Option<String>,
-    webhook: Option<Secret>,
-    forum_webhook: Option<Secret>,
+    webhook: Option<Secret<String>>,
+    forum_webhook: Option<Secret<String>>,
 }
 
 impl Setup {
     fn from_env() -> Result<Self, String> {
         let required = |name: &str| optional(name).ok_or(format!("{name} is not set"));
         Ok(Self {
-            token: Secret::new(TOKEN, required(TOKEN)?),
+            token: Secret::named(TOKEN, required(TOKEN)?),
             channel: required(CHANNEL)?,
             role: required(ROLE)?,
             forum: optional(FORUM),
-            webhook: optional(WEBHOOK).map(|url| Secret::new(WEBHOOK, url)),
-            forum_webhook: optional(FORUM_WEBHOOK).map(|url| Secret::new(WEBHOOK, url)),
+            webhook: optional(WEBHOOK).map(|url| Secret::named(WEBHOOK, url)),
+            forum_webhook: optional(FORUM_WEBHOOK).map(|url| Secret::named(WEBHOOK, url)),
         })
     }
 
@@ -70,7 +71,7 @@ fn optional(name: &str) -> Option<String> {
     env::var(name).ok().filter(|value| !value.is_empty())
 }
 
-fn webhook(url: &Secret, forum: bool) -> Discord {
+fn webhook(url: &Secret<String>, forum: bool) -> Discord {
     Discord::new(
         Credential::Webhook(url.clone()),
         RouteOptions {
@@ -83,7 +84,7 @@ fn webhook(url: &Secret, forum: bool) -> Discord {
     )
 }
 
-fn landed(step: &dyn fmt::Debug, sent: Result<Sent, HttpError>) -> Result<Facts, String> {
+fn landed(step: &dyn fmt::Debug, sent: Result<Sent, Unread>) -> Result<Facts, String> {
     match sent {
         Ok(Sent::Landed(facts)) => Ok(facts),
         Ok(Sent::RetryAfter(wait)) => Err(format!(

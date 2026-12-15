@@ -1,4 +1,5 @@
 use herald_core::Replies;
+use lunarlight_http::Headers;
 
 use super::*;
 use crate::Domain;
@@ -267,12 +268,12 @@ fn a_subscribe_button_press_toggles_and_other_presses_are_ignored() {
 #[test]
 fn an_answer_is_one_message_of_sections_seen_by_the_asker_unless_public() {
     let replying = Replying {
-        url: Secret::new("the command's response URL", HOOK),
+        url: Secret::named("the command's response URL", HOOK),
     };
     let parts = ["*one*".to_owned(), "two".to_owned()];
     let answer = interacting("").answered(&replying, &parts, false);
     assert_eq!(answer.method, Method::Post);
-    assert_eq!(answer.url.expose(), HOOK);
+    assert_eq!(answer.url.expose().as_str(), HOOK);
     assert_eq!(
         answer
             .headers
@@ -281,7 +282,7 @@ fn an_answer_is_one_message_of_sections_seen_by_the_asker_unless_public() {
             .collect::<Vec<_>>(),
         [
             ("Content-Type", "application/json; charset=utf-8".to_owned()),
-            ("User-Agent", herald_ports::USER_AGENT.to_owned()),
+            ("User-Agent", herald_core::itself::USER_AGENT.to_owned()),
         ]
     );
     assert!(!answer.url.redacted().contains("abc"));
@@ -329,11 +330,8 @@ fn the_subscribe_block_holds_one_button_valued_by_its_project() {
 
 #[test]
 fn slack_taking_an_answer_or_not_is_read_from_its_status() {
-    let answer = |status, body: &str| Response {
-        status,
-        headers: Vec::new(),
-        body: body.as_bytes().to_vec(),
-    };
+    let answer =
+        |status, body: &str| Response::new(status, Headers::new(), body.as_bytes().to_vec());
     assert_eq!(accepted(&answer(200, "ok")), Ok(()));
     assert_eq!(
         accepted(&answer(404, "expired_url")),
@@ -492,7 +490,7 @@ fn a_button_that_acts_names_its_offer_and_each_but_review_opens_slack_s_confirm_
 #[test]
 fn an_answer_to_a_press_carries_its_button_after_its_sections_for_the_presser_alone() {
     let replying = Replying {
-        url: Secret::new("the press's response URL", HOOK),
+        url: Secret::named("the press's response URL", HOOK),
     };
     let button = herald_core::AnswerButton {
         id: "herald:rerun:x:done".to_owned(),

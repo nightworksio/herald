@@ -3,15 +3,17 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
-use herald_ports::{Http, HttpError, Method, Outbound, Proxy, Request, Response, Roots};
+use herald_compose::{Reach, ReachError};
+use herald_ports::{Asking as _, Outbound, out_of_reach};
 use jiff::SignedDuration;
+use lunarlight_egress::{Proxy, Roots};
+use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, UnansweredKind};
+use lunarlight_secret::SecretText;
 use rustls::crypto::CryptoProvider;
 use rustls::pki_types::CertificateDer;
 use rustls::pki_types::pem::PemObject as _;
 use rustls::{ClientConfig, RootCertStore};
 use url::Url;
-
-use herald_compose::{Reach, ReachError};
 
 /// How long a connection may take to open where no config says.
 pub(crate) const CONNECT: Duration = duration(Outbound::CONNECT);
@@ -152,8 +154,8 @@ fn proxied(
 ) -> Result<reqwest::ClientBuilder, BuildError> {
     match proxy {
         Proxy::Environment => Ok(builder),
-        Proxy::None => Ok(builder.no_proxy()),
-        Proxy::At(url) => reqwest::Proxy::all(url)
+        Proxy::Direct => Ok(builder.no_proxy()),
+        Proxy::At(url) => reqwest::Proxy::all(url.expose().as_str())
             .map(|proxy| builder.proxy(proxy))
             .map_err(|error| BuildError(chain(&error))),
     }
@@ -189,12 +191,12 @@ pub(crate) fn trusted(roots: Option<&Roots>) -> Result<RootCertStore, BuildError
             let certificate = certificate.map_err(|_| {
                 BuildError(format!(
                     "{} holds a PEM section herald cannot read",
-                    roots.file
+                    roots.origin
                 ))
             })?;
             trusted
                 .add(certificate)
-                .map_err(|error| BuildError(format!("{}: {error}", roots.file)))?;
+                .map_err(|error| BuildError(format!("{}: {error}", roots.origin)))?;
         }
     }
     Ok(trusted)
@@ -207,6 +209,7 @@ fn method(method: Method) -> reqwest::Method {
         Method::Put => reqwest::Method::PUT,
         Method::Patch => reqwest::Method::PATCH,
         Method::Delete => reqwest::Method::DELETE,
+        Method::Head => reqwest::Method::HEAD,
     }
 }
 
@@ -220,58 +223,59 @@ pub(crate) fn chain(error: &dyn Error) -> String {
     reason
 }
 
-fn failed(error: reqwest::Error) -> HttpError {
-    if error.is_timeout() {
-        HttpError::TimedOut
+fn failed(url: &SecretText, error: reqwest::Error) -> HttpError {
+    let kind = if error.is_timeout() {
+        UnansweredKind::TimedOut
     } else if error.is_connect() {
-        HttpError::Unconnected {
-            reason: chain(&error.without_url()),
-        }
+        UnansweredKind::Unconnected
     } else {
-        HttpError::unreachable(chain(&error.without_url()))
-    }
+        UnansweredKind::Broken
+    };
+    HttpError::new(kind, url, chain(&error.without_url()))
 }
 
-async fn read(mut response: reqwest::Response, most: usize) -> Result<Response, HttpError> {
+async fn read(
+    url: &SecretText,
+    mut response: reqwest::Response,
+    most: usize,
+) -> Result<Response, HttpError> {
     let status = response.status().as_u16();
-    let larger = || HttpError::Larger { most, status };
+    let headers = Headers::received(response.headers().iter().map(|(name, value)| {
+        let value = String::from_utf8_lossy(value.as_bytes()).into_owned();
+        (name.as_str().to_owned(), value)
+    }));
+    let larger = |headers| Response {
+        status,
+        headers,
+        body: None,
+        most,
+    };
     if response
         .content_length()
         .is_some_and(|length| usize::try_from(length).map_or(true, |length| length > most))
     {
-        return Err(larger());
+        return Ok(larger(headers));
     }
-    let headers = response
-        .headers()
-        .iter()
-        .map(|(name, value)| {
-            let value = String::from_utf8_lossy(value.as_bytes()).into_owned();
-            (name.as_str().to_owned(), value)
-        })
-        .collect();
     let mut body = Vec::new();
-    while let Some(chunk) = response.chunk().await.map_err(failed)? {
+    while let Some(chunk) = response.chunk().await.map_err(|error| failed(url, error))? {
         if body.len() + chunk.len() > most {
-            return Err(larger());
+            return Ok(larger(headers));
         }
         body.extend_from_slice(&chunk);
     }
-    Ok(Response {
-        status,
-        headers,
-        body,
-    })
+    Ok(Response::new(status, headers, body).within(most))
 }
 
 impl Http for NativeHttp {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
+        if let Some(unsent) = request.unsent() {
+            return Err(unsent);
+        }
         let reachable = Url::parse(&request.url.expose())
             .ok()
             .filter(|url| self.reach.allows(url));
         let Some(url) = reachable else {
-            return Err(HttpError::Refused {
-                url: request.url.redacted(),
-            });
+            return Err(out_of_reach(&request.url));
         };
         sent(&self.client, request.within(self.body), url).await
     }
@@ -285,11 +289,15 @@ pub(crate) async fn sent(
 ) -> Result<Response, HttpError> {
     let mut builder = client.request(method(request.method), url);
     for (name, value) in &request.headers {
-        builder = builder.header(name.as_str(), value.expose());
+        builder = builder.header(name.as_str(), value.expose().as_str());
     }
-    let most = request.most;
-    let response = builder.body(request.body).send().await.map_err(failed)?;
-    read(response, most).await
+    let (most, at) = (request.reads(), request.url);
+    let response = builder
+        .body(request.body)
+        .send()
+        .await
+        .map_err(|error| failed(&at, error))?;
+    read(&at, response, most).await
 }
 
 #[cfg(test)]

@@ -3,8 +3,8 @@
 use herald_core::Visibility;
 use herald_core::merging::{Check, CheckState, Method};
 use herald_kinds::{Branched, Holds, Proved, Queued, Unpolled};
-use herald_ports::{DynHttp, Erased};
 use jiff::Timestamp;
+use lunarlight_http::DynHttp;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
@@ -396,7 +396,7 @@ struct Combined {
 /// The open pull requests into `branch`, at most [`MOST_OPENED`].
 pub(super) async fn opened(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     branch: &str,
 ) -> Result<Vec<Opened>, Unpolled> {
     let base = herald_core::unreserved(branch);
@@ -408,7 +408,7 @@ pub(super) async fn opened(
 /// The pull request `number`, where it is open into `branch`.
 pub(super) async fn one(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     (branch, number): (&str, u64),
 ) -> Result<Option<Opened>, Unpolled> {
     let pull: Option<Pull> = reader
@@ -426,7 +426,7 @@ pub(super) async fn one(
 /// it answered with no error.
 async fn answered<T: DeserializeOwned>(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     (query, (key, value)): (&str, (&str, serde_json::Value)),
     what: &'static str,
 ) -> Result<T, Unpolled> {
@@ -446,7 +446,7 @@ async fn answered<T: DeserializeOwned>(
 /// answered with no error.
 async fn posted<T: DeserializeOwned>(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     body: &serde_json::Value,
     what: &'static str,
 ) -> Result<T, Unpolled> {
@@ -466,7 +466,7 @@ async fn posted<T: DeserializeOwned>(
 /// GraphQL API.
 pub(super) async fn queued(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     number: u64,
 ) -> Result<bool, Unpolled> {
     let asked = (QUEUED, ("number", number.into()));
@@ -485,7 +485,7 @@ pub(super) async fn queued(
 /// none where the branch has no merge queue.
 pub(super) async fn in_queue(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     branch: &str,
 ) -> Result<Vec<u64>, Unpolled> {
     let asked = (IN_QUEUE, ("branch", branch.into()));
@@ -517,7 +517,7 @@ pub(super) async fn in_queue(
 /// by the actor GitHub records, with whether its events were read whole.
 pub(super) async fn labelled(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     number: u64,
     label: &str,
 ) -> Result<(Vec<Mark>, bool), Unpolled> {
@@ -554,7 +554,7 @@ fn label_marks(events: Vec<Event>, label: &str) -> Vec<Mark> {
 /// whole.
 pub(super) async fn commented(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     number: u64,
 ) -> Result<(Vec<Said>, bool), Unpolled> {
     let ask = |query: &str| reader.get(&format!("/issues/{number}/comments?{query}"));
@@ -580,7 +580,7 @@ pub(super) async fn commented(
 /// or knows no such person.
 pub(super) async fn role(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     actor: &Actor,
 ) -> Result<Holds, Unpolled> {
     let login = whole(&actor.login, "login")?;
@@ -602,7 +602,7 @@ pub(super) async fn role(
 /// or GitHub would not say.
 pub(super) async fn pushes(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     pull: &Opened,
 ) -> Result<Pushes, Unpolled> {
     let (Some(repository), Some(branch)) = (&pull.head_repository, &pull.head_branch) else {
@@ -646,7 +646,7 @@ fn activity_pushes(activities: Vec<Activity>) -> Pushes {
 /// queue on the branch, whether its GraphQL API takes `enqueuePullRequest`.
 pub(super) async fn branch(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     branch: &str,
 ) -> Result<Branched, Unpolled> {
     let repository: Repository = reader.needed(http, reader.get("")?, "repository").await?;
@@ -764,7 +764,7 @@ fn branched(
 /// where GitHub holds more of them than one page lists.
 pub(super) async fn proved(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     (number, head): (u64, &str),
     branched: &Branched,
 ) -> Result<Proved, Unpolled> {
@@ -872,7 +872,7 @@ struct Reviewed {
 /// names that herald does not know counts as asking for changes.
 pub(super) async fn reviews(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     number: u64,
 ) -> Result<Reviews, Unpolled> {
     let ask = |query: &str| reader.get(&format!("/pulls/{number}/reviews?{query}"));

@@ -249,9 +249,12 @@ pub(super) fn listed_suites(
         .collect())
 }
 
+/// How many listings a poll of a commit's checks reads.
+pub(crate) const CHECKS_LISTINGS: usize = 2;
+
 /// The paths, under a repository, of the newest `page` check suites and
 /// statuses of the commit `reference` names, and what each lists.
-pub(super) fn checks_paths(reference: &str, page: usize) -> [(String, Ran); 2] {
+pub(super) fn checks_paths(reference: &str, page: usize) -> [(String, Ran); CHECKS_LISTINGS] {
     let reference = crate::forge::segments(reference);
     [
         (

@@ -2,8 +2,9 @@
 //! the command was given on (ADR-0016).
 
 use herald_kinds::Interacted;
-use herald_ports::{Http, Request, Response};
+use herald_ports::Answering as _;
 use jiff::Timestamp;
+use lunarlight_http::{Http, Request, Response};
 
 /// Whether `interacting` took `request`, made ready at `now` and sent
 /// through `http`, answering a command, or else why not.
@@ -33,5 +34,7 @@ pub(crate) async fn answered<H: Http>(
     now: Timestamp,
 ) -> Result<Response, String> {
     let request = interacting.authorised(http, request, now).await?;
-    http.send(request).await.map_err(|error| error.to_string())
+    http.answer(request)
+        .await
+        .map_err(|error| error.to_string())
 }

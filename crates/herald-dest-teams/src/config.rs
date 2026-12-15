@@ -5,7 +5,8 @@ use herald_kinds::{
     Carried, Checking, DestinationConfig, DestinationKind, Fault, Host, Interacted, Permit, Placed,
     Placement, Placing, Reached, StandIn, named,
 };
-use herald_ports::{Boxed, DynSecrets, Secret, SecretError};
+use herald_ports::Boxed;
+use lunarlight_secret::{DynSecrets, Secret, SecretError};
 
 use crate::bot::Bot;
 use crate::interact::Interacting;
@@ -118,7 +119,7 @@ impl DestinationConfig for DestinationOptions {
 
     fn interacts<'a>(
         &'a self,
-        credential: &'a Secret,
+        credential: &'a Secret<String>,
         _: &'a dyn DynSecrets,
     ) -> Boxed<'a, Result<Option<Interacted>, SecretError>> {
         let interacting = self
@@ -138,7 +139,7 @@ impl DestinationConfig for DestinationOptions {
         Box::pin(std::future::ready(Ok(interacting)))
     }
 
-    fn reach(&self, placed: &Placed, _: &str, secret: Secret) -> Option<Reached> {
+    fn reach(&self, placed: &Placed, _: &str, secret: Secret<String>) -> Option<Reached> {
         let route = placed.of::<RouteOptions>()?;
         let teams = match self.registered().ok()? {
             Some(registered) => Teams::bot(

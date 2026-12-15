@@ -1,10 +1,10 @@
 use herald_kinds::{Credential, Fault, Permit, Probed, SourceConfig, SourceKind, declares};
-use herald_ports::Secret;
 use herald_testing::{ScriptedHttp, undeclared, unwritten};
-
-use crate::Declared;
+use lunarlight_http::Headers;
+use lunarlight_secret::Secret;
 
 use super::*;
+use crate::Declared;
 
 fn named(package: &str, token: Option<&str>) -> RegistryOptions {
     RegistryOptions {
@@ -117,12 +117,8 @@ fn one(source: &RegistrySource) -> Arc<dyn Poll> {
     poll
 }
 
-fn reply(status: u16, body: &str) -> herald_ports::Response {
-    herald_ports::Response {
-        status,
-        headers: Vec::new(),
-        body: body.as_bytes().to_vec(),
-    }
+fn reply(status: u16, body: &str) -> lunarlight_http::Response {
+    lunarlight_http::Response::new(status, Headers::new(), body.as_bytes().to_vec())
 }
 
 const PUBLISHED: &str = r#"{"versions": {"0.1.0": {}}, "time": {"0.1.0": "2026-12-06T09:00:00Z"}}"#;
@@ -133,7 +129,7 @@ fn at(seconds: i64) -> jiff::Timestamp {
 
 fn poll_at(
     poll: &Arc<dyn Poll>,
-    answers: Vec<herald_ports::Response>,
+    answers: Vec<lunarlight_http::Response>,
     cursor: Option<&Cursor>,
     now: jiff::Timestamp,
 ) -> Result<Option<Polled>, Unpolled> {
@@ -208,7 +204,7 @@ fn a_package_seen_before_or_a_source_that_does_not_wait_fails_on_a_missing_packa
     );
 }
 
-fn probed(source: &RegistrySource, answers: Vec<herald_ports::Response>) -> Vec<Probed> {
+fn probed(source: &RegistrySource, answers: Vec<lunarlight_http::Response>) -> Vec<Probed> {
     pollster::block_on(one(source).probed(&ScriptedHttp::new(answers)))
 }
 
@@ -328,7 +324,7 @@ fn a_namespace_source_is_polled_as_its_packages_and_names_no_project() {
 
 fn called(source: &RegistrySource, token: Option<&str>) -> Vec<(&'static str, String)> {
     let http = ScriptedHttp::new(Vec::new());
-    let credential = token.map(|value| Credential::Named(Secret::new("REGISTRY_TOKEN", value)));
+    let credential = token.map(|value| Credential::Named(Secret::named("REGISTRY_TOKEN", value)));
     match source.poller(credential, false) {
         herald_kinds::Polling::One(poll) => {
             let read = pollster::block_on(poll.polled(&http, None, jiff::Timestamp::UNIX_EPOCH));
@@ -490,11 +486,7 @@ fn crate_page(num: &str, created: &str, seek: &str) -> Response {
         "versions": [{ "num": num, "created_at": created, "yanked": false }],
         "meta": { "next_page": format!("?per_page=1&sort=date&seek={seek}") },
     });
-    Response {
-        status: 200,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }
+    Response::new(200, Headers::new(), body.to_string().into_bytes())
 }
 
 fn identities(polled: &Polled) -> Vec<&str> {
@@ -535,6 +527,7 @@ fn a_crates_io_version_published_at_the_marker_reads_on_and_is_announced() {
         identities(&polled),
         ["crates-io/jiff/0.3.0", "crates-io/jiff/0.2.9"]
     );
+    assert!(polled.events.iter().all(herald_core::Event::fixed_time));
 }
 
 #[test]
@@ -606,11 +599,7 @@ fn docker_hub_s_tags_follow_a_next_page_under_its_api_and_are_cut_at_one_elsewhe
             "results": [{ "name": name, "last_updated": updated, "tag_last_pushed": updated }],
             "next": next,
         });
-        Response {
-            status: 200,
-            headers: Vec::new(),
-            body: body.to_string().into_bytes(),
-        }
+        Response::new(200, Headers::new(), body.to_string().into_bytes())
     };
     let second = "https://hub.docker.com/v2/namespaces/library/repositories/caddy/tags?page=2&page_size=1&ordering=last_updated";
     let http = ScriptedHttp::new(vec![
@@ -627,6 +616,7 @@ fn docker_hub_s_tags_follow_a_next_page_under_its_api_and_are_cut_at_one_elsewhe
         ]
     );
     assert_eq!(identities(&polled), ["docker.io/library/caddy/2.10"]);
+    assert!(!polled.events.iter().any(herald_core::Event::fixed_time));
     assert!(!polled.cut);
     let elsewhere = ScriptedHttp::new(vec![tags(
         "2.10",
@@ -661,14 +651,17 @@ fn a_registry_that_lists_no_dates_in_order_is_never_read_back() {
 #[test]
 fn a_crates_io_page_that_names_no_next_page_ends_the_read() {
     let last = Response {
+        most: usize::MAX,
         status: 200,
-        headers: Vec::new(),
-        body: serde_json::json!({
-            "versions": [{ "num": "0.1.0", "created_at": SINCE, "yanked": false }],
-            "meta": { "next_page": null },
-        })
-        .to_string()
-        .into_bytes(),
+        headers: Headers::new(),
+        body: Some(
+            serde_json::json!({
+                "versions": [{ "num": "0.1.0", "created_at": SINCE, "yanked": false }],
+                "meta": { "next_page": null },
+            })
+            .to_string()
+            .into_bytes(),
+        ),
     };
     let package = Package::new(Registry::CratesIo, "jiff", &RegistryOptions::default());
     assert!(matches!(package.next(&last, None), Next::Ended));
@@ -676,11 +669,7 @@ fn a_crates_io_page_that_names_no_next_page_ends_the_read() {
 
 #[test]
 fn a_package_answered_as_unchanged_polls_nothing() {
-    let http = ScriptedHttp::new(vec![Response {
-        status: 304,
-        headers: Vec::new(),
-        body: Vec::new(),
-    }]);
+    let http = ScriptedHttp::new(vec![Response::new(304, Headers::new(), Vec::new())]);
     let versions = versions_of(Registry::CratesIo, "jiff", None);
     assert_eq!(
         pollster::block_on(versions.polled(&http, Some(&marked()), jiff::Timestamp::UNIX_EPOCH)),
@@ -690,15 +679,66 @@ fn a_package_answered_as_unchanged_polls_nothing() {
 
 #[test]
 fn a_package_answered_as_not_found_fails_the_poll_with_its_status() {
-    let http = ScriptedHttp::new(vec![Response {
-        status: 404,
-        headers: Vec::new(),
-        body: b"{\"errors\":[]}".to_vec(),
-    }]);
+    let http = ScriptedHttp::new(vec![Response::new(
+        404,
+        Headers::new(),
+        b"{\"errors\":[]}".to_vec(),
+    )]);
     let versions = versions_of(Registry::CratesIo, "jiff", None);
     let read = pollster::block_on(versions.polled(&http, None, jiff::Timestamp::UNIX_EPOCH));
     assert!(
         matches!(read, Err(Unpolled::Answered { status: 404, .. })),
         "{read:?}"
+    );
+}
+
+#[test]
+fn a_docker_hub_cursor_is_fitted_to_a_small_store_and_another_registry_s_is_left() {
+    let hub = DockerHubKind::checked(RegistryOptions {
+        pages: std::num::NonZeroUsize::new(16),
+        page: std::num::NonZeroUsize::new(100),
+        ..named("library/caddy", None)
+    })
+    .unwrap();
+    let remembers = hub.remembers(0).unwrap();
+    assert_eq!(remembers.identities, 1600);
+    assert_eq!(remembers.each, "docker.io".len() + 1 + 255 + 1 + 133);
+    assert_eq!(remembers.besides, &[] as &[&str]);
+    assert!(hub.fitted(48_000, 0).is_none());
+    let remembering = DockerHubKind::checked(RegistryOptions {
+        remembered: std::num::NonZeroUsize::new(500),
+        ..named("library/caddy", None)
+    })
+    .unwrap();
+    assert!(remembering.fitted(1_000_000, 0).is_none());
+    let unnamed = DockerHubKind::checked(named("library/caddy", None)).unwrap();
+    assert_eq!(unnamed.remembers(0).unwrap().besides, ["pages", "page"]);
+    let fitted = unnamed.fitted(48_000, 0).unwrap();
+    let fitted = fitted.of::<RegistrySource>().unwrap();
+    let fitting = (48_000 - 4096) / ("docker.io".len() + 1 + 255 + 1 + 133);
+    assert_eq!(
+        fitted.options.remembered,
+        std::num::NonZeroUsize::new(fitting)
+    );
+    assert_eq!(fitted.fitted, Some(&["pages"][..]));
+    assert_eq!(fitted.options.pages, std::num::NonZeroUsize::new(1));
+    let each = "docker.io".len() + 1 + 255 + 1 + 133;
+    let small = unnamed.fitted(4096 + 5 * each, 0).unwrap();
+    let small = small.of::<RegistrySource>().unwrap();
+    assert_eq!(
+        (small.options.pages, small.options.page, small.fitted),
+        (
+            std::num::NonZeroUsize::new(1),
+            std::num::NonZeroUsize::new(5),
+            Some(&["pages", "page"][..])
+        )
+    );
+    assert_eq!(
+        fitted.remembers(0).map(|remembers| remembers.bound),
+        Some(herald_kinds::Bound::Fitted)
+    );
+    assert_eq!(
+        CratesIoKind::checked(options(None)).unwrap().remembers(0),
+        None
     );
 }

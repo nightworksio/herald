@@ -12,8 +12,9 @@ use herald_core::{
     ActivityDay, Audited, Event, Halted, Happened, Happening, OfRepository, Routed, Routing,
     RunKind, SourceName, Unadmitted, Visibility, utc_day,
 };
-use herald_ports::{Activity, Clock, Store, Versioned, Written};
+use herald_ports::{Activity, Store, Versioned, Written};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_clock::Clock;
 
 use crate::announce::{Announced, Outcome, Ports, Stop};
 use crate::verification::Rejected;

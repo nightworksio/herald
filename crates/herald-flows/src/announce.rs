@@ -13,10 +13,16 @@ use herald_core::{
 };
 use herald_kinds::Signing;
 use herald_ports::{
-    Clock, Fenced, Http, Ledger, Markers, MarkersError, Notes, Pins, Schedules, Secret, Signer,
-    Store, Streams, Subscriptions, Version, Written, marker,
+    Fenced, Ledger, Markers, MarkersError, Notes, Pins, Schedules, Store, Subscriptions, Version,
+    Written, marker,
 };
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_clock::Clock;
+use lunarlight_crypto::Signer;
+use lunarlight_http::Http;
+use lunarlight_rand::Random;
+use lunarlight_secret::Secret;
+use lunarlight_socket::DynDialer;
 
 mod deliveries;
 mod feeding;
@@ -48,7 +54,6 @@ pub use within::announce_within;
 pub(crate) use within::{Later, announced_within};
 
 /// The ports an announcement goes through, beside each route's `Http`.
-#[derive(Debug)]
 pub struct Ports<'a, S, C, G> {
     /// Where the ledger and the rest are kept.
     pub store: &'a S,
@@ -57,7 +62,7 @@ pub struct Ports<'a, S, C, G> {
     /// What computes each post's markers.
     pub signer: &'a G,
     /// What opens the connections a destination names (ADR-0094).
-    pub streams: &'a dyn Streams,
+    pub streams: &'a dyn DynDialer,
     /// What the run may still spend before its host stops it.
     pub budget: Budget<'a>,
     /// The run its activity entries are kept as, where it keeps any.
@@ -177,6 +182,9 @@ pub(crate) struct Run<'a, S, C, G, H> {
     pub(crate) http: &'a H,
     pub(crate) holder: &'a str,
     pub(crate) lease: SignedDuration,
+    /// How long the ledger keeps an entry no run claimed since, for ever
+    /// where `None`.
+    pub(crate) kept: Option<SignedDuration>,
     /// Who may see the event, as the routing worked it out: its own
     /// visibility, its origin's, private for an owner's member saying
     /// nothing of it, and public otherwise.
@@ -206,6 +214,7 @@ impl<S, C, G, H> Clone for Run<'_, S, C, G, H> {
             http: self.http,
             holder: self.holder,
             lease: self.lease,
+            kept: self.kept,
             seen: self.seen,
             view: self.view,
             advised: self.advised,
@@ -226,7 +235,7 @@ struct Progress {
     landed: Vec<Step>,
 }
 
-async fn mac<G: Signer>(signer: &G, key: &Secret, message: &[u8]) -> Result<Marker, Stop> {
+async fn mac<G: Signer>(signer: &G, key: &Secret<String>, message: &[u8]) -> Result<Marker, Stop> {
     marker(signer, key, message)
         .await
         .map_err(|error| Stop::Marker(error.to_string()))
@@ -236,7 +245,7 @@ pub(crate) fn stored(error: impl std::fmt::Display) -> Stop {
     Stop::Store(error.to_string())
 }
 
-impl<'a, S: Store, C: Clock, G: Signer, H: Http> Run<'a, S, C, G, H> {
+impl<'a, S: Store, C: Clock, G: Signer + Random, H: Http> Run<'a, S, C, G, H> {
     async fn marks(&self, key: &Key) -> Result<Marks, Stop> {
         let secret = &self.route.marker_key;
         let route = &self.route.config.route.id;
@@ -489,7 +498,7 @@ impl<'a, S: Store, C: Clock, G: Signer, H: Http> Run<'a, S, C, G, H> {
         } else {
             announcement.mentioned = mentioned;
         }
-        announcement.acts = self.acts(event).await?;
+        announcement.acts = self.acts(event)?;
         Ok(announcement)
     }
 
@@ -603,6 +612,37 @@ impl<'a, S: Store, C: Clock, G: Signer, H: Http> Run<'a, S, C, G, H> {
         Ok((announcement, wanted, (revision, parts)))
     }
 
+    /// What the route did with an event it announced before, found again:
+    /// nothing, the entry of an event told by its identity alone, whose
+    /// time is not fixed, marked found where the ledger would forget it
+    /// within half its keep, so it is kept while its source still lists it,
+    /// with at most one write each half keep (ADR-0005, ADR-0128).
+    async fn found_again(
+        &self,
+        record: Option<herald_ports::Versioned<Entry>>,
+        subject: Subject<'_>,
+        now: Timestamp,
+    ) -> Outcome {
+        let (Some(record), Some(kept)) = (record, self.kept) else {
+            return Outcome::AlreadyAnnounced;
+        };
+        let half = now.checked_sub(kept / 2).unwrap_or(Timestamp::MIN);
+        if subject.event.fixed_time() || !record.value.expired(half) {
+            return Outcome::AlreadyAnnounced;
+        }
+        let found = record.value.found_at(now);
+        match self
+            .ports
+            .store
+            .ledger()
+            .put_entry(&found, Some(record.version))
+            .await
+        {
+            Ok(_) => Outcome::AlreadyAnnounced,
+            Err(error) => stopped(stored(error)),
+        }
+    }
+
     /// The steps the announcement `key` still needs, bringing a post that
     /// changed to `revision` where the route edits it, and its ledger entry
     /// claimed for this run; or else what the route did instead: an earlier
@@ -666,7 +706,9 @@ impl<'a, S: Store, C: Clock, G: Signer, H: Http> Run<'a, S, C, G, H> {
             (None, _) => (wanted.to_vec(), revision),
         };
         let planned = match plan(entry, &wanted, self.holder, now) {
-            Plan::Complete => return Err(Claim::Done(Outcome::AlreadyAnnounced)),
+            Plan::Complete => {
+                return Err(Claim::Done(self.found_again(record, subject, now).await));
+            }
             Plan::Held { by, until } => return Err(Claim::Done(Outcome::Held { by, until })),
             Plan::Send(planned) => planned,
         };
@@ -810,7 +852,7 @@ pub(crate) fn stopped(reason: Stop) -> Outcome {
 
 /// `event`, from `source`, sent to every route of `connected` that takes it,
 /// each step once (ADR-0005). `run` names this run in the leases it takes.
-pub async fn announce<S: Store, C: Clock, G: Signer, H: Http>(
+pub async fn announce<S: Store, C: Clock, G: Signer + Random, H: Http>(
     config: &Config,
     connected: &Connected<H>,
     ports: &Ports<'_, S, C, G>,

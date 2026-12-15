@@ -2,9 +2,10 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::future::ready;
 
-use herald_ports::{DynSql, Erased, Kv as _, Secrets as _, Sql as _};
 use herald_testing::{FakeClock, FakeKv, FakeSecrets, ScriptedSql};
 use jiff::Timestamp;
+use lunarlight_secret::Secrets as _;
+use lunarlight_store::{DynSql, Kv as _, Sql as _};
 
 use super::*;
 
@@ -15,7 +16,7 @@ pub(crate) struct Bare {
 }
 
 impl Opening for Bare {
-    fn connect(&self, base: &str) -> Result<Owned<dyn DynHttp + Send>, String> {
+    fn connect(&self, base: &str) -> Result<Box<dyn DynHttp + Send>, String> {
         Err(format!("{base} is out of reach"))
     }
 
@@ -29,24 +30,22 @@ impl Opening for Bare {
         &self.secrets
     }
 
-    fn clock(&self) -> Owned<dyn Clock> {
-        Owned::new(Box::new(FakeClock::at(Timestamp::UNIX_EPOCH)))
+    fn clock(&self) -> Box<dyn Clock> {
+        Box::new(FakeClock::at(Timestamp::UNIX_EPOCH))
     }
 
     fn nonce(&self) -> String {
         "nonce".to_owned()
     }
 
-    fn sql<'a>(&'a self, _: SqlAt<'a>) -> Local<'a, Result<Owned<dyn DynSql>, String>> {
-        Box::pin(ready(Ok(Owned::new(
+    fn sql<'a>(&'a self, _: SqlAt<'a>) -> Local<'a, Result<Box<dyn DynSql>, String>> {
+        Box::pin(ready(Ok(
             Box::new(ScriptedSql::default()) as Box<dyn DynSql>
-        ))))
+        )))
     }
 
-    fn kv<'a>(&'a self, _: KvAt<'a>) -> Local<'a, Result<Owned<dyn DynKv>, String>> {
-        Box::pin(ready(Ok(Owned::new(
-            Box::new(FakeKv::default()) as Box<dyn DynKv>
-        ))))
+    fn kv<'a>(&'a self, _: KvAt<'a>) -> Local<'a, Result<Box<dyn DynKv>, String>> {
+        Box::pin(ready(Ok(Box::new(FakeKv::default()) as Box<dyn DynKv>)))
     }
 }
 
@@ -65,7 +64,7 @@ fn a_secret_the_platform_does_not_set_says_what_needs_it() {
     let host = bare(&[]);
     assert_eq!(
         pollster::block_on(host.secret("NAMED", "the store pushes with it")),
-        Ok(Secret::new("NAMED", "t"))
+        Ok(Secret::named("NAMED", "t"))
     );
     assert_eq!(
         pollster::block_on(host.secret("MISSING", "the store pushes with it")),
@@ -124,8 +123,8 @@ fn what_a_host_opens_answers_as_the_ports_it_erases() {
         Ok(true)
     );
     assert_eq!(
-        pollster::block_on(Erased(host.secrets()).secret("NAMED")),
-        Ok(Secret::new("NAMED", "t"))
+        pollster::block_on(host.secrets().get("NAMED")),
+        Ok(Secret::named("NAMED", "t"))
     );
 }
 
@@ -135,4 +134,33 @@ fn a_store_that_cannot_be_opened_says_which() {
         unopened("d1", "refused"),
         "the d1 store could not be opened: refused"
     );
+}
+
+#[test]
+fn a_database_speaks_postgres_s_sql_where_it_is_postgres_and_sqlite_s_elsewhere() {
+    let url = Secret::named("DATABASE_URL", "postgres://db/herald");
+    let wait = SignedDuration::from_secs(1);
+    assert_eq!(
+        SqlAt::Postgres {
+            url: &url,
+            connect: wait,
+            statement: wait,
+            answer: wait,
+        }
+        .dialect(),
+        Dialect::Postgres
+    );
+    for at in [
+        SqlAt::Sqlite {
+            file: Path::new("herald.sqlite"),
+            busy: wait,
+        },
+        SqlAt::D1("DB"),
+        SqlAt::DurableObject {
+            binding: "STORE",
+            object: "herald",
+        },
+    ] {
+        assert_eq!(at.dialect(), Dialect::Sqlite, "{at:?}");
+    }
 }

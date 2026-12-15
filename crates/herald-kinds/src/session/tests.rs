@@ -1,5 +1,5 @@
 use herald_core::DestinationName;
-use herald_ports::Response;
+use lunarlight_http::{Headers, Response};
 
 use super::*;
 
@@ -20,11 +20,7 @@ impl Session for Plain {
 fn a_session_hears_nothing_and_connects_again_when_closed_unless_it_says_otherwise() {
     let mut plain = Plain;
     let destination = DestinationName::new("plain");
-    let response = Response {
-        status: 200,
-        headers: Vec::new(),
-        body: b"{}".to_vec(),
-    };
+    let response = Response::new(200, Headers::new(), b"{}".to_vec());
 
     assert_eq!(
         plain.connect(),

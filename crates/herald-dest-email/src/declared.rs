@@ -1,7 +1,7 @@
 //! What an email destination may do through each transport (ADR-0100).
 
 use herald_kinds::{Call, Host, Job, Permit, When, call};
-use herald_ports::Method;
+use lunarlight_http::Method;
 
 const SES: When = When::Is("transport", "ses");
 const MAILGUN: When = When::Is("transport", "mailgun");

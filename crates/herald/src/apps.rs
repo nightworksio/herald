@@ -8,7 +8,7 @@ use std::io::Write;
 use herald_config::{App, Config};
 use herald_core::{Event, Printed, RouteId, SourceName, digest};
 use herald_environment::SystemClock;
-use herald_ports::Clock as _;
+use lunarlight_clock::Clock as _;
 use tokio::io::{AsyncRead, AsyncReadExt as _};
 
 use super::output::{Logged, say};

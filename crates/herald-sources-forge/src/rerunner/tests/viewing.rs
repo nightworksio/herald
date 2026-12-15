@@ -9,6 +9,7 @@ fn viewer(forge: Forge, api: Option<&str>, web: Option<&str>) -> Arc<dyn Viewer>
         forge,
         options: options(api),
         names: None,
+        fitted: None,
     };
     source
         .viewer(&Viewing {
@@ -71,6 +72,7 @@ fn a_viewer_is_signed_in_only_through_github_or_gitlab_with_a_client_id() {
             forge,
             options: SourceOptions::default(),
             names: None,
+            fitted: None,
         }
         .viewer(&Viewing {
             client_id,
@@ -91,7 +93,7 @@ fn a_viewer_is_signed_in_only_through_github_or_gitlab_with_a_client_id() {
         ..github()
     };
     assert!(unsigned.authorize(ASKED).is_err());
-    let secret = Secret::new("HERALD_STATUS_SECRET", "client-secret-value");
+    let secret = Secret::named("HERALD_STATUS_SECRET", "client-secret-value");
     let http = ScriptedHttp::new(Vec::new());
     let exchanging = Exchanging {
         code: "code",
@@ -105,7 +107,7 @@ fn a_viewer_is_signed_in_only_through_github_or_gitlab_with_a_client_id() {
 
 #[test]
 fn a_code_is_exchanged_with_the_client_secret_and_the_verifier_for_the_viewer_s_token() {
-    let secret = Secret::new("HERALD_STATUS_SECRET", "client-secret-value");
+    let secret = Secret::named("HERALD_STATUS_SECRET", "client-secret-value");
     for (forge, api, token_url) in [
         (
             Forge::GitHub,
@@ -203,7 +205,7 @@ fn a_viewer_administers_a_repository_where_they_hold_admin_and_not_one_the_forge
         assert!(administers().is_err());
         assert!(administers().is_err());
         let requests = http.requests();
-        assert_eq!(requests[0].url.expose(), url);
+        assert_eq!(requests[0].url.expose().as_str(), url);
         assert!(bearer(&requests[0]).is_some_and(|value| value.ends_with(" viewer-value")));
     }
 }

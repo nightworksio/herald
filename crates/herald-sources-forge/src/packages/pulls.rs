@@ -8,9 +8,9 @@ use std::collections::BTreeSet;
 
 use herald_core::{Cursor, Identity, Visibility};
 use herald_kinds::Unpolled;
-use herald_ports::{DynHttp, Erased};
 use herald_wire::oci::{Failure, GHCR, Reached, Repository};
 use jiff::Timestamp;
+use lunarlight_http::DynHttp;
 
 use super::{Asking, Found, Packaged, container};
 use crate::Token;
@@ -59,7 +59,7 @@ impl Asking<'_> {
     /// `now`.
     pub(super) async fn pulled(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         login: &str,
         (cursor, now): (Option<&Cursor>, Timestamp),
         found: &mut Packaged,
@@ -74,7 +74,10 @@ impl Asking<'_> {
                 self.origin.forge().api().repository
             )));
         }
-        let reached = reached(registry, self.token);
+        let reached = Reached {
+            most_tags: self.packaging.most_tags.get(),
+            ..reached(registry, self.token)
+        };
         let anonymous = reached.credentials.is_none();
         let page = self.origin.reading().page;
         let seen: BTreeSet<&Identity> = cursor.iter().flat_map(|cursor| &cursor.seen).collect();
@@ -88,7 +91,7 @@ impl Asking<'_> {
                 name: &name,
             };
             let read = repository
-                .pulled(http.0, &unseen, page, now)
+                .pulled(http, &unseen, page, now)
                 .await
                 .map_err(|failure| unpolled(&name, anonymous, failure))?;
             for tag in read.tags.iter().filter(|tag| !self.packaging.moves(tag)) {

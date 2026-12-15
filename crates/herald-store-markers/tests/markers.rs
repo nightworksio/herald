@@ -5,12 +5,13 @@
 mod markers {
     use herald_core::{Chore, Entry, Identity, Key, Marker, RouteId, Schedule, Step, Thread};
     use herald_ports::{
-        Announcements, Cursors, Deliveries, Ledger, MarkedThread, Notes, Pins, Schedules, Secret,
-        Store, StoreError, Subscriptions, Version, Versioned, marker,
+        Announcements, Cursors, Deliveries, Ledger, MarkedThread, Notes, Pins, Schedules, Store,
+        StoreError, Subscriptions, Version, Versioned, marker,
     };
     use herald_store_markers::{MarkedRoute, MarkersStore};
     use herald_testing::{FakeMarkers, FakeSigner, store_conformance};
     use jiff::{SignedDuration, Timestamp};
+    use lunarlight_secret::Secret;
 
     const GITHUB: &str = "github";
 
@@ -22,12 +23,12 @@ mod markers {
             route: RouteId::new(name),
             thread,
             markers,
-            key: Secret::new(format!("the marker key of {name}"), name),
+            key: Secret::named(format!("the marker key of {name}"), name),
         }
     }
 
     fn mark(secret: &str, message: &[u8]) -> Marker {
-        pollster::block_on(marker(&FakeSigner, &Secret::new("K", secret), message)).unwrap()
+        pollster::block_on(marker(&FakeSigner, &Secret::named("K", secret), message)).unwrap()
     }
 
     fn key(identity: &str) -> Key {
@@ -285,7 +286,7 @@ mod markers {
             unavailable.map(|_| Vec::new())
         );
         let mut bad = route("releases", FakeMarkers::default(), None);
-        bad.key = Secret::new("BAD", "x");
+        bad.key = Secret::named("BAD", "x");
         let unmarked = MarkersStore::new(vec![bad], FakeSigner);
         assert!(matches!(
             pollster::block_on(unmarked.entry(&key("v1"))),

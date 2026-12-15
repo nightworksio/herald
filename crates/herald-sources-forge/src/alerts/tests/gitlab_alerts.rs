@@ -164,7 +164,7 @@ fn a_listing_without_vulnerabilities_names_the_tier_they_need() {
         );
     }
     assert!(listed(4, b"{\"data\": null}").is_err());
-    let token = crate::Token::Named(herald_ports::Secret::new("GITLAB_TOKEN", "glpat"));
+    let token = crate::Token::Named(lunarlight_secret::Secret::named("GITLAB_TOKEN", "glpat"));
     let request = listing(
         "https://gitlab.example/api/graphql",
         ("group/web", Some(&token)),

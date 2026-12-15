@@ -5,9 +5,10 @@
 use herald_config::{Config, Uses, load};
 use herald_core::{Board, Checks, PullKey, Reconciled, RepositoryKey, SourceName, Visibility};
 use herald_flows::{Connected, Ports, Stop, prepare};
-use herald_ports::{Pulls, Response};
+use herald_ports::Pulls;
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
 use jiff::Timestamp;
+use lunarlight_http::{Headers, Response};
 use serde_json::{Value, json};
 
 use crate::harness::{Failing, Fault, NOON, Script, healthy};
@@ -80,15 +81,13 @@ fn answer(line: &str, status: u16, etag: Option<&str>, body: &Value) -> (String,
     (
         line.to_owned(),
         Response {
+            most: usize::MAX,
             status,
-            headers: etag
-                .map(|etag| ("ETag".to_owned(), etag.to_owned()))
-                .into_iter()
-                .collect(),
+            headers: Headers::received(etag.map(|etag| ("ETag", etag))),
             body: if status == 304 {
-                Vec::new()
+                Some(Vec::new())
             } else {
-                body.to_string().into_bytes()
+                Some(body.to_string().into_bytes())
             },
         },
     )
@@ -762,11 +761,7 @@ fn codeowned() -> Config {
 fn raw(line: &str, status: u16, text: &str) -> (String, Response) {
     (
         line.to_owned(),
-        Response {
-            status,
-            headers: Vec::new(),
-            body: text.as_bytes().to_vec(),
-        },
+        Response::new(status, Headers::new(), text.as_bytes().to_vec()),
     )
 }
 

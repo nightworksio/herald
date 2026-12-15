@@ -39,7 +39,10 @@ fn a_hand_over_whose_capability_cannot_be_drawn_or_kept_gives_no_page() {
         (&config, &store),
         &none,
         (&review(Stage::Pressed), NOON),
-        (Some(keyed()), &super::super::queued::Drawless),
+        (
+            Some(keyed()),
+            &crate::serving::Signing(false, crate::serving::Broken::Random),
+        ),
     );
     assert!(drawless.trouble.is_some());
     assert!(!drawless.said.contains(SERVER), "{}", drawless.said);
@@ -156,7 +159,7 @@ fn a_hand_over_post_stores_nothing_where_the_offer_moved_the_person_or_source_is
 fn by_operator_over(
     (prepared, config): (&Config, &Config),
     (store, script): (&Failing, &Script),
-    token: Option<&herald_ports::Secret>,
+    token: Option<&lunarlight_secret::Secret<String>>,
 ) -> Result<herald_flows::Handed, String> {
     serving_over(
         ((prepared, config), store),
@@ -174,7 +177,7 @@ fn by_operator_over(
 
 #[test]
 fn the_operator_is_told_why_a_token_cannot_be_stored_or_deleted() {
-    let token = herald_ports::Secret::new("the token", "approve-value");
+    let token = lunarlight_secret::Secret::named("the token", "approve-value");
     let unbound = unbound();
     let none = scripted(&[]);
     let mut unreadable = held(&review_offer());

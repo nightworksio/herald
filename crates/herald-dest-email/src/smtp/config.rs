@@ -3,7 +3,9 @@ use std::net::IpAddr;
 use herald_core::SecretRef;
 use herald_kinds::Fault;
 use herald_oauth::google;
-use herald_ports::{Dial, Opening, Secret, loopback};
+use herald_ports::{Opening, loopback};
+use lunarlight_secret::Secret;
+use lunarlight_socket::Dial;
 
 use super::{Auth, EXCHANGE, Login, Oauth, Smtp, port};
 use crate::address::{AddrSpec, host_name};
@@ -58,18 +60,21 @@ impl DestinationOptions {
 
     /// The host and port of its SMTP server and how a session with it
     /// opens, where it sends by SMTP.
-    #[must_use]
-    pub fn smtp_to(&self) -> Option<Dial<'_>> {
+    fn smtp_place(&self) -> Option<(&str, u16, Opening)> {
         let host = self
             .host
             .as_deref()
             .filter(|_| self.transport == Transport::Smtp)?;
         let opening = self.smtp_opening();
-        Some(Dial {
-            host,
-            port: self.port.unwrap_or_else(|| port(opening)),
-            opening,
-        })
+        Some((host, self.port.unwrap_or_else(|| port(opening)), opening))
+    }
+
+    /// Where a session with its SMTP server connects and how it opens,
+    /// where it sends by SMTP to a host a connection can be made to.
+    #[must_use]
+    pub fn smtp_to(&self) -> Option<Dial> {
+        let (host, port, opening) = self.smtp_place()?;
+        opening.dial(host, port).ok()
     }
 
     /// The name it greets its SMTP server with: `hello`, else the domain of
@@ -277,12 +282,12 @@ impl DestinationOptions {
 
     /// Its SMTP server, signed in to with `secret`, its credential, and
     /// `read`, a Google client's secret where it is read beside it.
-    pub(crate) fn smtp(&self, secret: Secret, read: Option<Secret>) -> Option<Smtp> {
-        let Dial {
-            host,
-            port,
-            opening,
-        } = self.smtp_to()?;
+    pub(crate) fn smtp(
+        &self,
+        secret: Secret<String>,
+        read: Option<Secret<String>>,
+    ) -> Option<Smtp> {
+        let (host, port, opening) = self.smtp_place()?;
         let login = match self.auth.unwrap_or_default() {
             SmtpAuth::Plain => Login::Password(Auth::Plain {
                 username: self.username.clone()?,

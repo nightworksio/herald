@@ -2,14 +2,22 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::future::{Future, ready};
 
-use herald_compose::{EGRESS_GUARDED, Host, KvAt, Reaching, SqlAt, UNOFFERED, Unoffered, plain};
+use herald_compose::{
+    EGRESS_GUARDED, Host, KvAt, Reached, Reaching, SqlAt, UNOFFERED, Unoffered, plain,
+};
 use herald_crypto::{RingSigner, RingVerifier};
 use herald_environment::{EnvSecrets, SystemClock};
 
-use herald_ports::{Base, DynTimer, Outbound, Secret, SecretError, Secrets, Timer};
+use herald_ports::{Base, Outbound};
+use lunarlight_clock::{DynTimer, Timer};
+use lunarlight_egress::{Egress, NoResolver, Outward, Policy, Proxy};
+use lunarlight_egress_spin::SpinHttp;
+use lunarlight_secret::{Secret, SecretError, Secrets};
 use send_wrapper::SendWrapper;
 
-use super::http::WasiHttp;
+/// The component's `Http`: `wasi:http` through Lunarlight's Spin egress,
+/// sending only what one connection may reach.
+pub(super) type WasiHttp = Reached<Egress<SpinHttp, NoResolver>>;
 
 /// Waiting, with the component's own monotonic clock.
 pub(super) struct WasiTimer;
@@ -66,7 +74,7 @@ pub(super) struct WasiSecrets {
 }
 
 impl Secrets for WasiSecrets {
-    fn secret(&self, name: &str) -> impl Future<Output = Result<Secret, SecretError>> + Send {
+    fn get(&self, name: &str) -> impl Future<Output = Result<Secret<String>, SecretError>> + Send {
         let holding = match held(self.held.variables, name) {
             Ok(Some(value)) if !value.is_empty() => Ok(Some(value)),
             Ok(_) => held(self.held.pieces, name),
@@ -75,8 +83,8 @@ impl Secrets for WasiSecrets {
         let name = name.to_owned();
         async move {
             match holding {
-                Ok(Some(value)) if !value.is_empty() => Ok(Secret::new(name, value)),
-                Ok(_) => self.environment.secret(&name).await,
+                Ok(Some(value)) if !value.is_empty() => Ok(Secret::named(name, value)),
+                Ok(_) => self.environment.get(&name).await,
                 Err(reason) => Err(SecretError::Unavailable { name, reason }),
             }
         }
@@ -118,6 +126,16 @@ type Database = super::spin::SpinSql;
 #[cfg(not(feature = "spin-postgres"))]
 type Database = Unoffered;
 
+/// `policy` as a component's connection holds it: opened within the whole
+/// of its total, and sent direct.
+pub(super) fn direct(policy: Policy) -> Policy {
+    Policy {
+        connect: policy.total,
+        proxy: Proxy::Direct,
+        ..policy
+    }
+}
+
 impl Host for WasiHost {
     type Http = WasiHttp;
     type Secrets = WasiSecrets;
@@ -129,8 +147,11 @@ impl Host for WasiHost {
 
     fn connect(&self, base: Base<'_>, outbound: &Outbound) -> Result<WasiHttp, String> {
         plain(outbound, "a WASI component")?;
-        Reaching::unresolved(base, self.var(EGRESS_GUARDED).as_deref())
-            .map(|reaching| WasiHttp::new(reaching, outbound))
+        let reaching = Reaching::unresolved(base, self.var(EGRESS_GUARDED).as_deref())?;
+        let policy = direct(reaching.policy(outbound, Outward::NamesUnchecked));
+        lunarlight_egress_spin::client(policy)
+            .map(|client| Reached::new(client, reaching))
+            .map_err(|unkept| unkept.to_string())
     }
 
     fn pauser(&self) -> Option<&dyn DynTimer> {
@@ -172,18 +193,17 @@ impl Host for WasiHost {
     fn sql(&self, at: SqlAt<'_>) -> impl Future<Output = Result<Database, String>> {
         ready(match at {
             #[cfg(feature = "spin")]
-            SqlAt::Sqlite { busy, .. } => Ok(Database::Sqlite {
-                label: self
-                    .var(SPIN_DATABASE)
+            SqlAt::Sqlite { busy, .. } => Ok(Database::sqlite(
+                self.var(SPIN_DATABASE)
                     .map_or_else(|| "default".to_owned(), Cow::into_owned),
                 busy,
-            }),
+            )),
             SqlAt::Postgres {
                 url,
                 connect,
                 statement,
                 ..
-            } => Ok(Database::Postgres(herald_ports::Secret::new(
+            } => Ok(Database::postgres(&Secret::named_if(
                 url.name(),
                 herald_store_postgres::within(url.expose(), connect, statement),
             ))),

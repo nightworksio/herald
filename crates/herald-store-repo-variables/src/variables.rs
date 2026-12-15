@@ -2,10 +2,12 @@ use std::fmt;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use herald_core::status;
-use herald_ports::{Boxed, Http, Method, Response, Secret, StoreError};
+use herald_ports::{Answered as _, Answering as _, Boxed, StoreError};
 use herald_records::{Blob, RecordBackend, RecordStore, Wrote};
 use herald_wire::github::{self, GITHUB};
 use jiff::Timestamp;
+use lunarlight_http::{Http, Method, Response};
+use lunarlight_secret::Secret;
 use serde::Deserialize;
 use serde_json::json;
 
@@ -14,6 +16,13 @@ use crate::name;
 
 /// The most variables GitHub lists in one page.
 const PAGE: usize = 30;
+
+/// The most variables GitHub keeps in one repository.
+const MOST_VARIABLES: usize = 500;
+
+/// What frees room where the repository holds as many variables as GitHub
+/// keeps.
+const FULL: &str = "lower [store] keep_ledger and the other keeps, or keep herald's records in a store that holds more";
 
 /// Where the records are kept: a repository's Actions variables.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -26,13 +35,13 @@ pub struct RepoVariables {
 
 /// What mints a token that may write the variables, good for minutes yet,
 /// each time it is asked (ADR-0118).
-pub type Mint<'a> = Arc<dyn Fn() -> Boxed<'a, Result<Secret, String>> + Send + Sync + 'a>;
+pub type Mint<'a> = Arc<dyn Fn() -> Boxed<'a, Result<Secret<String>, String>> + Send + Sync + 'a>;
 
 /// What the store writes the variables with.
 #[derive(Clone)]
 pub enum Writer<'a> {
     /// A token the config names.
-    Token(Secret),
+    Token(Secret<String>),
     /// A token of a GitHub App, minted as the store writes (ADR-0118).
     Minted(Mint<'a>),
 }
@@ -48,7 +57,7 @@ impl fmt::Debug for Writer<'_> {
 
 impl Writer<'_> {
     /// The token a request carries now.
-    async fn token(&self) -> Result<Secret, StoreError> {
+    async fn token(&self) -> Result<Secret<String>, StoreError> {
         match self {
             Self::Token(token) => Ok(token.clone()),
             Self::Minted(mint) => (**mint)().await.map_err(StoreError::unavailable),
@@ -181,7 +190,7 @@ impl<H: Http> VariableRecords<'_, H> {
             request = request.body(body.to_string());
         }
         self.http
-            .send(request)
+            .answer(request)
             .await
             .map_err(StoreError::unavailable)
     }
@@ -194,7 +203,7 @@ impl<H: Http> VariableRecords<'_, H> {
         if !response.succeeded() {
             return Err(answered(&response));
         }
-        let variable = serde_json::from_slice(&response.body)
+        let variable = serde_json::from_slice(response.whole())
             .map_err(|error| StoreError::unreadable(name, error))?;
         Ok(Some((variable, response)))
     }
@@ -202,8 +211,18 @@ impl<H: Http> VariableRecords<'_, H> {
     async fn created(&self, name: &str, value: &str) -> Result<Wrote, StoreError> {
         let body = json!({ "name": name, "value": value });
         let response = self.send(Method::Post, "", Some(body)).await?;
+        if response.succeeded() {
+            return Ok(Wrote::Written);
+        }
+        if response.status == status::CONFLICT && self.variable(name).await?.is_some() {
+            return Ok(Wrote::Conflict);
+        }
+        if self.page(1).await?.total_count >= MOST_VARIABLES {
+            return Err(StoreError::refused(format_args!(
+                "the repository holds {MOST_VARIABLES} variables, the most GitHub keeps in one, and each record herald keeps is one; {FULL}"
+            )));
+        }
         match response.status {
-            _ if response.succeeded() => Ok(Wrote::Written),
             status::CONFLICT => Ok(Wrote::Conflict),
             _ => Err(answered(&response)),
         }
@@ -216,7 +235,7 @@ impl<H: Http> VariableRecords<'_, H> {
         if !response.succeeded() {
             return Err(answered(&response));
         }
-        serde_json::from_slice(&response.body)
+        serde_json::from_slice(response.whole())
             .map_err(|error| StoreError::unreadable("the repository's variables", error))
     }
 

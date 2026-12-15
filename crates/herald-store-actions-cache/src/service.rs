@@ -1,7 +1,10 @@
 use herald_core::Address;
+use herald_core::itself::USER_AGENT;
 use herald_core::{media, status};
-use herald_ports::{Http, Method, Request, Response, Secret, SecretText, StoreError};
+use herald_ports::{Answered as _, Answering as _, Asking as _, StoreError};
 use herald_records::Wrote;
+use lunarlight_http::{Http, Method, Request, Response};
+use lunarlight_secret::{Secret, SecretText};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -50,7 +53,7 @@ fn read<T: DeserializeOwned>(what: &str, response: &Response) -> Result<T, Store
     if !response.succeeded() {
         return Err(StoreError::answered(CACHE, response.status));
     }
-    serde_json::from_slice(&response.body).map_err(|error| StoreError::unreadable(what, error))
+    serde_json::from_slice(response.whole()).map_err(|error| StoreError::unreadable(what, error))
 }
 
 /// The origin of a signed blob URL, which must be HTTPS.
@@ -75,18 +78,18 @@ impl<H: Http + Send> CacheRecords<'_, H> {
         )
         .header("Content-Type", SecretText::plain(media::JSON))
         .accepting(media::JSON)
-        .identified()
-        .bearer(self.cache.token.clone())
+        .identified(USER_AGENT)
+        .bearing(self.cache.token.clone())
         .body(body.to_string());
         self.service
-            .send(request)
+            .answer(request)
             .await
             .map_err(StoreError::unavailable)
     }
 
     async fn blob(&self, request: Request, url: &str) -> Result<Response, StoreError> {
         let http = (self.blobs)(&origin(url)?).map_err(StoreError::unavailable)?;
-        http.send(request).await.map_err(StoreError::unavailable)
+        http.answer(request).await.map_err(StoreError::unavailable)
     }
 
     /// The newest generation, if the cache holds one.
@@ -105,7 +108,7 @@ impl<H: Http + Send> CacheRecords<'_, H> {
             .ok_or_else(|| {
                 StoreError::unreadable(&found.matched_key, "not a generation of herald's records")
             })?;
-        let url = Secret::new(SIGNED, found.signed_download_url);
+        let url = Secret::named(SIGNED, found.signed_download_url);
         let request = Request::new(Method::Get, SecretText::secret(url.clone()));
         let downloaded = self.blob(request, url.expose()).await?;
         let mut generation: Generation = read(&found.matched_key, &downloaded)?;
@@ -128,7 +131,7 @@ impl<H: Http + Send> CacheRecords<'_, H> {
         }
         let bytes = encoded("the cache's generation", generation)?;
         let size = bytes.len();
-        let url = Secret::new(SIGNED, reserved.signed_upload_url);
+        let url = Secret::named(SIGNED, reserved.signed_upload_url);
         let request = Request::new(Method::Put, SecretText::secret(url.clone()))
             .header("x-ms-blob-type", SecretText::plain("BlockBlob"))
             .header(

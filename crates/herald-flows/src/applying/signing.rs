@@ -3,8 +3,10 @@
 //! code expires (ADR-0068).
 
 use herald_kinds::{Polled, Rerunner, Unpolled};
-use herald_ports::{DynHttp, OperatorToken, Timer};
+use herald_ports::OperatorToken;
 use jiff::SignedDuration;
+use lunarlight_clock::Timer;
+use lunarlight_http::DynHttp;
 
 use super::SigningIn;
 

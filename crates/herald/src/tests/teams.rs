@@ -11,11 +11,14 @@ use herald_config::{Uses, load};
 use herald_crypto::keygen::{Bits, rsa_key};
 use herald_crypto::{RingSigner, RingVerifier};
 use herald_flows::{Admission, Answered, Budget, Inbound, Keys, Ports, Serving, Webhooks};
-use herald_ports::{Algorithm, Http, HttpError, Request, Response, Secret, Signer as _};
+use herald_ports::signature;
 use herald_records::MemoryKeyring;
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner, FakeStore};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_crypto::Algorithm;
 use lunarlight_crypto::der::{Reader, Tag, bits, whole};
+use lunarlight_http::{Headers, Http, HttpError, Request, Response};
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 const APP: &str = "0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9";
@@ -31,18 +34,18 @@ struct Published(BTreeMap<String, String>);
 impl Http for Published {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
         let body = self.0.get(&request.url.redacted()).cloned();
-        Ok(Response {
-            status: if body.is_some() { 200 } else { 404 },
-            headers: Vec::new(),
-            body: body.unwrap_or_default().into_bytes(),
-        })
+        Ok(Response::new(
+            if body.is_some() { 200 } else { 404 },
+            Headers::new(),
+            body.unwrap_or_default().into_bytes(),
+        ))
     }
 }
 
 /// An RSA key made at run time: its private half, and its modulus and
 /// exponent as a key set lists them.
 struct Pair {
-    private: Secret,
+    private: Secret<String>,
     listed: (String, String),
 }
 
@@ -55,7 +58,7 @@ fn pair() -> Pair {
     let modulus = public.element(Tag::INTEGER).unwrap();
     let exponent = public.element(Tag::INTEGER).unwrap();
     Pair {
-        private: Secret::new("the test's RSA key", made.private.as_str()),
+        private: Secret::named("the test's RSA key", made.private.as_str()),
         listed: (
             URL_SAFE_NO_PAD.encode(modulus),
             URL_SAFE_NO_PAD.encode(exponent),
@@ -76,8 +79,9 @@ fn token(kid: &str, pair: &Pair, now: Timestamp) -> String {
             "serviceUrl": SERVICE,
         }))
     );
-    let signature = pollster::block_on(RingSigner::default().sign(
-        Algorithm::RsaSha256,
+    let signature = pollster::block_on(signature(
+        &RingSigner::default(),
+        Algorithm::RsaPkcs1Sha256,
         &pair.private,
         signed.as_bytes(),
     ))

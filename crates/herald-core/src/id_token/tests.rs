@@ -636,20 +636,21 @@ fn a_bearer_token_is_held_to_its_expiry_and_any_not_before_alone() {
     }
 }
 
-/// Holds a signature that is `sig`, by any key.
+/// Holds a signature that is `sig`, by any RSA key, under RS256.
 struct Holds;
 
-impl Signatures for Holds {
-    fn hold(
+impl Verifier for Holds {
+    fn verify(
         &self,
-        algorithm: TokenAlgorithm,
-        key: &[u8],
+        algorithm: Algorithm,
+        key: lunarlight_crypto::VerifyingKey<'_>,
         _: &[u8],
         signature: &[u8],
-    ) -> impl Future<Output = bool> + Send {
-        std::future::ready(
-            algorithm == TokenAlgorithm::Rs256 && !key.is_empty() && signature == b"sig",
-        )
+    ) -> impl Future<Output = Result<bool, lunarlight_crypto::CryptoError>> + Send {
+        let rsa = matches!(key, lunarlight_crypto::VerifyingKey::Public(public) if public.to_pkcs1().is_some());
+        std::future::ready(Ok(algorithm == Algorithm::RsaPkcs1Sha256
+            && rsa
+            && signature == b"sig"))
     }
 }
 
@@ -752,21 +753,6 @@ fn a_token_checked_whole_says_when_it_was_issued_and_expires_or_why_it_is_not_ta
         ),
         Err(Untaken::Signature)
     );
-}
-
-#[test]
-fn a_signature_lunarlight_asks_of_another_algorithm_or_by_a_shared_key_is_unsupported() {
-    let key = lunarlight_crypto::PublicKey::rsa(&rsa("k1", 256).modulus, &[1, 0, 1]).unwrap();
-    let secret = json!({ "kty": "oct", "k": URL_SAFE_NO_PAD.encode([7; 32]) });
-    let shared = lunarlight_crypto::Jwk::read(&serde_json::to_vec(&secret).unwrap()).unwrap();
-    for (algorithm, key, holds) in [
-        (Algorithm::RsaPkcs1Sha256, VerifyingKey::Public(&key), true),
-        (Algorithm::Ed25519, VerifyingKey::Public(&key), false),
-        (Algorithm::RsaPkcs1Sha256, shared.verifying(), false),
-    ] {
-        let answer = answered(Through(&Holds).verify(algorithm, key, b"m", b"sig"));
-        assert_eq!(answer.is_ok(), holds, "{algorithm:?}");
-    }
 }
 
 fn endorsed_set() -> Value {

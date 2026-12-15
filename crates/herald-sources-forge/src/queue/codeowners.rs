@@ -5,8 +5,9 @@ use herald_core::{
     AreaKind, Codeowners, Dialect, KeptCodeowners, MOST_CODEOWNERS_READ, status, unreserved,
 };
 use herald_kinds::{Codeowning, Found, Unpolled};
-use herald_ports::{DynHttp, Erased, Http as _, HttpError};
+use herald_ports::{Answered as _, Answering as _, Unread};
 use herald_wire::answered;
+use lunarlight_http::DynHttp;
 
 use crate::limited::{checked, limited};
 use crate::{Forge, Origin, Token};
@@ -45,7 +46,7 @@ pub(crate) const fn dialect(forge: Forge) -> Dialect {
 /// Where a place cannot be asked, or the forge answers other than with
 /// the file, that it is unchanged, or that it is not there.
 pub(crate) async fn found(
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     (origin, token): (&Origin, Option<&Token>),
     reference: Option<&str>,
     (codeowning, kept): (&Codeowning, Option<&KeptCodeowners>),
@@ -60,8 +61,8 @@ pub(crate) async fn found(
             let asked = origin
                 .file_request((path, reference), token, etag)?
                 .at_most(codeowning.most.max(MOST_CODEOWNERS_READ));
-            let answer = match http.send(asked).await {
-                Err(HttpError::Larger { .. }) => {
+            let answer = match http.answer(asked).await {
+                Err(Unread::Larger { .. }) => {
                     return Ok(Some(Found {
                         path: path.clone(),
                         file: Codeowners::longer(dialect, codeowning.most),
@@ -88,7 +89,7 @@ pub(crate) async fn found(
         checked(origin.forge(), FILE, &answer)?;
         return Ok(Some(Found {
             path: path.clone(),
-            file: Codeowners::within(dialect, &answer.body, codeowning.bounds()),
+            file: Codeowners::within(dialect, answer.whole(), codeowning.bounds()),
             etag: herald_wire::validators(&answer).etag,
         }));
     }
@@ -113,7 +114,7 @@ fn namespaced(name: &str) -> bool {
 ///
 /// Where GitLab cannot be reached.
 pub(crate) async fn named(
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     (origin, token): (&Origin, Option<&Token>),
     written: &str,
 ) -> Result<AreaKind, Unpolled> {
@@ -122,18 +123,18 @@ pub(crate) async fn named(
         return Ok(AreaKind::Name);
     }
     let users = origin.rooted(&format!("/users?username={}", unreserved(name)), token);
-    let answer = http.send(users).await.map_err(Unpolled::unreachable)?;
+    let answer = http.answer(users).await.map_err(Unpolled::unreachable)?;
     if let Some(limited) = limited(Forge::GitLab, USERS, &answer) {
         return Err(limited);
     }
     let listed = answered(USERS, &answer).is_ok()
-        && serde_json::from_slice::<Vec<serde::de::IgnoredAny>>(&answer.body)
+        && serde_json::from_slice::<Vec<serde::de::IgnoredAny>>(answer.whole())
             .is_ok_and(|users| !users.is_empty());
     if listed {
         return Ok(AreaKind::Person);
     }
     let group = origin.rooted(&format!("/groups/{}", unreserved(name)), token);
-    let answer = http.send(group).await.map_err(Unpolled::unreachable)?;
+    let answer = http.answer(group).await.map_err(Unpolled::unreachable)?;
     if let Some(limited) = limited(Forge::GitLab, GROUP, &answer) {
         return Err(limited);
     }

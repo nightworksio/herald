@@ -1,6 +1,9 @@
+use herald_core::itself::USER_AGENT;
 use herald_core::media;
 use herald_core::{Announcement, Declined, Entry, NO_PART, Step};
-use herald_ports::{Method, Request, SecretText};
+use herald_ports::Asking as _;
+use lunarlight_http::{Method, Request};
+use lunarlight_secret::SecretText;
 use serde_json::{Map, Value, json};
 
 use crate::mastodon::{Mastodon, PLATFORM};
@@ -19,7 +22,9 @@ pub(crate) fn get(mastodon: &Mastodon, path: &str) -> Request {
 }
 
 fn authorised(request: Request, mastodon: &Mastodon) -> Request {
-    request.identified().bearer(mastodon.token.clone())
+    request
+        .identified(USER_AGENT)
+        .bearing(mastodon.token.clone())
 }
 
 /// What a status reads, `text`, in the route's language and behind its

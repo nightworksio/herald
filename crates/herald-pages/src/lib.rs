@@ -21,7 +21,7 @@ pub use front::{
     Archive, CRAB, CRAB_PNG, FRONT_HEADERS, Front, IMAGE_HEADERS, Listed, MARK, MARK_PNG, RELEASES,
     Told, archived,
 };
-pub use html::escaped;
+pub use html::HTML;
 pub use link::{LINK_LASTS, LINK_PURPOSE, Link};
 pub use proxy::{Unproxied, proxied};
 pub use sign_in::{

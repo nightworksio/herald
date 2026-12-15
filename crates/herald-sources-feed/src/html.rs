@@ -184,8 +184,8 @@ fn tag_within(html: &str) -> Option<(Token<'_>, &str)> {
 /// headings, emphasis, code, lists, quotes and links to the web or mail
 /// kept; scripts, styles and every other element that shows nothing left
 /// out with what they hold; and the text escaped so that nothing in it
-/// reads as markup. HTML nested more than 128 deep is shown as its
-/// [`plain`] text.
+/// reads as markup, each carriage return in it a space, as CSS shows one.
+/// HTML nested more than 128 deep is shown as its [`plain`] text.
 #[must_use]
 pub fn markdown(html: &str) -> String {
     within(html, html.len())

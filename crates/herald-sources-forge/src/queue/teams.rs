@@ -4,7 +4,7 @@
 
 use herald_core::{MOST_FORGE_TEAMS, MOST_TEAM_MEMBERS, Team, Teams};
 use herald_kinds::{Teamed, Unpolled};
-use herald_ports::{DynHttp, Erased};
+use lunarlight_http::DynHttp;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
@@ -114,7 +114,7 @@ type Reading<'a> = (&'a Origin, Option<&'a Token>);
 /// The listing is bounded, cut at `most` unsaid, so it is for display and
 /// never feeds a decision.
 async fn paged<T: DeserializeOwned>(
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     (origin, token): Reading<'_>,
     path: &str,
     bound: (usize, &'static str),
@@ -128,7 +128,7 @@ async fn paged<T: DeserializeOwned>(
 /// path listing its members, at most [`MOST_FORGE_TEAMS`]; none where the
 /// forge refuses the listing.
 async fn listed(
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     reading: Reading<'_>,
     owner: &str,
 ) -> Result<Option<Vec<(String, String)>>, Unpolled> {
@@ -189,7 +189,7 @@ async fn listed(
 ///
 /// Where the forge cannot be reached or a listing cannot be read.
 pub(crate) async fn teams(
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     reading: Reading<'_>,
     owner: &str,
 ) -> Result<Teamed, Unpolled> {

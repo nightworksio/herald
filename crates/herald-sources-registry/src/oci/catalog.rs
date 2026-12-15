@@ -6,11 +6,12 @@ use std::sync::Arc;
 
 use herald_core::{Listed, Listing, Origin, Owner, Selection, unreserved};
 use herald_kinds::{Expand, Expanded, Poll, Probed, Unlisted, Unpolled};
-use herald_ports::{Boxed, DynHttp};
+use herald_ports::{Answered as _, Boxed};
 use herald_wire::answered;
 use herald_wire::oci::wire;
 use herald_wire::oci::{Failure, Reached, Session};
 use jiff::SignedDuration;
+use lunarlight_http::DynHttp;
 
 use super::image::Image;
 use super::options::OciOptions;
@@ -78,7 +79,7 @@ impl Catalogued {
                 .accepting(herald_core::media::JSON);
             let answer = session.send(request).await.map_err(unlisted)?;
             let listed = answered(wire::CATALOG, &answer)
-                .and_then(|()| wire::catalog(self.reached.reading.parse, &answer.body))
+                .and_then(|()| wire::catalog(self.reached.reading.parse, answer.whole()))
                 .map_err(|error| unlisted(Failure::read("catalog", &error)))?;
             if let Some(repeated) = listed.iter().find(|name| known.contains(*name)) {
                 return Err(unlisted(Failure::at(
@@ -135,7 +136,7 @@ impl Catalogued {
         let request = session.get("/v2/_catalog?n=1");
         let first = match session.send(request).await {
             Ok(answer) => answered(wire::CATALOG, &answer)
-                .and_then(|()| wire::catalog(self.reached.reading.parse, &answer.body))
+                .and_then(|()| wire::catalog(self.reached.reading.parse, answer.whole()))
                 .ok()
                 .and_then(|names| names.into_iter().next()),
             Err(_) => None,

@@ -1,7 +1,8 @@
 use herald_core::DestinationName;
 use herald_kinds::{Connect, Effect, Replying, Session};
-use herald_ports::Response;
+use herald_ports::Answered as _;
 use jiff::Timestamp;
+use lunarlight_http::Response;
 
 use crate::interact::{Heard, Interacting, accepted};
 use crate::interactions::Via;
@@ -42,7 +43,7 @@ impl Session for Syncing<'_> {
         accepted(response)?;
         let synced = self
             .interacting
-            .synced(destination, &response.body)
+            .synced(destination, response.whole())
             .map_err(|unread| unread.to_string())?;
         let mut effects = vec![Effect::Ready];
         if self.since.is_some() {

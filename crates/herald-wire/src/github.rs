@@ -1,7 +1,10 @@
 //! The requests GitHub's REST API takes, from GitHub's own API or a GitHub
 //! Enterprise Server's.
 
-use herald_ports::{Method, Request, Secret, SecretText};
+use herald_core::itself::USER_AGENT;
+use herald_ports::Asking as _;
+use lunarlight_http::{Method, Request};
+use lunarlight_secret::{Secret, SecretText};
 
 /// GitHub's own API, where no GitHub Enterprise Server's is named.
 pub const API: &str = "https://api.github.com";
@@ -103,18 +106,18 @@ pub fn headed(request: Request) -> Request {
     request
         .accepting("application/vnd.github+json")
         .header("X-GitHub-Api-Version", SecretText::plain(VERSION))
-        .identified()
+        .identified(USER_AGENT)
 }
 
 /// A request to GitHub's REST API at `url`, carrying `token`.
 #[must_use]
-pub fn request(method: Method, url: String, token: Secret) -> Request {
-    headed(Request::new(method, SecretText::plain(url))).bearer(token)
+pub fn request(method: Method, url: String, token: Secret<String>) -> Request {
+    headed(Request::new(method, SecretText::plain(url))).bearing(token)
 }
 
 #[cfg(test)]
 mod tests {
-    use herald_ports::USER_AGENT;
+    use herald_core::itself::USER_AGENT;
 
     #[test]
     fn graphql_is_asked_beside_each_kind_of_github_s_rest_api() {
@@ -211,12 +214,12 @@ mod tests {
         let request = request(
             Method::Post,
             "https://api.github.com/repos/o/r".to_owned(),
-            Secret::new("TOKEN", "hunter2"),
+            Secret::named("TOKEN", "hunter2"),
         );
         assert_eq!(
             request.to_string(),
             format!(
-                "POST https://api.github.com/repos/o/r\nAccept: application/vnd.github+json\nX-GitHub-Api-Version: 2022-11-28\nUser-Agent: {USER_AGENT}\nAuthorization: Bearer «secret:TOKEN»"
+                "POST https://api.github.com/repos/o/r\nAccept: application/vnd.github+json\nX-GitHub-Api-Version: 2022-11-28\nUser-Agent: {USER_AGENT}\nAuthorization: Bearer [REDACTED:TOKEN]"
             )
         );
     }

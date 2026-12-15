@@ -3,9 +3,10 @@
 use herald_core::PrereleaseRule;
 use herald_core::itself::unversioned;
 use herald_core::{Cursor, Kind};
-use herald_ports::{Response, Secret};
 use herald_sources_forge::{Forge, Hooked, Origin, Repository, Signals, SourceOptions, Token};
 use herald_wire::SourceError;
+use lunarlight_http::{Headers, Response};
+use lunarlight_secret::Secret;
 use proptest::prelude::*;
 use serde_json::{Value, json};
 
@@ -21,12 +22,13 @@ fn edited(edit: impl FnOnce(&mut Value)) -> Vec<u8> {
 
 fn answer(status: u16, body: &str) -> Response {
     Response {
+        most: usize::MAX,
         status,
-        headers: vec![(
+        headers: Headers::received(vec![(
             "ETag".to_owned(),
             "W/\"638d6739141e7711a8b7d5d5f7cdd0fa\"".to_owned(),
-        )],
-        body: body.as_bytes().to_vec(),
+        )]),
+        body: Some(body.as_bytes().to_vec()),
     }
 }
 
@@ -352,7 +354,7 @@ fn a_named_token_is_a_bearer_and_the_run_s_own_is_a_job_token() {
         project: None,
         ..Cursor::default()
     };
-    let named = Token::Named(Secret::new("GITLAB_TOKEN", "hunter2"));
+    let named = Token::Named(Secret::named("GITLAB_TOKEN", "hunter2"));
     assert_eq!(
         unversioned(
             &source(None)
@@ -364,12 +366,12 @@ fn a_named_token_is_a_bearer_and_the_run_s_own_is_a_job_token() {
             "GET https://gitlab.com/api/v4/projects/gitlab-org%2Fcli/releases?per_page=30",
             "Accept: application/json",
             "User-Agent: herald/«version» (+https://github.com/nightworksio/herald)",
-            "Authorization: Bearer «secret:GITLAB_TOKEN»",
+            "Authorization: Bearer [REDACTED:GITLAB_TOKEN]",
             "If-None-Match: W/\"abc\"",
         ]
         .join("\n")
     );
-    let run = Token::Run(Secret::new("CI_JOB_TOKEN", "hunter2"));
+    let run = Token::Run(Secret::named("CI_JOB_TOKEN", "hunter2"));
     let managed = source(Some("https://gitlab.example/api/v4/"));
     assert_eq!(managed.api(), "https://gitlab.example/api/v4");
     assert_eq!(managed.forge(), Forge::GitLab);
@@ -379,7 +381,7 @@ fn a_named_token_is_a_bearer_and_the_run_s_own_is_a_job_token() {
             "GET https://gitlab.example/api/v4/projects/gitlab-org%2Fcli",
             "Accept: application/json",
             "User-Agent: herald/«version» (+https://github.com/nightworksio/herald)",
-            "JOB-TOKEN: «secret:CI_JOB_TOKEN»",
+            "JOB-TOKEN: [REDACTED:CI_JOB_TOKEN]",
         ]
         .join("\n")
     );
@@ -389,7 +391,7 @@ proptest! {
     #[test]
     fn any_bytes_are_an_event_nothing_or_an_error(bytes in proptest::collection::vec(any::<u8>(), 0..512)) {
         let _ = Forge::GitLab.event(&bytes, PrereleaseRule::default());
-        let response = Response { status: 200, headers: Vec::new(), body: bytes };
+        let response = Response::new(200, Headers::new(), bytes);
         let _ = Forge::GitLab.releases(&cli(), &response, (herald_wire::PARSE_LIMIT, PrereleaseRule::default()));
         let _ = Forge::GitLab.release(&cli(), &response, PrereleaseRule::default());
         let _ = Forge::GitLab.repository(&response);

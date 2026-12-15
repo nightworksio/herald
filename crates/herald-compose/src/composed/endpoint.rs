@@ -2,7 +2,6 @@
 //! as the composition reaches it or serves it (ADR-0119).
 
 use herald_config::{Config, Uses};
-use herald_records::Dialect;
 
 use super::Keeping;
 use crate::host::Host;
@@ -52,12 +51,12 @@ pub(super) async fn served_store<H: Host>(
     config: &Config,
     keeping: Keeping,
     uses: Uses,
-) -> Result<Option<(H::Sql, Dialect)>, String> {
+) -> Result<Option<H::Sql>, String> {
     let (Keeping::Stored(hosting), Some(fronted)) = (keeping, config.store.fronted()) else {
         return Ok(None);
     };
     if uses != Uses::Serves || hosting.fronted() || fronted.tokens.is_empty() {
         return Ok(None);
     }
-    Ok(Some((host.sql(fronted.at).await?, Dialect::Sqlite)))
+    Ok(Some(host.sql(fronted.at).await?))
 }

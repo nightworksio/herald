@@ -7,8 +7,10 @@ use herald_dest_email::{
 };
 use herald_kinds::{Probe, Probing, Reach, Recorded, Signing};
 use herald_oauth::microsoft::Cloud;
-use herald_ports::{HttpError, Opening, Response, Secret};
+use herald_ports::{Opening, Unread};
 use herald_testing::{FakeSigner, ScriptedHttp, ScriptedStreams};
+use lunarlight_http::{Headers, HttpError, Response, UnansweredKind};
+use lunarlight_secret::{Secret, SecretText};
 
 use crate::common::{announced, body, dial, email_through, field, minted, now, token};
 
@@ -17,8 +19,8 @@ pub(crate) const OFFERS: &str =
     "250-smtp.example.org\r\n250-AUTH PLAIN LOGIN XOAUTH2\r\n250 8BITMIME\r\n";
 pub(crate) const OK: &str = "250 2.0.0 ok\r\n";
 
-pub(crate) fn password() -> Secret {
-    Secret::new("SMTP_PASSWORD", "value")
+pub(crate) fn password() -> Secret<String> {
+    Secret::named("SMTP_PASSWORD", "value")
 }
 
 pub(crate) fn plain() -> Auth {
@@ -335,7 +337,7 @@ fn an_answer_that_is_no_smtp_reply_or_a_closed_connection_sends_nothing_more() {
         &entry,
     ));
     assert!(
-        matches!(closed, Err(HttpError::Unreachable { .. })),
+        matches!(&closed, Err(Unread::Unanswered(error)) if error.unanswered() == UnansweredKind::Broken),
         "{closed:?}"
     );
 }
@@ -380,7 +382,7 @@ pub(crate) fn microsoft(cloud: Cloud, resource: &str) -> Smtp {
                     cloud,
                     tenant: "contoso.onmicrosoft.com".to_owned(),
                     client_id: "app".to_owned(),
-                    client_secret: Secret::new("SMTP_CLIENT_SECRET", ["s", "3"].concat()),
+                    client_secret: Secret::named("SMTP_CLIENT_SECRET", ["s", "3"].concat()),
                 },
                 resource: resource.to_owned(),
             },
@@ -444,11 +446,11 @@ fn xoauth2_signs_in_with_a_token_for_exchange_online_held_and_sent_in_its_sasl_s
 #[test]
 fn a_sign_in_that_gives_no_token_opens_no_connection() {
     let streams = ScriptedStreams::new(&[]);
-    let refused = Response {
-        status: 401,
-        headers: Vec::new(),
-        body: br#"{"error":"invalid_client"}"#.to_vec(),
-    };
+    let refused = Response::new(
+        401,
+        Headers::new(),
+        br#"{"error":"invalid_client"}"#.to_vec(),
+    );
     let http = ScriptedHttp::new(vec![refused]);
     let email = email_through(microsoft(Cloud::Public, EXCHANGE));
     let Sent::Refused(why) = sent_through(&email, &streams, &http) else {
@@ -472,7 +474,7 @@ fn a_tenant_that_is_no_path_segment_asks_for_no_token_and_opens_no_connection() 
                     cloud: Cloud::Public,
                     tenant: "..".to_owned(),
                     client_id: "app".to_owned(),
-                    client_secret: Secret::new("SMTP_CLIENT_SECRET", ["s", "3"].concat()),
+                    client_secret: Secret::named("SMTP_CLIENT_SECRET", ["s", "3"].concat()),
                 },
                 resource: EXCHANGE.to_owned(),
             },
@@ -507,9 +509,11 @@ fn a_probe_signs_in_and_quits_before_mail_from() {
     let kept = streams.kept();
     assert_eq!(kept.last().map(String::as_str), Some("C: QUIT\r\n"));
     assert!(!kept.iter().any(|said| said.starts_with("C: MAIL")));
-    let unreached = ScriptedStreams::refusing(HttpError::Unconnected {
-        reason: "no route".to_owned(),
-    });
+    let unreached = ScriptedStreams::refusing(HttpError::new(
+        UnansweredKind::Unconnected,
+        &SecretText::plain("smtp.example.org:465"),
+        "no route",
+    ));
     let probes = pollster::block_on(email.probe(
         &ScriptedHttp::new(Vec::new()),
         &Delivery::default(),
@@ -523,7 +527,7 @@ fn a_probe_signs_in_and_quits_before_mail_from() {
     assert_eq!(
         probes,
         [Probe::Credential(
-            "the SMTP server could not be reached: the host could not be reached: no route"
+            "the SMTP server could not be reached: smtp.example.org:465 could not be reached: no route"
                 .to_owned()
         )]
     );
@@ -545,6 +549,45 @@ fn a_destination_by_smtp_connects_to_its_own_host_and_port_and_reaches_no_url_wi
         ),
         (465, 587, 25)
     );
+}
+
+#[test]
+fn a_host_no_connection_is_made_to_is_dialled_by_no_destination_and_unreached_at_each_send() {
+    let smtp = Smtp::new(
+        "mail.123",
+        465,
+        Opening::Tls,
+        "example.org",
+        Login::Password(plain()),
+    );
+    let email = email_through(smtp);
+    assert_eq!(Reach::streams_to(&email), None);
+    let streams = ScriptedStreams::new(&[]);
+    let announcement = announced();
+    let entry = Entry::new(announcement.key);
+    let unreached = pollster::block_on(Reach::send(
+        &email,
+        &ScriptedHttp::new(Vec::new()),
+        Signing {
+            signer: &FakeSigner,
+            now: now(),
+            streams: &streams,
+        },
+        &Step::Post,
+        &announcement,
+        &Delivery::default(),
+        &entry,
+    ));
+    let why = Opening::Tls.dial("mail.123", 465).unwrap_err();
+    assert_eq!(
+        unreached,
+        Err(Unread::Unanswered(HttpError::new(
+            UnansweredKind::Unconnected,
+            &SecretText::plain("mail.123:465"),
+            why
+        )))
+    );
+    assert_eq!(streams.kept(), [] as [String; 0]);
 }
 
 #[test]

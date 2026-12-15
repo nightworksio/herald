@@ -166,8 +166,9 @@ mod merge_queues {
         Branched, Entered, MergeReader, Methods, Polling, Proved, Queued, Unpolled, WRITERS_UNSAID,
         Writers, WritingApp,
     };
-    use herald_ports::{Boxed, DynHttp};
+    use herald_ports::Boxed;
     use herald_testing::ScriptedHttp;
+    use lunarlight_http::DynHttp;
 
     use crate::doctor::Workflow;
     use crate::prepare::{MergeReading, PreparedSource, Signing};

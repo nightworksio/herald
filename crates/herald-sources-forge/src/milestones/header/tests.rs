@@ -1,6 +1,6 @@
 use herald_core::{Glob, Visibility};
-use herald_ports::Response;
 use herald_testing::ScriptedHttp;
+use lunarlight_http::{Headers, Response};
 use serde_json::{Value, json};
 
 use super::*;
@@ -14,11 +14,7 @@ const HEADED: HeaderRead = HeaderRead {
 };
 
 fn answer(status: u16, body: &Value) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }
+    Response::new(status, Headers::new(), body.to_string().into_bytes())
 }
 
 fn github(number: u64, title: &str, due: &str) -> Value {
@@ -71,7 +67,7 @@ fn read_as(
     };
     let origin = Origin::new(forge, &options, "o/r");
     let glob = Glob::new(glob).unwrap();
-    let http = Erased(http as &dyn DynHttp);
+    let http = http as &dyn DynHttp;
     pollster::block_on(header(
         &http,
         (&origin, None),
@@ -174,9 +170,10 @@ fn a_refused_or_unseen_listing_names_the_repository_unread_with_why() {
 #[test]
 fn a_rate_limit_or_a_failed_answer_stops_the_read() {
     let limited = Response {
+        most: usize::MAX,
         status: 403,
-        headers: vec![("x-ratelimit-remaining".to_owned(), "0".to_owned())],
-        body: b"{\"message\":\"no\"}".to_vec(),
+        headers: Headers::received([("x-ratelimit-remaining", "0")]),
+        body: Some(b"{\"message\":\"no\"}".to_vec()),
     };
     let http = ScriptedHttp::new(vec![limited]);
     assert!(matches!(

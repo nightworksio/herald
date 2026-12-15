@@ -9,10 +9,12 @@ use herald_core::{
     Text,
 };
 use herald_ports::{
-    Base, Boxed, Dial, DynHttp, DynMarkers, DynSigner, HttpError, MarkedThread, Markers,
-    MarkersError, Response, Streams,
+    Answered as _, Base, Boxed, DynMarkers, MarkedThread, Markers, MarkersError, Unread,
 };
 use jiff::Timestamp;
+use lunarlight_crypto::DynSigner;
+use lunarlight_http::{DynHttp, Response};
+use lunarlight_socket::{Dial, DynDialer};
 
 use crate::{Fed, Federates, Itself, Pushed};
 
@@ -25,7 +27,7 @@ pub struct Signing<'a> {
     /// The time the signature names.
     pub now: Timestamp,
     /// What opens the connections its destination names (ADR-0094).
-    pub streams: &'a dyn Streams,
+    pub streams: &'a dyn DynDialer,
 }
 
 /// A press's step, told in one line (ADR-0108).
@@ -59,10 +61,10 @@ pub trait Reach: fmt::Debug + Send + Sync + Itself {
     /// any public address (ADR-0007).
     fn base(&self) -> Base<'_>;
 
-    /// The host and port its `Streams` may connect to and how each
+    /// The host and port its `Dialer` may connect to and how each
     /// connection opens, where it sends over a connection of its own
     /// (ADR-0094).
-    fn streams_to(&self) -> Option<Dial<'_>> {
+    fn streams_to(&self) -> Option<Dial> {
         None
     }
 
@@ -76,7 +78,7 @@ pub trait Reach: fmt::Debug + Send + Sync + Itself {
         announcement: &'a Announcement,
         delivery: &'a Delivery,
         entry: &'a Entry,
-    ) -> Boxed<'a, Result<Sent, HttpError>>;
+    ) -> Boxed<'a, Result<Sent, Unread>>;
 
     /// Does `chore` to `thread` through `http`.
     fn housekeep<'a>(
@@ -84,7 +86,7 @@ pub trait Reach: fmt::Debug + Send + Sync + Itself {
         http: &'a dyn DynHttp,
         chore: Chore,
         thread: &'a str,
-    ) -> Boxed<'a, Result<Sent, HttpError>>;
+    ) -> Boxed<'a, Result<Sent, Unread>>;
 
     /// Posts the line `telling` tells through `http` where its `line`
     /// says, where it tells a press's step there (ADR-0108); none where it
@@ -93,7 +95,7 @@ pub trait Reach: fmt::Debug + Send + Sync + Itself {
         &'a self,
         _http: &'a dyn DynHttp,
         _telling: Telling<'a>,
-    ) -> Option<Boxed<'a, Result<Sent, HttpError>>> {
+    ) -> Option<Boxed<'a, Result<Sent, Unread>>> {
         None
     }
 
@@ -219,7 +221,7 @@ pub struct Probing<'a> {
     /// The signer.
     pub signer: &'a dyn DynSigner,
     /// What opens the connections its destination names (ADR-0094).
-    pub streams: &'a dyn Streams,
+    pub streams: &'a dyn DynDialer,
 }
 
 /// What a platform answers when asked whether it serves a route
@@ -250,7 +252,7 @@ impl Probe {
     /// What `platform`'s `answer` to a request made with the credential
     /// says of it.
     #[must_use]
-    pub fn credential(platform: &str, answer: &Result<Response, HttpError>) -> Self {
+    pub fn credential(platform: &str, answer: &Result<Response, Unread>) -> Self {
         let why = match answer {
             Ok(response) if response.succeeded() => return Self::Taken,
             Ok(response) if response.refuses_credential() => format!(
@@ -273,7 +275,7 @@ impl Probe {
     pub fn route(
         platform: &str,
         key: Option<&'static str>,
-        answer: &Result<Response, HttpError>,
+        answer: &Result<Response, Unread>,
         withheld: &dyn Fn(u16) -> String,
     ) -> Option<Self> {
         let why = match answer {

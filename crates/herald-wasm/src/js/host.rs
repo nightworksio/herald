@@ -3,13 +3,15 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use herald_compose::{Host, KvAt, Reaching, SqlAt, plain, unbound};
-use herald_ports::{Base, Binding, DynInfer, DynTimer, Outbound, Streams, Unstreamed};
+use herald_ports::{Base, Binding, DynInfer, Outbound, Unstreamed};
 use jiff::SignedDuration;
+use lunarlight_clock::DynTimer;
+use lunarlight_socket::DynDialer;
 use send_wrapper::SendWrapper;
 use wasm_bindgen::{JsCast as _, JsValue};
 
 use super::bindings::HostObject;
-use super::crypto::{WebSigner, WebVerifier};
+use super::crypto::WorkerCrypto;
 use super::ports::{DenoStore, JsAi, JsClock, JsDatabase, JsHttp, JsSecrets, deno_store};
 use super::sessions::JsTimer;
 use super::streams::JsStreams;
@@ -21,6 +23,7 @@ pub(crate) struct JsHost {
     host: SendWrapper<HostObject>,
     vars: BTreeMap<String, String>,
     secrets: JsSecrets,
+    crypto: WorkerCrypto,
 }
 
 impl JsHost {
@@ -32,6 +35,7 @@ impl JsHost {
             secrets: JsSecrets { host: host.clone() },
             host,
             vars,
+            crypto: WorkerCrypto::default(),
         }
     }
 }
@@ -89,8 +93,8 @@ impl Host for JsHost {
     type Http = JsHttp;
     type Secrets = JsSecrets;
     type Clock = JsClock;
-    type Signer = WebSigner;
-    type Verifier = WebVerifier;
+    type Signer = WorkerCrypto;
+    type Verifier = WorkerCrypto;
     type Sql = JsDatabase;
     type Kv = DenoStore;
 
@@ -104,7 +108,7 @@ impl Host for JsHost {
         })
     }
 
-    fn streams(&self, outbound: &Outbound) -> Result<Box<dyn Streams + Send>, String> {
+    fn streams(&self, outbound: &Outbound) -> Result<Box<dyn DynDialer + Send>, String> {
         let opener = self.host.streams();
         if opener.is_undefined() || opener.is_null() {
             return Ok(Box::new(Unstreamed));
@@ -138,22 +142,21 @@ impl Host for JsHost {
         Some(Arc::new(JsTimer))
     }
 
-    fn signer(&self) -> &WebSigner {
-        &WebSigner
+    fn signer(&self) -> &WorkerCrypto {
+        &self.crypto
     }
 
     fn pauser(&self) -> Option<&dyn DynTimer> {
         Some(&JsTimer)
     }
 
-    fn verifier(&self) -> &WebVerifier {
-        &WebVerifier
+    fn verifier(&self) -> &WorkerCrypto {
+        &self.crypto
     }
 
     async fn sql(&self, at: SqlAt<'_>) -> Result<JsDatabase, String> {
-        let d1 = matches!(at, SqlAt::D1(_));
         let opened = settled(self.host.sql(&sql_at(at))).await?;
-        Ok(JsDatabase::opened(opened, d1))
+        Ok(JsDatabase::opened(opened, at))
     }
 
     async fn kv(&self, at: KvAt<'_>) -> Result<DenoStore, String> {

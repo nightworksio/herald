@@ -2,7 +2,7 @@
 //! and each chunk no longer needed redacted (ADR-0034).
 
 use herald_core::{Announcement, Declined, Entry, NO_PART, Step, digest};
-use herald_ports::Request;
+use lunarlight_http::Request;
 use serde_json::{Value, json};
 
 use crate::matrix::Matrix;

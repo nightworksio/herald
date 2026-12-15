@@ -7,9 +7,11 @@ use std::collections::BTreeMap;
 
 use herald_core::{Address, Cursor, Event, Identity, Listed, Polled, Signal};
 use herald_kinds::Unpolled;
-use herald_ports::{DynHttp, Erased, Http as _, Method, Request, Response, SecretText};
+use herald_ports::{Answered as _, Answering as _};
 use herald_wire::SourceError;
 use jiff::Timestamp;
+use lunarlight_http::{DynHttp, Method, Request, Response};
+use lunarlight_secret::SecretText;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -361,8 +363,8 @@ fn answers(
 ) -> Vec<Result<Answered, Unpolled>> {
     let what = what(forge);
     let read = crate::limited::checked(forge, what, response).and_then(|()| match forge {
-        Forge::GitLab => gitlab_answers(what, parse, &response.body),
-        Forge::GitHub | Forge::Forgejo => github_answers(what, parse, &response.body),
+        Forge::GitLab => gitlab_answers(what, parse, response.whole()),
+        Forge::GitHub | Forge::Forgejo => github_answers(what, parse, response.whole()),
     });
     let mut found = match read {
         Ok(found) => found,
@@ -543,6 +545,7 @@ fn polled(
                     prerelease: node.is_prerelease,
                     published: node.published_at,
                     released: Released::Published,
+                    fixed: forge == Forge::GitHub,
                 },
                 rule,
             )
@@ -596,7 +599,7 @@ pub(crate) struct Asking<'a> {
 /// rest, asked together in one second request, cut where a full page of
 /// them holds none its cursor has seen (ADR-0128).
 pub(crate) async fn polled_together(
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     asking: &Asking<'_>,
     members: &[(&Listed, Option<&Cursor>, Signals)],
 ) -> Vec<Result<Option<Polled>, Unpolled>> {
@@ -662,7 +665,7 @@ pub(crate) async fn polled_together(
 /// Each of `members`' newest releases and tags with `fields`, asked in one
 /// request through `http`, in order.
 async fn ask(
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     asking: &Asking<'_>,
     members: &[(&Listed, &Signals)],
     fields: Fields,
@@ -673,7 +676,7 @@ async fn ask(
         Forge::GitHub | Forge::Forgejo => request(asking.endpoint, members, reading),
     };
     let request = authorized(asking.forge, asked, asking.token);
-    let response = http.send(request).await.map_err(Unpolled::unreachable)?;
+    let response = http.answer(request).await.map_err(Unpolled::unreachable)?;
     Ok(answers(asking.forge, &response, members, asking.parse))
 }
 

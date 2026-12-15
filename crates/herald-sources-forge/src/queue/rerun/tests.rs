@@ -1,6 +1,7 @@
 use herald_kinds::Queue as _;
-use herald_ports::{Response, Secret};
 use herald_testing::ScriptedHttp;
+use lunarlight_http::{Headers, Response};
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 use super::*;
@@ -8,11 +9,7 @@ use crate::queue::Queued;
 use crate::{Origin, SourceOptions, Token};
 
 fn answer(body: &Value) -> Response {
-    Response {
-        status: 200,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }
+    Response::new(200, Headers::new(), body.to_string().into_bytes())
 }
 
 fn queued(forge: Forge) -> Queued {
@@ -22,7 +19,7 @@ fn queued(forge: Forge) -> Queued {
     };
     Queued {
         origin: Origin::new(forge, &options, "o/r"),
-        token: Some(Token::Named(Secret::new("TOKEN", "t"))),
+        token: Some(Token::Named(Secret::named("TOKEN", "t"))),
         project: "r".to_owned(),
         graphql: "https://api.github.com/graphql".to_owned(),
     }

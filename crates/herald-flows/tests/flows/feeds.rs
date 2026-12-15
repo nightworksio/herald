@@ -12,11 +12,14 @@ use herald_peers::feed::withdrawn;
 use herald_peers::keys::method;
 use herald_ports::{Ledger, Published};
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
+use lunarlight_crypto::Signer;
+use lunarlight_rand::Random;
 
-use crate::harness::{Failing, Fault, NOON, Script, event, healthy, outcome};
+use crate::harness::{
+    BAD_UNREAD, Failing, Fault, NOON, RSA_NO_ED25519, Script, event, healthy, outcome,
+};
+use crate::serving::{Broken, NEW_KEY, NEW_SEED, Signing};
 
-/// The instance's newest key, as the fake signer reads an Ed25519 key.
-const KEY: &str = "new-federation-key-of-32-bytes!!";
 /// Why an event that is not public enters no feed.
 const PRIVATE: &str =
     "the event is not public, and a herald feed is served to anyone, so it enters none";
@@ -57,9 +60,9 @@ edits = "release"
 
 fn secrets() -> FakeSecrets {
     FakeSecrets::default()
-        .with("HERALD_KEY", KEY)
+        .with("HERALD_KEY", &herald_testing::ed25519_pem(NEW_SEED))
         .with("HERALD_MARKER", "marker-key")
-        .with("HERALD_KEY_RSA", "not an Ed25519 key")
+        .with("HERALD_KEY_RSA", &herald_testing::rsa_pem(1))
         .with("BAD", "unreadable")
 }
 
@@ -106,12 +109,16 @@ impl World {
     }
 
     fn announced(&self, event: &Event) -> Outcome {
+        self.announced_by(&FakeSigner, event)
+    }
+
+    fn announced_by<G: Signer + Random>(&self, signer: &G, event: &Event) -> Outcome {
         let ports = Ports {
             streams: &herald_ports::Unstreamed,
             recorded: None,
             store: &self.store,
             clock: &FakeClock::at(NOON),
-            signer: &FakeSigner,
+            signer,
             budget: herald_flows::Budget::UNBOUNDED,
         };
         let announced = pollster::block_on(announce(
@@ -185,9 +192,11 @@ fn a_public_event_enters_the_feed_proved_by_the_instance_s_newest_key_once() {
     assert_eq!(envelope["type"], "herald:Event");
     assert_eq!(envelope["project"], "php-mutation-gate");
     assert_eq!(envelope["evidence"]["release"], "https://example.org/r");
-    let key: [u8; 32] = KEY.as_bytes().try_into().unwrap();
     let proof = &envelope["proof"];
-    assert_eq!(proof["verificationMethod"], method("herald.example", &key));
+    assert_eq!(
+        proof["verificationMethod"],
+        method("herald.example", &NEW_KEY)
+    );
     assert_eq!(proof["created"], "2026-10-31T12:00:00Z");
     assert_eq!(proof["cryptosuite"], "eddsa-jcs-2022");
     assert!(
@@ -338,16 +347,7 @@ fn a_tombstone_the_store_cannot_read_or_write_stops_the_route() {
 
 #[test]
 fn an_envelope_no_key_can_prove_or_too_long_to_fit_stops_the_route() {
-    for (key, why) in [
-        (
-            "HERALD_KEY_RSA",
-            "the federation key HERALD_KEY_RSA is not an Ed25519 key",
-        ),
-        (
-            "BAD",
-            "the secret BAD is not a key for this signature; give a private key as PEM, PKCS#8 or an RSA key's PKCS#1",
-        ),
-    ] {
+    for (key, why) in [("HERALD_KEY_RSA", RSA_NO_ED25519), ("BAD", BAD_UNREAD)] {
         let world = World::new(key, "");
         assert_eq!(
             stop(&world.announced(&event("v1"))),
@@ -356,6 +356,12 @@ fn an_envelope_no_key_can_prove_or_too_long_to_fit_stops_the_route() {
         );
         assert_eq!(world.feed(), Feed::default());
     }
+    let world = World::new("HERALD_KEY", "");
+    assert_eq!(
+        stop(&world.announced_by(&Signing(false, Broken::Public), &event("v1"))),
+        &Stop::Proof("the federation key HERALD_KEY is not an Ed25519 key".to_owned())
+    );
+    assert_eq!(world.feed(), Feed::default());
     let world = World::new("HERALD_KEY", "envelope = \"1KiB\"");
     let long = changed("v1", |written| written["title"] = "t".repeat(2000).into());
     let stopped = world.announced(&long);

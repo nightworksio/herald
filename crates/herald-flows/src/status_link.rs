@@ -2,10 +2,12 @@
 //! kept in the store, replaced by a command, and each link signed under it
 //! for [`LINK_LASTS`] (ADR-0099 decision 6).
 
-use herald_core::{Algorithm, LinkKey};
+use herald_core::LinkKey;
 use herald_pages::{LINK_LASTS, Link};
-use herald_ports::{LinkKeys, Secret, Signer, Verifier, Written};
+use herald_ports::{LinkKeys, Written, signature, verified};
 use jiff::Timestamp;
+use lunarlight_crypto::{Algorithm, Signer, Verifier};
+use lunarlight_secret::Secret;
 
 /// The name the key goes by as a secret.
 pub(crate) const NAME: &str = "the status page's link key";
@@ -80,14 +82,14 @@ pub async fn signed_link<G: Signer>(
         .checked_add(LINK_LASTS)
         .and_then(|until| Timestamp::from_second(until.as_second()))
         .map_err(|error| format!("a link made now cannot end: {error}"))?;
-    let signature = signer
-        .sign(
-            Algorithm::HmacSha256,
-            &Secret::new(NAME, key.key.clone()),
-            &Link::signed(until),
-        )
-        .await
-        .map_err(|error| format!("the status page's link could not be signed: {error}"))?;
+    let signature = signature(
+        signer,
+        Algorithm::HmacSha256,
+        &Secret::named(NAME, key.key.clone()),
+        &Link::signed(until),
+    )
+    .await
+    .map_err(|error| format!("the status page's link could not be signed: {error}"))?;
     Ok(Link { until, signature })
 }
 
@@ -95,14 +97,14 @@ pub async fn signed_link<G: Signer>(
 /// than [`LINK_LASTS`] from `now`, and is signed under `key`.
 pub async fn opens<V: Verifier>(verifier: &V, key: &LinkKey, link: &Link, now: Timestamp) -> bool {
     link.fresh(now, LINK_LASTS)
-        && verifier
-            .verify(
-                Algorithm::HmacSha256,
-                key.key.as_bytes(),
-                &Link::signed(link.until),
-                &link.signature,
-            )
-            .await
+        && verified(
+            verifier,
+            Algorithm::HmacSha256,
+            key.key.as_bytes(),
+            &Link::signed(link.until),
+            &link.signature,
+        )
+        .await
 }
 
 /// The key `keys` keeps, where it keeps one.

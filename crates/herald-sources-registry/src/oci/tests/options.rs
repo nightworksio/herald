@@ -3,7 +3,9 @@ use std::num::NonZeroUsize;
 use herald_core::{Duration, Size, Visibility};
 use jiff::SignedDuration;
 
-use super::super::options::{LISTED_PAGE_ALLOWED, MOST_TAGS_ALLOWED};
+use herald_wire::oci::MOST_TAGS_ALLOWED;
+
+use super::super::options::LISTED_PAGE_ALLOWED;
 use super::*;
 
 fn refused(options: &OciOptions) -> (&'static str, String) {

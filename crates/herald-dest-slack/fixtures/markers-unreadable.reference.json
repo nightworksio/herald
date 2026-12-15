@@ -3,7 +3,7 @@
     {
       "request": {
         "headers": {
-          "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
+          "Authorization": "Bearer [REDACTED:HERALD_SLACK_TOKEN]",
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
@@ -20,7 +20,7 @@
     {
       "request": {
         "headers": {
-          "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
+          "Authorization": "Bearer [REDACTED:HERALD_SLACK_TOKEN]",
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
@@ -42,7 +42,7 @@
     {
       "request": {
         "headers": {
-          "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
+          "Authorization": "Bearer [REDACTED:HERALD_SLACK_TOKEN]",
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
@@ -65,7 +65,7 @@
     {
       "request": {
         "headers": {
-          "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
+          "Authorization": "Bearer [REDACTED:HERALD_SLACK_TOKEN]",
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
@@ -85,7 +85,7 @@
     {
       "request": {
         "headers": {
-          "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
+          "Authorization": "Bearer [REDACTED:HERALD_SLACK_TOKEN]",
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
@@ -118,7 +118,7 @@
     {
       "request": {
         "headers": {
-          "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
+          "Authorization": "Bearer [REDACTED:HERALD_SLACK_TOKEN]",
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",

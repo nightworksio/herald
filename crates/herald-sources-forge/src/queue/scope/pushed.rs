@@ -5,7 +5,8 @@
 
 use herald_core::{Capacity, Listed, Overviews, Owner};
 use herald_kinds::{Asked, Most, Unpolled};
-use herald_ports::{DynHttp, Erased, Http as _};
+use herald_ports::{Answered as _, Answering as _};
+use lunarlight_http::DynHttp;
 use serde::Deserialize;
 
 use super::Scoped;
@@ -86,7 +87,7 @@ impl Scoped {
     /// Forgejo the first `most` its membership record keeps.
     pub(super) async fn chosen_members<'a>(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         (asked, shown): (Asked<'a>, &[&str]),
         chosen: Chosen,
     ) -> Result<Vec<&'a Listed>, Unpolled> {
@@ -111,12 +112,12 @@ impl Scoped {
                     return Ok(scope.members.iter().take(most).collect());
                 };
                 let answer = http
-                    .send(self.root.rooted(&path, self.token.as_ref()))
+                    .answer(self.root.rooted(&path, self.token.as_ref()))
                     .await
                     .map_err(Unpolled::unreachable)?;
                 checked(self.forge(), PUSHED, &answer)?;
                 let pushed: Vec<Repository> =
-                    herald_wire::read(PUSHED, self.root.reading().parse, &answer.body)
+                    herald_wire::read(PUSHED, self.root.reading().parse, answer.whole())
                         .map_err(Unpolled::unreadable)?;
                 Ok(pushed
                     .iter()
@@ -131,7 +132,7 @@ impl Scoped {
     /// through `http`.
     pub(super) async fn capacity_of(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         (asked, shown): (Asked<'_>, &[&str]),
         capacity: Capacity,
     ) -> Result<Overviews, Unpolled> {

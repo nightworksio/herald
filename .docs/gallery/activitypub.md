@@ -17,7 +17,7 @@ release to activitypub, sample release (plain):
 
 ```text
 release to activitypub, sample release (plain):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:HERALD_ACTIVITYPUB_KEY]:
     {
       "attributedTo": "https://herald.example/users/herald",
       "cc": [
@@ -50,7 +50,7 @@ release to activitypub, sample release (pre-release):
 
 ```text
 release to activitypub, sample release (pre-release):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:HERALD_ACTIVITYPUB_KEY]:
     {
       "attributedTo": "https://herald.example/users/herald",
       "cc": [
@@ -118,7 +118,7 @@ release to activitypub, sample release (long):
 
 ```text
 release to activitypub, sample release (long):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:HERALD_ACTIVITYPUB_KEY]:
     {
       "attributedTo": "https://herald.example/users/herald",
       "cc": [
@@ -149,7 +149,7 @@ release to activitypub, sample release (no-body):
 
 ```text
 release to activitypub, sample release (no-body):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:HERALD_ACTIVITYPUB_KEY]:
     {
       "attributedTo": "https://herald.example/users/herald",
       "cc": [
@@ -184,7 +184,7 @@ package-version to activitypub, sample package-version (plain):
 
 ```text
 package-version to activitypub, sample package-version (plain):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:HERALD_ACTIVITYPUB_KEY]:
     {
       "attributedTo": "https://herald.example/users/herald",
       "cc": [
@@ -217,7 +217,7 @@ package-version to activitypub, sample package-version (pre-release):
 
 ```text
 package-version to activitypub, sample package-version (pre-release):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:HERALD_ACTIVITYPUB_KEY]:
     {
       "attributedTo": "https://herald.example/users/herald",
       "cc": [
@@ -285,7 +285,7 @@ package-version to activitypub, sample package-version (long):
 
 ```text
 package-version to activitypub, sample package-version (long):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:HERALD_ACTIVITYPUB_KEY]:
     {
       "attributedTo": "https://herald.example/users/herald",
       "cc": [
@@ -316,7 +316,7 @@ package-version to activitypub, sample package-version (no-body):
 
 ```text
 package-version to activitypub, sample package-version (no-body):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:HERALD_ACTIVITYPUB_KEY]:
     {
       "attributedTo": "https://herald.example/users/herald",
       "cc": [
@@ -349,7 +349,7 @@ feed-entry to activitypub, sample feed-entry (plain):
 
 ```text
 feed-entry to activitypub, sample feed-entry (plain):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:HERALD_ACTIVITYPUB_KEY]:
     {
       "attributedTo": "https://herald.example/users/herald",
       "cc": [
@@ -417,7 +417,7 @@ feed-entry to activitypub, sample feed-entry (long):
 
 ```text
 feed-entry to activitypub, sample feed-entry (long):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:HERALD_ACTIVITYPUB_KEY]:
     {
       "attributedTo": "https://herald.example/users/herald",
       "cc": [
@@ -451,7 +451,7 @@ message to activitypub, sample message (plain):
 
 ```text
 message to activitypub, sample message (plain):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:HERALD_ACTIVITYPUB_KEY]:
     {
       "attributedTo": "https://herald.example/users/herald",
       "cc": [
@@ -519,7 +519,7 @@ message to activitypub, sample message (long):
 
 ```text
 message to activitypub, sample message (long):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:HERALD_ACTIVITYPUB_KEY]:
     {
       "attributedTo": "https://herald.example/users/herald",
       "cc": [
@@ -553,7 +553,7 @@ run to activitypub, sample run (plain):
 
 ```text
 run to activitypub, sample run (plain):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:HERALD_ACTIVITYPUB_KEY]:
     {
       "attributedTo": "https://herald.example/users/herald",
       "cc": [
@@ -621,7 +621,7 @@ run to activitypub, sample run (long):
 
 ```text
 run to activitypub, sample run (long):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:HERALD_ACTIVITYPUB_KEY]:
     {
       "attributedTo": "https://herald.example/users/herald",
       "cc": [
@@ -652,7 +652,7 @@ run to activitypub, sample run (no-body):
 
 ```text
 run to activitypub, sample run (no-body):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:HERALD_ACTIVITYPUB_KEY]:
     {
       "attributedTo": "https://herald.example/users/herald",
       "cc": [
@@ -685,7 +685,7 @@ alert to activitypub, sample alert (plain):
 
 ```text
 alert to activitypub, sample alert (plain):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:HERALD_ACTIVITYPUB_KEY]:
     {
       "attributedTo": "https://herald.example/users/herald",
       "cc": [
@@ -716,7 +716,7 @@ alert to activitypub, sample alert (long):
 
 ```text
 alert to activitypub, sample alert (long):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:HERALD_ACTIVITYPUB_KEY]:
     {
       "attributedTo": "https://herald.example/users/herald",
       "cc": [
@@ -751,7 +751,7 @@ pull-request to activitypub, sample pull-request (plain):
 
 ```text
 pull-request to activitypub, sample pull-request (plain):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:HERALD_ACTIVITYPUB_KEY]:
     {
       "attributedTo": "https://herald.example/users/herald",
       "cc": [
@@ -784,7 +784,7 @@ pull-request to activitypub, sample pull-request (long):
 
 ```text
 pull-request to activitypub, sample pull-request (long):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:HERALD_ACTIVITYPUB_KEY]:
     {
       "attributedTo": "https://herald.example/users/herald",
       "cc": [
@@ -818,7 +818,7 @@ issue to activitypub, sample issue (plain):
 
 ```text
 issue to activitypub, sample issue (plain):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:HERALD_ACTIVITYPUB_KEY]:
     {
       "attributedTo": "https://herald.example/users/herald",
       "cc": [
@@ -850,7 +850,7 @@ issue to activitypub, sample issue (long):
 
 ```text
 issue to activitypub, sample issue (long):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:HERALD_ACTIVITYPUB_KEY]:
     {
       "attributedTo": "https://herald.example/users/herald",
       "cc": [
@@ -883,7 +883,7 @@ milestone to activitypub, sample milestone (plain):
 
 ```text
 milestone to activitypub, sample milestone (plain):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:HERALD_ACTIVITYPUB_KEY]:
     {
       "attributedTo": "https://herald.example/users/herald",
       "cc": [
@@ -914,7 +914,7 @@ milestone to activitypub, sample milestone (pre-release):
 
 ```text
 milestone to activitypub, sample milestone (pre-release):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:HERALD_ACTIVITYPUB_KEY]:
     {
       "attributedTo": "https://herald.example/users/herald",
       "cc": [
@@ -982,7 +982,7 @@ milestone to activitypub, sample milestone (long):
 
 ```text
 milestone to activitypub, sample milestone (long):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:HERALD_ACTIVITYPUB_KEY]:
     {
       "attributedTo": "https://herald.example/users/herald",
       "cc": [
@@ -1013,7 +1013,7 @@ milestone to activitypub, sample milestone (no-body):
 
 ```text
 milestone to activitypub, sample milestone (no-body):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:HERALD_ACTIVITYPUB_KEY]:
     {
       "attributedTo": "https://herald.example/users/herald",
       "cc": [
@@ -1049,7 +1049,7 @@ deployment to activitypub, sample deployment (plain):
 
 ```text
 deployment to activitypub, sample deployment (plain):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:HERALD_ACTIVITYPUB_KEY]:
     {
       "attributedTo": "https://herald.example/users/herald",
       "cc": [
@@ -1117,7 +1117,7 @@ deployment to activitypub, sample deployment (long):
 
 ```text
 deployment to activitypub, sample deployment (long):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:HERALD_ACTIVITYPUB_KEY]:
     {
       "attributedTo": "https://herald.example/users/herald",
       "cc": [
@@ -1150,7 +1150,7 @@ deployment to activitypub, sample deployment (no-body):
 
 ```text
 deployment to activitypub, sample deployment (no-body):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:HERALD_ACTIVITYPUB_KEY]:
     {
       "attributedTo": "https://herald.example/users/herald",
       "cc": [
@@ -1202,7 +1202,7 @@ report to activitypub, report daily (sample view):
 
 ```text
 report to activitypub, report daily (sample view):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:HERALD_ACTIVITYPUB_KEY]:
     {
       "attributedTo": "https://herald.example/users/herald",
       "cc": [
@@ -1235,7 +1235,7 @@ nudge to activitypub, sample nudge (plain):
 
 ```text
 nudge to activitypub, sample nudge (plain):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:HERALD_ACTIVITYPUB_KEY]:
     {
       "attributedTo": "https://herald.example/users/herald",
       "cc": [
@@ -1266,7 +1266,7 @@ nudge to activitypub, sample nudge (long):
 
 ```text
 nudge to activitypub, sample nudge (long):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:HERALD_ACTIVITYPUB_KEY]:
     {
       "attributedTo": "https://herald.example/users/herald",
       "cc": [
@@ -1299,7 +1299,7 @@ rerun to activitypub, sample rerun (plain):
 
 ```text
 rerun to activitypub, sample rerun (plain):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:HERALD_ACTIVITYPUB_KEY]:
     {
       "attributedTo": "https://herald.example/users/herald",
       "cc": [
@@ -1330,7 +1330,7 @@ rerun to activitypub, sample rerun (long):
 
 ```text
 rerun to activitypub, sample rerun (long):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:HERALD_ACTIVITYPUB_KEY]:
     {
       "attributedTo": "https://herald.example/users/herald",
       "cc": [
@@ -1363,7 +1363,7 @@ dequeued to activitypub, sample dequeued (plain):
 
 ```text
 dequeued to activitypub, sample dequeued (plain):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:HERALD_ACTIVITYPUB_KEY]:
     {
       "attributedTo": "https://herald.example/users/herald",
       "cc": [
@@ -1394,7 +1394,7 @@ dequeued to activitypub, sample dequeued (long):
 
 ```text
 dequeued to activitypub, sample dequeued (long):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:HERALD_ACTIVITYPUB_KEY]:
     {
       "attributedTo": "https://herald.example/users/herald",
       "cc": [
@@ -1427,7 +1427,7 @@ readiness to activitypub, sample readiness (plain):
 
 ```text
 readiness to activitypub, sample readiness (plain):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:HERALD_ACTIVITYPUB_KEY]:
     {
       "attributedTo": "https://herald.example/users/herald",
       "cc": [
@@ -1458,7 +1458,7 @@ readiness to activitypub, sample readiness (long):
 
 ```text
 readiness to activitypub, sample readiness (long):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:HERALD_ACTIVITYPUB_KEY]:
     {
       "attributedTo": "https://herald.example/users/herald",
       "cc": [

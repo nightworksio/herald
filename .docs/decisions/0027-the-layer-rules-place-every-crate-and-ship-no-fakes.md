@@ -1,6 +1,6 @@
 # ADR-0027: The layer rules place every crate, know every runtime, and ship no fakes
 
-**Status:** Accepted; the kit `herald-peers` added by [ADR-0043](0043-instances-sign-with-ed25519-prove-their-objects-and-publish-a-key-set.md); decision 1's `yaml-rust2` amended in place on 2026-12-06 and its Lunarlight crates on 2026-12-10, and decision 6's bridges layer added on 2026-12-11, by [ADR-0143](0143-herald-takes-lunarlight-components-behind-its-own-apis.md)
+**Status:** Accepted; the kit `herald-peers` added by [ADR-0043](0043-instances-sign-with-ed25519-prove-their-objects-and-publish-a-key-set.md); decision 1's `yaml-rust2` amended in place on 2026-12-06 and its Lunarlight crates on 2026-12-10, and decision 6's bridges layer added on 2026-12-11, by [ADR-0143](0143-herald-takes-lunarlight-components-behind-its-own-apis.md); decision 6 superseded by [ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md) on 2026-12-15
 **Date:** 2026-11-14
 
 ## Context

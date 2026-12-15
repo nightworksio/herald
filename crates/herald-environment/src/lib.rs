@@ -11,8 +11,9 @@ use std::hash::{BuildHasher, Hasher};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use herald_ports::{Clock, Secret, SecretError, Secrets};
 use jiff::Timestamp;
+use lunarlight_clock::Clock;
+use lunarlight_secret::{Secret, SecretError, Secrets};
 
 /// The variable naming a directory holding a file per secret, each named as
 /// its secret is.
@@ -77,26 +78,9 @@ impl EnvSecrets {
     }
 }
 
-fn heralds(error: lunarlight_secret::SecretError) -> SecretError {
-    use lunarlight_secret::SecretError as Lunarlight;
-    match error {
-        Lunarlight::Missing { name } => SecretError::Missing { name },
-        Lunarlight::Clashing { name } => SecretError::Clashing { name },
-        Lunarlight::Unreadable { name, path, reason } => {
-            SecretError::Unreadable { name, path, reason }
-        }
-        Lunarlight::Unavailable { name, reason } => SecretError::Unavailable { name, reason },
-    }
-}
-
 impl Secrets for EnvSecrets {
-    fn secret(&self, name: &str) -> impl Future<Output = Result<Secret, SecretError>> + Send {
-        let read = lunarlight_secret::Secrets::get(&self.read, name);
-        async move {
-            read.await
-                .map(|secret| Secret::new(name, secret.expose().as_str()))
-                .map_err(heralds)
-        }
+    fn get(&self, name: &str) -> impl Future<Output = Result<Secret<String>, SecretError>> + Send {
+        self.read.get(name)
     }
 }
 
@@ -157,16 +141,16 @@ mod tests {
                 ("TOKEN".to_owned(), "hunter4".to_owned()),
                 ("BLANK".to_owned(), String::new()),
             ]);
-        let stored = pollster::block_on(secrets.secret("STORED")).unwrap();
+        let stored = pollster::block_on(secrets.get("STORED")).unwrap();
         assert_eq!(stored.expose(), "hunter3");
         assert_eq!(
-            pollster::block_on(secrets.secret("TOKEN")).unwrap_err(),
+            pollster::block_on(secrets.get("TOKEN")).unwrap_err(),
             SecretError::Clashing {
                 name: "TOKEN".to_owned()
             }
         );
         assert_eq!(
-            pollster::block_on(secrets.secret("BLANK")).unwrap_err(),
+            pollster::block_on(secrets.get("BLANK")).unwrap_err(),
             SecretError::Missing {
                 name: "BLANK".to_owned()
             }
@@ -179,11 +163,11 @@ mod tests {
             ("TOKEN".to_owned(), "hunter2".to_owned()),
             ("EMPTY".to_owned(), String::new()),
         ]);
-        let secret = pollster::block_on(secrets.secret("TOKEN")).unwrap();
+        let secret = pollster::block_on(secrets.get("TOKEN")).unwrap();
         assert_eq!(secret.expose(), "hunter2");
         for name in ["EMPTY", "ABSENT"] {
             assert_eq!(
-                pollster::block_on(secrets.secret(name)).unwrap_err(),
+                pollster::block_on(secrets.get(name)).unwrap_err(),
                 SecretError::Missing {
                     name: name.to_owned()
                 }
@@ -226,7 +210,7 @@ mod tests {
     }
 
     fn read(secrets: &EnvSecrets, name: &str) -> Result<String, SecretError> {
-        pollster::block_on(secrets.secret(name)).map(|secret| secret.expose().to_owned())
+        pollster::block_on(secrets.get(name)).map(|secret| secret.expose().to_owned())
     }
 
     #[test]
@@ -347,48 +331,6 @@ mod tests {
                 name: "TOKEN".to_owned()
             }
         );
-    }
-
-    #[test]
-    fn each_lunarlight_error_is_heralds_own_of_its_kind() {
-        use lunarlight_secret::SecretError as Lunarlight;
-        let name = || "TOKEN".to_owned();
-        let path = || "/run/secrets/TOKEN".to_owned();
-        let reason = || "entity not found".to_owned();
-        for (lunarlight, herald) in [
-            (
-                Lunarlight::Missing { name: name() },
-                SecretError::Missing { name: name() },
-            ),
-            (
-                Lunarlight::Clashing { name: name() },
-                SecretError::Clashing { name: name() },
-            ),
-            (
-                Lunarlight::Unreadable {
-                    name: name(),
-                    path: path(),
-                    reason: reason(),
-                },
-                SecretError::Unreadable {
-                    name: name(),
-                    path: path(),
-                    reason: reason(),
-                },
-            ),
-            (
-                Lunarlight::Unavailable {
-                    name: name(),
-                    reason: reason(),
-                },
-                SecretError::Unavailable {
-                    name: name(),
-                    reason: reason(),
-                },
-            ),
-        ] {
-            assert_eq!(heralds(lunarlight), herald);
-        }
     }
 
     #[test]

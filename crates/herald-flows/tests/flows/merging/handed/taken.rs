@@ -636,7 +636,7 @@ fn a_take_out_that_cannot_be_made_or_whose_app_token_was_never_minted_is_recorde
     let store = healthy();
     kept(&store, HandedOff::Queued);
     let forge = taken_back();
-    let held = the_secrets().with("HERALD_MERGER_KEY", "the App's key");
+    let held = the_secrets().with("HERALD_MERGER_KEY", &herald_testing::rsa_pem(2));
     let read = run_read(&as_app, (&store, &forge, &held), (true, Budget::UNBOUNDED));
     let Cancels::Read(cancels) = read.cancels else {
         panic!("unread");

@@ -6,11 +6,12 @@ use herald_core::{
     Problem, RELEASE_LINK, Visibility, prerelease_version, status, versioned,
 };
 use herald_kinds::{Poll, Probed, Unpolled};
-use herald_ports::{Boxed, DynHttp};
+use herald_ports::{Answered as _, Boxed};
 use herald_wire::oci::wire;
 use herald_wire::oci::{Dated, Failure, Reached, Repository};
 use herald_wire::{SourceError, answered};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_http::DynHttp;
 
 use super::probed;
 use crate::docker_hub;
@@ -228,7 +229,7 @@ impl Image {
             }];
         }
         let tag = answered(wire::TAGS, &answer)
-            .and_then(|()| wire::tags(self.reached.reading.parse, &answer.body));
+            .and_then(|()| wire::tags(self.reached.reading.parse, answer.whole()));
         let tag = match tag {
             Ok(tags) => tags.into_iter().next(),
             Err(error) => return vec![probed(Failure::read("repository", &error))],

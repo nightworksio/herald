@@ -6,7 +6,7 @@ use herald_kinds::{
     unopened,
 };
 use herald_ports::RecordOptions;
-use herald_records::{Dialect, SqlRecords};
+use herald_records::SqlRecords;
 
 use crate::StoreOptions;
 
@@ -62,7 +62,7 @@ impl StoreConfig for StoreOptions {
         Box::pin(async move {
             let opened = |error| unopened(DurableObjectKind::NAME, error);
             let sql = opening.sql(self.at()).await.map_err(opened)?;
-            let store = SqlRecords::kept(sql, Dialect::Sqlite, options)
+            let store = SqlRecords::kept(sql, options)
                 .await
                 .map_err(|error| opened(error.to_string()))?;
             Ok(Opened::Kept(Box::new(store)))

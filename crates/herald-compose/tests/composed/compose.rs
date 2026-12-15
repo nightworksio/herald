@@ -28,11 +28,14 @@ use herald_config::{Config, Uses, load};
 use herald_core::DestinationName;
 use herald_flows::{Admission, Did, Housekept, Inbound, Job, Stop, Sweep, Taker, Worked};
 use herald_kinds::{Opening, StoreKind};
-use herald_ports::{Base, Changed, DynTimer, Frame, Heard, Outbound, Scrubber, Value};
+use herald_ports::{Base, Heard, Outbound, Scrubber};
 use herald_testing::{
     FakeClock, FakeKv, FakeSecrets, FakeSigner, FakeTimer, FakeVerifier, ScriptedSockets,
     ScriptedSql,
 };
+use lunarlight_clock::DynTimer;
+use lunarlight_socket::Received;
+use lunarlight_store::{Answer, Value};
 
 fn every() -> Vec<&'static str> {
     herald_compose::kinds().store_kinds()
@@ -87,10 +90,10 @@ impl Hosting {
 
 fn opening() -> ScriptedSql {
     ScriptedSql::default().answering(Ok(vec![
-        Changed::default(),
-        Changed::default(),
-        Changed::default(),
-        Changed {
+        Answer::default(),
+        Answer::default(),
+        Answer::default(),
+        Answer {
             rows: vec![vec![Value::Integer(herald_records::LAYOUT)]],
             changed: 0,
         },
@@ -298,7 +301,7 @@ fn each_store_is_reached_through_what_the_host_offers() {
         host.asked(),
         [
             "Sqlite { file: \"herald.sqlite\", busy: 5s }",
-            "Postgres { url: «secret:DATABASE_URL», connect: 10s, statement: 30s, answer: 5m }",
+            "Postgres { url: [REDACTED:DATABASE_URL], connect: 10s, statement: 30s, answer: 5m }",
             "D1(\"DB\")",
             "DurableObject { binding: \"HERALD\", object: \"herald\" }",
             "DenoKv(Some(\"/data/kv\"))",
@@ -373,7 +376,7 @@ fn a_database_whose_tables_cannot_be_laid_out_opens_no_store() {
         unlaid: true,
         ..github()
     });
-    let laid = "could not be opened: the store could not be reached: the database refused the statements: no answer was scripted";
+    let laid = "could not be opened: the store could not be reached: no answer was scripted";
     for store in [
         "kind = \"postgres\"\nurl = { secret = \"DATABASE_URL\" }",
         "kind = \"d1\"",
@@ -518,27 +521,20 @@ template = "t"
         let composed =
             pollster::block_on(Composed::new(host, config, NODE, Uses::Serves, "test")).unwrap();
         let swept = pollster::block_on(composed.poll());
-        let unscripted = || {
-            Stop::Store(
-                    "the store could not be reached: the database refused the statements: no answer was scripted"
-                        .to_owned(),
-                )
-        };
+        let unscripted =
+            || Stop::Store("the store could not be reached: no answer was scripted".to_owned());
         assert_eq!(swept.len(), 1);
         assert_eq!(swept[0].source.as_str(), "gate");
         assert_eq!(
             swept[0].outcome,
             Sweep::Failed {
                 sweep: Box::new(Sweep::Stopped(unscripted())),
-                polls: Err(
-                    "the store could not be reached: the database refused the statements: no answer was scripted"
-                        .to_owned()
-                ),
+                polls: Err("the store could not be reached: no answer was scripted".to_owned()),
                 most: 3,
             }
         );
         assert_eq!(pollster::block_on(composed.housekeep()), Err(unscripted()));
-        let sockets = ScriptedSockets::opening(vec![Ok(vec![Frame::Closed(Some(4004))])]);
+        let sockets = ScriptedSockets::opening(vec![Ok(vec![Received::Closed(Some(4004))])]);
         pollster::block_on(composed.hold(&sockets, &Untaken, &FakeTimer::default()));
         assert_eq!(sockets.opened().len(), 1);
     }
@@ -631,7 +627,7 @@ fn a_composed_herald_works_over_every_store_with_keys_kept_either_way() {
             );
         }
     }
-    let unscripted = "Err(Store(\"the store could not be reached: the database refused the statements: no answer was scripted\"))";
+    let unscripted = "Err(Store(\"the store could not be reached: no answer was scripted\"))";
     let untreed = "Err(Store(\"a record in the store could not be read: deliveries: missing field `tree` at line 1 column 2\"))";
     let uncounted = "Err(Store(\"a record in the store could not be read: the repository's variables: missing field `total_count` at line 1 column 2\"))";
     let kept = "Ok(Housekept { kept: [], skipped: [], released: [] })";
@@ -745,7 +741,7 @@ body = "{{ event.body }}"
     )
     .unwrap();
     let host = Hosting {
-        secrets: FakeSecrets::default().with("KEY", "k"),
+        secrets: FakeSecrets::default().with("KEY", &herald_testing::rsa_pem(1)),
         ..Hosting::default()
     };
     let composed =

@@ -516,7 +516,7 @@ fn preview_wire_prints_each_request_a_first_post_sends_with_each_secret_by_its_n
         )
     );
     let channel = "https://discord.com/api/v10/channels/1566200000000000100/messages";
-    let bot = "    Authorization: Bot «secret:HERALD_DISCORD_TOKEN»";
+    let bot = "    Authorization: Bot [REDACTED:HERALD_DISCORD_TOKEN]";
     let json = "    Content-Type: application/json; charset=utf-8";
     assert_eq!(
         lines,
@@ -537,12 +537,12 @@ fn preview_wire_prints_each_request_a_first_post_sends_with_each_secret_by_its_n
             "  unpin: no request",
             "hooked to slack, sample release (plain):",
             "  post:",
-            "    POST «secret:HERALD_SLACK_WEBHOOK»",
+            "    POST [REDACTED:HERALD_SLACK_WEBHOOK]",
             json,
             "    ",
             lines[19],
             "followed to fedi, sample release (plain):",
-            "  served, not sent: the actor cli publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:",
+            "  served, not sent: the actor cli publishes this document in its outbox and delivers it to each follower's inbox in a request signed by [REDACTED:HERALD_ACTIVITYPUB_KEY]:",
             "    {",
         ]
     );
@@ -633,7 +633,7 @@ bcc = ["hidden@example.org"]
     assert!(!message.contains("hidden@example.org"), "{message}");
     assert!(
         mailed.iter().any(|line| line.starts_with(
-            "    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/"
+            "    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/"
         )),
         "{}",
         shown.out
@@ -672,7 +672,7 @@ template = "release"
         [
             "carded to teams, sample release (plain):",
             "  post:",
-            "    POST «secret:HERALD_TEAMS_WEBHOOK»",
+            "    POST [REDACTED:HERALD_TEAMS_WEBHOOK]",
             "    Content-Type: application/json; charset=utf-8",
             "    ",
         ]
@@ -725,10 +725,10 @@ conversation = "19:abc@thread.tacv2"
             "    Content-Type: application/x-www-form-urlencoded",
             "    Accept: application/json",
             "    ",
-            "    «sealed: 143 bytes»",
+            "    «sealed: 151 bytes»",
             "    POST https://smba.trafficmanager.net/teams/v3/conversations/19%3Aabc%40thread.tacv2/activities",
             "    Content-Type: application/json; charset=utf-8",
-            "    Authorization: Bearer «secret:the Microsoft Teams bot's token»",
+            "    Authorization: Bearer [REDACTED:the Microsoft Teams bot's token]",
             "    ",
         ]
     );
@@ -792,7 +792,7 @@ fn preview_json_holds_what_each_route_renders_against_its_text_and_its_requests(
             .unwrap()
             .contains(&serde_json::json!([
                 "Authorization",
-                "Bot «secret:HERALD_DISCORD_TOKEN»"
+                "Bot [REDACTED:HERALD_DISCORD_TOKEN]"
             ])),
         "{post}"
     );
@@ -807,7 +807,7 @@ fn preview_json_holds_what_each_route_renders_against_its_text_and_its_requests(
     );
     assert_eq!(
         all[1]["steps"][0]["requests"][0]["url"],
-        "«secret:HERALD_SLACK_WEBHOOK»"
+        "[REDACTED:HERALD_SLACK_WEBHOOK]"
     );
     assert_eq!(
         (
@@ -823,7 +823,7 @@ fn preview_json_holds_what_each_route_renders_against_its_text_and_its_requests(
             &serde_json::Value::Null,
             &serde_json::json!("actor"),
             &serde_json::json!("cli"),
-            &serde_json::json!("«secret:HERALD_ACTIVITYPUB_KEY»"),
+            &serde_json::json!("[REDACTED:HERALD_ACTIVITYPUB_KEY]"),
             &serde_json::json!("Note"),
         )
     );

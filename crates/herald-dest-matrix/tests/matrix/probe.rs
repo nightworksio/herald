@@ -3,9 +3,9 @@
 use herald_core::{Delivery, Pinning};
 use herald_dest_matrix::{Matrix, RouteOptions};
 use herald_kinds::{Probe, Probing, Reach, Recorded};
-use herald_ports::Secret;
 use herald_testing::{Fixture, Replay};
 use jiff::Timestamp;
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 const ROOM: &str = "!abcdefg:matrix.example";
@@ -13,7 +13,7 @@ const ROOM: &str = "!abcdefg:matrix.example";
 fn matrix() -> Matrix {
     Matrix::new(
         "https://matrix.example",
-        Secret::new("HERALD_MATRIX_TOKEN", "test-token"),
+        Secret::named("HERALD_MATRIX_TOKEN", "test-token"),
         RouteOptions {
             room: ROOM.to_owned(),
         },

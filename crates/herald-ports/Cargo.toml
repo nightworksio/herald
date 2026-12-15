@@ -13,12 +13,17 @@ publish.workspace = true
 aho-corasick.workspace = true
 herald-core.workspace = true
 jiff.workspace = true
+lunarlight-clock.workspace = true
+lunarlight-crypto.workspace = true
+lunarlight-egress.workspace = true
 lunarlight-http.workspace = true
 lunarlight-pace.workspace = true
+lunarlight-secret.workspace = true
+lunarlight-socket.workspace = true
+lunarlight-store.workspace = true
 zeroize.workspace = true
 
 [dev-dependencies]
-lunarlight-backoff.workspace = true
 pollster.workspace = true
 
 [lints]

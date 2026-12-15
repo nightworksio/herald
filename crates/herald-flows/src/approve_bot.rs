@@ -9,7 +9,7 @@ pub async fn doctored<S, C, G, V, H, P, K>(
     serving: &crate::Serving<'_, S, C, G, V, H, P, K>,
 ) -> crate::Findings
 where
-    H: herald_ports::Http,
+    H: lunarlight_http::Http,
 {
     let mut findings = crate::Findings::default();
     let Some(pressing) = serving.pressing else {
@@ -34,7 +34,7 @@ where
                 prepared.name.as_str()
             )
         };
-        let user = match pressing.secrets.secret_boxed(&secret.secret).await {
+        let user = match pressing.secrets.get_boxed(&secret.secret).await {
             Ok(token) => approver
                 .user(api, &token)
                 .await

@@ -1,11 +1,15 @@
 use std::sync::Arc;
 
-use herald_core::{Algorithm, Sent, Waits};
+use herald_core::itself::USER_AGENT;
+use herald_core::{Sent, Waits};
 use herald_kinds::Probe;
 use herald_oauth::google::{self, Assertion};
 use herald_oauth::{Held, Service};
-use herald_ports::{DynHttp, DynSigner, HttpError, Method, Request, Response, Secret, SecretText};
+use herald_ports::{Answered as _, Answering as _, Asking as _, Unread, signature};
 use jiff::Timestamp;
+use lunarlight_crypto::{Algorithm, DynSigner};
+use lunarlight_http::{DynHttp, Method, Request, Response};
+use lunarlight_secret::{Secret, SecretText};
 use serde_json::Value;
 
 use crate::email::landed;
@@ -50,9 +54,9 @@ pub enum Grant {
         /// The client's id.
         client_id: String,
         /// The client's secret, where it has one.
-        client_secret: Option<Secret>,
+        client_secret: Option<Secret<String>>,
         /// The refresh token.
-        refresh_token: Secret,
+        refresh_token: Secret<String>,
     },
     /// A Workspace service account acting for the sending user by
     /// domain-wide delegation.
@@ -62,7 +66,7 @@ pub enum Grant {
         /// The user it acts for.
         user: String,
         /// Its private key, PKCS#8 PEM.
-        private_key: Secret,
+        private_key: Secret<String>,
     },
 }
 
@@ -93,12 +97,14 @@ impl Grant {
                     issued: now,
                 }
                 .signing_input()?;
-                let signature = signer
-                    .sign_boxed(Algorithm::RsaSha256, private_key, input.as_bytes())
-                    .await
-                    .map_err(|error| {
-                        format!("the service account's key could not sign: {error}")
-                    })?;
+                let signature = signature(
+                    signer,
+                    Algorithm::RsaPkcs1Sha256,
+                    private_key,
+                    input.as_bytes(),
+                )
+                .await
+                .map_err(|error| format!("the service account's key could not sign: {error}"))?;
                 google::asserting(&input, &signature)
             }
         }
@@ -148,11 +154,11 @@ impl Gmail {
 
     /// The request sending `written` with `token`.
     #[must_use]
-    pub fn request(written: &Written, token: Secret) -> Request {
+    pub fn request(written: &Written, token: Secret<String>) -> Request {
         Request::new(Method::Post, SecretText::plain(SEND))
-            .identified()
+            .identified(USER_AGENT)
             .header("Content-Type", SecretText::plain("message/rfc822"))
-            .bearer(token)
+            .bearing(token)
             .body(written.message.clone())
     }
 
@@ -168,7 +174,7 @@ impl Gmail {
         written: &Written,
         (signer, now): (&dyn DynSigner, Timestamp),
         waits: Waits,
-    ) -> Result<Sent, HttpError> {
+    ) -> Result<Sent, Unread> {
         let token = match SERVICE
             .token(&self.held, (http, now, waits), || {
                 self.signing_in(signer, now)
@@ -191,7 +197,7 @@ impl Gmail {
             Ok(request) => request,
             Err(why) => return Probe::Credential(why),
         };
-        match http.send_boxed(request).await {
+        match http.answer(request).await {
             Ok(answer) => SERVICE
                 .probed(answer)
                 .map_or_else(Probe::Credential, |()| Probe::Taken),
@@ -205,7 +211,7 @@ impl Gmail {
 /// (<https://docs.cloud.google.com/apis/design/errors>).
 pub(crate) fn declines(answer: &Response) -> bool {
     answer.is_json()
-        && serde_json::from_slice::<Value>(&answer.body).is_ok_and(|said| {
+        && serde_json::from_slice::<Value>(answer.whole()).is_ok_and(|said| {
             said.get("error")
                 .and_then(|error| error.get("code"))
                 .is_some_and(Value::is_number)

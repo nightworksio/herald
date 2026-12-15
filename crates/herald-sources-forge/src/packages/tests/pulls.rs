@@ -2,6 +2,8 @@
 //! source's token where it has one, and with an anonymous pull token
 //! otherwise.
 
+use lunarlight_http::Headers;
+
 use super::*;
 
 const CHALLENGE: &str =
@@ -9,9 +11,10 @@ const CHALLENGE: &str =
 
 fn challenged() -> Response {
     Response {
+        most: usize::MAX,
         status: 401,
-        headers: vec![("WWW-Authenticate".to_owned(), CHALLENGE.to_owned())],
-        body: Vec::new(),
+        headers: Headers::received([("WWW-Authenticate", CHALLENGE)]),
+        body: Some(Vec::new()),
     }
 }
 
@@ -118,11 +121,11 @@ fn an_image_the_registry_will_not_pull_anonymously_fails_the_poll_naming_the_api
     let http = ScriptedHttp::new(vec![
         github_repository("Organization"),
         challenged(),
-        Response {
-            status: 403,
-            headers: Vec::new(),
-            body: br#"{"errors":[{"code":"DENIED"}]}"#.to_vec(),
-        },
+        Response::new(
+            403,
+            Headers::new(),
+            br#"{"errors":[{"code":"DENIED"}]}"#.to_vec(),
+        ),
     ]);
     assert_eq!(
         polled(&releases, &http, None).unwrap_err(),
@@ -140,11 +143,7 @@ fn a_registry_failing_to_list_an_image_fails_the_poll_with_its_answer() {
         github_repository("Organization"),
         challenged(),
         anonymous(),
-        Response {
-            status: 500,
-            headers: Vec::new(),
-            body: Vec::new(),
-        },
+        Response::new(500, Headers::new(), Vec::new()),
     ]);
     assert!(matches!(
         polled(&releases, &http, None),
@@ -152,6 +151,28 @@ fn a_registry_failing_to_list_an_image_fails_the_poll_with_its_answer() {
             if reason.starts_with("the registry's tags of a repository was answered with 500")
     ));
     assert_eq!(http.requests().len(), 4);
+}
+
+#[test]
+fn an_image_listing_more_tags_than_most_tags_fails_the_poll() {
+    let releases = releases(
+        Forge::GitHub,
+        SourceOptions {
+            most_tags: std::num::NonZeroUsize::new(2),
+            ..pulled()
+        },
+    );
+    let http = ScriptedHttp::new(vec![
+        github_repository("Organization"),
+        challenged(),
+        anonymous(),
+        tags(&["v1.0.0", "latest", "v1.1.0-rc.1"]),
+    ]);
+    let failed = format!("{:?}", polled(&releases, &http, None));
+    assert!(
+        failed.contains("lists more than 2 tags, most_tags"),
+        "{failed}"
+    );
 }
 
 #[test]
@@ -172,7 +193,7 @@ fn a_source_pulling_images_from_a_forge_with_no_registry_named_finds_none_and_as
 
 fn with_job_token(releases: Releases) -> Releases {
     Releases {
-        token: Some(crate::Token::Run(herald_ports::Secret::new(
+        token: Some(crate::Token::Run(lunarlight_secret::Secret::named(
             "GITHUB_TOKEN",
             "job-token",
         ))),
@@ -180,12 +201,12 @@ fn with_job_token(releases: Releases) -> Releases {
     }
 }
 
-fn authorization(request: &herald_ports::Request) -> Option<String> {
+fn authorization(request: &lunarlight_http::Request) -> Option<String> {
     request
         .headers
         .iter()
         .find(|(name, _)| name.eq_ignore_ascii_case("Authorization"))
-        .map(|(_, value)| value.expose())
+        .map(|(_, value)| value.expose().to_string())
 }
 
 #[test]
@@ -207,7 +228,7 @@ fn a_source_with_a_token_takes_it_to_ghcr_s_token_service_as_basic_and_nowhere_e
     );
     assert_eq!(authorization(&requests[1]), None);
     assert_eq!(
-        requests[2].url.expose(),
+        requests[2].url.expose().as_str(),
         "https://ghcr.io/token?service=ghcr.io&scope=repository%3Ao%2Fapp%3Apull"
     );
     assert_eq!(
@@ -233,11 +254,11 @@ fn a_token_ghcr_refuses_fails_the_poll_naming_what_may_read_the_image() {
     let http = ScriptedHttp::new(vec![
         github_repository("Organization"),
         challenged(),
-        Response {
-            status: 403,
-            headers: Vec::new(),
-            body: br#"{"errors":[{"code":"DENIED"}]}"#.to_vec(),
-        },
+        Response::new(
+            403,
+            Headers::new(),
+            br#"{"errors":[{"code":"DENIED"}]}"#.to_vec(),
+        ),
     ]);
     assert_eq!(
         polled(&releases, &http, None).unwrap_err(),
@@ -260,13 +281,14 @@ fn a_registry_other_than_ghcr_is_asked_with_no_credential_though_the_source_has_
     let http = ScriptedHttp::new(vec![
         github_repository("Organization"),
         Response {
+            most: usize::MAX,
             status: 401,
-            headers: vec![(
+            headers: Headers::received(vec![(
                 "WWW-Authenticate".to_owned(),
                 r#"Bearer realm="https://registry.example/token",service="registry.example""#
                     .to_owned(),
-            )],
-            body: Vec::new(),
+            )]),
+            body: Some(Vec::new()),
         },
         anonymous(),
         tags(&["v1.0.0"]),

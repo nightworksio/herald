@@ -8,8 +8,11 @@ use herald_core::{
     ActivityDay, Happened, Happening, OfRepository, OnPull, PressAnswer, RunKind, Verb,
 };
 use herald_pages::{COOKIE, Held, PENDING_PURPOSE, Pending, SIGN_IN_HEADERS};
-use herald_ports::{Activity as _, Sealing, Secret};
+use herald_ports::Activity as _;
 use jiff::SignedDuration;
+use lunarlight_crypto::Sealing;
+use lunarlight_http::Headers;
+use lunarlight_secret::Secret;
 
 use super::*;
 
@@ -376,12 +379,15 @@ fn a_pending_sign_in_sealed_for_another_source_or_ended_opens_nothing() {
             token: "t".to_owned(),
             until,
         };
-        let sealing = Sealing {
-            purpose: PENDING_PURPOSE,
-            bound,
-        };
-        let secret = Secret::new("the status page's link key", key.key.clone());
-        let held = pollster::block_on(FakeSigner.seal(&secret, sealing, &pending.plain())).unwrap();
+        let sealing = Sealing::new(PENDING_PURPOSE, bound);
+        let secret = Secret::named("the status page's link key", key.key.clone());
+        let held = pollster::block_on(herald_ports::sealed_with(
+            &FakeSigner,
+            &secret,
+            sealing,
+            &pending.plain(),
+        ))
+        .unwrap();
         format!("{COOKIE}={}", Held::Pending(held).value())
     };
     let elsewhere = sealed(b"quiet", at() + SignedDuration::from_mins(5));
@@ -391,12 +397,10 @@ fn a_pending_sign_in_sealed_for_another_source_or_ended_opens_nothing() {
     let unread = format!(
         "{COOKIE}={}",
         Held::Pending(
-            pollster::block_on(FakeSigner.seal(
-                &Secret::new("the status page's link key", key.key.clone()),
-                Sealing {
-                    purpose: PENDING_PURPOSE,
-                    bound: b"gate",
-                },
+            pollster::block_on(herald_ports::sealed_with(
+                &FakeSigner,
+                &Secret::named("the status page's link key", key.key.clone()),
+                Sealing::new(PENDING_PURPOSE, b"gate"),
                 b"not json",
             ))
             .unwrap()
@@ -521,26 +525,18 @@ fn a_viewer_administering_more_repositories_than_a_cookie_holds_is_not_signed_in
     let repositories: Vec<String> = (0..150)
         .map(|n| format!("acme/repository-{n:03}"))
         .collect();
-    let mut keyed: std::collections::BTreeMap<String, herald_ports::Response> = repositories
+    let mut keyed: std::collections::BTreeMap<String, lunarlight_http::Response> = repositories
         .iter()
         .map(|repository| {
             (
                 format!("https://api.github.com/repos/{repository}"),
-                herald_ports::Response {
-                    status: 200,
-                    headers: Vec::new(),
-                    body: ADMIN.as_bytes().to_vec(),
-                },
+                lunarlight_http::Response::new(200, Headers::new(), ADMIN.as_bytes().to_vec()),
             )
         })
         .collect();
     keyed.insert(
         "https://github.com/login/oauth/access_token".to_owned(),
-        herald_ports::Response {
-            status: 200,
-            headers: Vec::new(),
-            body: TOKEN.as_bytes().to_vec(),
-        },
+        lunarlight_http::Response::new(200, Headers::new(), TOKEN.as_bytes().to_vec()),
     );
     let entries = repositories
         .iter()
@@ -649,7 +645,7 @@ fn each_way_a_sign_in_cannot_be_begun_is_refused_and_named() {
         unscripted
             .refused
             .as_deref()
-            .is_some_and(|why| why.contains("nothing scripted")),
+            .is_some_and(|why| why.contains(herald_testing::UNSCRIPTED)),
         "{unscripted:?}"
     );
     let mut keyless = signing_in(

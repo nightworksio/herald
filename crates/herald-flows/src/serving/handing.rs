@@ -5,8 +5,11 @@
 //! (ADR-0110).
 
 use herald_core::{Offer, OfferId, allowed, digest, media, same, status};
-use herald_pages::escaped;
-use herald_ports::{Actions, Clock, Http, Keyring, Signer, Store, Verifier, Version, Written};
+use herald_pages::HTML;
+use herald_ports::{Actions, Keyring, Store, Version, Written};
+use lunarlight_clock::Clock;
+use lunarlight_crypto::{Sealer, Verifier};
+use lunarlight_http::Http;
 
 use super::replies::{Answered, headed, missing, refusal, replied, unmethodical};
 use super::{Inbound, Serving};
@@ -108,7 +111,7 @@ pub(super) async fn handed<S, C, G, V, H, P, K>(
 where
     S: Store,
     C: Clock,
-    G: Signer,
+    G: Sealer,
     V: Verifier,
     H: Http,
     P: Http,
@@ -127,7 +130,7 @@ async fn handing<S, C, G, V, H, P, K>(
 where
     S: Store,
     C: Clock,
-    G: Signer,
+    G: Sealer,
     V: Verifier,
     H: Http,
     P: Http,
@@ -150,10 +153,10 @@ where
                 .on(&waiting.offer.destination, &waiting.user)
                 .map_or("", |(name, _)| name);
             let form = FORM
-                .replace("{person}", &escaped(person))
+                .replace("{person}", &HTML.escape(person))
                 .replace(
                     "{source}",
-                    &escaped(source.map_or("", |name| name.as_str())),
+                    &HTML.escape(source.map_or("", |name| name.as_str())),
                 )
                 .replace("{whose}", if whose { WHOSE } else { "" })
                 .replace("{also}", if expiry { ALSO } else { "" });
@@ -179,7 +182,7 @@ async fn posted<S, C, G, V, H, P, K>(
 where
     S: Store,
     C: Clock,
-    G: Signer,
+    G: Sealer,
     H: Http,
 {
     let own = serving.config.server.url.as_deref().and_then(origin_of);
@@ -259,5 +262,5 @@ where
 
 /// The page saying no token was kept, for `why`, answered `status`.
 fn unkept(status: u16, why: &str) -> Answered {
-    page(status, format!("{UNKEPT}{}{UNKEPT_END}", escaped(why)))
+    page(status, format!("{UNKEPT}{}{UNKEPT_END}", HTML.escape(why)))
 }

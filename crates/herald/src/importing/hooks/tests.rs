@@ -15,7 +15,7 @@ fn read_at(
     scope: Scope<'_>,
     holding: bool,
 ) -> Result<(Imported, Vec<Held>), String> {
-    let token = Secret::new("READ", "read-value");
+    let token = Secret::named("READ", "read-value");
     let reading = Reading {
         forge,
         api,

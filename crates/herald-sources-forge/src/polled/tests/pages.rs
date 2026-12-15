@@ -1,5 +1,7 @@
 use std::num::NonZeroUsize;
 
+use lunarlight_http::Headers;
+
 use super::*;
 
 const SINCE: &str = "2026-11-02T10:00:00Z";
@@ -20,7 +22,8 @@ fn created(tag: &str, at: &str) -> Value {
 
 fn linked(body: &Value, next: &str) -> Response {
     Response {
-        headers: vec![("Link".to_owned(), format!("<{next}>; rel=\"next\""))],
+        most: usize::MAX,
+        headers: Headers::received(vec![("Link".to_owned(), format!("<{next}>; rel=\"next\""))]),
         ..answer(200, body, None)
     }
 }

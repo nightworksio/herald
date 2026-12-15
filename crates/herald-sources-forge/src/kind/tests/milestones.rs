@@ -1,3 +1,4 @@
+use lunarlight_http::Headers;
 use serde_json::{Value, json};
 
 use super::*;
@@ -161,13 +162,9 @@ fn doctor_says_what_a_poll_of_milestones_costs_and_what_each_forge_cannot_hear()
 #[test]
 fn a_poll_s_milestones_a_group_s_among_them_are_bound_to_their_project_s_visibility() {
     use herald_kinds::Polling;
-    use herald_ports::Response;
+    use lunarlight_http::Response;
 
-    let answer = |body: Value| Response {
-        status: 200,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    };
+    let answer = |body: Value| Response::new(200, Headers::new(), body.to_string().into_bytes());
     let milestone = |id: u64, state: &str, group: bool| {
         json!({
             "id": id, "iid": id, "title": "v1.4", "state": state,

@@ -1,5 +1,7 @@
+use herald_core::itself::USER_AGENT;
 use herald_core::{Announcement, Declined, Step};
-use herald_ports::{Method, Request, Secret, SecretText};
+use lunarlight_http::{Method, Request};
+use lunarlight_secret::{Secret, SecretText};
 use serde_json::Value;
 
 use crate::card::{Measured, Offers, announced, chunk};
@@ -20,10 +22,10 @@ const fn cannot(what: &'static str) -> Declined {
 
 /// The post of `card` to the webhook `url`, where it fits what the webhook
 /// takes.
-fn posted(url: &Secret, card: &Value) -> Result<Request, String> {
+fn posted(url: &Secret<String>, card: &Value) -> Result<Request, String> {
     let body = Measured::Bytes(MESSAGE).fitted(card.to_string())?;
     Ok(Request::new(Method::Post, SecretText::secret(url.clone()))
-        .identified()
+        .identified(USER_AGENT)
         .header("Content-Type", SecretText::plain(JSON))
         .body(body))
 }
@@ -31,7 +33,7 @@ fn posted(url: &Secret, card: &Value) -> Result<Request, String> {
 /// The request for `step` of `announcement` to the webhook `url`, or why a
 /// webhook cannot take it.
 pub(crate) fn request(
-    url: &Secret,
+    url: &Secret<String>,
     step: &Step,
     announcement: &Announcement,
 ) -> Result<Request, String> {

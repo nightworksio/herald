@@ -7,6 +7,7 @@ use herald_config::{Config, Uses, load};
 use herald_flows::{Budget, Connected, Ports, Requests, Swept, prepare, queue, report};
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_http::{Headers, Response};
 use serde_json::json;
 
 use crate::harness::{Failing, NOON, POSTED, Script, healthy};
@@ -419,11 +420,7 @@ fn every_report_s_routes_no_section_reaches_are_posted_before_any_advisory_is_re
         .map(|(line, status, body, headers)| {
             (
                 line.to_owned(),
-                herald_ports::Response {
-                    status,
-                    headers,
-                    body: body.into_bytes(),
-                },
+                Response::new(status, Headers::received(headers), body),
             )
         })
         .collect(),

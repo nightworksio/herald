@@ -5,15 +5,26 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use aho_corasick::{AhoCorasick, MatchKind};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_clock::Clock;
+use lunarlight_http::Request;
+use lunarlight_secret::{Secret, SecretError, SecretText, Secrets};
 
-use crate::{Clock, REDACTED, Request, Secret, SecretError, SecretText, Secrets, Segment};
-
-/// Every secret value herald resolves or sends, shown as `«secret:NAME»`
+/// Every secret value herald resolves or sends, shown as `[REDACTED:NAME]`
 /// wherever herald writes: what a secret's resolving or a request's
 /// sending makes known, a token minted at run time among them, is known
 /// to every clone (ADR-0007, ADR-0089).
 #[derive(Debug, Clone)]
 pub struct Scrubber(Arc<Mutex<Hidden>>);
+
+/// What every redacted secret is shown opening with, named or not:
+/// Lunarlight's marker without its closing bracket.
+pub const REDACTION: &str = lunarlight_secret::REDACTED
+    .split_at(lunarlight_secret::REDACTED.len() - 1)
+    .0;
+
+/// What the whole of a text is written as where the values held could not
+/// be matched against it.
+const UNSCRUBBED: &str = "[REDACTED:unscrubbed]";
 
 /// How long a value is held: for as long as the scrubber lives, or until
 /// a time.
@@ -26,10 +37,10 @@ enum Until {
 }
 
 /// One value held, by the name it is shown as, and when it expires where
-/// it was sent minted with an expiry.
+/// it was kept with its expiry.
 #[derive(Debug)]
 struct Held {
-    secret: Secret,
+    secret: Secret<String>,
     until: Until,
     expires: Option<Timestamp>,
 }
@@ -70,7 +81,7 @@ impl std::fmt::Debug for Hidden {
             .values()
             .map(|held| (&held.secret, held.until))
             .collect();
-        held.sort_by_key(|(secret, _)| secret.name().to_owned());
+        held.sort_by_key(|(secret, _)| secret.name().map(str::to_owned));
         f.debug_struct("Hidden")
             .field("shortest", &self.shortest)
             .field("many", &self.many)
@@ -82,11 +93,11 @@ impl std::fmt::Debug for Hidden {
 
 impl Hidden {
     fn now(&self) -> Option<Timestamp> {
-        self.clock.as_ref().map(|clock| clock.now())
+        self.clock.as_ref().map(Clock::now)
     }
 
-    /// When the value `value` expires, where it is held and was sent
-    /// minted with an expiry.
+    /// When the value `value` expires, where it is held and was kept
+    /// with its expiry.
     fn expires(&self, value: &str) -> Option<Timestamp> {
         self.held.get(value).and_then(|held| held.expires)
     }
@@ -94,7 +105,7 @@ impl Hidden {
     /// `secret` held until `until`, or longer where it is held longer, and
     /// shown by the name of the one held longest, with when it expires
     /// where `expires` or the value held says.
-    fn hold(&mut self, secret: &Secret, until: Until, expires: Option<Timestamp>) {
+    fn hold(&mut self, secret: &Secret<String>, until: Until, expires: Option<Timestamp>) {
         let value = secret.expose();
         if value.trim().is_empty() {
             return;
@@ -206,9 +217,9 @@ impl Scrubber {
         })))
     }
 
-    /// The same scrubber, forgetting by `clock` a value known only by its
-    /// sending once it can no longer be valid: [`Scrubber::MARGIN`] after
-    /// its expiry where it was minted with one, and else
+    /// The same scrubber, forgetting by `clock` a value it does not keep for
+    /// its whole life once it can no longer be valid: [`Scrubber::MARGIN`] after
+    /// its expiry where it was kept with one, and else
     /// [`Scrubber::RETAINED`] after it was last sent.
     #[must_use]
     pub fn timed(self, clock: impl Clock + Send + 'static) -> Self {
@@ -236,33 +247,40 @@ impl Scrubber {
 
     /// `secret` known for as long as the scrubber lives, and each line of
     /// a value that spans lines on its own as well.
-    pub fn keep(&self, secret: &Secret) {
+    pub fn keep(&self, secret: &Secret<String>) {
         let mut hidden = self.hidden();
-        let value = secret.expose();
+        let value = secret.expose().as_str();
         let lines = value.lines().filter(|line| *line != value);
         for part in std::iter::once(value).chain(lines) {
-            hidden.hold(&Secret::new(secret.name(), part), Until::Ever, None);
+            hidden.hold(&Secret::named_if(secret.name(), part), Until::Ever, None);
         }
     }
 
+    /// `secret`, minted to be valid until `expires`, known until
+    /// [`Scrubber::MARGIN`] past it however often it is sent, and for as
+    /// long as the scrubber lives where it has no clock.
+    pub fn keep_until(&self, secret: &Secret<String>, expires: Timestamp) {
+        let mut hidden = self.hidden();
+        hidden.prune();
+        let until = match hidden.now() {
+            Some(_) => Until::At(expires + Self::MARGIN),
+            None => Until::Ever,
+        };
+        hidden.hold(secret, until, Some(expires));
+    }
+
     /// Every secret `request` carries in its URL or a header known until it
-    /// can no longer be valid: a value sent minted with an expiry is held
-    /// until [`Scrubber::MARGIN`] past it however it is sent again, an
-    /// expiry being something a Lunarlight secret does not carry.
+    /// can no longer be valid: a value kept with its expiry is held until
+    /// [`Scrubber::MARGIN`] past it however it is sent again, and any other
+    /// for [`Scrubber::RETAINED`] after it was last sent.
     pub fn sent(&self, request: &Request) {
         let texts =
             std::iter::once(&request.url).chain(request.headers.iter().map(|(_, text)| text));
         let mut hidden = self.hidden();
         hidden.prune();
         let now = hidden.now();
-        for secret in texts
-            .flat_map(SecretText::segments)
-            .filter_map(|segment| match segment {
-                Segment::Secret(secret) => Some(secret),
-                Segment::Plain(_) => None,
-            })
-        {
-            let expires = secret.expires().or_else(|| hidden.expires(secret.expose()));
+        for secret in texts.flat_map(SecretText::secrets) {
+            let expires = hidden.expires(secret.expose());
             let until = match (expires, now) {
                 (Some(expires), Some(_)) => Until::At(expires + Self::MARGIN),
                 (None, Some(now)) => Until::At(now + Self::RETAINED),
@@ -284,14 +302,13 @@ impl Scrubber {
     }
 
     /// `text` with each value it holds of at least its shortest length
-    /// written as `«secret:NAME»`, the longest matched first, in one pass;
+    /// written as `[REDACTED:NAME]`, the longest matched first, in one pass;
     /// the whole text withheld where no matcher could be built of them.
     #[must_use]
     pub fn scrubbed(&self, text: &str) -> String {
         let mut hidden = self.hidden();
         hidden.prune();
-        let unscrubbed = format!("{REDACTED}unscrubbed»");
-        hidden.matcher().map_or(unscrubbed, |matcher| {
+        hidden.matcher().map_or(UNSCRUBBED.to_owned(), |matcher| {
             matcher.patterns.replace_all(text, &matcher.shown)
         })
     }
@@ -313,8 +330,8 @@ impl<'a, S> Kept<'a, S> {
 }
 
 impl<S: Secrets> Secrets for Kept<'_, S> {
-    fn secret(&self, name: &str) -> impl Future<Output = Result<Secret, SecretError>> + Send {
-        let read = self.secrets.secret(name);
+    fn get(&self, name: &str) -> impl Future<Output = Result<Secret<String>, SecretError>> + Send {
+        let read = self.secrets.get(name);
         let scrubber = self.scrubber;
         async move {
             let secret = read.await?;

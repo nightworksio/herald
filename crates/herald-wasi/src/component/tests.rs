@@ -1,9 +1,11 @@
 use herald_compose::{EGRESS_GUARDED, Host as _};
-use herald_ports::{
-    Base, Http as _, HttpError, Method, Outbound, Request, SecretError, SecretText, Secrets as _,
-};
+use herald_ports::{Answered as _, Answering as _, Base, Outbound, Unread};
+use lunarlight_http::{Http as _, Method, Request, UnansweredKind};
+use lunarlight_secret::{SecretError, SecretText, Secrets as _};
 
-use super::host::{HELD, Held, WasiHost};
+use lunarlight_egress::{Policy, Proxy};
+
+use super::host::{HELD, Held, WasiHost, direct};
 
 fn hosted() -> WasiHost {
     WasiHost::new(
@@ -87,9 +89,9 @@ fn a_variable_the_host_holds_comes_before_its_environment_which_gives_the_rest()
 #[test]
 fn a_secret_the_host_holds_comes_before_its_environment_and_one_it_cannot_read_is_named() {
     let host = holding();
-    let read = |name: &str| wstd::runtime::block_on(host.secrets().secret(name));
+    let read = |name: &str| wstd::runtime::block_on(host.secrets().get(name));
     let secret = read("HERALD_ROUND_SECRET").unwrap();
-    assert_eq!(secret.name(), "HERALD_ROUND_SECRET");
+    assert_eq!(secret.name(), Some("HERALD_ROUND_SECRET"));
     assert_eq!(secret.expose(), "held HERALD_ROUND_SECRET");
     assert_eq!(read("HELD_EMPTY").unwrap().expose(), "from the environment");
     assert_eq!(
@@ -172,7 +174,7 @@ fn each_nonce_the_host_gives_is_new() {
 #[test]
 fn the_host_reads_its_secrets_from_its_environment() {
     let host = hosted();
-    let secret = wstd::runtime::block_on(host.secrets().secret("GITHUB_REPOSITORY")).unwrap();
+    let secret = wstd::runtime::block_on(host.secrets().get("GITHUB_REPOSITORY")).unwrap();
     assert_eq!(secret.expose(), "cli/cli");
 }
 
@@ -191,23 +193,34 @@ fn a_connection_refuses_what_it_may_not_reach() {
 }
 
 #[test]
-fn a_public_connection_refuses_a_name_until_the_host_is_said_to_be_guarded() {
+fn a_public_connection_refuses_a_name_until_the_host_is_said_to_be_guarded_and_a_special_use_name_always()
+ {
     let asked = || Request::new(Method::Get, SecretText::plain("https://localhost:9/"));
     let http = hosted()
         .connect(Base::Public, &Outbound::default())
         .unwrap();
     assert!(matches!(
         wstd::runtime::block_on(http.send(asked())),
-        Err(HttpError::Refused { .. })
+        Err(error) if error.unanswered() == UnansweredKind::Refused
     ));
     if std::env::var("HERALD_TEST_BASE").is_err() {
         return;
     }
     let guarded = WasiHost::new([(EGRESS_GUARDED.to_owned(), "true".to_owned())], HELD);
     let http = guarded.connect(Base::Public, &Outbound::default()).unwrap();
-    assert!(!matches!(
+    assert!(matches!(
         wstd::runtime::block_on(http.send(asked())),
-        Err(HttpError::Refused { .. })
+        Err(error) if error.unanswered() == UnansweredKind::Refused
+    ));
+    let soon = Outbound {
+        total: jiff::SignedDuration::from_secs(1),
+        ..Outbound::default()
+    };
+    let http = guarded.connect(Base::Public, &soon).unwrap();
+    let public = Request::new(Method::Get, SecretText::plain("https://1.1.1.1:9/"));
+    assert!(!matches!(
+        wstd::runtime::block_on(http.send(public)),
+        Err(error) if error.unanswered() == UnansweredKind::Refused
     ));
 }
 
@@ -223,24 +236,29 @@ fn a_connection_fetches_what_it_may_reach_and_reads_no_further_than_asked() {
     asked.body = b"hello".to_vec();
     let answer = wstd::runtime::block_on(http.send(asked)).unwrap();
     assert_eq!(answer.status, 200);
-    assert_eq!(answer.body, b"POST /said hello");
+    assert_eq!(answer.whole(), b"POST /said hello");
     assert!(
         answer
             .headers
             .iter()
-            .any(|(name, value)| name == "x-fixture" && value == "yes")
+            .any(|(name, value)| name == "x-fixture" && value.expose().as_str() == "yes")
     );
     let mut little = Request::new(Method::Get, SecretText::plain(format!("{base}/said")));
-    little.most = 2;
-    assert!(wstd::runtime::block_on(http.send(little)).is_err());
+    little.most = Some(2);
+    assert_eq!(
+        wstd::runtime::block_on(http.answer(little)),
+        Err(Unread::Larger {
+            most: 2,
+            status: 200
+        })
+    );
 }
 
 #[test]
 fn a_secret_no_variable_holds_is_joined_from_its_pieces_before_the_environment() {
     let host = holding();
     let read = |name: &str| {
-        wstd::runtime::block_on(host.secrets().secret(name))
-            .map(|secret| secret.expose().to_owned())
+        wstd::runtime::block_on(host.secrets().get(name)).map(|secret| secret.expose().to_owned())
     };
     assert_eq!(read("APP_KEY"), Ok("pieced APP_KEY".to_owned()));
     assert_eq!(
@@ -257,8 +275,25 @@ fn a_secret_no_variable_holds_is_joined_from_its_pieces_before_the_environment()
         Ok("from the environment".to_owned())
     );
     assert!(matches!(
-        wstd::runtime::block_on(host.secrets().secret("TORN")),
+        wstd::runtime::block_on(host.secrets().get("TORN")),
         Err(SecretError::Unavailable { reason, .. }) if reason == "the store did not answer"
     ));
     assert_eq!(host.var("APP_KEY"), None);
+}
+
+#[test]
+fn a_component_s_connection_opens_within_its_whole_total_and_goes_direct() {
+    let standard = Policy::STANDARD;
+    assert_ne!(standard.connect, standard.total);
+    let held = direct(standard.clone());
+    assert_eq!(held.connect, standard.total);
+    assert_eq!(held.proxy, Proxy::Direct);
+    assert_eq!(
+        Policy {
+            connect: standard.connect,
+            proxy: standard.proxy.clone(),
+            ..held
+        },
+        standard
+    );
 }

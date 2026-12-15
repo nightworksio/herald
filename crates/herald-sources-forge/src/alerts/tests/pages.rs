@@ -1,5 +1,7 @@
 use std::num::NonZeroUsize;
 
+use lunarlight_http::Headers;
+
 use super::*;
 
 const SINCE: &str = "2026-11-18T09:00:00Z";
@@ -69,7 +71,11 @@ fn a_poll_reads_github_s_alerts_back_by_their_link_until_a_page_holds_one_it_had
     let second = format!("{first}&page=2");
     let http = ScriptedHttp::new(vec![
         Response {
-            headers: vec![("Link".to_owned(), format!("<{second}>; rel=\"next\""))],
+            most: usize::MAX,
+            headers: Headers::received(vec![(
+                "Link".to_owned(),
+                format!("<{second}>; rel=\"next\""),
+            )]),
             ..answer(200, &json!([updated(2, NEWEST)]), None)
         },
         answer(200, &json!([updated(1, SINCE)]), None),

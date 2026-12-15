@@ -5,11 +5,12 @@
 
 use herald_core::{DestinationName, Identity, Key, RouteId, SourceName};
 use herald_ports::{
-    Announcements, Cursors, Inboxes, Keyring, Ledger, Notes, Pins, Schedules, Secret, StoreError,
+    Announcements, Cursors, Inboxes, Keyring, Ledger, Notes, Pins, Schedules, StoreError,
     Subscriptions,
 };
 use herald_records::{Blob, RecordBackend, RecordStore, Seal, Wrote};
 use libfuzzer_sys::fuzz_target;
+use lunarlight_secret::Secret;
 
 /// A backend whose every record holds the same hostile bytes.
 #[derive(Clone)]
@@ -55,6 +56,6 @@ fn read_everything(kept: &RecordStore<Hostile>) {
 fuzz_target!(|data: &[u8]| {
     read_everything(&RecordStore::new(Hostile(data.to_vec())));
     let sealed = RecordStore::new(Hostile(data.to_vec()))
-        .sealed(Seal::new(Secret::new("HERALD_STORE_KEY", "fuzz")));
+        .sealed(Seal::new(Secret::named("HERALD_STORE_KEY", "fuzz")));
     read_everything(&sealed);
 });

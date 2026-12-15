@@ -1,3 +1,5 @@
+use lunarlight_http::Headers;
+
 use super::*;
 
 #[test]
@@ -80,9 +82,10 @@ fn each_forge_takes_a_repository_in_its_shape_and_an_api_at_a_web_address() {
 #[test]
 fn a_repository_or_release_read_answered_with_a_rate_limit_says_it_is_one() {
     let limited = Response {
+        most: usize::MAX,
         status: 403,
-        headers: vec![("Retry-After".to_owned(), "30".to_owned())],
-        body: Vec::new(),
+        headers: Headers::received([("Retry-After", "30")]),
+        body: Some(Vec::new()),
     };
     let repository = Repository {
         id: 1,

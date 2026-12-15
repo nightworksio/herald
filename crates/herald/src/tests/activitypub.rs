@@ -3,10 +3,11 @@ use std::sync::Mutex;
 use herald_core::{Addressed, Entry, Sent, Step, activity_claim, key, public_pem};
 use herald_crypto::{RingSigner, RingVerifier};
 use herald_dest_fediverse::{ActivityPub, ActorRouteOptions};
-use herald_ports::{
-    Algorithm, Http, HttpError, Request, Response, Secret, Signer as _, Verifier as _,
-};
+use herald_ports::{public_half, signature, verified};
 use herald_testing::sample;
+use lunarlight_crypto::Algorithm;
+use lunarlight_http::{Headers, Http, HttpError, Request, Response};
+use lunarlight_secret::Secret;
 
 use crate::*;
 
@@ -20,11 +21,7 @@ struct Kept(Mutex<Option<Request>>);
 impl Http for Kept {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
         *self.0.lock().unwrap() = Some(request);
-        Ok(Response {
-            status: 202,
-            headers: Vec::new(),
-            body: Vec::new(),
-        })
+        Ok(Response::new(202, Headers::new(), Vec::new()))
     }
 }
 
@@ -47,7 +44,7 @@ fn armoured(hex: &str) -> String {
 
 #[test]
 fn a_delivery_herald_signs_is_one_its_own_inbox_takes_under_the_key_its_actor_publishes() {
-    let secret = Secret::new("HERALD_ACTIVITYPUB_KEY", pkcs8());
+    let secret = Secret::named("HERALD_ACTIVITYPUB_KEY", pkcs8());
     let actor = ActivityPub::new(
         "herald.example",
         "",
@@ -99,13 +96,18 @@ fn a_delivery_herald_signs_is_one_its_own_inbox_takes_under_the_key_its_actor_pu
         claim.signer.as_deref(),
         Some("https://herald.example/users/php-mutation-gate#main-key")
     );
-    let published =
-        pollster::block_on(RingSigner::default().public(Algorithm::RsaSha256, &secret)).unwrap();
+    let published = pollster::block_on(public_half(
+        &RingSigner::default(),
+        Algorithm::RsaPkcs1Sha256,
+        &secret,
+    ))
+    .unwrap();
     let public = key(herald_dest_fediverse::ACTOR_SCHEME, &public_pem(&published)).unwrap();
     let holds = |body: &[u8]| {
         claim.signatures.iter().any(|signature| {
-            pollster::block_on(RingVerifier.verify(
-                Algorithm::RsaSha256,
+            pollster::block_on(verified(
+                &RingVerifier,
+                Algorithm::RsaPkcs1Sha256,
                 &public,
                 &claim.message,
                 signature,
@@ -218,9 +220,10 @@ fn doctor_loads_the_actor_s_key_where_it_is_set() {
         unset.out
     );
     let public = public_pem(
-        &pollster::block_on(herald_crypto::RingSigner::default().public(
-            Algorithm::RsaSha256,
-            &Secret::new("HERALD_ACTIVITYPUB_KEY", pkcs8()),
+        &pollster::block_on(public_half(
+            &herald_crypto::RingSigner::default(),
+            Algorithm::RsaPkcs1Sha256,
+            &Secret::named("HERALD_ACTIVITYPUB_KEY", pkcs8()),
         ))
         .unwrap(),
     );
@@ -246,16 +249,17 @@ fn a_run_whose_actor_key_cannot_sign_sends_nothing() {
 #[test]
 fn each_composition_signs_with_the_key_its_config_names_when_it_is_composed() {
     use herald_compose::Host as _;
-    use herald_ports::Secrets as _;
+    use lunarlight_secret::Secrets as _;
 
     let connector = Connector::new(&|_, _| Err(String::new()), &|_, _| Err(String::new()));
     let composed = |hex: &str| {
         let vars = BTreeMap::from([("HERALD_ACTIVITYPUB_KEY".to_owned(), armoured(hex))]);
         let native = crate::stores::Native::new(&vars, &connector);
-        let key = pollster::block_on(native.secrets().secret("HERALD_ACTIVITYPUB_KEY")).unwrap();
+        let key = pollster::block_on(native.secrets().get("HERALD_ACTIVITYPUB_KEY")).unwrap();
         let signer = native.signer();
-        let signature = pollster::block_on(signer.sign(Algorithm::RsaSha256, &key, b"note"));
-        let public = pollster::block_on(signer.public(Algorithm::RsaSha256, &key));
+        let signature =
+            pollster::block_on(signature(signer, Algorithm::RsaPkcs1Sha256, &key, b"note"));
+        let public = pollster::block_on(public_half(signer, Algorithm::RsaPkcs1Sha256, &key));
         (signature.unwrap(), public.unwrap())
     };
     let (_, before) = composed(RSA);
@@ -263,7 +267,13 @@ fn each_composition_signs_with_the_key_its_config_names_when_it_is_composed() {
     assert_ne!(before, after);
     let holds = |published: &[u8]| {
         let key = key(herald_dest_fediverse::ACTOR_SCHEME, &public_pem(published)).unwrap();
-        pollster::block_on(RingVerifier.verify(Algorithm::RsaSha256, &key, b"note", &signature))
+        pollster::block_on(verified(
+            &RingVerifier,
+            Algorithm::RsaPkcs1Sha256,
+            &key,
+            b"note",
+            &signature,
+        ))
     };
     assert!(holds(&after));
     assert!(!holds(&before));

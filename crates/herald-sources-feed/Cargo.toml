@@ -16,7 +16,10 @@ herald-ports.workspace = true
 herald-wire.workspace = true
 jiff.workspace = true
 lunarlight-feed.workspace = true
+lunarlight-http.workspace = true
 lunarlight-markdown = { workspace = true, features = ["html"] }
+lunarlight-redact.workspace = true
+lunarlight-secret.workspace = true
 schemars.workspace = true
 serde.workspace = true
 
@@ -25,6 +28,7 @@ herald-testing.workspace = true
 pollster.workspace = true
 proptest.workspace = true
 pulldown-cmark.workspace = true
+toml.workspace = true
 
 [lints]
 workspace = true

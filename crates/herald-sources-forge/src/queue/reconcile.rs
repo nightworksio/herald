@@ -4,14 +4,14 @@
 
 use herald_core::{Pull, Validators};
 use herald_kinds::{Relisted, Unpolled};
-use herald_ports::{DynHttp, Erased, Http as _, Request, Response};
+use herald_ports::{Answered as _, Answering as _};
+use lunarlight_http::{DynHttp, Request, Response};
 
+use super::Opened;
 use super::{PAGE, Page, ReadPath, Renamed, github, gitlab, listed_more, listing};
 use crate::Forge;
 use crate::forge::{authorized, validators};
 use crate::limited::checked;
-
-use super::Opened;
 
 impl Opened<'_> {
     /// The path of the `number`th page of the listing a reconcile reads.
@@ -38,8 +38,8 @@ impl Opened<'_> {
         let parse = self.origin.reading().parse;
         let named = (self.project, self.origin.path(), self.visibility);
         match self.origin.forge() {
-            Forge::GitLab => gitlab::page(&answer.body, parse, named),
-            Forge::GitHub | Forge::Forgejo => listing::page(what, &answer.body, parse, named),
+            Forge::GitLab => gitlab::page(answer.whole(), parse, named),
+            Forge::GitHub | Forge::Forgejo => listing::page(what, answer.whole(), parse, named),
         }
         .map_err(Unpolled::unreadable)
     }
@@ -53,7 +53,7 @@ impl Opened<'_> {
     /// Where a page could not be asked or read.
     pub async fn relisted(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         validators_kept: &[Validators],
     ) -> Result<Relisted, Unpolled> {
         let forge = self.origin.forge();
@@ -98,7 +98,7 @@ impl Opened<'_> {
     /// Where one could not be asked or read.
     pub async fn completed(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         mut pulls: Vec<Pull>,
     ) -> Result<Vec<Pull>, Unpolled> {
         match self.read_path() {
@@ -167,7 +167,7 @@ impl<T> Paged<'_, T> {
     /// Where a page could not be asked or read.
     pub(super) async fn relisted(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         kept: &[Validators],
     ) -> Result<Option<(Vec<T>, Vec<Validators>)>, Unpolled> {
         let mut changed = None;
@@ -176,7 +176,7 @@ impl<T> Paged<'_, T> {
                 validators.etag.as_deref(),
                 validators.last_modified.as_deref(),
             );
-            let answer = http.send(request).await.map_err(Unpolled::unreachable)?;
+            let answer = http.answer(request).await.map_err(Unpolled::unreachable)?;
             if !Forge::unchanged(&answer) {
                 changed = Some((index + 1, answer));
                 break;
@@ -191,7 +191,7 @@ impl<T> Paged<'_, T> {
             let answer = match changed.take_if(|(at, _)| *at == number) {
                 Some((_, answer)) => answer,
                 None => http
-                    .send((self.request)(number)?)
+                    .answer((self.request)(number)?)
                     .await
                     .map_err(Unpolled::unreachable)?,
             };

@@ -9,8 +9,8 @@ use herald_core::{
     Bullet, Emphases, Escape, Features, Fences, Heading, Limits, Links, Markup, Measure,
     MentionStyle, Pins, Symbols, Threads,
 };
-use herald_ports::{Http, Request, Response};
 use herald_testing::sample;
+use lunarlight_http::{Headers, Http, HttpError, Request, Response};
 
 use super::*;
 
@@ -74,7 +74,7 @@ impl Reach for Plain {
         _: &'a Announcement,
         _: &'a Delivery,
         _: &'a Entry,
-    ) -> Boxed<'a, Result<Sent, HttpError>> {
+    ) -> Boxed<'a, Result<Sent, Unread>> {
         Box::pin(ready(Ok(Sent::Refused(format!(
             "{step:?} at {}",
             signing.now
@@ -86,7 +86,7 @@ impl Reach for Plain {
         _: &'a dyn DynHttp,
         chore: Chore,
         thread: &'a str,
-    ) -> Boxed<'a, Result<Sent, HttpError>> {
+    ) -> Boxed<'a, Result<Sent, Unread>> {
         Box::pin(ready(Ok(Sent::Refused(format!("{chore:?} {thread}")))))
     }
 
@@ -128,7 +128,7 @@ impl Reach for Other {
         _: &'a Announcement,
         _: &'a Delivery,
         _: &'a Entry,
-    ) -> Boxed<'a, Result<Sent, HttpError>> {
+    ) -> Boxed<'a, Result<Sent, Unread>> {
         Box::pin(ready(Ok(Sent::Refused(String::new()))))
     }
 
@@ -137,7 +137,7 @@ impl Reach for Other {
         _: &'a dyn DynHttp,
         _: Chore,
         _: &'a str,
-    ) -> Boxed<'a, Result<Sent, HttpError>> {
+    ) -> Boxed<'a, Result<Sent, Unread>> {
         Box::pin(ready(Ok(Sent::Refused(String::new()))))
     }
 
@@ -175,28 +175,7 @@ pub(crate) struct Silent;
 
 impl Http for Silent {
     async fn send(&self, _: Request) -> Result<Response, HttpError> {
-        Err(HttpError::TimedOut)
-    }
-}
-
-struct Unsigned;
-
-impl herald_ports::Signer for Unsigned {
-    async fn sign(
-        &self,
-        _: herald_ports::Algorithm,
-        _: &herald_ports::Secret,
-        _: &[u8],
-    ) -> Result<Vec<u8>, herald_ports::CryptoError> {
-        Ok(Vec::new())
-    }
-
-    async fn public(
-        &self,
-        _: herald_ports::Algorithm,
-        _: &herald_ports::Secret,
-    ) -> Result<Vec<u8>, herald_ports::CryptoError> {
-        Ok(Vec::new())
+        Err(herald_testing::late())
     }
 }
 
@@ -267,11 +246,7 @@ fn a_route_is_given_what_it_needs_where_its_platform_answers_with_success() {
         Probe::route(
             "Plain",
             Some("channel"),
-            &Ok(Response {
-                status,
-                headers: Vec::new(),
-                body: Vec::new(),
-            }),
+            &Ok(Response::new(status, Headers::new(), Vec::new())),
             &|status| format!("withheld with {status}"),
         )
     };
@@ -287,10 +262,15 @@ fn a_route_is_given_what_it_needs_where_its_platform_answers_with_success() {
     assert_eq!(answered(404), withheld("withheld with 404"));
     assert_eq!(answered(500), withheld("Plain answered 500 when asked"));
     assert_eq!(
-        Probe::route("Plain", Some("channel"), &Err(HttpError::TimedOut), &|_| {
-            String::new()
-        }),
-        withheld("Plain could not be asked: the host did not answer in time")
+        Probe::route(
+            "Plain",
+            Some("channel"),
+            &Err(herald_testing::late().into()),
+            &|_| { String::new() }
+        ),
+        withheld(
+            "Plain could not be asked: https://elsewhere.example did not answer in time: no answer is scripted"
+        )
     );
 }
 
@@ -299,11 +279,7 @@ fn a_credential_is_taken_where_its_platform_answers_with_success() {
     let answered = |status: u16| {
         Probe::credential(
             "Plain",
-            &Ok(Response {
-                status,
-                headers: Vec::new(),
-                body: Vec::new(),
-            }),
+            &Ok(Response::new(status, Headers::new(), Vec::new())),
         )
     };
     assert_eq!(answered(200), Probe::Taken);
@@ -323,8 +299,8 @@ fn a_credential_is_taken_where_its_platform_answers_with_success() {
         )
     );
     assert_eq!(
-        Probe::credential("Plain", &Err(HttpError::TimedOut)),
-        Probe::Credential("Plain could not be asked: the host did not answer in time".to_owned())
+        Probe::credential("Plain", &Err(herald_testing::late().into())),
+        Probe::Credential("Plain could not be asked: https://elsewhere.example did not answer in time: no answer is scripted".to_owned())
     );
 }
 
@@ -334,7 +310,7 @@ fn a_reached_destination_sends_and_keeps_house_through_the_ports_it_is_handed() 
     let announcement = sample::announcement();
     let signing = Signing {
         streams: &herald_ports::Unstreamed,
-        signer: &Unsigned,
+        signer: &herald_testing::FakeSigner,
         now: Timestamp::UNIX_EPOCH,
     };
     let sent = pollster::block_on(reached.send(

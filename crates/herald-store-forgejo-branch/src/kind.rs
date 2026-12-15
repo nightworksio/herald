@@ -5,8 +5,9 @@ use herald_core::SecretRef;
 use herald_kinds::{
     GITHUB_API_URL, Host, Job, Local, Opened, Opening, Permit, StoreConfig, StoreKind, When, call,
 };
-use herald_ports::{Method, RecordOptions};
+use herald_ports::RecordOptions;
 use herald_wire::forgejo;
+use lunarlight_http::Method;
 
 use crate::{ForgejoBranch, StoreOptions};
 

@@ -14,4 +14,4 @@ mod options;
 pub use feed::Feed;
 pub use html::markdown;
 pub use kind::FeedKind;
-pub use options::FeedOptions;
+pub use options::{FeedOptions, FeedUrl};

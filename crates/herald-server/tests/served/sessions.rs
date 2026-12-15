@@ -13,12 +13,14 @@ use std::time::Duration;
 use herald_config::{Config, Uses, load};
 use herald_core::{Kind, Latest, RouteId, Shown};
 use herald_flows::{Connected, Did, Keys, Ports, Serving, Webhooks, Worked, prepare};
-use herald_ports::{Announcements, Frame, Http, HttpError, Request, Response};
+use herald_ports::Announcements;
 use herald_records::MemoryKeyring;
 use herald_server::{Heard, Limits, Listener, serve};
 use herald_testing::{
     FakeClock, FakeSecrets, FakeSigner, FakeStore, FakeVerifier, ScriptedSockets,
 };
+use lunarlight_http::{Headers, Http, HttpError, Request, Response, UnansweredKind};
+use lunarlight_socket::Received;
 use serde_json::json;
 use tokio::net::TcpStream;
 use tokio::sync::Notify;
@@ -164,18 +166,16 @@ impl Http for Answers {
             found.and_then(|index| script.remove(index))
         };
         let Some((_, answer)) = next else {
-            return Err(HttpError::Unreachable {
-                reason: format!("nothing scripted for {line}"),
-            });
+            return Err(HttpError::new(
+                UnansweredKind::Broken,
+                &request.url,
+                herald_testing::UNSCRIPTED,
+            ));
         };
         let Some((status, body)) = answer else {
             return std::future::pending().await;
         };
-        Ok(Response {
-            status,
-            headers: Vec::new(),
-            body: body.into_bytes(),
-        })
+        Ok(Response::new(status, Headers::new(), body.into_bytes()))
     }
 }
 
@@ -329,8 +329,8 @@ fn answer(path: &str, status: u16, body: &str) -> Scripted {
     (path.to_owned(), Some((status, body.to_owned())))
 }
 
-fn envelope(text: &str) -> Frame {
-    Frame::Text(
+fn envelope(text: &str) -> Received {
+    Received::Text(
         json!({ "envelope_id": "e1", "type": "slash_commands", "payload": {
             "command": "/herald",
             "text": text,
@@ -346,7 +346,7 @@ fn envelope(text: &str) -> Frame {
 async fn socket_mode_acknowledges_answers_and_reopens_when_slack_disconnects() {
     let sockets = ScriptedSockets::opening(vec![Ok(vec![
         envelope("latest"),
-        Frame::Text(r#"{"type": "disconnect"}"#.to_owned()),
+        Received::Text(r#"{"type": "disconnect"}"#.to_owned()),
     ])]);
     let answers = Answers::of(vec![
         answer(
@@ -354,7 +354,7 @@ async fn socket_mode_acknowledges_answers_and_reopens_when_slack_disconnects() {
             200,
             r#"{"ok": true, "url": "wss://wss-primary.slack.com/link"}"#,
         ),
-        answer("«secret:the command's response URL»", 200, "ok"),
+        answer("[REDACTED:the command's response URL]", 200, "ok"),
         answer(
             "/apps.connections.open",
             200,
@@ -393,9 +393,9 @@ async fn a_command_beyond_what_the_server_answers_at_once_is_said_and_left() {
             200,
             r#"{"ok": true, "url": "wss://wss-primary.slack.com/link"}"#,
         ),
-        answer("«secret:the command's response URL»", 200, "ok"),
-        answer("«secret:the command's response URL»", 200, "ok"),
-        answer("«secret:the command's response URL»", 200, "ok"),
+        answer("[REDACTED:the command's response URL]", 200, "ok"),
+        answer("[REDACTED:the command's response URL]", 200, "ok"),
+        answer("[REDACTED:the command's response URL]", 200, "ok"),
     ]);
     let world = World::new("slack", answers, sockets).await;
     let unanswered = |line: &str| line.ends_with("was not answered: no more is answered at once");

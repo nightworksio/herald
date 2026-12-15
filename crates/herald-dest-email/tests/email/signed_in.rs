@@ -9,7 +9,7 @@ use herald_dest_email::{
     GRAPH_BYTES, GRAPH_MOST, GRAPH_NOTE, HEADER_NOTE, MOST_BYTES, RouteOptions, Transport,
 };
 use herald_kinds::{DestinationConfig, DestinationKind, Fault, Placed, Placing};
-use herald_ports::Secret;
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 fn table(base: Value, extra: &Value) -> DestinationOptions {
@@ -106,8 +106,8 @@ fn placed(options: &DestinationOptions, written: &Value) -> Vec<Fault> {
     )
 }
 
-fn secret(name: &str) -> Secret {
-    Secret::new(name, ["va", "lue"].concat())
+fn secret(name: &str) -> Secret<String> {
+    Secret::named(name, ["va", "lue"].concat())
 }
 
 fn names(references: &[&herald_core::SecretRef]) -> Vec<String> {
@@ -117,12 +117,21 @@ fn names(references: &[&herald_core::SecretRef]) -> Vec<String> {
         .collect()
 }
 
-fn reached(options: &DestinationOptions, written: &Value, read: Vec<Secret>) -> Option<Email> {
-    let reached = options.reach_reading(
-        &Placed::new(route(written)),
-        "",
-        (secret("CREDENTIAL"), read),
-    )?;
+fn reached(
+    options: &DestinationOptions,
+    written: &Value,
+    read: Vec<Secret<String>>,
+) -> Option<Email> {
+    reached_with(secret("CREDENTIAL"), options, written, read)
+}
+
+fn reached_with(
+    credential: Secret<String>,
+    options: &DestinationOptions,
+    written: &Value,
+    read: Vec<Secret<String>>,
+) -> Option<Email> {
+    let reached = options.reach_reading(&Placed::new(route(written)), "", (credential, read))?;
     reached.of::<Email>().cloned()
 }
 
@@ -530,7 +539,7 @@ fn a_route_written_with_separately_reads_back_as_written() {
     assert!(!unsaid.contains("separately"), "{unsaid}");
 }
 
-fn sent_through(email: &Email) -> Vec<herald_ports::Request> {
+fn sent_through(email: &Email) -> Vec<lunarlight_http::Request> {
     let http = herald_testing::ScriptedHttp::new(vec![
         crate::common::token(3600),
         crate::common::answer(202, &[], ""),
@@ -567,7 +576,13 @@ fn a_graph_or_service_account_table_sends_from_its_user_else_from_s_address() {
         (json!({}), "releases@example.org"),
         (json!({ "user": "other@example.org" }), "other@example.org"),
     ] {
-        let email = reached(&delegated(&extra), &to, Vec::new()).unwrap();
+        let email = reached_with(
+            herald_testing::rsa_key("CREDENTIAL", 5),
+            &delegated(&extra),
+            &to,
+            Vec::new(),
+        )
+        .unwrap();
         let form = crate::common::body(&sent_through(&email)[0]);
         let assertion = crate::common::field(&form, "assertion").unwrap();
         let claims = assertion.split('.').nth(1).unwrap();

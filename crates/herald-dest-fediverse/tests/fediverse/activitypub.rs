@@ -10,7 +10,7 @@ use herald_dest_fediverse::{
     accept, actor_document, actor_profile, asked, create, note, webfinger,
 };
 use herald_kinds::Reach as _;
-use herald_ports::{Base, Secret};
+use herald_ports::Base;
 use herald_testing::sample;
 use herald_testing::{FakeSigner, Fixture, Replay};
 use jiff::{SignedDuration, Timestamp};
@@ -32,7 +32,7 @@ fn reached(key: &str) -> ActivityPub {
     ActivityPub::new(
         DOMAIN,
         "",
-        Secret::new(key, "the-key"),
+        herald_testing::rsa_key(key, 1),
         ActorRouteOptions {
             actor: "php-mutation-gate".to_owned(),
             content_warning: Some("Release notes".to_owned()),
@@ -46,7 +46,7 @@ fn per_project(actor: &str) -> ActivityPub {
     ActivityPub::new(
         DOMAIN,
         "/herald",
-        Secret::new("HERALD_ACTIVITYPUB_KEY", "the-key"),
+        herald_testing::rsa_key("HERALD_ACTIVITYPUB_KEY", 1),
         ActorRouteOptions {
             actor: actor.to_owned(),
             ..plain_route()
@@ -94,7 +94,7 @@ fn an_actor_served_under_a_base_names_every_id_under_it_and_keeps_its_handle() {
     let based = ActivityPub::new(
         DOMAIN,
         "/herald",
-        Secret::new("HERALD_ACTIVITYPUB_KEY", "the-key"),
+        herald_testing::rsa_key("HERALD_ACTIVITYPUB_KEY", 1),
         ActorRouteOptions {
             actor: "php-mutation-gate".to_owned(),
             content_warning: None,
@@ -267,14 +267,14 @@ fn the_post_is_the_note_itself_and_nothing_else_is_asked() {
                 &deliver("https://social.example/inbox")
             ),
             Sent::Refused(
-                "the secret BAD is not a key for this signature; give a private key as PEM, PKCS#8 or an RSA key's PKCS#1"
+                "the key BAD is refused here: its size, or a number in it, is not one this implementation signs, verifies, agrees or seals with"
                     .to_owned()
             )
         );
     let quoted = ActivityPub::new(
         DOMAIN,
         "",
-        Secret::new("HERALD_ACTIVITYPUB_KEY", "the-key"),
+        herald_testing::rsa_key("HERALD_ACTIVITYPUB_KEY", 1),
         ActorRouteOptions {
             actor: "a\"b".to_owned(),
             ..plain_route()
@@ -637,10 +637,10 @@ fn the_actor_serves_its_own_document_webfinger_and_notes() {
         actor_document(
             DOMAIN,
             "php-mutation-gate",
-            &pollster::block_on(herald_ports::Signer::public(
+            &pollster::block_on(herald_ports::public_half(
                 &FakeSigner,
-                herald_ports::Algorithm::RsaSha256,
-                &Secret::new("HERALD_ACTIVITYPUB_KEY", "the-key"),
+                lunarlight_crypto::Algorithm::RsaPkcs1Sha256,
+                &herald_testing::rsa_key("HERALD_ACTIVITYPUB_KEY", 1),
             ))
             .unwrap(),
             false,
@@ -656,7 +656,7 @@ fn the_actor_serves_its_own_document_webfinger_and_notes() {
         pollster::block_on(reached("BAD").document(&FakeSigner))
             .unwrap_err()
             .to_string(),
-        "the secret BAD is not a key for this signature; give a private key as PEM, PKCS#8 or an RSA key's PKCS#1"
+        "the key BAD is refused here: its size, or a number in it, is not one this implementation signs, verifies, agrees or seals with"
     );
     let finger: serde_json::Value = serde_json::from_str(&actor.finger()).unwrap();
     assert_eq!(finger, webfinger(DOMAIN, DOMAIN, "php-mutation-gate"));

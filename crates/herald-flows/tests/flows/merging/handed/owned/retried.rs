@@ -3,7 +3,7 @@
 
 use herald_core::merging::{Left, Step, StepKind, Stepped, Verdict};
 use herald_flows::{Acted, Budget, Next};
-use herald_ports::Response;
+use lunarlight_http::Response;
 use serde_json::{Value, json};
 
 use super::{
@@ -207,7 +207,7 @@ fn a_write_app_mints_its_re_run_token_with_actions_write_alone() {
         "write = { app = \"merger\" }",
     );
     let store = healthy();
-    let held = the_secrets().with("HERALD_MERGER_KEY", "the App's key");
+    let held = the_secrets().with("HERALD_MERGER_KEY", &herald_testing::rsa_pem(2));
     assert_eq!(
         run_config(&config, (&store, &forge, &held), (true, Budget::UNBOUNDED)),
         [Next::Acted(Acted::Stepped(StepKind::Rerun, Stepped::Took))]

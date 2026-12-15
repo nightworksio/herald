@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
 
 use herald_testing::ScriptedHttp;
+use lunarlight_http::Headers;
+use lunarlight_secret::SecretText;
 use serde_json::json;
 
 use super::*;
@@ -14,7 +16,7 @@ fn asking(http: &ScriptedHttp, cursor: Option<&Cursor>) -> Asked {
         ..SourceOptions::default()
     };
     let origin = Origin::new(Forge::GitHub, &options, "o/r");
-    let http = Erased(http as &dyn DynHttp);
+    let http = http as &dyn DynHttp;
     pollster::block_on(Asked::asked(
         &http,
         (&origin, None),
@@ -27,9 +29,10 @@ fn asking(http: &ScriptedHttp, cursor: Option<&Cursor>) -> Asked {
 
 fn answer(status: u16, body: &serde_json::Value) -> Response {
     Response {
+        most: usize::MAX,
         status,
-        headers: vec![("ETag".to_owned(), "\"new\"".to_owned())],
-        body: body.to_string().into_bytes(),
+        headers: Headers::received(vec![("ETag".to_owned(), "\"new\"".to_owned())]),
+        body: Some(body.to_string().into_bytes()),
     }
 }
 
@@ -51,7 +54,7 @@ fn a_listing_is_asked_under_both_kept_validators_and_kept_where_unchanged() {
             .headers
             .iter()
             .find(|(header, _)| header == name)
-            .map(|(_, value)| value.expose())
+            .map(|(_, value)| value.expose().to_string())
     };
     assert_eq!(header("If-None-Match").as_deref(), Some("\"old\""));
     assert_eq!(
@@ -83,9 +86,10 @@ fn a_changed_listing_is_read_with_its_new_validators_and_a_failure_is_refused() 
 #[test]
 fn a_rate_limited_listing_stops_as_one() {
     let limited = Response {
+        most: usize::MAX,
         status: 403,
-        headers: vec![("X-RateLimit-Remaining".to_owned(), "0".to_owned())],
-        body: Vec::new(),
+        headers: Headers::received([("X-RateLimit-Remaining", "0")]),
+        body: Some(Vec::new()),
     };
     let http = ScriptedHttp::new(vec![limited]);
     match asking(&http, None).read(WHAT) {
@@ -107,9 +111,10 @@ fn marked() -> Cursor {
 
 fn linked(updated: &str) -> Response {
     let mut response = answer(200, &json!([{ "updated_at": updated }]));
-    response
-        .headers
-        .push(("Link".to_owned(), format!("<{SECOND}>; rel=\"next\"")));
+    response.headers.add(
+        "Link".to_owned(),
+        SecretText::plain(format!("<{SECOND}>; rel=\"next\"")),
+    );
     response
 }
 
@@ -126,7 +131,7 @@ fn a_listing_is_read_back_by_its_link_and_each_page_s_body_is_read() {
     assert_eq!(bodies.len(), 2);
     assert_eq!(
         asked.read(WHAT).unwrap().1,
-        Some(linked("2026-11-18T10:00:00Z").body.as_slice())
+        Some(linked("2026-11-18T10:00:00Z").whole())
     );
     let found = asked.reaching(Found::default(), "thing");
     assert_eq!(found.reached["thing"].to_string(), "2026-11-18T10:00:00Z");

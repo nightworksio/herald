@@ -26,7 +26,8 @@ fn config() -> Config {
 
 fn announced(store: &Failing, script: &Script, event: &Event) -> Outcome {
     let config = config();
-    let secrets = FakeSecrets::default().with("HERALD_ACTIVITYPUB_KEY", "the-key");
+    let secrets =
+        FakeSecrets::default().with("HERALD_ACTIVITYPUB_KEY", &herald_testing::rsa_pem(1));
     let prepared =
         pollster::block_on(prepare(&config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();

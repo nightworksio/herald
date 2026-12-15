@@ -50,6 +50,7 @@ fn a_repository_reads_codeowners_as_its_narrowest_override_says_or_its_forge_doe
         forge: Forge::GitLab,
         options: options.clone(),
         names: None,
+        fitted: None,
     };
     let source: &dyn herald_kinds::SourceConfig = &source;
     assert!(source.codeowned());
@@ -83,6 +84,7 @@ fn a_repository_reads_codeowners_as_its_narrowest_override_says_or_its_forge_doe
             ..SourceOptions::default()
         },
         names: None,
+        fitted: None,
     };
     let plain: &dyn herald_kinds::SourceConfig = &plain;
     assert!(!plain.codeowned());

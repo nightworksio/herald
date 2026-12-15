@@ -62,6 +62,7 @@ impl From<Release> for ForgeRelease {
             prerelease: Some(release.prerelease),
             published: release.published_at,
             released: Released::Published,
+            fixed: true,
         }
     }
 }

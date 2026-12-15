@@ -42,7 +42,7 @@ fn a_merge_github_had_not_judged_clean_is_recorded_as_not_clean() {
 
 #[test]
 fn each_step_mints_its_own_permissions_and_one_never_minted_is_recorded_unsent() {
-    let held = the_secrets().with("HERALD_MERGER_KEY", "the App's key");
+    let held = the_secrets().with("HERALD_MERGER_KEY", &herald_testing::rsa_pem(2));
     let installed = answer(200, &json!({ "id": 3, "app_id": 40 }));
     for (behind, kind, permissions) in [
         (
@@ -84,7 +84,7 @@ fn each_step_mints_its_own_permissions_and_one_never_minted_is_recorded_unsent()
                     if *unsent == kind
                         && why.starts_with("the write App's token could not be minted: ")
                         && !why.contains("minted-value")
-                        && !why.contains("the App's key")),
+                        && !why.contains(&herald_testing::rsa_pem(2))),
                 "{nexts:?}"
             );
             assert_eq!(steps(&store)[0].4, Stepped::Unsent);

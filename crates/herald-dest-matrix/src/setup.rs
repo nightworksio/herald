@@ -3,7 +3,8 @@
 
 use herald_core::SecretRef;
 use herald_kinds::{Made, Served, Setup, SetupNeeds, SetupStep, SetupTask};
-use herald_ports::{Response, Secret};
+use lunarlight_http::Response;
+use lunarlight_secret::Secret;
 
 use crate::config::KIND;
 use crate::interact::Interacting;
@@ -45,7 +46,7 @@ fn registration(
     let interacting = Interacting::new(
         &options.homeserver,
         interactions.clone(),
-        Secret::new("the application service's token", appservice),
+        Secret::named("the application service's token", appservice),
     );
     let secret_of =
         |named: Option<&SecretRef>| named.map(|named| named.secret.clone()).unwrap_or_default();
@@ -125,6 +126,7 @@ fn served(task: SetupTask<'_>) -> Result<Served<'_>, String> {
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_http::Headers;
     use serde_json::json;
 
     use super::*;
@@ -158,7 +160,7 @@ mod tests {
         let interacting = Interacting::new(
             "https://matrix.example",
             pushed.clone(),
-            Secret::new("the application service's token", "as-token"),
+            Secret::named("the application service's token", "as-token"),
         );
         let mut expected = vec!["Keep the homeserver's token as HERALD_MATRIX_HS and the application service's token as HERALD_MATRIX_AS, then give the homeserver's administrator this registration:".to_owned()];
         expected.extend(
@@ -266,11 +268,7 @@ mod tests {
             synced.setup().unwrap().steps("matrix", task, tokens).err(),
             Some("matrix reads commands by syncing, so the homeserver installs nothing".to_owned())
         );
-        let response = Response {
-            status: 200,
-            headers: Vec::new(),
-            body: Vec::new(),
-        };
+        let response = Response::new(200, Headers::new(), Vec::new());
         assert_eq!(setup.reported(task, &response), Err(UNASKED.to_owned()));
     }
 }

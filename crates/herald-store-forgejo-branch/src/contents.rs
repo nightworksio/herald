@@ -1,9 +1,10 @@
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use herald_core::{status, unreserved};
-use herald_ports::{Http, Method, Response, StoreError};
+use herald_ports::{Answered as _, Answering as _, StoreError};
 use herald_records::{Blob, RecordBackend, Wrote};
 use herald_wire::forgejo::{self, FORGEJO};
+use lunarlight_http::{Http, Method, Response};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -62,7 +63,7 @@ struct Listed {
 impl ForgejoBranch {
     /// What Forgejo answers `method` on the repository's `path`, carrying
     /// `body` where there is one.
-    async fn call<H: Http>(
+    async fn call<H: Http + ?Sized>(
         &self,
         http: &H,
         (method, path): (Method, &str),
@@ -74,13 +75,13 @@ impl ForgejoBranch {
             Some(body) => request.body(body.to_string()),
             None => request,
         };
-        http.send(request).await.map_err(StoreError::unavailable)
+        http.answer(request).await.map_err(StoreError::unavailable)
     }
 
     /// What Forgejo answers a read of the repository's `path`, read as `T`
     /// and named `what` where it cannot be; none where Forgejo found
     /// nothing there.
-    async fn answer<H: Http, T: DeserializeOwned>(
+    async fn answer<H: Http + ?Sized, T: DeserializeOwned>(
         &self,
         http: &H,
         path: &str,
@@ -93,13 +94,13 @@ impl ForgejoBranch {
         if response.status != status::OK {
             return Err(StoreError::answered(FORGEJO, response.status));
         }
-        serde_json::from_slice(&response.body)
+        serde_json::from_slice(response.whole())
             .map(Some)
             .map_err(|error| StoreError::unreadable(what, error))
     }
 
     /// The commit the branch is at, where it is there.
-    async fn head<H: Http>(&self, http: &H) -> Result<Option<String>, StoreError> {
+    async fn head<H: Http + ?Sized>(&self, http: &H) -> Result<Option<String>, StoreError> {
         let branch = self
             .branch
             .split('/')
@@ -114,7 +115,7 @@ impl ForgejoBranch {
 
     /// Every entry of the tree or commit `sha`, read a page at a time, as
     /// `what`.
-    async fn entries<H: Http>(
+    async fn entries<H: Http + ?Sized>(
         &self,
         http: &H,
         sha: &str,

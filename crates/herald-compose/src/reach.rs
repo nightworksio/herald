@@ -1,8 +1,16 @@
 use std::fmt;
 
 use herald_core::under_domain;
-use herald_ports::HttpError;
+use herald_ports::out_of_reach;
+use lunarlight_http::{HttpError, UnansweredKind};
+use lunarlight_secret::SecretText;
+use lunarlight_socket::Handshake;
 use url::{Host, Url};
+
+/// Why a handshake herald's sockets cannot send as it is written is
+/// refused.
+const URL_ALONE: &str =
+    "herald's sockets send their URL alone, with no header or sub-protocol and held to no address";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Origin {
@@ -115,20 +123,38 @@ impl SocketReach {
         }
     }
 
-    /// The URL `url` names, where it may be reached.
+    /// The URL `handshake` opens a socket to, where it may be reached and
+    /// the handshake asks for nothing beside it.
     ///
     /// # Errors
     ///
-    /// Where it may not, refused without its query, which can carry a
-    /// ticket.
-    pub fn admitted(&self, url: &str) -> Result<Url, HttpError> {
-        Url::parse(url)
+    /// Where the handshake cannot be sent as it is written, as Lunarlight's
+    /// handshake says or as [`URL_ALONE`] says, or its URL may not be
+    /// reached, refused without its query, which can carry a ticket.
+    pub fn admitted(&self, handshake: &Handshake) -> Result<Url, HttpError> {
+        let url = handshake.url.expose();
+        let place = unqueried(&url);
+        let beside = handshake.headers.iter().next().is_some()
+            || !handshake.protocols.is_empty()
+            || handshake.addresses.is_some();
+        if let Some(why) = handshake
+            .unsendable()
+            .or_else(|| beside.then(|| URL_ALONE.to_owned()))
+        {
+            return Err(HttpError::new(UnansweredKind::Unsendable, &place, why));
+        }
+        Url::parse(&url)
             .ok()
             .filter(|parsed| self.allows(parsed))
-            .ok_or_else(|| HttpError::Refused {
-                url: url.split('?').next().unwrap_or_default().to_owned(),
-            })
+            .ok_or_else(|| out_of_reach(&place))
     }
+}
+
+/// `url` without its query, which can carry a ticket: where a socket's
+/// error names it.
+#[must_use]
+pub fn unqueried(url: &str) -> SecretText {
+    SecretText::plain(url.split('?').next().unwrap_or_default())
 }
 
 fn loopback(url: &Url) -> bool {
@@ -210,21 +236,56 @@ mod tests {
         assert!(!allowed("data:text/plain,discord.gg"));
     }
 
+    fn handshake(url: &str) -> Handshake {
+        Handshake::new(SecretText::plain(url))
+    }
+
     #[test]
     fn a_socket_not_allowed_is_refused_without_its_query() {
         let reach = SocketReach::under(["discord.gg", "slack.com"]);
         assert_eq!(
-            reach.admitted("wss://evil.example/?ticket=secret"),
-            Err(HttpError::Refused {
-                url: "wss://evil.example/".to_owned()
-            })
+            reach
+                .admitted(&handshake("wss://evil.example/?ticket=secret"))
+                .map_err(|error| error.to_string()),
+            Err("wss://evil.example/ may not be reached: it is not a host this destination may reach".to_owned())
         );
-        assert!(reach.admitted("not a url").is_err());
+        assert!(reach.admitted(&handshake("not a url")).is_err());
         assert_eq!(
             reach
-                .admitted("wss://gateway.discord.gg/?v=10")
+                .admitted(&handshake("wss://gateway.discord.gg/?v=10"))
                 .map(String::from),
             Ok("wss://gateway.discord.gg/?v=10".to_owned())
+        );
+    }
+
+    #[test]
+    fn a_handshake_that_asks_for_more_than_its_url_is_refused_without_its_query() {
+        let reach = SocketReach::under(["discord.gg", "slack.com"]);
+        let url = "wss://gateway.discord.gg/?ticket=secret";
+        let unsendable = |handshake: Handshake| {
+            reach
+                .admitted(&handshake)
+                .map_err(|error| (error.unanswered(), error.to_string()))
+        };
+        let refused = |why: &str| {
+            Err((
+                UnansweredKind::Unsendable,
+                format!("wss://gateway.discord.gg/ cannot be sent as it is written: {why}"),
+            ))
+        };
+        for asking in [
+            handshake(url).header("x-token", "1"),
+            handshake(url).protocol("v1"),
+            Handshake {
+                addresses: Some(Vec::new()),
+                ..handshake(url)
+            },
+        ] {
+            assert_eq!(unsendable(asking), refused(URL_ALONE));
+        }
+        assert_eq!(
+            unsendable(handshake(url).protocol("not a token")),
+            refused("its sub-protocols cannot be sent")
         );
     }
 

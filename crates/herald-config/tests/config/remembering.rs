@@ -1,6 +1,7 @@
 //! A source whose cursor remembers every identity it lists is refused where
 //! the store keeps no cursor, or keeps records smaller than it may grow
-//! (ADR-0042).
+//! (ADR-0042); one that remembers every identity a poll lists of items
+//! told by identity alone is fitted to a small store's records (ADR-0128).
 
 use herald_config::load;
 
@@ -233,4 +234,44 @@ fn a_herald_source_s_cursor_counts_its_pages_and_tombstones_against_the_store() 
         pulling(branch, "pages = 1\ntombstones = 100\npeer_share = 100"),
         Ok(())
     );
+}
+
+fn forge(store: &str, source: &str) -> Result<herald_config::Config, String> {
+    let text = format!(
+        "version = 1\n[store]\n{store}\n[destinations.discord]\nkind = \"discord\"\ntoken = {{ secret = \"HERALD_DISCORD_TOKEN\" }}\n[sources.gate]\nkind = \"gitlab\"\nrepository = \"g/r\"\nsignals = [\"release\", \"package\"]\npackage_types = [\"container\"]\n{source}\n[[routes]]\nid = \"releases\"\nsources = [\"gate\"]\ndestination = \"discord\"\nchannel = \"1566200000000000100\"\ntemplate = \"release\"\n[templates.release]\ntitle = \"{{{{ event.project }}}}\"\nbody = \"{{{{ event.body }}}}\"\n"
+    );
+    load(
+        "herald.toml",
+        &text,
+        &|_| Err(String::new()),
+        &crate::common::kinds(),
+    )
+    .map_err(|errors| errors.to_string())
+}
+
+#[test]
+fn a_forge_source_listing_image_tags_is_fitted_to_a_small_store_unless_it_names_the_bound() {
+    let config = forge("kind = \"deno-kv\"", "").unwrap();
+    let source = config.sources.values().next().unwrap();
+    let Some(gate) = source.of::<herald_sources_forge::ForgeSource>() else {
+        panic!("a forge source");
+    };
+    assert_eq!(gate.fitted, Some(&["pages", "most_packages"][..]));
+    let reading = gate.options.reading(gate.forge);
+    assert_eq!(gate.options.pages.map(std::num::NonZeroUsize::get), Some(1));
+    assert_eq!(reading.remembered, reading.listed);
+    assert!(source.remembers(0).unwrap().fits(65_536));
+    let roomy = forge("kind = \"sqlite\"", "").unwrap();
+    let source = roomy.sources.values().next().unwrap();
+    let gate = source.of::<herald_sources_forge::ForgeSource>().unwrap();
+    assert_eq!(gate.fitted, None);
+    assert_eq!(gate.options.reading(gate.forge).remembered, 4 * 30 + 1000);
+    let named = forge("kind = \"deno-kv\"", "most_packages = 1000").unwrap_err();
+    assert!(
+        named.contains(
+            "sources.gate.remembered: the deno-kv store keeps at most 65536 bytes in a record"
+        ),
+        "{named}"
+    );
+    assert!(forge("kind = \"markers\"", "").is_ok());
 }

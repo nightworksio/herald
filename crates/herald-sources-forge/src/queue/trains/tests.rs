@@ -1,16 +1,13 @@
-use herald_ports::{Response, Secret};
 use herald_testing::ScriptedHttp;
+use lunarlight_http::{Headers, Response};
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 use super::*;
 use crate::SourceOptions;
 
 fn answer(status: u16, body: &Value) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }
+    Response::new(status, Headers::new(), body.to_string().into_bytes())
 }
 
 fn origin() -> Origin {
@@ -40,12 +37,8 @@ fn pulled(number: u64) -> Pull {
 }
 
 fn trains(http: &ScriptedHttp, pulls: &mut [Pull]) -> Result<(), Unpolled> {
-    let token = Token::Named(Secret::new("TOKEN", "t"));
-    let trained = pollster::block_on(trained(
-        &Erased(http),
-        (&origin(), Some(&token)),
-        pulls.iter_mut(),
-    ));
+    let token = Token::Named(Secret::named("TOKEN", "t"));
+    let trained = pollster::block_on(trained(http, (&origin(), Some(&token)), pulls.iter_mut()));
     assert_eq!(
         crate::declared::undeclared(Forge::GitLab, origin().api(), &http.called()),
         Vec::<String>::new()
@@ -105,9 +98,10 @@ fn a_refused_read_is_no_train_unless_it_is_the_rate_limit() {
     trains(&http, &mut pulls).unwrap();
     assert_eq!(pulls[0].queue, None);
     let spent = Response {
+        most: usize::MAX,
         status: 403,
-        headers: vec![("ratelimit-remaining".to_owned(), "0".to_owned())],
-        body: b"{}".to_vec(),
+        headers: Headers::received([("ratelimit-remaining", "0")]),
+        body: Some(b"{}".to_vec()),
     };
     for limited in [spent, answer(429, &json!({}))] {
         let http = ScriptedHttp::new(vec![limited]);

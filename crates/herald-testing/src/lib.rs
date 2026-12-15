@@ -36,9 +36,11 @@ pub use clock::FakeClock;
 pub use conformance::{
     Failure, keyring_conformance, kv_conformance, sql_conformance, store_conformance,
 };
-pub use crypto::{FakeSigner, FakeVerifier, fake_ed25519};
+pub use crypto::{
+    FakeSigner, FakeVerifier, ed25519_key, ed25519_pem, fake_ed25519, rsa_der, rsa_key, rsa_pem,
+};
 pub use fixture::{Answer, Exchange, Fixture, Recorded, Recorder, Replay};
-pub use http::ScriptedHttp;
+pub use http::{ELSEWHERE, ScriptedHttp, UNSCRIPTED, late, timed_out, unanswered, unscripted};
 pub use kv::FakeKv;
 pub use markers::FakeMarkers;
 pub use once::tried_once;

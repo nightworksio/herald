@@ -11,10 +11,10 @@ publish.workspace = true
 
 [dependencies]
 herald-core.workspace = true
-herald-lunarlight.workspace = true
 herald-ports.workspace = true
 jiff.workspace = true
 lunarlight-crypto.workspace = true
+lunarlight-http.workspace = true
 lunarlight-oauth.workspace = true
 lunarlight-secret.workspace = true
 serde.workspace = true

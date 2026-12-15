@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use herald_core::{Attribute, Identity, Validators};
-use herald_ports::Response;
 use herald_testing::ScriptedHttp;
+use lunarlight_http::{Headers, Response};
 use serde_json::{Value, json};
 
 use super::*;
@@ -21,11 +21,13 @@ fn repository() -> Repository {
 
 fn answer(status: u16, body: &Value, etag: Option<&str>) -> Response {
     Response {
+        most: usize::MAX,
         status,
-        headers: etag
-            .map(|etag| vec![("etag".to_owned(), etag.to_owned())])
-            .unwrap_or_default(),
-        body: body.to_string().into_bytes(),
+        headers: Headers::received(
+            etag.map(|etag| vec![("etag".to_owned(), etag.to_owned())])
+                .unwrap_or_default(),
+        ),
+        body: Some(body.to_string().into_bytes()),
     }
 }
 
@@ -351,7 +353,7 @@ fn polled(
         token: None,
         choice: &choice,
     };
-    let http = Erased(http as &dyn DynHttp);
+    let http = http as &dyn DynHttp;
     let asked = pollster::block_on(asking.asked(&http, cursor))?;
     let found = asking.read(&asked, &repository())?;
     Ok((asked.changed(), found))
@@ -492,7 +494,7 @@ fn a_listing_that_cannot_be_read_is_named_in_the_poll_s_reason() {
         token: None,
         choice: &choice,
     };
-    let http = Erased(&unlinked as &dyn DynHttp);
+    let http = &unlinked as &dyn DynHttp;
     let asked = pollster::block_on(asking.asked(&http, None)).unwrap();
     let lost = Repository {
         page: None,
@@ -565,7 +567,11 @@ fn a_poll_reads_pull_requests_back_by_their_link_until_a_page_holds_one_it_had_r
     let second = "https://api.github.com/repos/o/r/pulls?state=all&sort=updated&direction=desc&per_page=30&page=2";
     let http = ScriptedHttp::new(vec![
         Response {
-            headers: vec![("Link".to_owned(), format!("<{second}>; rel=\"next\""))],
+            most: usize::MAX,
+            headers: Headers::received(vec![(
+                "Link".to_owned(),
+                format!("<{second}>; rel=\"next\""),
+            )]),
             ..answer(200, &json!([pull(1, "open", &json!({}))]), None)
         },
         answer(
@@ -598,7 +604,11 @@ fn a_poll_reads_pull_requests_back_by_their_link_until_a_page_holds_one_it_had_r
     assert_eq!(found.reached[KEPT].to_string(), "2026-11-18T10:00:00Z");
     assert!(!found.cut);
     let first = ScriptedHttp::new(vec![Response {
-        headers: vec![("Link".to_owned(), format!("<{second}>; rel=\"next\""))],
+        most: usize::MAX,
+        headers: Headers::received(vec![(
+            "Link".to_owned(),
+            format!("<{second}>; rel=\"next\""),
+        )]),
         ..answer(200, &json!([pull(1, "open", &json!({}))]), None)
     }]);
     let (_, found) = polled(&asking(Forge::GitHub), &first, None).unwrap();

@@ -6,8 +6,10 @@ use std::collections::BTreeSet;
 
 use herald_core::{EventsRead, Owner};
 use herald_kinds::{Changed, Unpolled};
-use herald_ports::{DynHttp, Erased, Http as _, Method, Request, SecretText};
+use herald_ports::{Answered as _, Answering as _};
 use herald_wire::SourceError;
+use lunarlight_http::{DynHttp, Method, Request};
+use lunarlight_secret::SecretText;
 use serde::Deserialize;
 
 use crate::forge::{OWNER, authorized, whole};
@@ -156,12 +158,12 @@ type Page = (Vec<(u64, Option<String>)>, Option<String>);
 
 /// The events on one page, or nothing where it is unchanged since `etag`.
 async fn page(
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     asking: &Asking<'_>,
     (number, etag): (usize, Option<&str>),
 ) -> Result<Option<Page>, Unpolled> {
     let answer = http
-        .send(asking.request(number, etag)?)
+        .answer(asking.request(number, etag)?)
         .await
         .map_err(Unpolled::unreachable)?;
     if etag.is_some() && Forge::unchanged(&answer) {
@@ -169,8 +171,8 @@ async fn page(
     }
     crate::limited::checked(asking.forge, what(asking.forge), &answer)?;
     let events = match asking.forge {
-        Forge::Forgejo => asking.forgejo(&answer.body),
-        Forge::GitHub | Forge::GitLab => asking.github(&answer.body),
+        Forge::Forgejo => asking.forgejo(answer.whole()),
+        Forge::GitHub | Forge::GitLab => asking.github(answer.whole()),
     }
     .map_err(Unpolled::unreadable)?;
     Ok(Some((events, herald_wire::validators(&answer).etag)))
@@ -182,7 +184,7 @@ async fn page(
 /// reaches back to `last`, and where none does, or there is no `last`,
 /// every member is polled.
 pub(crate) async fn changed(
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     asking: &Asking<'_>,
     last: Option<&EventsRead>,
 ) -> Result<Changed, Unpolled> {

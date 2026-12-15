@@ -13,10 +13,11 @@ use herald_dest_discord::{
     ArchiveAfter, Colour, Credential, DestinationOptions, Discord, DiscordMarkers, Look,
     RouteOptions,
 };
-use herald_ports::{MarkedThread, Markers, MarkersError, Secret};
+use herald_ports::{MarkedThread, Markers, MarkersError};
 use herald_testing::sample::{self, announcement, marker, route_marker};
 use herald_testing::{Fixture, Replay};
 use jiff::SignedDuration;
+use lunarlight_secret::Secret;
 use serde_json::Value;
 
 const CHANNEL: &str = "1566184281406177531";
@@ -37,7 +38,7 @@ macro_rules! fixture {
 
 fn bot(channel: &str, forum: bool) -> Discord {
     Discord::new(
-        Credential::Bot(Secret::new("HERALD_DISCORD_TOKEN", "test-token")),
+        Credential::Bot(Secret::named("HERALD_DISCORD_TOKEN", "test-token")),
         RouteOptions {
             channel: Some(channel.to_owned()),
             forum,
@@ -50,7 +51,7 @@ fn bot(channel: &str, forum: bool) -> Discord {
 
 fn webhook(forum: bool) -> Discord {
     Discord::new(
-        Credential::Webhook(Secret::new(
+        Credential::Webhook(Secret::named(
             "HERALD_DISCORD_WEBHOOK",
             "https://discord.com/api/webhooks/1/hook",
         )),
@@ -253,7 +254,7 @@ fn gets(answers: &[(&str, u16, Value)]) -> Replay {
                     "method": "GET",
                     "url": format!("https://discord.com/api/v10{path}"),
                     "headers": {
-                        "Authorization": "Bot «secret:HERALD_DISCORD_TOKEN»",
+                        "Authorization": "Bot [REDACTED:HERALD_DISCORD_TOKEN]",
                         "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, «version»)",
                     },
                 },
@@ -387,7 +388,7 @@ fn what_a_destination_cannot_do_is_refused_before_anything_is_sent() {
         "Discord cannot deliver to an inbox"
     );
     let nowhere = Discord::new(
-        Credential::Bot(Secret::new("T", "t")),
+        Credential::Bot(Secret::named("T", "t")),
         RouteOptions::default(),
         None,
     );
@@ -488,7 +489,7 @@ fn an_unpin_is_built_for_the_pin_the_store_remembers() {
         .unwrap();
     assert_eq!(
         unversioned(&request.to_string()),
-        "DELETE https://discord.com/api/v10/channels/1566184281406177531/messages/pins/1566200000000000008\nUser-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)\nAuthorization: Bot «secret:HERALD_DISCORD_TOKEN»"
+        "DELETE https://discord.com/api/v10/channels/1566184281406177531/messages/pins/1566200000000000008\nUser-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)\nAuthorization: Bot [REDACTED:HERALD_DISCORD_TOKEN]"
     );
     assert_eq!(
         discord.request(&Step::Unpin, &announcement(), &delivery(), &pinned()),
@@ -743,7 +744,7 @@ fn markers_that_cannot_be_read_say_why() {
         read_back(&bot(CHANNEL, false), &nothing, &marker())
             .unwrap_err()
             .to_string(),
-        "the destination's posts could not be read: https://discord.com/api/v10/users/@me is not a host this destination may reach"
+        "the destination's posts could not be read: https://discord.com/api/v10/users/@me may not be reached: the fixture expects another request next"
     );
     assert_eq!(
         read_back(&webhook(false), &nothing, &marker())
@@ -759,7 +760,7 @@ fn markers_that_cannot_be_read_say_why() {
     );
     let anonymous = Replay::of(
             Fixture::from_json(
-                r#"{"exchanges":[{"request":{"method":"GET","url":"https://discord.com/api/v10/users/@me","headers":{"Authorization":"Bot «secret:HERALD_DISCORD_TOKEN»","User-Agent":"DiscordBot (https://github.com/nightworksio/herald, «version»)"}},"response":{"status":200,"body":{"username":"herald"}}}]}"#,
+                r#"{"exchanges":[{"request":{"method":"GET","url":"https://discord.com/api/v10/users/@me","headers":{"Authorization":"Bot [REDACTED:HERALD_DISCORD_TOKEN]","User-Agent":"DiscordBot (https://github.com/nightworksio/herald, «version»)"}},"response":{"status":200,"body":{"username":"herald"}}}]}"#,
             )
             .unwrap(),
         );
@@ -771,7 +772,7 @@ fn markers_that_cannot_be_read_say_why() {
     );
     let limited = Replay::of(
             Fixture::from_json(
-                r#"{"exchanges":[{"request":{"method":"GET","url":"https://discord.com/api/v10/users/@me","headers":{"Authorization":"Bot «secret:HERALD_DISCORD_TOKEN»","User-Agent":"DiscordBot (https://github.com/nightworksio/herald, «version»)"}},"response":{"status":429,"body":{"retry_after":1.5}}}]}"#,
+                r#"{"exchanges":[{"request":{"method":"GET","url":"https://discord.com/api/v10/users/@me","headers":{"Authorization":"Bot [REDACTED:HERALD_DISCORD_TOKEN]","User-Agent":"DiscordBot (https://github.com/nightworksio/herald, «version»)"}},"response":{"status":429,"body":{"retry_after":1.5}}}]}"#,
             )
             .unwrap(),
         );
@@ -860,7 +861,7 @@ fn an_answer_without_an_id_is_refused() {
 fn the_api_is_discord_s_own_unless_another_base_is_named() {
     assert_eq!(bot(CHANNEL, false).api(), "https://discord.com/api/v10");
     let local = Discord::new(
-        Credential::Bot(Secret::new("T", "t")),
+        Credential::Bot(Secret::named("T", "t")),
         RouteOptions::default(),
         Some("http://127.0.0.1:8080/api/"),
     );

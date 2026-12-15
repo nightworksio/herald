@@ -1,5 +1,7 @@
 use std::num::NonZeroUsize;
 
+use lunarlight_http::Headers;
+
 use super::*;
 
 const SINCE: &str = "2026-11-17T08:00:00Z";
@@ -18,7 +20,8 @@ fn run_at(id: u64, updated: &str) -> Value {
 
 fn linked(status: u16, body: &Value, next: &str) -> Response {
     Response {
-        headers: vec![("Link".to_owned(), format!("<{next}>; rel=\"next\""))],
+        most: usize::MAX,
+        headers: Headers::received(vec![("Link".to_owned(), format!("<{next}>; rel=\"next\""))]),
         ..answer(status, body, None)
     }
 }
@@ -48,7 +51,7 @@ fn polled_in(
         token: None,
         choice: &choice,
     };
-    let http = Erased(http as &dyn DynHttp);
+    let http = http as &dyn DynHttp;
     let asked = pollster::block_on(asking.asked(&http, cursor))?;
     asking.read(&asked, &repository())
 }

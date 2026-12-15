@@ -3,9 +3,9 @@
 
 use herald_core::{Entry, Facts, Sent, Step, digest, unreserved};
 use herald_dest_matrix::{Matrix, RouteOptions};
-use herald_ports::Secret;
 use herald_testing::sample::announcement;
 use herald_testing::{Answer, Exchange, Fixture, Recorded, Replay};
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 const HOMESERVER: &str = "https://matrix.example";
@@ -16,7 +16,7 @@ const REPLY: &str = "$reply";
 fn matrix() -> Matrix {
     Matrix::new(
         &format!("{HOMESERVER}/"),
-        Secret::new("HERALD_MATRIX_TOKEN", "test-token"),
+        Secret::named("HERALD_MATRIX_TOKEN", "test-token"),
         RouteOptions {
             room: ROOM.to_owned(),
         },

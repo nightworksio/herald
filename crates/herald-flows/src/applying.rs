@@ -9,8 +9,12 @@ use herald_config::{Config, Rule};
 use herald_core::{Printed, Rerun, SourceName, grouped};
 use herald_kinds::UNWRITTEN;
 use herald_kinds::{Credential, Source};
-use herald_ports::{Base, Clock, DynSecrets, Http, Secret, Signer, Store, Timer};
+use herald_ports::{Base, Store};
 use jiff::SignedDuration;
+use lunarlight_clock::{Clock, Timer};
+use lunarlight_crypto::{Sealer, Signer};
+use lunarlight_http::Http;
+use lunarlight_secret::{DynSecrets, Secret};
 
 use crate::announce::{Ports, Stop};
 use crate::deciding::decided_rows;
@@ -146,7 +150,7 @@ fn ruled<'c>(config: &'c Config, rule: Option<&str>) -> Result<Vec<(&'c str, &'c
 /// # Errors
 ///
 /// Where no such rule plans re-runs, or a view or a run could not be read.
-pub async fn rerun_plans<S: Store, C: Clock, G: Signer, H: Http>(
+pub async fn rerun_plans<S: Store, C: Clock, G: Signer + Sealer, H: Http>(
     flow: (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     (rule, printed): PlansAsked<'_>,
 ) -> Result<RerunPlans, Stop> {
@@ -197,7 +201,7 @@ pub(crate) async fn read_credential<H>(
     (source, connected): (&Source, &Connected<H>),
     secrets: &dyn DynSecrets,
     name: &SourceName,
-) -> Result<Option<(Credential, Option<Secret>)>, String> {
+) -> Result<Option<(Credential, Option<Secret<String>>)>, String> {
     if let Some((minted, key)) = connected.mintings.iter().find_map(|(minting, _)| {
         minting
             .minted_for(name)
@@ -207,7 +211,7 @@ pub(crate) async fn read_credential<H>(
     }
     match source.token() {
         Some(named) => secrets
-            .secret_boxed(&named.secret)
+            .get_boxed(&named.secret)
             .await
             .map(|secret| Some((Credential::Named(secret.clone()), Some(secret))))
             .map_err(|error| error.to_string()),
@@ -227,7 +231,7 @@ pub(crate) async fn read_credential<H>(
 /// Where the store keeps no record of a re-run, the plans could not be
 /// read or no longer hold the job, or the source's write credential could
 /// not be made ready, saying why.
-pub(crate) async fn rerun_pressed<S: Store, C: Clock, G: Signer, H: Http>(
+pub(crate) async fn rerun_pressed<S: Store, C: Clock, G: Signer + Sealer, H: Http>(
     flow: (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     (secrets, connect): (&dyn DynSecrets, crate::pressing::Connect<'_, H>),
     (rule, job, head): (&str, &str, &str),
@@ -282,7 +286,7 @@ pub(crate) async fn rerun_pressed<S: Store, C: Clock, G: Signer, H: Http>(
 ///
 /// Where no job is named, the store keeps no record of a re-run, or the
 /// plans could not be read.
-pub async fn rerun_apply<S: Store, C: Clock, G: Signer, H: Http, T: Timer>(
+pub async fn rerun_apply<S: Store, C: Clock, G: Signer + Sealer, H: Http, T: Timer>(
     flow: (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     applying: &Applying<'_, H, T>,
     ((rule, printed), chosen): (PlansAsked<'_>, &[(String, String)]),

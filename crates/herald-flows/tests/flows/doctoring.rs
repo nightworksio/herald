@@ -583,7 +583,8 @@ body = "{{ event.body }}"
 }
 
 fn tried(configured: &Config, script: &Script) -> Vec<herald_flows::Tried> {
-    let given = crate::harness::secrets().with("HERALD_ACTIVITYPUB_KEY", "the-key");
+    let given =
+        crate::harness::secrets().with("HERALD_ACTIVITYPUB_KEY", &herald_testing::rsa_pem(1));
     let prepared =
         pollster::block_on(prepare(configured, &given, &FakeSigner, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
@@ -784,6 +785,7 @@ fn online_a_namespace_listing_a_package_outside_it_is_a_gap_at_the_namespace_key
                 namespace: Some("acme".to_owned()),
                 ..herald_sources_registry::RegistryOptions::default()
             },
+            fitted: None,
         }),
     );
     let own =

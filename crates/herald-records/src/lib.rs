@@ -32,4 +32,4 @@ pub use memory::Memory;
 pub use record_store::{RecordStore, switched};
 pub use records::{Blob, RecordBackend, Wrote};
 pub use seal::Seal;
-pub use sql::{Dialect, LAYOUT, SqlRecords, SqlStore};
+pub use sql::{LAYOUT, SqlRecords, SqlStore};

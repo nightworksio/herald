@@ -25,15 +25,16 @@ use herald_core::{
     Event, EventsRead, Listed, Owner, Polled, PrereleaseRule, SecretRef, Selection, Visibility,
 };
 use herald_kinds::{Changed, Credential, Polling, Rounded, SourceConfig as _};
-use herald_ports::{Http, HttpError, Request, Response, Secret};
 use herald_sources_forge::{
-    AlertAction, Alerts, ForgeSource, GhcrOptions, GhcrSource, Pulls, RunFrom, Runs, SourceOptions,
-    DeploymentAnnounce, DeploymentState, Deployments, Milestones, Transport, ci_deployment,
-    ci_milestone, ci_run,
+    AlertAction, Alerts, DeploymentAnnounce, DeploymentState, Deployments, ForgeSource,
+    GhcrOptions, GhcrSource, Milestones, Pulls, RunFrom, Runs, SourceOptions, Transport,
+    ci_deployment, ci_milestone, ci_run,
 };
 use herald_sources_forge::{Forge, Hooked, Repository, Signals};
 use herald_wire::PARSE_LIMIT;
 use libfuzzer_sys::fuzz_target;
+use lunarlight_http::{Headers, Http, HttpError, Request, Response};
+use lunarlight_secret::Secret;
 
 const FORGES: [Forge; 3] = [Forge::GitHub, Forge::GitLab, Forge::Forgejo];
 
@@ -51,11 +52,7 @@ struct Answering(Vec<u8>);
 
 impl Http for Answering {
     async fn send(&self, _: Request) -> Result<Response, HttpError> {
-        Ok(Response {
-            status: 200,
-            headers: Vec::new(),
-            body: self.0.clone(),
-        })
+        Ok(Response::new(200, Headers::new(), self.0.clone()))
     }
 }
 
@@ -96,9 +93,10 @@ fn owned(bytes: &[u8]) {
                 ..SourceOptions::default()
             },
             names: None,
+            fitted: None,
         };
         let Polling::Many(expand) =
-            source.poller(Some(Credential::Named(Secret::new("TOKEN", "t"))), false)
+            source.poller(Some(Credential::Named(Secret::named("TOKEN", "t"))), false)
         else {
             continue;
         };
@@ -156,9 +154,10 @@ fn images(bytes: &[u8]) {
             remembered: None,
             parse: None,
         },
+        fitted: None,
     };
     let Polling::Many(expand) =
-        source.poller(Some(Credential::Named(Secret::new("TOKEN", "t"))), false)
+        source.poller(Some(Credential::Named(Secret::named("TOKEN", "t"))), false)
     else {
         panic!("an owner's images are polled as members");
     };
@@ -242,6 +241,7 @@ fn runs(bytes: &[u8]) {
             forge,
             options: options.clone(),
             names: None,
+            fitted: None,
         };
         for header in headers {
             if let Ok(Hooked::Event(event)) = source.hooked(&[header], bytes) {
@@ -324,6 +324,7 @@ fn alerts(bytes: &[u8]) {
                 ..SourceOptions::default()
             },
             names: None,
+            fitted: None,
         };
         for header in headers {
             if let Ok(Hooked::Event(event)) = source.hooked(&[header], bytes) {
@@ -365,6 +366,7 @@ fn pulls(bytes: &[u8]) {
                 ..SourceOptions::default()
             },
             names: None,
+            fitted: None,
         };
         let pulled = |event: &Event, id: &str| {
             assert!(
@@ -417,6 +419,7 @@ fn folded(bytes: &[u8]) {
                 ..SourceOptions::default()
             },
             names: None,
+            fitted: None,
         };
         for header in headers {
             let Ok(Some(folding)) = source.folded(&[header], bytes) else {
@@ -454,6 +457,7 @@ fn issues(bytes: &[u8]) {
                 ..SourceOptions::default()
             },
             names: None,
+            fitted: None,
         };
         let issued = |event: &Event, id: &str| {
             assert!(
@@ -490,7 +494,12 @@ fn deployments(bytes: &[u8]) {
     ];
     for (forge, announce) in [Forge::GitHub, Forge::GitLab]
         .into_iter()
-        .flat_map(|forge| [(forge, DeploymentAnnounce::Final), (forge, DeploymentAnnounce::Each)])
+        .flat_map(|forge| {
+            [
+                (forge, DeploymentAnnounce::Final),
+                (forge, DeploymentAnnounce::Each),
+            ]
+        })
     {
         let options = SourceOptions {
             repository: Some("fuzzer/fuzzed".to_owned()),
@@ -506,21 +515,29 @@ fn deployments(bytes: &[u8]) {
             forge,
             options: options.clone(),
             names: None,
+            fitted: None,
         };
         let deployed = |event: &Event, id: &str| {
             assert!(
-                event.identity().as_str().contains(&format!("/{id}/deployment/")),
+                event
+                    .identity()
+                    .as_str()
+                    .contains(&format!("/{id}/deployment/")),
                 "{event:?}"
             );
             assert!(event.body().len() <= 4_096, "{event:?}");
         };
         for (header, name) in headers {
             if let Ok(Hooked::Event(event)) = source.hooked(&[(header, name)], bytes) {
-                let origin = event.origin().expect("a delivered deployment names its origin");
+                let origin = event
+                    .origin()
+                    .expect("a delivered deployment names its origin");
                 deployed(&event, &origin.id);
             }
             if let Ok(Some(event)) = ci_deployment((forge, &options), (name, bytes)) {
-                let origin = event.origin().expect("a CI run's deployment names its origin");
+                let origin = event
+                    .origin()
+                    .expect("a CI run's deployment names its origin");
                 deployed(&event, &origin.id);
             }
         }
@@ -545,7 +562,10 @@ fn milestones(bytes: &[u8]) {
                 "milestone/due".to_owned(),
                 vec!["1:2000-01-01".to_owned(), "2:9999-12-31".to_owned()],
             ),
-            ("milestone/overdue".to_owned(), vec!["2:9999-12-31".to_owned()]),
+            (
+                "milestone/overdue".to_owned(),
+                vec!["2:9999-12-31".to_owned()],
+            ),
             ("milestone-group".to_owned(), vec!["4".to_owned()]),
         ]),
         ..herald_core::Cursor::default()
@@ -576,26 +596,28 @@ fn milestones(bytes: &[u8]) {
             assert!(event.body().len() <= 4_096, "{event:?}");
         };
         if let Ok(Some(event)) = ci_milestone((forge, &options), bytes) {
-            let origin = event.origin().expect("a CI run's milestone names its origin");
+            let origin = event
+                .origin()
+                .expect("a CI run's milestone names its origin");
             milestoned(&event, &origin.id);
         }
         let source = ForgeSource {
             forge,
             options,
             names: None,
+            fitted: None,
         };
         for header in headers {
             if let Ok(Hooked::Event(event)) = source.hooked(&[header], bytes) {
-                let origin = event.origin().expect("a delivered milestone names its origin");
+                let origin = event
+                    .origin()
+                    .expect("a delivered milestone names its origin");
                 milestoned(&event, &origin.id);
             }
         }
         if let Polling::One(poll) = source.poller(None, false)
-            && let Ok(Some(polled)) = pollster::block_on(poll.polled(
-                &http,
-                Some(&cursor),
-                jiff::Timestamp::MAX,
-            ))
+            && let Ok(Some(polled)) =
+                pollster::block_on(poll.polled(&http, Some(&cursor), jiff::Timestamp::MAX))
         {
             for event in &polled.events {
                 let origin = event.origin().expect("a polled milestone names its origin");
@@ -617,7 +639,10 @@ fn milestones(bytes: &[u8]) {
 /// matching the glob, none past the most named.
 fn queued(bytes: &[u8]) {
     let http = Answering(bytes.to_vec());
-    let most = herald_kinds::Most { open: 150, pulls: 2 };
+    let most = herald_kinds::Most {
+        open: 150,
+        pulls: 2,
+    };
     for forge in FORGES {
         let source = ForgeSource {
             forge,
@@ -626,15 +651,21 @@ fn queued(bytes: &[u8]) {
                 ..SourceOptions::default()
             },
             names: None,
+            fitted: None,
         };
-        for token in [None, Some(Credential::Named(Secret::new("TOKEN", "t")))] {
+        for token in [None, Some(Credential::Named(Secret::named("TOKEN", "t")))] {
             let Some(queue) = source.queue(token) else {
                 continue;
             };
-            if let Ok(herald_kinds::Plan::Runs(runs)) =
-                pollster::block_on(queue.planned(&http, ("fuzzer/fuzzed", "h", "test"), herald_core::MOST_RUNS))
-            {
-                assert!(runs.iter().all(|run| run.call.starts_with("POST ")), "{runs:?}");
+            if let Ok(herald_kinds::Plan::Runs(runs)) = pollster::block_on(queue.planned(
+                &http,
+                ("fuzzer/fuzzed", "h", "test"),
+                herald_core::MOST_RUNS,
+            )) {
+                assert!(
+                    runs.iter().all(|run| run.call.starts_with("POST ")),
+                    "{runs:?}"
+                );
             }
             if let Ok(counted) = pollster::block_on(queue.capacity(
                 &http,
@@ -642,12 +673,19 @@ fn queued(bytes: &[u8]) {
                 herald_core::Capacity::Shown,
             )) {
                 assert!(
-                    counted.capacity.iter().flatten().all(|run| run.repository == "fuzzer/fuzzed"),
+                    counted
+                        .capacity
+                        .iter()
+                        .flatten()
+                        .all(|run| run.repository == "fuzzer/fuzzed"),
                     "{counted:?}"
                 );
             }
             let glob = herald_core::Glob::new("v*").unwrap();
-            let read = herald_core::HeaderRead { header: true, issues: true };
+            let read = herald_core::HeaderRead {
+                header: true,
+                issues: true,
+            };
             let group = herald_core::Headed {
                 source: 0,
                 path: "fuzzer".to_owned(),
@@ -661,11 +699,20 @@ fn queued(bytes: &[u8]) {
                 (read, jiff::Timestamp::UNIX_EPOCH),
             )) {
                 assert!(
-                    header.milestones.iter().all(|milestone| milestone.repository == "fuzzer"
-                        && milestone.visibility == herald_core::Visibility::Internal),
+                    header
+                        .milestones
+                        .iter()
+                        .all(|milestone| milestone.repository == "fuzzer"
+                            && milestone.visibility == herald_core::Visibility::Internal),
                     "{header:?}"
                 );
-                assert!(header.unread.iter().all(|unread| unread.repository == "fuzzer"), "{header:?}");
+                assert!(
+                    header
+                        .unread
+                        .iter()
+                        .all(|unread| unread.repository == "fuzzer"),
+                    "{header:?}"
+                );
             }
             let repository = herald_core::Headed {
                 path: "fuzzer/fuzzed".to_owned(),
@@ -677,22 +724,33 @@ fn queued(bytes: &[u8]) {
                 (&repository, &glob),
                 (read, jiff::Timestamp::UNIX_EPOCH),
             )) {
-                assert!(header.milestones.len() <= herald_core::MOST_HEADER_MILESTONES, "{header:?}");
                 assert!(
-                    header.milestones.iter().all(|milestone| milestone.repository == "fuzzer/fuzzed"
-                        && milestone.visibility == herald_core::Visibility::Internal
-                        && glob.matches(&milestone.title)),
+                    header.milestones.len() <= herald_core::MOST_HEADER_MILESTONES,
+                    "{header:?}"
+                );
+                assert!(
+                    header
+                        .milestones
+                        .iter()
+                        .all(|milestone| milestone.repository == "fuzzer/fuzzed"
+                            && milestone.visibility == herald_core::Visibility::Internal
+                            && glob.matches(&milestone.title)),
                     "{header:?}"
                 );
                 let issues = header.issues.as_deref().unwrap_or_default();
                 assert!(issues.len() <= herald_core::MOST_ISSUE_ROWS, "{header:?}");
                 assert!(
-                    issues.iter().all(|issue| issue.repository == "fuzzer/fuzzed"
-                        && issue.visibility >= herald_core::Visibility::Internal
-                        && glob.matches(&issue.milestone)),
+                    issues
+                        .iter()
+                        .all(|issue| issue.repository == "fuzzer/fuzzed"
+                            && issue.visibility >= herald_core::Visibility::Internal
+                            && glob.matches(&issue.milestone)),
                     "{header:?}"
                 );
-                assert!(header.unread.len() <= 3 + herald_core::MOST_HEADER_MILESTONES, "{header:?}");
+                assert!(
+                    header.unread.len() <= 3 + herald_core::MOST_HEADER_MILESTONES,
+                    "{header:?}"
+                );
             }
             if let Ok(found) =
                 pollster::block_on(queue.based(&http, ("fuzzer/fuzzed", "release/v2"), None))
@@ -702,9 +760,10 @@ fn queued(bytes: &[u8]) {
                     found.read,
                     herald_core::BaseRead::Checked(herald_core::Checks::Failed(_))
                 );
-                let parts_fail = found.parts.iter().any(|part| {
-                    matches!(part.checks, herald_core::Checks::Failed(_))
-                });
+                let parts_fail = found
+                    .parts
+                    .iter()
+                    .any(|part| matches!(part.checks, herald_core::Checks::Failed(_)));
                 assert_eq!(failing, parts_fail, "{found:?}");
             }
             let advising = herald_core::Advising {
@@ -719,7 +778,10 @@ fn queued(bytes: &[u8]) {
             )) {
                 assert!(found.open.len() <= 3, "{found:?}");
                 assert!(
-                    found.open.iter().all(|advisory| advisory.repository == "fuzzer/fuzzed"),
+                    found
+                        .open
+                        .iter()
+                        .all(|advisory| advisory.repository == "fuzzer/fuzzed"),
                     "{found:?}"
                 );
             }
@@ -760,10 +822,9 @@ fn scoped(http: &Answering, most: herald_kinds::Most) {
         linked: None,
     };
     let members = [member];
-    for (forge, owner) in FORGES
-        .into_iter()
-        .flat_map(|forge| [herald_core::Owner::Organization, herald_core::Owner::User].map(|owner| (forge, owner)))
-    {
+    for (forge, owner) in FORGES.into_iter().flat_map(|forge| {
+        [herald_core::Owner::Organization, herald_core::Owner::User].map(|owner| (forge, owner))
+    }) {
         let source = ForgeSource {
             forge,
             options: SourceOptions {
@@ -771,8 +832,9 @@ fn scoped(http: &Answering, most: herald_kinds::Most) {
                 ..SourceOptions::default()
             },
             names: None,
+            fitted: None,
         };
-        for token in [None, Some(Credential::Named(Secret::new("TOKEN", "t")))] {
+        for token in [None, Some(Credential::Named(Secret::named("TOKEN", "t")))] {
             let Some(queue) = source.queue(token) else {
                 continue;
             };
@@ -792,7 +854,10 @@ fn scoped(http: &Answering, most: herald_kinds::Most) {
             };
             assert!(pulls.len() <= most.open, "{}", pulls.len());
             for pull in &pulls {
-                assert!(pull.repository.eq_ignore_ascii_case("fuzzer/fuzzed"), "{pull:?}");
+                assert!(
+                    pull.repository.eq_ignore_ascii_case("fuzzer/fuzzed"),
+                    "{pull:?}"
+                );
                 assert_eq!(pull.visibility, herald_core::Visibility::Public, "{pull:?}");
             }
         }
@@ -825,11 +890,7 @@ fuzz_target!(|bytes: &[u8]| {
     issues(bytes);
     milestones(bytes);
     deployments(bytes);
-    let response = Response {
-        status: 200,
-        headers: Vec::new(),
-        body: bytes.to_vec(),
-    };
+    let response = Response::new(200, Headers::new(), bytes.to_vec());
     let repository = Repository {
         id: 7,
         name: "fuzzed".to_owned(),

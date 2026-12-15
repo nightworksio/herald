@@ -6,9 +6,11 @@ use herald_dest_teams::{DestinationOptions, KIND, RouteOptions, UNCHECKED, bot_p
 use herald_kinds::{
     Audience, Checking, DestinationConfig, Placed, Placement, Probe, Probing, Recorded,
 };
-use herald_ports::{Base, Response, Secret};
+use herald_ports::Base;
 use herald_testing::{Fixture, Replay};
 use jiff::Timestamp;
+use lunarlight_http::Response;
+use lunarlight_secret::Secret;
 use serde_json::json;
 
 fn options() -> DestinationOptions {
@@ -21,7 +23,7 @@ fn placed() -> Placed {
 
 fn probed(held: &str) -> Vec<Probe> {
     let reached = options()
-        .reach(&placed(), "", Secret::new("HERALD_TEAMS_WEBHOOK", held))
+        .reach(&placed(), "", Secret::named("HERALD_TEAMS_WEBHOOK", held))
         .unwrap();
     let replay = Replay::of(Fixture::default());
     let probes = pollster::block_on(reached.probe(
@@ -114,7 +116,7 @@ fn the_doctor_is_told_a_webhook_cannot_be_asked_without_posting() {
         [Probe::Said("a Workflows webhook cannot be asked whether it takes its URL without posting to it; herald doctor --online --post posts one test message there".to_owned())]
     );
     let reached = options()
-        .reach(&placed(), "", Secret::new("HERALD_TEAMS_WEBHOOK", url))
+        .reach(&placed(), "", Secret::named("HERALD_TEAMS_WEBHOOK", url))
         .unwrap();
     assert_eq!(reached.base(), Base::At("https://hook.example"));
     assert_eq!(reached.profile(), profile());
@@ -138,7 +140,7 @@ fn a_webhook_reads_nothing_back_cannot_tell_who_reads_it_and_keeps_every_record_
         .reach(
             &placed(),
             "",
-            Secret::new("HERALD_TEAMS_WEBHOOK", "https://hook.example/x"),
+            Secret::named("HERALD_TEAMS_WEBHOOK", "https://hook.example/x"),
         )
         .unwrap();
     let replay = Replay::of(Fixture::default());
@@ -152,9 +154,13 @@ fn a_webhook_reads_nothing_back_cannot_tell_who_reads_it_and_keeps_every_record_
     );
     drop(reached.posts(&replay));
     let refusal = Response {
+        most: usize::MAX,
         status: 400,
-        headers: vec![("Content-Type".to_owned(), "application/json".to_owned())],
-        body: br#"{"error":{"code":"x","message":"y"}}"#.to_vec(),
+        headers: lunarlight_http::Headers::received(vec![(
+            "Content-Type".to_owned(),
+            "application/json".to_owned(),
+        )]),
+        body: Some(br#"{"error":{"code":"x","message":"y"}}"#.to_vec()),
     };
     assert!(!reached.declines(&refusal));
     replay.finish().unwrap();

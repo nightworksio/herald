@@ -5,12 +5,13 @@ use herald_core::{Cursor, Identity, Signal, SourceName};
 use herald_flows::{
     Fresh, Outcome, Ports, PrepareError, Remembered, Stop, Sweep, UnreadSecret, poll, prepare,
 };
-use herald_ports::SecretError;
 use herald_ports::{Announcements, Cursors};
 use herald_sources_feed::FeedOptions;
 use herald_sources_forge::{ForgeSource, SourceOptions};
 use herald_sources_registry::{Registry, RegistryOptions, RegistrySource};
 use herald_testing::{FakeClock, FakeSigner};
+use lunarlight_http::Headers;
+use lunarlight_secret::SecretError;
 
 use crate::harness::*;
 
@@ -153,6 +154,10 @@ fn a_first_poll_remembers_what_it_finds_and_a_later_one_announces_only_what_is_n
             polled: BTreeSet::from([Signal::Release]),
             reached: BTreeMap::from([(
                 "release".to_owned(),
+                "2026-10-31T12:00:00Z".parse().unwrap()
+            )]),
+            signals_began: BTreeMap::from([(
+                Signal::Release,
                 "2026-10-31T12:00:00Z".parse().unwrap()
             )]),
             ..Cursor::default()
@@ -402,11 +407,7 @@ fn doctor_online_notes_the_repository_a_waiting_source_finds_not_found() {
     });
     let script = Script::keyed(std::collections::BTreeMap::from([(
         format!("https://api.github.com{}", REPOSITORY.0),
-        herald_ports::Response {
-            status: 404,
-            headers: Vec::new(),
-            body: b"{}".to_vec(),
-        },
+        lunarlight_http::Response::new(404, Headers::new(), b"{}".to_vec()),
     )]));
     let prepared =
         pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
@@ -498,6 +499,7 @@ fn a_registry_is_polled_as_a_forge_is_with_one_request() {
                 backfill: 1,
                 ..RegistryOptions::default()
             },
+            fitted: None,
         }),
     );
     let versions = serde_json::json!({ "versions": [
@@ -546,6 +548,7 @@ fn a_registry_source_that_waits_marks_a_missing_package_and_announces_its_first_
                 unpublished: Some(herald_sources_registry::Unpublished::Wait),
                 ..RegistryOptions::default()
             },
+            fitted: None,
         }),
     );
     let missing = Script::answering(&[(VERSIONS, 404, "{}")]);
@@ -596,6 +599,7 @@ fn a_docker_hub_token_is_exchanged_before_each_poll_and_a_refused_exchange_stops
                 backfill: 1,
                 ..RegistryOptions::default()
             },
+            fitted: None,
         }),
     );
     let secrets = secrets().with("HERALD_DOCKER_HUB_TOKEN", "dckr_pat_1");
@@ -644,7 +648,7 @@ fn a_feed_is_polled_with_one_request_and_its_entries_announced() {
     config.sources.insert(
         SourceName::new("gate"),
         Source::new(FeedOptions {
-            url: "https://blog.example/feed.xml".to_owned(),
+            url: "https://blog.example/feed.xml".into(),
             backfill: 1,
             ..FeedOptions::default()
         }),
@@ -667,6 +671,52 @@ fn a_feed_is_polled_with_one_request_and_its_entries_announced() {
     assert_eq!(announced[0].event.title(), "Second");
     let unchanged = Script::answering(&[(FEED, 304, "")]);
     assert_eq!(swept(&config, &store, &unchanged), Sweep::Unchanged);
+}
+
+#[test]
+fn a_feed_s_cursor_holding_entries_by_its_url_announces_none_of_them_again_and_holds_them_by_digest()
+ {
+    let store = healthy();
+    let mut config = config("");
+    config.sources.insert(
+        SourceName::new("gate"),
+        Source::new(FeedOptions {
+            url: FEED.into(),
+            ..FeedOptions::default()
+        }),
+    );
+    let before = Cursor {
+        seen: vec![
+            Identity::new(format!("{FEED}#2")),
+            Identity::new(format!("{FEED}#1")),
+        ],
+        ..Cursor::default()
+    };
+    pollster::block_on(
+        store
+            .inner
+            .put_cursor(&SourceName::new("gate"), &before, None),
+    )
+    .unwrap();
+    let feed = "<feed xmlns=\"http://www.w3.org/2005/Atom\"><title>Blog</title>\
+        <entry><id>2</id><title>Second</title><updated>2026-10-31T12:00:00Z</updated></entry>\
+        <entry><id>1</id><title>First</title><updated>2026-10-30T12:00:00Z</updated></entry></feed>";
+    let Sweep::Polled {
+        first, announced, ..
+    } = swept(&config, &store, &Script::answering(&[(FEED, 200, feed)]))
+    else {
+        panic!("the feed was not polled");
+    };
+    assert!(!first);
+    assert_eq!(announced, Vec::new());
+    let named = format!("blog.example/feed/{}", herald_core::digest(FEED));
+    assert_eq!(
+        cursor(&store).unwrap().seen,
+        [
+            Identity::new(format!("{named}#2")),
+            Identity::new(format!("{named}#1")),
+        ]
+    );
 }
 
 #[test]
@@ -717,6 +767,7 @@ fn a_poll_near_its_host_s_time_limit_asks_no_source_and_keeps_its_cursor() {
     assert_eq!(cursor(&store), None);
 }
 
+mod announced;
 mod deadline;
 mod issues;
 mod origin;

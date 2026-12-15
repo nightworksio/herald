@@ -1,5 +1,7 @@
 use herald_crypto::RingSigner;
-use herald_ports::{Algorithm, Secret, Signer as _};
+use herald_ports::signature;
+use lunarlight_crypto::Algorithm;
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 use super::world::*;
@@ -36,9 +38,10 @@ fn function(config: &str, handing: bool) -> Setup {
 }
 
 fn webhook() -> Value {
-    let signature = on_tokio(RingSigner::default().sign(
+    let signature = on_tokio(signature(
+        &RingSigner::default(),
         Algorithm::HmacSha256,
-        &Secret::new("HERALD_WEBHOOK", "hook-secret"),
+        &Secret::named("HERALD_WEBHOOK", "hook-secret"),
         EVENT.as_bytes(),
     ))
     .unwrap();
@@ -55,6 +58,10 @@ fn webhook() -> Value {
         "body": EVENT,
         "isBase64Encoded": false,
     })
+}
+
+fn replied(reply: &herald_flows::Reply) -> Value {
+    serde_json::from_str(&crate::lambda::replied(reply).unwrap().expose()).unwrap()
 }
 
 fn invoked(world: &World, events: Vec<Value>) {
@@ -101,7 +108,7 @@ fn a_webhook_is_answered_its_work_handed_to_the_function_and_announced_there_onc
     );
     assert!(
         run.out
-            .ends_with("the runtime API could not be reached: the host did not answer in time; the function stops\n"),
+            .ends_with("the runtime API could not be reached: https://elsewhere.example could not be reached: no answer is scripted; the function stops\n"),
         "{}",
         run.out
     );
@@ -231,7 +238,7 @@ fn a_function_without_its_runtime_api_does_not_start() {
     assert_eq!(run.code, STOPPED);
     assert_eq!(
         run.err,
-        "AWS_LAMBDA_RUNTIME_API is not set; herald lambda runs as a Lambda function's runtime\n"
+        "AWS_LAMBDA_RUNTIME_API is not set, so this is not running as a Lambda function's runtime\n"
     );
 }
 
@@ -252,8 +259,72 @@ fn a_runtime_api_that_refuses_stops_the_function_and_a_lost_answer_is_said() {
     let run = herald(&function(CONFIG, false), &world, &LAMBDA);
     assert!(
         run.out.contains(
-            "the answer to request-1 could not be given: the host did not answer in time"
+            "the answer to request-1 could not be given: https://elsewhere.example did not answer in time: no answer is scripted"
         ),
+        "{}",
+        run.out
+    );
+}
+
+#[test]
+fn a_wait_for_an_invocation_that_timed_out_is_asked_again() {
+    let world = World::default();
+    world.state.lock().unwrap().late = 2;
+    invoked(&world, vec![json!({ "source": "aws.scheduler" })]);
+    let run = herald(&function(CONFIG, false), &world, &LAMBDA);
+    assert_eq!(run.code, STOPPED);
+    assert_eq!(given(&world)[0].0, "request-1/response", "{}", run.out);
+}
+
+#[test]
+fn an_invocation_that_cannot_be_read_is_failed_unanswered() {
+    let world = World::default();
+    world.state.lock().unwrap().deadline = Some("soon".to_owned());
+    invoked(&world, vec![json!({ "source": "aws.scheduler" })]);
+    herald(&function(CONFIG, false), &world, &LAMBDA);
+    let given = given(&world);
+    assert_eq!(given.len(), 1);
+    assert_eq!(given[0].0, "request-1/error");
+    assert_eq!(
+        given[0].1["errorType"],
+        json!("Runtime.UnreadableInvocation")
+    );
+}
+
+#[test]
+fn an_answer_the_runtime_api_refuses_is_followed_by_why_and_one_it_fails_on_stops_the_function() {
+    let world = World::default();
+    world.state.lock().unwrap().answered = Some(413);
+    invoked(&world, vec![json!({ "source": "aws.scheduler" })]);
+    herald(&function(CONFIG, false), &world, &LAMBDA);
+    let given = given(&world);
+    assert_eq!(given.len(), 1);
+    assert_eq!(given[0].0, "request-1/error");
+    assert_eq!(
+        given[0].1["errorMessage"],
+        json!("the runtime API refused the function's answer with 413")
+    );
+    let world = World::default();
+    world.state.lock().unwrap().answered = Some(500);
+    invoked(
+        &world,
+        vec![json!({ "source": "aws.scheduler" }), json!({})],
+    );
+    let run = herald(&function(CONFIG, false), &world, &LAMBDA);
+    assert!(
+        run.out
+            .ends_with("the runtime API answered 500; the function stops\n"),
+        "{}",
+        run.out
+    );
+    assert_eq!(world.state.lock().unwrap().invocations.len(), 1);
+    let world = World::default();
+    world.state.lock().unwrap().failed = Some(500);
+    invoked(&world, vec![json!({ "detail": "anything" }), json!({})]);
+    let run = herald(&function(CONFIG, false), &world, &LAMBDA);
+    assert!(
+        run.out
+            .ends_with("the runtime API answered 500; the function stops\n"),
         "{}",
         run.out
     );
@@ -283,7 +354,7 @@ fn work_whose_hand_off_times_out_is_done_now_and_an_unread_body_is_not_a_request
     let run = herald(&function(&hooked(), true), &world, &LAMBDA);
     assert!(
         run.out.contains(
-            "the work could not be handed on: the host did not answer in time; it is done now"
+            "the work could not be handed on: https://elsewhere.example did not answer in time: no answer is scripted; it is done now"
         ),
         "{}",
         run.out
@@ -299,7 +370,7 @@ fn work_whose_hand_off_times_out_is_done_now_and_an_unread_body_is_not_a_request
 #[test]
 fn a_body_that_is_not_text_is_answered_in_base64() {
     assert_eq!(
-        crate::lambda::replied(&herald_flows::Reply {
+        replied(&herald_flows::Reply {
             status: 200,
             kind: "application/octet-stream",
             body: vec![0xff, 0x00],
@@ -316,9 +387,24 @@ fn a_body_that_is_not_text_is_answered_in_base64() {
 }
 
 #[test]
+fn a_reply_whose_status_lambda_does_not_answer_with_fails_unwritten() {
+    let failed = crate::lambda::replied(&herald_flows::Reply {
+        status: 600,
+        kind: "text/plain",
+        body: Vec::new(),
+        retry_after: None,
+        headers: Vec::new(),
+    });
+    assert_eq!(
+        failed.err().map(|failure| failure.kind().to_owned()),
+        Some("Runtime.UnwritableResponse".to_owned())
+    );
+}
+
+#[test]
 fn a_reply_with_no_place_for_its_work_asks_its_sender_to_wait() {
     let busy = herald_flows::busy(jiff::SignedDuration::from_secs(30));
-    let replied = crate::lambda::replied(&busy.reply);
+    let replied = replied(&busy.reply);
     assert_eq!(replied["statusCode"], json!(503));
     assert_eq!(replied["headers"]["retry-after"], json!("30"));
 }
@@ -487,7 +573,7 @@ fn a_secrets_manager_that_does_not_answer_stops_the_function_saying_so() {
     assert_eq!(run.code, STOPPED);
     assert!(
         format!("{}{}", run.out, run.err).contains(&format!(
-            "the secret {ARN} could not be read: the host did not answer in time"
+            "the secret {ARN} could not be read: https://elsewhere.example did not answer in time: no answer is scripted"
         )),
         "{}{}",
         run.out,

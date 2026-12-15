@@ -5,7 +5,8 @@ use std::collections::BTreeMap;
 
 use herald_core::Delivery;
 use herald_kinds::{Audience, Probe};
-use herald_ports::Http;
+use herald_ports::{Answered as _, Answering as _};
+use lunarlight_http::Http;
 use serde::Deserialize;
 
 use crate::matrix::Matrix;
@@ -62,12 +63,16 @@ impl PowerLevels {
 
 /// What the homeserver `matrix` reaches says, asked through `http`, of its
 /// token and of the bot's power in the route's room for `delivery`.
-pub(crate) async fn probe<H: Http>(matrix: &Matrix, http: &H, delivery: &Delivery) -> Vec<Probe> {
-    let answer = http.send(get(matrix, "/account/whoami")).await;
+pub(crate) async fn probe<H: Http + ?Sized>(
+    matrix: &Matrix,
+    http: &H,
+    delivery: &Delivery,
+) -> Vec<Probe> {
+    let answer = http.answer(get(matrix, "/account/whoami")).await;
     let taken = Probe::credential(HOMESERVER, &answer);
     let user = answer
         .ok()
-        .and_then(|answer| serde_json::from_slice::<Whoami>(&answer.body).ok());
+        .and_then(|answer| serde_json::from_slice::<Whoami>(answer.whole()).ok());
     let (Probe::Taken, Some(Whoami { user_id })) = (&taken, user) else {
         return vec![taken];
     };
@@ -83,7 +88,7 @@ pub(crate) async fn probe<H: Http>(matrix: &Matrix, http: &H, delivery: &Deliver
             return probes;
         }
     };
-    let answer = http.send(get(matrix, &path)).await;
+    let answer = http.answer(get(matrix, &path)).await;
     if let Some(withheld) = Probe::route(HOMESERVER, Some("room"), &answer, &|status| {
         format!(
             "{user_id} cannot read the power levels of {roomed}, as the homeserver answered {status}; invite the bot to the room and have it join"
@@ -94,7 +99,7 @@ pub(crate) async fn probe<H: Http>(matrix: &Matrix, http: &H, delivery: &Deliver
     }
     let levels = answer
         .ok()
-        .and_then(|answer| serde_json::from_slice::<PowerLevels>(&answer.body).ok());
+        .and_then(|answer| serde_json::from_slice::<PowerLevels>(answer.whole()).ok());
     let Some(levels) = levels else {
         probes.push(Probe::Said(format!("the homeserver's power levels for {roomed} could not be read, so the bot's power there is not checked")));
         return probes;

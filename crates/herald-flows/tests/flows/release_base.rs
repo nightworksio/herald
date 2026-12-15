@@ -10,8 +10,8 @@ use std::fmt::Write as _;
 use herald_config::{Uses, load};
 use herald_core::{BaseRead, Board, Checks, Holder, Printed};
 use herald_flows::{Connected, Ports, prepare, queue, report};
-use herald_ports::Response;
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
+use lunarlight_http::Response;
 use serde_json::json;
 
 use crate::harness::{Failing, NOON, POSTED, Script, healthy};
@@ -254,9 +254,10 @@ fn herald_queue_prints_a_private_base_branch_only_with_private() {
 fn an_unchanged_base_branch_is_read_on_its_kept_validators_and_not_again() {
     let tagged = |url: String, status: u16, body: &str, etag: &str| {
         let response = Response {
+            most: usize::MAX,
             status,
-            headers: vec![("etag".to_owned(), etag.to_owned())],
-            body: body.as_bytes().to_vec(),
+            headers: lunarlight_http::Headers::received(vec![("etag".to_owned(), etag.to_owned())]),
+            body: Some(body.as_bytes().to_vec()),
         };
         (url, response)
     };

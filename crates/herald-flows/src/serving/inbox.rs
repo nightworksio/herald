@@ -20,11 +20,10 @@ use herald_core::{
 use herald_kinds::{Pulling, Receive, Trust};
 pub(super) use herald_peers::discovery::INBOX;
 use herald_peers::request::{Request, checked};
-use herald_ports::{
-    Admitted, Algorithm, Cursors, Deliveries, DynVerifier, Erased, Http, Published, Signer, Store,
-    Verifier, Versioned, Written,
-};
+use herald_ports::{Admitted, Cursors, Deliveries, Published, Store, Versioned, Written, verified};
 use jiff::Timestamp;
+use lunarlight_crypto::{Algorithm, DynVerifier, Signer, Verifier};
+use lunarlight_http::Http;
 
 use super::discovery::instance;
 use super::jobs::Job;
@@ -139,7 +138,7 @@ enum Refused {
 /// sender's day.
 pub(super) async fn pushed<
     S: Store,
-    C: herald_ports::Clock,
+    C: lunarlight_clock::Clock,
     G: Signer,
     V: Verifier,
     H: Http,
@@ -304,9 +303,14 @@ async fn judged<S: Store, C, G, V: Verifier, H, P: Http, K>(
         Ok(shown) => shown,
         Err(why) => return (Sender::Unknown, Verdict::Unsigned(why.to_string())),
     };
-    if !Erased(verifier)
-        .verify(Algorithm::Ed25519, &key, &shown.base, &shown.signature)
-        .await
+    if !verified(
+        verifier,
+        Algorithm::Ed25519,
+        &key,
+        &shown.base,
+        &shown.signature,
+    )
+    .await
     {
         return (
             Sender::Key(keyid),

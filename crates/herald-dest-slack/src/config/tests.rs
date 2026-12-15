@@ -1,6 +1,7 @@
 use herald_core::{ReadBack, Waits, Wording};
 use herald_kinds::{Connect, Effect};
 use herald_testing::FakeSecrets;
+use lunarlight_http::Headers;
 use serde_json::{Value, json};
 
 use super::*;
@@ -54,8 +55,8 @@ fn nothing(_: &str) -> Result<String, String> {
     Err("no file".to_owned())
 }
 
-fn secret() -> Secret {
-    Secret::new("HERALD_SLACK_TOKEN", "xoxb-1")
+fn secret() -> Secret<String> {
+    Secret::named("HERALD_SLACK_TOKEN", "xoxb-1")
 }
 
 fn messages(faults: &[Fault]) -> Vec<(Option<&str>, &str)> {
@@ -254,11 +255,7 @@ fn interacted(options: &DestinationOptions, secrets: &FakeSecrets) -> Interactin
 }
 
 fn response(status: u16, body: &Value) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }
+    Response::new(status, Headers::new(), body.to_string().into_bytes())
 }
 
 #[test]
@@ -269,7 +266,7 @@ fn commands_are_taken_with_the_secrets_they_are_signed_and_opened_with() {
     let answering = interacted(&bot(&posted()), &secrets);
     assert_eq!(
         answering.signing_secret(),
-        Some(&Secret::new("HERALD_SLACK_SIGNING", "signing"))
+        Some(&Secret::named("HERALD_SLACK_SIGNING", "signing"))
     );
     assert_eq!(answering.app_token(), None);
     assert_eq!(answering.sessions(), None);
@@ -283,7 +280,7 @@ fn commands_are_taken_with_the_secrets_they_are_signed_and_opened_with() {
     let socketed = interacted(&bot(&socket()), &secrets);
     assert_eq!(
         socketed.app_token(),
-        Some(&Secret::new("HERALD_SLACK_APP", "xapp-1"))
+        Some(&Secret::named("HERALD_SLACK_APP", "xapp-1"))
     );
     assert_eq!(socketed.sessions(), Some("https://slack.com/api"));
     assert_eq!(
@@ -305,7 +302,7 @@ fn commands_are_answered_through_the_response_url_they_came_with() {
         Some("https://slack.test/"),
     );
     let reply = Reply {
-        url: Secret::new("response", "https://hooks.slack.test/1"),
+        url: Secret::named("response", "https://hooks.slack.test/1"),
     };
     let parts = [Text {
         body: "one".to_owned(),
@@ -344,7 +341,7 @@ fn socket_mode_is_opened_with_the_app_level_token_and_heard_as_herald_answers_it
     let mut session = socketed.session().unwrap();
     assert_eq!(
         session.connect(),
-        Connect::Opening(socketed.opening(&Secret::new("HERALD_SLACK_APP", "xapp-1")))
+        Connect::Opening(socketed.opening(&Secret::named("HERALD_SLACK_APP", "xapp-1")))
     );
     assert_eq!(
         session.opened(&response(
@@ -374,7 +371,9 @@ fn socket_mode_is_opened_with_the_app_level_token_and_heard_as_herald_answers_it
     let effects = session.heard(&DestinationName::new("slack"), &asked.to_string());
     assert_eq!(
         effects[0],
-        Effect::Acknowledge(herald_ports::SecretText::plain(r#"{"envelope_id":"e1"}"#))
+        Effect::Acknowledge(lunarlight_secret::SecretText::plain(
+            r#"{"envelope_id":"e1"}"#
+        ))
     );
     assert!(matches!(effects[1], Effect::Asked(..)), "{effects:?}");
     assert_eq!(effects.len(), 2);
@@ -490,7 +489,9 @@ fn a_press_posted_or_heard_over_socket_mode_is_taken_up_and_said_nothing_at_once
     let effects = session.heard(&DestinationName::new("slack"), &envelope.to_string());
     assert_eq!(
         effects[0],
-        Effect::Acknowledge(herald_ports::SecretText::plain(r#"{"envelope_id":"e2"}"#))
+        Effect::Acknowledge(lunarlight_secret::SecretText::plain(
+            r#"{"envelope_id":"e2"}"#
+        ))
     );
     let Effect::Pressed(pressed, _) = &effects[1] else {
         panic!("a press over Socket Mode is pressed: {effects:?}");

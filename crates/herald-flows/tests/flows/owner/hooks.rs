@@ -126,11 +126,11 @@ fn a_command_that_reads_its_sources_reads_no_webhook_secret_a_round_registers_wi
     else {
         panic!("a poll prepared without the webhook secret it registers with");
     };
-    let missing: Vec<herald_ports::SecretError> =
+    let missing: Vec<lunarlight_secret::SecretError> =
         unread.into_iter().map(|unread| unread.error).collect();
     assert_eq!(
         missing,
-        [herald_ports::SecretError::Missing {
+        [lunarlight_secret::SecretError::Missing {
             name: "HERALD_APP_KEY".to_owned()
         }]
     );

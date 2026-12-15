@@ -15,6 +15,8 @@ use herald_flows::{Answer, Budget, Connected, PRESSLESS, Ports, Presses, prepare
 use herald_ports::{Actions as _, Base};
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_crypto::{Sealer, Signer};
+use lunarlight_rand::Random;
 use serde_json::json;
 
 use super::{Answers, CALL, DEVICE, REPOSITORY, SIGNED, checked, planned, scripted, signed_in};
@@ -159,7 +161,7 @@ fn answered(
 
 /// [`answered`], signed and sealed by `signer`, signing in through
 /// `secrets` where the host takes presses that sign in.
-fn answered_by<G: herald_ports::Signer>(
+fn answered_by<G: Signer + Sealer + Random>(
     (config, store): (&Config, &Failing),
     script: &Script,
     (pressed, at): (&Pressed, Timestamp),
@@ -175,7 +177,7 @@ fn answered_by<G: herald_ports::Signer>(
 
 /// [`answered_by`], the run's connections prepared from `prepared` and
 /// the press answered under `config`.
-fn answered_over<G: herald_ports::Signer>(
+fn answered_over<G: Signer + Sealer + Random>(
     ((prepared, config), store): ((&Config, &Config), &Failing),
     script: &Script,
     (pressed, at): (&Pressed, Timestamp),

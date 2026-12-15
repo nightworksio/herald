@@ -5,7 +5,11 @@
 use futures_util::stream::{self, StreamExt};
 use herald_config::Config;
 use herald_core::{Event, RouteId, SourceName, Visibility};
-use herald_ports::{Clock, Http, Signer, Store};
+use herald_ports::Store;
+use lunarlight_clock::Clock;
+use lunarlight_crypto::Signer;
+use lunarlight_http::Http;
+use lunarlight_rand::Random;
 
 use super::latest::landed;
 use super::reaching::reachable;
@@ -39,7 +43,7 @@ pub(crate) type Later = Vec<(Event, Vec<RouteId>)>;
 /// as it announces the group (ADR-0045). A route in its quiet hours holds
 /// the event until they end, unless it is urgent, it edits a post and
 /// the route sends edits, or `within` releases it from them (ADR-0096).
-pub async fn announce_within<S: Store, C: Clock, G: Signer, H: Http>(
+pub async fn announce_within<S: Store, C: Clock, G: Signer + Random, H: Http>(
     config: &Config,
     connected: &Connected<H>,
     ports: &Ports<'_, S, C, G>,
@@ -59,7 +63,7 @@ pub async fn announce_within<S: Store, C: Clock, G: Signer, H: Http>(
 
 /// [`announce_within`], what each project last announced left in `later`
 /// for the caller to keep where it is given (ADR-0133).
-pub(crate) async fn announced_within<S: Store, C: Clock, G: Signer, H: Http>(
+pub(crate) async fn announced_within<S: Store, C: Clock, G: Signer + Random, H: Http>(
     (config, connected, ports): (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     (source, event, within): (&SourceName, &Event, Within<'_>),
     run: &str,
@@ -100,6 +104,7 @@ pub(crate) async fn announced_within<S: Store, C: Clock, G: Signer, H: Http>(
                 http,
                 holder: run,
                 lease: config.announce.lease,
+                kept: config.retention.ledger,
                 seen,
                 view: within.view,
                 advised: within.advised.contains(&route.config.route.id),

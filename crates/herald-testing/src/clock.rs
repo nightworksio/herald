@@ -1,6 +1,6 @@
 use std::sync::{Arc, Mutex};
 
-use herald_ports::Clock;
+use lunarlight_clock::Clock;
 
 use crate::lock;
 use jiff::{SignedDuration, Timestamp};

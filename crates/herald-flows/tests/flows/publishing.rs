@@ -8,14 +8,14 @@ use herald_core::{DestinationName, Feed, FeedItem, Publication};
 use herald_flows::{Connected, Ports, Publishing, Stop, prepare, publish};
 use herald_peers::keys::method;
 use herald_peers::pages::{Log, listing, signed};
-use herald_ports::{Algorithm, CryptoError, Published as _, Secret, Signer};
+use herald_ports::Published as _;
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_crypto::Signer;
 
 use crate::harness::{Failing, Fault, NOON, Script, broken, healthy};
+use crate::serving::{Broken, NEW_KEY, NEW_SEED, Signing};
 
-/// The instance's newest key, as the fake signer reads an Ed25519 key.
-const KEY: &str = "new-federation-key-of-32-bytes!!";
 /// Where the feed's newest page is served.
 const HEAD: &str = "https://owner.example/log/v1/feeds/releases";
 /// Where the discovery document is served.
@@ -65,7 +65,7 @@ impl World {
     fn new(pages: &str, repository: Option<&str>) -> Self {
         let config = config(pages);
         let secrets = FakeSecrets::default()
-            .with("HERALD_KEY", KEY)
+            .with("HERALD_KEY", &herald_testing::ed25519_pem(NEW_SEED))
             .with("HERALD_MARKER", "marker-key")
             .with("GITHUB_TOKEN", "pages-token");
         let prepared =
@@ -234,7 +234,8 @@ fn a_feed_s_log_is_committed_whole_first_and_signed_by_the_newest_key() {
     let world = World::branched();
     world.fed(&[45, 25, 5]);
     world.answering(&first_commit());
-    let (sequence, files, changed) = written(world.published_with(&Sized, NOON));
+    let (sequence, files, changed) =
+        written(world.published_with(&Signing(true, Broken::Nothing), NOON));
     assert_eq!(sequence, 1);
     let names: Vec<&str> = files.iter().map(|(path, _)| path.as_str()).collect();
     assert_eq!(
@@ -272,8 +273,7 @@ fn a_feed_s_log_is_committed_whole_first_and_signed_by_the_newest_key() {
         published: NOON,
     };
     assert_eq!(statement.log, log);
-    let key: [u8; 32] = KEY.as_bytes().try_into().unwrap();
-    assert_eq!(statement.proof.method, method("owner.example", &key));
+    assert_eq!(statement.proof.method, method("owner.example", &NEW_KEY));
     let listed = listing(discovery.as_bytes(), log, HEAD).unwrap();
     assert_eq!(listed.newest, 45);
     assert_eq!(listed.pages.len(), 3);
@@ -423,7 +423,8 @@ fn each_refusal_of_the_branch_stops_the_writing_saying_why() {
         (
             vec![],
             Stop::Unreachable(format!(
-                "the host could not be reached: nothing scripted for {head}"
+                "https://api.github.com/repos/owner/site/git/ref/heads/herald-pages broke off before it answered: {}",
+                herald_testing::UNSCRIPTED
             )),
         ),
         (
@@ -469,42 +470,6 @@ fn an_unreadable_answer_for_the_head_s_commit_the_tree_or_the_commit_stops_the_w
     }
 }
 
-/// A signer whose signatures are as long as an Ed25519 signature, as a
-/// reader of the log demands.
-struct Sized;
-
-impl Signer for Sized {
-    async fn sign(
-        &self,
-        _: Algorithm,
-        key: &Secret,
-        message: &[u8],
-    ) -> Result<Vec<u8>, CryptoError> {
-        Ok(herald_testing::fake_ed25519(
-            key.expose().as_bytes(),
-            message,
-        ))
-    }
-
-    async fn public(&self, algorithm: Algorithm, key: &Secret) -> Result<Vec<u8>, CryptoError> {
-        FakeSigner.public(algorithm, key).await
-    }
-}
-
-struct Unsigning;
-
-impl Signer for Unsigning {
-    async fn sign(&self, _: Algorithm, key: &Secret, _: &[u8]) -> Result<Vec<u8>, CryptoError> {
-        Err(CryptoError::BadKey {
-            name: key.name().to_owned(),
-        })
-    }
-
-    async fn public(&self, algorithm: Algorithm, key: &Secret) -> Result<Vec<u8>, CryptoError> {
-        FakeSigner.public(algorithm, key).await
-    }
-}
-
 #[test]
 fn a_store_or_key_that_fails_stops_the_writing_and_another_run_s_writes_each_time_too() {
     for fault in [
@@ -538,7 +503,7 @@ fn a_store_or_key_that_fails_stops_the_writing_and_another_run_s_writes_each_tim
     );
     world.store.fault = Fault::Nothing;
     assert!(matches!(
-        world.published_with(&Unsigning, NOON),
+        world.published_with(&Signing(false, Broken::Sign), NOON),
         Err(Stop::Proof(why)) if why.starts_with("the static log could not be signed: ")
     ));
 }

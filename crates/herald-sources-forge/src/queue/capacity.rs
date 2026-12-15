@@ -4,9 +4,10 @@
 
 use herald_core::{Overviews, Running, Unread, Visibility};
 use herald_kinds::Unpolled;
-use herald_ports::{DynHttp, Erased, Http as _};
+use herald_ports::{Answered as _, Answering as _};
 use herald_wire::answered;
 use jiff::Timestamp;
+use lunarlight_http::DynHttp;
 use serde::Deserialize;
 
 use super::{Opened, PAGE};
@@ -198,7 +199,7 @@ impl Opened<'_> {
     /// Where a listing could not be asked, or answered what is no listing.
     pub async fn capacity(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         visibility: Visibility,
     ) -> Result<Overviews, Unpolled> {
         let path = self.origin.path();
@@ -241,7 +242,7 @@ impl Opened<'_> {
         let mut overviews = Overviews::default();
         for (listing, queued, page) in &listings {
             let asked = self.origin.get(listing, self.token)?;
-            let answer = http.send(asked).await.map_err(Unpolled::unreachable)?;
+            let answer = http.answer(asked).await.map_err(Unpolled::unreachable)?;
             if let Some(limited) = limited(self.origin.forge(), self.runs_what(), &answer) {
                 return Err(limited);
             }
@@ -261,7 +262,7 @@ impl Opened<'_> {
                 });
             }
             answered(self.runs_what(), &answer).map_err(Unpolled::unread)?;
-            let (runs, listed) = self.listed_runs(&answer.body, *queued, visibility)?;
+            let (runs, listed) = self.listed_runs(answer.whole(), *queued, visibility)?;
             if listed >= *page {
                 overviews.unread.push(unread(format!(
                     "{MORE} {page} of its runs; only those {page} are counted"

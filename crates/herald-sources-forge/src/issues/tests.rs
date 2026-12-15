@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use herald_core::{Attribute, Identity, Validators};
-use herald_ports::Response;
 use herald_testing::ScriptedHttp;
+use lunarlight_http::{Headers, Response};
 use serde_json::{Value, json};
 
 use super::*;
@@ -30,11 +30,13 @@ fn repository() -> Repository {
 
 fn answer(status: u16, body: &Value, etag: Option<&str>) -> Response {
     Response {
+        most: usize::MAX,
         status,
-        headers: etag
-            .map(|etag| vec![("etag".to_owned(), etag.to_owned())])
-            .unwrap_or_default(),
-        body: body.to_string().into_bytes(),
+        headers: Headers::received(
+            etag.map(|etag| vec![("etag".to_owned(), etag.to_owned())])
+                .unwrap_or_default(),
+        ),
+        body: Some(body.to_string().into_bytes()),
     }
 }
 
@@ -279,7 +281,7 @@ fn polled(
         token: None,
         choice: &choice,
     };
-    let http = Erased(http as &dyn DynHttp);
+    let http = http as &dyn DynHttp;
     let asked = pollster::block_on(asking.asked(&http, cursor))?;
     let found = asking.read(&asked, &repository())?;
     Ok((asked.changed(), found))
@@ -557,7 +559,7 @@ fn a_listing_that_cannot_be_read_is_named_in_the_poll_s_reason() {
         token: None,
         choice: &choice,
     };
-    let http = Erased(&unlinked as &dyn DynHttp);
+    let http = &unlinked as &dyn DynHttp;
     let asked = pollster::block_on(asking.asked(&http, None)).unwrap();
     let lost = Repository {
         page: None,
@@ -681,7 +683,7 @@ fn a_confidential_gitlab_issue_is_announced_only_where_asked_and_then_as_private
             token: None,
             choice: &choice,
         };
-        let erased = Erased(&http as &dyn DynHttp);
+        let erased = &http as &dyn DynHttp;
         let asked = pollster::block_on(asking.asked(&erased, None)).unwrap();
         assert!(http.asked()[0].0.ends_with(path), "{}", http.asked()[0].0);
         let found = asking.read(&asked, &repository()).unwrap();
@@ -808,7 +810,8 @@ fn an_issue_listing_held_to_its_mark_is_read_past_a_page_holding_an_issue_change
     };
     let next = "<https://api.github.com/repos/o/r/issues?page=2>; rel=\"next\"";
     let first = Response {
-        headers: vec![("link".to_owned(), next.to_owned())],
+        most: usize::MAX,
+        headers: Headers::received(vec![("link".to_owned(), next.to_owned())]),
         ..answer(
             200,
             &json!([issue(
@@ -842,7 +845,8 @@ fn an_issue_listing_held_to_its_mark_is_read_past_a_page_holding_an_issue_change
 #[test]
 fn a_first_poll_of_gitea_s_issues_marks_them_read_when_the_forge_answered() {
     let dated = |date: &str| Response {
-        headers: vec![("date".to_owned(), date.to_owned())],
+        most: usize::MAX,
+        headers: Headers::received(vec![("date".to_owned(), date.to_owned())]),
         ..answer(200, &json!([issue(4, "open", &json!({}))]), None)
     };
     let answered = "Wed, 18 Nov 2026 12:00:00 GMT";

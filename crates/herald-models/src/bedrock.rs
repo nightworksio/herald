@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use herald_core::{Answer, Question};
-use herald_ports::Secret;
+use lunarlight_secret::Secret;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -27,11 +27,11 @@ pub struct Keys {
     /// The region, such as `eu-west-1`.
     pub region: String,
     /// The access key's id.
-    pub access_key_id: Secret,
+    pub access_key_id: Secret<String>,
     /// The secret access key.
-    pub secret_access_key: Secret,
+    pub secret_access_key: Secret<String>,
     /// A session token, where the credentials are temporary.
-    pub session_token: Option<Secret>,
+    pub session_token: Option<Secret<String>>,
 }
 
 /// Whether `region` is written as AWS writes a region's name: lowercase
@@ -45,7 +45,7 @@ pub fn region(region: &str) -> bool {
 }
 
 /// `text` with every byte but an unreserved one percent-encoded, as a
-/// path segment and a signature's canonical URI write it.
+/// path segment writes it.
 fn encoded(text: &str) -> String {
     text.bytes().fold(String::new(), |mut written, byte| {
         if byte.is_ascii_alphanumeric() || b"-._~".contains(&byte) {
@@ -65,13 +65,6 @@ fn at(segment: &str) -> String {
 /// Where `model` is asked, below the base.
 pub(crate) fn path(model: &str) -> String {
     at(&encoded(model))
-}
-
-/// Where `model` is asked, below the base, as a signature's canonical URI
-/// writes it: each segment encoded once more.
-#[must_use]
-pub fn canonical(model: &str) -> String {
-    at(&encoded(&encoded(model)))
 }
 
 /// The body asking `questions` of `state`, answered within `tokens`.

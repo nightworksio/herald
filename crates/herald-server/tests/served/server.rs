@@ -14,19 +14,21 @@ use std::pin::Pin;
 use std::time::Duration;
 
 use futures_util::FutureExt as _;
-use herald_compose::Capped;
 use herald_config::{Config, Uses, load};
 use herald_core::{DestinationName, Hold, Identity, Pending, RouteId, Subscription};
 use herald_flows::{Connected, Handing, Keys, Ports, Serving, Stop, prepare};
 use herald_ports::{
-    Admitted, Clock as _, Deliveries, Http, HttpError, Keyring, KnownKey, Request, Response,
-    Secret, StoreError, Subscriptions, Waiting as _,
+    Admitted, Deliveries, Keyring, KnownKey, StoreError, Subscriptions, Waiting as _,
 };
 use herald_records::MemoryKeyring;
 use herald_server::{Heard, HostTimers, Limits, Listener, serve};
 use herald_testing::{
     FakeClock, FakeSecrets, FakeSigner, FakeStore, FakeVerifier, ScriptedSockets,
 };
+use lunarlight_clock::Clock as _;
+use lunarlight_http::{Headers, Http, HttpError, Request, Response};
+use lunarlight_pace::AtOnce;
+use lunarlight_secret::Secret;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::Notify;
@@ -83,9 +85,9 @@ keys = [{ secret = "HERALD_KEY" }]
 
 fn secrets() -> FakeSecrets {
     FakeSecrets::default()
-        .with("HERALD_ACTIVITYPUB_KEY", "the-key")
+        .with("HERALD_ACTIVITYPUB_KEY", &herald_testing::rsa_pem(1))
         .with("HERALD_WEBHOOK", "hook-secret")
-        .with("HERALD_KEY", "new-federation-key-of-32-bytes!!")
+        .with("HERALD_KEY", &herald_testing::ed25519_pem(0x4e))
 }
 
 /// An `Http` that answers every request 202 once `open` lets it.
@@ -100,11 +102,7 @@ impl Http for Gate {
         if self.gated {
             self.open.notified().await;
         }
-        Ok(Response {
-            status: 202,
-            headers: Vec::new(),
-            body: Vec::new(),
-        })
+        Ok(Response::new(202, Headers::new(), Vec::new()))
     }
 }
 
@@ -138,7 +136,7 @@ struct World {
     connected: Connected<Gate>,
     store: FakeStore,
     keyring: Remembered,
-    public: Capped<Gate>,
+    public: AtOnce<Gate>,
     clock: FakeClock,
     sockets: ScriptedSockets,
     stepping: bool,
@@ -172,7 +170,7 @@ impl World {
                 keys: MemoryKeyring::new(8),
                 unforgetting: false,
             },
-            public: Capped::new(http.clone(), std::num::NonZeroUsize::new(2).unwrap()),
+            public: AtOnce::new(http.clone(), std::num::NonZeroUsize::new(2).unwrap()),
             clock: FakeClock::at("2027-01-15T08:00:00Z".parse().unwrap()),
             sockets: ScriptedSockets::default(),
             stepping: false,
@@ -773,7 +771,7 @@ async fn a_round_is_run_where_its_request_carries_the_round_secret() {
     let (listener, address) = listening().await;
     let heard = RefCell::new(Vec::new());
     let stop = Notify::new();
-    let secret = Secret::new("HERALD_ROUND_SECRET", "s3cret");
+    let secret = Secret::named("HERALD_ROUND_SECRET", "s3cret");
     let held = Limits {
         secret: Some(&secret),
         ..limits()
@@ -949,7 +947,7 @@ async fn a_poll_round_steps_the_merge_queues_the_server_runs_after_the_poll_and_
     let (listener, address) = listening().await;
     let heard = RefCell::new(Vec::new());
     let stop = Notify::new();
-    let secret = Secret::new("HERALD_ROUND_SECRET", "s3cret");
+    let secret = Secret::named("HERALD_ROUND_SECRET", "s3cret");
     let held = Limits {
         secret: Some(&secret),
         ..limits()

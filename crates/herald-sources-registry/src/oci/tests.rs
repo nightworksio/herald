@@ -1,6 +1,7 @@
 use herald_core::SecretRef;
 use herald_kinds::{Bound, Fault, Polling, Remembers, SourceConfig, SourceKind};
-use herald_ports::{Request, Response, Secret};
+use lunarlight_http::{Headers, Request, Response};
+use lunarlight_secret::{Secret, SecretText};
 
 use super::*;
 use crate::Declared;
@@ -17,15 +18,16 @@ pub(super) const DATE: &str = "Tue, 17 Nov 2026 12:00:00 GMT";
 /// An answer of `status` with `body`, dated [`DATE`].
 pub(super) fn answer(status: u16, body: &str) -> Response {
     Response {
+        most: usize::MAX,
         status,
-        headers: vec![("Date".to_owned(), DATE.to_owned())],
-        body: body.as_bytes().to_vec(),
+        headers: Headers::received([("Date", DATE)]),
+        body: Some(body.as_bytes().to_vec()),
     }
 }
 
 /// `response` with the header `name` set to `value`.
 pub(super) fn with(mut response: Response, name: &str, value: &str) -> Response {
-    response.headers.push((name.to_owned(), value.to_owned()));
+    response.headers.add(name, SecretText::plain(value));
     response
 }
 
@@ -35,7 +37,7 @@ pub(super) fn header(request: &Request, name: &str) -> Option<String> {
         .headers
         .iter()
         .find(|(held, _)| held.eq_ignore_ascii_case(name))
-        .map(|(_, value)| value.expose())
+        .map(|(_, value)| value.expose().to_string())
 }
 
 /// A token named `TOKEN`.
@@ -46,12 +48,15 @@ pub(super) fn token() -> SecretRef {
 }
 
 /// The token named `TOKEN`, read as `secret`.
-pub(super) fn read_token() -> Secret {
-    Secret::new("TOKEN", "secret")
+pub(super) fn read_token() -> Secret<String> {
+    Secret::named("TOKEN", "secret")
 }
 
 /// The registry `options` name, asked with `token`.
-pub(super) fn reaching(options: &OciOptions, token: Option<Secret>) -> herald_wire::oci::Reached {
+pub(super) fn reaching(
+    options: &OciOptions,
+    token: Option<Secret<String>>,
+) -> herald_wire::oci::Reached {
     options.reached(token)
 }
 
@@ -144,6 +149,7 @@ fn an_oci_cursor_remembers_every_tag_each_as_long_as_its_identity_may_grow() {
             per: 1,
             beside: 0,
             besides: &[],
+            every: true,
         })
     );
     let hub = OciSource::new(OciOptions {
@@ -160,6 +166,7 @@ fn an_oci_cursor_remembers_every_tag_each_as_long_as_its_identity_may_grow() {
             per: 1,
             beside: 0,
             besides: &[],
+            every: true,
         })
     );
     let catalog = OciSource::new(catalogued("https://registry.example"));

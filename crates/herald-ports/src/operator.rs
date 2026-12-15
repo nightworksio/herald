@@ -3,7 +3,7 @@
 
 use std::fmt;
 
-use crate::secret::Secret;
+use lunarlight_secret::Secret;
 
 /// What an operator's token is named as wherever it would be shown.
 pub const OPERATOR_TOKEN: &str = "the operator's sign-in";
@@ -12,18 +12,18 @@ pub const OPERATOR_TOKEN: &str = "the operator's sign-in";
 /// names it alone; it implements no serialising, so no record, answer or
 /// log line can hold it; it cannot be copied; and its value is overwritten
 /// with zeroes when it is dropped.
-pub struct OperatorToken(Secret);
+pub struct OperatorToken(Secret<String>);
 
 impl OperatorToken {
     /// The token `value` the forge answered a sign-in with.
     #[must_use]
     pub fn new(value: impl Into<String>) -> Self {
-        Self(Secret::new(OPERATOR_TOKEN, value))
+        Self(Secret::named(OPERATOR_TOKEN, value))
     }
 
     /// The token as a request sends it, for the adapter that sends it.
     #[must_use]
-    pub fn sent(&self) -> Secret {
+    pub fn sent(&self) -> Secret<String> {
         self.0.clone()
     }
 }
@@ -42,9 +42,11 @@ impl fmt::Display for OperatorToken {
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_http::{Method, Request};
+    use lunarlight_secret::SecretText;
+
     use super::*;
-    use crate::http::{Method, Request};
-    use crate::secret::SecretText;
+    use crate::Asking as _;
 
     const VALUE: &str = "shown-nowhere";
 
@@ -66,7 +68,7 @@ mod tests {
             Method::Get,
             SecretText::plain("https://api.github.com/user"),
         )
-        .bearer(token.sent());
+        .bearing(token.sent());
         assert!(!format!("{request:?}").contains(VALUE));
         assert_eq!(token.sent().expose(), VALUE);
     }

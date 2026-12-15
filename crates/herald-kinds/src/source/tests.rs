@@ -1,7 +1,9 @@
 use std::future::ready;
 
 use herald_core::{Cursor, Kind, Polled, SecretRef};
-use herald_ports::{Base, Boxed, DynHttp, Secret};
+use herald_ports::{Base, Boxed};
+use lunarlight_http::DynHttp;
+use lunarlight_secret::Secret;
 
 use super::*;
 
@@ -16,7 +18,7 @@ struct Plain {
 
 /// A source that answers nothing new.
 #[derive(Debug)]
-struct Quiet(Option<Secret>, String);
+struct Quiet(Option<Secret<String>>, String);
 
 impl Poll for Quiet {
     fn api(&self) -> &str {
@@ -160,7 +162,7 @@ fn a_source_takes_no_webhook_and_no_moving_tag_where_its_kind_keeps_the_defaults
     assert!(source.merge_reader(&merging, None).is_none());
     let with = crate::WriteWith {
         merging: &merging,
-        credential: Credential::Named(Secret::new("HERALD_MERGE", "write-value")),
+        credential: Credential::Named(Secret::named("HERALD_MERGE", "write-value")),
     };
     assert!(source.merge_writer(with).is_none());
 }
@@ -175,7 +177,7 @@ fn a_source_names_a_route_only_where_its_options_route_to_it() {
 #[test]
 fn a_source_polls_with_the_token_it_is_given() {
     let source = Source::new(tokened());
-    let polling = source.poller(Some(Credential::Named(Secret::new("TOKEN", "t"))), false);
+    let polling = source.poller(Some(Credential::Named(Secret::named("TOKEN", "t"))), false);
     assert_eq!(polling.api(), "https://plain.example");
     let (Polling::One(poll), Polling::One(untokened)) = (polling, source.poller(None, false))
     else {
@@ -384,7 +386,7 @@ fn an_owner_by_default_registers_no_webhook_on_its_members() {
         linked: None,
     };
     assert_eq!(Members.registering(), Registering::Never);
-    let secret = Secret::new("HOOK", "s");
+    let secret = Secret::named("HOOK", "s");
     assert_eq!(
         pollster::block_on(Members.register(
             &crate::reach::tests::Silent,
@@ -404,16 +406,16 @@ fn an_owner_by_default_registers_no_webhook_on_its_members() {
 #[test]
 fn an_owner_by_default_polls_each_member_on_its_own_and_follows_no_events() {
     struct Nowhere;
-    impl herald_ports::Http for Nowhere {
+    impl lunarlight_http::Http for Nowhere {
         #[expect(
             clippy::unused_async_trait_impl,
             reason = "a fake answers at once, and is written as the async trait it fakes"
         )]
         async fn send(
             &self,
-            _: herald_ports::Request,
-        ) -> Result<herald_ports::Response, herald_ports::HttpError> {
-            Err(herald_ports::HttpError::TimedOut)
+            _: lunarlight_http::Request,
+        ) -> Result<lunarlight_http::Response, lunarlight_http::HttpError> {
+            Err(herald_testing::late())
         }
     }
     let member = |name: &str| herald_core::Listed {
@@ -790,6 +792,7 @@ fn a_cursor_remembering_every_identity_takes_each_one_s_bytes_beside_the_rest() 
         per: 1,
         beside: 0,
         besides: &[],
+        every: true,
     };
     assert_eq!(remembers.bytes(), 1000 + Remembers::REST);
     assert!(remembers.fits(1000 + Remembers::REST));
@@ -886,4 +889,20 @@ fn a_pull_reaches_its_feed_s_origin_alone_and_checks_nothing_of_its_own() {
     assert_eq!((crate::MOST_OPEN, crate::MOST_PULLS), (500, 100));
     assert_eq!(plain.peering(), None);
     assert!(plain.joined("https://peer.example").is_none());
+}
+
+#[test]
+fn a_bound_is_the_store_s_where_it_fitted_else_the_options_where_they_name_one() {
+    assert_eq!(Bound::of(true, true), Bound::Fitted);
+    assert_eq!(Bound::of(true, false), Bound::Fitted);
+    assert_eq!(Bound::of(false, true), Bound::Named);
+    assert_eq!(Bound::of(false, false), Bound::Default);
+}
+
+#[test]
+fn a_name_takes_the_longest_oci_tag_with_its_quotes_and_separator_and_no_more_than_five_beside() {
+    let longest = 128;
+    let quoted = format!("\"{}\",", "t".repeat(longest)).len();
+    assert!(quoted <= Remembers::NAME);
+    assert_eq!(Remembers::NAME - longest, 5);
 }

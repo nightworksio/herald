@@ -4,8 +4,11 @@
 
 use std::collections::BTreeMap;
 
+use herald_core::itself::USER_AGENT;
 use herald_core::{DestinationName, socket_under};
-use herald_ports::{Method, Request, Response, Secret, SecretText};
+use herald_ports::{Answered as _, Asking as _};
+use lunarlight_http::{Method, Request, Response};
+use lunarlight_secret::{Secret, SecretText};
 use serde_json::{Value, json};
 
 use crate::interact::{Interacting, Received};
@@ -40,7 +43,7 @@ impl Interacting {
     /// The request that opens a Socket Mode connection with the app-level
     /// token `app`.
     #[must_use]
-    pub fn opening(&self, app: &Secret) -> Request {
+    pub fn opening(&self, app: &Secret<String>) -> Request {
         Request::new(
             Method::Post,
             SecretText::plain(format!("{}/{}", self.api(), APPS_CONNECTIONS_OPEN.name())),
@@ -49,8 +52,8 @@ impl Interacting {
             "Content-Type",
             SecretText::plain("application/x-www-form-urlencoded"),
         )
-        .identified()
-        .bearer(app.clone())
+        .identified(USER_AGENT)
+        .bearing(app.clone())
     }
 
     /// What the envelope `frame`, carried to `destination`, asks of a driver.
@@ -129,7 +132,7 @@ impl Interacting {
 /// What Slack said, where it opened none, or that the address lies outside
 /// `domains`.
 pub fn opened(response: &Response, domains: &[&str]) -> Result<String, String> {
-    let body: Value = serde_json::from_slice(&response.body).unwrap_or(Value::Null);
+    let body: Value = serde_json::from_slice(response.whole()).unwrap_or(Value::Null);
     let url = body
         .get("url")
         .and_then(Value::as_str)

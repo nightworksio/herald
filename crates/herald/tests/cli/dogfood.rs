@@ -14,7 +14,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use herald::{Connection, Connector, DONE, run};
-use herald_ports::{Http, HttpError, Method, Request, Response};
+use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response};
 use serde_json::{Value, json};
 
 const FIXTURES: &str = "http://127.0.0.1:8787";
@@ -37,12 +37,13 @@ struct Platform {
 
 fn answer(status: u16, body: &Value) -> Response {
     Response {
+        most: usize::MAX,
         status,
-        headers: Vec::new(),
+        headers: Headers::new(),
         body: if body.is_null() {
-            Vec::new()
+            Some(Vec::new())
         } else {
-            body.to_string().into_bytes()
+            Some(body.to_string().into_bytes())
         },
     }
 }
@@ -167,7 +168,7 @@ impl State {
 impl Http for Platform {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
         let mut state = self.state.lock().unwrap();
-        let url = request.url.expose();
+        let url = request.url.expose().to_string();
         let body: Value = serde_json::from_slice(&request.body).unwrap_or(Value::Null);
         if let Some(method) = url.strip_prefix(
             "https://results.example/twirp/github.actions.results.api.v1.CacheService/",
@@ -180,11 +181,7 @@ impl Http for Platform {
                 return Ok(answer(201, &Value::Null));
             }
             let held = state.cache.get(key).cloned().unwrap_or_default();
-            return Ok(Response {
-                status: 200,
-                headers: Vec::new(),
-                body: held,
-            });
+            return Ok(Response::new(200, Headers::new(), held));
         }
         let path = url.strip_prefix(FIXTURES).unwrap_or_default().to_owned();
         let (status, answered) = if let Some(github) = path.strip_prefix("/github") {

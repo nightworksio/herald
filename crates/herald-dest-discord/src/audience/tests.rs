@@ -1,5 +1,5 @@
-use herald_ports::Secret;
 use herald_testing::ScriptedHttp;
+use lunarlight_secret::Secret;
 
 use super::*;
 use crate::RouteOptions;
@@ -7,7 +7,7 @@ use crate::RouteOptions;
 #[test]
 fn a_path_holding_a_dot_segment_is_never_asked() {
     let discord = Discord::new(
-        herald_ports::Credential::Bot(Secret::new("HERALD_DISCORD_TOKEN", "test-token")),
+        herald_ports::Credential::Bot(Secret::named("HERALD_DISCORD_TOKEN", "test-token")),
         RouteOptions::default(),
         None,
     );

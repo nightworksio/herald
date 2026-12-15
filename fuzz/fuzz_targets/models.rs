@@ -7,8 +7,9 @@ use std::collections::BTreeMap;
 
 use herald_core::{Options, Question};
 use herald_models::{Asked, KeyHeader, Model, Speaks, bedrock};
-use herald_ports::{Response, Secret};
 use libfuzzer_sys::fuzz_target;
+use lunarlight_http::{Headers, Response};
+use lunarlight_secret::Secret;
 
 fuzz_target!(|bytes: &[u8]| {
     let options = Options::new(BTreeMap::from([
@@ -41,8 +42,8 @@ fuzz_target!(|bytes: &[u8]| {
             tokens: 512,
             aws: Some(bedrock::Keys {
                 region: "eu-west-1".to_owned(),
-                access_key_id: Secret::new("AWS_ACCESS_KEY_ID", "AKIDEXAMPLE"),
-                secret_access_key: Secret::new("AWS_SECRET_ACCESS_KEY", "fuzzed"),
+                access_key_id: Secret::named("AWS_ACCESS_KEY_ID", "AKIDEXAMPLE"),
+                secret_access_key: Secret::named("AWS_SECRET_ACCESS_KEY", "fuzzed"),
                 session_token: None,
             }),
             binding: Some("AI".to_owned()),
@@ -52,11 +53,7 @@ fuzz_target!(|bytes: &[u8]| {
             Asked::Bound(inference) => inference.inputs,
         };
         assert!(asked.len() > state.len());
-        let response = Response {
-            status: 200,
-            headers: Vec::new(),
-            body: bytes.to_vec(),
-        };
+        let response = Response::new(200, Headers::new(), bytes.to_vec());
         if let Ok(answers) = model.answers(&response, &questions) {
             assert!(answers.keys().all(|id| id == "priority"));
             assert!(bytes.len() <= 4_096);

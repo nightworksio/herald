@@ -7,10 +7,12 @@ use herald_core::{Sent, Waits};
 use herald_kinds::Probe;
 use herald_oauth::microsoft::{self, App};
 use herald_oauth::{Held, Service, google};
-use herald_ports::{
-    Dial, DynHttp, DynSigner, HttpError, Opening, Request, SecretText, Stream, Streams,
-};
+use herald_ports::{Opening, Unread};
 use jiff::Timestamp;
+use lunarlight_crypto::DynSigner;
+use lunarlight_http::{DynHttp, HttpError, Request, UnansweredKind};
+use lunarlight_secret::SecretText;
+use lunarlight_socket::{Dial, Dialer as _, DynDialer, DynStream, Stream as _};
 
 pub use dialogue::{
     Act, Auth, Errand, Garbled, INJECTED, LINE_MOST, REPLY_LINES, REPLY_MOST, Replies, Reply, SMTP,
@@ -36,6 +38,9 @@ pub const SMTPUTF8: &str = "https://www.rfc-editor.org/rfc/rfc6531.html";
 /// Exchange Online lets an administrator allow, the largest bound of a
 /// service herald sends through.
 pub const SMTP_BYTES: usize = GRAPH_MOST;
+
+/// The most bytes one read of a server's replies takes.
+const READ: usize = 8_192;
 
 /// The scope Google gives a token for to sign in to its SMTP server by
 /// XOAUTH2 (<https://developers.google.com/workspace/gmail/imap/xoauth2-protocol>).
@@ -185,14 +190,25 @@ impl Smtp {
     }
 
     /// The host and port it connects to, and no other, and how each
-    /// connection opens.
+    /// connection opens, where a connection can be made to its host.
     #[must_use]
-    pub fn to(&self) -> Dial<'_> {
-        Dial {
-            host: &self.host,
-            port: self.port,
-            opening: self.opening,
-        }
+    pub fn to(&self) -> Option<Dial> {
+        self.dial().ok()
+    }
+
+    /// Where its connections go and how each opens.
+    ///
+    /// # Errors
+    ///
+    /// Where its host is neither a host name nor an address, which no
+    /// connection is made to.
+    fn dial(&self) -> Result<Dial, HttpError> {
+        self.opening
+            .dial(&self.host, self.port)
+            .map_err(|undialled| {
+                let place = SecretText::plain(format!("{}:{}", self.host, self.port));
+                HttpError::new(UnansweredKind::Unconnected, &place, undialled)
+            })
     }
 
     /// The base URLs its `Http` reaches, and no other: the sign-in of the
@@ -210,7 +226,7 @@ impl Smtp {
         http: &dyn DynHttp,
         (signer, now): (&dyn DynSigner, Timestamp),
         waits: Waits,
-    ) -> Result<Result<Auth, String>, HttpError> {
+    ) -> Result<Result<Auth, String>, Unread> {
         let (username, oauth) = match &self.login {
             Login::Password(auth) => return Ok(Ok(auth.clone())),
             Login::Oauth { username, oauth } => (username, oauth),
@@ -236,11 +252,11 @@ impl Smtp {
     /// When a connection could not be made, or broke.
     pub async fn send(
         &self,
-        (http, streams): (&dyn DynHttp, &dyn Streams),
+        (http, streams): (&dyn DynHttp, &dyn DynDialer),
         (written, places): (&Written, &[Position]),
         signing: (&dyn DynSigner, Timestamp),
         waits: Waits,
-    ) -> Result<Sent, HttpError> {
+    ) -> Result<Sent, Unread> {
         let auth = match self.auth(http, signing, waits).await? {
             Ok(auth) => auth,
             Err(why) => return Ok(Sent::Refused(why)),
@@ -254,7 +270,7 @@ impl Smtp {
     /// signs in and says `QUIT` before any `MAIL FROM`, sending nothing.
     pub async fn probe(
         &self,
-        (http, streams): (&dyn DynHttp, &dyn Streams),
+        (http, streams): (&dyn DynHttp, &dyn DynDialer),
         signing: (&dyn DynSigner, Timestamp),
     ) -> Probe {
         let auth = match self.auth(http, signing, Waits::DEFAULT).await {
@@ -278,16 +294,18 @@ impl Smtp {
     /// One session with the server through `streams`, for `errand`.
     async fn converse(
         &self,
-        streams: &dyn Streams,
+        streams: &dyn DynDialer,
         auth: &Auth,
         errand: Errand<'_>,
         waits: Waits,
-    ) -> Result<Sent, HttpError> {
-        let mut stream = streams.open(&self.host, self.port, self.opening).await?;
+    ) -> Result<Sent, Unread> {
+        let dial = self.dial()?;
+        let place = dial.place();
+        let mut stream = streams.dial(dial).await?;
         let starttls = self.opening == Opening::StartTls;
         let mut session = Session::new(&self.hello, starttls, auth, errand, waits);
         let mut replies = Replies::default();
-        let mut reply = match read(&mut *stream, &mut replies).await? {
+        let mut reply = match read((&mut *stream, &place), &mut replies).await? {
             Ok(reply) => Some(reply),
             Err(garbled) => return Ok(Sent::Refused(garbled.why().to_owned())),
         };
@@ -305,12 +323,12 @@ impl Smtp {
                 }
                 Act::Quit(sent) => {
                     drop(stream.write(SecretText::plain("QUIT\r\n")).await);
-                    drop(read(&mut *stream, &mut replies).await);
+                    drop(read((&mut *stream, &place), &mut replies).await);
                     return Ok(sent);
                 }
             };
             stream.write(said).await?;
-            reply = match read(&mut *stream, &mut replies).await? {
+            reply = match read((&mut *stream, &place), &mut replies).await? {
                 Ok(reply) => Some(reply),
                 Err(garbled) => return Ok(Sent::Refused(garbled.why().to_owned())),
             };
@@ -324,21 +342,24 @@ impl Smtp {
 ///
 /// When the connection broke or closed before a whole reply.
 async fn read(
-    stream: &mut dyn Stream,
+    (stream, place): (&mut dyn DynStream, &SecretText),
     replies: &mut Replies,
 ) -> Result<Result<Reply, Garbled>, HttpError> {
+    let mut buffer = vec![0; READ];
     loop {
         match replies.reply() {
             Ok(Some(reply)) => return Ok(Ok(reply)),
             Ok(None) => {}
             Err(garbled) => return Ok(Err(garbled)),
         }
-        let bytes = stream.read().await?;
-        if bytes.is_empty() {
-            return Err(HttpError::unreachable(format!(
-                "{SMTP} closed the connection before its reply"
-            )));
-        }
-        replies.take(&bytes);
+        let read = stream.read(&mut buffer).await?;
+        let Some(bytes) = buffer.get(..read).filter(|bytes| !bytes.is_empty()) else {
+            return Err(HttpError::new(
+                UnansweredKind::Broken,
+                place,
+                format!("{SMTP} closed the connection before its reply"),
+            ));
+        };
+        replies.take(bytes);
     }
 }

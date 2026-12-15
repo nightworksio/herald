@@ -14,7 +14,7 @@ use herald_compose::Composed;
 use herald_config::{Config, Uses};
 use herald_environment::SystemClock;
 use herald_flows::trial_previewed;
-use herald_ports::Clock as _;
+use lunarlight_clock::Clock as _;
 
 use crate::asking::Asking;
 use crate::connect::Connect;
@@ -92,12 +92,12 @@ pub(crate) async fn tried(
             }
         }
     }
-    posting(
+    Box::pin(posting(
         config,
         (&vars, &run),
         trying.connect,
         (asking.out, &command, &named),
-    )
+    ))
     .await
 }
 

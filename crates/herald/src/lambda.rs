@@ -13,20 +13,25 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use herald_aws::{
     ACCESS_KEY_ID, ENDPOINT_URL, Endpoint, REGION, SECRET_ACCESS_KEY, SESSION_TOKEN, Signing,
-    Unsigned, base_refused, configured, region_refused, signed,
+    Unsigned, base_refused, region_refused, signed,
 };
 use herald_compose::{Composed, Host as _, Hosting, Left, Told};
 use herald_config::{Config, Uses};
 use herald_core::media;
 use herald_environment::{EnvSecrets, SystemClock};
 use herald_flows::{Admission, Inbound, Reply};
-use herald_ports::{Clock as _, Http, Method, Request, Secret, SecretText, Secrets as _};
+use herald_ports::{Answered as _, Answering as _};
 use herald_server::Heard;
 use jiff::Timestamp;
+use lunarlight_aws::configured;
+use lunarlight_aws::lambda::{PayloadError, RequestPayload, response};
+use lunarlight_aws::secrets::{SERVICE as SECRETS_SERVICE, SERVICE_ID as SECRETS_ID};
+use lunarlight_aws_lambda::{Failure, Given, Next, RequestId, Runtime, Stopped};
+use lunarlight_clock::Clock as _;
+use lunarlight_http::{Headers, Http as _, Method, Request, Response};
+use lunarlight_secret::{Secret, SecretText, Secrets as _};
 use serde_json::{Value, json};
 
 use super::output::Logged;
@@ -34,21 +39,18 @@ use super::serving::heard_lines;
 use super::stores::Native;
 use super::{Connect, Connection, STOPPED};
 
-/// Where Lambda's runtime API is, as Lambda sets it.
-const RUNTIME_API: &str = "AWS_LAMBDA_RUNTIME_API";
 /// The function's own name, as Lambda sets it.
 const FUNCTION: &str = "AWS_LAMBDA_FUNCTION_NAME";
 /// The credentials of the function's role, as Lambda sets them.
 pub(crate) const CREDENTIALS: [&str; 3] = [ACCESS_KEY_ID, SECRET_ACCESS_KEY, SESSION_TOKEN];
 /// The service the function's invocations are signed for.
 const SERVICE: &str = "lambda";
-/// The version of the runtime API every path names.
-const VERSION: &str = "2018-06-01";
+/// Lambda's identifier, by which the variable naming its endpoint,
+/// `AWS_ENDPOINT_URL_LAMBDA`, is read.
+const SERVICE_ID: &str = "Lambda";
 /// The variable naming the AWS Secrets Manager secret herald's secrets are
 /// read from (ADR-0135).
 pub(crate) const SECRETS_ARN: &str = "HERALD_SECRETS_ARN";
-/// The service herald's secrets are read from, as its endpoint names it.
-const SECRETS_SERVICE: &str = "secretsmanager";
 /// Secrets Manager's identifier, as the variable naming its endpoint,
 /// `AWS_ENDPOINT_URL_SECRETS_MANAGER`, writes it.
 const SECRETS_ENDPOINT: &str = "secrets_manager";
@@ -76,9 +78,9 @@ enum Unread {
 /// The function's region and its role's credentials, as Lambda sets them.
 struct Role {
     region: String,
-    access_key_id: Secret,
-    secret_access_key: Secret,
-    session_token: Option<Secret>,
+    access_key_id: Secret<String>,
+    secret_access_key: Secret<String>,
+    session_token: Option<Secret<String>>,
 }
 
 impl Role {
@@ -97,14 +99,15 @@ impl Role {
         }
         Ok(Self {
             region,
-            access_key_id: secrets.secret(id).await.map_err(|_| Unread::Unset(id))?,
-            secret_access_key: secrets.secret(key).await.map_err(|_| Unread::Unset(key))?,
-            session_token: secrets.secret(token).await.ok(),
+            access_key_id: secrets.get(id).await.map_err(|_| Unread::Unset(id))?,
+            secret_access_key: secrets.get(key).await.map_err(|_| Unread::Unset(key))?,
+            session_token: secrets.get(token).await.ok(),
         })
     }
 
     /// Where `service` is reached in the function's region, or where the
-    /// variable naming its endpoint, after `variable`, names.
+    /// variable naming the endpoint of the service whose identifier is `id`,
+    /// after `variable`, names.
     ///
     /// # Errors
     ///
@@ -112,22 +115,21 @@ impl Role {
     fn endpoint(
         &self,
         service: &str,
-        variable: &str,
+        (id, variable): (&str, &str),
         vars: &BTreeMap<String, String>,
     ) -> Result<Endpoint, String> {
-        let given = configured(variable, |name| vars.get(name).map(String::as_str));
-        if let Some(why) = given.and_then(base_refused) {
+        let given = configured(id, |name| vars.get(name).cloned());
+        if let Some(why) = given.as_deref().and_then(base_refused) {
             return Err(format!(
                 "{ENDPOINT_URL}_{} or {ENDPOINT_URL} names an endpoint for {service}, but {why}",
                 variable.to_ascii_uppercase()
             ));
         }
-        Ok(Endpoint::new(service, &self.region, given))
+        Ok(Endpoint::new(service, &self.region, given.as_deref()))
     }
 
-    /// `request` to `service` at `endpoint`'s `path`, of the media `kind`,
-    /// with the `x-amz-` headers `amz`, signed with the role's credentials
-    /// at `now`.
+    /// `request` to `service`, of the media `kind`, with the `x-amz-`
+    /// headers `amz`, signed with the role's credentials at `now`.
     ///
     /// # Errors
     ///
@@ -135,14 +137,12 @@ impl Role {
     fn signed(
         &self,
         request: Request,
-        (endpoint, path): (&Endpoint, &str),
         service: &str,
         (kind, amz): (&str, &[(&str, &str)]),
         now: Timestamp,
     ) -> Result<Request, Unsigned> {
         signed(
             request,
-            &endpoint.canonical(path),
             Some(kind),
             amz,
             &Signing {
@@ -151,7 +151,6 @@ impl Role {
                 session_token: self.session_token.as_ref(),
                 region: &self.region,
                 service,
-                host: endpoint.host(),
             },
             now,
         )
@@ -179,7 +178,7 @@ impl Handing {
         Ok(Self {
             function: vars.get(FUNCTION).ok_or(Unread::Unset(FUNCTION))?.clone(),
             endpoint: role
-                .endpoint(SERVICE, SERVICE, vars)
+                .endpoint(SERVICE, (SERVICE_ID, SERVICE), vars)
                 .map_err(Unread::Unsigned)?,
             role,
             most: vars
@@ -202,7 +201,6 @@ impl Handing {
             Request::new(Method::Post, SecretText::plain(self.endpoint.at(&path))).body(event);
         self.role.signed(
             request,
-            (&self.endpoint, &path),
             SERVICE,
             (media::JSON, &[("Invocation-Type", "Event")]),
             now,
@@ -229,14 +227,13 @@ pub(crate) async fn managed(
         Unread::Unsigned(why) => format!("{SECRETS_ARN} names a secret, and {why}"),
     })?;
     let endpoint = role
-        .endpoint(SECRETS_SERVICE, SECRETS_ENDPOINT, vars)
+        .endpoint(SECRETS_SERVICE, (SECRETS_ID, SECRETS_ENDPOINT), vars)
         .map_err(|why| format!("{SECRETS_ARN} names a secret, and {why}"))?;
     let http = connect.reach(endpoint.url())?;
     let body = json!({ "SecretId": arn }).to_string().into_bytes();
     let request = Request::new(Method::Post, SecretText::plain(endpoint.at("/"))).body(body);
     let request = role.signed(
         request,
-        (&endpoint, "/"),
         SECRETS_SERVICE,
         (SECRETS_JSON, &[("Target", GET_SECRET_VALUE)]),
         SystemClock.now(),
@@ -244,17 +241,17 @@ pub(crate) async fn managed(
     let unread = |why: String| format!("the secret {arn} could not be read: {why}");
     let request = request.map_err(|unsigned| unread(unsigned.to_string()))?;
     let response = http
-        .send(request)
+        .answer(request)
         .await
         .map_err(|error| unread(error.to_string()))?;
     if !response.succeeded() {
         return Err(unread(format!(
             "Secrets Manager answered {}{}",
             response.status,
-            refusal(&response.body)
+            refusal(response.whole())
         )));
     }
-    held(arn, &response.body)
+    held(arn, response.whole())
 }
 
 /// The kind of error Secrets Manager's answer `body` names, after a colon,
@@ -300,94 +297,38 @@ fn held(arn: &str, body: &[u8]) -> Result<BTreeMap<String, String>, String> {
         .collect()
 }
 
-/// A request a function URL or an HTTP API carried, as herald reads it.
-struct Carried {
-    method: String,
-    path: String,
-    query: Option<String>,
-    headers: Vec<(String, String)>,
-    body: Vec<u8>,
+/// `request` written again as the event handing it to the function, marked
+/// as herald's own work.
+fn handed(request: &RequestPayload) -> Vec<u8> {
+    let written = request.written();
+    let mut event: Value = serde_json::from_str(&written.expose()).unwrap_or_default();
+    if let Some(event) = event.as_object_mut() {
+        event.insert("herald".to_owned(), WORK.into());
+    }
+    event.to_string().into_bytes()
 }
 
-impl Carried {
-    /// The request an HTTP API's event of payload version 2.0 carries, as a
-    /// function URL sends it.
-    fn of(event: &Value) -> Option<Self> {
-        let method = event.pointer("/requestContext/http/method")?.as_str()?;
-        let text = |key: &str| event.get(key).and_then(Value::as_str);
-        let headers = event
-            .get("headers")
-            .and_then(Value::as_object)
-            .into_iter()
-            .flatten()
-            .filter_map(|(name, value)| Some((name.clone(), value.as_str()?.to_owned())))
-            .collect();
-        let body = text("body").unwrap_or_default();
-        let body = if event.get("isBase64Encoded").and_then(Value::as_bool) == Some(true) {
-            STANDARD.decode(body).ok()?
-        } else {
-            body.as_bytes().to_vec()
-        };
-        Some(Self {
-            method: method.to_owned(),
-            path: text("rawPath").unwrap_or("/").to_owned(),
-            query: text("rawQueryString")
-                .filter(|query| !query.is_empty())
-                .map(ToOwned::to_owned),
-            headers,
-            body,
-        })
-    }
-
-    /// The request as the event handing it to the function again writes it.
-    fn handed(&self) -> Value {
-        json!({
-            "herald": WORK,
-            "requestContext": { "http": { "method": self.method } },
-            "rawPath": self.path,
-            "rawQueryString": self.query.clone().unwrap_or_default(),
-            "headers": self
-                .headers
-                .iter()
-                .map(|(name, value)| (name.clone(), json!(value)))
-                .collect::<serde_json::Map<String, Value>>(),
-            "body": STANDARD.encode(&self.body),
-            "isBase64Encoded": true,
-        })
-    }
-
-    fn answered<'a>(&'a self, headers: &'a [(&'a str, &'a str)]) -> Inbound<'a> {
-        Inbound {
-            method: &self.method,
-            path: &self.path,
-            query: self.query.as_deref(),
-            headers,
-            body: &self.body,
-            peer: None,
-        }
-    }
-}
-
-/// What an HTTP API answers for `reply`.
-pub(crate) fn replied(reply: &Reply) -> Value {
-    let (body, encoded) = match std::str::from_utf8(&reply.body) {
-        Ok(text) => (text.to_owned(), false),
-        Err(_) => (STANDARD.encode(&reply.body), true),
-    };
-    let mut headers = serde_json::Map::new();
-    headers.insert("content-type".to_owned(), reply.kind.into());
+/// The response an HTTP API answers for `reply`.
+fn answered(reply: &Reply) -> Response {
+    let mut headers = Headers::new();
+    headers.add("content-type", SecretText::plain(reply.kind));
     if let Some(after) = reply.retry_after {
-        headers.insert("retry-after".to_owned(), after.to_string().into());
+        headers.add("retry-after", SecretText::plain(after.to_string()));
     }
     for (name, value) in &reply.headers {
-        headers.insert(name.clone(), value.as_str().into());
+        headers.set(name, SecretText::plain(value.as_str()));
     }
-    json!({
-        "statusCode": reply.status,
-        "headers": headers,
-        "body": body,
-        "isBase64Encoded": encoded,
-    })
+    Response::new(reply.status, headers, reply.body.clone())
+}
+
+/// What an HTTP API answers for `reply`, as payload 2.0 writes it.
+///
+/// # Errors
+///
+/// Where its status is not one Lambda answers with.
+pub(crate) fn replied(reply: &Reply) -> Result<SecretText, Failure> {
+    response(&answered(reply))
+        .map_err(|error| Failure::new(Failure::UNWRITABLE_RESPONSE, error.to_string()))
 }
 
 /// The function: herald composed on the native host, and the runtime API
@@ -395,7 +336,7 @@ pub(crate) fn replied(reply: &Reply) -> Value {
 struct Function<'a, 'o> {
     composed: Composed<'a, Native<'a>>,
     runtime: Connection,
-    api: String,
+    lambda: Runtime,
     handing: Option<(Handing, Connection)>,
     out: RefCell<&'a mut Logged<'o>>,
 }
@@ -409,78 +350,96 @@ impl Function<'_, '_> {
         self.out.borrow_mut().told(told);
     }
 
+    /// Says why the function stops, and stops it.
+    fn stopped(&self, stopped: &Stopped) -> u8 {
+        self.log(&Told::error(format!("{stopped}; the function stops")));
+        STOPPED
+    }
+
+    /// What the runtime API said to `request`, given for the invocation
+    /// `id`, saying so where it was lost.
+    ///
+    /// # Errors
+    ///
+    /// Where the runtime API answered with an error of its own.
+    async fn given(&self, id: &RequestId, request: Request) -> Result<Given, Stopped> {
+        let given = Given::of(self.runtime.send(request).await)?;
+        if let Given::Lost(error) = &given {
+            self.log(&Told::error(format!(
+                "the answer to {id} could not be given: {error}"
+            )));
+        }
+        Ok(given)
+    }
+
     /// Every invocation taken from the runtime API and answered, until the
-    /// runtime API cannot be reached.
+    /// runtime API cannot be reached or answers with an error of its own.
     async fn run(self) -> u8 {
         loop {
-            let next = Request::new(
-                Method::Get,
-                SecretText::plain(format!("{}/{VERSION}/runtime/invocation/next", self.api)),
-            );
-            let invoked = match self.runtime.send(next).await {
-                Ok(invoked) if invoked.succeeded() => invoked,
-                Ok(invoked) => {
-                    self.log(&Told::error(format!(
-                        "the runtime API answered {}; the function stops",
-                        invoked.status
-                    )));
-                    return STOPPED;
+            let (id, answered) = match self
+                .lambda
+                .invoked(self.runtime.send(self.lambda.next()).await)
+            {
+                Next::Invoked(invocation) => {
+                    let answered = Box::pin(self.invoked(invocation.event())).await;
+                    if let Err(failure) = &answered {
+                        self.log(&Told::error(failure.message()));
+                    }
+                    (invocation.context().id().clone(), answered)
                 }
-                Err(error) => {
-                    self.log(&Told::error(format!(
-                        "the runtime API could not be reached: {error}; the function stops"
-                    )));
-                    return STOPPED;
-                }
+                Next::Unanswerable(id, failure) => (id, Err(failure)),
+                Next::Again => continue,
+                Next::Stop(stopped) => return self.stopped(&stopped),
             };
-            let id = invoked
-                .header("Lambda-Runtime-Aws-Request-Id")
-                .unwrap_or_default()
-                .to_owned();
-            let event: Value = serde_json::from_slice(&invoked.body).unwrap_or(Value::Null);
-            let (path, body) = match Box::pin(self.invoked(&event)).await {
-                Ok(answer) => ("response", answer),
-                Err(why) => {
-                    self.log(&Told::error(why.as_str()));
-                    (
-                        "error",
-                        json!({ "errorMessage": why, "errorType": "Unanswered" }),
-                    )
-                }
+            let failure = match answered {
+                Ok(answer) => match self.given(&id, self.lambda.answer(&id, &answer)).await {
+                    Ok(Given::Refused(status)) => Failure::refused(status),
+                    Ok(Given::Accepted | Given::Lost(_)) => continue,
+                    Err(stopped) => return self.stopped(&stopped),
+                },
+                Err(failure) => failure,
             };
-            let done = Request::new(
-                Method::Post,
-                SecretText::plain(format!(
-                    "{}/{VERSION}/runtime/invocation/{id}/{path}",
-                    self.api
-                )),
-            )
-            .header("Content-Type", SecretText::plain(media::JSON))
-            .body(body.to_string().into_bytes());
-            if let Err(error) = self.runtime.send(done).await {
-                self.log(&Told::error(format!(
-                    "the answer to {id} could not be given: {error}"
-                )));
+            if let Err(stopped) = self.given(&id, self.lambda.failure(&id, &failure)).await {
+                return self.stopped(&stopped);
             }
         }
     }
 
     /// What the function answers `event`.
-    async fn invoked(&self, event: &Value) -> Result<Value, String> {
+    async fn invoked(&self, event: &[u8]) -> Result<SecretText, Failure> {
         let composed = &self.composed;
-        let handed = event.get("herald").and_then(Value::as_str) == Some(WORK);
-        if let Some(carried) = Carried::of(event) {
-            let headers: Vec<(&str, &str)> = carried
-                .headers
+        let request = match RequestPayload::read(event) {
+            Ok(request) => Some(request),
+            Err(PayloadError::NotHttp) => None,
+            Err(error) => {
+                return Err(Failure::new(Failure::UNREADABLE_EVENT, error.to_string()));
+            }
+        };
+        let event: Value = serde_json::from_slice(event).unwrap_or_default();
+        if let Some(request) = request {
+            let handed = event.get("herald").and_then(Value::as_str) == Some(WORK);
+            let pairs: Vec<(String, String)> = request
+                .headers()
+                .iter()
+                .map(|(name, value)| (name.clone(), value.expose().to_string()))
+                .collect();
+            let headers: Vec<(&str, &str)> = pairs
                 .iter()
                 .map(|(name, value)| (name.as_str(), value.as_str()))
                 .collect();
-            let inbound = carried.answered(&headers);
+            let inbound = Inbound {
+                method: request.method(),
+                path: request.path(),
+                query: request.query(),
+                headers: &headers,
+                body: request.body(),
+                peer: None,
+            };
             if handed {
                 if let Some(left) = composed.answer(&inbound, Admission::Again).await.left {
                     self.heard(Heard::Worked(Box::pin(composed.work(left)).await));
                 }
-                return Ok(json!({}));
+                return Ok(SecretText::plain("{}"));
             }
             let answered = composed.answer(&inbound, Admission::Once).await;
             if let Some(reason) = answered.refused {
@@ -488,31 +447,32 @@ impl Function<'_, '_> {
             }
             self.out.borrow_mut().all(answered.said);
             if let Some(left) = answered.left {
-                Box::pin(self.leave(left, &carried)).await;
+                Box::pin(self.leave(left, &request)).await;
             }
-            return Ok(replied(&answered.reply));
+            return replied(&answered.reply);
         }
         let scheduled = matches!(
             event.get("source").and_then(Value::as_str),
             Some("aws.events" | "aws.scheduler")
         );
         if !scheduled {
-            return Err(
-                "herald takes requests, its own work and scheduled events alone".to_owned(),
-            );
+            return Err(Failure::new(
+                Failure::UNHANDLED_EVENT,
+                "herald takes requests, its own work and scheduled events alone",
+            ));
         }
         self.heard(Heard::Polled(composed.poll().await));
         self.heard(Heard::Stepped(composed.merge().await));
         self.heard(Heard::Kept(composed.housekeep().await));
-        Ok(json!({}))
+        Ok(SecretText::plain("{}"))
     }
 
-    /// Hands `left`, left by `carried`, to the function again, or does it
+    /// Hands `left`, left by `request`, to the function again, or does it
     /// now where it cannot be handed.
-    async fn leave(&self, left: Left, carried: &Carried) {
+    async fn leave(&self, left: Left, request: &RequestPayload) {
         if let Some((handing, http)) = &self.handing {
             let now = self.composed.host().clock().now();
-            let event = carried.handed().to_string().into_bytes();
+            let event = handed(request);
             if event.len() > handing.most {
                 self.log(&Told::warn(format!(
                     "the work could not be handed on, as its event of {} bytes is larger than the {} bytes {EVENT_MOST} lets an event carry; it is done now",
@@ -521,7 +481,10 @@ impl Function<'_, '_> {
                 )));
             } else {
                 let sent = match handing.invocation(event, now) {
-                    Ok(request) => http.send(request).await.map_err(|error| error.to_string()),
+                    Ok(request) => http
+                        .answer(request)
+                        .await
+                        .map_err(|error| error.to_string()),
                     Err(unsigned) => Err(unsigned.to_string()),
                 };
                 match sent {
@@ -546,21 +509,19 @@ pub(crate) async fn lambda(
     connect: Connect<'_>,
     out: &mut Logged<'_>,
 ) -> Result<u8, String> {
-    let api = vars
-        .get(RUNTIME_API)
-        .filter(|api| !api.is_empty())
-        .map(|api| format!("http://{api}"))
-        .ok_or_else(|| {
-            format!("{RUNTIME_API} is not set; herald lambda runs as a Lambda function's runtime")
-        })?;
-    let runtime = connect.wait(&api)?;
-    let lambda = Hosting::Lambda;
+    let lambda =
+        Runtime::from_vars(|name| vars.get(name).cloned()).map_err(|error| error.to_string())?;
+    let address = vars
+        .get(lunarlight_aws_lambda::RUNTIME_API)
+        .map_or("", String::as_str);
+    let runtime = connect.wait(&format!("http://{address}"))?;
+    let hosting = Hosting::Lambda;
     let held = match vars.get(SECRETS_ARN).filter(|arn| !arn.is_empty()) {
         Some(arn) => managed(arn, vars, connect).await?,
         None => BTreeMap::new(),
     };
     let native = Native::new(vars, connect).holding(held);
-    let composed = Composed::new(native, config, lambda, Uses::Serves, lambda.name()).await?;
+    let composed = Composed::new(native, config, hosting, Uses::Serves, hosting.name()).await?;
     let (handing, unhanded) = match Handing::read(vars).await {
         Ok(handing) => {
             let http = connect.reach(handing.endpoint.url())?;
@@ -572,7 +533,7 @@ pub(crate) async fn lambda(
     let function = Function {
         composed,
         runtime,
-        api,
+        lambda,
         handing,
         out: RefCell::new(out),
     };
@@ -623,18 +584,5 @@ mod tests {
             ", AccessDeniedException"
         );
         assert_eq!(refusal(b"<html>"), "");
-    }
-
-    #[test]
-    fn a_request_carries_its_query_only_where_it_has_one() {
-        let carried = |query: &str| {
-            let event = json!({
-                "requestContext": { "http": { "method": "GET" } },
-                "rawQueryString": query,
-            });
-            Carried::of(&event).unwrap().query
-        };
-        assert_eq!(carried("page=2").as_deref(), Some("page=2"));
-        assert_eq!(carried(""), None);
     }
 }

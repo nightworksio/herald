@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use herald_core::{Attribute, Cursor, Identity, Validators};
-use herald_ports::{Method, Response};
 use herald_testing::ScriptedHttp;
+use lunarlight_http::{Headers, Method, Response};
 use serde_json::{Value, json};
 
 use super::*;
@@ -24,11 +24,13 @@ fn repository() -> Repository {
 
 fn answer(status: u16, body: &Value, etag: Option<&str>) -> Response {
     Response {
+        most: usize::MAX,
         status,
-        headers: etag
-            .map(|etag| vec![("etag".to_owned(), etag.to_owned())])
-            .unwrap_or_default(),
-        body: body.to_string().into_bytes(),
+        headers: Headers::received(
+            etag.map(|etag| vec![("etag".to_owned(), etag.to_owned())])
+                .unwrap_or_default(),
+        ),
+        body: Some(body.to_string().into_bytes()),
     }
 }
 
@@ -220,7 +222,7 @@ fn polled(
         token: None,
         choice,
     };
-    let http = Erased(http as &dyn DynHttp);
+    let http = http as &dyn DynHttp;
     let asked = pollster::block_on(asking.asked(&http, cursor))?;
     let found = asking.read(&asked, &repository())?;
     Ok((asked.changed(), found))
@@ -362,7 +364,7 @@ fn a_poll_announces_only_the_alerts_its_choice_takes_and_says_why_it_cannot_read
         token: None,
         choice: &dependencies,
     };
-    let http = Erased(&unlinked as &dyn DynHttp);
+    let http = &unlinked as &dyn DynHttp;
     let asked = pollster::block_on(unpaged.asked(&http, None)).unwrap();
     let lost = Repository {
         page: None,

@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use herald_core::{Validators, Visibility};
-use herald_ports::Response;
 use herald_testing::ScriptedHttp;
+use lunarlight_http::{Headers, Response};
 use serde_json::{Value, json};
 
 use super::*;
@@ -26,9 +26,10 @@ fn repository() -> Repository {
 
 fn answer(status: u16, body: &Value) -> Response {
     Response {
+        most: usize::MAX,
         status,
-        headers: vec![("etag".to_owned(), format!("\"{status}\""))],
-        body: body.to_string().into_bytes(),
+        headers: Headers::received(vec![("etag".to_owned(), format!("\"{status}\""))]),
+        body: Some(body.to_string().into_bytes()),
     }
 }
 
@@ -395,7 +396,7 @@ fn poll_at(
         token: None,
         choice,
     };
-    let http = Erased(http as &dyn DynHttp);
+    let http = http as &dyn DynHttp;
     let followed = pollster::block_on(asking.asked(&http, cursor, now))?;
     let changed = followed.changed;
     let found = asking.read(followed, &repository())?;
@@ -710,9 +711,10 @@ fn a_forgejo_poll_lists_by_limit_and_links_the_milestone_under_the_repository() 
 #[test]
 fn a_rate_limit_on_any_milestone_read_stops_the_poll_as_one() {
     let limited = Response {
+        most: usize::MAX,
         status: 429,
-        headers: vec![("retry-after".to_owned(), "60".to_owned())],
-        body: Vec::new(),
+        headers: Headers::received([("retry-after", "60")]),
+        body: Some(Vec::new()),
     };
     let cursor = kept(&[("milestone", &["1"])]);
     let scripts = [
@@ -781,7 +783,7 @@ fn a_group_is_asked_only_of_a_project_a_group_holds() {
     let origin = Origin::new(Forge::GitLab, &options, "a/b/r");
     let request = gitlab::group_request(&origin, None, "/milestones").unwrap();
     assert_eq!(
-        request.url.expose(),
+        request.url.expose().as_str(),
         "https://gitlab.com/api/v4/groups/a%2Fb/milestones"
     );
 }

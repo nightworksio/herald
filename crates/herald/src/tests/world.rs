@@ -1,10 +1,14 @@
-use crate::*;
-use herald_core::{Chore, Identity, Key, RouteId, Schedule};
-use herald_ports::{Http, HttpError, Keyring, Method, Request, Response, Schedules, Secret, Store};
-use herald_store_git_branch::GitBranch;
-use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
+
+use herald_core::{Chore, Identity, Key, RouteId, Schedule};
+use herald_ports::{Keyring, Schedules, Store};
+use herald_store_git_branch::GitBranch;
+use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, UnansweredKind};
+use lunarlight_secret::Secret;
+use serde_json::{Value, json};
+
+use crate::*;
 
 pub(super) const NOON: &str = "2026-10-31T12:00:00Z";
 
@@ -31,6 +35,10 @@ pub(super) struct State {
     pub(super) managed: Option<(u16, Value)>,
     pub(super) asked_for: Vec<(String, Value)>,
     pub(super) runtime: Option<u16>,
+    pub(super) late: u32,
+    pub(super) deadline: Option<String>,
+    pub(super) answered: Option<u16>,
+    pub(super) failed: Option<u16>,
     pub(super) unheard: bool,
     pub(super) unanswered: Vec<String>,
     pub(super) peer: Option<Response>,
@@ -43,12 +51,13 @@ pub(super) struct World {
 
 pub(super) fn answer(status: u16, body: &Value) -> Response {
     Response {
+        most: usize::MAX,
         status,
-        headers: Vec::new(),
+        headers: Headers::new(),
         body: if body.is_null() {
-            Vec::new()
+            Some(Vec::new())
         } else {
-            body.to_string().into_bytes()
+            Some(body.to_string().into_bytes())
         },
     }
 }
@@ -70,11 +79,7 @@ impl State {
             return answer(*status, &serde_json::from_str(body).unwrap_or(Value::Null));
         }
         if let Some(text) = self.raw.get(path) {
-            return Response {
-                status: 200,
-                headers: Vec::new(),
-                body: text.clone().into_bytes(),
-            };
+            return Response::new(200, Headers::new(), text.clone().into_bytes());
         }
         if (method, path) == (Method::Get, "/repos/cli/cli/git/ref/heads/herald-state") {
             return if self.branch {
@@ -177,6 +182,50 @@ impl State {
         }
     }
 
+    /// What Lambda's runtime API answers a request to `rest`, under
+    /// `/runtime/invocation/`, carrying `body`.
+    fn runtime_api(&mut self, rest: &str, body: Value) -> Result<Response, HttpError> {
+        if rest == "next" {
+            if let Some(status) = self.runtime.take() {
+                return Ok(answer(status, &Value::Null));
+            }
+            if let Some(late) = self.late.checked_sub(1) {
+                self.late = late;
+                return Err(herald_testing::late());
+            }
+            let Some(event) = self.invocations.pop_front() else {
+                return Err(herald_testing::unanswered(UnansweredKind::Unconnected));
+            };
+            self.invoked += 1;
+            let mut headers = vec![(
+                "Lambda-Runtime-Aws-Request-Id".to_owned(),
+                format!("request-{}", self.invoked),
+            )];
+            if let Some(deadline) = self.deadline.take() {
+                headers.push(("Lambda-Runtime-Deadline-Ms".to_owned(), deadline));
+            }
+            return Ok(Response {
+                most: usize::MAX,
+                status: 200,
+                headers: Headers::received(headers),
+                body: Some(event.to_string().into_bytes()),
+            });
+        }
+        if self.unheard {
+            return Err(herald_testing::late());
+        }
+        let refused = if rest.ends_with("/response") {
+            self.answered.take()
+        } else {
+            self.failed
+        };
+        if let Some(status) = refused {
+            return Ok(answer(status, &Value::Null));
+        }
+        self.given.push((rest.to_owned(), body));
+        Ok(answer(202, &Value::Null))
+    }
+
     fn dynamodb(&mut self, target: &str, body: &Value) -> Response {
         let text = |at: &str| {
             body.pointer(at)
@@ -247,14 +296,14 @@ fn amz_target(request: &Request) -> String {
         .headers
         .iter()
         .find(|(name, _)| name == "X-Amz-Target")
-        .map(|(_, value)| value.expose())
+        .map(|(_, value)| value.expose().to_string())
         .unwrap_or_default()
 }
 
 impl Http for World {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
         let mut state = self.state.lock().unwrap();
-        let url = request.url.expose();
+        let url = request.url.expose().to_string();
         let line = format!("{} {}", request.method.as_str(), url);
         state.seen.push(line.clone());
         if state
@@ -262,7 +311,7 @@ impl Http for World {
             .iter()
             .any(|path| url.ends_with(path.as_str()))
         {
-            return Err(HttpError::TimedOut);
+            return Err(herald_testing::late());
         }
         let body: Value = serde_json::from_slice(&request.body).unwrap_or(Value::Null);
         if let Some(method) = url.strip_prefix(
@@ -277,36 +326,11 @@ impl Http for World {
                 return Ok(answer(201, &Value::Null));
             }
             let held = state.cache.get(&key).cloned().unwrap_or_default();
-            return Ok(Response {
-                status: 200,
-                headers: Vec::new(),
-                body: held,
-            });
+            return Ok(Response::new(200, Headers::new(), held));
         }
         if let Some(rest) = url.strip_prefix("http://127.0.0.1:9001/2018-06-01/runtime/invocation/")
         {
-            if rest == "next" {
-                if let Some(status) = state.runtime.take() {
-                    return Ok(answer(status, &Value::Null));
-                }
-                let Some(event) = state.invocations.pop_front() else {
-                    return Err(HttpError::TimedOut);
-                };
-                state.invoked += 1;
-                return Ok(Response {
-                    status: 200,
-                    headers: vec![(
-                        "Lambda-Runtime-Aws-Request-Id".to_owned(),
-                        format!("request-{}", state.invoked),
-                    )],
-                    body: event.to_string().into_bytes(),
-                });
-            }
-            if state.unheard {
-                return Err(HttpError::TimedOut);
-            }
-            state.given.push((rest.to_owned(), body));
-            return Ok(answer(202, &Value::Null));
+            return state.runtime_api(rest, body);
         }
         if url == "https://lambda.eu-west-1.amazonaws.com/2015-03-31/functions/herald/invocations" {
             if let Some(status) = state.handing {
@@ -345,7 +369,7 @@ impl Http for World {
             return Ok(state.github(request.method, path, &body));
         }
         if url.starts_with("https://herald.peer.example/") {
-            return state.peer.clone().ok_or(HttpError::TimedOut);
+            return state.peer.clone().ok_or(herald_testing::late());
         }
         Ok(state.discord(&line))
     }
@@ -516,12 +540,12 @@ pub(super) const DISTANT: &str = "2100-01-01T00:00:00Z";
 pub(super) fn kept(world: &World) -> impl Store + Keyring + Schedules {
     GitBranch::new(
         "cli/cli",
-        Secret::new("GITHUB_TOKEN", "github-token"),
+        Secret::named("GITHUB_TOKEN", "github-token"),
         None,
         None,
     )
     .store(Connection::new(world.clone()))
-    .sealed(herald_records::Seal::new(Secret::new(
+    .sealed(herald_records::Seal::new(Secret::named(
         "HERALD_STORE_KEY",
         "store-key",
     )))

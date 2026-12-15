@@ -8,8 +8,9 @@ use herald_kinds::{
     Bound, Call, Credential, Fault, Host, Job, Permit, Polling, Probed, Remembers, Source,
     SourceConfig, SourceKind, UNDOCUMENTED, When,
 };
-use herald_ports::{Method, Secret};
 use herald_wire::oci::Failure;
+use lunarlight_http::Method;
+use lunarlight_secret::Secret;
 
 mod catalog;
 mod image;
@@ -22,13 +23,6 @@ use image::Image;
 
 /// The kind's name, as a source's `kind` in `herald.toml` writes it.
 const KIND: &str = "oci";
-
-/// The most bytes an identity's tag and the record's quoting of it take.
-const TAG_BYTES: usize = 128 + 5;
-
-/// The most bytes a repository's name takes in an identity, where the
-/// catalog names it.
-const REPOSITORY_BYTES: usize = 255;
 
 /// A registry serving the OCI Distribution API, as a kind of source.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -142,7 +136,7 @@ impl OciSource {
         }
     }
 
-    fn image(&self, repository: &str, token: Option<Secret>) -> Image {
+    fn image(&self, repository: &str, token: Option<Secret<String>>) -> Image {
         let options = &self.options;
         Image::new(
             Arc::new(options.reached(token)),
@@ -191,24 +185,22 @@ impl SourceConfig for OciSource {
             .options
             .repository
             .as_ref()
-            .map_or(REPOSITORY_BYTES, |repository| {
+            .map_or(Remembers::PATH, |repository| {
                 self.options.repository_of(repository).len()
             });
-        let bound = if self.fitted {
-            Bound::Fitted
-        } else if self.options.most_tags.is_some() || self.options.remembered.is_some() {
-            Bound::Named
-        } else {
-            Bound::Default
-        };
+        let bound = Bound::of(
+            self.fitted,
+            self.options.most_tags.is_some() || self.options.remembered.is_some(),
+        );
         Some(Remembers {
             identities: self.options.reading().remembered,
-            each: self.options.registry_name().len() + 1 + repository + 1 + TAG_BYTES,
+            each: self.options.registry_name().len() + 1 + repository + 1 + Remembers::NAME,
             key: self.options.remembering_key(),
             bound,
             per: 1,
             beside: 0,
             besides: &[],
+            every: true,
         })
     }
 

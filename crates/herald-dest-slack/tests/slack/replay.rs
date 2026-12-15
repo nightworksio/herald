@@ -10,10 +10,11 @@ use herald_dest_slack::{
     Credential, DestinationOptions, Domain, Interacting, Interactions, RouteOptions, Slack,
     SlackMarkers, profile,
 };
-use herald_ports::{Markers, MarkersError, Secret};
+use herald_ports::{Markers, MarkersError};
 use herald_testing::sample::{self, marker, route_marker};
 use herald_testing::{Fixture, Replay};
 use jiff::SignedDuration;
+use lunarlight_secret::Secret;
 
 const CHANNEL: &str = "C0123456789";
 const POST: &str = "1793448000.000100";
@@ -35,7 +36,7 @@ macro_rules! fixture {
 
 fn bot() -> Slack {
     Slack::new(
-        Credential::Bot(Secret::new("HERALD_SLACK_TOKEN", "xoxb-test")),
+        Credential::Bot(Secret::named("HERALD_SLACK_TOKEN", "xoxb-test")),
         RouteOptions {
             channel: Some(CHANNEL.to_owned()),
             subscribe: None,
@@ -46,7 +47,7 @@ fn bot() -> Slack {
 
 fn hook() -> Slack {
     Slack::new(
-        Credential::Webhook(Secret::new(
+        Credential::Webhook(Secret::named(
             "HERALD_SLACK_WEBHOOK",
             "https://hooks.slack.com/services/T0/B0/xyz",
         )),
@@ -193,7 +194,7 @@ fn a_webhook_only_posts_and_names_what_it_cannot_do() {
     assert_eq!(hook().api(), "https://hooks.slack.com");
     assert_eq!(
         Slack::new(
-            Credential::Bot(Secret::new("T", "t")),
+            Credential::Bot(Secret::named("T", "t")),
             RouteOptions::default(),
             Some("http://127.0.0.1:8080/api/")
         )
@@ -308,7 +309,7 @@ fn a_step_needing_an_earlier_one_or_a_thing_slack_has_not_is_refused_unsent() {
     let announcement = announcement();
     let bare = Entry::new(announcement.key);
     let unchannelled = Slack::new(
-        Credential::Bot(Secret::new("HERALD_SLACK_TOKEN", "xoxb-test")),
+        Credential::Bot(Secret::named("HERALD_SLACK_TOKEN", "xoxb-test")),
         RouteOptions::default(),
         None,
     );
@@ -455,7 +456,7 @@ fn a_marked_message_without_a_timestamp_is_no_entry_and_a_channel_is_asked_for_e
         None
     );
     let spaced = Slack::new(
-        Credential::Bot(Secret::new("HERALD_SLACK_TOKEN", "xoxb-test")),
+        Credential::Bot(Secret::named("HERALD_SLACK_TOKEN", "xoxb-test")),
         RouteOptions {
             channel: Some("C0 1".to_owned()),
             subscribe: None,
@@ -510,9 +511,9 @@ fn history_and_replies_are_read_back_page_by_page_until_the_post_and_no_further_
 
 #[test]
 fn a_domain_places_the_api_its_webhooks_and_its_sessions_unless_an_api_is_given() {
-    let token = || Credential::Bot(Secret::new("HERALD_SLACK_TOKEN", "xoxb-test"));
+    let token = || Credential::Bot(Secret::named("HERALD_SLACK_TOKEN", "xoxb-test"));
     let hook = || {
-        Credential::Webhook(Secret::new(
+        Credential::Webhook(Secret::named(
             "HERALD_SLACK_WEBHOOK",
             "https://hooks.slack-gov.com/services/T/B/x",
         ))
@@ -614,12 +615,12 @@ fn a_channel_that_cannot_be_read_says_why() {
     replay.finish().unwrap();
     let none = Replay::of(Fixture::default());
     let unchannelled = Slack::new(
-        Credential::Bot(Secret::new("HERALD_SLACK_TOKEN", "xoxb-test")),
+        Credential::Bot(Secret::named("HERALD_SLACK_TOKEN", "xoxb-test")),
         RouteOptions::default(),
         None,
     );
     let blank = Slack::new(
-        Credential::Bot(Secret::new("HERALD_SLACK_TOKEN", "xoxb-test")),
+        Credential::Bot(Secret::named("HERALD_SLACK_TOKEN", "xoxb-test")),
         RouteOptions {
             channel: Some(String::new()),
             ..RouteOptions::default()
@@ -739,8 +740,8 @@ mod subscribing {
     use herald_core::Subscribe;
     use herald_core::{Entry, Step};
     use herald_dest_slack::{Credential, RouteOptions, Slack, subscribe_block};
-    use herald_ports::Secret;
     use herald_testing::sample;
+    use lunarlight_secret::Secret;
     use serde_json::Value;
 
     fn posted(credential: Credential, subscribe: Option<Subscribe>) -> Value {
@@ -760,12 +761,12 @@ mod subscribing {
     }
 
     fn bot() -> Credential {
-        Credential::Bot(Secret::new("HERALD_SLACK_TOKEN", "xoxb-test"))
+        Credential::Bot(Secret::named("HERALD_SLACK_TOKEN", "xoxb-test"))
     }
 
     #[test]
     fn an_announcement_ends_with_a_subscribe_button_where_its_route_offers_one() {
-        let hook = Credential::Webhook(Secret::new(
+        let hook = Credential::Webhook(Secret::named(
             "HERALD_SLACK_WEBHOOK",
             "https://hooks.slack.com/services/T0/B0/xyz",
         ));

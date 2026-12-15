@@ -1,7 +1,7 @@
 //! What a Matrix destination may do in its rooms (ADR-0100).
 
 use herald_kinds::{Call, Host, Job, PINS, Permit, When, call};
-use herald_ports::Method;
+use lunarlight_http::Method;
 
 const SEND: Call = call(
     Method::Put,

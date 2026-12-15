@@ -5,8 +5,9 @@ use std::collections::BTreeMap;
 
 use herald_core::{Cursor, Owner, Visibility};
 use herald_kinds::Unpolled;
-use herald_ports::{DynHttp, Erased, Response};
+use herald_ports::Answered as _;
 use jiff::Timestamp;
+use lunarlight_http::{DynHttp, Response};
 use serde::Deserialize;
 
 use super::{
@@ -150,7 +151,7 @@ impl Asking<'_> {
     /// published before `since`, where that is given.
     pub(crate) async fn listed(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         (login, account): (&str, Owner),
         (only, since): (Option<&str>, Option<Timestamp>),
     ) -> Result<OwnerPackages, Unpolled> {
@@ -180,7 +181,7 @@ impl Asking<'_> {
     /// is given.
     async fn github(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         owned: &mut OwnerPackages,
         only: Option<&str>,
     ) -> Result<(), Unpolled> {
@@ -236,7 +237,7 @@ impl Asking<'_> {
     /// every one.
     async fn forgejo(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         owned: &mut OwnerPackages,
         (only, since): (Option<&str>, Option<Timestamp>),
     ) -> Result<(), Unpolled> {
@@ -378,7 +379,7 @@ impl Asking<'_> {
     /// listed.
     pub(super) async fn versions(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         (owned, id): (&OwnerPackages, &str),
         cursor: Option<&Cursor>,
         found: &mut Packaged,
@@ -413,7 +414,7 @@ impl Asking<'_> {
                 held.and_then(|held| held.etag.as_deref()),
                 held.and_then(|held| held.last_modified.as_deref()),
             );
-            let url = request.url.expose();
+            let url = request.url.expose().to_string();
             let answer = self.ask(http, request).await?;
             if let Some(held) = held.filter(|_| Forge::unchanged(&answer)) {
                 found.validators.insert(key, held.clone());
@@ -427,7 +428,7 @@ impl Asking<'_> {
                 )
             };
             let weighed =
-                |page: &Response| Held::dated((Stamp::listed(CREATED_AT), parse), &page.body);
+                |page: &Response| Held::dated((Stamp::listed(CREATED_AT), parse), page.whole());
             let further = Further::of(self.origin, self.token, what);
             let pages = back(
                 http,

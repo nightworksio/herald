@@ -5,9 +5,10 @@
 use herald_core::{ActLine, Sent, Text};
 use herald_dest_discord::{Credential, Discord, RouteOptions};
 use herald_kinds::{Reach, Telling};
-use herald_ports::{Response, Secret};
 use herald_testing::ScriptedHttp;
 use jiff::Timestamp;
+use lunarlight_http::{Headers, Response};
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 const API: &str = "https://discord.com/api/v10";
@@ -29,7 +30,7 @@ fn discord(credential: Credential, channel: Option<&str>) -> Discord {
 }
 
 fn token() -> Credential {
-    Credential::Bot(Secret::new("HERALD_DISCORD_TOKEN", "test-token"))
+    Credential::Bot(Secret::named("HERALD_DISCORD_TOKEN", "test-token"))
 }
 
 fn bot() -> Discord {
@@ -37,11 +38,7 @@ fn bot() -> Discord {
 }
 
 fn answered(status: u16, body: &Value) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }
+    Response::new(status, Headers::new(), body.to_string().into_bytes())
 }
 
 fn landed() -> Response {
@@ -162,7 +159,7 @@ fn a_webhook_a_line_discord_has_none_of_or_an_unusable_post_tells_nothing() {
     let http = ScriptedHttp::new(Vec::new());
     let text = text();
     let hook = discord(
-        Credential::Webhook(Secret::new(
+        Credential::Webhook(Secret::named(
             "HERALD_DISCORD_WEBHOOK",
             "https://discord.com/api/webhooks/1/x",
         )),

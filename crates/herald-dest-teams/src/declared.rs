@@ -1,7 +1,7 @@
 //! What a Microsoft Teams destination may do (ADR-0100).
 
 use herald_kinds::{Host, Job, Permit, SECRET_URL, When, call};
-use herald_ports::Method;
+use lunarlight_http::Method;
 
 const BOT: When = When::Set("app_id");
 const PUBLIC: When = When::Any(&[When::Unset("cloud"), When::Is("cloud", "public")]);

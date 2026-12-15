@@ -1,18 +1,14 @@
 use herald_core::{Glob, Header, HeaderRead, MOST_ISSUE_ROWS, Visibility};
 use herald_kinds::Unpolled;
-use herald_ports::{DynHttp, Erased, Response};
 use herald_testing::ScriptedHttp;
+use lunarlight_http::{DynHttp, Headers, Response};
 use serde_json::{Value, json};
 
 use super::*;
 use crate::{Origin, SourceOptions};
 
 fn answer(status: u16, body: &Value) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }
+    Response::new(status, Headers::new(), body.to_string().into_bytes())
 }
 
 fn milestone(forge: Forge, number: u64, title: &str) -> Value {
@@ -85,7 +81,7 @@ fn read_as(
     };
     let origin = Origin::new(forge, &options, "o/r");
     let glob = Glob::new("v2.*").unwrap();
-    let http = Erased(http as &dyn DynHttp);
+    let http = http as &dyn DynHttp;
     let heading = HeaderRead {
         header,
         issues: true,

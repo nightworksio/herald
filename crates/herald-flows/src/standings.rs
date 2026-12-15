@@ -8,7 +8,8 @@ use std::collections::BTreeMap;
 
 use herald_config::Config;
 use herald_core::{Standings, Went};
-use herald_ports::{Clock, Cursors as _, Store, Written};
+use herald_ports::{Cursors as _, Store, Written};
+use lunarlight_clock::Clock;
 
 use crate::announce::{Ports, Stop};
 use crate::poll::{Sweep, Swept};

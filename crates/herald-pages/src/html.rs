@@ -2,34 +2,24 @@
 
 use std::fmt::Write as _;
 
+use lunarlight_xml::HtmlEscape;
+
 use crate::{Did, Entry, Page};
 
-/// `text` with the characters HTML reads escaped.
-#[must_use]
-pub fn escaped(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for character in text.chars() {
-        match character {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
-            '"' => out.push_str("&quot;"),
-            '\'' => out.push_str("&#39;"),
-            other => out.push(other),
-        }
-    }
-    out
-}
+/// How the pages write a value as HTML: `&`, `<`, `>`, `"` and `'`
+/// escaped in one pass, so a value is written alike as text and between
+/// either quote.
+pub const HTML: HtmlEscape = HtmlEscape::new();
 
 /// One row of the table: when, the run, what, and what came of it.
 fn row(out: &mut String, (at, run): (&str, &str), what: &str, outcome: &str) {
     let _ = writeln!(
         out,
         "<tr><td><time>{}</time></td><td>{}</td><td>{}</td><td>{}</td></tr>",
-        escaped(at),
-        escaped(run),
-        escaped(what),
-        escaped(outcome)
+        HTML.escape(at),
+        HTML.escape(run),
+        HTML.escape(what),
+        HTML.escape(outcome)
     );
 }
 
@@ -70,7 +60,7 @@ pub(crate) fn page(page: &Page, stylesheet: &str) -> String {
         out,
         "<link rel=\"stylesheet\" href=\"{}\"></head>\n<body><main><h1>herald status</h1>\n\
          <p>What herald did, newest first, as of <time>{}</time>.</p>",
-        escaped(stylesheet),
+        HTML.escape(stylesheet),
         page.at
     );
     if page.entries.is_empty() {
@@ -105,8 +95,8 @@ pub(crate) fn page(page: &Page, stylesheet: &str) -> String {
                 out,
                 "<li>{} requests to {} refused: {}, the last at <time>{}</time></li>",
                 refused.count,
-                escaped(&refused.to),
-                escaped(refused.why),
+                HTML.escape(&refused.to),
+                HTML.escape(refused.why),
                 refused.last
             );
         }

@@ -11,8 +11,9 @@ use herald_kinds::{
     Branched, Candidate, EnterAsked, Entered, Gesture, Holds, Marked, MergeReader, Methods, Plan,
     Proved, RuleAsked, TakenBack, Unpolled, Writers,
 };
-use herald_ports::{Boxed, DynHttp, Erased, Http as _, Request};
+use herald_ports::{Answered as _, Answering as _, Boxed};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_http::{DynHttp, Request};
 use serde::de::DeserializeOwned;
 
 use crate::limited::{checked, limited};
@@ -358,12 +359,12 @@ impl ForgeMergeReader {
     /// where the forge says nothing is there.
     async fn read<T: DeserializeOwned>(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         request: Request,
         what: &'static str,
     ) -> Result<Option<T>, Unpolled> {
         let forge = self.forge();
-        let answer = http.send(request).await.map_err(Unpolled::unreachable)?;
+        let answer = http.answer(request).await.map_err(Unpolled::unreachable)?;
         if let Some(limited) = limited(forge, what, &answer) {
             return Err(limited);
         }
@@ -378,7 +379,7 @@ impl ForgeMergeReader {
             _ => {}
         }
         checked(forge, what, &answer)?;
-        herald_wire::read(what, self.origin.reading().parse, &answer.body)
+        herald_wire::read(what, self.origin.reading().parse, answer.whole())
             .map(Some)
             .map_err(Unpolled::unreadable)
     }
@@ -386,7 +387,7 @@ impl ForgeMergeReader {
     /// The answer to `request`, read as `what`, where it must be there.
     async fn needed<T: DeserializeOwned>(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         request: Request,
         what: &'static str,
     ) -> Result<T, Unpolled> {
@@ -403,7 +404,7 @@ impl ForgeMergeReader {
     /// Where the forge refuses it, or it could not be read.
     async fn paged<T: DeserializeOwned>(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         ask: &(dyn Fn(&str) -> Result<Request, Unpolled> + Sync),
         bound: (usize, &'static str),
     ) -> Result<(Vec<T>, bool), Unpolled> {
@@ -427,7 +428,7 @@ impl ForgeMergeReader {
     /// so a gesture past them would go unseen.
     async fn opened<T: DeserializeOwned>(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         ask: &(dyn Fn(&str) -> Result<Request, Unpolled> + Sync),
     ) -> Result<Vec<T>, Unpolled> {
         let (opened, whole) = self.paged(http, ask, (MOST_OPENED, OPENED)).await?;
@@ -442,7 +443,7 @@ impl ForgeMergeReader {
     /// The role `actor` holds on the repository now, read once a read.
     async fn role(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         actor: &Actor,
         roles: &mut BTreeMap<String, Holds>,
     ) -> Result<Holds, Unpolled> {
@@ -463,7 +464,7 @@ impl ForgeMergeReader {
     /// whole: a chat gesture's and a rule's are those herald keeps.
     async fn marks<'a>(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         pull: &Opened,
         asked: EnterAsked<'a>,
     ) -> Result<Marks<'a>, Unpolled> {
@@ -517,7 +518,7 @@ impl ForgeMergeReader {
     /// rule made.
     async fn counted<'a>(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         pull: &Opened,
         (marks, least): (Vec<(Mark, Made<'a>)>, Permission),
         roles: &mut BTreeMap<String, Holds>,
@@ -545,11 +546,7 @@ impl ForgeMergeReader {
 
     /// The chat gesture `mark` as a mark on the forge would be: its maker
     /// the person signed in at the press, as the forge names them.
-    async fn chatted(
-        &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
-        mark: &ChatMark,
-    ) -> Result<Mark, Unpolled> {
+    async fn chatted(&self, http: &(dyn DynHttp + '_), mark: &ChatMark) -> Result<Mark, Unpolled> {
         let id = match self.forge() {
             Forge::GitLab => gitlab::account(self, http, &mark.by).await?,
             Forge::GitHub | Forge::Forgejo => None,
@@ -571,7 +568,7 @@ impl ForgeMergeReader {
     /// when, with whether its record was read whole.
     async fn gestured<'a>(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         pull: &Opened,
         asked: EnterAsked<'a>,
         roles: &mut BTreeMap<String, Holds>,
@@ -588,7 +585,7 @@ impl ForgeMergeReader {
     /// `roles`; none where no gesture was made on it.
     async fn taken_of(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         pull: Opened,
         asked: EnterAsked<'_>,
         roles: &mut BTreeMap<String, Holds>,
@@ -625,7 +622,7 @@ impl ForgeMergeReader {
     /// The pull request `number`, where it is open into `branch`.
     async fn opened_one(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         (branch, number): (&str, u64),
     ) -> Result<Option<Opened>, Unpolled> {
         match self.forge() {
@@ -639,7 +636,7 @@ impl ForgeMergeReader {
     /// be taken out of it, under the gesture `asked` names.
     async fn taken(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         branch: &str,
         asked: EnterAsked<'_>,
     ) -> Result<Vec<TakenBack>, Unpolled> {
@@ -672,7 +669,7 @@ impl ForgeMergeReader {
     /// whether the forge's reviews were read whole.
     async fn approved(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         pull: &Opened,
         (least, skew): (Permission, SignedDuration),
         roles: &mut BTreeMap<String, Holds>,
@@ -696,11 +693,7 @@ impl ForgeMergeReader {
     }
 
     /// The pushes the forge records to `pull`'s head.
-    async fn pushes(
-        &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
-        pull: &Opened,
-    ) -> Result<Pushes, Unpolled> {
+    async fn pushes(&self, http: &(dyn DynHttp + '_), pull: &Opened) -> Result<Pushes, Unpolled> {
         match self.forge() {
             Forge::GitHub => github::pushes(self, http, pull).await,
             Forge::GitLab => gitlab::pushes(self, http, pull.number).await,
@@ -712,7 +705,7 @@ impl ForgeMergeReader {
     /// role read once into `roles`.
     async fn entry_of(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         pull: Opened,
         asked: EnterAsked<'_>,
         roles: &mut BTreeMap<String, Holds>,
@@ -768,7 +761,7 @@ impl ForgeMergeReader {
     /// label `asked` names where it names one, and a gesture stands on it.
     async fn one(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         (branch, number): (&str, u64),
         asked: EnterAsked<'_>,
     ) -> Result<Option<Entered>, Unpolled> {
@@ -782,7 +775,7 @@ impl ForgeMergeReader {
     /// The base branch `branch`.
     async fn branched(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         branch: &str,
     ) -> Result<Branched, Unpolled> {
         match self.forge() {
@@ -796,7 +789,7 @@ impl ForgeMergeReader {
     /// on, oldest gesture first.
     async fn entries(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         branch: &str,
         asked: EnterAsked<'_>,
     ) -> Result<Vec<Entered>, Unpolled> {
@@ -832,7 +825,7 @@ impl MergeReader for ForgeMergeReader {
         http: &'a dyn DynHttp,
         branch: &'a str,
     ) -> Boxed<'a, Result<Branched, Unpolled>> {
-        Box::pin(async move { self.branched(&Erased(http), branch).await })
+        Box::pin(async move { self.branched(http, branch).await })
     }
 
     fn candidates<'a>(
@@ -841,7 +834,7 @@ impl MergeReader for ForgeMergeReader {
         branch: &'a str,
         asked: RuleAsked,
     ) -> Boxed<'a, Result<Vec<Candidate>, Unpolled>> {
-        Box::pin(async move { self.candidates_of(&Erased(http), branch, asked).await })
+        Box::pin(async move { self.candidates_of(http, branch, asked).await })
     }
 
     fn entered<'a>(
@@ -850,7 +843,7 @@ impl MergeReader for ForgeMergeReader {
         branch: &'a str,
         asked: EnterAsked<'a>,
     ) -> Boxed<'a, Result<Vec<Entered>, Unpolled>> {
-        Box::pin(async move { self.entries(&Erased(http), branch, asked).await })
+        Box::pin(async move { self.entries(http, branch, asked).await })
     }
 
     fn proved<'a>(
@@ -860,7 +853,6 @@ impl MergeReader for ForgeMergeReader {
         branched: &'a Branched,
     ) -> Boxed<'a, Result<Proved, Unpolled>> {
         Box::pin(async move {
-            let http = Erased(http);
             let pull = (entered.number, entered.head.as_str());
             self.proving(&http, pull, branched).await
         })
@@ -872,7 +864,7 @@ impl MergeReader for ForgeMergeReader {
         (branch, number): (&'a str, u64),
         asked: EnterAsked<'a>,
     ) -> Boxed<'a, Result<Option<Entered>, Unpolled>> {
-        Box::pin(async move { self.one(&Erased(http), (branch, number), asked).await })
+        Box::pin(async move { self.one(http, (branch, number), asked).await })
     }
 
     fn queued<'a>(
@@ -881,7 +873,6 @@ impl MergeReader for ForgeMergeReader {
         number: u64,
     ) -> Boxed<'a, Result<bool, Unpolled>> {
         Box::pin(async move {
-            let http = Erased(http);
             match self.forge() {
                 Forge::GitHub => github::queued(self, &http, number).await,
                 Forge::GitLab => gitlab::queued(self, &http, number).await,
@@ -896,7 +887,7 @@ impl MergeReader for ForgeMergeReader {
         branch: &'a str,
         asked: EnterAsked<'a>,
     ) -> Boxed<'a, Result<Vec<TakenBack>, Unpolled>> {
-        Box::pin(async move { self.taken(&Erased(http), branch, asked).await })
+        Box::pin(async move { self.taken(http, branch, asked).await })
     }
 
     fn took_back<'a>(
@@ -906,7 +897,6 @@ impl MergeReader for ForgeMergeReader {
         asked: EnterAsked<'a>,
     ) -> Boxed<'a, Result<Option<TakenBack>, Unpolled>> {
         Box::pin(async move {
-            let http = Erased(http);
             let Some(opened) = self.opened_one(&http, pull).await? else {
                 return Ok(None);
             };
@@ -920,7 +910,7 @@ impl MergeReader for ForgeMergeReader {
         http: &'a dyn DynHttp,
         number: u64,
     ) -> Boxed<'a, Result<bool, Unpolled>> {
-        Box::pin(async move { owning::merged(self, &Erased(http), number).await })
+        Box::pin(async move { owning::merged(self, http, number).await })
     }
 
     fn forge_made<'a>(
@@ -928,17 +918,17 @@ impl MergeReader for ForgeMergeReader {
         http: &'a dyn DynHttp,
         made: (&'a str, Option<&'a str>),
     ) -> Boxed<'a, Result<Option<Vec<String>>, Unpolled>> {
-        Box::pin(async move { owning::forge_made(self, &Erased(http), made).await })
+        Box::pin(async move { owning::forge_made(self, http, made).await })
     }
 
     fn methods<'a>(&'a self, http: &'a dyn DynHttp) -> Boxed<'a, Result<Methods, Unpolled>> {
-        Box::pin(async move { owning::methods(self, &Erased(http)).await })
+        Box::pin(async move { owning::methods(self, http).await })
     }
 
     fn writers<'a>(&'a self, http: &'a dyn DynHttp, branch: &'a str) -> Boxed<'a, Writers> {
         Box::pin(async move {
             match self.forge() {
-                Forge::GitHub => writers::writers(self, &Erased(http), branch).await,
+                Forge::GitHub => writers::writers(self, http, branch).await,
                 Forge::GitLab | Forge::Forgejo => Writers::unsaid(),
             }
         })
@@ -951,7 +941,7 @@ impl MergeReader for ForgeMergeReader {
     ) -> Boxed<'a, Result<Plan, Unpolled>> {
         Box::pin(async move {
             let read = (&self.origin, self.token.as_ref());
-            crate::queue::planned(read, &Erased(http), failed, MOST_RUNS).await
+            crate::queue::planned(read, http, failed, MOST_RUNS).await
         })
     }
 }

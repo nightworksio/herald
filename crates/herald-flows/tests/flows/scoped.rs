@@ -2,15 +2,17 @@
 //! each pull request kept only where its membership record holds its
 //! repository, live or kept (ADR-0062).
 
+use std::collections::BTreeMap;
+
 use herald_config::{Config, Uses, load};
 use herald_core::{
     Board, Listed, Listing, Membership, Owner, PullKey, RepositoryKey, SourceName, Visibility,
 };
 use herald_flows::{Budget, Connected, Ports, Requests, Stop, prepare};
-use herald_ports::{Cursors, Pulls, Response};
+use herald_ports::{Cursors, Pulls};
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
+use lunarlight_http::{Headers, Response};
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
 
 use crate::harness::{Failing, NOON, Script, healthy};
 
@@ -97,15 +99,13 @@ fn answer(line: &str, status: u16, etag: Option<&str>, body: &Value) -> (String,
     (
         line.to_owned(),
         Response {
+            most: usize::MAX,
             status,
-            headers: etag
-                .map(|etag| ("ETag".to_owned(), etag.to_owned()))
-                .into_iter()
-                .collect(),
+            headers: Headers::received(etag.map(|etag| ("ETag", etag))),
             body: if status == 304 {
-                Vec::new()
+                Some(Vec::new())
             } else {
-                body.to_string().into_bytes()
+                Some(body.to_string().into_bytes())
             },
         },
     )

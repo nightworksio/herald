@@ -3,7 +3,8 @@
 //! ADR-0004).
 
 use herald_kinds::Probe;
-use herald_ports::Http;
+use herald_ports::{Answered as _, Answering as _};
+use lunarlight_http::Http;
 use serde::Deserialize;
 
 use crate::mastodon::{LIMIT, Mastodon, PLATFORM};
@@ -56,19 +57,19 @@ fn measured(route: &RouteOptions, statuses: &Statuses) -> Vec<Probe> {
 
 /// What the server `mastodon` reaches says, asked through `http`, of its
 /// token and of the route's limits.
-pub(crate) async fn probe<H: Http>(mastodon: &Mastodon, http: &H) -> Vec<Probe> {
+pub(crate) async fn probe<H: Http + ?Sized>(mastodon: &Mastodon, http: &H) -> Vec<Probe> {
     let verified = http
-        .send(get(mastodon, "/api/v1/accounts/verify_credentials"))
+        .answer(get(mastodon, "/api/v1/accounts/verify_credentials"))
         .await;
     let taken = Probe::credential(PLATFORM, &verified);
     if taken != Probe::Taken {
         return vec![taken];
     }
-    let instance = http.send(get(mastodon, "/api/v2/instance")).await;
+    let instance = http.answer(get(mastodon, "/api/v2/instance")).await;
     let read = instance
         .ok()
-        .filter(herald_ports::Response::succeeded)
-        .and_then(|answer| serde_json::from_slice::<Instance>(&answer.body).ok());
+        .filter(lunarlight_http::Response::succeeded)
+        .and_then(|answer| serde_json::from_slice::<Instance>(answer.whole()).ok());
     let mut probes = vec![taken];
     match read {
         Some(instance) => probes.extend(measured(

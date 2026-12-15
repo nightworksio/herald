@@ -3,6 +3,7 @@ use std::num::NonZeroUsize;
 use herald_core::SecretRef;
 use herald_testing::ScriptedHttp;
 use jiff::Timestamp;
+use lunarlight_http::Headers;
 use serde_json::{Value, json};
 
 use super::*;
@@ -13,11 +14,13 @@ const ROUND: jiff::Timestamp = jiff::Timestamp::UNIX_EPOCH;
 
 fn answer(status: u16, body: &Value, etag: Option<&str>) -> Response {
     Response {
+        most: usize::MAX,
         status,
-        headers: etag
-            .map(|etag| vec![("ETag".to_owned(), etag.to_owned())])
-            .unwrap_or_default(),
-        body: body.to_string().into_bytes(),
+        headers: Headers::received(
+            etag.map(|etag| vec![("ETag".to_owned(), etag.to_owned())])
+                .unwrap_or_default(),
+        ),
+        body: Some(body.to_string().into_bytes()),
     }
 }
 
@@ -33,7 +36,7 @@ fn namespaced(registry: Registry, options: &RegistryOptions, token: Option<&str>
         registry.lister().unwrap(),
         &namespace,
         options,
-        token.map(|token| Secret::new("TOKEN", token)),
+        token.map(|token| Secret::named("TOKEN", token)),
     )
 }
 
@@ -127,12 +130,12 @@ fn an_npm_scope_lists_its_organization_s_scoped_packages_with_its_token() {
     );
     let requests = http.requests();
     assert_eq!(
-        requests[0].url.expose(),
+        requests[0].url.expose().as_str(),
         "https://registry.npmjs.org/-/org/acme/package"
     );
     assert_eq!(
         header(&requests[0], "Authorization"),
-        Some("Bearer «secret:TOKEN»".to_owned())
+        Some("Bearer [REDACTED:TOKEN]".to_owned())
     );
     assert_eq!(header(&requests[0], "Accept"), Some(media::JSON.to_owned()));
     let unscoped = namespaced(Registry::Npm, &scope(true), None);
@@ -269,7 +272,7 @@ fn a_packagist_vendor_is_listed_at_its_listing_api_without_its_token() {
     );
     let request = &http.requests()[0];
     assert_eq!(
-        request.url.expose(),
+        request.url.expose().as_str(),
         "https://packagist.org/packages/list.json?vendor=acme"
     );
     assert_eq!(header(request, "Authorization"), None);
@@ -300,12 +303,12 @@ fn a_composer_repository_lists_a_vendor_s_available_packages_with_its_token() {
     );
     let request = &http.requests()[0];
     assert_eq!(
-        request.url.expose(),
+        request.url.expose().as_str(),
         "https://repo.packagist.com/acme/packages.json"
     );
     assert_eq!(
         header(request, "Authorization"),
-        Some("Basic «secret:TOKEN»".to_owned())
+        Some("Basic [REDACTED:TOKEN]".to_owned())
     );
     let http = ScriptedHttp::new(vec![answer(200, &json!({"packages": {}}), None)]);
     assert_eq!(
@@ -446,16 +449,16 @@ fn a_docker_hub_namespace_is_listed_with_its_exchanged_token_and_each_repository
     );
     let requests = http.requests();
     assert_eq!(
-        requests[0].url.expose(),
+        requests[0].url.expose().as_str(),
         "https://hub.docker.com/v2/auth/token"
     );
     assert_eq!(
-        requests[1].url.expose(),
+        requests[1].url.expose().as_str(),
         "https://hub.docker.com/v2/namespaces/acme/repositories?page_size=2&page=1"
     );
     assert_eq!(
         header(&requests[1], "Authorization"),
-        Some("Bearer «secret:TOKEN»".to_owned())
+        Some("Bearer [REDACTED:TOKEN]".to_owned())
     );
     let refused = ScriptedHttp::new(vec![answer(401, &json!({}), None)]);
     assert!(matches!(

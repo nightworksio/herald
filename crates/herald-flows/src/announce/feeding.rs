@@ -13,7 +13,9 @@ use herald_peers::jcs::canonical;
 use herald_peers::keys::Key as PublicKey;
 use herald_peers::keys::method;
 use herald_peers::proof::unproved;
-use herald_ports::{Algorithm, Ledger, Published, Secret, Signer, Store, Versioned, Written};
+use herald_ports::{Ledger, Published, Store, Versioned, Written, public_half, signature};
+use lunarlight_crypto::{Algorithm, Signer};
+use lunarlight_secret::Secret;
 
 use super::{Outcome, Run, Stop, stopped, stored};
 
@@ -21,7 +23,7 @@ use super::{Outcome, Run, Stop, stopped, stored};
 pub(crate) const PRIVATE: &str =
     "the event is not public, and a herald feed is served to anyone, so it enters none";
 
-impl<S: Store, C: herald_ports::Clock, G: Signer, H> Run<'_, S, C, G, H> {
+impl<S: Store, C: lunarlight_clock::Clock, G: Signer, H> Run<'_, S, C, G, H> {
     /// What the route did with `event`, published to its feed `fed`: where
     /// the routing saw it as anything but public, its envelope withdrawn
     /// from the feed where the feed lists one; left out where the route
@@ -238,17 +240,14 @@ impl<S: Store, C: herald_ports::Clock, G: Signer, H> Run<'_, S, C, G, H> {
     }
 
     /// The public half of the instance's newest key, `key`.
-    pub(super) async fn public(&self, key: &Secret) -> Result<PublicKey, Stop> {
-        let spki = self
-            .ports
-            .signer
-            .public(Algorithm::Ed25519, key)
+    pub(super) async fn public(&self, key: &Secret<String>) -> Result<PublicKey, Stop> {
+        let spki = public_half(self.ports.signer, Algorithm::Ed25519, key)
             .await
             .map_err(unprovable)?;
         ed25519_of(&spki).ok_or_else(|| {
             Stop::Proof(format!(
                 "the federation key {} is not an Ed25519 key",
-                key.name()
+                key.name().unwrap_or_default()
             ))
         })
     }
@@ -257,7 +256,7 @@ impl<S: Store, C: herald_ports::Clock, G: Signer, H> Run<'_, S, C, G, H> {
     /// half is `public`, as of now.
     pub(super) async fn proved(
         &self,
-        (key, public): (&Secret, &PublicKey),
+        (key, public): (&Secret<String>, &PublicKey),
         instance: &Instance<'_>,
         envelope: &Envelope,
     ) -> Result<Envelope, Stop> {
@@ -267,10 +266,7 @@ impl<S: Store, C: herald_ports::Clock, G: Signer, H> Run<'_, S, C, G, H> {
             self.ports.clock.now(),
         )
         .map_err(unprovable)?;
-        let signature = self
-            .ports
-            .signer
-            .sign(Algorithm::Ed25519, key, ready.message())
+        let signature = signature(self.ports.signer, Algorithm::Ed25519, key, ready.message())
             .await
             .map_err(unprovable)?;
         Ok(ready.proved(&signature))

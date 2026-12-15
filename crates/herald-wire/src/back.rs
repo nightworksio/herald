@@ -5,9 +5,11 @@
 use std::fmt;
 
 use herald_core::status;
-use herald_ports::{DynHttp, Erased, Http as _, HttpError, Request, Response};
+use herald_ports::{Answering as _, Unread};
 use jiff::Timestamp;
-use lunarlight_http::{After, Cursor, ReadBack, Stamped, Validators};
+use lunarlight_http::{
+    After, Cursor, DynHttp, Headers, ReadBack, Request, Response, Stamped, Validators,
+};
 use serde_json::Value;
 
 /// Where a listing's page writes when each item it lists was made or last
@@ -219,6 +221,11 @@ pub enum Before<'s> {
     /// in whatever order it lists that: such a listing is read whole, to
     /// its end. A first poll reads the first page alone.
     Whole(Option<Timestamp>),
+    /// Nothing that bounds the read: a listing in no order a poll can stop
+    /// by, such as GitHub's tags by name, is read whole, every page up to
+    /// the most, a first poll's too, its first page asked with no
+    /// validators, as Lunarlight's `ReadBack::whole` reads one (ADR-0128).
+    Every,
     /// Whether it read the listing at all, and which names it has `seen`:
     /// a listing by name is read past its first page, where it was read
     /// before, to a page that holds a name seen (ADR-0128 decisions 2 and 4).
@@ -268,6 +275,7 @@ impl<'s> Weighing<'s> {
             Before::Whole(mark) => {
                 Self::Timed(Box::new(ReadBack::whole(marked(mark), reach.pages)))
             }
+            Before::Every => Self::Timed(Box::new(ReadBack::whole(marked(None), reach.pages))),
             Before::Named { read, seen } => Self::Named(ByName {
                 read,
                 seen,
@@ -283,10 +291,11 @@ impl<'s> Weighing<'s> {
     fn page(&mut self, status: u16, held: &Held) -> bool {
         match self {
             Self::Timed(read) => {
-                let answer = lunarlight_http::Response {
+                let answer = Response {
                     status,
-                    headers: lunarlight_http::Headers::new(),
+                    headers: Headers::new(),
                     body: None,
+                    most: 0,
                 };
                 read.page(&answer, &held.items)
             }
@@ -347,11 +356,11 @@ impl<'s> Weighing<'s> {
 /// Where `next` cannot name the next page, or `answered` refuses an
 /// answer.
 pub async fn read<E: Send>(
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     ((first, mut url), reach): ((Response, String), Reach<'_>),
     next: &(dyn Fn(Page<'_>, &Held, usize) -> Result<Next, E> + Sync),
     held: &(dyn Fn(&Response) -> Option<Held> + Sync),
-    answered: &(dyn Fn(Result<Response, HttpError>) -> Result<Response, E> + Sync),
+    answered: &(dyn Fn(Result<Response, Unread>) -> Result<Response, E> + Sync),
 ) -> Result<Back, E> {
     let mut weighing = Weighing::of(reach);
     let mut read = Back::alone(first);
@@ -374,8 +383,8 @@ pub async fn read<E: Send>(
         let Some(asked) = weighing.onward(after) else {
             break;
         };
-        url = asked.url.expose();
-        let answer = answered(http.send(asked).await)?;
+        url = asked.url.expose().to_string();
+        let answer = answered(http.answer(asked).await)?;
         read.later.push(answer);
     }
     read.newest = weighing.newest();

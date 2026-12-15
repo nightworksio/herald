@@ -6,13 +6,16 @@
 //! each a reply carrying the bot's token to that service URL alone
 //! (ADR-0007, ADR-0016, ADR-0093).
 
+use herald_core::itself::USER_AGENT;
 use herald_core::{
     AnswerButton, Answering, Asked, Command, DestinationName, Markup, OfferButton, Place, Pressed,
     Room, Text, Waits, Worded, digest, segment, worded,
 };
 use herald_kinds::{Interacts, Post, Read, Replying, Said, Vouching};
-use herald_ports::{Base, Boxed, DynHttp, Method, Request, Response, Secret, SecretText};
+use herald_ports::{Answered as _, Asking as _, Base, Boxed};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_http::{DynHttp, Method, Request, Response};
+use lunarlight_secret::{Secret, SecretText};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use url::Url;
@@ -236,7 +239,7 @@ impl Interacting {
     /// taken where they name a service URL on the origin of `hosts`'
     /// service; none where that service is not an `https` URL of a host.
     #[must_use]
-    pub fn new(app_id: &str, password: Secret, hosts: Hosts<'_>) -> Option<Self> {
+    pub fn new(app_id: &str, password: Secret<String>, hosts: Hosts<'_>) -> Option<Self> {
         Some(Self {
             service: hosts.service.to_owned(),
             origin: origin(hosts.service)?,
@@ -609,7 +612,7 @@ impl Interacts for Interacting {
                 return Err(UNSERVED.to_owned());
             }
             let token = self.bot.answering(http, now, self.waits).await?;
-            Ok(request.bearer(token))
+            Ok(request.bearing(token))
         })
     }
 
@@ -651,7 +654,7 @@ impl Interacts for Interacting {
             })
             .map(|body| {
                 Request::new(Method::Post, SecretText::plain(url.clone()))
-                    .identified()
+                    .identified(USER_AGENT)
                     .header("Content-Type", SecretText::plain(JSON))
                     .body(body)
             })
@@ -701,7 +704,7 @@ impl Interacts for Interacting {
 /// answers is said back.
 fn coded(response: &Response) -> Option<String> {
     const MOST: usize = 64;
-    serde_json::from_slice::<serde_json::Value>(&response.body)
+    serde_json::from_slice::<serde_json::Value>(response.whole())
         .ok()?
         .get("error")?
         .get("code")?

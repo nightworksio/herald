@@ -10,7 +10,10 @@ use std::time::Duration;
 
 use herald_core::DestinationName;
 use herald_kinds::{Connect, Effect, Session};
-use herald_ports::{Frame, Http, Response, Socket, Sockets, Timer};
+use herald_ports::{Answered as _, Answering as _};
+use lunarlight_clock::Timer;
+use lunarlight_http::{Http, HttpError, Response};
+use lunarlight_socket::{Received, WebSocket as _, WebSockets};
 
 /// Why a session's platform did not take it up, where it closed it first.
 const CLOSED: &str = "the connection was closed before it was taken up";
@@ -19,9 +22,10 @@ const CLOSED: &str = "the connection was closed before it was taken up";
 /// that does.
 const UNTAKEN: &str = "it was answered, but not taken up";
 
-/// What an opened session heard first: a frame, or nothing in time.
+/// What an opened session heard first: what its socket received, or
+/// nothing in time.
 enum Heard {
-    Frame(Frame),
+    Received(Result<Received, HttpError>),
     Late,
 }
 
@@ -58,7 +62,7 @@ fn taken_up(effects: &[Effect]) -> Result<(), String> {
 ///
 /// Why it was not taken up: its credential refused, no socket opened, the
 /// platform closing it or stopping it, or nothing in time.
-pub(crate) async fn greeted<H: Http, So: Sockets, Ti: Timer>(
+pub(crate) async fn greeted<H: Http, So: WebSockets, Ti: Timer>(
     name: &DestinationName,
     session: &mut (dyn Session + '_),
     (http, opening): (&H, Option<&H>),
@@ -67,7 +71,7 @@ pub(crate) async fn greeted<H: Http, So: Sockets, Ti: Timer>(
     let url = match session.connect() {
         Connect::Poll(request) => {
             let response = http
-                .send(request)
+                .answer(request)
                 .await
                 .map_err(|error| error.to_string())?;
             credential_taken(&response)?;
@@ -77,7 +81,7 @@ pub(crate) async fn greeted<H: Http, So: Sockets, Ti: Timer>(
         Connect::Opening(request) => {
             let response = opening
                 .unwrap_or(http)
-                .send(request)
+                .answer(request)
                 .await
                 .map_err(|error| error.to_string())?;
             credential_taken(&response)?;
@@ -85,7 +89,7 @@ pub(crate) async fn greeted<H: Http, So: Sockets, Ti: Timer>(
         }
     };
     let mut socket = sockets
-        .open(&url)
+        .open(super::handshake(url))
         .await
         .map_err(|error| error.to_string())?;
     let mut late = pin!(timer.sleep(within));
@@ -93,8 +97,8 @@ pub(crate) async fn greeted<H: Http, So: Sockets, Ti: Timer>(
         let heard = {
             let mut receiving = pin!(socket.receive());
             poll_fn(|context| {
-                if let Poll::Ready(frame) = receiving.as_mut().poll(context) {
-                    return Poll::Ready(Heard::Frame(frame));
+                if let Poll::Ready(received) = receiving.as_mut().poll(context) {
+                    return Poll::Ready(Heard::Received(received));
                 }
                 if late.as_mut().poll(context).is_ready() {
                     return Poll::Ready(Heard::Late);
@@ -105,12 +109,15 @@ pub(crate) async fn greeted<H: Http, So: Sockets, Ti: Timer>(
         };
         let effects = match heard {
             Heard::Late => return Err(format!("it was not taken up within {within:?}")),
-            Heard::Frame(Frame::Text(text)) => session.heard(name, &text),
-            Heard::Frame(Frame::Closed(code)) => {
-                let mut effects = session.closed(code);
-                effects.push(Effect::Reconnect);
-                effects
-            }
+            Heard::Received(received) => match received.unwrap_or(Received::Closed(None)) {
+                Received::Text(text) => session.heard(name, &text),
+                Received::Closed(code) => {
+                    let mut effects = session.closed(code);
+                    effects.push(Effect::Reconnect);
+                    effects
+                }
+                _ => continue,
+            },
         };
         for effect in effects {
             match effect {

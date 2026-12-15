@@ -12,6 +12,7 @@ use herald_core::{
 use herald_flows::{Budget, Ports, announce, prepare};
 use herald_ports::Pulls;
 use herald_testing::{FakeClock, FakeSigner};
+use lunarlight_http::Headers;
 
 use crate::harness::{Failing, Fault, NOON, POSTED, Script, healthy, secrets};
 
@@ -274,11 +275,7 @@ fn a_route_reading_paths_at_delivery_reads_them_once_and_a_failed_read_leaves_no
     let files = r#"[{"filename":"web/a.ts"},{"filename":"docs/b.md"}]"#;
     let script = Script::keyed(BTreeMap::from([(
         FILES.to_owned(),
-        herald_ports::Response {
-            status: 200,
-            headers: Vec::new(),
-            body: files.as_bytes().to_vec(),
-        },
+        lunarlight_http::Response::new(200, Headers::new(), files.as_bytes().to_vec()),
     )]))
     .then(&[POSTED, POSTED, POSTED]);
     let read = announced(&config, &healthy(), &script, &event(Visibility::Public));

@@ -3,7 +3,8 @@
 
 use herald_core::Permission;
 use herald_kinds::{Granted, Unpolled};
-use herald_ports::{DynHttp, Erased, Http as _, OperatorToken, Response};
+use herald_ports::{Answered as _, Answering as _, OperatorToken};
+use lunarlight_http::{DynHttp, Response};
 use serde::Deserialize;
 
 use super::{Access, ForgeRerunner};
@@ -39,18 +40,15 @@ impl ForgeRerunner {
         repository: &str,
     ) -> Result<Response, Unpolled> {
         let request = self.operators(self.base(repository)?, token);
-        Erased(api)
-            .send(request)
-            .await
-            .map_err(Unpolled::unreachable)
+        api.answer(request).await.map_err(Unpolled::unreachable)
     }
 
     /// Whether the role `answer` names holds `least` or above.
     pub(super) fn role(&self, answer: &Response, least: Permission) -> Result<Granted, Unpolled> {
         crate::limited::checked(self.forge, WHAT, answer)?;
         if self.forge == Forge::GitLab {
-            let project: GitlabProject =
-                herald_wire::read(WHAT, self.parse, &answer.body).map_err(Unpolled::unreadable)?;
+            let project: GitlabProject = herald_wire::read(WHAT, self.parse, answer.whole())
+                .map_err(Unpolled::unreadable)?;
             let held = [
                 project.permissions.project_access,
                 project.permissions.group_access,
@@ -68,7 +66,7 @@ impl ForgeRerunner {
             });
         }
         let repository: GithubRepository =
-            herald_wire::read(WHAT, self.parse, &answer.body).map_err(Unpolled::unreadable)?;
+            herald_wire::read(WHAT, self.parse, answer.whole()).map_err(Unpolled::unreadable)?;
         let Some(named) = repository.permissions.unwrap_or_default().role() else {
             return Ok(Granted::Short("read or none".to_owned()));
         };

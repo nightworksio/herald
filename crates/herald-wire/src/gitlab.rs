@@ -1,6 +1,9 @@
 //! The requests GitLab's REST API takes, which its sources and stores share.
 
-use herald_ports::{Method, Request, Response, Secret, SecretText};
+use herald_core::itself::USER_AGENT;
+use herald_ports::Asking as _;
+use lunarlight_http::{Method, Request, Response};
+use lunarlight_secret::{Secret, SecretText};
 
 use crate::link::NextPage;
 
@@ -25,10 +28,10 @@ const PAGE_TOKEN: &str = "page_token=";
 /// carrying `token` as an access token in the OAuth-compliant header
 /// GitLab takes.
 #[must_use]
-pub fn request(method: Method, url: String, token: Secret) -> Request {
+pub fn request(method: Method, url: String, token: Secret<String>) -> Request {
     Request::new(method, SecretText::plain(url))
-        .identified()
-        .bearer(token)
+        .identified(USER_AGENT)
+        .bearing(token)
 }
 
 /// The `page_token` the next page a keyset-paginated `answer` to the page
@@ -66,7 +69,8 @@ pub fn next_page(answer: &Response, page: &str) -> Result<Option<String>, String
 
 #[cfg(test)]
 mod tests {
-    use herald_ports::USER_AGENT;
+    use herald_core::itself::USER_AGENT;
+    use lunarlight_http::Headers;
 
     use super::*;
 
@@ -75,12 +79,12 @@ mod tests {
         let request = request(
             Method::Get,
             format!("{API}/projects/o%2Fr"),
-            Secret::new("TOKEN", "t0ken-value"),
+            Secret::named("TOKEN", "t0ken-value"),
         );
         assert_eq!(
             request.to_string(),
             format!(
-                "GET https://gitlab.com/api/v4/projects/o%2Fr\nUser-Agent: {USER_AGENT}\nAuthorization: Bearer «secret:TOKEN»"
+                "GET https://gitlab.com/api/v4/projects/o%2Fr\nUser-Agent: {USER_AGENT}\nAuthorization: Bearer [REDACTED:TOKEN]"
             )
         );
     }
@@ -89,9 +93,10 @@ mod tests {
 
     fn linked(link: &str) -> Response {
         Response {
+            most: usize::MAX,
             status: 200,
-            headers: vec![("Link".to_owned(), link.to_owned())],
-            body: Vec::new(),
+            headers: Headers::received(vec![("Link".to_owned(), link.to_owned())]),
+            body: Some(Vec::new()),
         }
     }
 
@@ -118,11 +123,7 @@ mod tests {
 
     #[test]
     fn no_next_link_is_the_last_page() {
-        let unlinked = Response {
-            status: 200,
-            headers: Vec::new(),
-            body: Vec::new(),
-        };
+        let unlinked = Response::new(200, Headers::new(), Vec::new());
         assert_eq!(next_page(&unlinked, PAGE), Ok(None));
         for link in [
             "<https://gitlab.example/x?page_token=a>; rel=\"prev\"",

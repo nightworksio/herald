@@ -20,8 +20,8 @@ fn bot_approver(token: Option<&str>) -> HeraldApprover {
     }
 }
 
-fn bot() -> Secret {
-    Secret::new("HERALD_BOT", "bot-value")
+fn bot() -> Secret<String> {
+    Secret::named("HERALD_BOT", "bot-value")
 }
 
 #[test]
@@ -49,7 +49,10 @@ fn a_presser_s_account_and_role_are_read_with_the_source_s_read_credential() {
     assert_eq!(role().unwrap(), herald_kinds::Holds::Nothing);
     assert!(role().is_err());
     let requests = http.requests();
-    let urls: Vec<String> = requests.iter().map(|r| r.url.expose().clone()).collect();
+    let urls: Vec<String> = requests
+        .iter()
+        .map(|r| r.url.expose().to_string())
+        .collect();
     assert_eq!(urls[0], "https://gitlab.example/api/v4/users?username=ada");
     assert_eq!(
         urls[2],
@@ -88,11 +91,11 @@ fn the_bot_reads_its_own_user_and_approves_with_its_token() {
     assert_eq!(open.head, "abc123");
     let requests = http.requests();
     assert_eq!(
-        requests[0].url.expose(),
+        requests[0].url.expose().as_str(),
         "https://gitlab.example/api/v4/user"
     );
     assert_eq!(
-        requests[1].url.expose(),
+        requests[1].url.expose().as_str(),
         "https://gitlab.example/api/v4/projects/group%2Fproject/merge_requests/7/approve"
     );
     assert_eq!(requests[1].method, Method::Post);
@@ -147,6 +150,7 @@ fn a_gitlab_source_approving_as_herald_builds_a_herald_approver_and_no_other_sou
         forge,
         options: botted(approve),
         names: None,
+        fitted: None,
     };
     let built = source(Forge::GitLab, None).bot_approver(None).unwrap();
     assert_eq!(
@@ -187,7 +191,7 @@ fn who_approved_a_merge_request_is_read_with_the_source_s_read_credential() {
     assert!(read().is_err());
     let requests = http.requests();
     assert_eq!(
-        requests[0].url.expose(),
+        requests[0].url.expose().as_str(),
         "https://gitlab.example/api/v4/projects/group%2Fproject/merge_requests/7/approvals"
     );
     assert_eq!(requests[0].method, Method::Get);
@@ -222,7 +226,7 @@ fn the_names_on_a_merge_request_s_commits_are_read_with_the_source_s_read_creden
     assert_eq!(read().unwrap(), None);
     let requests = http.requests();
     assert_eq!(
-        requests[0].url.expose(),
+        requests[0].url.expose().as_str(),
         "https://gitlab.example/api/v4/projects/group%2Fproject/merge_requests/7/commits?per_page=100"
     );
     assert_eq!(bearer(&requests[0]).as_deref(), Some("Bearer read-value"));

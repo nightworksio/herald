@@ -9,8 +9,10 @@ use herald_dest_email::{
 };
 use herald_kinds::{DestinationConfig, DestinationKind, Placed, Probe, Probing, Reach, Recorded};
 use herald_oauth::microsoft::Cloud;
-use herald_ports::{Opening, Response, Secret};
+use herald_ports::Opening;
 use herald_testing::{FakeSigner, ScriptedHttp, ScriptedStreams};
+use lunarlight_http::{Headers, Response};
+use lunarlight_secret::Secret;
 use serde_json::json;
 
 use crate::common::{
@@ -197,11 +199,11 @@ fn a_probe_names_a_refused_sign_in_a_deferral_and_a_token_it_could_not_get() {
         )]
     );
     let app = email_through(microsoft(Cloud::Public, EXCHANGE));
-    let refusing = ScriptedHttp::new(vec![Response {
-        status: 401,
-        headers: Vec::new(),
-        body: br#"{"error":"invalid_client"}"#.to_vec(),
-    }]);
+    let refusing = ScriptedHttp::new(vec![Response::new(
+        401,
+        Headers::new(),
+        br#"{"error":"invalid_client"}"#.to_vec(),
+    )]);
     let unsigned = probed(&app, &ScriptedStreams::new(&[]), &refusing);
     let [Probe::Credential(why)] = unsigned.as_slice() else {
         panic!("a refused sign-in is taken")
@@ -211,7 +213,10 @@ fn a_probe_names_a_refused_sign_in_a_deferral_and_a_token_it_could_not_get() {
     let [Probe::Credential(why)] = unanswered.as_slice() else {
         panic!("an unanswered sign-in is taken")
     };
-    assert_eq!(why, "the host did not answer in time");
+    assert_eq!(
+        why,
+        "https://login.microsoftonline.com/contoso.onmicrosoft.com/oauth2/v2.0/token did not answer in time: no answer is scripted"
+    );
 }
 
 #[test]
@@ -220,11 +225,7 @@ fn a_destination_by_smtp_is_itself_alone_and_declines_no_http_answer() {
     assert_eq!(smtp.clone(), smtp);
     assert_ne!(server(Opening::Tls, plain()), smtp);
     let email = email_through(smtp);
-    let answer = Response {
-        status: 400,
-        headers: Vec::new(),
-        body: br#"{"error":"x"}"#.to_vec(),
-    };
+    let answer = Response::new(400, Headers::new(), br#"{"error":"x"}"#.to_vec());
     assert!(!Reach::declines(&email, &answer));
 }
 
@@ -234,8 +235,8 @@ fn options(table: &serde_json::Value) -> DestinationOptions {
 
 fn reached(
     options: &DestinationOptions,
-    secret: Secret,
-    read: Vec<Secret>,
+    secret: Secret<String>,
+    read: Vec<Secret<String>>,
 ) -> herald_kinds::Reached {
     let route = RouteOptions {
         to: Addresses(vec![Mailbox::parse("team@example.org").unwrap()]),
@@ -268,8 +269,8 @@ fn a_table_reaches_its_server_signing_in_by_login_or_by_google_s_token() {
     }));
     let email = reached(
         &google,
-        Secret::new("GOOGLE_REFRESH_TOKEN", "refresh"),
-        vec![Secret::new("GOOGLE_CLIENT_SECRET", "client-secret")],
+        Secret::named("GOOGLE_REFRESH_TOKEN", "refresh"),
+        vec![Secret::named("GOOGLE_CLIENT_SECRET", "client-secret")],
     );
     assert_eq!(
         email.base().bases(),
@@ -336,7 +337,7 @@ fn a_table_reaches_its_server_signing_in_by_login_or_by_google_s_token() {
     assert!(
         reached(
             &delegated,
-            Secret::new("GOOGLE_PRIVATE_KEY", "key"),
+            Secret::named("GOOGLE_PRIVATE_KEY", "key"),
             Vec::new()
         )
         .streams_to()
@@ -361,7 +362,7 @@ fn a_table_reaches_its_server_with_a_password_or_as_a_microsoft_app_and_other_tr
         "client_secret": { "secret": "SMTP_CLIENT_SECRET" },
     }));
     assert_eq!(
-        reached(&app, Secret::new("SMTP_CLIENT_SECRET", "s"), Vec::new())
+        reached(&app, Secret::named("SMTP_CLIENT_SECRET", "s"), Vec::new())
             .base()
             .bases(),
         Some(vec!["https://login.microsoftonline.com".to_owned()])
@@ -377,8 +378,8 @@ fn a_table_reaches_its_server_with_a_password_or_as_a_microsoft_app_and_other_tr
     assert_eq!(
         reached(
             &ses,
-            Secret::new("AWS_SECRET_ACCESS_KEY", "k"),
-            vec![Secret::new("AWS_ACCESS_KEY_ID", "i")]
+            Secret::named("AWS_SECRET_ACCESS_KEY", "k"),
+            vec![Secret::named("AWS_ACCESS_KEY_ID", "i")]
         )
         .streams_to(),
         None

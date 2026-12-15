@@ -1,8 +1,8 @@
-use herald_ports::Response;
+use herald_testing::ScriptedHttp;
+use lunarlight_http::{Headers, Response};
 use serde_json::{Value, json};
 
 use super::*;
-use herald_testing::ScriptedHttp;
 
 fn event(id: u64, kind: &str, action: &str, repo: u64) -> Value {
     json!({ "id": id.to_string(), "type": kind, "repo": { "id": repo }, "payload": { "action": action } })
@@ -10,9 +10,10 @@ fn event(id: u64, kind: &str, action: &str, repo: u64) -> Value {
 
 fn answer(events: &[Value], etag: &str) -> Response {
     Response {
+        most: usize::MAX,
         status: 200,
-        headers: vec![("ETag".to_owned(), etag.to_owned())],
-        body: Value::from(events.to_vec()).to_string().into_bytes(),
+        headers: Headers::received(vec![("ETag".to_owned(), etag.to_owned())]),
+        body: Some(Value::from(events.to_vec()).to_string().into_bytes()),
     }
 }
 
@@ -46,7 +47,7 @@ fn changed_with(
         parse: 1 << 20,
         tags,
     };
-    pollster::block_on(changed(&Erased(http as &dyn DynHttp), &asking, last))
+    pollster::block_on(changed(http as &dyn DynHttp, &asking, last))
 }
 
 fn last(newest: u64) -> EventsRead {
@@ -77,11 +78,7 @@ fn a_first_read_of_an_owner_s_events_is_a_gap_remembering_how_far_it_read() {
 
 #[test]
 fn unchanged_events_name_no_member_and_keep_how_far_they_were_read() {
-    let http = ScriptedHttp::new(vec![Response {
-        status: 304,
-        headers: Vec::new(),
-        body: Vec::new(),
-    }]);
+    let http = ScriptedHttp::new(vec![Response::new(304, Headers::new(), Vec::new())]);
     assert_eq!(
         changed_by(&http, Owner::User, Some(&last(5))),
         Ok(Changed::Named {
@@ -167,20 +164,12 @@ fn events_that_cannot_be_reached_or_read_fail() {
         changed_by(&silent, Owner::Organization, None),
         Err(Unpolled::Unreachable(_))
     ));
-    let refused = ScriptedHttp::new(vec![Response {
-        status: 403,
-        headers: Vec::new(),
-        body: Vec::new(),
-    }]);
+    let refused = ScriptedHttp::new(vec![Response::new(403, Headers::new(), Vec::new())]);
     assert!(matches!(
         changed_by(&refused, Owner::Organization, None),
         Err(Unpolled::Answered { status: 403, .. })
     ));
-    let limited = ScriptedHttp::new(vec![Response {
-        status: 429,
-        headers: Vec::new(),
-        body: Vec::new(),
-    }]);
+    let limited = ScriptedHttp::new(vec![Response::new(429, Headers::new(), Vec::new())]);
     assert!(matches!(
         changed_by(&limited, Owner::Organization, None),
         Err(Unpolled::RateLimited(_))
@@ -245,7 +234,7 @@ fn fed(
         parse: 1 << 20,
         tags,
     };
-    pollster::block_on(changed(&Erased(http as &dyn DynHttp), &asking, last))
+    pollster::block_on(changed(http as &dyn DynHttp, &asking, last))
 }
 
 #[test]

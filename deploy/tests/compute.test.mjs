@@ -1,9 +1,11 @@
 // The component on wasmtime and on Spin, and the service on Viceroy, each
 // answering real requests: herald's health, its page at /, a round without and
 // with its secret.
-// An activity whose key lies on a name resolving to loopback shows what each
-// reaches on others' behalf. A key id names no port, so the key's listener binds
-// 443, which needs net.ipv4.ip_unprivileged_port_start at 443 or below.
+// An activity whose key lies on localtest.me, a public name whose address is
+// 127.0.0.1, shows what each reaches on others' behalf; localhost would be
+// refused as a special-use name before any guard is asked. A key id names no
+// port, so the key's listener binds 443, which needs
+// net.ipv4.ip_unprivileged_port_start at 443 or below.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -121,7 +123,7 @@ function posted(port) {
           host: "herald.example",
           date: new Date().toUTCString(),
           digest: `SHA-256=${digest}`,
-          signature: `keyId="https://localhost/actor",headers="(request-target) host date digest",signature="AAAA"`,
+          signature: `keyId="https://localtest.me/actor",headers="(request-target) host date digest",signature="AAAA"`,
         },
       },
       (answer) => {

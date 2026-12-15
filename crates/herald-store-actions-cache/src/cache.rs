@@ -4,8 +4,10 @@ use std::sync::{Mutex, PoisonError};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use herald_core::RecordKind;
-use herald_ports::{Http, Secret, StoreError};
+use herald_ports::StoreError;
 use herald_records::{Blob, RecordBackend, RecordStore, Wrote};
+use lunarlight_http::Http;
+use lunarlight_secret::Secret;
 use serde::{Deserialize, Serialize};
 
 /// The prefix of every generation's key where none is given.
@@ -19,7 +21,7 @@ pub type Blobs<'a, H> = Box<dyn Fn(&str) -> Result<H, String> + Send + Sync + 'a
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ActionsCache {
     pub(crate) results: String,
-    pub(crate) token: Secret,
+    pub(crate) token: Secret<String>,
     pub(crate) prefix: String,
     keeps: Vec<RecordKind>,
     refused: Option<String>,
@@ -29,7 +31,7 @@ impl ActionsCache {
     /// The cache of the results service at `results`, reached with the run's
     /// runtime `token`, its generations keyed by `prefix` or `herald-state`.
     #[must_use]
-    pub fn new(results: &str, token: Secret, prefix: Option<&str>) -> Self {
+    pub fn new(results: &str, token: Secret<String>, prefix: Option<&str>) -> Self {
         Self {
             results: results.trim_end_matches('/').to_owned(),
             token,

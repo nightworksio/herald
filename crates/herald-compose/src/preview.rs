@@ -5,7 +5,8 @@
 use herald_config::Config;
 use herald_core::Announcement;
 use herald_flows::{Against, Conversation, Previewed, Publisher, Served, Wire, enveloped, wired};
-use herald_ports::{Opening, Request};
+use herald_ports::{Asking as _, Opening};
+use lunarlight_http::Request;
 use serde_json::{Map, Value, json};
 
 /// What a route that publishes each event as an envelope shows as text.
@@ -135,13 +136,7 @@ fn printed_wire(shown: &Previewed, wire: &Wire) -> Vec<String> {
         }
         lines.push(format!("  {named}:"));
         for request in &stepped.requests {
-            lines.extend(
-                request
-                    .with_body()
-                    .to_string()
-                    .lines()
-                    .map(|line| format!("    {line}")),
-            );
+            lines.extend(request.shown().lines().map(|line| format!("    {line}")));
         }
         for conversation in &stepped.conversations {
             lines.push(format!("    {}", connected(conversation)));

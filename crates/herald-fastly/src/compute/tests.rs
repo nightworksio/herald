@@ -1,11 +1,11 @@
 use fastly::Backend;
 use herald_compose::{Host as _, KvAt};
-use herald_ports::{
-    Base, Http as _, HttpError, Kv as _, Method, Outbound, Request, SecretError, SecretText,
-    Secrets as _, Versionstamp,
-};
+use herald_ports::{Answered as _, Base, Outbound};
 use herald_records::KvRecords;
 use herald_testing::{kv_conformance, store_conformance};
+use lunarlight_http::{Http as _, Method, Request, UnansweredKind};
+use lunarlight_secret::{SecretError, SecretText, Secrets as _};
+use lunarlight_store::{Kv as _, Versionstamp};
 
 use super::host::{FastlyHost, StoreSecrets};
 use super::http::backend_name;
@@ -30,11 +30,11 @@ fn the_service_reads_its_config_store_and_secret_store() {
     let host = FastlyHost::new();
     assert!(host.item("herald.toml").unwrap().contains("fastly-kv"));
     assert_eq!(host.item("ABSENT"), None);
-    let held = pollster::block_on(host.secrets().secret("HERALD_ROUND_SECRET")).unwrap();
+    let held = pollster::block_on(host.secrets().get("HERALD_ROUND_SECRET")).unwrap();
     assert_eq!(held.expose(), "local-round-secret");
-    assert!(pollster::block_on(host.secrets().secret("ABSENT")).is_err());
+    assert!(pollster::block_on(host.secrets().get("ABSENT")).is_err());
     assert!(matches!(
-        pollster::block_on(StoreSecrets.secret("EMPTY")),
+        pollster::block_on(StoreSecrets.get("EMPTY")),
         Err(SecretError::Missing { .. })
     ));
 }
@@ -83,7 +83,7 @@ fn a_connection_fetches_plain_http_on_loopback_without_tls() {
     asked.body = b"hello".to_vec();
     let answer = pollster::block_on(http.send(asked)).unwrap();
     assert_eq!(answer.status, 200);
-    assert_eq!(answer.body, b"POST /said hello");
+    assert_eq!(answer.whole(), b"POST /said hello");
 }
 
 #[test]
@@ -95,7 +95,7 @@ fn a_connection_uses_the_backend_its_origin_already_has() {
     for path in ["first", "again"] {
         let asked = Request::new(Method::Get, SecretText::plain(format!("{BASE}/{path}")));
         let answer = pollster::block_on(http.send(asked)).unwrap();
-        assert_eq!(answer.body, format!("GET /{path} ").into_bytes());
+        assert_eq!(answer.whole(), format!("GET /{path} ").as_bytes());
     }
 }
 
@@ -118,7 +118,7 @@ fn a_connection_refuses_a_backend_under_its_origin_s_name_that_reaches_elsewhere
         assert!(
             matches!(
                 pollster::block_on(http.send(asked)),
-                Err(HttpError::Unreachable { reason }) if reason.contains("another origin")
+                Err(error) if error.unanswered() == UnansweredKind::Broken && error.reason().contains("another origin")
             ),
             "{origin}"
         );
@@ -147,7 +147,7 @@ fn a_public_connection_refuses_a_name_on_a_service_not_said_to_be_guarded() {
     let asked = Request::new(Method::Get, SecretText::plain("https://localhost:9/"));
     assert!(matches!(
         pollster::block_on(http.send(asked)),
-        Err(HttpError::Refused { .. })
+        Err(error) if error.unanswered() == UnansweredKind::Refused
     ));
 }
 

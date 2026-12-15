@@ -1,5 +1,3 @@
-use super::world::*;
-use crate::*;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use herald_crypto::RingSigner;
@@ -9,7 +7,13 @@ use herald_peers::discovery::Instance;
 use herald_peers::keys::{Key, KeySet, fingerprint, method};
 use herald_peers::message::Covered;
 use herald_peers::multibase::ed25519_public;
-use herald_ports::{Algorithm, Response, Secret, Signer as _};
+use herald_ports::{public_half, signature};
+use lunarlight_crypto::Algorithm;
+use lunarlight_http::{Headers, Response};
+use lunarlight_secret::Secret;
+
+use super::world::*;
+use crate::*;
 
 const PKCS8_ED25519: [u8; 16] = [
     0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20,
@@ -21,13 +25,13 @@ pub(super) const OLDER: &str =
 const DOMAIN: &str = "herald.peer.example";
 const DISCOVERY: &str = "https://herald.peer.example/.well-known/herald";
 
-pub(super) fn seeded(seed: &str) -> Secret {
+pub(super) fn seeded(seed: &str) -> Secret<String> {
     let der = [
         &PKCS8_ED25519[..],
         &lunarlight_crypto::decode_hex(seed.trim()).unwrap(),
     ]
     .concat();
-    Secret::new(
+    Secret::named(
         "PEER",
         format!(
             "-----BEGIN PRIVATE KEY-----\n{}\n-----END PRIVATE KEY-----\n",
@@ -37,8 +41,12 @@ pub(super) fn seeded(seed: &str) -> Secret {
 }
 
 fn public(seed: &str) -> Key {
-    let spki = pollster::block_on(RingSigner::default().public(Algorithm::Ed25519, &seeded(seed)))
-        .unwrap();
+    let spki = pollster::block_on(public_half(
+        &RingSigner::default(),
+        Algorithm::Ed25519,
+        &seeded(seed),
+    ))
+    .unwrap();
     spki[spki.len() - 32..].try_into().unwrap()
 }
 
@@ -81,18 +89,15 @@ fn served(seeds: &[&str], sequence: u64) -> Response {
         fields: &headers,
     };
     let base = covered.base(&message).unwrap();
-    let signature = pollster::block_on(RingSigner::default().sign(
+    let signature = pollster::block_on(signature(
+        &RingSigner::default(),
         Algorithm::Ed25519,
         &seeded(seeds[0]),
         &base,
     ))
     .unwrap();
     headers.extend(covered.fields(&signature));
-    Response {
-        status: 200,
-        headers,
-        body,
-    }
+    Response::new(200, Headers::received(headers), body)
 }
 
 fn peered(peers: &str, seeds: &[&str]) -> (Setup, World) {

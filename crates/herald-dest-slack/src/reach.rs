@@ -2,7 +2,8 @@ use std::future::ready;
 
 use herald_core::{Announcement, Chore, Delivery, Entry, Profile, Sent, Step};
 use herald_kinds::{Audience, Probe, Probing, Reach, Signing, Telling};
-use herald_ports::{Base, Boxed, DynHttp, DynMarkers, Erased, Http as _, HttpError, Response};
+use herald_ports::{Answering as _, Base, Boxed, DynMarkers, Unread};
+use lunarlight_http::{DynHttp, Response};
 use serde_json::Value;
 
 use crate::markers::SlackMarkers;
@@ -27,8 +28,8 @@ impl Reach for Slack {
         announcement: &'a Announcement,
         _: &'a Delivery,
         entry: &'a Entry,
-    ) -> Boxed<'a, Result<Sent, HttpError>> {
-        Box::pin(async move { Self::send(self, &Erased(http), step, announcement, entry).await })
+    ) -> Boxed<'a, Result<Sent, Unread>> {
+        Box::pin(async move { Self::send(self, http, step, announcement, entry).await })
     }
 
     fn housekeep<'a>(
@@ -36,7 +37,7 @@ impl Reach for Slack {
         _: &'a dyn DynHttp,
         _: Chore,
         _: &'a str,
-    ) -> Boxed<'a, Result<Sent, HttpError>> {
+    ) -> Boxed<'a, Result<Sent, Unread>> {
         Box::pin(ready(Ok(Sent::Refused(
             cannot("archive or lock a thread").to_string(),
         ))))
@@ -46,19 +47,19 @@ impl Reach for Slack {
         &'a self,
         http: &'a dyn DynHttp,
         telling: Telling<'a>,
-    ) -> Option<Boxed<'a, Result<Sent, HttpError>>> {
+    ) -> Option<Boxed<'a, Result<Sent, Unread>>> {
         let request = told(self, &telling)?;
         Some(Box::pin(async move {
-            Ok(read(&Erased(http).send(request).await?, self.waits))
+            Ok(read(&http.answer(request).await?, self.waits))
         }))
     }
 
     fn posts<'a>(&'a self, http: &'a dyn DynHttp) -> Box<dyn DynMarkers + 'a> {
-        Box::new(SlackMarkers::new(self, Erased(http)))
+        Box::new(SlackMarkers::new(self, http))
     }
 
     fn audience<'a>(&'a self, http: &'a dyn DynHttp) -> Boxed<'a, Audience> {
-        Box::pin(async move { crate::audience::audience(self, &Erased(http)).await })
+        Box::pin(async move { crate::audience::audience(self, http).await })
     }
 
     fn keeps_edits(&self) -> bool {
@@ -77,6 +78,6 @@ impl Reach for Slack {
         delivery: &'a Delivery,
         _: Probing<'a>,
     ) -> Boxed<'a, Vec<Probe>> {
-        Box::pin(async move { crate::probe::probe(self, &Erased(http), delivery).await })
+        Box::pin(async move { crate::probe::probe(self, http, delivery).await })
     }
 }

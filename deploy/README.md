@@ -208,7 +208,10 @@ deploy it [from the Action](#from-the-action).
 - `[store] kind = "d1"` reads the `HERALD_DB` binding: create the database
   with `wrangler d1 create herald` and set its id in `wrangler.toml`.
 - `[store] kind = "durable-object"` keeps records in the `HeraldObject`
-  Durable Object's SQLite storage, through the `HERALD` binding.
+  Durable Object's SQLite storage, through the `HERALD` binding. The
+  Worker reaches the object through its `transaction` method, which
+  `worker.mjs` answers with the wasm module's `answer`, so `worker/`,
+  `host.mjs` and `pkg/` are deployed from one release together.
 - Where `[store] tokens` holds a token, as `herald token store` prints it,
   the Worker serves either store's database at `/store`, running only
   the statements herald keeps its records with; with none, it serves no
@@ -346,10 +349,12 @@ it runs on.
 ActivityPub fetches and delivers to whatever origin an actor names. The
 `wasi:http` component, Spin and Fastly Compute resolve names out of herald's
 sight, so herald can refuse a private address written literally but not a name
-that resolves to one. These hosts refuse every such fetch, and ActivityPub with
-it, until `HERALD_EGRESS_GUARDED` is `true`. Set it, in the environment or
-Fastly's Config Store, only once the host's own egress refuses private,
-loopback and link-local addresses. Routes to configured origins are unaffected.
+that resolves to one; the `wasi:http` component and Spin refuse a special-use
+name, such as `localhost`, as well. These hosts refuse every such fetch, and
+ActivityPub with it, until `HERALD_EGRESS_GUARDED` is `true`. Set it, in the
+environment or Fastly's Config Store, only once the host's own egress refuses
+private, loopback and link-local addresses. Routes to configured origins are
+unaffected.
 
 ## Spin
 
@@ -365,6 +370,13 @@ Spin host that offers neither: the host `spin-postgres`, which
 config as variables rather than in `environment`, admits any Postgres server
 in `allowed_outbound_hosts` beside any HTTPS origin, and gives the component
 the key-value store `default`.
+
+Both Spin builds keep records through Lunarlight's Spin stores, which import
+`spin:postgres/postgres@4.1.0` and, in the `spin` build, `spin:sqlite/sqlite@3.1.0`,
+so they run on Spin 4.0 or newer. `postgres` reaches its database over TLS
+unless the store's URL sets `sslmode=disable`: a URL that sets no `sslmode`,
+or `prefer`, is given `sslmode=require`, so a Postgres server without TLS is
+named with `sslmode=disable`.
 
 The Spin build reads each variable and secret first from the Spin application
 variables the component is given, named in lower case: `HERALD_DISCORD_TOKEN`

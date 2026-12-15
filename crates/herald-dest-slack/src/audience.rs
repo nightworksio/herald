@@ -3,7 +3,8 @@
 //! other organization is sent one (ADR-0067).
 
 use herald_kinds::Audience;
-use herald_ports::Http;
+use herald_ports::{Answered as _, Answering as _};
+use lunarlight_http::Http;
 use serde_json::Value;
 
 use crate::options::OrgShared;
@@ -26,7 +27,7 @@ pub const SCOPELESS: &str = "the bot token lacks the scope conversations.info ne
 pub(crate) const REQUESTS: usize = 1;
 
 /// Who may read the channel of `slack`'s route, asked through `http`.
-pub(crate) async fn audience<H: Http>(slack: &Slack, http: &H) -> Audience {
+pub(crate) async fn audience<H: Http + ?Sized>(slack: &Slack, http: &H) -> Audience {
     if slack.credential.bot().is_none() {
         return Audience::Unread(UNCHECKED.to_owned());
     }
@@ -34,7 +35,7 @@ pub(crate) async fn audience<H: Http>(slack: &Slack, http: &H) -> Audience {
         return Audience::Unread("the route names no channel".to_owned());
     };
     let query = format!("channel={}", herald_core::unreserved(channel));
-    let answer = match http.send(get(slack, CONVERSATIONS_INFO, &query)).await {
+    let answer = match http.answer(get(slack, CONVERSATIONS_INFO, &query)).await {
         Ok(answer) => answer,
         Err(error) => {
             return Audience::Unread(format!(
@@ -42,7 +43,7 @@ pub(crate) async fn audience<H: Http>(slack: &Slack, http: &H) -> Audience {
             ));
         }
     };
-    let said: Value = serde_json::from_slice(&answer.body).unwrap_or_default();
+    let said: Value = serde_json::from_slice(answer.whole()).unwrap_or_default();
     if said.get("ok") != Some(&Value::Bool(true)) {
         return Audience::Unread(match said.get("error").and_then(Value::as_str) {
             Some("missing_scope") => SCOPELESS.to_owned(),

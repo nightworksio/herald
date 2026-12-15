@@ -43,7 +43,7 @@ fn an_approving_sign_in_stands_only_where_github_names_its_token_s_expiry() {
     let device = Device {
         user_code: "WDJB-MJHT".to_owned(),
         verification: "https://github.com/login/device".to_owned(),
-        device_code: Secret::new("the device code", "device-value"),
+        device_code: Secret::named("the device code", "device-value"),
         interval: INTERVAL,
         expires: EXPIRES,
     };
@@ -147,7 +147,7 @@ fn an_approval_is_one_review_approving_the_post_s_head_with_the_person_s_token()
     assert_eq!(requests.len(), 1);
     assert_eq!(requests[0].method, Method::Post);
     assert_eq!(
-        requests[0].url.expose(),
+        requests[0].url.expose().as_str(),
         "https://api.github.com/repos/o/r/pulls/7/reviews"
     );
     let body: Value = serde_json::from_slice(&requests[0].body).unwrap();
@@ -185,6 +185,7 @@ fn a_github_source_approving_as_the_person_builds_an_approver_through_its_app() 
         forge: Forge::GitHub,
         options,
         names: None,
+        fitted: None,
     };
     let built = source(approving.clone()).approver(None).unwrap();
     let signing = built.signing().unwrap();
@@ -195,6 +196,7 @@ fn a_github_source_approving_as_the_person_builds_an_approver_through_its_app() 
         forge: Forge::Forgejo,
         options: approving,
         names: None,
+        fitted: None,
     };
     assert!(forgejo.approver(None).is_none());
 }
@@ -213,6 +215,7 @@ fn gitlab_approver() -> ForgeRerunner {
         forge: Forge::GitLab,
         options: approving.clone(),
         names: None,
+        fitted: None,
     };
     let built = source.approver(None).unwrap();
     let signing = built.signing().unwrap();
@@ -235,7 +238,7 @@ fn a_gitlab_approving_sign_in_asks_for_the_api_scope_and_stands_only_where_gitla
     pollster::block_on(gitlab_approver().device(&http)).unwrap();
     let requests = http.requests();
     assert_eq!(
-        requests[0].url.expose(),
+        requests[0].url.expose().as_str(),
         "https://gitlab.example/oauth/authorize_device"
     );
     assert_eq!(
@@ -245,7 +248,7 @@ fn a_gitlab_approving_sign_in_asks_for_the_api_scope_and_stands_only_where_gitla
     let device = Device {
         user_code: "WDJB-MJHT".to_owned(),
         verification: "https://gitlab.example/oauth/device".to_owned(),
-        device_code: Secret::new("the device code", "device-value"),
+        device_code: Secret::named("the device code", "device-value"),
         interval: INTERVAL,
         expires: EXPIRES,
     };
@@ -288,7 +291,7 @@ fn a_gitlab_approving_sign_in_asks_for_the_api_scope_and_stands_only_where_gitla
         assert_eq!(requests.len(), asked);
         if asked == 2 {
             assert_eq!(
-                requests[1].url.expose(),
+                requests[1].url.expose().as_str(),
                 "https://gitlab.example/oauth/revoke"
             );
             assert_eq!(
@@ -310,11 +313,11 @@ fn a_gitlab_approving_token_holds_the_api_scope_alone() {
         let named = pollster::block_on(gitlab_approver().operator((&http, &http), &token, None));
         let requests = http.requests();
         assert_eq!(
-            requests[0].url.expose(),
+            requests[0].url.expose().as_str(),
             "https://gitlab.example/api/v4/user"
         );
         assert_eq!(
-            requests[1].url.expose(),
+            requests[1].url.expose().as_str(),
             "https://gitlab.example/oauth/token/info"
         );
         named
@@ -356,7 +359,7 @@ fn a_gitlab_approval_is_one_approve_call_at_the_post_s_head_with_the_person_s_to
     assert_eq!(requests.len(), 1);
     assert_eq!(requests[0].method, Method::Post);
     assert_eq!(
-        requests[0].url.expose(),
+        requests[0].url.expose().as_str(),
         "https://gitlab.example/api/v4/projects/group%2Fproject/merge_requests/7/approve"
     );
     let body: Value = serde_json::from_slice(&requests[0].body).unwrap();

@@ -13,7 +13,8 @@ use herald_kinds::{
     Branched, Candidate, EnterAsked, Entered, MergeReader, Methods, Plan, Proved, RuleAsked,
     TakenBack, Unpolled,
 };
-use herald_ports::{Actions, Boxed, DynHttp};
+use herald_ports::{Actions, Boxed};
+use lunarlight_http::DynHttp;
 
 /// Whether herald keeps any of `queue`'s gestures: a chat gesture's, or a
 /// rule's.

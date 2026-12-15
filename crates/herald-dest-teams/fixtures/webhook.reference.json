@@ -47,7 +47,7 @@
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "POST",
-        "url": "«secret:HERALD_TEAMS_WEBHOOK»"
+        "url": "[REDACTED:HERALD_TEAMS_WEBHOOK]"
       },
       "response": {
         "status": 202
@@ -81,7 +81,7 @@
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "POST",
-        "url": "«secret:HERALD_TEAMS_WEBHOOK»"
+        "url": "[REDACTED:HERALD_TEAMS_WEBHOOK]"
       },
       "response": {
         "status": 202
@@ -134,7 +134,7 @@
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "POST",
-        "url": "«secret:HERALD_TEAMS_WEBHOOK»"
+        "url": "[REDACTED:HERALD_TEAMS_WEBHOOK]"
       },
       "response": {
         "body": {
@@ -196,7 +196,7 @@
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "POST",
-        "url": "«secret:HERALD_TEAMS_WEBHOOK»"
+        "url": "[REDACTED:HERALD_TEAMS_WEBHOOK]"
       },
       "response": {
         "body": "workflow not found",
@@ -250,7 +250,7 @@
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "POST",
-        "url": "«secret:HERALD_TEAMS_WEBHOOK»"
+        "url": "[REDACTED:HERALD_TEAMS_WEBHOOK]"
       },
       "response": {
         "headers": {
@@ -306,7 +306,7 @@
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "POST",
-        "url": "«secret:HERALD_TEAMS_WEBHOOK»"
+        "url": "[REDACTED:HERALD_TEAMS_WEBHOOK]"
       },
       "response": {
         "status": 413

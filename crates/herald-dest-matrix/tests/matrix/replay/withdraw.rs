@@ -5,9 +5,9 @@ use std::collections::BTreeMap;
 
 use herald_core::{Entry, Facts, Sent, Step};
 use herald_dest_matrix::{Matrix, RouteOptions};
-use herald_ports::Secret;
 use herald_testing::sample::announcement;
 use herald_testing::{Answer, Exchange, Fixture, Recorded, Replay};
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 const ROOM: &str = "!abcdefg:matrix.example";
@@ -16,7 +16,7 @@ const PINS: &str = "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3A
 fn matrix() -> Matrix {
     Matrix::new(
         "https://matrix.example/",
-        Secret::new("HERALD_MATRIX_TOKEN", "test-token"),
+        Secret::named("HERALD_MATRIX_TOKEN", "test-token"),
         RouteOptions {
             room: ROOM.to_owned(),
         },

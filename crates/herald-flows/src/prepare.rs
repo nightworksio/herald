@@ -10,15 +10,13 @@ use herald_core::{DestinationName, Edits, RouteId, SourceName, itself};
 use herald_kinds::{
     Credential, Expand, Interacted, Polling, Posts, Queue, Reached, Recorded, Registering, Vouching,
 };
-use herald_peers::discovery::Instance;
-use herald_ports::{
-    Algorithm, Base, Binding, CryptoError, DynInfer, Heard, Http, Secret, SecretError, Secrets,
-    Signer,
-};
-use herald_store_markers::{MarkedRoute, MarkersStore};
-use lunarlight_crypto::encode_hex;
-
 use herald_models::{KeyHeader, Model, bedrock};
+use herald_peers::discovery::Instance;
+use herald_ports::{Base, Binding, DynInfer, Heard, Scrubber, public_half, signature};
+use herald_store_markers::{MarkedRoute, MarkersStore};
+use lunarlight_crypto::{Algorithm, CryptoError, Signer, encode_hex};
+use lunarlight_http::Http;
+use lunarlight_secret::{Secret, SecretError, Secrets};
 
 use crate::acting::Projects;
 use crate::installations::{Minting, Mintings};
@@ -120,13 +118,13 @@ impl fmt::Display for UnreadSecret {
 
 /// The secrets a run needs, read before anything else: each it asks for
 /// again is taken from here.
-struct ReadSecrets(BTreeMap<String, Secret>);
+struct ReadSecrets(BTreeMap<String, Secret<String>>);
 
 impl Secrets for ReadSecrets {
-    fn secret(
+    fn get(
         &self,
         name: &str,
-    ) -> impl std::future::Future<Output = Result<Secret, SecretError>> + Send {
+    ) -> impl std::future::Future<Output = Result<Secret<String>, SecretError>> + Send {
         std::future::ready(
             self.0
                 .get(name)
@@ -152,7 +150,7 @@ async fn read<S: Secrets>(
     let mut read = BTreeMap::new();
     let mut unread = Vec::new();
     for name in config.secrets_used(uses) {
-        match secrets.secret(name).await {
+        match secrets.get(name).await {
             Ok(secret) => {
                 read.insert(name.to_owned(), secret);
             }
@@ -181,8 +179,8 @@ impl From<CryptoError> for PrepareError {
 pub struct PreparedRoute {
     pub(crate) config: RouteConfig,
     pub(crate) reached: Reached,
-    pub(crate) secret: Secret,
-    pub(crate) marker_key: Secret,
+    pub(crate) secret: Secret<String>,
+    pub(crate) marker_key: Secret<String>,
     pub(crate) derived: bool,
     /// The instance's domain, which a feed is served on; empty where
     /// `[federation]` names none.
@@ -268,7 +266,7 @@ pub struct PreparedSource {
     /// Where each member's webhook points, where some registers one, and
     /// the secret it is signed with, where each round registers one on a
     /// member that has none.
-    pub(crate) hook: Option<(String, Option<Secret>)>,
+    pub(crate) hook: Option<(String, Option<Secret<String>>)>,
     /// The credential it reads its forge with, where it names one.
     pub(crate) read: Option<Credential>,
 }
@@ -300,7 +298,7 @@ pub struct Prepared {
     mintings: Vec<Minting>,
     interacting: Vec<(DestinationName, Interacted)>,
     webhooks: Webhooks,
-    instance: Vec<Secret>,
+    instance: Vec<Secret<String>>,
     pages: Option<PreparedPages>,
     issuers: Vec<(String, Vec<String>)>,
     recorded: Recorded,
@@ -311,7 +309,7 @@ pub struct Prepared {
 #[derive(Debug, Clone)]
 pub struct PreparedPages {
     pub(crate) pages: Pages,
-    pub(crate) token: Option<Secret>,
+    pub(crate) token: Option<Secret<String>>,
     pub(crate) repository: Option<String>,
     pub(crate) api: String,
 }
@@ -379,14 +377,28 @@ pub struct Connected<H> {
     pub(crate) mintings: Vec<(Minting, H)>,
     pub(crate) interacting: Vec<Interacting<H>>,
     webhooks: Webhooks,
-    pub(crate) instance: Vec<Secret>,
+    pub(crate) instance: Vec<Secret<String>>,
     pub(crate) pages: Option<(PreparedPages, H)>,
     pub(crate) issuers: Vec<(String, H)>,
     pub(crate) recorded: Recorded,
     pub(crate) heard: Heard,
+    pub(crate) scrubber: Option<Scrubber>,
 }
 
 impl<H> Connected<H> {
+    /// It with each token an App's installation is minted known to
+    /// `scrubber` until it can no longer be valid (ADR-0089).
+    #[must_use]
+    pub fn scrubbing(mut self, scrubber: Scrubber) -> Self {
+        for (minting, _) in &mut self.mintings {
+            minting.scrubbing(Some(scrubber.clone()));
+        }
+        Self {
+            scrubber: Some(scrubber),
+            ..self
+        }
+    }
+
     /// It with each route that passes over an event of a public
     /// repository heard by `heard`, for the log's `debug` lines
     /// (ADR-0089).
@@ -576,6 +588,7 @@ impl Prepared {
             instance: self.instance,
             recorded: self.recorded,
             heard: Heard::default(),
+            scrubber: None,
         })
     }
 }
@@ -583,9 +596,9 @@ impl Prepared {
 struct Resolved<'a> {
     destination: &'a Destination,
     base: &'a str,
-    secret: Secret,
-    read: Vec<Secret>,
-    marker_key: Secret,
+    secret: Secret<String>,
+    read: Vec<Secret<String>>,
+    marker_key: Secret<String>,
     derived: bool,
 }
 
@@ -607,15 +620,14 @@ impl Resolved<'_> {
 pub(crate) async fn signs_as_actor<G: Signer>(
     signer: &G,
     destination: &DestinationName,
-    key: &Secret,
+    key: &Secret<String>,
 ) -> Result<(), PrepareError> {
-    signer
-        .public(Algorithm::RsaSha256, key)
+    public_half(signer, Algorithm::RsaPkcs1Sha256, key)
         .await
         .map(drop)
         .map_err(|_| PrepareError::Unkeyed {
             destination: destination.as_str().to_owned(),
-            secret: key.name().to_owned(),
+            secret: key.name().unwrap_or_default().to_owned(),
         })
 }
 
@@ -627,7 +639,7 @@ async fn destination_secrets<'c, G: Signer>(
     signer: &G,
 ) -> Result<BTreeMap<&'c DestinationName, Resolved<'c>>, PrepareError> {
     let installation = match &config.marker_key {
-        Some(key) => Some(secrets.secret(&key.secret).await?),
+        Some(key) => Some(secrets.get(&key.secret).await?),
         None => None,
     };
     let mut resolved: BTreeMap<&DestinationName, Resolved> = BTreeMap::new();
@@ -637,10 +649,10 @@ async fn destination_secrets<'c, G: Signer>(
                 destination: name.as_str().to_owned(),
             });
         };
-        let secret = secrets.secret(&reference.secret).await?;
+        let secret = secrets.get(&reference.secret).await?;
         let mut read = Vec::new();
         for reference in destination.reads() {
-            read.push(secrets.secret(&reference.secret).await?);
+            read.push(secrets.get(&reference.secret).await?);
         }
         if destination.acts() {
             signs_as_actor(signer, name, &secret).await?;
@@ -648,11 +660,9 @@ async fn destination_secrets<'c, G: Signer>(
         let (marker_key, derived) = if let Some(key) = &installation {
             (key.clone(), false)
         } else {
-            let mac = signer
-                .sign(Algorithm::HmacSha256, &secret, DERIVATION)
-                .await?;
+            let mac = signature(signer, Algorithm::HmacSha256, &secret, DERIVATION).await?;
             let name = format!("the marker key of {}", name.as_str());
-            (Secret::new(name, encode_hex(&mac)), true)
+            (Secret::named(name, encode_hex(&mac)), true)
         };
         resolved.insert(
             name,
@@ -683,9 +693,9 @@ async fn prepared_models<S: Secrets>(
         let aws = match (&model.bedrock, &key) {
             (Some(reached), None) => Some(bedrock::Keys {
                 region: reached.region.clone(),
-                access_key_id: read.secret(&reached.access_key_id.secret).await?,
-                secret_access_key: read.secret(&reached.secret_access_key.secret).await?,
-                session_token: secrets.secret(&reached.session_token.secret).await.ok(),
+                access_key_id: read.get(&reached.access_key_id.secret).await?,
+                secret_access_key: read.get(&reached.secret_access_key.secret).await?,
+                session_token: secrets.get(&reached.session_token.secret).await.ok(),
             }),
             _ => None,
         };
@@ -718,11 +728,11 @@ async fn prepared_instance(
     config: &Config,
     read: &ReadSecrets,
     uses: Uses,
-) -> Result<(Vec<Secret>, Option<PreparedPages>), PrepareError> {
+) -> Result<(Vec<Secret<String>>, Option<PreparedPages>), PrepareError> {
     let mut instance = Vec::new();
     if uses.announces() && (uses == Uses::Serves || config.federation.pages.is_some()) {
         for key in &config.federation.keys {
-            instance.push(read.secret(&key.secret).await?);
+            instance.push(read.get(&key.secret).await?);
         }
     }
     let pages = match config
@@ -733,7 +743,7 @@ async fn prepared_instance(
     {
         Some(pages) => Some(PreparedPages {
             token: match pages.branch {
-                Some(_) => Some(read.secret(pages.token_name()).await?),
+                Some(_) => Some(read.get(pages.token_name()).await?),
                 None => None,
             },
             repository: pages.repository.clone(),
@@ -867,14 +877,14 @@ async fn served(
         if let Some(named) = source.webhook() {
             webhooks
                 .sources
-                .insert(name.clone(), read.secret(&named.secret).await?);
+                .insert(name.clone(), read.get(&named.secret).await?);
         }
     }
     for (name, app) in &config.github_apps {
         if let Some(named) = &app.webhook {
             webhooks
                 .apps
-                .insert(name.clone(), read.secret(&named.secret).await?);
+                .insert(name.clone(), read.get(&named.secret).await?);
         }
     }
     Ok((interacting, webhooks))
@@ -932,7 +942,7 @@ pub async fn prepare<S: Secrets, G: Signer>(
             (registering, Some(url)) => Some((
                 format!("{}{HOOKS}{}", url.trim_end_matches('/'), name.as_str()),
                 match (registering, source.webhook()) {
-                    (Registering::Round, Some(named)) => Some(read.secret(&named.secret).await?),
+                    (Registering::Round, Some(named)) => Some(read.get(&named.secret).await?),
                     _ => None,
                 },
             )),

@@ -3,7 +3,10 @@
 
 use crate::public::{public, reachable};
 use crate::reach::Reach;
-use herald_ports::{Base, HttpError, Request, Response, SecretText};
+use herald_ports::{Base, Outbound, out_of_reach};
+use lunarlight_egress::{Outward, Policy};
+use lunarlight_http::HttpError;
+use lunarlight_secret::SecretText;
 use url::Url;
 
 pub use herald_flows::EGRESS_GUARDED;
@@ -60,6 +63,21 @@ impl Reaching {
         *self == Self::Public
     }
 
+    /// The egress policy a connection reaching this is held to within
+    /// `outbound`: a base's, as `outbound` says, and one on others' behalf
+    /// within ADR-0007's bounds, out on the internet as far as `public`
+    /// says the host can tell.
+    #[must_use]
+    pub fn policy(&self, outbound: &Outbound, public: Outward) -> Policy {
+        match self {
+            Self::Public => Policy {
+                outward: public,
+                ..outbound.public().policy()
+            },
+            Self::Base(_) | Self::Nothing => outbound.policy(),
+        }
+    }
+
     /// The URL `request` names, where it may be reached.
     ///
     /// # Errors
@@ -73,9 +91,7 @@ impl Reaching {
                 Self::Public => reachable(parsed, "https", public),
                 Self::Nothing => false,
             })
-            .ok_or_else(|| HttpError::Refused {
-                url: url.redacted(),
-            })
+            .ok_or_else(|| out_of_reach(url))
     }
 }
 
@@ -86,22 +102,6 @@ pub fn public_address(text: &str) -> bool {
     text.parse().is_ok_and(public)
 }
 
-/// The response the host answered `request` with, where its body is no
-/// larger than the request reads.
-///
-/// # Errors
-///
-/// Where the body is larger.
-pub fn received(request: &Request, response: Response) -> Result<Response, HttpError> {
-    if response.body.len() > request.most {
-        return Err(HttpError::Larger {
-            most: request.most,
-            status: response.status,
-        });
-    }
-    Ok(response)
-}
-
 /// The query a request asked with, where it asked with one.
 #[must_use]
 pub fn asked_query(query: Option<String>) -> Option<String> {
@@ -110,7 +110,6 @@ pub fn asked_query(query: Option<String>) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use herald_ports::Method;
 
     use super::*;
 
@@ -135,10 +134,7 @@ mod tests {
             let reaching = Reaching::unresolved(Base::Public, unguarded).unwrap();
             assert_eq!(reaching, Reaching::Nothing);
             assert!(!reaching.public());
-            assert!(matches!(
-                reaching.admitted(&name),
-                Err(HttpError::Refused { .. })
-            ));
+            assert_eq!(reaching.admitted(&name), Err(out_of_reach(&name)));
         }
         let guarded = Reaching::unresolved(Base::Public, Some("true")).unwrap();
         assert_eq!(guarded, Reaching::Public);
@@ -163,10 +159,10 @@ mod tests {
             Ok("https://discord.com/api/v10/users/@me".to_owned())
         );
         assert_eq!(
-            reaching.admitted(&plain("https://example.org/")),
-            Err(HttpError::Refused {
-                url: "https://example.org/".to_owned()
-            })
+            reaching
+                .admitted(&plain("https://example.org/"))
+                .map_err(|error| error.to_string()),
+            Err("https://example.org/ may not be reached: it is not a host this destination may reach".to_owned())
         );
         assert_eq!(
             Reaching::of(Base::At("http://discord.com")),
@@ -222,29 +218,35 @@ mod tests {
     }
 
     #[test]
+    fn a_base_is_reached_as_the_config_says_and_others_within_the_public_bounds() {
+        let outbound = Outbound {
+            connect: jiff::SignedDuration::from_secs(20),
+            body: 1024,
+            ..Outbound::STANDARD
+        };
+        for reaching in [
+            Reaching::of(Base::At("https://discord.com/api")).unwrap(),
+            Reaching::Nothing,
+        ] {
+            assert_eq!(reaching.policy(&outbound, Outward::Only), outbound.policy());
+        }
+        let public = Reaching::Public.policy(&outbound, Outward::NamesUnchecked);
+        assert_eq!(
+            public,
+            Policy {
+                outward: Outward::NamesUnchecked,
+                ..outbound.public().policy()
+            }
+        );
+        assert_eq!(public.connect.get(), std::time::Duration::from_secs(5));
+    }
+
+    #[test]
     fn only_a_public_address_is_public() {
         assert!(public_address("93.184.216.34"));
         assert!(public_address("2606:4700::1111"));
         assert!(!public_address("10.0.0.1"));
         assert!(!public_address("::1"));
         assert!(!public_address("social.example"));
-    }
-
-    #[test]
-    fn a_body_larger_than_the_request_reads_is_refused() {
-        let request = Request::new(Method::Get, plain("https://x.example/")).at_most(2);
-        let response = |body: &[u8]| Response {
-            status: 200,
-            headers: Vec::new(),
-            body: body.to_vec(),
-        };
-        assert_eq!(received(&request, response(b"ok")), Ok(response(b"ok")));
-        assert_eq!(
-            received(&request, response(b"big")),
-            Err(HttpError::Larger {
-                most: 2,
-                status: 200
-            })
-        );
     }
 }

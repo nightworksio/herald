@@ -12,8 +12,9 @@ use herald_core::{
     MOST_CODEOWNERS_LOOKUPS, Pull, SourceName, Zoning,
 };
 use herald_kinds::{Codeowning, Found, Queue, Source, Unpolled};
-use herald_ports::{DynHttp, Pulls};
+use herald_ports::Pulls;
 use jiff::Timestamp;
+use lunarlight_http::DynHttp;
 
 /// Why a source's CODEOWNERS file is not read where it reads no queue.
 const UNQUEUED: &str = "the source reads no queue of pull requests to read CODEOWNERS through";

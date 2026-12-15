@@ -22,7 +22,7 @@ use herald_kinds::{
     Source, SourceConfig, SourceKind, When,
 };
 use herald_peers::feed::{IDENTITY_MOST, PAGE_MOST, PROJECT_MOST};
-use herald_ports::Method;
+use lunarlight_http::Method;
 
 use crate::pull::Pulled;
 use crate::push::Inbox;
@@ -188,6 +188,7 @@ impl SourceConfig for HeraldOptions {
                 .saturating_add(self.tombstones)
                 .saturating_mul(tombstone),
             besides: &["tombstones", "peer_share"],
+            every: true,
         })
     }
 

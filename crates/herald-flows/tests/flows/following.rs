@@ -65,7 +65,7 @@ fn taken_under(
     body: &[u8],
 ) -> Result<Followed, FollowError> {
     let secrets = FakeSecrets::default()
-        .with("HERALD_ACTIVITYPUB_KEY", "the-key")
+        .with("HERALD_ACTIVITYPUB_KEY", &herald_testing::rsa_pem(1))
         .with("HERALD_DISCORD_TOKEN", "hunter2");
     let prepared = pollster::block_on(prepare(config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
@@ -382,7 +382,7 @@ fn a_follower_is_kept_though_its_inbox_cannot_be_reached_for_the_accept() {
     let Sent::Refused(reason) = answered else {
         panic!("{answered:?}");
     };
-    assert!(reason.contains("nothing scripted"), "{reason}");
+    assert!(reason.contains(herald_testing::UNSCRIPTED), "{reason}");
     assert_eq!(kept(&store).len(), 1);
 }
 
@@ -450,7 +450,7 @@ fn decided(
     decision: Decision,
 ) -> Result<Sent, FollowError> {
     let secrets = FakeSecrets::default()
-        .with("HERALD_ACTIVITYPUB_KEY", "the-key")
+        .with("HERALD_ACTIVITYPUB_KEY", &herald_testing::rsa_pem(1))
         .with("HERALD_DISCORD_TOKEN", "hunter2");
     let prepared = pollster::block_on(prepare(config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
@@ -616,7 +616,7 @@ fn a_follow_approved_past_the_caps_or_of_no_actor_is_refused() {
         "the destination \"fedi\" serves no actor \"nobody\""
     );
     let secrets = FakeSecrets::default()
-        .with("HERALD_ACTIVITYPUB_KEY", "the-key")
+        .with("HERALD_ACTIVITYPUB_KEY", &herald_testing::rsa_pem(1))
         .with("HERALD_DISCORD_TOKEN", "hunter2");
     let prepared = pollster::block_on(prepare(&full, &secrets, &FakeSigner, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(served(&[]))).unwrap();

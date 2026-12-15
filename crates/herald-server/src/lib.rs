@@ -33,7 +33,7 @@ use herald_flows::{
     round, unplaced, unworked, work,
 };
 use herald_native::TokioTimer as Waiting;
-use herald_ports::{Clock, Http, Keyring, Secret, Signer, Sockets, Store, Verifier};
+use herald_ports::{Keyring, Store};
 use http_body_util::{BodyExt, Full, Limited};
 use hyper::body::{Bytes, Incoming};
 use hyper::header::{AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue, RETRY_AFTER};
@@ -41,6 +41,12 @@ use hyper::server::conn::http1;
 use hyper::service::service_fn;
 use hyper::{Method, StatusCode};
 use hyper_util::rt::{TokioIo, TokioTimer};
+use lunarlight_clock::Clock;
+use lunarlight_crypto::{Sealer, Signer, Verifier};
+use lunarlight_http::Http;
+use lunarlight_rand::Random;
+use lunarlight_secret::Secret;
+use lunarlight_socket::WebSockets;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::Notify;
@@ -118,7 +124,7 @@ pub struct Limits<'a> {
     pub timers: Option<HostTimers<'a>>,
     /// The secret a request for a round at `/round/<kind>` under the base
     /// carries; with none, no request runs a round.
-    pub secret: Option<&'a Secret>,
+    pub secret: Option<&'a Secret<String>>,
 }
 
 /// Where a host asks for rounds by posting to herald, as Azure Functions'
@@ -294,7 +300,7 @@ async fn answered<S, C, G, V, H, P, K>(
 where
     S: Store,
     C: Clock,
-    G: Signer,
+    G: Signer + Sealer + Random,
     V: Verifier,
     H: Http,
     P: Http,
@@ -345,7 +351,7 @@ async fn routed<S, C, G, V, H, P, K>(
 where
     S: Store,
     C: Clock,
-    G: Signer,
+    G: Signer + Sealer + Random,
     V: Verifier,
     H: Http,
     K: Keyring,
@@ -464,7 +470,7 @@ impl<'a> Rounds<'a> {
 
     /// A poll, where none is running, and then a merge round, where the
     /// server takes any merge queue's steps.
-    async fn polled<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P, K>(
+    async fn polled<S: Store, C: Clock, G: Signer + Sealer + Random, V: Verifier, H: Http, P, K>(
         &self,
         serving: &Serving<'_, S, C, G, V, H, P, K>,
     ) -> Option<Heard> {
@@ -484,7 +490,7 @@ impl<'a> Rounds<'a> {
 
     /// A merge round, where none is running: the steps of each merge queue
     /// the server takes in its rounds (ADR-0087).
-    async fn merged<S: Store, C: Clock, G: Signer, V, H: Http, P, K>(
+    async fn merged<S: Store, C: Clock, G: Signer + Sealer + Random, V, H: Http, P, K>(
         &self,
         serving: &Serving<'_, S, C, G, V, H, P, K>,
     ) -> Option<Heard> {
@@ -498,7 +504,7 @@ impl<'a> Rounds<'a> {
 
     /// Every held record due now released, where no poll is running: what
     /// the server does when it wakes at the earliest due (ADR-0096).
-    async fn released<S: Store, C: Clock, G: Signer, V, H: Http, P, K>(
+    async fn released<S: Store, C: Clock, G: Signer + Random, V, H: Http, P, K>(
         &self,
         serving: &Serving<'_, S, C, G, V, H, P, K>,
     ) -> Option<Heard> {
@@ -511,7 +517,7 @@ impl<'a> Rounds<'a> {
     }
 
     /// Every report due announced, where no poll is running (ADR-0055).
-    async fn reported<S: Store, C: Clock, G: Signer, V, H: Http, P, K>(
+    async fn reported<S: Store, C: Clock, G: Signer + Sealer + Random, V, H: Http, P, K>(
         &self,
         serving: &Serving<'_, S, C, G, V, H, P, K>,
     ) -> Option<Heard> {
@@ -566,7 +572,15 @@ impl<'a> Rounds<'a> {
 
     /// `round` done, where none of its kind is running, and what it did
     /// said.
-    async fn ran<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P, K: Keyring>(
+    async fn ran<
+        S: Store,
+        C: Clock,
+        G: Signer + Sealer + Random,
+        V: Verifier,
+        H: Http,
+        P,
+        K: Keyring,
+    >(
         &self,
         serving: &Serving<'_, S, C, G, V, H, P, K>,
         round: Round,
@@ -595,7 +609,7 @@ async fn connection<S, C, G, V, H, P, K, T>(
     T: AsyncRead + AsyncWrite + Unpin,
     S: Store,
     C: Clock,
-    G: Signer,
+    G: Signer + Sealer + Random,
     V: Verifier,
     H: Http,
     P: Http,
@@ -655,10 +669,10 @@ pub async fn serve<S, C, G, V, H, P, K, L, So>(
     stop: impl Future<Output = ()>,
 ) where
     L: Listener,
-    So: Sockets,
+    So: WebSockets,
     S: Store,
     C: Clock,
-    G: Signer,
+    G: Signer + Sealer + Random,
     V: Verifier,
     H: Http,
     P: Http,
@@ -729,7 +743,7 @@ pub async fn serve<S, C, G, V, H, P, K, L, So>(
 }
 
 /// The work waiting in `queue` started, while fewer than `jobs` run.
-fn started<'a, S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P, K>(
+fn started<'a, S: Store, C: Clock, G: Signer + Sealer + Random, V: Verifier, H: Http, P, K>(
     serving: &'a Serving<'_, S, C, G, V, H, P, K>,
     queue: &Queue,
     running: &mut Underway<'a>,

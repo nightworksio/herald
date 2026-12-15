@@ -10,7 +10,11 @@ use herald_core::{
     Rendering, Route, RouteId, Showing, SourceName, Step, TemplateName, Visibility, advises,
     living_identity, report_event,
 };
-use herald_ports::{Clock, Cursors, Http, Ledger, Recalls, Signer, Store, Versioned, Written};
+use herald_ports::{Cursors, Ledger, Recalls, Store, Versioned, Written};
+use lunarlight_clock::Clock;
+use lunarlight_crypto::Signer;
+use lunarlight_http::Http;
+use lunarlight_rand::Random;
 
 use crate::announce::{Announced, Outcome, Ports, Run, Stop, stored};
 use crate::audience::Audiences;
@@ -279,7 +283,7 @@ pub(crate) fn living_key(name: &str, post: &AdvisedPost) -> Key {
 /// edited to the fixed line, or why it was not; and whether the post is
 /// still kept, as a part of it sent and never found again may still show
 /// the section.
-async fn recalled_one<S: Store, C: Clock, G: Signer, H: Http>(
+async fn recalled_one<S: Store, C: Clock, G: Signer + Random, H: Http>(
     (config, connected, ports): (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     (name, view): (&str, &str),
     post: &AdvisedPost,
@@ -322,6 +326,7 @@ async fn recalled_one<S: Store, C: Clock, G: Signer, H: Http>(
         http,
         holder: run,
         lease: config.announce.lease,
+        kept: config.retention.ledger,
         seen: Visibility::Private,
         view: Some(Showing {
             view,
@@ -346,7 +351,7 @@ async fn recalled_one<S: Store, C: Clock, G: Signer, H: Http>(
 /// each one edited dropped from the cursor, and each one that could not be
 /// kept for the next round, never stopping the report. Whether the cursor
 /// keeps any such post once it is done, with what it swept.
-async fn recalled<S: Store, C: Clock, G: Signer, H: Http>(
+async fn recalled<S: Store, C: Clock, G: Signer + Random, H: Http>(
     flow: (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     name: &str,
     (run, audiences): (&str, &mut Audiences),
@@ -436,7 +441,7 @@ async fn recalled<S: Store, C: Clock, G: Signer, H: Http>(
 /// replaced; each report whose cursor no longer keeps such a post dropped
 /// from the names, with compare-and-set so a run recording one meanwhile
 /// keeps it named (ADR-0067).
-pub(crate) async fn recalled_all<S: Store, C: Clock, G: Signer, H: Http>(
+pub(crate) async fn recalled_all<S: Store, C: Clock, G: Signer + Random, H: Http>(
     flow: (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     (run, audiences): (&str, &mut Audiences),
 ) -> Vec<(String, Sweep)> {

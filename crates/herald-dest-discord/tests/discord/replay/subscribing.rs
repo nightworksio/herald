@@ -2,15 +2,15 @@
 
 use herald_core::{Announcement, Entry, Step};
 use herald_dest_discord::{Credential, Discord, RouteOptions, Subscribe};
-use herald_ports::Secret;
 use herald_testing::sample;
+use lunarlight_secret::Secret;
 use serde_json::Value;
 
 const ROLE: &str = "1566190000000000001";
 
 fn posted(subscribe: Option<Subscribe>, announcement: &Announcement) -> Value {
     let discord = Discord::new(
-        Credential::Bot(Secret::new("HERALD_DISCORD_TOKEN", "test-token")),
+        Credential::Bot(Secret::named("HERALD_DISCORD_TOKEN", "test-token")),
         RouteOptions {
             channel: Some("100".to_owned()),
             forum: false,

@@ -12,7 +12,7 @@ fn offered() -> herald_core::Offered {
     }
 }
 
-fn pressed_in_guild() -> Frame {
+fn pressed_in_guild() -> Received {
     text(&json!({ "op": 0, "s": 2, "t": "INTERACTION_CREATE", "d": {
         "id": "900",
         "token": "tok",
@@ -26,8 +26,8 @@ fn pressed_in_guild() -> Frame {
     }}))
 }
 
-fn pressed_envelope() -> Frame {
-    Frame::Text(
+fn pressed_envelope() -> Received {
+    Received::Text(
         json!({ "envelope_id": "e3", "type": "interactive", "payload": {
             "type": "block_actions",
             "team": { "id": "T0123456789" },
@@ -101,7 +101,7 @@ async fn a_press_with_no_place_is_answered_as_unavailable_and_said() {
     };
     let told = Answers::of(vec![
         opened(),
-        answer("«secret:the press's response URL»", 200, "ok"),
+        answer("[REDACTED:the press's response URL]", 200, "ok"),
     ]);
     let world = World::new(
         "slack",

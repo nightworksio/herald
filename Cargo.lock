@@ -13,6 +13,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "aead"
+version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1973cfbc1a2daf9cf550e74e1f088c28e7f7d8c1e1418fb6c9dc5184b7e84c99"
+dependencies = [
+ "crypto-common 0.2.2",
+ "inout 0.2.6",
+]
+
+[[package]]
 name = "ahash"
 version = "0.8.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -143,17 +153,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "async-lock"
-version = "3.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0876700b0d007ad25d5508865a4259c3af9af6d296bf663a0d586d0bc3369f6f"
-dependencies = [
- "event-listener",
- "event-listener-strategy",
- "pin-project-lite",
-]
-
-[[package]]
 name = "async-task"
 version = "4.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -216,6 +215,12 @@ name = "base64"
 version = "0.23.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
+
+[[package]]
+name = "base64ct"
+version = "1.8.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 
 [[package]]
 name = "bit-set"
@@ -432,8 +437,23 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "65c35e4b699c7e15ccbe7ee35c005e4fc0a278d22238a2857e6ce2dadeda1b06"
 dependencies = [
  "cfg-if",
+ "cipher 0.5.2",
  "cpufeatures 0.3.1",
  "rand_core 0.10.1",
+ "zeroize",
+]
+
+[[package]]
+name = "chacha20poly1305"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9b89e1c441e926b9c82a8d023f6e1b7ae0adcfaa7d621814e4d60789bac751cb"
+dependencies = [
+ "aead 0.6.1",
+ "chacha20",
+ "cipher 0.5.2",
+ "poly1305 0.9.1",
+ "zeroize",
 ]
 
 [[package]]
@@ -443,8 +463,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "773f3b9af64447d2ce9850330c473515014aa235e6a783b02db81ff39e4a3dad"
 dependencies = [
  "crypto-common 0.1.7",
- "inout",
+ "inout 0.1.4",
  "zeroize",
+]
+
+[[package]]
+name = "cipher"
+version = "0.5.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e8cf2a2c93cd704877c0858356ed03480ff301ee950b43f1cbe4573b088bfa6c"
+dependencies = [
+ "block-buffer 0.12.1",
+ "crypto-common 0.2.2",
+ "inout 0.2.6",
 ]
 
 [[package]]
@@ -547,6 +578,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7f8f80099a98041a3d1622845c271458a2d73e688351bf3cb999266764b81d48"
 
 [[package]]
+name = "cpubits"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "15b85f9c39137c3a891689859392b1bd49812121d0d61c9caf00d46ed5ce06ae"
+
+[[package]]
 name = "cpufeatures"
 version = "0.2.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -562,6 +599,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5ca28b0ae3115b884660db4118d803791fd6756b6e88f39c0f3f7859060d7566"
 dependencies = [
  "libc",
+]
+
+[[package]]
+name = "crypto-bigint"
+version = "0.7.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c20ddcb723ddbfd26159cd407e040dcfd3b07b1021a0d9548a8a63d3bdd47ddd"
+dependencies = [
+ "cpubits",
+ "ctutils",
+ "hybrid-array",
+ "num-traits",
+ "rand_core 0.10.1",
+ "subtle",
+ "zeroize",
 ]
 
 [[package]]
@@ -582,6 +634,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ce6e4c961d6cd6c9a86db418387425e8bdeaf05b3c8bc1411e6dca4c252f1453"
 dependencies = [
  "hybrid-array",
+ "rand_core 0.10.1",
 ]
 
 [[package]]
@@ -590,7 +643,7 @@ version = "0.9.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "16182b4f39a82ec8a6851155cc4c0cda3065bb1db33651726a29e1951de0f009"
 dependencies = [
- "aead",
+ "aead 0.5.2",
  "blake2",
  "crypto_secretbox",
  "curve25519-dalek",
@@ -605,10 +658,10 @@ version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b9d6cf87adf719ddf43a805e92c6870a531aedda35ff640442cbaf8674e141e1"
 dependencies = [
- "aead",
- "cipher",
+ "aead 0.5.2",
+ "cipher 0.4.4",
  "generic-array",
- "poly1305",
+ "poly1305 0.8.0",
  "salsa20",
  "subtle",
  "zeroize",
@@ -621,6 +674,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "261af4dc7a06ea8a527a8717d8cbba3417530d6ea14e1edb3de6b67806be474f"
 dependencies = [
  "cmov",
+ "subtle",
 ]
 
 [[package]]
@@ -654,6 +708,16 @@ name = "data-encoding"
 version = "2.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4583a4551df46e2792f82ceeac45e850d2e2d5debba0b91f102385cda5b11f06"
+
+[[package]]
+name = "der"
+version = "0.8.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6a996a108feb8b427a6e12fcf6af4aa83409b79d72c15337d7741368131ee004"
+dependencies = [
+ "const-oid",
+ "zeroize",
+]
 
 [[package]]
 name = "der-parser"
@@ -740,10 +804,45 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 
 [[package]]
+name = "ecdsa"
+version = "0.17.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b31635845eb6b8be1cc614f7362b617641f5cac177e88da15cc759461c832d53"
+dependencies = [
+ "der",
+ "digest 0.11.3",
+ "elliptic-curve",
+ "rfc6979",
+ "signature",
+ "spki",
+ "zeroize",
+]
+
+[[package]]
 name = "either"
 version = "1.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
+
+[[package]]
+name = "elliptic-curve"
+version = "0.14.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "900f37e7e18d74a2347389af6cd69e3a30d5cc9e697f40004865679aa75e9c7c"
+dependencies = [
+ "base16ct",
+ "crypto-bigint",
+ "crypto-common 0.2.2",
+ "digest 0.11.3",
+ "ff",
+ "group",
+ "hybrid-array",
+ "pkcs8",
+ "rand_core 0.10.1",
+ "sec1",
+ "subtle",
+ "zeroize",
+]
 
 [[package]]
 name = "elsa"
@@ -785,26 +884,6 @@ name = "escape8259"
 version = "0.5.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f1f0d310082fd5de539d4f41601182241147498444a7695c520288a0cdbead6"
-
-[[package]]
-name = "event-listener"
-version = "5.4.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5a23add41df1562121a9393cb065eab5146a1242410f23a644851e90cfd669d2"
-dependencies = [
- "parking",
- "pin-project-lite",
-]
-
-[[package]]
-name = "event-listener-strategy"
-version = "0.5.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8be9f3dfaaffdae2972880079a491a1a8bb7cbed0b8dd7a347f668b4150a3b93"
-dependencies = [
- "event-listener",
- "pin-project-lite",
-]
 
 [[package]]
 name = "fallible-iterator"
@@ -909,6 +988,16 @@ name = "fastrand"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
+
+[[package]]
+name = "ff"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a1f686ab92a9fb0eaf188f6c6c87b89490baa6fdb0db4544ba4dc47f7942489f"
+dependencies = [
+ "rand_core 0.10.1",
+ "subtle",
+]
 
 [[package]]
 name = "fiat-crypto"
@@ -1067,9 +1156,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "300e883d756b2e4ec94e02791f39b04b522276138852cfc41d9fb7e904106099"
 dependencies = [
  "cfg-if",
+ "js-sys",
  "libc",
  "r-efi 6.0.0",
  "rand_core 0.10.1",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "group"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7fd1a1c7a5206c5b7a3f5a0d7ccd3ff85d0c8f5133d62a02680255b0004af5f4"
+dependencies = [
+ "ff",
+ "rand_core 0.10.1",
+ "subtle",
 ]
 
 [[package]]
@@ -1134,8 +1236,15 @@ dependencies = [
  "herald-wire",
  "jiff",
  "jsonschema",
+ "lunarlight-aws",
+ "lunarlight-aws-lambda",
  "lunarlight-ci",
+ "lunarlight-clock",
  "lunarlight-crypto",
+ "lunarlight-http",
+ "lunarlight-secret",
+ "lunarlight-socket",
+ "lunarlight-store",
  "pollster",
  "rpassword",
  "same-file",
@@ -1176,7 +1285,6 @@ dependencies = [
 name = "herald-compose"
 version = "0.3.1"
 dependencies = [
- "async-lock",
  "base64",
  "futures-util",
  "herald-config",
@@ -1190,7 +1298,6 @@ dependencies = [
  "herald-dest-teams",
  "herald-flows",
  "herald-kinds",
- "herald-lunarlight",
  "herald-models",
  "herald-ports",
  "herald-records",
@@ -1213,10 +1320,15 @@ dependencies = [
  "herald-store-sqlite",
  "herald-testing",
  "jiff",
+ "lunarlight-clock",
  "lunarlight-crypto",
  "lunarlight-egress",
  "lunarlight-http",
  "lunarlight-pace",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "lunarlight-socket",
+ "lunarlight-store",
  "pollster",
  "pulldown-cmark",
  "serde_json",
@@ -1259,6 +1371,11 @@ dependencies = [
  "herald-store-sqlite",
  "herald-wire",
  "jiff",
+ "lunarlight-egress",
+ "lunarlight-files",
+ "lunarlight-http",
+ "lunarlight-pace",
+ "lunarlight-secret",
  "schemars",
  "serde",
  "serde_json",
@@ -1283,6 +1400,7 @@ dependencies = [
  "lunarlight-units",
  "lunarlight-version",
  "lunarlight-webhook",
+ "lunarlight-xml",
  "minijinja",
  "proptest",
  "pulldown-cmark",
@@ -1311,6 +1429,7 @@ dependencies = [
  "herald-testing",
  "jiff",
  "lunarlight-crypto",
+ "lunarlight-rand",
  "lunarlight-secret",
  "pollster",
  "ring",
@@ -1327,6 +1446,8 @@ dependencies = [
  "herald-ports",
  "herald-testing",
  "jiff",
+ "lunarlight-http",
+ "lunarlight-secret",
  "pollster",
  "schemars",
  "serde",
@@ -1347,6 +1468,8 @@ dependencies = [
  "jiff",
  "lunarlight-crypto",
  "lunarlight-http",
+ "lunarlight-secret",
+ "lunarlight-socket",
  "lunarlight-xml",
  "pollster",
  "proptest",
@@ -1365,6 +1488,9 @@ dependencies = [
  "herald-ports",
  "herald-testing",
  "jiff",
+ "lunarlight-crypto",
+ "lunarlight-http",
+ "lunarlight-secret",
  "pollster",
  "schemars",
  "serde",
@@ -1382,6 +1508,8 @@ dependencies = [
  "herald-ports",
  "herald-testing",
  "jiff",
+ "lunarlight-http",
+ "lunarlight-secret",
  "pollster",
  "schemars",
  "serde",
@@ -1397,6 +1525,8 @@ dependencies = [
  "herald-ports",
  "herald-testing",
  "jiff",
+ "lunarlight-http",
+ "lunarlight-secret",
  "pollster",
  "schemars",
  "serde",
@@ -1412,6 +1542,8 @@ dependencies = [
  "herald-ports",
  "herald-testing",
  "jiff",
+ "lunarlight-http",
+ "lunarlight-secret",
  "pollster",
  "schemars",
  "serde",
@@ -1429,6 +1561,8 @@ dependencies = [
  "herald-ports",
  "herald-testing",
  "jiff",
+ "lunarlight-http",
+ "lunarlight-secret",
  "pollster",
  "schemars",
  "serde",
@@ -1458,12 +1592,14 @@ dependencies = [
  "herald-crypto",
  "herald-environment",
  "herald-flows",
- "herald-lunarlight",
  "herald-ports",
  "herald-records",
  "herald-store-fastly-kv",
  "herald-testing",
  "jiff",
+ "lunarlight-http",
+ "lunarlight-secret",
+ "lunarlight-store",
  "lunarlight-store-fastly-kv",
  "pollster",
 ]
@@ -1512,8 +1648,13 @@ dependencies = [
  "herald-testing",
  "herald-wire",
  "jiff",
+ "lunarlight-clock",
  "lunarlight-crypto",
  "lunarlight-http",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "lunarlight-socket",
+ "lunarlight-store",
  "pollster",
  "serde_json",
  "sha2 0.11.3",
@@ -1537,6 +1678,12 @@ dependencies = [
  "herald-ports",
  "herald-testing",
  "jiff",
+ "lunarlight-clock",
+ "lunarlight-crypto",
+ "lunarlight-http",
+ "lunarlight-secret",
+ "lunarlight-socket",
+ "lunarlight-store",
  "pollster",
  "serde_json",
 ]
@@ -1560,25 +1707,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "herald-lunarlight"
-version = "0.3.1"
-dependencies = [
- "herald-ports",
- "jiff",
- "lunarlight-clock",
- "lunarlight-crypto",
- "lunarlight-http",
- "lunarlight-secret",
- "lunarlight-store",
- "pollster",
-]
-
-[[package]]
 name = "herald-models"
 version = "0.3.1"
 dependencies = [
  "herald-core",
  "herald-ports",
+ "lunarlight-http",
+ "lunarlight-secret",
  "serde",
  "serde_json",
 ]
@@ -1592,14 +1727,20 @@ dependencies = [
  "herald-compose",
  "herald-core",
  "herald-dest-discord",
- "herald-lunarlight",
  "herald-ports",
  "herald-records",
  "herald-store-postgres",
  "herald-testing",
  "jiff",
+ "lunarlight-clock",
  "lunarlight-crypto",
+ "lunarlight-egress",
+ "lunarlight-egress-reqwest",
+ "lunarlight-egress-tokio",
+ "lunarlight-http",
+ "lunarlight-native",
  "lunarlight-secret",
+ "lunarlight-socket",
  "lunarlight-store",
  "lunarlight-store-postgres",
  "lunarlight-store-sqlite",
@@ -1624,11 +1765,11 @@ version = "0.3.1"
 dependencies = [
  "base64",
  "herald-core",
- "herald-lunarlight",
  "herald-ports",
  "herald-testing",
  "jiff",
  "lunarlight-crypto",
+ "lunarlight-http",
  "lunarlight-oauth",
  "lunarlight-secret",
  "pollster",
@@ -1644,6 +1785,7 @@ dependencies = [
  "herald-core",
  "jiff",
  "lunarlight-crypto",
+ "lunarlight-xml",
  "serde",
  "serde_json",
  "sha2 0.11.3",
@@ -1683,9 +1825,14 @@ dependencies = [
  "aho-corasick",
  "herald-core",
  "jiff",
- "lunarlight-backoff",
+ "lunarlight-clock",
+ "lunarlight-crypto",
+ "lunarlight-egress",
  "lunarlight-http",
  "lunarlight-pace",
+ "lunarlight-secret",
+ "lunarlight-socket",
+ "lunarlight-store",
  "pollster",
  "zeroize",
 ]
@@ -1700,6 +1847,9 @@ dependencies = [
  "herald-testing",
  "hmac",
  "jiff",
+ "lunarlight-http",
+ "lunarlight-secret",
+ "lunarlight-store",
  "pollster",
  "serde",
  "serde_json",
@@ -1725,7 +1875,13 @@ dependencies = [
  "hyper",
  "hyper-util",
  "jiff",
+ "lunarlight-clock",
  "lunarlight-crypto",
+ "lunarlight-http",
+ "lunarlight-pace",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "lunarlight-socket",
  "serde_json",
  "tokio",
 ]
@@ -1754,12 +1910,16 @@ dependencies = [
  "herald-wire",
  "jiff",
  "lunarlight-feed",
+ "lunarlight-http",
  "lunarlight-markdown",
+ "lunarlight-redact",
+ "lunarlight-secret",
  "pollster",
  "proptest",
  "pulldown-cmark",
  "schemars",
  "serde",
+ "toml",
 ]
 
 [[package]]
@@ -1773,6 +1933,8 @@ dependencies = [
  "herald-wire",
  "jiff",
  "lunarlight-codeowners",
+ "lunarlight-http",
+ "lunarlight-secret",
  "pollster",
  "proptest",
  "schemars",
@@ -1791,6 +1953,9 @@ dependencies = [
  "herald-ports",
  "herald-testing",
  "jiff",
+ "lunarlight-crypto",
+ "lunarlight-http",
+ "lunarlight-secret",
  "pollster",
  "schemars",
  "serde",
@@ -1807,6 +1972,8 @@ dependencies = [
  "herald-testing",
  "herald-wire",
  "jiff",
+ "lunarlight-http",
+ "lunarlight-secret",
  "pollster",
  "proptest",
  "schemars",
@@ -1831,6 +1998,8 @@ dependencies = [
  "herald-ports",
  "herald-records",
  "herald-testing",
+ "lunarlight-http",
+ "lunarlight-secret",
  "pollster",
  "schemars",
  "serde",
@@ -1884,10 +2053,12 @@ dependencies = [
  "herald-aws",
  "herald-core",
  "herald-kinds",
- "herald-lunarlight",
  "herald-ports",
  "herald-records",
  "herald-testing",
+ "lunarlight-clock",
+ "lunarlight-http",
+ "lunarlight-secret",
  "lunarlight-store-dynamodb",
  "pollster",
  "schemars",
@@ -1920,6 +2091,8 @@ dependencies = [
  "herald-records",
  "herald-testing",
  "herald-wire",
+ "lunarlight-http",
+ "lunarlight-secret",
  "pollster",
  "schemars",
  "serde",
@@ -1937,6 +2110,8 @@ dependencies = [
  "herald-records",
  "herald-testing",
  "herald-wire",
+ "lunarlight-http",
+ "lunarlight-secret",
  "pollster",
  "schemars",
  "serde",
@@ -1954,6 +2129,8 @@ dependencies = [
  "herald-records",
  "herald-testing",
  "herald-wire",
+ "lunarlight-http",
+ "lunarlight-secret",
  "pollster",
  "schemars",
  "serde",
@@ -1969,6 +2146,8 @@ dependencies = [
  "herald-ports",
  "herald-testing",
  "jiff",
+ "lunarlight-crypto",
+ "lunarlight-secret",
  "pollster",
  "schemars",
  "serde",
@@ -1998,6 +2177,8 @@ dependencies = [
  "herald-testing",
  "herald-wire",
  "jiff",
+ "lunarlight-http",
+ "lunarlight-secret",
  "pollster",
  "schemars",
  "serde",
@@ -2025,6 +2206,13 @@ dependencies = [
  "herald-core",
  "herald-ports",
  "jiff",
+ "lunarlight-clock",
+ "lunarlight-crypto",
+ "lunarlight-http",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "lunarlight-socket",
+ "lunarlight-store",
  "pollster",
  "serde",
  "serde_json",
@@ -2046,8 +2234,14 @@ dependencies = [
  "herald-spin",
  "herald-store-postgres",
  "herald-testing",
- "http-body-util",
  "jiff",
+ "lunarlight-clock",
+ "lunarlight-egress",
+ "lunarlight-egress-spin",
+ "lunarlight-http",
+ "lunarlight-secret",
+ "lunarlight-store",
+ "lunarlight-store-spin",
  "send_wrapper",
  "wasip2 2.0.2+wasi-0.2.12",
  "wstd",
@@ -2062,21 +2256,28 @@ dependencies = [
  "herald-config",
  "herald-core",
  "herald-flows",
- "herald-keys",
- "herald-lunarlight",
  "herald-ports",
  "herald-records",
  "herald-testing",
  "jiff",
  "js-sys",
+ "lunarlight-clock",
  "lunarlight-crypto",
+ "lunarlight-crypto-webcrypto",
+ "lunarlight-egress",
+ "lunarlight-egress-workers",
+ "lunarlight-http",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "lunarlight-socket",
+ "lunarlight-store",
  "lunarlight-store-d1",
  "lunarlight-store-deno-kv",
+ "lunarlight-store-durable-object",
  "send_wrapper",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "wasm-bindgen-test",
- "zeroize",
 ]
 
 [[package]]
@@ -2091,11 +2292,21 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-http",
  "lunarlight-oci",
+ "lunarlight-secret",
  "lunarlight-version",
  "pollster",
  "serde",
  "serde_json",
  "yaml-rust2",
+]
+
+[[package]]
+name = "hkdf"
+version = "0.13.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4aaa26c720c68b866f2c96ef5c1264b3e6f473fe5d4ce61cd44bbe913e553018"
+dependencies = [
+ "hmac",
 ]
 
 [[package]]
@@ -2158,7 +2369,10 @@ version = "0.4.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "27f864f10dfb56725ce5ce5472bc52252c8f93a4ab86327122cebf62c5f59a17"
 dependencies = [
+ "ctutils",
+ "subtle",
  "typenum",
+ "zeroize",
 ]
 
 [[package]]
@@ -2349,6 +2563,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "879f10e63c20629ecabbb64a8010319738c66a5cd0c29b02d63d272b03751d01"
 dependencies = [
  "generic-array",
+]
+
+[[package]]
+name = "inout"
+version = "0.2.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3a580c13f0ffc335ef42dd3f6b1a41b726051c5e1656d9a3aa6fddb3c5dfbbf9"
+dependencies = [
+ "hybrid-array",
 ]
 
 [[package]]
@@ -2554,6 +2777,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "keccak"
+version = "0.2.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d8f198d1db720e4940b5a493201d199d9f24f568f8f746bd13706243a2f71598"
+dependencies = [
+ "cfg-if",
+ "cpufeatures 0.3.1",
+]
+
+[[package]]
 name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2639,7 +2872,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 [[package]]
 name = "lunarlight-aws"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 dependencies = [
  "base16ct",
  "base64",
@@ -2656,9 +2889,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-aws-lambda"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
+dependencies = [
+ "jiff",
+ "lunarlight-aws",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-port",
+ "lunarlight-secret",
+]
+
+[[package]]
 name = "lunarlight-backoff"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 dependencies = [
  "jiff",
  "serde",
@@ -2667,17 +2913,22 @@ dependencies = [
 [[package]]
 name = "lunarlight-bytes"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
+
+[[package]]
+name = "lunarlight-calendar"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 
 [[package]]
 name = "lunarlight-cbor"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 
 [[package]]
 name = "lunarlight-ci"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 dependencies = [
  "lunarlight-crypto",
  "lunarlight-gitconfig",
@@ -2692,7 +2943,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-clock"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 dependencies = [
  "jiff",
  "lunarlight-port",
@@ -2701,7 +2952,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-codeowners"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 dependencies = [
  "lunarlight-gitconfig",
  "lunarlight-glob",
@@ -2711,7 +2962,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-crypto"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 dependencies = [
  "base16ct",
  "base64",
@@ -2728,9 +2979,42 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-crypto-rustcrypto"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
+dependencies = [
+ "chacha20poly1305",
+ "hkdf",
+ "hmac",
+ "lunarlight-crypto",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "ml-dsa",
+ "p256",
+ "sha2 0.11.3",
+ "zeroize",
+]
+
+[[package]]
+name = "lunarlight-crypto-webcrypto"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
+dependencies = [
+ "js-sys",
+ "lunarlight-crypto",
+ "lunarlight-crypto-rustcrypto",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "send_wrapper",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "zeroize",
+]
+
+[[package]]
 name = "lunarlight-csv"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 dependencies = [
  "lunarlight-lines",
 ]
@@ -2738,12 +3022,13 @@ dependencies = [
 [[package]]
 name = "lunarlight-egress"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 dependencies = [
  "base16ct",
  "lunarlight-clock",
  "lunarlight-http",
  "lunarlight-ip",
+ "lunarlight-named",
  "lunarlight-port",
  "lunarlight-secret",
  "lunarlight-socket",
@@ -2751,9 +3036,72 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-egress-reqwest"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
+dependencies = [
+ "hyper",
+ "hyper-util",
+ "lunarlight-egress",
+ "lunarlight-http",
+ "lunarlight-native",
+ "lunarlight-secret",
+ "reqwest",
+ "rustls",
+ "tokio",
+ "tokio-rustls",
+]
+
+[[package]]
+name = "lunarlight-egress-spin"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
+dependencies = [
+ "lunarlight-egress",
+ "lunarlight-http",
+ "url",
+ "wasip2 2.0.2+wasi-0.2.12",
+]
+
+[[package]]
+name = "lunarlight-egress-tokio"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
+dependencies = [
+ "base64",
+ "lunarlight-egress",
+ "lunarlight-http",
+ "lunarlight-native",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "lunarlight-socket",
+ "sha1",
+ "tokio",
+ "tokio-rustls",
+ "zeroize",
+]
+
+[[package]]
+name = "lunarlight-egress-workers"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
+dependencies = [
+ "js-sys",
+ "lunarlight-egress",
+ "lunarlight-http",
+ "lunarlight-port",
+ "lunarlight-secret",
+ "lunarlight-socket",
+ "send_wrapper",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "zeroize",
+]
+
+[[package]]
 name = "lunarlight-feed"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 dependencies = [
  "jiff",
  "lunarlight-http",
@@ -2765,9 +3113,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-files"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
+dependencies = [
+ "lunarlight-glob",
+ "lunarlight-port",
+ "lunarlight-secret",
+]
+
+[[package]]
 name = "lunarlight-gitconfig"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 dependencies = [
  "lunarlight-named",
 ]
@@ -2775,12 +3133,12 @@ dependencies = [
 [[package]]
 name = "lunarlight-glob"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 
 [[package]]
 name = "lunarlight-http"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 dependencies = [
  "base64",
  "jiff",
@@ -2793,14 +3151,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-ident"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
+dependencies = [
+ "lunarlight-calendar",
+]
+
+[[package]]
 name = "lunarlight-ip"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 
 [[package]]
 name = "lunarlight-json"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 dependencies = [
  "lunarlight-lines",
  "lunarlight-units",
@@ -2812,7 +3178,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-lines"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 dependencies = [
  "unicode-segmentation",
 ]
@@ -2820,7 +3186,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-markdown"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 dependencies = [
  "lunarlight-lines",
  "lunarlight-xml",
@@ -2829,23 +3195,30 @@ dependencies = [
 [[package]]
 name = "lunarlight-named"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 
 [[package]]
 name = "lunarlight-native"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 dependencies = [
  "aws-lc-rs",
+ "lunarlight-egress",
+ "lunarlight-http",
+ "lunarlight-ip",
  "lunarlight-secret",
  "rustls",
+ "tokio",
+ "tokio-rustls",
+ "url",
  "webpki-roots",
+ "zeroize",
 ]
 
 [[package]]
 name = "lunarlight-oauth"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 dependencies = [
  "form_urlencoded",
  "jiff",
@@ -2862,7 +3235,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-oci"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 dependencies = [
  "base16ct",
  "jiff",
@@ -2880,7 +3253,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-pace"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 dependencies = [
  "jiff",
  "lunarlight-backoff",
@@ -2896,21 +3269,42 @@ dependencies = [
 [[package]]
 name = "lunarlight-port"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 
 [[package]]
 name = "lunarlight-rand"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 dependencies = [
+ "getrandom 0.4.3",
  "lunarlight-port",
+]
+
+[[package]]
+name = "lunarlight-redact"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
+dependencies = [
+ "aho-corasick",
+ "base64",
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-http",
+ "lunarlight-ident",
+ "lunarlight-json",
+ "lunarlight-named",
+ "lunarlight-secret",
+ "regex",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
 name = "lunarlight-secret"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 dependencies = [
+ "jiff",
  "lunarlight-port",
  "serde",
  "zeroize",
@@ -2919,7 +3313,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-shown"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 dependencies = [
  "lunarlight-lines",
 ]
@@ -2927,7 +3321,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-socket"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 dependencies = [
  "lunarlight-bytes",
  "lunarlight-http",
@@ -2939,7 +3333,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-store"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 dependencies = [
  "lunarlight-port",
  "lunarlight-secret",
@@ -2948,7 +3342,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-store-d1"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 dependencies = [
  "js-sys",
  "lunarlight-store",
@@ -2961,7 +3355,20 @@ dependencies = [
 [[package]]
 name = "lunarlight-store-deno-kv"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
+dependencies = [
+ "js-sys",
+ "lunarlight-store",
+ "lunarlight-store-js",
+ "send_wrapper",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+]
+
+[[package]]
+name = "lunarlight-store-durable-object"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 dependencies = [
  "js-sys",
  "lunarlight-store",
@@ -2974,7 +3381,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-store-dynamodb"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 dependencies = [
  "base16ct",
  "base64",
@@ -2990,7 +3397,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-store-fastly-kv"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 dependencies = [
  "fastly",
  "lunarlight-rand",
@@ -3000,7 +3407,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-store-js"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 dependencies = [
  "js-sys",
  "lunarlight-store",
@@ -3010,7 +3417,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-store-postgres"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 dependencies = [
  "bytes",
  "lunarlight-clock",
@@ -3024,9 +3431,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-store-spin"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
+dependencies = [
+ "base16ct",
+ "lunarlight-http",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "lunarlight-store",
+ "wit-bindgen 0.64.0",
+]
+
+[[package]]
 name = "lunarlight-store-sqlite"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 dependencies = [
  "lunarlight-store",
  "rusqlite",
@@ -3036,7 +3456,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-token"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 dependencies = [
  "base16ct",
  "jiff",
@@ -3049,7 +3469,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-units"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 dependencies = [
  "lunarlight-named",
 ]
@@ -3057,7 +3477,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-version"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 dependencies = [
  "lunarlight-glob",
 ]
@@ -3065,7 +3485,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-webhook"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 dependencies = [
  "base16ct",
  "base64",
@@ -3087,7 +3507,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-xml"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 dependencies = [
  "lunarlight-lines",
  "quick-xml",
@@ -3096,7 +3516,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-yaml"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
 dependencies = [
  "lunarlight-lines",
  "saphyr-parser",
@@ -3175,6 +3595,31 @@ dependencies = [
  "libc",
  "wasi 0.11.1+wasi-snapshot-preview1",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "ml-dsa"
+version = "0.1.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "38e28827319205698f363692c269e81a627ed8a4817b0e2e94e26a062c39614f"
+dependencies = [
+ "crypto-common 0.2.2",
+ "ctutils",
+ "hybrid-array",
+ "module-lattice",
+ "shake",
+ "signature",
+]
+
+[[package]]
+name = "module-lattice"
+version = "0.2.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c396ab437b035a3a853cb605424c527a62400ce0388cdd6391c2167b3e1e54b4"
+dependencies = [
+ "ctutils",
+ "hybrid-array",
+ "num-traits",
 ]
 
 [[package]]
@@ -3301,6 +3746,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1a80800c0488c3a21695ea981a54918fbb37abf04f4d0720c453632255e2ff0e"
 
 [[package]]
+name = "p256"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d2c9239b2dbc807adbbe147e8cf72ea7450c3a0aabe62cb8e75ff4ec22e1f72a"
+dependencies = [
+ "ecdsa",
+ "elliptic-curve",
+ "primefield",
+ "primeorder",
+ "sha2 0.11.3",
+]
+
+[[package]]
 name = "parking"
 version = "2.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3371,6 +3829,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
+name = "pkcs8"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "451913da69c775a56034ea8d9003d27ee8948e12443eae7c038ba100a4f21cb7"
+dependencies = [
+ "der",
+ "spki",
+]
+
+[[package]]
 name = "pkg-config"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3390,7 +3858,17 @@ checksum = "8159bd90725d2df49889a078b54f4f79e87f1f8a8444194cdca81d38f5393abf"
 dependencies = [
  "cpufeatures 0.2.17",
  "opaque-debug",
- "universal-hash",
+ "universal-hash 0.5.1",
+]
+
+[[package]]
+name = "poly1305"
+version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6e2d0073b297041425c7c3df6eb4792d598a15323fe63346852b092eca02904c"
+dependencies = [
+ "cpufeatures 0.3.1",
+ "universal-hash 0.6.1",
 ]
 
 [[package]]
@@ -3460,6 +3938,32 @@ checksum = "2bfe0f4c752e450fc2faf62654f1c134747922825d5b04ca717b8874f41a40c0"
 dependencies = [
  "proc-macro2",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "primefield"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c555a6e4eb7d4e158fcb028c835c3b8642206ddc279b5c6b202ef9a8bdb592f4"
+dependencies = [
+ "crypto-bigint",
+ "crypto-common 0.2.2",
+ "ff",
+ "rand_core 0.10.1",
+ "subtle",
+ "zeroize",
+]
+
+[[package]]
+name = "primeorder"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5c9f42978c78a00e3d68f69fc03e57a234debae69da4020a4fb588fcdcd07b06"
+dependencies = [
+ "elliptic-curve",
+ "primefield",
+ "serdect",
+ "wnaf",
 ]
 
 [[package]]
@@ -3715,6 +4219,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "rfc6979"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b4a459cddafb3fe76b31fd8f1108007566c40301feb64dc7b54656eb7388172b"
+dependencies = [
+ "crypto-bigint",
+ "hmac",
+]
+
+[[package]]
 name = "ring"
 version = "0.17.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3908,7 +4422,7 @@ version = "0.10.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "97a22f5af31f73a954c10289c93e8a50cc23d971e80ee446f1f6f7137a088213"
 dependencies = [
- "cipher",
+ "cipher 0.4.4",
 ]
 
 [[package]]
@@ -3969,6 +4483,20 @@ name = "scopeguard"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
+
+[[package]]
+name = "sec1"
+version = "0.8.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d56d437c2f19203ce5f7122e507831de96f3d2d4d3be5af44a0b0a09d8a80e4d"
+dependencies = [
+ "base16ct",
+ "ctutils",
+ "der",
+ "hybrid-array",
+ "subtle",
+ "zeroize",
+]
 
 [[package]]
 name = "security-framework"
@@ -4099,6 +4627,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "serdect"
+version = "0.4.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "66cf8fedced2fcf12406bcb34223dffb92eaf34908ede12fed414c82b7f00b3e"
+dependencies = [
+ "base16ct",
+ "serde",
+]
+
+[[package]]
 name = "sha1"
 version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4134,6 +4672,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "shake"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "09057cb2149ad4cbd2da1e26b351f9a4c354219421229c69c3063e6f61947c4a"
+dependencies = [
+ "digest 0.11.3",
+ "keccak",
+ "sponge-cursor",
+]
+
+[[package]]
 name = "shlex"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4147,6 +4696,16 @@ checksum = "c4db69cba1110affc0e9f7bcd48bbf87b3f4fc7c61fc9155afd4c469eb3d6c1b"
 dependencies = [
  "errno",
  "libc",
+]
+
+[[package]]
+name = "signature"
+version = "3.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "28d567dcbaf0049cb8ac2608a76cd95ff9e4412e1899d389ee400918ca7537f5"
+dependencies = [
+ "digest 0.11.3",
+ "rand_core 0.10.1",
 ]
 
 [[package]]
@@ -4192,6 +4751,22 @@ dependencies = [
  "libc",
  "windows-sys 0.61.2",
 ]
+
+[[package]]
+name = "spki"
+version = "0.8.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7ef958a98b9d5da290cfc78946e9f3e61e1e62a18db0d92cac0b83cc161491a9"
+dependencies = [
+ "base64ct",
+ "der",
+]
+
+[[package]]
+name = "sponge-cursor"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3a0219bd7d979d58245a4f41f695e1ac9f8befdffadd7f61f1bae9e39abc6620"
 
 [[package]]
 name = "sqlite-wasm-rs"
@@ -4487,10 +5062,7 @@ checksum = "17a073bfed563fa236697a068031408a93cd9522e08abf9933ead3e73411bd71"
 dependencies = [
  "futures-util",
  "log",
- "rustls",
- "rustls-pki-types",
  "tokio",
- "tokio-rustls",
  "tungstenite",
 ]
 
@@ -4642,8 +5214,6 @@ dependencies = [
  "httparse",
  "log",
  "rand",
- "rustls",
- "rustls-pki-types",
  "sha1",
  "thiserror 2.0.21",
 ]
@@ -4713,6 +5283,16 @@ checksum = "fc1de2c688dc15305988b563c3854064043356019f97a4b46276fe734c4f07ea"
 dependencies = [
  "crypto-common 0.1.7",
  "subtle",
+]
+
+[[package]]
+name = "universal-hash"
+version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f4987bdc12753382e0bec4a65c50738ffaabc998b9cdd1f952fb5f39b0048a96"
+dependencies = [
+ "crypto-common 0.2.2",
+ "ctutils",
 ]
 
 [[package]]
@@ -5239,6 +5819,18 @@ dependencies = [
  "serde_json",
  "unicode-ident",
  "wasmparser",
+]
+
+[[package]]
+name = "wnaf"
+version = "0.14.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "795ca18b3fdb5e62bf982199278341ddcf7ebf7d32e25e212ad05d496e95f6fa"
+dependencies = [
+ "ff",
+ "group",
+ "hybrid-array",
+ "primefield",
 ]
 
 [[package]]

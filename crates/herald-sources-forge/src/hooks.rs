@@ -3,8 +3,10 @@
 
 use herald_core::media;
 use herald_kinds::{Registered, Unpolled};
-use herald_ports::{DynHttp, Erased, Http as _, Method, Request, Response, Secret, SecretText};
+use herald_ports::{Answered as _, Answering as _};
 use herald_wire::SourceError;
+use lunarlight_http::{DynHttp, Method, Response};
+use lunarlight_secret::{Secret, SecretText};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -59,18 +61,15 @@ pub(crate) async fn found(
     let hooks = format!("{api}/projects/{id}/hooks");
     let listing = authorized(
         Forge::GitLab,
-        Request::new(
+        lunarlight_http::Request::new(
             Method::Get,
             SecretText::plain(format!("{hooks}?per_page={PER_PAGE}")),
         ),
         token,
     );
-    let answer = Erased(http)
-        .send(listing)
-        .await
-        .map_err(Unpolled::unreachable)?;
+    let answer = http.answer(listing).await.map_err(Unpolled::unreachable)?;
     checked(HOOKS, &answer)?;
-    let found = read::<Vec<Hook>>(HOOKS, &answer.body).map_err(Unpolled::unreadable)?;
+    let found = read::<Vec<Hook>>(HOOKS, answer.whole()).map_err(Unpolled::unreadable)?;
     Ok(found.iter().any(|hook| hook.url == url))
 }
 
@@ -82,18 +81,18 @@ pub(crate) async fn may_register(
 ) -> Result<(), String> {
     let asking = authorized(
         Forge::GitLab,
-        Request::new(
+        lunarlight_http::Request::new(
             Method::Get,
             SecretText::plain(format!("{api}/personal_access_tokens/self")),
         ),
         token,
     );
-    let answer = Erased(http)
-        .send(asking)
+    let answer = http
+        .answer(asking)
         .await
         .map_err(|error| error.to_string())?;
     checked(SCOPED, &answer).map_err(Unpolled::into_reason)?;
-    let scoped = read::<Scoped>(SCOPED, &answer.body).map_err(|error| error.to_string())?;
+    let scoped = read::<Scoped>(SCOPED, answer.whole()).map_err(|error| error.to_string())?;
     if scoped.scopes.iter().any(|scope| scope == API_SCOPE) {
         Ok(())
     } else {
@@ -157,7 +156,7 @@ pub(crate) async fn registered(
     http: &dyn DynHttp,
     (api, token): (&str, Option<&Token>),
     (id, sent): (&str, &[Sent]),
-    (url, secret): (&str, &Secret),
+    (url, secret): (&str, &Secret<String>),
 ) -> Result<Registered, Unpolled> {
     if found(http, (api, token), id, url).await? {
         return Ok(Registered::Found);
@@ -165,7 +164,7 @@ pub(crate) async fn registered(
     let hooks = format!("{api}/projects/{id}/hooks");
     let mut body = serde_json::Map::from_iter([
         ("url".to_owned(), Value::from(url)),
-        ("token".to_owned(), Value::from(secret.expose())),
+        ("token".to_owned(), Value::from(secret.expose().as_str())),
         ("releases_events".to_owned(), Value::Bool(true)),
         ("tag_push_events".to_owned(), Value::Bool(true)),
         ("push_events".to_owned(), Value::Bool(false)),
@@ -174,13 +173,13 @@ pub(crate) async fn registered(
     let body = Value::Object(body);
     let registering = authorized(
         Forge::GitLab,
-        Request::new(Method::Post, SecretText::plain(hooks))
+        lunarlight_http::Request::new(Method::Post, SecretText::plain(hooks))
             .header("Content-Type", SecretText::plain(media::JSON))
             .sealed_body(body.to_string()),
         token,
     );
-    let answer = Erased(http)
-        .send(registering)
+    let answer = http
+        .answer(registering)
         .await
         .map_err(Unpolled::unreachable)?;
     checked(REGISTERED, &answer)?;

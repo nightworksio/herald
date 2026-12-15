@@ -128,7 +128,7 @@ fn a_mastodon_route_keeps_no_thread_chores_and_its_account_lists_no_threads() {
     assert_eq!(script.seen(), Vec::<String>::new());
     let reached = Reached::new(herald_dest_fediverse::Mastodon::new(
         "https://mastodon.example",
-        herald_ports::Secret::new("HERALD_MASTODON_TOKEN", "t0ken"),
+        lunarlight_secret::Secret::named("HERALD_MASTODON_TOKEN", "t0ken"),
         herald_dest_fediverse::RouteOptions::default(),
     ));
     assert_eq!(

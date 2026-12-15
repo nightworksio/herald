@@ -1,7 +1,7 @@
 //! What a Discord destination may do at Discord (ADR-0100).
 
 use herald_kinds::{Call, Host, Job, PINS, Permit, SECRET_URL, UNDOCUMENTED, When, call};
-use herald_ports::Method;
+use lunarlight_http::Method;
 
 use crate::permissions::{
     CREATE_PUBLIC_THREADS, MANAGE_ROLES, MANAGE_THREADS, PIN_MESSAGES, READ_MESSAGE_HISTORY,

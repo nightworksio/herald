@@ -1,10 +1,11 @@
 use std::collections::BTreeMap;
 
 use herald_core::Visibility;
-use herald_ports::Secret;
+use herald_testing::ScriptedHttp;
+use lunarlight_http::Headers;
+use lunarlight_secret::Secret;
 
 use super::*;
-use herald_testing::ScriptedHttp;
 
 fn data(members: &[Value]) -> Response {
     let data: serde_json::Map<String, Value> = members
@@ -13,9 +14,10 @@ fn data(members: &[Value]) -> Response {
         .map(|(index, member)| (format!("m{index}"), member.clone()))
         .collect();
     Response {
+        most: usize::MAX,
         status: 200,
-        headers: Vec::new(),
-        body: json!({ "data": data }).to_string().into_bytes(),
+        headers: Headers::new(),
+        body: Some(json!({ "data": data }).to_string().into_bytes()),
     }
 }
 
@@ -81,7 +83,7 @@ fn watching(
     members: &[(&Listed, Option<&Cursor>, Signals)],
     watched: usize,
 ) -> Vec<Result<Option<Polled>, Unpolled>> {
-    let token = Token::Named(Secret::new("TOKEN", "t"));
+    let token = Token::Named(Secret::named("TOKEN", "t"));
     let asking = Asking {
         forge: Forge::GitHub,
         endpoint: "https://api.github.com/graphql",
@@ -90,11 +92,7 @@ fn watching(
         parse: 1 << 20,
         watched,
     };
-    pollster::block_on(polled_together(
-        &Erased(http as &dyn DynHttp),
-        &asking,
-        members,
-    ))
+    pollster::block_on(polled_together(http as &dyn DynHttp, &asking, members))
 }
 
 #[test]
@@ -157,6 +155,7 @@ fn only_members_holding_a_release_their_cursor_has_not_seen_are_asked_in_full() 
     assert_eq!(polled.events.len(), 1);
     assert_eq!(polled.events[0].identity().as_str(), "github.com/8/v1");
     assert_eq!(polled.events[0].project(), "web");
+    assert!(polled.events[0].fixed_time());
     assert_eq!(polled.etag, None);
     let bodies = http.bodies();
     assert_eq!(bodies.len(), 2);
@@ -182,21 +181,17 @@ fn a_member_github_names_no_repository_for_fails_alone_and_a_failed_request_fail
             .iter()
             .all(|answered| matches!(answered, Err(Unpolled::Unreachable(_))))
     );
-    let refused = ScriptedHttp::new(vec![Response {
-        status: 502,
-        headers: Vec::new(),
-        body: Vec::new(),
-    }]);
+    let refused = ScriptedHttp::new(vec![Response::new(502, Headers::new(), Vec::new())]);
     assert!(
         together(&refused, &[(&cli, None)])
             .iter()
             .all(|answered| matches!(answered, Err(Unpolled::Answered { status: 502, .. })))
     );
-    let errored = ScriptedHttp::new(vec![Response {
-        status: 200,
-        headers: Vec::new(),
-        body: br#"{"errors":[{"message":"rate limited"}]}"#.to_vec(),
-    }]);
+    let errored = ScriptedHttp::new(vec![Response::new(
+        200,
+        Headers::new(),
+        br#"{"errors":[{"message":"rate limited"}]}"#.to_vec(),
+    )]);
     let answered = together(&errored, &[(&cli, None), (&web, None)]);
     assert!(answered.iter().all(|answered| matches!(
         answered,
@@ -205,9 +200,10 @@ fn a_member_github_names_no_repository_for_fails_alone_and_a_failed_request_fail
     for (status, header) in [(200, "X-RateLimit-Remaining"), (403, "Retry-After")] {
         let value = if status == 200 { "0" } else { "60" };
         let limited = ScriptedHttp::new(vec![Response {
+            most: usize::MAX,
             status,
-            headers: vec![(header.to_owned(), value.to_owned())],
-            body: br#"{"errors":[{"message":"API rate limit exceeded"}]}"#.to_vec(),
+            headers: Headers::received(vec![(header.to_owned(), value.to_owned())]),
+            body: Some(br#"{"errors":[{"message":"API rate limit exceeded"}]}"#.to_vec()),
         }]);
         let answered = together(&limited, &[(&cli, None), (&web, None)]);
         assert!(
@@ -524,11 +520,14 @@ fn a_member_watched_for_edits_is_asked_its_notes_and_read_in_full_once_one_chang
 
 fn projects(nodes: &[Value]) -> Response {
     Response {
+        most: usize::MAX,
         status: 200,
-        headers: Vec::new(),
-        body: json!({ "data": { "projects": { "nodes": nodes } } })
-            .to_string()
-            .into_bytes(),
+        headers: Headers::new(),
+        body: Some(
+            json!({ "data": { "projects": { "nodes": nodes } } })
+                .to_string()
+                .into_bytes(),
+        ),
     }
 }
 
@@ -567,11 +566,7 @@ fn on_gitlab(
         .iter()
         .map(|(member, cursor)| (*member, *cursor, Signals::default()))
         .collect();
-    pollster::block_on(polled_together(
-        &Erased(http as &dyn DynHttp),
-        &asking,
-        &signalled,
-    ))
+    pollster::block_on(polled_together(http as &dyn DynHttp, &asking, &signalled))
 }
 
 #[test]
@@ -613,6 +608,7 @@ fn a_gitlab_owner_s_members_are_asked_by_project_id_and_announce_releases_as_res
     assert_eq!(polled.events.len(), 1);
     assert_eq!(polled.events[0].identity().as_str(), "gitlab.com/7/v1");
     assert!(!polled.events[0].prerelease());
+    assert!(!polled.events[0].fixed_time());
     assert_eq!(answered[1], Ok(None));
     assert_eq!(
         answered[2],
@@ -641,11 +637,11 @@ fn a_gitlab_owner_s_members_are_asked_by_project_id_and_announce_releases_as_res
         http.requests()[0].url.redacted(),
         "https://gitlab.com/api/graphql"
     );
-    let failed = ScriptedHttp::new(vec![Response {
-        status: 200,
-        headers: Vec::new(),
-        body: br#"{"data":null,"errors":[{"message":"complexity"}]}"#.to_vec(),
-    }]);
+    let failed = ScriptedHttp::new(vec![Response::new(
+        200,
+        Headers::new(),
+        br#"{"data":null,"errors":[{"message":"complexity"}]}"#.to_vec(),
+    )]);
     assert_eq!(
         on_gitlab(&failed, &[(&cli, None)]),
         [Err(Unpolled::Unreadable(
