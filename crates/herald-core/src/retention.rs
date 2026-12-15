@@ -10,7 +10,8 @@ pub struct Retention {
     /// (ADR-0013).
     pub deliveries: SignedDuration,
     /// How long a ledger entry, and its deliveries to followers' inboxes,
-    /// are kept after a run last claimed it; for ever where `None`.
+    /// are kept after a run last claimed it or marked it found again; for
+    /// ever where `None` (ADR-0005, ADR-0128).
     pub ledger: Option<SignedDuration>,
     /// How long a Note is kept after it was published; for ever where
     /// `None`.

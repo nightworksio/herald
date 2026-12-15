@@ -3,13 +3,14 @@
 //! its own validators (ADR-0031, ADR-0035).
 
 use herald_core::status::NOT_FOUND;
-use herald_core::{Address, Cursor, Event, Identity, Missing, Polled, Signal};
+use herald_core::{Address, Cursor, Event, Identity, Missing, Polled, Signal, Validators};
 use herald_kinds::{Poll, Unpolled};
 use herald_ports::{Boxed, DynHttp, Erased, Http as _, Response};
 use herald_wire::SourceError;
 
 use crate::alerts;
 use crate::forge::{Repository, validators};
+use crate::graphed::Graphed;
 use crate::issues;
 use crate::kind::{originated, projected};
 use crate::milestones;
@@ -45,6 +46,51 @@ pub(crate) struct Releases {
     pub(crate) issues: IssueChoice,
     pub(crate) milestones: MilestoneChoice,
     pub(crate) missing: Missing,
+    /// GitHub's GraphQL endpoint its tags are listed through, where it has
+    /// a token (ADR-0128).
+    pub(crate) graphql: Option<String>,
+}
+
+/// How a poll lists a repository's tags (ADR-0128).
+enum Tags {
+    /// Through the forge's REST API, the first page answered at its URL,
+    /// newest first where `dated` says so and by name otherwise.
+    Listed {
+        answer: Response,
+        url: String,
+        dated: bool,
+    },
+    /// Through GitHub's GraphQL API at this endpoint, the newest tagged
+    /// commit first.
+    Graphed(String),
+}
+
+impl Tags {
+    /// Whether they may have changed since the poll before: a listing by
+    /// name, read whole and asked with no validators, and one through
+    /// GraphQL always may.
+    fn changed(&self) -> bool {
+        match self {
+            Self::Listed { answer, .. } => changed(Some(answer)),
+            Self::Graphed(_) => true,
+        }
+    }
+}
+
+/// The validators a poll of a repository's tags keeps of `tags`, the
+/// cursor's `kept` where a listing newest first answered that nothing
+/// changed, and none for a listing by name or through GraphQL, which asks
+/// with none.
+fn tag_validators(tags: &Tags, kept: Option<&Validators>) -> Validators {
+    match tags {
+        Tags::Listed {
+            answer,
+            dated: true,
+            ..
+        } if changed(Some(answer)) => validators(answer),
+        Tags::Listed { dated: true, .. } => kept.cloned().unwrap_or_default(),
+        Tags::Listed { .. } | Tags::Graphed(_) => Validators::default(),
+    }
 }
 
 /// What a poll asked of a repository's runs and alerts, with the
@@ -102,12 +148,15 @@ impl Signalled<'_> {
 }
 
 /// What the tags answer of a poll found: the events of tags read in full,
-/// the identities of those only remembered, and whether their listing was
+/// the identities of those only remembered, those listed that the cursor
+/// had seen, kept seen as tags are told by name alone, and whether their
+/// listing was
 /// read back to the most pages a poll reads before it reached a tag seen
 /// (ADR-0128).
 struct Tagged {
     events: Vec<Event>,
     passed: Vec<Identity>,
+    listed: Vec<Identity>,
     cut: bool,
 }
 
@@ -244,16 +293,43 @@ impl Releases {
         Ok(polled)
     }
 
+    /// How its tags are first asked, the cursor's validators `kept` sent
+    /// where the forge lists them newest first: GitLab by `order_by =
+    /// updated`, Forgejo by when each was made; through GraphQL on GitHub
+    /// with a token, the newest tagged commit first; and on GitHub without
+    /// one by name, read whole, with no validators (ADR-0128).
+    async fn tags_asked(
+        &self,
+        http: &Erased<'_, dyn DynHttp + '_>,
+        kept: Option<&Validators>,
+    ) -> Result<Tags, Unpolled> {
+        let forge = self.origin.forge();
+        if let Some(endpoint) = self.graphql.as_ref().filter(|_| forge == Forge::GitHub) {
+            return Ok(Tags::Graphed(endpoint.clone()));
+        }
+        let dated = forge != Forge::GitHub;
+        let request = self
+            .origin
+            .tags_request(kept.filter(|_| dated), self.token.as_ref())?;
+        let url = request.url.expose();
+        Ok(Tags::Listed {
+            answer: self.ask(http, request).await?,
+            url,
+            dated,
+        })
+    }
+
     /// The tags of `repository` that no release in `released` shares an
-    /// identity with and `cursor` has not seen, their listing's first page
-    /// `answer`, the answer to the page asked for at its URL, read back while a page holds no tag `cursor` has seen
-    /// where `cursor` keeps the listing's validators (ADR-0128): each read
-    /// in full where the source has a cursor, and with none only the
-    /// newest `backfill`, the rest remembered without being read.
+    /// identity with and `cursor` has not seen, listed as `tags` says
+    /// (ADR-0128): newest first, read back while a page holds no tag
+    /// `cursor` has seen where it read the listing before, or by name,
+    /// read whole; each read in full where the source has a cursor, and
+    /// with none only the newest `backfill`, the rest remembered without
+    /// being read.
     async fn tagged(
         &self,
         http: &Erased<'_, dyn DynHttp + '_>,
-        (repository, answer): (&Repository, (Response, String)),
+        (repository, tags): (&Repository, Tags),
         (released, cursor): (&[Event], Option<&Cursor>),
     ) -> Result<Tagged, Unpolled> {
         let forge = self.origin.forge();
@@ -274,38 +350,64 @@ impl Releases {
             let identity = crate::wire::identity(&host, repository.id, name);
             cursor.is_some_and(|cursor| cursor.seen.contains(&identity))
         };
-        let path = self.origin.tags_path();
-        let numbered = |number: usize| self.origin.get(&format!("{path}&page={number}"), token);
-        let held = |page: &Response| {
-            let listed = forge.tags(page, parse).ok()?;
-            Some(Held::named(
-                listed.iter().map(|entry| entry.name().to_owned()),
-            ))
-        };
-        let before = Before::Named {
-            read: cursor.is_some_and(|cursor| cursor.validators(Signal::Tag).is_some()),
-            seen: &seen,
-        };
-        let further = Further::of(&self.origin, token, forge.api().tags);
-        let read = back(http, further, (answer, before), &numbered, &held).await?;
-        let mut listed: Vec<Listed> = Vec::new();
-        for page in read.pages() {
-            for entry in forge.tags(page, parse).map_err(Unpolled::unread)? {
-                if !listed.iter().any(|kept| kept.name() == entry.name()) {
-                    listed.push(entry);
-                }
+        let read_before = cursor.is_some_and(|cursor| cursor.validators(Signal::Tag).is_some());
+        let (listed, cut) = match tags {
+            Tags::Graphed(endpoint) => {
+                let graphed = Graphed {
+                    endpoint: &endpoint,
+                    token,
+                    path: self.origin.path(),
+                    page: self.origin.reading().page,
+                    pages: self.origin.reading().pages,
+                    parse,
+                };
+                let (names, cut) = graphed.names(http, (read_before, &seen)).await?;
+                (names.into_iter().map(Listed::Referenced).collect(), cut)
             }
-        }
+            Tags::Listed { answer, url, dated } => {
+                let path = self.origin.tags_path();
+                let numbered =
+                    |number: usize| self.origin.get(&format!("{path}&page={number}"), token);
+                let held = |page: &Response| {
+                    let listed = forge.tags(page, parse).ok()?;
+                    Some(Held::named(
+                        listed.iter().map(|entry| entry.name().to_owned()),
+                    ))
+                };
+                let before = if dated {
+                    Before::Named {
+                        read: read_before,
+                        seen: &seen,
+                    }
+                } else {
+                    Before::Every
+                };
+                let further = Further::of(&self.origin, token, forge.api().tags);
+                let read = back(http, further, ((answer, url), before), &numbered, &held).await?;
+                let mut listed: Vec<Listed> = Vec::new();
+                for page in read.pages() {
+                    for entry in forge.tags(page, parse).map_err(Unpolled::unread)? {
+                        if !listed.iter().any(|kept| kept.name() == entry.name()) {
+                            listed.push(entry);
+                        }
+                    }
+                }
+                (listed, read.cut)
+            }
+        };
         let mut tagged = Tagged {
             events: Vec::new(),
             passed: Vec::new(),
-            cut: read.cut,
+            listed: Vec::new(),
+            cut,
         };
         for entry in listed {
             let identity = crate::wire::identity(&host, repository.id, entry.name());
-            let known =
-                released.iter().any(|event| event.identity() == &identity) || seen(entry.name());
-            if known {
+            if released.iter().any(|event| event.identity() == &identity) {
+                continue;
+            }
+            if seen(entry.name()) {
+                tagged.listed.push(identity);
                 continue;
             }
             if cursor.is_none() && tagged.events.len() >= self.backfill {
@@ -360,6 +462,7 @@ pub async fn tag_event_of(
         issues: crate::SourceOptions::default().issue_choice(),
         milestones: crate::SourceOptions::default().milestone_choice(),
         missing: Missing::Fail,
+        graphql: None,
     };
     let http = Erased(http);
     let forge = origin.forge();
@@ -512,16 +615,14 @@ impl Releases {
         };
         let kept = cursor.and_then(|cursor| cursor.validators(Signal::Tag));
         let tags = if self.signals.takes(Signal::Tag) {
-            let request = self.origin.tags_request(kept, token)?;
-            let url = request.url.expose();
-            Some((self.ask(http, request).await?, url))
+            Some(self.tags_asked(http, kept).await?)
         } else {
             None
         };
         let listed = self.listed(http, (cursor, now)).await?;
         let asks_packages = self.signals.takes(Signal::Package);
         let asked = releases.as_ref().is_some_and(Back::changed)
-            || changed(tags.as_ref().map(|(answer, _)| answer))
+            || tags.as_ref().is_some_and(Tags::changed)
             || listed.changed();
         if !asked && (!asks_packages || matches!(self.list, PackageList::Kept)) {
             return Ok(None);
@@ -566,19 +667,17 @@ impl Releases {
             },
             None => Polled::default(),
         };
-        if let Some(answer) = tags {
-            let validators = if changed(Some(&answer.0)) {
-                let validators = validators(&answer.0);
+        if let Some(tags) = tags {
+            let validators = tag_validators(&tags, kept);
+            if tags.changed() {
                 let tagged = self
-                    .tagged(http, (&repository, answer), (&polled.events, cursor))
+                    .tagged(http, (&repository, tags), (&polled.events, cursor))
                     .await?;
                 polled.events.extend(tagged.events);
                 polled.passed = tagged.passed;
+                polled.listed.extend(tagged.listed);
                 polled.cut |= tagged.cut;
-                validators
-            } else {
-                kept.cloned().unwrap_or_default()
-            };
+            }
             polled.signals.insert(Signal::Tag, validators);
         }
         let polled = match packaged {

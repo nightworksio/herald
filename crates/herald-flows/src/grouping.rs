@@ -628,6 +628,7 @@ pub(crate) async fn round<S: Store, C: Clock, G: Signer, H: Http>(
         http,
         holder: &holder,
         lease: config.announce.lease,
+        kept: config.retention.ledger,
         seen: strictest(&kept.value),
         view: None,
         advised: false,

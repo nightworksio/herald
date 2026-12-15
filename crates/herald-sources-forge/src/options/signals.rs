@@ -162,9 +162,10 @@ impl SourceOptions {
     #[must_use]
     pub fn watched(&self, edits: bool) -> usize {
         if edits {
-            self.edits_depth
-                .unwrap_or(EDITS_DEPTH)
-                .min(self.reading().page)
+            self.edits_depth.unwrap_or(EDITS_DEPTH).min(
+                self.page
+                    .map_or(herald_wire::PAGE, std::num::NonZeroUsize::get),
+            )
         } else {
             0
         }

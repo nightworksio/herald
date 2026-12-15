@@ -96,6 +96,7 @@ fn owned(bytes: &[u8]) {
                 ..SourceOptions::default()
             },
             names: None,
+            fitted: None,
         };
         let Polling::Many(expand) =
             source.poller(Some(Credential::Named(Secret::new("TOKEN", "t"))), false)
@@ -156,6 +157,7 @@ fn images(bytes: &[u8]) {
             remembered: None,
             parse: None,
         },
+        fitted: None,
     };
     let Polling::Many(expand) =
         source.poller(Some(Credential::Named(Secret::new("TOKEN", "t"))), false)
@@ -242,6 +244,7 @@ fn runs(bytes: &[u8]) {
             forge,
             options: options.clone(),
             names: None,
+            fitted: None,
         };
         for header in headers {
             if let Ok(Hooked::Event(event)) = source.hooked(&[header], bytes) {
@@ -324,6 +327,7 @@ fn alerts(bytes: &[u8]) {
                 ..SourceOptions::default()
             },
             names: None,
+            fitted: None,
         };
         for header in headers {
             if let Ok(Hooked::Event(event)) = source.hooked(&[header], bytes) {
@@ -365,6 +369,7 @@ fn pulls(bytes: &[u8]) {
                 ..SourceOptions::default()
             },
             names: None,
+            fitted: None,
         };
         let pulled = |event: &Event, id: &str| {
             assert!(
@@ -417,6 +422,7 @@ fn folded(bytes: &[u8]) {
                 ..SourceOptions::default()
             },
             names: None,
+            fitted: None,
         };
         for header in headers {
             let Ok(Some(folding)) = source.folded(&[header], bytes) else {
@@ -454,6 +460,7 @@ fn issues(bytes: &[u8]) {
                 ..SourceOptions::default()
             },
             names: None,
+            fitted: None,
         };
         let issued = |event: &Event, id: &str| {
             assert!(
@@ -506,6 +513,7 @@ fn deployments(bytes: &[u8]) {
             forge,
             options: options.clone(),
             names: None,
+            fitted: None,
         };
         let deployed = |event: &Event, id: &str| {
             assert!(
@@ -583,6 +591,7 @@ fn milestones(bytes: &[u8]) {
             forge,
             options,
             names: None,
+            fitted: None,
         };
         for header in headers {
             if let Ok(Hooked::Event(event)) = source.hooked(&[header], bytes) {
@@ -626,6 +635,7 @@ fn queued(bytes: &[u8]) {
                 ..SourceOptions::default()
             },
             names: None,
+            fitted: None,
         };
         for token in [None, Some(Credential::Named(Secret::new("TOKEN", "t")))] {
             let Some(queue) = source.queue(token) else {
@@ -771,6 +781,7 @@ fn scoped(http: &Answering, most: herald_kinds::Most) {
                 ..SourceOptions::default()
             },
             names: None,
+            fitted: None,
         };
         for token in [None, Some(Credential::Named(Secret::new("TOKEN", "t")))] {
             let Some(queue) = source.queue(token) else {

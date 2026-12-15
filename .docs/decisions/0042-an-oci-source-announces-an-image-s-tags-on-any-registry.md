@@ -1,6 +1,6 @@
 # ADR-0042: An oci source announces an image's tags on any registry
 
-**Status:** Accepted; decision 2's default `moving` and decision 1's wait for a repository's first tag amended in place on 2026-12-06
+**Status:** Accepted; decision 2's default `moving` and decision 1's wait for a repository's first tag amended in place on 2026-12-06; decision 3's fitting extended on 2026-12-13 to every source that remembers what a poll lists by identity alone, under [ADR-0128](0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md)
 **Date:** 2026-11-17
 
 ## Context
@@ -35,7 +35,12 @@ is the one the forge's `package` signal, ghcr and Docker Hub give
    (`most_record`, at a 128-character tag each) refuses a `most_tags` or
    `remembered` the source names. Where the source names neither, the store
    lowers `most_tags` to the most its records hold (git-branch about 6000,
-   deno-kv about 400), and the doctor names the value.
+   deno-kv about 400), and the doctor names the value. A `github`,
+   `gitlab` or `forgejo` source, a `ghcr` source and a Docker Hub
+   `registry` source are fitted the same way to what one poll lists of
+   items told by identity alone, lowering `pages`, `most_packages` or
+   `most_tags`, and `page` (ADR-0128 decision 12); a store with no cursor keeps them, as
+   they remember only what a poll lists.
 4. **The first poll records every tag as seen without reading it.** With
    `backfill`, it reads the last `page` tags the listing names and announces
    the newest. A cursor that has seen nothing reads `page` tags and records

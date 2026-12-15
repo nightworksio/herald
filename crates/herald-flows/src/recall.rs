@@ -322,6 +322,7 @@ async fn recalled_one<S: Store, C: Clock, G: Signer, H: Http>(
         http,
         holder: run,
         lease: config.announce.lease,
+        kept: config.retention.ledger,
         seen: Visibility::Private,
         view: Some(Showing {
             view,

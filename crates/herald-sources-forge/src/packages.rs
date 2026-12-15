@@ -42,6 +42,7 @@ pub(crate) struct Packaging {
     moving: Vec<Glob>,
     registry: Option<String>,
     most: NonZeroUsize,
+    most_tags: NonZeroUsize,
     listed_page: NonZeroUsize,
     seen: PackageVisibility,
     pulled: Vec<String>,
@@ -72,6 +73,7 @@ impl Packaging {
             moving: options.moving().unwrap_or_default(),
             registry,
             most: options.most_packages(),
+            most_tags: options.most_tags(),
             listed_page: options.listed_page.unwrap_or(forge.api().listed_page),
             seen: options.package_visibility.unwrap_or_default(),
             pulled,
@@ -152,6 +154,7 @@ pub(crate) struct Asking<'a> {
 
 /// What one poll found of a repository's packages: the events of its
 /// newest versions, the versions it remembers without reading them, the
+/// image tags it listed that the cursor had seen and keeps seen, the
 /// validators of each package's versions, whether the cursor after it
 /// marks packages polled, whether anything changed since the cursor, when
 /// the newest version it read was published, and whether a listing it read
@@ -160,6 +163,7 @@ pub(crate) struct Asking<'a> {
 pub(crate) struct Packaged {
     pub(crate) events: Vec<Event>,
     pub(crate) unread: Vec<Identity>,
+    pub(crate) listed: Vec<Identity>,
     pub(crate) validators: BTreeMap<String, Validators>,
     pub(crate) marked: bool,
     pub(crate) changed: bool,
@@ -309,6 +313,7 @@ impl Asking<'_> {
         found: Found,
     ) -> Result<Event, Unpolled> {
         let visibility = self.packaging.seen(found.visibility, repository);
+        let fixed = found.kind != CONTAINER;
         let mut attributes =
             versioned(found.version.clone(), self.rule.marks(None, &found.version));
         for (name, value) in [
@@ -333,6 +338,7 @@ impl Asking<'_> {
         };
         Event::normalise(draft)
             .map(|event| event.seen_as(visibility))
+            .map(|event| if fixed { event.at_fixed_time() } else { event })
             .map_err(|problem| Unpolled::unreadable(SourceError::Invalid { what, problem }))
     }
 
@@ -492,6 +498,7 @@ pub(crate) fn merged(
         .events
         .sort_by_key(|event| std::cmp::Reverse(event.occurred()));
     polled.unread = packaged.unread;
+    polled.listed.extend(packaged.listed);
     polled.packages = packaged.validators;
     polled.cut |= packaged.cut;
     if let Some(reached) = packaged.reached {

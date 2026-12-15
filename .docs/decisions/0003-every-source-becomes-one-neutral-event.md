@@ -1,6 +1,6 @@
 # ADR-0003: Every source becomes one neutral event, parsed without I/O
 
-**Status:** Accepted; the `kind`, `version` and `prerelease` fields superseded by [ADR-0018](0018-a-kind-is-data-and-an-event-carries-its-kind-s-attributes.md), under which a kind is data and an event carries its kind's attributes; the registry and forge host in an identity extended by [ADR-0023](0023-urls-are-read-one-way-in-the-core-text-is-escaped-one-way-and-a-registry-names-its-events-by-its-kind.md); a forge source that names an owner extended by [ADR-0029](0029-an-owner-source-polls-each-repository-it-takes-on-its-own.md); a forge source's tags and its pre-release rule extended by [ADR-0031](0031-a-source-announces-releases-tags-or-both-and-tells-a-pre-release-by-its-own-rule.md); decision 4 extended by [ADR-0127](0127-a-signal-a-source-takes-later-is-first-polled-as-a-new-source-is.md), under which a signal a source takes later is first polled as a new source is; `page` extended by [ADR-0128](0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md), under which a poll reads a listing back until it reaches what the poll before read; a route's `versions` taking a regular expression and `not` amended in place on 2026-12-05; a forge source's deployments extended by [ADR-0130](0130-a-forge-source-announces-its-deployments-in-one-vocabulary-each-state-ending-in-a-post-or-editing-one.md); feed entries read from JSON Feed too and an entry's HTML read within bounds, amended in place on 2026-12-11 by [ADR-0143](0143-herald-takes-lunarlight-components-behind-its-own-apis.md)
+**Status:** Accepted; the `kind`, `version` and `prerelease` fields superseded by [ADR-0018](0018-a-kind-is-data-and-an-event-carries-its-kind-s-attributes.md), under which a kind is data and an event carries its kind's attributes; the registry and forge host in an identity extended by [ADR-0023](0023-urls-are-read-one-way-in-the-core-text-is-escaped-one-way-and-a-registry-names-its-events-by-its-kind.md); a forge source that names an owner extended by [ADR-0029](0029-an-owner-source-polls-each-repository-it-takes-on-its-own.md); a forge source's tags and its pre-release rule extended by [ADR-0031](0031-a-source-announces-releases-tags-or-both-and-tells-a-pre-release-by-its-own-rule.md); decision 4 extended by [ADR-0127](0127-a-signal-a-source-takes-later-is-first-polled-as-a-new-source-is.md), under which a signal a source takes later is first polled as a new source is; `page` extended by [ADR-0128](0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md), under which a poll reads a listing back until it reaches what the poll before read; a route's `versions` taking a regular expression and `not` amended in place on 2026-12-05; a forge source's deployments extended by [ADR-0130](0130-a-forge-source-announces-its-deployments-in-one-vocabulary-each-state-ending-in-a-post-or-editing-one.md); feed entries read from JSON Feed too and an entry's HTML read within bounds, amended in place on 2026-12-11 by [ADR-0143](0143-herald-takes-lunarlight-components-behind-its-own-apis.md); a feed entry's identity naming its feed by its host and a digest of its URL, and what a feed whose URL a secret holds shows of its entries, amended in place on 2026-12-13
 **Date:** 2026-10-31
 
 ## Context
@@ -83,11 +83,40 @@ GitHub release should render a Forgejo release unchanged.
    | GitHub, GitLab, Forgejo | the forge's host, the repository's numeric id, and the tag |
    | Packagist, crates.io, npm | the registry, the package, and the version |
    | Docker Hub | the repository and the tag |
-   | RSS, Atom, JSON Feed | the feed's URL, and the entry's `guid` or `id`. Without either, its link. Without a link, a digest of its title and date |
+   | RSS, Atom, JSON Feed | the feed's host and a digest of its URL, and the entry's `guid` or `id`. Without either, its link. Without a link, a digest of its title and date. For a feed whose URL a secret holds, a digest of that entry part |
    | An app | the app's name, from its token or the CLI's config, and the `id` the app gives |
 
    A repository renamed on its forge keeps its numeric id, so its earlier
    releases are not announced again.
+
+   No feed identity holds its feed's URL, so a token the URL carries is
+   in no cursor, ledger or record. A feed whose URL a secret holds looks
+   for each part of it in what its entries show: the URL as written and as
+   WHATWG writes it; each query value, each query name with no value, its
+   user, its password and its fragment, whatever their length; each other
+   query name of at least 8 bytes; and of its path, as `guard_path` says,
+   true where absent: the path, and each segment and each part of a
+   segment up to one of its dots, of at least 8 bytes; or with `guard_path
+   = false`, which says the path is only the feed's address, only such a
+   part that looks like a token, of at least 8 bytes holding a letter and
+   a digit or of at least 20. Each is looked for as written and decoded, in
+   any case, anywhere in a link, the feed's or an entry's title, or a
+   body, raw or percent-decoded, by Lunarlight's redaction `Gate`. A link
+   holding one shows its origin alone, or nothing where that holds one
+   too; a title or body holding one is not shown, a feed's title giving
+   way to its host. A URL whose query value, valueless name, user,
+   password or fragment is shorter than 8 bytes, which a text holds by
+   chance as often as by a leak, shows every link as its origin alone, or
+   nothing where the origin holds a part, and no title or body. A secret
+   in the path is told only where it is at least 8 bytes long. A
+   repository's feed shares its path with every entry it links, as
+   GitLab's `/gitlab-org/gitlab-runner.atom` links
+   `/gitlab-org/gitlab-runner/-/merge_requests/…`, so one authenticated by
+   GitLab's `?feed_token=` or GitHub's `?token=` sets `guard_path = false`
+   to keep its titles and links; a repository or user named like a token,
+   such as `project2024`, still shows no title, body or whole link. `herald
+   doctor --online` notes a secret feed whose URL carries a query value of
+   at least 8 bytes and leaves `guard_path` unset.
 
 4. **Polling remembers what it has seen, and starts quiet.** Each polled
    source keeps a `Cursor` in the store: the newest identities seen, and the

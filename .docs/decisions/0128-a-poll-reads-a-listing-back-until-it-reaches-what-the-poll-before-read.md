@@ -1,6 +1,6 @@
 # ADR-0128: A poll reads a listing back until it reaches what the poll before read
 
-**Status:** Accepted; extends [ADR-0003](0003-every-source-becomes-one-neutral-event.md), whose `page` is one page of a listing a poll reads, [ADR-0035](0035-a-source-announces-the-versions-of-its-repositories-packages.md), whose round also keeps each version published since the poll before, and [ADR-0125](0125-a-read-that-may-pass-is-sent-again-in-the-run-and-a-source-fails-the-run-only-after-its-polls-fail-in-a-row.md), whose standings record a poll cut short; decision 2's `Link` reading amended in place on 2026-12-06, and decisions 1, 2 and 5 on 2026-12-13
+**Status:** Accepted; extends [ADR-0003](0003-every-source-becomes-one-neutral-event.md), whose `page` is one page of a listing a poll reads, [ADR-0035](0035-a-source-announces-the-versions-of-its-repositories-packages.md), whose round also keeps each version published since the poll before, and [ADR-0125](0125-a-read-that-may-pass-is-sent-again-in-the-run-and-a-source-fails-the-run-only-after-its-polls-fail-in-a-row.md), whose standings record a poll cut short; decision 2's `Link` reading amended in place on 2026-12-06, decisions 1, 2, 3, 4 and 5 on 2026-12-13, and decisions 11, 12 and 13 added on 2026-12-13
 **Date:** 2026-12-06
 
 ## Context
@@ -38,8 +38,9 @@ requests. GitHub and GitLab list at most 100 items a page, Forgejo 50.
    keeps it.
 2. **After the first page, a poll reads the next page while the last it
    read holds nothing the poll before had read**: no item made or
-   changed before the listing's mark, or, for tags, which GitHub lists
-   with no time, no tag the cursor has seen. An item made or changed at
+   changed before the listing's mark, or, for tags, listed with no time,
+   no tag the cursor has seen; GitHub's tags, listed by name, are read
+   as decision 13 says. An item made or changed at
    the mark itself may be one the poll before did not read, as a forge
    dates items to the second, so a page holding one is read past; the
    identities the cursor has seen keep an item read twice from being
@@ -76,13 +77,15 @@ requests. GitHub and GitLab list at most 100 items a page, Forgejo 50.
    requests an hour, under `GITHUB_TOKEN`'s 1,000 an hour for one
    repository; at 16 pages it asks 1,920, which a user token's or an
    App's 5,000 holds. A poll's pages of one listing are a few points of
-   an endpoint's 900 a minute, asked one at a time. Sixteen pages of 30
-   are 480 items, which the cursor's default `remembered` of 500 holds.
+   an endpoint's 900 a minute, asked one at a time. Whatever `pages`
+   reads, the cursor remembers every identity it may list of items told
+   by their identity alone (decision 11).
 4. **A listing with no mark reads one page**: a source's first poll, the
    first poll of a signal it takes later
    ([ADR-0127](0127-a-signal-a-source-takes-later-is-first-polled-as-a-new-source-is.md)),
    and a cursor kept before this decision. Tags read back only where the
-   cursor keeps the validators of the tag listing.
+   cursor keeps the validators of the tag listing, but for GitHub's REST
+   listing, read whole (decision 13).
 5. **The first page alone is asked conditionally**, with the cursor's
    `ETag` and `Last-Modified`, each kept only where a request can carry
    it back, as Lunarlight's `Validators::of` keeps them; an answer that
@@ -116,6 +119,83 @@ requests. GitHub and GitLab list at most 100 items a page, Forgejo 50.
     and packages, GitLab's image tags and an OCI registry's tags, each
     bounded by `most_packages` or their own limits.
 
+11. **What a poll announced before is told by an item's time where its
+    forge fixes it, and by its identity where it does not.**
+    - **A fixed time.** A GitHub or Forgejo release's publication, a
+      pull request's, an issue's or an alert's time its identity names,
+      a package or registry version's publication other than an image
+      tag's, and a feed entry's own date never change. The cursor keeps,
+      as `signals_began` by signal and `began` for a source whose events
+      carry none, the newest such time the first poll that found the
+      signal read. A later poll never announces an item of a fixed time
+      older than that, nor one older than `[store] keep_ledger` (90
+      days) before the round, past which the ledger may have forgotten
+      its claim. So an item the cursor forgot, or a route added later,
+      is never offered one the source had before.
+    - **By identity alone.** Tags, image tags on ghcr.io, GitLab, Docker
+      Hub and OCI registries, feed entries with no date, runs, check
+      suites and statuses, deployments, milestones and GitLab's
+      releases, whose `released_at` their author sets, are told apart by
+      the identities the cursor has seen. The cursor keeps them seen
+      ahead of every other: those a poll found, read past, left unread
+      or listed already seen, then the items of a fixed time, then what
+      it saw before. Its `remembered` defaults to the larger of 500 and
+      every identity one poll may list of them: `pages` times `page` for
+      each listing read back (GitLab's releases, tags, deployments, and
+      each listing of runs), `most_packages` where it may list image
+      tags through the forge's API, `most_tags` for each image it reads
+      through the registry (10000, at most 100000, as an OCI source's),
+      and `milestones.most`; and a `remembered` the source names
+      may not be less. A store with no cursor (`markers`) keeps such a
+      source as before, as each of its polls is a first.
+    - **The ledger keeps what is still listed.** A run that finds the
+      ledger entry of an item told by identity alone already announced
+      marks it `found` where its claim and its last find are older than
+      half of `keep_ledger`, one write each half at most, and an entry
+      expires only `keep_ledger` after the later of the two
+      ([ADR-0005](0005-an-announcement-is-sent-once-and-finished-if-interrupted.md)).
+12. **A store whose records are smaller than such a cursor fits it**, as
+    [ADR-0042](0042-an-oci-source-announces-an-image-s-tags-on-any-registry.md)
+    fits an OCI source's: an identity is sized at the API's address, a
+    20-digit id and a 128-character name, or an image's registry, a
+    255-character name and a 128-character tag. Where the source names
+    neither `remembered` nor the bound in the way, the store lowers
+    `pages` to 1, then `most_packages` or `most_tags`, then `page`, and
+    sets
+    `remembered` to the most that fits beside what a poll lists, and
+    `herald doctor` names the value. A `remembered` the source names, or
+    a `page`, `pages`, `most_packages` or `most_tags` whose identities
+    cannot fit, is refused at load.
+
+13. **Tags are read in date order where the forge lists them so, and
+    whole where it does not.**
+    - **GitLab** lists a repository's tags by `order_by=updated&sort=desc`
+      and **Forgejo** newest first: Forgejo's `GetTagInfos` lists them by
+      `for-each-ref --sort -*creatordate` and sorts them by their tagger's
+      time, newest first, as Gitea's `repo_tag.go` does. Each is read back
+      to a page holding a tag the cursor has seen, its first page asked
+      with the cursor's validators.
+    - **GitHub with a token** lists them through its GraphQL API, `refs`
+      under `refs/tags/` ordered by `TAG_COMMIT_DATE`, newest first, at
+      most 100 a page (GitHub's bound on `first`), each next page by its
+      `endCursor`, read back to a page holding a tag the cursor has seen,
+      and each new tag then read in full through REST. A GraphQL listing
+      has no validators, so each poll asks its first page and then the
+      repository's own answer: two requests a poll, and one more each page
+      read back, a GraphQL page costing one of a user token's or an App's
+      5,000 points an hour. `TAG_COMMIT_DATE` orders a tag by the
+      commit it tags, so a new tag of an old commit is listed past newer
+      ones, and found only where the read reaches it.
+    - **GitHub without a token** lists them by name through REST, which a
+      poll cannot stop by, so the listing is read whole: every page up to
+      `pages`, a first poll's too, its first page asked with no
+      validators, as Lunarlight's `ReadBack::whole` reads one, and cut
+      where `pages` stops it before the end. Each poll asks the listing
+      and the repository's own answer, with no `304` to spare them: two
+      requests a poll for a repository of at most `page` tags, and one more
+      each page past it up to `pages`, against GitHub's 60 unauthenticated
+      requests an hour for an address.
+
 ## Alternatives
 
 | Option | Why not |
@@ -125,6 +205,9 @@ requests. GitHub and GitLab list at most 100 items a page, Forgejo 50.
 | **Ask the forge for items changed since a time** | GitHub filters runs by when they were created, not changed, and its check suites and releases by no time; GitLab's and Forgejo's filters differ by listing. |
 | **Fail the poll where it stops short** | What it read is sound and announced; a failure would hold the cursor back and read the same pages again. |
 | **No ceiling, read until reached** | A cursor left untouched for weeks would page through a whole history in one run. |
+| **GitHub's REST tags read back by name** | A tag named below every seen one, such as `v10` past `v9` or `v1.0.0` past `v0.9`, is listed past a page of seen tags, and never read. |
+| **The ledger alone tells what was announced** | An item a poll records without announcing it, as a first poll does past `backfill`, has no claim; a claim expires after `keep_ledger`; and a route added later holds none. |
+| **A larger fixed `remembered`** | No fixed number holds every tag a listing may name, and one large enough for the largest costs every small cursor its bytes. |
 
 ## Consequences
 
@@ -134,7 +217,15 @@ requests. GitHub and GitLab list at most 100 items a page, Forgejo 50.
   only while each page is full of what is new.
 - A poll cut short says so in the log, in `herald status` and in
   `herald doctor`, with the setting to raise.
-- The cursor holds one time for each listing it reads, a few bytes.
+- The cursor holds one time for each listing it reads, and one for each
+  signal it began to tell by time, a few bytes.
+- A cursor of a source listing many tags or image tags is larger: at
+  `most_packages` of 1,000 an image-listing source remembers 1,000 or
+  more. On `repo-variables`, `deno-kv` and `dynamodb` its `pages` and
+  `most_packages` are lowered to fit, so a listing of more images than
+  that is refused for the round until a store that keeps more is given.
+- An entry of an item still listed is written once each half of
+  `keep_ledger`, and kept while the item is.
 - A GraphQL owner's member whose burst passes a page costs that round
   the requests of its own REST poll, and is read back as a repository
   source is.

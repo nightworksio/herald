@@ -1739,12 +1739,16 @@ dependencies = [
  "herald-wire",
  "jiff",
  "lunarlight-feed",
+ "lunarlight-http",
  "lunarlight-markdown",
+ "lunarlight-redact",
+ "lunarlight-secret",
  "pollster",
  "proptest",
  "pulldown-cmark",
  "schemars",
  "serde",
+ "toml",
 ]
 
 [[package]]
@@ -2866,6 +2870,24 @@ version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?rev=81d4e10a76a035e7b201e8a54ca29119abea1273#81d4e10a76a035e7b201e8a54ca29119abea1273"
 dependencies = [
  "lunarlight-port",
+]
+
+[[package]]
+name = "lunarlight-redact"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=81d4e10a76a035e7b201e8a54ca29119abea1273#81d4e10a76a035e7b201e8a54ca29119abea1273"
+dependencies = [
+ "aho-corasick",
+ "base64",
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-named",
+ "lunarlight-secret",
+ "regex",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

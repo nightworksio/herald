@@ -185,6 +185,7 @@ fn a_github_source_approving_as_the_person_builds_an_approver_through_its_app() 
         forge: Forge::GitHub,
         options,
         names: None,
+        fitted: None,
     };
     let built = source(approving.clone()).approver(None).unwrap();
     let signing = built.signing().unwrap();
@@ -195,6 +196,7 @@ fn a_github_source_approving_as_the_person_builds_an_approver_through_its_app() 
         forge: Forge::Forgejo,
         options: approving,
         names: None,
+        fitted: None,
     };
     assert!(forgejo.approver(None).is_none());
 }
@@ -213,6 +215,7 @@ fn gitlab_approver() -> ForgeRerunner {
         forge: Forge::GitLab,
         options: approving.clone(),
         names: None,
+        fitted: None,
     };
     let built = source.approver(None).unwrap();
     let signing = built.signing().unwrap();

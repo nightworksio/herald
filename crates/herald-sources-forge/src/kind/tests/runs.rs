@@ -24,6 +24,7 @@ fn owned(owner: &str, forge: Forge) -> ForgeSource {
             ..ran(&[Signal::Run])
         },
         names: None,
+        fitted: None,
     }
 }
 
@@ -55,6 +56,7 @@ fn source(options: SourceOptions) -> ForgeSource {
         forge: Forge::GitHub,
         options,
         names: None,
+        fitted: None,
     }
 }
 

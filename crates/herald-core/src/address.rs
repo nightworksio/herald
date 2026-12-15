@@ -76,6 +76,51 @@ impl Address {
         self.0.path()
     }
 
+    /// Each name and value of its query, decoded, in order.
+    #[must_use]
+    pub fn query_pairs(&self) -> Vec<(String, String)> {
+        self.0
+            .query_pairs()
+            .map(|(name, value)| (name.into_owned(), value.into_owned()))
+            .collect()
+    }
+
+    /// The user it names before its host, as written; empty where it
+    /// names none.
+    #[must_use]
+    pub fn username(&self) -> &str {
+        self.0.username()
+    }
+
+    /// The password it names before its host, as written, where it names
+    /// one.
+    #[must_use]
+    pub fn password(&self) -> Option<&str> {
+        self.0.password()
+    }
+
+    /// Each name of its query and its value where it gives one, as
+    /// written.
+    #[must_use]
+    pub fn query_parts(&self) -> Vec<(&str, Option<&str>)> {
+        self.0
+            .query()
+            .into_iter()
+            .flat_map(|query| query.split('&'))
+            .filter(|pair| !pair.is_empty())
+            .map(|pair| match pair.split_once('=') {
+                Some((name, value)) => (name, Some(value)),
+                None => (pair, None),
+            })
+            .collect()
+    }
+
+    /// Its fragment, as written, where it has one.
+    #[must_use]
+    pub fn fragment(&self) -> Option<&str> {
+        self.0.fragment()
+    }
+
     /// It as WHATWG writes it.
     #[must_use]
     pub fn written(&self) -> &str {
@@ -189,6 +234,38 @@ mod tests {
         ] {
             assert!(!web_url(url), "{url}");
         }
+    }
+
+    #[test]
+    fn an_address_names_its_query_decoded_and_as_written_and_its_user_and_password_as_written() {
+        let named =
+            Address::parse("https://me:pw@feed.example/a.atom?token=a%20b&x&token=c").unwrap();
+        assert_eq!(
+            named.query_pairs(),
+            [
+                ("token".to_owned(), "a b".to_owned()),
+                ("x".to_owned(), String::new()),
+                ("token".to_owned(), "c".to_owned()),
+            ]
+        );
+        assert_eq!(
+            named.query_parts(),
+            [("token", Some("a%20b")), ("x", None), ("token", Some("c"))]
+        );
+        assert_eq!(
+            Address::parse("https://feed.example/#top%21")
+                .unwrap()
+                .fragment(),
+            Some("top%21")
+        );
+        assert_eq!(named.fragment(), None);
+        assert_eq!((named.username(), named.password()), ("me", Some("pw")));
+        let user = Address::parse("https://m%40e@feed.example/").unwrap();
+        assert_eq!((user.username(), user.password()), ("m%40e", None));
+        let bare = Address::parse("https://feed.example/a.atom").unwrap();
+        assert_eq!(bare.query_pairs(), []);
+        assert_eq!(bare.query_parts(), Vec::<(&str, Option<&str>)>::new());
+        assert_eq!((bare.username(), bare.password()), ("", None));
     }
 
     #[test]

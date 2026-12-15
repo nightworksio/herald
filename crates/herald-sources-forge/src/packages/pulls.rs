@@ -74,7 +74,10 @@ impl Asking<'_> {
                 self.origin.forge().api().repository
             )));
         }
-        let reached = reached(registry, self.token);
+        let reached = Reached {
+            most_tags: self.packaging.most_tags.get(),
+            ..reached(registry, self.token)
+        };
         let anonymous = reached.credentials.is_none();
         let page = self.origin.reading().page;
         let seen: BTreeSet<&Identity> = cursor.iter().flat_map(|cursor| &cursor.seen).collect();

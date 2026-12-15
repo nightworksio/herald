@@ -843,7 +843,7 @@ fn a_member_announcing_as_the_project_a_feed_last_announced_is_withheld() {
     config.sources.insert(
         SourceName::new("news"),
         herald_config::Source::new(herald_sources_feed::FeedOptions {
-            url: "https://news.example/feed.xml".to_owned(),
+            url: "https://news.example/feed.xml".into(),
             ..herald_sources_feed::FeedOptions::default()
         }),
     );

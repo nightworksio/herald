@@ -162,6 +162,7 @@ impl Owned {
         let signals = self.options.signals_of(&repository.name);
         Releases {
             origin: Origin::new(self.forge, &self.options, &repository.path),
+            graphql: crate::graphed::tags_graph(self.forge, &self.options, self.token.as_ref()),
             token: self.token.clone(),
             project: self.named_project(repository),
             held: self.options.held_for(&signals),
@@ -344,7 +345,7 @@ impl Owned {
     }
 
     fn reading(&self) -> Reading {
-        self.options.reading()
+        self.options.reading(self.forge)
     }
 
     /// The project `repository` is announced as where a template names it,

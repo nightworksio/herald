@@ -259,6 +259,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Releasing<'_, '_, S, C, G, H> {
             http: self.http,
             holder: &holder,
             lease: self.config.announce.lease,
+            kept: self.config.retention.ledger,
             seen: strictest(&events),
             view: None,
             advised: false,
