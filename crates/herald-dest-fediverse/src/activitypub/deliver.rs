@@ -392,7 +392,7 @@ impl ActivityPub {
                 "the key id {key} holds a quote, which no Signature header can carry; name the actor without one"
             )));
         };
-        let request = herald_ports::request(Method::Post, SecretText::plain(inbox))
+        let request = lunarlight_http::Request::new(Method::Post, SecretText::plain(inbox))
             .at_most(ANSWER)
             .identified(USER_AGENT)
             .header("Content-Type", SecretText::plain(ACTIVITY_JSON))

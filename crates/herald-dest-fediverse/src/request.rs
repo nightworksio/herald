@@ -18,10 +18,7 @@ pub(crate) const fn cannot(what: &'static str) -> Declined {
 
 pub(crate) fn get(mastodon: &Mastodon, path: &str) -> Request {
     let url = format!("{}{path}", mastodon.server);
-    authorised(
-        herald_ports::request(Method::Get, SecretText::plain(url)),
-        mastodon,
-    )
+    authorised(Request::new(Method::Get, SecretText::plain(url)), mastodon)
 }
 
 fn authorised(request: Request, mastodon: &Mastodon) -> Request {
@@ -59,7 +56,7 @@ fn status(mastodon: &Mastodon, text: &str, reply_to: Option<&str>, key: String) 
     );
     body.extend(reply_to.map(|reply_to| ("in_reply_to_id".to_owned(), json!(reply_to))));
     let url = SecretText::plain(format!("{}/api/v1/statuses", mastodon.server));
-    authorised(herald_ports::request(Method::Post, url), mastodon)
+    authorised(Request::new(Method::Post, url), mastodon)
         .header("Content-Type", SecretText::plain(media::JSON))
         .header("Idempotency-Key", SecretText::plain(key))
         .body(Value::Object(body).to_string())
@@ -162,14 +159,14 @@ pub(crate) fn step(
         Step::Edit { part, .. } => {
             let body = Value::Object(written(mastodon, &text_of(announcement, *part)));
             Ok(authorised(
-                herald_ports::request(Method::Put, statused(mastodon, entry, *part)?),
+                Request::new(Method::Put, statused(mastodon, entry, *part)?),
                 mastodon,
             )
             .header("Content-Type", SecretText::plain(media::JSON))
             .body(body.to_string()))
         }
         Step::Delete(part) => Ok(authorised(
-            herald_ports::request(Method::Delete, statused(mastodon, entry, *part)?),
+            Request::new(Method::Delete, statused(mastodon, entry, *part)?),
             mastodon,
         )),
         Step::Rename(_) => Err(cannot("rename a thread; its replies are the thread")),

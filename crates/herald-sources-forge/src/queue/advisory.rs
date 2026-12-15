@@ -210,7 +210,7 @@ impl Reader<'_> {
             let Some(next) = followed else {
                 return Ok(Ok((alerts, Cut::Whole)));
             };
-            let asked = herald_ports::request(Method::Get, SecretText::plain(next)).at_most(parse);
+            let asked = Request::new(Method::Get, SecretText::plain(next)).at_most(parse);
             request = authorized(Forge::GitHub, asked, self.token);
         }
     }

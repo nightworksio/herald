@@ -172,7 +172,7 @@ pub(crate) async fn stored(
 
 /// A request to `url` as `forge` takes it, carrying `token`.
 fn request(forge: Forge, method: Method, url: String, token: &Secret<String>) -> Request {
-    let request = herald_ports::request(method, SecretText::plain(url));
+    let request = Request::new(method, SecretText::plain(url));
     match forge {
         Forge::GitHub => herald_wire::github::headed(request).bearing(token.clone()),
         Forge::GitLab => request.identified(USER_AGENT).bearing(token.clone()),

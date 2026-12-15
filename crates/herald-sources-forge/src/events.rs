@@ -103,7 +103,7 @@ impl Asking<'_> {
                 format!("{api}/{kind}/{name}/events?per_page={size}&page={page}")
             }
         };
-        let request = herald_ports::request(Method::Get, SecretText::plain(url))
+        let request = Request::new(Method::Get, SecretText::plain(url))
             .at_most(self.parse)
             .conditional(etag, None);
         Ok(authorized(self.forge, request, self.token))

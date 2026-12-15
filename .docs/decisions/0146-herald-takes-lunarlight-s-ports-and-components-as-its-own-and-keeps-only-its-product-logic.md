@@ -94,9 +94,6 @@ the decisions above say:
 - A request refused for a header says what is wrong with the header, at
   which byte, and the secret the fault is in, as Lunarlight's header error
   says: `..., at byte 12, in the secret FORGE_TOKEN`.
-- Where `[http] body` is lower than what a request reads, a longer
-  response is refused with the number the request asked for, not the
-  config's.
 - `Retry-After` is read as Lunarlight reads it: a number of seconds in
   decimal digits alone, or an HTTP date; `1e2` or `+5` asks for no wait.
 - A `Date` or a `Retry-After` date whose weekday does not match its day

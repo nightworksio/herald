@@ -402,7 +402,7 @@ impl Interacting {
             return Vec::new();
         };
         let get = |path: String| {
-            self.authorised(herald_ports::request(
+            self.authorised(Request::new(
                 Method::Get,
                 SecretText::plain(format!("{}{CLIENT}{path}", self.homeserver)),
             ))
@@ -487,7 +487,7 @@ impl Interacting {
             url.push_str("&since=");
             url.push_str(&unreserved(since));
         }
-        self.authorised(herald_ports::request(Method::Get, SecretText::plain(url)))
+        self.authorised(Request::new(Method::Get, SecretText::plain(url)))
     }
 
     /// How long a sync waits for a message, in milliseconds.
@@ -594,7 +594,7 @@ impl Interacting {
                     "{}{CLIENT}/rooms/{room}/send/{MESSAGE}/herald.{drawn}.{index}",
                     self.homeserver
                 );
-                self.authorised(herald_ports::request(Method::Put, SecretText::plain(url)))
+                self.authorised(Request::new(Method::Put, SecretText::plain(url)))
                     .header("Content-Type", SecretText::plain(media::JSON))
                     .body(Value::Object(content).to_string())
             })

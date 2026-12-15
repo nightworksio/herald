@@ -155,7 +155,7 @@ impl Gmail {
     /// The request sending `written` with `token`.
     #[must_use]
     pub fn request(written: &Written, token: Secret<String>) -> Request {
-        herald_ports::request(Method::Post, SecretText::plain(SEND))
+        Request::new(Method::Post, SecretText::plain(SEND))
             .identified(USER_AGENT)
             .header("Content-Type", SecretText::plain("message/rfc822"))
             .bearing(token)

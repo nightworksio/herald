@@ -403,7 +403,7 @@ struct MatrixMeta {
 
 /// The request for `url` with `token`, as `forge` takes it.
 fn request(forge: Forge, url: String, token: &Secret<String>) -> Request {
-    let request = herald_ports::request(Method::Get, SecretText::plain(url));
+    let request = Request::new(Method::Get, SecretText::plain(url));
     match forge {
         Forge::GitHub => herald_wire::github::headed(request).bearing(token.clone()),
         Forge::GitLab => request.identified(USER_AGENT).bearing(token.clone()),

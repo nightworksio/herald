@@ -25,7 +25,7 @@ pub fn authorized(request: Request, token: Secret<String>) -> Request {
 #[must_use]
 pub fn request(method: Method, url: String, token: Secret<String>) -> Request {
     authorized(
-        herald_ports::request(method, SecretText::plain(url))
+        Request::new(method, SecretText::plain(url))
             .accepting(media::JSON)
             .identified(USER_AGENT),
         token,

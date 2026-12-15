@@ -82,7 +82,7 @@ pub fn document(key_id: &str) -> &str {
 pub fn key_request(key_id: &str, most: usize) -> Option<Request> {
     origin(key_id)?;
     Some(
-        herald_ports::request(Method::Get, SecretText::plain(document(key_id)))
+        Request::new(Method::Get, SecretText::plain(document(key_id)))
             .accepting(ACTIVITY_JSON)
             .identified(USER_AGENT)
             .at_most(most),

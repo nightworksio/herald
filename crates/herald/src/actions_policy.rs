@@ -270,7 +270,7 @@ impl Reader<'_> {
     /// `T`, read at `path` under the API, a token needing `scope` to read
     /// it; or why it was not.
     async fn read<T: DeserializeOwned>(&self, path: &str, scope: &str) -> Result<T, String> {
-        let request = herald_wire::github::headed(herald_ports::request(
+        let request = herald_wire::github::headed(lunarlight_http::Request::new(
             Method::Get,
             SecretText::plain(format!("{}/{path}", self.api)),
         ))

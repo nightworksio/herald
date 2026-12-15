@@ -293,7 +293,7 @@ impl<'a> Session<'a> {
     /// A request for `path` under the registry.
     #[must_use]
     pub fn get(&self, path: &str) -> Request {
-        herald_ports::request(
+        Request::new(
             Method::Get,
             SecretText::plain(format!("{}{path}", self.reached.registry)),
         )
@@ -383,7 +383,7 @@ impl<'a> Session<'a> {
             unreserved(scope.as_deref().unwrap_or(&self.scope))
         ));
         let separator = if realm.contains('?') { '&' } else { '?' };
-        let mut request = herald_ports::request(
+        let mut request = Request::new(
             Method::Get,
             SecretText::plain(format!("{realm}{separator}{}", query.join("&"))),
         )
@@ -453,7 +453,7 @@ impl<'a> Session<'a> {
         } else {
             location
         };
-        let request = herald_ports::request(
+        let request = Request::new(
             Method::Get,
             SecretText::secret(Secret::named(LOCATION, target.clone())),
         )

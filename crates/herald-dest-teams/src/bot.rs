@@ -224,7 +224,7 @@ impl Bot {
     }
 
     fn sent(method: Method, url: String, card: Option<&Value>) -> Result<Request, String> {
-        let request = herald_ports::request(method, SecretText::plain(url)).identified(USER_AGENT);
+        let request = Request::new(method, SecretText::plain(url)).identified(USER_AGENT);
         match card {
             Some(card) => {
                 let body = Measured::Utf16(BOT_MESSAGE).fitted(card.to_string())?;

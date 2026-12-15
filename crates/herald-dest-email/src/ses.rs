@@ -224,10 +224,9 @@ impl Ses {
         if let (Some(set), Some(fields)) = (&self.configuration_set, body.as_object_mut()) {
             fields.insert("ConfigurationSetName".to_owned(), json!(set));
         }
-        let request =
-            herald_ports::request(Method::Post, SecretText::plain(self.endpoint.at(SEND)))
-                .identified(USER_AGENT)
-                .body(body.to_string());
+        let request = Request::new(Method::Post, SecretText::plain(self.endpoint.at(SEND)))
+            .identified(USER_AGENT)
+            .body(body.to_string());
         self.signed(request, Some(media::JSON), now)
     }
 
@@ -259,9 +258,8 @@ impl Ses {
     /// credentials sign for, sending nothing: whether it takes them, sends,
     /// and sends beyond the addresses it verified.
     pub async fn probe(&self, http: &dyn DynHttp, now: Timestamp) -> Vec<Probe> {
-        let request =
-            herald_ports::request(Method::Get, SecretText::plain(self.endpoint.at(ACCOUNT)))
-                .identified(USER_AGENT);
+        let request = Request::new(Method::Get, SecretText::plain(self.endpoint.at(ACCOUNT)))
+            .identified(USER_AGENT);
         let request = match self.signed(request, None, now) {
             Ok(request) => request,
             Err(unsigned) => {

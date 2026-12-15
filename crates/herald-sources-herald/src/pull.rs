@@ -506,7 +506,7 @@ async fn fetched(
     url: &str,
     etag: Option<&str>,
 ) -> Result<Option<(Response, Option<String>)>, Unpulled> {
-    let request = herald_ports::request(Method::Get, SecretText::plain(url))
+    let request = lunarlight_http::Request::new(Method::Get, SecretText::plain(url))
         .accepting(media::JSON)
         .at_most(trust.most)
         .identified(USER_AGENT)

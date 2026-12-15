@@ -29,7 +29,7 @@ const PAGE_TOKEN: &str = "page_token=";
 /// GitLab takes.
 #[must_use]
 pub fn request(method: Method, url: String, token: Secret<String>) -> Request {
-    herald_ports::request(method, SecretText::plain(url))
+    Request::new(method, SecretText::plain(url))
         .identified(USER_AGENT)
         .bearing(token)
 }

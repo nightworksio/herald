@@ -193,7 +193,7 @@ pub fn form(fields: &[(&str, &str)]) -> String {
 /// nowhere.
 #[must_use]
 pub fn asking(url: String, body: String) -> Request {
-    herald_ports::request(Method::Post, SecretText::plain(url))
+    Request::new(Method::Post, SecretText::plain(url))
         .identified(USER_AGENT)
         .header(
             "Content-Type",
@@ -240,7 +240,7 @@ fn previewed(preview: &Preview) -> Request {
         .headers()
         .iter()
         .fold(
-            herald_ports::request(Method::Post, SecretText::plain(preview.url())),
+            Request::new(Method::Post, SecretText::plain(preview.url())),
             |request, (name, value)| {
                 request.header(name.clone(), SecretText::plain(value.as_str()))
             },

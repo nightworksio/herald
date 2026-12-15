@@ -130,8 +130,8 @@ impl<'a> Further<'a> {
                 NextPage::At(url) if url.starts_with(&format!("{}/", self.api)) => url,
                 NextPage::At(_) | NextPage::Unfollowed => return Ok(Next::Unasked),
             };
-            let request = herald_ports::request(Method::Get, SecretText::plain(url))
-                .at_most(self.reading.parse);
+            let request =
+                Request::new(Method::Get, SecretText::plain(url)).at_most(self.reading.parse);
             return Ok(Next::Asked(authorized(self.forge, request, self.token)));
         }
         if page.headers.get(herald_wire::link::LINK).is_none() && held.items() >= self.reading.page

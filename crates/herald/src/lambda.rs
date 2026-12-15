@@ -198,8 +198,7 @@ impl Handing {
     fn invocation(&self, event: Vec<u8>, now: Timestamp) -> Result<Request, Unsigned> {
         let path = format!("/2015-03-31/functions/{}/invocations", self.function);
         let request =
-            herald_ports::request(Method::Post, SecretText::plain(self.endpoint.at(&path)))
-                .body(event);
+            Request::new(Method::Post, SecretText::plain(self.endpoint.at(&path))).body(event);
         self.role.signed(
             request,
             SERVICE,
@@ -232,8 +231,7 @@ pub(crate) async fn managed(
         .map_err(|why| format!("{SECRETS_ARN} names a secret, and {why}"))?;
     let http = connect.reach(endpoint.url())?;
     let body = json!({ "SecretId": arn }).to_string().into_bytes();
-    let request =
-        herald_ports::request(Method::Post, SecretText::plain(endpoint.at("/"))).body(body);
+    let request = Request::new(Method::Post, SecretText::plain(endpoint.at("/"))).body(body);
     let request = role.signed(
         request,
         SECRETS_SERVICE,

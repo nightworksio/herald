@@ -101,8 +101,7 @@ const NO_INBOX: Declined = Declined::Cannot {
 
 /// A request to Discord, sent as the bot where `bot` holds its token.
 pub(crate) fn bare(method: Method, url: SecretText, bot: Option<&Secret<String>>) -> Request {
-    let request =
-        herald_ports::request(method, url).header("User-Agent", SecretText::plain(USER_AGENT));
+    let request = Request::new(method, url).header("User-Agent", SecretText::plain(USER_AGENT));
     match bot {
         Some(token) => request.header(
             "Authorization",

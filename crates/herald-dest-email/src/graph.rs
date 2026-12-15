@@ -111,7 +111,7 @@ impl Graph {
     /// Where its user is no path segment.
     pub fn request(&self, written: &Written, token: Secret<String>) -> Result<Request, Declined> {
         let user = Declined::segment(&self.user, "sending mailbox")?;
-        Ok(herald_ports::request(
+        Ok(Request::new(
             Method::Post,
             SecretText::plain(format!(
                 "{}/v1.0/users/{user}/sendMail",

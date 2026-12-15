@@ -2,7 +2,7 @@ use std::future::ready;
 
 use herald_core::itself::USER_AGENT;
 use jiff::Timestamp;
-use lunarlight_http::{Headers, UnansweredKind};
+use lunarlight_http::{Headers, Method, UnansweredKind};
 
 use super::*;
 
@@ -11,14 +11,6 @@ fn a_wiped_answer_holds_nothing_of_its_body() {
     let mut answer = Response::new(200, Headers::new(), b"held".to_vec());
     answer.wipe();
     assert_eq!(answer.whole(), b"");
-}
-
-#[test]
-fn a_request_reads_as_much_as_herald_lets_any_request_read() {
-    let request = || request(Method::Get, SecretText::plain("https://example.org"));
-    assert_eq!(request().reads(), Outbound::BODY_MOST);
-    assert_eq!(request().within(Outbound::BODY).reads(), Outbound::BODY);
-    assert_eq!(request().at_most(10).within(20).reads(), 10);
 }
 
 fn answered(headers: &[(&str, &str)]) -> Response {
@@ -274,12 +266,12 @@ fn only_a_json_content_type_is_json_whatever_its_parameters() {
 struct Whole(Option<Vec<u8>>);
 
 impl Http for Whole {
-    fn send(&self, _: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
+    fn send(&self, request: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
         ready(Ok(Response {
             status: 200,
             headers: Headers::new(),
             body: self.0.clone(),
-            most: usize::MAX,
+            most: request.reads(),
         }))
     }
 }
@@ -298,7 +290,7 @@ impl Http for Silent {
 
 #[test]
 fn an_answer_is_held_whole_or_is_larger_than_its_request_reads() {
-    let asked = || request(Method::Get, SecretText::plain("https://example.org")).at_most(4);
+    let asked = || Request::new(Method::Get, SecretText::plain("https://example.org")).at_most(4);
     assert_eq!(
         pollster::block_on(Whole(Some(b"held".to_vec())).answer(asked()))
             .map(|answer| answer.whole().to_vec()),
@@ -314,6 +306,13 @@ fn an_answer_is_held_whole_or_is_larger_than_its_request_reads() {
     );
     assert_eq!(larger.to_string(), "the response is larger than 4 bytes");
     assert!(!larger.unsent());
+    assert_eq!(
+        whole(Response::new(200, Headers::new(), b"held".to_vec()).within(3)),
+        Err(Unread::Larger {
+            most: 3,
+            status: 200
+        })
+    );
     let silent = pollster::block_on(Silent.answer(asked())).unwrap_err();
     assert_eq!(
         silent.to_string(),
