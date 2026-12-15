@@ -33,7 +33,7 @@ use herald_flows::{
     round, unplaced, unworked, work,
 };
 use herald_native::TokioTimer as Waiting;
-use herald_ports::{Keyring, Sockets, Store};
+use herald_ports::{Keyring, Store};
 use http_body_util::{BodyExt, Full, Limited};
 use hyper::body::{Bytes, Incoming};
 use hyper::header::{AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue, RETRY_AFTER};
@@ -46,6 +46,7 @@ use lunarlight_crypto::{Sealer, Signer, Verifier};
 use lunarlight_http::Http;
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
+use lunarlight_socket::WebSockets;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::Notify;
@@ -668,7 +669,7 @@ pub async fn serve<S, C, G, V, H, P, K, L, So>(
     stop: impl Future<Output = ()>,
 ) where
     L: Listener,
-    So: Sockets,
+    So: WebSockets,
     S: Store,
     C: Clock,
     G: Signer + Sealer + Random,

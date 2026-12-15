@@ -25,6 +25,7 @@ lunarlight-crypto.workspace = true
 lunarlight-http.workspace = true
 lunarlight-rand.workspace = true
 lunarlight-secret.workspace = true
+lunarlight-socket.workspace = true
 tokio = { workspace = true, features = ["macros", "net", "rt", "sync", "time"] }
 
 [dev-dependencies]

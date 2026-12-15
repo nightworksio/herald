@@ -298,6 +298,7 @@ dependencies = [
  "lunarlight-pace",
  "lunarlight-rand",
  "lunarlight-secret",
+ "lunarlight-socket",
  "lunarlight-store",
  "pulldown-cmark",
  "serde_json",
@@ -378,6 +379,7 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-http",
  "lunarlight-secret",
+ "lunarlight-socket",
  "schemars",
  "serde",
  "serde_json",
@@ -487,6 +489,7 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-rand",
  "lunarlight-secret",
+ "lunarlight-socket",
 ]
 
 [[package]]
@@ -540,6 +543,7 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-http",
  "lunarlight-secret",
+ "lunarlight-socket",
  "lunarlight-store",
 ]
 
@@ -609,6 +613,7 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-pace",
  "lunarlight-secret",
+ "lunarlight-socket",
  "lunarlight-store",
  "zeroize",
 ]

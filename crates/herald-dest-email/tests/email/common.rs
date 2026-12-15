@@ -7,10 +7,11 @@ use herald_dest_email::{Addressing, Carrier, Email, EmailKind, Mailbox, Recipien
 use herald_kinds::{
     DestinationKind, Permit, Probe, Probing, Reach, Recorded, Setting, Signing, declares,
 };
-use herald_ports::{Dial, Opening};
+use herald_ports::Opening;
 use herald_testing::{FakeSigner, ScriptedHttp, path_of, sample, undeclared};
 use jiff::Timestamp;
 use lunarlight_http::{Headers, Request, Response};
+use lunarlight_socket::Dial;
 use serde_json::Value;
 
 pub const NOW: &str = "2026-11-28T12:00:00Z";
@@ -191,10 +192,6 @@ pub fn field(form: &str, name: &str) -> Option<String> {
     })
 }
 
-pub(crate) const fn dial(host: &str, port: u16, opening: Opening) -> Dial<'_> {
-    Dial {
-        host,
-        port,
-        opening,
-    }
+pub(crate) fn dial(host: &str, port: u16, opening: Opening) -> Dial {
+    opening.dial(host, port).unwrap()
 }

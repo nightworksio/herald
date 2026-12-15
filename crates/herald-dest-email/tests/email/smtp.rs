@@ -552,6 +552,45 @@ fn a_destination_by_smtp_connects_to_its_own_host_and_port_and_reaches_no_url_wi
 }
 
 #[test]
+fn a_host_no_connection_is_made_to_is_dialled_by_no_destination_and_unreached_at_each_send() {
+    let smtp = Smtp::new(
+        "mail.123",
+        465,
+        Opening::Tls,
+        "example.org",
+        Login::Password(plain()),
+    );
+    let email = email_through(smtp);
+    assert_eq!(Reach::streams_to(&email), None);
+    let streams = ScriptedStreams::new(&[]);
+    let announcement = announced();
+    let entry = Entry::new(announcement.key);
+    let unreached = pollster::block_on(Reach::send(
+        &email,
+        &ScriptedHttp::new(Vec::new()),
+        Signing {
+            signer: &FakeSigner,
+            now: now(),
+            streams: &streams,
+        },
+        &Step::Post,
+        &announcement,
+        &Delivery::default(),
+        &entry,
+    ));
+    let why = Opening::Tls.dial("mail.123", 465).unwrap_err();
+    assert_eq!(
+        unreached,
+        Err(Unread::Unanswered(HttpError::new(
+            UnansweredKind::Unconnected,
+            &SecretText::plain("mail.123:465"),
+            why
+        )))
+    );
+    assert_eq!(streams.kept(), [] as [String; 0]);
+}
+
+#[test]
 fn a_server_asking_again_after_the_password_is_refused_rather_than_answered_forever() {
     let login = Auth::Login {
         username: "herald".to_owned(),

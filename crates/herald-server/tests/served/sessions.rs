@@ -13,13 +13,14 @@ use std::time::Duration;
 use herald_config::{Config, Uses, load};
 use herald_core::{Kind, Latest, RouteId, Shown};
 use herald_flows::{Connected, Did, Keys, Ports, Serving, Webhooks, Worked, prepare};
-use herald_ports::{Announcements, Frame};
+use herald_ports::Announcements;
 use herald_records::MemoryKeyring;
 use herald_server::{Heard, Limits, Listener, serve};
 use herald_testing::{
     FakeClock, FakeSecrets, FakeSigner, FakeStore, FakeVerifier, ScriptedSockets,
 };
 use lunarlight_http::{Headers, Http, HttpError, Request, Response, UnansweredKind};
+use lunarlight_socket::Received;
 use serde_json::json;
 use tokio::net::TcpStream;
 use tokio::sync::Notify;
@@ -328,8 +329,8 @@ fn answer(path: &str, status: u16, body: &str) -> Scripted {
     (path.to_owned(), Some((status, body.to_owned())))
 }
 
-fn envelope(text: &str) -> Frame {
-    Frame::Text(
+fn envelope(text: &str) -> Received {
+    Received::Text(
         json!({ "envelope_id": "e1", "type": "slash_commands", "payload": {
             "command": "/herald",
             "text": text,
@@ -345,7 +346,7 @@ fn envelope(text: &str) -> Frame {
 async fn socket_mode_acknowledges_answers_and_reopens_when_slack_disconnects() {
     let sockets = ScriptedSockets::opening(vec![Ok(vec![
         envelope("latest"),
-        Frame::Text(r#"{"type": "disconnect"}"#.to_owned()),
+        Received::Text(r#"{"type": "disconnect"}"#.to_owned()),
     ])]);
     let answers = Answers::of(vec![
         answer(

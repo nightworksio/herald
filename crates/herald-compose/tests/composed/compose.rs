@@ -28,12 +28,13 @@ use herald_config::{Config, Uses, load};
 use herald_core::DestinationName;
 use herald_flows::{Admission, Did, Housekept, Inbound, Job, Stop, Sweep, Taker, Worked};
 use herald_kinds::{Opening, StoreKind};
-use herald_ports::{Base, Frame, Heard, Outbound, Scrubber};
+use herald_ports::{Base, Heard, Outbound, Scrubber};
 use herald_testing::{
     FakeClock, FakeKv, FakeSecrets, FakeSigner, FakeTimer, FakeVerifier, ScriptedSockets,
     ScriptedSql,
 };
 use lunarlight_clock::DynTimer;
+use lunarlight_socket::Received;
 use lunarlight_store::{Answer, Value};
 
 fn every() -> Vec<&'static str> {
@@ -533,7 +534,7 @@ template = "t"
             }
         );
         assert_eq!(pollster::block_on(composed.housekeep()), Err(unscripted()));
-        let sockets = ScriptedSockets::opening(vec![Ok(vec![Frame::Closed(Some(4004))])]);
+        let sockets = ScriptedSockets::opening(vec![Ok(vec![Received::Closed(Some(4004))])]);
         pollster::block_on(composed.hold(&sockets, &Untaken, &FakeTimer::default()));
         assert_eq!(sockets.opened().len(), 1);
     }

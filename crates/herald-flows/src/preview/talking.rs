@@ -1,12 +1,13 @@
 //! The sessions a route that sends over a connection of its own would
 //! hold, kept line by line and sent nowhere (ADR-0094, ADR-0095).
 
-use std::future::ready;
+use std::future::{Future, ready};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use herald_ports::{Boxed, Opening, Stream, Streams};
+use herald_ports::{Opening, handed_out};
 use lunarlight_http::HttpError;
 use lunarlight_secret::SecretText;
+use lunarlight_socket::{Dial, Dialer, DynStream, Stream};
 
 /// One session a step would hold: the host and port it connects to, how
 /// it is secured as it opens, and each line herald would write, its
@@ -25,7 +26,7 @@ pub struct Conversation {
 /// How a conversation shows its upgrade to TLS in place.
 pub const UPGRADED: &str = "(the connection is upgraded to TLS here)";
 
-/// `Streams` that connect nowhere: each connection answers as a server
+/// A `Dialer` that connects nowhere: each connection answers as a server
 /// that offers everything herald asks for and takes all it is sent, and
 /// keeps each line herald writes.
 #[derive(Debug, Clone, Default)]
@@ -52,26 +53,25 @@ impl Talking {
     }
 }
 
-impl Streams for Talking {
-    fn open<'a>(
-        &'a self,
-        host: &'a str,
-        port: u16,
-        opening: Opening,
-    ) -> Boxed<'a, Result<Box<dyn Stream>, HttpError>> {
+impl Dialer for Talking {
+    fn dial(
+        &self,
+        dial: Dial,
+    ) -> impl Future<Output = Result<Box<dyn DynStream>, HttpError>> + Send {
         self.kept
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .push(Conversation {
-                to: format!("{host}:{port}"),
-                opening,
+                to: format!("{}:{}", dial.host(), dial.port()),
+                opening: Opening::of(&dial),
                 lines: Vec::new(),
             });
-        Box::pin(ready(Ok(Box::new(Talked {
+        ready(Ok(Box::new(Talked {
             talking: self.clone(),
-            answer: GREETING.to_owned(),
+            answer: GREETING.as_bytes().to_vec(),
             prompts: 0,
-        }) as Box<dyn Stream>)))
+            secured: dial.opens_secured(),
+        }) as Box<dyn DynStream>))
     }
 }
 
@@ -82,11 +82,12 @@ const GREETING: &str = "220 preview\r\n";
 const OFFERED: &str =
     "250-preview\r\n250-STARTTLS\r\n250-AUTH PLAIN LOGIN XOAUTH2\r\n250 SMTPUTF8\r\n";
 
-/// One connection [`Talking`] opened.
+/// One connection [`Talking`] made.
 struct Talked {
     talking: Talking,
-    answer: String,
+    answer: Vec<u8>,
     prompts: u8,
+    secured: bool,
 }
 
 impl Talked {
@@ -116,24 +117,73 @@ impl Talked {
 }
 
 impl Stream for Talked {
-    fn write(&mut self, text: SecretText) -> Boxed<'_, Result<(), HttpError>> {
+    fn read(&mut self, buffer: &mut [u8]) -> impl Future<Output = Result<usize, HttpError>> + Send {
+        ready(Ok(handed_out(&mut self.answer, buffer)))
+    }
+
+    fn write(&mut self, text: SecretText) -> impl Future<Output = Result<(), HttpError>> + Send {
         let shown = text.redacted();
         let first = text.expose();
         self.answer = self
             .answering(first.lines().next().unwrap_or_default())
-            .to_owned();
+            .as_bytes()
+            .to_vec();
         for line in shown.trim_end_matches("\r\n").split("\r\n") {
             self.talking.noted(line.to_owned());
         }
-        Box::pin(ready(Ok(())))
+        ready(Ok(()))
     }
 
-    fn read(&mut self) -> Boxed<'_, Result<Vec<u8>, HttpError>> {
-        Box::pin(ready(Ok(std::mem::take(&mut self.answer).into_bytes())))
-    }
-
-    fn start_tls(&mut self) -> Boxed<'_, Result<(), HttpError>> {
+    fn start_tls(&mut self) -> impl Future<Output = Result<(), HttpError>> + Send {
         self.talking.noted(UPGRADED.to_owned());
-        Box::pin(ready(Ok(())))
+        self.secured = true;
+        ready(Ok(()))
+    }
+
+    fn secured(&self) -> bool {
+        self.secured
+    }
+
+    fn close(&mut self) -> impl Future<Output = ()> + Send {
+        ready(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_connection_says_whether_it_is_secured_and_hands_out_its_answer_as_read() {
+        let talking = Talking::default();
+        let secured = Opening::Tls.dial("smtp.example.org", 465).unwrap();
+        assert!(pollster::block_on(talking.dial(secured)).unwrap().secured());
+        let upgraded = Opening::StartTls.dial("smtp.example.org", 587).unwrap();
+        let mut stream = pollster::block_on(talking.dial(upgraded)).unwrap();
+        assert!(!stream.secured());
+        let mut buffer = [0; 4];
+        assert_eq!(pollster::block_on(stream.read(&mut buffer)), Ok(4));
+        assert_eq!(&buffer, b"220 ");
+        let mut rest = [0; 64];
+        let read = pollster::block_on(stream.read(&mut rest)).unwrap();
+        assert_eq!(&rest[..read], b"preview\r\n");
+        pollster::block_on(stream.start_tls()).unwrap();
+        assert!(stream.secured());
+        pollster::block_on(stream.close());
+        assert_eq!(
+            talking.taken(),
+            [
+                Conversation {
+                    to: "smtp.example.org:465".to_owned(),
+                    opening: Opening::Tls,
+                    lines: Vec::new(),
+                },
+                Conversation {
+                    to: "smtp.example.org:587".to_owned(),
+                    opening: Opening::StartTls,
+                    lines: vec![UPGRADED.to_owned()],
+                }
+            ]
+        );
     }
 }

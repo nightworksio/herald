@@ -9,12 +9,12 @@ use herald_core::{
     Text,
 };
 use herald_ports::{
-    Answered as _, Base, Boxed, Dial, DynMarkers, MarkedThread, Markers, MarkersError, Streams,
-    Unread,
+    Answered as _, Base, Boxed, DynMarkers, MarkedThread, Markers, MarkersError, Unread,
 };
 use jiff::Timestamp;
 use lunarlight_crypto::DynSigner;
 use lunarlight_http::{DynHttp, Response};
+use lunarlight_socket::{Dial, DynDialer};
 
 use crate::{Fed, Federates, Itself, Pushed};
 
@@ -27,7 +27,7 @@ pub struct Signing<'a> {
     /// The time the signature names.
     pub now: Timestamp,
     /// What opens the connections its destination names (ADR-0094).
-    pub streams: &'a dyn Streams,
+    pub streams: &'a dyn DynDialer,
 }
 
 /// A press's step, told in one line (ADR-0108).
@@ -61,10 +61,10 @@ pub trait Reach: fmt::Debug + Send + Sync + Itself {
     /// any public address (ADR-0007).
     fn base(&self) -> Base<'_>;
 
-    /// The host and port its `Streams` may connect to and how each
+    /// The host and port its `Dialer` may connect to and how each
     /// connection opens, where it sends over a connection of its own
     /// (ADR-0094).
-    fn streams_to(&self) -> Option<Dial<'_>> {
+    fn streams_to(&self) -> Option<Dial> {
         None
     }
 
@@ -221,7 +221,7 @@ pub struct Probing<'a> {
     /// The signer.
     pub signer: &'a dyn DynSigner,
     /// What opens the connections its destination names (ADR-0094).
-    pub streams: &'a dyn Streams,
+    pub streams: &'a dyn DynDialer,
 }
 
 /// What a platform answers when asked whether it serves a route

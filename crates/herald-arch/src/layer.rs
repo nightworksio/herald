@@ -133,6 +133,7 @@ const PORTS: &[&str] = &[
     "lunarlight-http",
     "lunarlight-pace",
     "lunarlight-secret",
+    "lunarlight-socket",
     "lunarlight-store",
     "zeroize",
 ];
@@ -146,6 +147,7 @@ const FLOWS: &[&str] = &[
     "lunarlight-http",
     "lunarlight-rand",
     "lunarlight-secret",
+    "lunarlight-socket",
 ];
 
 /// The outside crates the composition layer may name.
@@ -160,6 +162,7 @@ const COMPOSITION: &[&str] = &[
     "lunarlight-pace",
     "lunarlight-rand",
     "lunarlight-secret",
+    "lunarlight-socket",
     "lunarlight-store",
     "pulldown-cmark",
     "serde_json",
@@ -175,6 +178,7 @@ const TESTING: &[&str] = &[
     "lunarlight-http",
     "lunarlight-rand",
     "lunarlight-secret",
+    "lunarlight-socket",
     "lunarlight-store",
     "serde",
     "serde_json",
@@ -192,6 +196,7 @@ const KITS: &[&str] = &[
     "lunarlight-oauth",
     "lunarlight-oci",
     "lunarlight-secret",
+    "lunarlight-socket",
     "lunarlight-store",
     "lunarlight-version",
     "serde",
@@ -222,6 +227,7 @@ const DESTINATIONS: &[&str] = &[
     "lunarlight-crypto",
     "lunarlight-http",
     "lunarlight-secret",
+    "lunarlight-socket",
     "schemars",
     "serde",
     "serde_json",

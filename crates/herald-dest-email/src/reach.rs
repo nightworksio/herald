@@ -4,8 +4,9 @@ use herald_core::{
     Announcement, Candidate, Chore, Declined, Delivery, Entry, Profile, Sent, State, Step,
 };
 use herald_kinds::{Audience, Probe, Probing, Reach, Signing, UnreadPosts};
-use herald_ports::{Base, Boxed, Dial, DynMarkers, Unread};
+use herald_ports::{Base, Boxed, DynMarkers, Unread};
 use lunarlight_http::{DynHttp, Response};
+use lunarlight_socket::Dial;
 
 use crate::email::{EMAIL, Email, UNCHECKED};
 
@@ -36,7 +37,7 @@ impl Reach for Email {
         Self::base(self)
     }
 
-    fn streams_to(&self) -> Option<Dial<'_>> {
+    fn streams_to(&self) -> Option<Dial> {
         self.carrier().streams_to()
     }
 

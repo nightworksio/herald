@@ -1,11 +1,9 @@
-use std::fmt;
-use std::future::ready;
+use std::future::{Future, ready};
 use std::net::IpAddr;
 
 use lunarlight_http::{HttpError, UnansweredKind};
-use lunarlight_secret::{SecretText, Segment};
+use lunarlight_socket::{Dial, Dialer, DynDialer, DynStream, Guarded, NotADial};
 
-use crate::erased::Boxed;
 use crate::http::out_of_reach;
 
 /// How a connection is secured as it opens.
@@ -20,68 +18,66 @@ pub enum Opening {
     Plain,
 }
 
-/// Where a destination's connections go, and how each is secured as it
-/// opens.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Dial<'a> {
-    /// The host.
-    pub host: &'a str,
-    /// The port.
-    pub port: u16,
-    /// How each connection is secured as it opens.
-    pub opening: Opening,
-}
+impl Opening {
+    /// A connection to `host` at `port`, opened as this says: TLS from the
+    /// first byte, plain and writing no secret until it is upgraded in
+    /// place, or plain to the end, secrets and all.
+    ///
+    /// # Errors
+    ///
+    /// Where `host` is neither a host name nor an address, or `port` is 0,
+    /// as [`NotADial`] says.
+    pub fn dial(self, host: &str, port: u16) -> Result<Dial, NotADial> {
+        match self {
+            Self::Tls => Dial::tls(host, port),
+            Self::StartTls => Dial::plain(host, port),
+            Self::Plain => Dial::plain(host, port).map(Dial::cleartext_allowed),
+        }
+    }
 
-/// One outbound TCP connection, carrying bytes.
-pub trait Stream: Send {
-    /// Writes `text`, every secret in it as its value.
-    fn write(&mut self, text: SecretText) -> Boxed<'_, Result<(), HttpError>>;
-
-    /// The bytes it received next; none where the other side closed it.
-    fn read(&mut self) -> Boxed<'_, Result<Vec<u8>, HttpError>>;
-
-    /// Upgrades it to TLS in place, the certificate verified against the
-    /// host it was opened to.
-    fn start_tls(&mut self) -> Boxed<'_, Result<(), HttpError>>;
-}
-
-/// What opens outbound TCP connections (ADR-0094).
-pub trait Streams: fmt::Debug + Sync {
-    /// A connection to `host` at `port`, opened as `opening` says.
-    fn open<'a>(
-        &'a self,
-        host: &'a str,
-        port: u16,
-        opening: Opening,
-    ) -> Boxed<'a, Result<Box<dyn Stream>, HttpError>>;
-}
-
-/// Where a connection to `host` at `port` goes, as an error names it.
-#[must_use]
-pub fn dialled(host: &str, port: u16) -> SecretText {
-    SecretText::plain(format!("{host}:{port}"))
+    /// How `dial` opens.
+    #[must_use]
+    pub const fn of(dial: &Dial) -> Self {
+        if dial.opens_secured() {
+            Self::Tls
+        } else if dial.allows_cleartext() {
+            Self::Plain
+        } else {
+            Self::StartTls
+        }
+    }
 }
 
 /// Why a host that opens no TCP connection refuses one.
 pub const UNSTREAMED: &str = "this host opens no TCP connection, so it sends no email by SMTP; herald doctor --layer names the hosts that do, and every host sends through ses, mailgun, gmail, graph, postmark or resend";
 
-/// The streams of a host that opens no TCP connection: every one refused.
+/// The connections of a host that opens no TCP connection: every one
+/// refused.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Unstreamed;
 
-impl Streams for Unstreamed {
-    fn open<'a>(
-        &'a self,
-        host: &'a str,
-        port: u16,
-        _: Opening,
-    ) -> Boxed<'a, Result<Box<dyn Stream>, HttpError>> {
-        Box::pin(ready(Err(HttpError::new(
+impl Dialer for Unstreamed {
+    fn dial(
+        &self,
+        dial: Dial,
+    ) -> impl Future<Output = Result<Box<dyn DynStream>, HttpError>> + Send {
+        ready(Err(HttpError::new(
             UnansweredKind::Unconnected,
-            &dialled(host, port),
+            &dial.place(),
             UNSTREAMED,
-        ))))
+        )))
     }
+}
+
+/// Moves what of `held` fits into `buffer` there, from its front, and
+/// answers how many bytes it moved: how a connection that holds what it
+/// received hands it out a read at a time.
+pub fn handed_out(held: &mut Vec<u8>, buffer: &mut [u8]) -> usize {
+    let taken = held.len().min(buffer.len());
+    for (into, byte) in buffer.iter_mut().zip(held.drain(..taken)) {
+        *into = byte;
+    }
+    taken
 }
 
 /// Whether `host` is a loopback host: `localhost`, or an address of the
@@ -96,89 +92,51 @@ pub fn loopback(host: &str) -> bool {
             .is_ok_and(|address| address.is_loopback())
 }
 
-/// Streams that open a connection to one host and port alone, secured as
-/// its destination says, plain to the end only where the host is a
-/// loopback one, and writing nothing secret
-/// over a connection to be upgraded in place before it is (ADR-0007): what
-/// a destination may reach, around what its host opens.
-#[derive(Debug, Clone, Copy)]
+/// Connections to one host and port alone, secured as its destination
+/// says, plain to the end only where the host is a loopback one, and
+/// writing nothing secret over a connection to be upgraded in place before
+/// it is (ADR-0007): what a destination may reach, around what its host
+/// opens.
 pub struct Fenced<'a> {
-    streams: &'a dyn Streams,
-    to: Option<Dial<'a>>,
+    dialer: &'a dyn DynDialer,
+    to: Option<Dial>,
 }
 
 impl<'a> Fenced<'a> {
-    /// `streams`, opening a connection to `to` alone, as it opens; none
-    /// where it names none.
+    /// `dialer`, making a connection to `to` alone, as it opens; none where
+    /// it names none.
     #[must_use]
-    pub fn new(streams: &'a dyn Streams, to: Option<Dial<'a>>) -> Self {
-        Self { streams, to }
+    pub fn new(dialer: &'a dyn DynDialer, to: Option<Dial>) -> Self {
+        Self { dialer, to }
     }
-}
 
-impl Streams for Fenced<'_> {
-    fn open<'a>(
-        &'a self,
-        host: &'a str,
-        port: u16,
-        opening: Opening,
-    ) -> Boxed<'a, Result<Box<dyn Stream>, HttpError>> {
-        let Some(to) = self.to.filter(|to| {
-            to.host.eq_ignore_ascii_case(host)
-                && to.port == port
-                && to.opening == opening
-                && (opening != Opening::Plain || loopback(host))
+    /// The fence's own dial, held to the addresses `dial` is held to, where
+    /// `dial` goes where the fence lets a connection go and opens as it
+    /// says.
+    ///
+    /// # Errors
+    ///
+    /// Where it does not, refused as a host out of reach.
+    fn admitted(&self, dial: Dial) -> Result<Dial, HttpError> {
+        let Some(to) = self.to.as_ref().filter(|to| {
+            to.host().eq_ignore_ascii_case(dial.host())
+                && to.port() == dial.port()
+                && Opening::of(to) == Opening::of(&dial)
+                && (Opening::of(&dial) != Opening::Plain || loopback(dial.host()))
         }) else {
-            return Box::pin(ready(Err(out_of_reach(&dialled(host, port)))));
+            return Err(out_of_reach(&dial.place()));
         };
-        Box::pin(async move {
-            let stream = self.streams.open(to.host, port, opening).await?;
-            Ok(Box::new(Guarded {
-                stream,
-                place: dialled(to.host, port),
-                secured: opening != Opening::StartTls,
-            }) as Box<dyn Stream>)
-        })
+        let mut admitted = to.clone();
+        admitted.addresses = dial.addresses;
+        Ok(admitted)
     }
 }
 
-/// Why a connection not yet upgraded in place refuses to carry a secret.
-pub const CLEARTEXT: &str =
-    "the connection is not yet upgraded to TLS, so herald sends no secret over it";
-
-/// A connection that writes nothing secret before it is upgraded in place.
-struct Guarded {
-    stream: Box<dyn Stream>,
-    place: SecretText,
-    secured: bool,
-}
-
-impl Stream for Guarded {
-    fn write(&mut self, text: SecretText) -> Boxed<'_, Result<(), HttpError>> {
-        let secret = text
-            .segments()
-            .iter()
-            .any(|segment| matches!(segment, Segment::Secret(_)));
-        if secret && !self.secured {
-            return Box::pin(ready(Err(HttpError::new(
-                UnansweredKind::Unconnected,
-                &self.place,
-                CLEARTEXT,
-            ))));
-        }
-        self.stream.write(text)
-    }
-
-    fn read(&mut self) -> Boxed<'_, Result<Vec<u8>, HttpError>> {
-        self.stream.read()
-    }
-
-    fn start_tls(&mut self) -> Boxed<'_, Result<(), HttpError>> {
-        Box::pin(async move {
-            self.stream.start_tls().await?;
-            self.secured = true;
-            Ok(())
-        })
+impl Dialer for Fenced<'_> {
+    async fn dial(&self, dial: Dial) -> Result<Box<dyn DynStream>, HttpError> {
+        let dial = self.admitted(dial)?;
+        let stream = self.dialer.dial(dial.clone()).await?;
+        Ok(Box::new(Guarded::stream(stream, &dial)))
     }
 }
 

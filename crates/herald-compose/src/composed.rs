@@ -13,10 +13,11 @@ use herald_flows::{
     report, stood, unplaced, work,
 };
 use herald_kinds::{GITHUB_REPOSITORY, Opened};
-use herald_ports::{Base, Heard, Kept, Keyring, Outbound, Scrubber, Sockets, Store, Streams};
+use herald_ports::{Base, Heard, Kept, Keyring, Outbound, Scrubber, Store};
 use herald_records::{Memory, MemoryKeyring, RecordStore};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::{Clock as _, Timer};
+use lunarlight_socket::{DynDialer, WebSockets};
 
 use crate::ASKS_MODELS;
 use crate::answer::{Answer, Left};
@@ -46,7 +47,7 @@ pub struct Composed<'o, H: Host + 'o> {
     served: Option<H::Sql>,
     connected: Connected<Counted<H::Http>>,
     public: Capped<Counted<H::Http>>,
-    streams: Box<dyn Streams + Send>,
+    streams: Box<dyn DynDialer + Send>,
     made: Arc<AtomicUsize>,
     deadlines: Deadlines,
     log: Log,
@@ -328,7 +329,7 @@ impl<'o, H: Host + 'o> Composed<'o, H> {
     }
 
     /// What opens the connections its destinations name (ADR-0094).
-    pub fn streams(&self) -> &dyn Streams {
+    pub fn streams(&self) -> &dyn DynDialer {
         &*self.streams
     }
 
@@ -594,7 +595,7 @@ impl<'o, H: Host + 'o> Composed<'o, H> {
     /// Every session the destinations hold, opened through `sockets`, each
     /// command's work handed to `taker`, waiting with `timer`, until each
     /// stops.
-    pub async fn hold<So: Sockets, T: Taker, Ti: Timer>(
+    pub async fn hold<So: WebSockets, T: Taker, Ti: Timer>(
         &self,
         sockets: &So,
         taker: &T,
@@ -927,7 +928,7 @@ struct Holding<'h, So, T, Ti> {
     timer: &'h Ti,
 }
 
-impl<H: Host, So: Sockets, T: Taker, Ti: Timer> Through<H> for Holding<'_, So, T, Ti> {
+impl<H: Host, So: WebSockets, T: Taker, Ti: Timer> Through<H> for Holding<'_, So, T, Ti> {
     type Done = ();
 
     async fn through<S: Store, K: Keyring>(self, serving: &ServingOn<'_, H, S, K>, _: &str) {

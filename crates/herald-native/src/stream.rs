@@ -1,10 +1,12 @@
 use std::fmt;
+use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
-use herald_ports::{Boxed, LATE, Opening, Outbound, Stream, Streams, dialled};
+use herald_ports::{LATE, Outbound};
 use lunarlight_http::{HttpError, UnansweredKind};
 use lunarlight_secret::SecretText;
+use lunarlight_socket::{Dial, Dialer, DynStream, Stream};
 use rustls::ClientConfig;
 use rustls::pki_types::ServerName;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
@@ -15,17 +17,14 @@ use tokio_rustls::client::TlsStream;
 
 use crate::http::{duration, provider, trusting};
 
-/// The most bytes one read takes.
-const READ: usize = 8_192;
-
-/// `Streams` over tokio's sockets and rustls, verifying each certificate
+/// A `Dialer` over tokio's sockets and rustls, verifying each certificate
 /// against the Mozilla roots and the config's own beside them, each
 /// connection opened within `connect`, each write done within `total`, and
 /// everything read before `total` has passed since the last write, or
 /// since the connection opened: as a request's answer comes within `total`
 /// of its sending (ADR-0094). It connects directly, not through
-/// `[http] proxy`, and TLS reads the socket itself, with nothing read
-/// ahead of it.
+/// `[http] proxy`, to the addresses a dial is held to where it is held to
+/// any, and TLS reads the socket itself, with nothing read ahead of it.
 #[derive(Debug, Clone)]
 pub struct NativeStreams {
     tls: Arc<ClientConfig>,
@@ -61,7 +60,7 @@ enum Connection {
     Broken,
 }
 
-/// One connection [`NativeStreams`] opened.
+/// One connection [`NativeStreams`] made.
 pub struct NativeStream {
     place: SecretText,
     connection: Connection,
@@ -117,104 +116,123 @@ impl NativeStream {
     }
 }
 
-impl Streams for NativeStreams {
-    fn open<'a>(
-        &'a self,
-        host: &'a str,
-        port: u16,
-        opening: Opening,
-    ) -> Boxed<'a, Result<Box<dyn Stream>, HttpError>> {
-        Box::pin(async move {
-            let place = dialled(host, port);
-            let unconnected =
-                |why: String| HttpError::new(UnansweredKind::Unconnected, &place, why);
-            let name = ServerName::try_from(host.to_owned()).map_err(|_| {
-                unconnected(format!(
-                    "{host} is no name a certificate is verified against"
-                ))
-            })?;
-            let plain = timeout(self.connect, TcpStream::connect((host, port)))
-                .await
-                .unwrap_or(Err(std::io::ErrorKind::TimedOut.into()))
-                .map_err(|error| unconnected(error.to_string()))?;
-            let connection = match opening {
-                Opening::Tls => {
-                    let secured = timeout(
-                        self.connect,
-                        NativeStream::secured(Arc::clone(&self.tls), (name.clone(), &place), plain),
-                    )
-                    .await
-                    .map_err(|_| {
-                        HttpError::new(
-                            UnansweredKind::TimedOut,
-                            &place,
-                            "TLS did not begin in time",
-                        )
-                    })??;
-                    Connection::Tls(Box::new(secured))
+impl NativeStreams {
+    /// A plain connection to where `dial` says, within `connect`.
+    async fn connected(&self, dial: &Dial) -> std::io::Result<TcpStream> {
+        let port = dial.port();
+        let connecting = async {
+            match dial.addresses.as_deref() {
+                Some(addresses) => {
+                    let held: Vec<SocketAddr> = addresses
+                        .iter()
+                        .map(|address| SocketAddr::new(*address, port))
+                        .collect();
+                    TcpStream::connect(held.as_slice()).await
                 }
-                Opening::StartTls | Opening::Plain => Connection::Plain(plain),
-            };
-            Ok(Box::new(NativeStream {
-                place,
-                connection,
-                name,
-                tls: Arc::clone(&self.tls),
-                total: self.total,
-                deadline: Instant::now() + self.total,
-            }) as Box<dyn Stream>)
-        })
+                None => TcpStream::connect((dial.host(), port)).await,
+            }
+        };
+        timeout(self.connect, connecting)
+            .await
+            .unwrap_or(Err(std::io::ErrorKind::TimedOut.into()))
+    }
+}
+
+impl Dialer for NativeStreams {
+    async fn dial(&self, dial: Dial) -> Result<Box<dyn DynStream>, HttpError> {
+        let place = dial.place();
+        let unconnected = |why: String| HttpError::new(UnansweredKind::Unconnected, &place, why);
+        let host = dial.host();
+        let name = ServerName::try_from(host.to_owned()).map_err(|_| {
+            unconnected(format!(
+                "{host} is no name a certificate is verified against"
+            ))
+        })?;
+        let plain = self
+            .connected(&dial)
+            .await
+            .map_err(|error| unconnected(error.to_string()))?;
+        let connection = if dial.opens_secured() {
+            let secured = timeout(
+                self.connect,
+                NativeStream::secured(Arc::clone(&self.tls), (name.clone(), &place), plain),
+            )
+            .await
+            .map_err(|_| {
+                HttpError::new(
+                    UnansweredKind::TimedOut,
+                    &place,
+                    "TLS did not begin in time",
+                )
+            })??;
+            Connection::Tls(Box::new(secured))
+        } else {
+            Connection::Plain(plain)
+        };
+        Ok(Box::new(NativeStream {
+            place,
+            connection,
+            name,
+            tls: Arc::clone(&self.tls),
+            total: self.total,
+            deadline: Instant::now() + self.total,
+        }))
     }
 }
 
 impl Stream for NativeStream {
-    fn write(&mut self, text: SecretText) -> Boxed<'_, Result<(), HttpError>> {
-        Box::pin(async move {
-            let total = self.total;
-            self.deadline = Instant::now() + total;
-            let written = timeout(total, self.written(text.expose().as_bytes())).await;
-            written
-                .map_err(|_| self.failed(UnansweredKind::TimedOut, LATE))?
-                .map_err(|error| self.failed(UnansweredKind::Broken, error))
-        })
+    async fn read(&mut self, buffer: &mut [u8]) -> Result<usize, HttpError> {
+        let deadline = self.deadline;
+        let read = timeout_at(deadline, self.received(buffer)).await;
+        read.map_err(|_| self.failed(UnansweredKind::TimedOut, LATE))?
+            .map_err(|error| self.failed(UnansweredKind::Broken, error))
     }
 
-    fn read(&mut self) -> Boxed<'_, Result<Vec<u8>, HttpError>> {
-        Box::pin(async move {
-            let mut buffer = vec![0; READ];
-            let deadline = self.deadline;
-            let read = timeout_at(deadline, self.received(&mut buffer)).await;
-            let read = read
-                .map_err(|_| self.failed(UnansweredKind::TimedOut, LATE))?
-                .map_err(|error| self.failed(UnansweredKind::Broken, error))?;
-            buffer.truncate(read);
-            Ok(buffer)
-        })
+    async fn write(&mut self, text: SecretText) -> Result<(), HttpError> {
+        let total = self.total;
+        self.deadline = Instant::now() + total;
+        let written = timeout(total, self.written(text.expose().as_bytes())).await;
+        written
+            .map_err(|_| self.failed(UnansweredKind::TimedOut, LATE))?
+            .map_err(|error| self.failed(UnansweredKind::Broken, error))
     }
 
-    fn start_tls(&mut self) -> Boxed<'_, Result<(), HttpError>> {
-        Box::pin(async move {
-            let Connection::Plain(plain) =
-                std::mem::replace(&mut self.connection, Connection::Broken)
-            else {
-                return Err(self.failed(
-                    UnansweredKind::Broken,
-                    "the connection is not plain, so it is not upgraded",
-                ));
-            };
-            let secured = timeout(
-                self.total,
-                Self::secured(
-                    Arc::clone(&self.tls),
-                    (self.name.clone(), &self.place),
-                    plain,
-                ),
-            )
-            .await
-            .map_err(|_| self.failed(UnansweredKind::TimedOut, "TLS did not begin in time"))??;
-            self.connection = Connection::Tls(Box::new(secured));
-            Ok(())
-        })
+    async fn start_tls(&mut self) -> Result<(), HttpError> {
+        let Connection::Plain(plain) = std::mem::replace(&mut self.connection, Connection::Broken)
+        else {
+            return Err(self.failed(
+                UnansweredKind::Broken,
+                "the connection is not plain, so it is not upgraded",
+            ));
+        };
+        let secured = timeout(
+            self.total,
+            Self::secured(
+                Arc::clone(&self.tls),
+                (self.name.clone(), &self.place),
+                plain,
+            ),
+        )
+        .await
+        .map_err(|_| self.failed(UnansweredKind::TimedOut, "TLS did not begin in time"))??;
+        self.connection = Connection::Tls(Box::new(secured));
+        Ok(())
+    }
+
+    fn secured(&self) -> bool {
+        matches!(self.connection, Connection::Tls(_))
+    }
+
+    async fn close(&mut self) {
+        let total = self.total;
+        let closing = async {
+            match std::mem::replace(&mut self.connection, Connection::Broken) {
+                Connection::Plain(mut stream) => stream.shutdown().await,
+                Connection::Tls(mut stream) => stream.shutdown().await,
+                Connection::Broken => Ok(()),
+            }
+        };
+        drop(timeout(total, closing).await);
     }
 }
 

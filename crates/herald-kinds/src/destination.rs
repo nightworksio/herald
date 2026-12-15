@@ -3,8 +3,9 @@ use std::ops::Deref;
 use std::sync::Arc;
 
 use herald_core::{ActLine, Answering, Delivery, Profile, SecretRef, Symbols, WaitOptions, Waits};
-use herald_ports::{Boxed, Dial};
+use herald_ports::Boxed;
 use lunarlight_secret::{DynSecrets, Secret, SecretError};
+use lunarlight_socket::Dial;
 
 use crate::setup::Setup;
 use crate::{Feeding, Interacted, Itself, Peered, Placed, Pushing, Reached};
@@ -175,7 +176,7 @@ pub trait DestinationConfig: fmt::Debug + Send + Sync + Itself {
     /// The host and port it connects to and how each connection opens,
     /// where it sends over a connection of its own and so needs its host to
     /// offer `Streams` (ADR-0094).
-    fn streams_to(&self) -> Option<Dial<'_>> {
+    fn streams_to(&self) -> Option<Dial> {
         None
     }
 

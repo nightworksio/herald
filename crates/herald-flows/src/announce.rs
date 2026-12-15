@@ -13,8 +13,8 @@ use herald_core::{
 };
 use herald_kinds::Signing;
 use herald_ports::{
-    Fenced, Ledger, Markers, MarkersError, Notes, Pins, Schedules, Store, Streams, Subscriptions,
-    Version, Written, marker,
+    Fenced, Ledger, Markers, MarkersError, Notes, Pins, Schedules, Store, Subscriptions, Version,
+    Written, marker,
 };
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::Clock;
@@ -22,6 +22,7 @@ use lunarlight_crypto::Signer;
 use lunarlight_http::Http;
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
+use lunarlight_socket::DynDialer;
 
 mod deliveries;
 mod feeding;
@@ -53,7 +54,6 @@ pub use within::announce_within;
 pub(crate) use within::{Later, announced_within};
 
 /// The ports an announcement goes through, beside each route's `Http`.
-#[derive(Debug)]
 pub struct Ports<'a, S, C, G> {
     /// Where the ledger and the rest are kept.
     pub store: &'a S,
@@ -62,7 +62,7 @@ pub struct Ports<'a, S, C, G> {
     /// What computes each post's markers.
     pub signer: &'a G,
     /// What opens the connections a destination names (ADR-0094).
-    pub streams: &'a dyn Streams,
+    pub streams: &'a dyn DynDialer,
     /// What the run may still spend before its host stops it.
     pub budget: Budget<'a>,
     /// The run its activity entries are kept as, where it keeps any.

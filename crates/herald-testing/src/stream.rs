@@ -1,23 +1,26 @@
-//! A scripted `Streams`: each connection reads the replies it was given,
+//! A scripted `Dialer`: each connection reads the replies it was given,
 //! in order, and keeps what herald does over it.
 
-use std::future::ready;
+use std::future::{Future, ready};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use herald_ports::{Boxed, Opening, Stream, Streams};
+use herald_ports::{Opening, handed_out};
 use lunarlight_http::HttpError;
 use lunarlight_secret::SecretText;
+use lunarlight_socket::{Dial, Dialer, DynStream, Stream};
 
-/// Streams whose connections answer each read with the next of its
-/// replies, and an empty read, a closed connection, once they run out. It
-/// keeps, in order, each connection it opened as `open host:port opening`,
-/// each write as `C: ` and its text, secrets as their values, and each
-/// upgrade as `TLS`.
+/// A dialer whose connections answer each read with the next of its
+/// replies, as much of it as the read takes, and an empty read, a closed
+/// connection, once they run out. It keeps, in order, each connection it
+/// made as `open host:port opening`, each write as `C: ` and its text,
+/// secrets as their values, each upgrade as `TLS` and each close as
+/// `closed`.
 #[derive(Debug, Clone, Default)]
 pub struct ScriptedStreams {
-    replies: Arc<Mutex<Vec<String>>>,
+    replies: Arc<Mutex<Vec<Vec<u8>>>>,
     kept: Arc<Mutex<Vec<String>>>,
     refused: Option<HttpError>,
+    secured: bool,
 }
 
 impl ScriptedStreams {
@@ -29,7 +32,7 @@ impl ScriptedStreams {
                 replies
                     .iter()
                     .rev()
-                    .map(|reply| (*reply).to_owned())
+                    .map(|reply| reply.as_bytes().to_vec())
                     .collect(),
             )),
             ..Self::default()
@@ -62,40 +65,52 @@ impl ScriptedStreams {
     }
 }
 
-impl Streams for ScriptedStreams {
-    fn open<'a>(
-        &'a self,
-        host: &'a str,
-        port: u16,
-        opening: Opening,
-    ) -> Boxed<'a, Result<Box<dyn Stream>, HttpError>> {
+impl Dialer for ScriptedStreams {
+    fn dial(
+        &self,
+        dial: Dial,
+    ) -> impl Future<Output = Result<Box<dyn DynStream>, HttpError>> + Send {
         if let Some(error) = &self.refused {
-            return Box::pin(ready(Err(error.clone())));
+            return ready(Err(error.clone()));
         }
-        self.keep(format!("open {host}:{port} {opening:?}"));
-        Box::pin(ready(Ok(Box::new(self.clone()) as Box<dyn Stream>)))
+        let opening = Opening::of(&dial);
+        self.keep(format!("open {}:{} {opening:?}", dial.host(), dial.port()));
+        ready(Ok(Box::new(Self {
+            secured: dial.opens_secured(),
+            ..self.clone()
+        }) as Box<dyn DynStream>))
     }
 }
 
 impl Stream for ScriptedStreams {
-    fn write(&mut self, text: SecretText) -> Boxed<'_, Result<(), HttpError>> {
+    fn read(&mut self, buffer: &mut [u8]) -> impl Future<Output = Result<usize, HttpError>> + Send {
+        let mut replies = self.replies.lock().unwrap_or_else(PoisonError::into_inner);
+        let Some(mut next) = replies.pop() else {
+            return ready(Ok(0));
+        };
+        let taken = handed_out(&mut next, buffer);
+        replies.extend((!next.is_empty()).then_some(next));
+        ready(Ok(taken))
+    }
+
+    fn write(&mut self, text: SecretText) -> impl Future<Output = Result<(), HttpError>> + Send {
         self.keep(format!("C: {}", text.expose().as_str()));
-        Box::pin(ready(Ok(())))
+        ready(Ok(()))
     }
 
-    fn read(&mut self) -> Boxed<'_, Result<Vec<u8>, HttpError>> {
-        let next = self
-            .replies
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .pop()
-            .unwrap_or_default();
-        Box::pin(ready(Ok(next.into_bytes())))
-    }
-
-    fn start_tls(&mut self) -> Boxed<'_, Result<(), HttpError>> {
+    fn start_tls(&mut self) -> impl Future<Output = Result<(), HttpError>> + Send {
         self.keep("TLS".to_owned());
-        Box::pin(ready(Ok(())))
+        self.secured = true;
+        ready(Ok(()))
+    }
+
+    fn secured(&self) -> bool {
+        self.secured
+    }
+
+    fn close(&mut self) -> impl Future<Output = ()> + Send {
+        self.keep("closed".to_owned());
+        ready(())
     }
 }
 
@@ -106,27 +121,41 @@ mod tests {
 
     use super::*;
 
+    fn read(stream: &mut dyn DynStream, most: usize) -> Vec<u8> {
+        let mut buffer = vec![0; most];
+        let read = pollster::block_on(stream.read(&mut buffer)).unwrap();
+        buffer.truncate(read);
+        buffer
+    }
+
     #[test]
     fn each_read_is_the_next_reply_and_an_empty_one_once_they_run_out_and_all_is_kept() {
         let streams = ScriptedStreams::new(&["220 one\r\n", "250 two\r\n"]);
-        let mut stream =
-            pollster::block_on(streams.open("smtp.example.org", 587, Opening::StartTls)).unwrap();
-        assert_eq!(
-            pollster::block_on(stream.read()),
-            Ok(b"220 one\r\n".to_vec())
-        );
+        let dial = Opening::StartTls.dial("smtp.example.org", 587).unwrap();
+        let mut stream = pollster::block_on(streams.dial(dial)).unwrap();
+        assert_eq!(read(&mut *stream, 64), b"220 one\r\n");
+        assert!(!stream.secured());
         let secret = SecretText::plain("AUTH ").and_secret(Secret::named("SMTP_PASSWORD", "value"));
         assert_eq!(pollster::block_on(stream.write(secret)), Ok(()));
         assert_eq!(pollster::block_on(stream.start_tls()), Ok(()));
-        assert_eq!(
-            pollster::block_on(stream.read()),
-            Ok(b"250 two\r\n".to_vec())
-        );
-        assert_eq!(pollster::block_on(stream.read()), Ok(Vec::new()));
+        assert!(stream.secured());
+        assert_eq!(read(&mut *stream, 4), b"250 ");
+        assert_eq!(read(&mut *stream, 64), b"two\r\n");
+        assert_eq!(read(&mut *stream, 64), b"");
+        pollster::block_on(stream.close());
         assert_eq!(
             streams.kept(),
-            ["open smtp.example.org:587 StartTls", "C: AUTH value", "TLS"]
+            [
+                "open smtp.example.org:587 StartTls",
+                "C: AUTH value",
+                "TLS",
+                "closed"
+            ]
         );
+        let secured =
+            pollster::block_on(streams.dial(Opening::Tls.dial("smtp.example.org", 465).unwrap()))
+                .unwrap();
+        assert!(secured.secured());
     }
 
     #[test]
@@ -137,10 +166,8 @@ mod tests {
             "no answer",
         );
         let streams = ScriptedStreams::refusing(late.clone());
-        assert_eq!(
-            pollster::block_on(streams.open("smtp.example.org", 465, Opening::Tls)).err(),
-            Some(late)
-        );
+        let dial = Opening::Tls.dial("smtp.example.org", 465).unwrap();
+        assert_eq!(pollster::block_on(streams.dial(dial)).err(), Some(late));
         assert_eq!(streams.kept(), Vec::<String>::new());
     }
 }

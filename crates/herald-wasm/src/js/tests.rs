@@ -3,9 +3,8 @@ use base64::engine::general_purpose::STANDARD;
 use herald_compose::{Host as _, KvAt, SqlAt};
 use herald_config::{Files as _, Reach, UNCONTAINED, Unread, Within};
 use herald_ports::{
-    Answered as _, Answering as _, Base, Binding, Frame, InferError, Inference, Opening, Outbound,
-    Socket as _, Sockets as _, Streams as _, UNSTREAMED, dialled, opened_with, out_of_reach,
-    public_half, sealed_with, signature, verified,
+    Answered as _, Answering as _, Base, Binding, InferError, Inference, Outbound, opened_with,
+    out_of_reach, public_half, sealed_with, signature, verified,
 };
 use herald_records::KvRecords;
 use herald_testing::{kv_conformance, store_conformance};
@@ -27,10 +26,10 @@ use super::bindings::{HostObject, SocketsObject};
 use super::crypto::{WebSigner, WebVerifier};
 use super::herald::{Given, Herald, Hosted};
 use super::host::{JsHost, sql_at};
-use super::sessions::{JsSockets, JsTaker, JsTimer};
-use super::streams::JsStreams;
+use super::sessions::{JsTaker, JsTimer};
 use super::{bytes, member, object, pair_array, pairs, strings, strings_of};
 
+mod connections;
 mod stores;
 
 #[wasm_bindgen(inline_js = r#"
@@ -725,32 +724,6 @@ async fn a_config_with_mistakes_or_an_unkept_store_is_not_composed() {
 }
 
 #[wasm_bindgen_test]
-async fn a_session_s_socket_carries_text_both_ways_and_says_how_it_closed() {
-    let opened = JsSockets {
-        opener: send_wrapper::SendWrapper::new(sockets()),
-        reach: herald_compose::SocketReach::under(["discord.gg", "slack.com"]),
-    };
-    assert!(matches!(
-        opened.open("wss://evil.example/?ticket=1").await,
-        Err(error) if error.unanswered() == UnansweredKind::Refused
-    ));
-    assert!(matches!(
-        opened.open("wss://down.discord.gg").await,
-        Err(error) if error.unanswered() == UnansweredKind::Broken
-    ));
-    let mut socket = opened.open("wss://gateway.discord.gg/?v=10").await.unwrap();
-    assert_eq!(
-        socket.receive().await,
-        Frame::Text("opened wss://gateway.discord.gg/?v=10".to_owned())
-    );
-    socket.send(SecretText::plain("hello")).await.unwrap();
-    assert!(socket.send(SecretText::plain("refused")).await.is_err());
-    assert_eq!(socket.receive().await, Frame::Text("echo hello".to_owned()));
-    assert_eq!(socket.receive().await, Frame::Closed(Some(4000)));
-    assert_eq!(socket.receive().await, Frame::Closed(None));
-}
-
-#[wasm_bindgen_test]
 async fn work_is_taken_up_to_the_most_at_once_and_done_on_the_event_loop() {
     use herald_flows::Taker as _;
 
@@ -895,105 +868,4 @@ fn the_files_a_host_gives_a_config_are_read_and_resolved_by_their_reader() {
         host: &host,
     };
     assert_eq!(files.resolved("/srv/link"), Some("/etc".to_owned()));
-}
-
-#[wasm_bindgen(inline_js = r#"
-export function streams(log) {
-  return {
-    async open(host, port, tls, timeout) {
-      if (host.includes("down")) throw new Error("down");
-      log.push(`open ${host}:${port} ${tls} ${timeout}`);
-      const reads = [new TextEncoder().encode("220 ready"), undefined, null];
-      return {
-        async write(bytes) {
-          log.push(`write ${new TextDecoder().decode(bytes)}`);
-        },
-        async read() {
-          if (!reads.length) throw new Error("gone");
-          return reads.shift();
-        },
-        async startTls() {
-          log.push("tls");
-        },
-        close() {
-          log.push("closed");
-        },
-      };
-    },
-  };
-}
-"#)]
-extern "C" {
-    #[wasm_bindgen(js_name = streams)]
-    fn streams_of(log: &Array) -> super::bindings::StreamsObject;
-}
-
-#[wasm_bindgen_test]
-async fn a_connection_is_opened_as_its_opening_names_it_carries_bytes_and_closes_once_dropped() {
-    let log = Array::new();
-    let opened = JsStreams {
-        opener: send_wrapper::SendWrapper::new(streams_of(&log)),
-        timeout: 1_500.0,
-    };
-    assert_eq!(format!("{opened:?}"), "JsStreams");
-    assert!(matches!(
-        opened.open("down.example.org", 465, Opening::Tls).await,
-        Err(error) if error.unanswered() == UnansweredKind::Unconnected
-    ));
-    for opening in [Opening::Tls, Opening::Plain] {
-        drop(opened.open("smtp.example.org", 25, opening).await.unwrap());
-    }
-    let mut stream = opened
-        .open("smtp.example.org", 587, Opening::StartTls)
-        .await
-        .unwrap();
-    assert_eq!(stream.read().await, Ok(b"220 ready".to_vec()));
-    stream
-        .write(SecretText::plain("AUTH ").and_secret(Secret::named("SMTP_PASSWORD", "value")))
-        .await
-        .unwrap();
-    stream.start_tls().await.unwrap();
-    assert_eq!(stream.read().await, Ok(Vec::new()));
-    assert_eq!(stream.read().await, Ok(Vec::new()));
-    assert!(matches!(
-        stream.read().await,
-        Err(error) if error.unanswered() == UnansweredKind::Broken
-    ));
-    drop(stream);
-    assert_eq!(
-        strings_of(&log),
-        [
-            "open smtp.example.org:25 tls 1500",
-            "closed",
-            "open smtp.example.org:25 plain 1500",
-            "closed",
-            "open smtp.example.org:587 starttls 1500",
-            "write AUTH value",
-            "tls",
-            "closed"
-        ]
-    );
-}
-
-#[wasm_bindgen_test]
-async fn a_host_offering_no_streams_or_null_ones_opens_no_connection() {
-    let unstreamed = |vars: &JsValue| {
-        let offered = host(vars);
-        js_sys::Reflect::set(&offered, &"streams".into(), &JsValue::NULL).unwrap();
-        offered
-    };
-    for hosted in [hosted(), JsHost::new(unstreamed(&object(&[])))] {
-        let opened = hosted.streams(&Outbound::default()).unwrap();
-        assert_eq!(
-            opened
-                .open("smtp.example.org", 465, Opening::Tls)
-                .await
-                .err(),
-            Some(HttpError::new(
-                UnansweredKind::Unconnected,
-                &dialled("smtp.example.org", 465),
-                UNSTREAMED
-            ))
-        );
-    }
 }

@@ -6,11 +6,12 @@ use herald_config::Config;
 use herald_core::{Listed, SourceName};
 use herald_keys::ed25519_of;
 use herald_kinds::{Expand, Expanded, Polling, Probe, Probing, Standing, Unlisted};
-use herald_ports::{Fenced, Streams, Tokens, public_half};
+use herald_ports::{Fenced, Tokens, public_half};
 use jiff::Timestamp;
 use lunarlight_crypto::{Algorithm, Sealer, Signer};
 use lunarlight_http::{DynHttp, Http};
 use lunarlight_secret::{SecretError, Secrets};
+use lunarlight_socket::DynDialer;
 
 use super::{Findings, Gap, Here, gap, unnamed_gap};
 use crate::Connected;
@@ -93,7 +94,7 @@ pub async fn secrets<S: Secrets>(config: &Config, secrets: &S, here: &Here) -> F
 pub async fn online<H: Http, G: Signer + Sealer>(
     connected: &Connected<H>,
     (signer, now): (&G, Timestamp),
-    streams: &dyn Streams,
+    streams: &dyn DynDialer,
     running: Option<&super::merging::Workflow>,
 ) -> Findings {
     let mut findings = Findings::default();

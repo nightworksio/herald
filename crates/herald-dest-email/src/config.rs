@@ -3,8 +3,8 @@ use herald_kinds::{
     Checking, DestinationConfig, DestinationKind, Fault, Host, Permit, Placed, Placement, Placing,
     Reached, StandIn,
 };
-use herald_ports::Dial;
 use lunarlight_secret::Secret;
+use lunarlight_socket::Dial;
 use url::Url;
 
 use herald_oauth::microsoft::Cloud;
@@ -767,7 +767,7 @@ impl DestinationConfig for DestinationOptions {
             .map(Placed::new)
     }
 
-    fn streams_to(&self) -> Option<Dial<'_>> {
+    fn streams_to(&self) -> Option<Dial> {
         self.smtp_to()
     }
 

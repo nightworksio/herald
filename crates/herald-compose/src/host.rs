@@ -3,13 +3,14 @@ use std::future::{Future, ready};
 use std::sync::Arc;
 
 use herald_kinds::{KvAt, SqlAt};
-use herald_ports::{Base, Binding, DynInfer, Heard, Outbound, Scrubber, Streams, Unstreamed};
+use herald_ports::{Base, Binding, DynInfer, Heard, Outbound, Scrubber, Unstreamed};
 use lunarlight_clock::{Clock, DynTimer};
 use lunarlight_crypto::{Sealer, Signer, Verifier};
 use lunarlight_egress::Proxy;
 use lunarlight_http::Http;
 use lunarlight_rand::Random;
 use lunarlight_secret::Secrets;
+use lunarlight_socket::DynDialer;
 use lunarlight_store::{
     Answer, Dialect, Kv, Pair, Sql, Stamped, Statement, StoreError, Versionstamp,
 };
@@ -63,7 +64,7 @@ pub trait Host: Sync {
     /// # Errors
     ///
     /// Where this host cannot trust `outbound`'s roots, saying why.
-    fn streams(&self, _outbound: &Outbound) -> Result<Box<dyn Streams + Send>, String> {
+    fn streams(&self, _outbound: &Outbound) -> Result<Box<dyn DynDialer + Send>, String> {
         Ok(Box::new(Unstreamed))
     }
 

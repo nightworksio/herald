@@ -3,9 +3,9 @@
 
 use std::time::Duration;
 
-use herald_ports::Sockets;
 use lunarlight_clock::Timer;
 use lunarlight_http::Http;
+use lunarlight_socket::WebSockets;
 
 use super::{Findings, gap};
 use crate::Connected;
@@ -14,7 +14,7 @@ use crate::sessions::greeted;
 /// Each session `connected`'s destinations hold, opened once through
 /// `sockets` and left as soon as its platform takes it up, waiting at most
 /// `within` by `timer`: a note for each taken up, and a gap for each not.
-pub async fn opened_sessions<H: Http, So: Sockets, Ti: Timer>(
+pub async fn opened_sessions<H: Http, So: WebSockets, Ti: Timer>(
     connected: &Connected<H>,
     sockets: &So,
     (timer, within): (&Ti, Duration),

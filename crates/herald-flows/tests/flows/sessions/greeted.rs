@@ -19,8 +19,8 @@ fn opened() -> Scripted {
     opening(&json!({ "ok": true, "url": TICKETED }).to_string())
 }
 
-fn greeting() -> Frame {
-    Frame::Text(r#"{"type": "hello", "num_connections": 1}"#.to_owned())
+fn greeting() -> Received {
+    Received::Text(r#"{"type": "hello", "num_connections": 1}"#.to_owned())
 }
 
 /// What doctor finds of `kind`'s sessions, its platform answering
@@ -120,17 +120,17 @@ async fn socket_mode_slack_does_not_greet_in_time_or_closes_is_a_gap_naming_neit
             "it was not taken up within 10s".to_owned(),
         ),
         (
-            Ok(vec![Frame::Closed(Some(1000))]),
+            Ok(vec![Received::Heard, Received::Closed(Some(1000))]),
             "the connection was closed before it was taken up".to_owned(),
         ),
         (
-            Ok(vec![Frame::Text(
+            Ok(vec![Received::Text(
                 r#"{"type": "disconnect", "reason": "refresh_requested"}"#.to_owned(),
             )]),
             "the connection was closed before it was taken up".to_owned(),
         ),
         (
-            Ok(vec![Frame::Text(
+            Ok(vec![Received::Text(
                 r#"{"type": "disconnect", "reason": "link_disabled"}"#.to_owned(),
             )]),
             "Slack turned Socket Mode off for the app, so its commands cannot be carried; turn Socket Mode on in the app's settings".to_owned(),
@@ -153,6 +153,12 @@ async fn socket_mode_slack_does_not_greet_in_time_or_closes_is_a_gap_naming_neit
             "{why}"
         );
         assert!(sockets.sent().is_empty(), "{:?}", sockets.sent());
+        let mosts: Vec<_> = sockets
+            .handshakes()
+            .iter()
+            .map(|shake| shake.most)
+            .collect();
+        assert_eq!(mosts, [64 << 20]);
     }
 }
 
@@ -187,7 +193,7 @@ async fn a_gateway_that_takes_no_identify_or_closes_for_good_is_a_gap() {
         why_not(&findings, "discord"),
         "Discord's gateway could not be reached: wss://gateway.discord.gg/?[REDACTED] broke off before it answered: the connection refuses what is sent"
     );
-    let closing = ScriptedSockets::opening(vec![Ok(vec![Frame::Closed(Some(4014))])]);
+    let closing = ScriptedSockets::opening(vec![Ok(vec![Received::Closed(Some(4014))])]);
     let findings = found("discord", Answers::default(), &closing).await;
     assert_eq!(
         why_not(&findings, "discord"),

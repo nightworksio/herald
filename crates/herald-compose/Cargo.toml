@@ -59,6 +59,7 @@ lunarlight-http.workspace = true
 lunarlight-pace.workspace = true
 lunarlight-rand.workspace = true
 lunarlight-secret.workspace = true
+lunarlight-socket.workspace = true
 lunarlight-store.workspace = true
 pulldown-cmark.workspace = true
 serde_json.workspace = true

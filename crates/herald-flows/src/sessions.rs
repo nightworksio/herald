@@ -15,10 +15,11 @@ use futures_util::stream::{FuturesUnordered, StreamExt};
 use herald_config::HeldSessions;
 use herald_core::{Asked, DestinationName, Place, Pressed};
 use herald_kinds::{Connect, Effect, Interacted, Replying, Session};
-use herald_ports::{Answered as _, Answering as _, Frame, Positions, Socket, Sockets, Store};
+use herald_ports::{Answered as _, Answering as _, Positions, Store};
 use jiff::Timestamp;
 use lunarlight_clock::{Clock, Timer};
-use lunarlight_http::{Http, Response};
+use lunarlight_http::{Http, HttpError, Response};
+use lunarlight_socket::{Handshake, Received, WebSocket, WebSockets};
 
 use crate::command_answers::{
     completed, deferral, press_deferral, replied, unanswerable, unlisted,
@@ -34,6 +35,14 @@ pub(crate) use greeting::greeted;
 const SHORTEST_BEAT: Duration = Duration::from_secs(1);
 /// The nanoseconds in a second, which a jittered wait's seed counts.
 const NANOS: u32 = 1_000_000_000;
+/// The most bytes of one message a session's socket reads.
+const SESSION_MESSAGE_MOST: usize = 64 << 20;
+
+/// The handshake that opens a session's socket at `url`, reading messages
+/// of up to [`SESSION_MESSAGE_MOST`] bytes.
+fn handshake(url: String) -> Handshake {
+    Handshake::new(url).at_most(SESSION_MESSAGE_MOST)
+}
 
 /// What a session does as it takes commands up: deferring each and handing
 /// on its work, and sending completions.
@@ -126,7 +135,7 @@ struct Hearing<'a, 's, H> {
 
 /// What a socket session heard first.
 enum Heard {
-    Frame(Frame),
+    Received(Result<Received, HttpError>),
     Beat,
 }
 
@@ -271,7 +280,7 @@ where
 
     /// Every session the destinations hold, opened through `sockets`, until
     /// each stops.
-    pub async fn held<So: Sockets>(&self, sockets: &So) {
+    pub async fn held<So: WebSockets>(&self, sockets: &So) {
         let mut sessions: FuturesUnordered<Pin<Box<dyn Future<Output = ()> + '_>>> =
             FuturesUnordered::new();
         for (name, interacting, http, opening) in self.serving.connected.interactions() {
@@ -291,7 +300,7 @@ where
 
     /// Holds `session` of the destination `name` until it stops,
     /// connecting again after each connection it loses.
-    async fn hold<So: Sockets>(
+    async fn hold<So: WebSockets>(
         &self,
         sockets: &So,
         name: &DestinationName,
@@ -347,7 +356,7 @@ where
                 }
             };
             let socket = match url {
-                Ok(url) => meanwhile(&mut taking, sockets.open(&url))
+                Ok(url) => meanwhile(&mut taking, sockets.open(handshake(url)))
                     .await
                     .map_err(|error| error.to_string()),
                 Err(trouble) => Err(trouble),
@@ -475,7 +484,7 @@ where
 
     /// Hears an open socket until it is left: `None` to connect again, or
     /// why the session stops.
-    async fn heard<So: Socket>(
+    async fn heard<So: WebSocket>(
         &self,
         hearing: &Hearing<'_, 's, H>,
         socket: &mut So,
@@ -489,8 +498,8 @@ where
             let heard = {
                 let mut receiving = pin!(socket.receive());
                 poll_fn(|context| {
-                    if let Poll::Ready(frame) = receiving.as_mut().poll(context) {
-                        return Poll::Ready(Heard::Frame(frame));
+                    if let Poll::Ready(received) = receiving.as_mut().poll(context) {
+                        return Poll::Ready(Heard::Received(received));
                     }
                     if let Some(due) = beat.as_mut()
                         && due.as_mut().poll(context).is_ready()
@@ -503,8 +512,11 @@ where
                 .await
             };
             let effects = match heard {
-                Heard::Frame(Frame::Text(text)) => session.heard(hearing.name, &text),
-                Heard::Frame(Frame::Closed(code)) => session.closed(code),
+                Heard::Received(received) => match received.unwrap_or(Received::Closed(None)) {
+                    Received::Text(text) => session.heard(hearing.name, &text),
+                    Received::Closed(code) => session.closed(code),
+                    _ => continue,
+                },
                 Heard::Beat => {
                     beat = every.map(|every| Box::pin(self.timer.sleep(every)) as _);
                     session.beat()

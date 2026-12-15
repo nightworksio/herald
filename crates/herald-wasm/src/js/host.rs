@@ -3,9 +3,10 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use herald_compose::{Host, KvAt, Reaching, SqlAt, plain, unbound};
-use herald_ports::{Base, Binding, DynInfer, Outbound, Streams, Unstreamed};
+use herald_ports::{Base, Binding, DynInfer, Outbound, Unstreamed};
 use jiff::SignedDuration;
 use lunarlight_clock::DynTimer;
+use lunarlight_socket::DynDialer;
 use send_wrapper::SendWrapper;
 use wasm_bindgen::{JsCast as _, JsValue};
 
@@ -105,7 +106,7 @@ impl Host for JsHost {
         })
     }
 
-    fn streams(&self, outbound: &Outbound) -> Result<Box<dyn Streams + Send>, String> {
+    fn streams(&self, outbound: &Outbound) -> Result<Box<dyn DynDialer + Send>, String> {
         let opener = self.host.streams();
         if opener.is_undefined() || opener.is_null() {
             return Ok(Box::new(Unstreamed));

@@ -19,6 +19,7 @@ lunarlight-egress.workspace = true
 lunarlight-http.workspace = true
 lunarlight-pace.workspace = true
 lunarlight-secret.workspace = true
+lunarlight-socket.workspace = true
 lunarlight-store.workspace = true
 zeroize.workspace = true
 

@@ -4,9 +4,10 @@ use herald_core::{
     Threads, Waits, safe_url, web_url,
 };
 use herald_kinds::{Probe, Probing, Signing};
-use herald_ports::{Answered as _, Base, Dial, Unread};
+use herald_ports::{Answered as _, Base, Unread};
 use jiff::Timestamp;
 use lunarlight_http::{DynHttp, Response};
+use lunarlight_socket::Dial;
 
 use crate::address::{AddrSpec, Mailbox, Unparsed};
 use crate::copies::{Copying, Mailing};
@@ -177,9 +178,9 @@ impl Carrier {
     /// The host and port its connections reach and how each opens, where
     /// it sends over its own.
     #[must_use]
-    pub fn streams_to(&self) -> Option<Dial<'_>> {
+    pub fn streams_to(&self) -> Option<Dial> {
         match self {
-            Self::Smtp(smtp) => Some(smtp.to()),
+            Self::Smtp(smtp) => smtp.to(),
             _ => None,
         }
     }

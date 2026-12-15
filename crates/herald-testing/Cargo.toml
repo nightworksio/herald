@@ -19,6 +19,7 @@ lunarlight-crypto.workspace = true
 lunarlight-http.workspace = true
 lunarlight-rand.workspace = true
 lunarlight-secret.workspace = true
+lunarlight-socket.workspace = true
 lunarlight-store.workspace = true
 serde.workspace = true
 serde_json.workspace = true

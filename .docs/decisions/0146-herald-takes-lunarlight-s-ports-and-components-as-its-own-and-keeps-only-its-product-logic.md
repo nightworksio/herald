@@ -148,6 +148,25 @@ the decisions above say:
 - An empty secret is no key: an HMAC or a seal under it is refused, as
   Lunarlight's `SharedKey` refuses it. A run never holds an empty
   secret, as the environment reads one as missing.
+- A secret written over a connection not yet secured is refused as
+  Lunarlight's guarded stream refuses it: "`host:port` may not be
+  reached: the connection is not secured yet, so no secret is written over
+  it", where herald said the connection "could not be reached: the
+  connection is not yet upgraded to TLS, so herald sends no secret over
+  it". Both are refused before anything is sent.
+- A connection to an IPv6 address is named as Lunarlight's `Dial` names
+  it, `[2001:db8::1]:587`, where herald wrote `2001:db8::1:587`.
+- An SMTP host that herald's config takes as a host name and Lunarlight's
+  `Dial` does not, such as one whose last label is all digits, fails at
+  each send as "`host:port` could not be reached: the host is neither an
+  address nor a host name: R", and `herald doctor` names no SMTP
+  connection for it.
+- On the Worker, a read of a connection hands out what fits the buffer
+  it is read into and keeps the rest for the next read. Where an SMTP
+  server's answer to `STARTTLS` ends where a read of 8 KiB ends and more
+  was received with it, the send fails as broken off, "more was received
+  than was read before TLS began", where herald refused it as bytes sent
+  ahead of TLS.
 
 ## Alternatives
 

@@ -13,7 +13,8 @@ use herald_core::digest;
 use herald_crypto::{RingSigner, RingVerifier};
 use herald_environment::{EnvSecrets, SystemClock};
 use herald_native::{NativePostgres, NativeSql, NativeSqlite, NativeStreams, Timeouts};
-use herald_ports::{Base, Outbound, Streams};
+use herald_ports::{Base, Outbound};
+use lunarlight_socket::DynDialer;
 
 use super::output::say;
 use super::{Connect, Connection, DONE, STOPPED};
@@ -81,7 +82,7 @@ impl Host for Native<'_> {
         self.connect.reach_within(base, outbound)
     }
 
-    fn streams(&self, outbound: &Outbound) -> Result<Box<dyn Streams + Send>, String> {
+    fn streams(&self, outbound: &Outbound) -> Result<Box<dyn DynDialer + Send>, String> {
         Ok(Box::new(NativeStreams::new(outbound)?))
     }
 

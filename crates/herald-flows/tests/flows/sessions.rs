@@ -14,11 +14,12 @@ use herald_core::{DestinationName, Kind, Latest, RouteId, Shown};
 use herald_flows::{
     Connected, Did, Job, Ports, Serving, Sessions, Taker, Webhooks, Worked, prepare, work,
 };
-use herald_ports::{Announcements, Frame, Positions};
+use herald_ports::{Announcements, Positions};
 use herald_records::MemoryKeyring;
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner, FakeVerifier, ScriptedSockets};
 use lunarlight_clock::Timer;
 use lunarlight_http::{Headers, Http, HttpError, Request, Response, UnansweredKind};
+use lunarlight_socket::Received;
 use serde_json::{Value, json};
 use tokio::sync::Notify;
 
@@ -397,11 +398,11 @@ const ENDED: &str = "every session stopped";
 /// The harness's clock.
 const NOW: &str = "2027-01-15T08:00:00Z";
 
-fn text(value: &Value) -> Frame {
-    Frame::Text(value.to_string())
+fn text(value: &Value) -> Received {
+    Received::Text(value.to_string())
 }
 
-fn interaction(kind: u64, data: &Value) -> Frame {
+fn interaction(kind: u64, data: &Value) -> Received {
     text(&json!({ "op": 0, "s": 2, "t": "INTERACTION_CREATE", "d": {
         "id": "900",
         "token": "tok",
@@ -413,7 +414,7 @@ fn interaction(kind: u64, data: &Value) -> Frame {
     }}))
 }
 
-fn in_guild(kind: u64, data: &Value) -> Frame {
+fn in_guild(kind: u64, data: &Value) -> Received {
     text(&json!({ "op": 0, "s": 2, "t": "INTERACTION_CREATE", "d": {
         "id": "900",
         "token": "tok",
@@ -426,11 +427,11 @@ fn in_guild(kind: u64, data: &Value) -> Frame {
     }}))
 }
 
-fn hello(every: u64) -> Frame {
+fn hello(every: u64) -> Received {
     text(&json!({ "op": 10, "d": { "heartbeat_interval": every } }))
 }
 
-fn ready() -> Frame {
+fn ready() -> Received {
     text(&json!({ "op": 0, "s": 1, "t": "READY", "d": {
         "session_id": "session",
         "resume_gateway_url": "wss://resume.discord.gg",
@@ -491,7 +492,12 @@ async fn the_gateway_identifies_answers_a_command_and_its_completions_then_stops
 async fn a_gateway_told_to_reconnect_resumes_and_stops_on_a_close_reconnecting_cannot_help() {
     let sockets = ScriptedSockets::opening(vec![
         Ok(vec![hello(60_000), ready(), text(&json!({ "op": 7 }))]),
-        Ok(vec![hello(60_000), Frame::Closed(Some(4014))]),
+        Ok(vec![
+            hello(60_000),
+            Received::Heard,
+            Received::Binary(vec![1]),
+            Received::Closed(Some(4014)),
+        ]),
     ]);
     let world = World::new("discord", Answers::default(), sockets.clone()).await;
     let heard = world.served(4, |line| line.contains("4014")).await;
@@ -502,6 +508,9 @@ async fn a_gateway_told_to_reconnect_resumes_and_stops_on_a_close_reconnecting_c
             "wss://resume.discord.gg/?v=10&encoding=json"
         ]
     );
+    for handshake in sockets.handshakes() {
+        assert_eq!((handshake.most, handshake.cleartext), (64 << 20, false));
+    }
     assert_eq!(sent(&sockets), [2, 6]);
     assert!(
         heard
@@ -517,7 +526,7 @@ async fn a_gateway_that_cannot_be_reached_or_leaves_a_beat_unacknowledged_reconn
     let sockets = ScriptedSockets::opening(vec![
         Err(herald_testing::late()),
         Ok(vec![hello(1_000)]),
-        Ok(vec![Frame::Closed(Some(4004))]),
+        Ok(vec![Received::Closed(Some(4004))]),
     ]);
     let world = World::new("discord", Answers::default(), sockets.clone()).await;
     let heard = world.served(4, |line| line.contains("4004")).await;
@@ -596,7 +605,7 @@ async fn a_gateway_that_stops_finishes_the_answers_it_was_giving() {
     let sockets = ScriptedSockets::opening(vec![Ok(vec![
         hello(60_000),
         interaction(2, &json!({ "name": "latest" })),
-        Frame::Closed(Some(4004)),
+        Received::Closed(Some(4004)),
     ])]);
     let answers = Answers::of(vec![
         answer(&format!("/interactions/900/{TOKEN}/callback"), 204, ""),
@@ -670,7 +679,7 @@ async fn a_command_taken_up_just_before_the_gateway_is_lost_is_deferred_while_it
         Ok(vec![
             hello(60_000),
             interaction(2, &json!({ "name": "latest" })),
-            Frame::Closed(None),
+            Received::Closed(None),
         ]),
         Err(herald_testing::late()),
     ]);
@@ -699,8 +708,8 @@ async fn a_command_taken_up_just_before_the_gateway_is_lost_is_deferred_while_it
     assert!(answered < unreached, "{heard:?}");
 }
 
-fn envelope(text: &str) -> Frame {
-    Frame::Text(
+fn envelope(text: &str) -> Received {
+    Received::Text(
         json!({ "envelope_id": "e1", "type": "slash_commands", "payload": {
             "command": "/herald",
             "text": text,
@@ -716,7 +725,7 @@ fn envelope(text: &str) -> Frame {
 async fn socket_mode_acknowledges_answers_and_reopens_when_slack_disconnects() {
     let sockets = ScriptedSockets::opening(vec![Ok(vec![
         envelope("latest"),
-        Frame::Text(r#"{"type": "disconnect"}"#.to_owned()),
+        Received::Text(r#"{"type": "disconnect"}"#.to_owned()),
     ])]);
     let answers = Answers::of(vec![
         answer(
@@ -803,10 +812,10 @@ async fn a_sync_the_homeserver_answers_unreadably_or_not_at_all_is_tried_again()
 
 #[tokio::test(start_paused = true)]
 async fn socket_mode_waits_longer_after_each_connection_slack_does_not_greet() {
-    let closed = || Ok(vec![Frame::Closed(None)]);
+    let closed = || Ok(vec![Received::Closed(None)]);
     let greeted = Ok(vec![
-        Frame::Text(r#"{"type": "hello"}"#.to_owned()),
-        Frame::Closed(None),
+        Received::Text(r#"{"type": "hello"}"#.to_owned()),
+        Received::Closed(None),
     ]);
     let sockets = ScriptedSockets::opening(vec![closed(), closed(), greeted, closed()]);
     let opening = || {

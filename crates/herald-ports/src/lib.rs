@@ -20,7 +20,6 @@ mod outbound;
 mod record_options;
 mod retry;
 mod scrub;
-mod socket;
 mod sql;
 mod store;
 mod stream;
@@ -43,7 +42,6 @@ pub use outbound::Outbound;
 pub use record_options::RecordOptions;
 pub use retry::Retry;
 pub use scrub::{Kept, REDACTION, Scrubber};
-pub use socket::{Frame, Socket, Sockets};
 pub use sql::{BYTES, unbytes};
 pub use store::{
     Actions, Activity, Admitted, Announcements, Cursors, Decisions, Deliveries, Held, Inboxes,
@@ -51,6 +49,4 @@ pub use store::{
     Schedules, Store, StoreError, Subscriptions, Tokens, Unkept, Version, Versioned, Waiting,
     Written,
 };
-pub use stream::{
-    CLEARTEXT, Dial, Fenced, Opening, Stream, Streams, UNSTREAMED, Unstreamed, dialled, loopback,
-};
+pub use stream::{Fenced, Opening, UNSTREAMED, Unstreamed, handed_out, loopback};
