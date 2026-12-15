@@ -48,6 +48,9 @@ fn handshake(url: String) -> Handshake {
 /// on its work, and sending completions.
 type Taking<'a> = FuturesUnordered<Pin<Box<dyn Future<Output = ()> + 'a>>>;
 
+/// A beat falling due.
+type Due<'a> = Pin<Box<dyn Future<Output = ()> + Send + 'a>>;
+
 /// Where a session hands the work of the commands it takes up, and where it
 /// says what it came to.
 pub trait Taker {
@@ -493,25 +496,9 @@ where
         taking: &mut Taking<'s>,
     ) -> Option<String> {
         let mut every: Option<Duration> = None;
-        let mut beat: Option<Pin<Box<dyn Future<Output = ()> + Send + 's>>> = None;
+        let mut beat: Option<Due<'s>> = None;
         loop {
-            let heard = {
-                let mut receiving = pin!(socket.receive());
-                poll_fn(|context| {
-                    if let Poll::Ready(received) = receiving.as_mut().poll(context) {
-                        return Poll::Ready(Heard::Received(received));
-                    }
-                    if let Some(due) = beat.as_mut()
-                        && due.as_mut().poll(context).is_ready()
-                    {
-                        return Poll::Ready(Heard::Beat);
-                    }
-                    while let Poll::Ready(Some(())) = taking.poll_next_unpin(context) {}
-                    Poll::Pending
-                })
-                .await
-            };
-            let effects = match heard {
+            let effects = match heard_next(socket, &mut beat, taking).await {
                 Heard::Received(received) => match received.unwrap_or(Received::Closed(None)) {
                     Received::Text(text) => session.heard(hearing.name, &text),
                     Received::Closed(code) => session.closed(code),
@@ -600,6 +587,29 @@ where
             }
         }));
     }
+}
+
+/// What `socket` hears next, or that `beat` fell due, while what `taking`
+/// holds goes on.
+async fn heard_next<So: WebSocket>(
+    socket: &mut So,
+    beat: &mut Option<Due<'_>>,
+    taking: &mut Taking<'_>,
+) -> Heard {
+    let mut receiving = pin!(socket.receive());
+    poll_fn(|context| {
+        if let Poll::Ready(received) = receiving.as_mut().poll(context) {
+            return Poll::Ready(Heard::Received(received));
+        }
+        if let Some(due) = beat.as_mut()
+            && due.as_mut().poll(context).is_ready()
+        {
+            return Poll::Ready(Heard::Beat);
+        }
+        while let Poll::Ready(Some(())) = taking.poll_next_unpin(context) {}
+        Poll::Pending
+    })
+    .await
 }
 
 /// Why `session` stops where its destination's `response` refuses its
