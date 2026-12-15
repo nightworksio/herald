@@ -216,3 +216,25 @@ fn a_slack_on_its_government_cloud_takes_commands_there() {
         ("https://slack-gov.com/api", "https://hooks.slack-gov.com")
     );
 }
+
+#[test]
+fn a_connection_scrubbing_holds_its_scrubber() {
+    let connected: Connected<()> = Connected {
+        models: Vec::new(),
+        routes: Vec::new(),
+        projects: BTreeMap::new(),
+        sources: Vec::new(),
+        mintings: Vec::new(),
+        interacting: Vec::new(),
+        webhooks: Webhooks::default(),
+        instance: Vec::new(),
+        pages: None,
+        issuers: Vec::new(),
+        recorded: Recorded::Posts,
+        heard: Heard::default(),
+        scrubber: None,
+    };
+    let scrubber = Scrubber::new(std::num::NonZeroUsize::new(8).unwrap());
+    let scrubbing = connected.scrubbing(scrubber);
+    assert!(scrubbing.scrubber.is_some());
+}

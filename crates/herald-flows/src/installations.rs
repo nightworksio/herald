@@ -546,3 +546,6 @@ pub async fn variables_token<G: Signer, H: Http>(
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

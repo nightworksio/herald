@@ -28,6 +28,24 @@ fn answered(headers: &[(&str, &str)]) -> Response {
 const SENT: (&str, &str) = ("Date", "Sun, 08 Nov 2026 22:00:00 GMT");
 
 #[test]
+fn an_answer_s_fields_are_its_headers_in_the_order_and_case_received_each_value_as_written() {
+    let fields = answered(&[
+        ("Retry-After", "30"),
+        ("X-Token", "hunter2"),
+        ("Date", "now"),
+    ])
+    .fields();
+    assert_eq!(
+        fields,
+        [
+            ("Retry-After".to_owned(), "30".to_owned()),
+            ("X-Token".to_owned(), "hunter2".to_owned()),
+            ("Date".to_owned(), "now".to_owned()),
+        ]
+    );
+}
+
+#[test]
 fn only_401_and_403_refuse_a_credential() {
     let refuses = |status| {
         Response {
