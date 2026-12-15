@@ -207,9 +207,8 @@ pub trait SourceConfig: fmt::Debug + Send + Sync + Itself {
         None
     }
 
-    /// How much its cursor holds where it remembers every identity it
-    /// lists rather than the newest few, where `[peers]` names `peers`
-    /// instances (ADR-0042).
+    /// How much its cursor holds, where a store fits it to its records and
+    /// `[peers]` names `peers` instances (ADR-0042, ADR-0128).
     fn remembers(&self, _peers: usize) -> Option<Remembers> {
         None
     }
@@ -222,7 +221,7 @@ pub trait SourceConfig: fmt::Debug + Send + Sync + Itself {
 
     /// It, its cursor fitted to records of at most `most` bytes where
     /// `[peers]` names `peers` instances, where its options name no bound;
-    /// nothing where it cannot (ADR-0042).
+    /// nothing where it cannot (ADR-0042, ADR-0128).
     fn fitted(&self, _most: usize, _peers: usize) -> Option<Source> {
         None
     }

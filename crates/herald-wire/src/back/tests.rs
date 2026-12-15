@@ -343,6 +343,34 @@ fn a_listing_held_to_what_changed_since_the_mark_is_read_whole_and_a_first_poll_
 }
 
 #[test]
+fn a_listing_in_no_order_is_read_whole_a_first_poll_s_too_and_cut_at_its_most_pages() {
+    let every = |pages| Reach {
+        before: Before::Every,
+        pages,
+    };
+    let ending = |_: Page<'_>, _: &Held, number: usize| -> Result<Next, String> {
+        Ok(if number <= 3 {
+            Next::Asked(numbered(number))
+        } else {
+            Next::Ended
+        })
+    };
+    let http = ScriptedHttp::new(vec![
+        page(200, &["2026-01-01T00:00:00Z"]),
+        page(200, &["2026-01-01T00:00:00Z"]),
+    ]);
+    let first = page(200, &["2026-01-01T00:00:00Z"]);
+    let read = read_reaching(&http, (first, every(4)), &ending).unwrap();
+    assert_eq!(read.pages().count(), 3);
+    assert!(!read.cut);
+    let http = ScriptedHttp::new(vec![page(200, &["2026-01-01T00:00:00Z"])]);
+    let first = page(200, &["2026-01-01T00:00:00Z"]);
+    let read = read_reaching(&http, (first, every(2)), BY_NUMBER).unwrap();
+    assert_eq!(read.pages().count(), 2);
+    assert!(read.cut);
+}
+
+#[test]
 fn a_listing_by_name_is_read_back_where_it_was_read_before_to_a_page_holding_a_name_seen() {
     let names = |names: &[&str]| Response {
         most: usize::MAX,

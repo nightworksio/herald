@@ -527,6 +527,7 @@ fn a_crates_io_version_published_at_the_marker_reads_on_and_is_announced() {
         identities(&polled),
         ["crates-io/jiff/0.3.0", "crates-io/jiff/0.2.9"]
     );
+    assert!(polled.events.iter().all(herald_core::Event::fixed_time));
 }
 
 #[test]
@@ -615,6 +616,7 @@ fn docker_hub_s_tags_follow_a_next_page_under_its_api_and_are_cut_at_one_elsewhe
         ]
     );
     assert_eq!(identities(&polled), ["docker.io/library/caddy/2.10"]);
+    assert!(!polled.events.iter().any(herald_core::Event::fixed_time));
     assert!(!polled.cut);
     let elsewhere = ScriptedHttp::new(vec![tags(
         "2.10",
@@ -687,5 +689,56 @@ fn a_package_answered_as_not_found_fails_the_poll_with_its_status() {
     assert!(
         matches!(read, Err(Unpolled::Answered { status: 404, .. })),
         "{read:?}"
+    );
+}
+
+#[test]
+fn a_docker_hub_cursor_is_fitted_to_a_small_store_and_another_registry_s_is_left() {
+    let hub = DockerHubKind::checked(RegistryOptions {
+        pages: std::num::NonZeroUsize::new(16),
+        page: std::num::NonZeroUsize::new(100),
+        ..named("library/caddy", None)
+    })
+    .unwrap();
+    let remembers = hub.remembers(0).unwrap();
+    assert_eq!(remembers.identities, 1600);
+    assert_eq!(remembers.each, "docker.io".len() + 1 + 255 + 1 + 133);
+    assert_eq!(remembers.besides, &[] as &[&str]);
+    assert!(hub.fitted(48_000, 0).is_none());
+    let remembering = DockerHubKind::checked(RegistryOptions {
+        remembered: std::num::NonZeroUsize::new(500),
+        ..named("library/caddy", None)
+    })
+    .unwrap();
+    assert!(remembering.fitted(1_000_000, 0).is_none());
+    let unnamed = DockerHubKind::checked(named("library/caddy", None)).unwrap();
+    assert_eq!(unnamed.remembers(0).unwrap().besides, ["pages", "page"]);
+    let fitted = unnamed.fitted(48_000, 0).unwrap();
+    let fitted = fitted.of::<RegistrySource>().unwrap();
+    let fitting = (48_000 - 4096) / ("docker.io".len() + 1 + 255 + 1 + 133);
+    assert_eq!(
+        fitted.options.remembered,
+        std::num::NonZeroUsize::new(fitting)
+    );
+    assert_eq!(fitted.fitted, Some(&["pages"][..]));
+    assert_eq!(fitted.options.pages, std::num::NonZeroUsize::new(1));
+    let each = "docker.io".len() + 1 + 255 + 1 + 133;
+    let small = unnamed.fitted(4096 + 5 * each, 0).unwrap();
+    let small = small.of::<RegistrySource>().unwrap();
+    assert_eq!(
+        (small.options.pages, small.options.page, small.fitted),
+        (
+            std::num::NonZeroUsize::new(1),
+            std::num::NonZeroUsize::new(5),
+            Some(&["pages", "page"][..])
+        )
+    );
+    assert_eq!(
+        fitted.remembers(0).map(|remembers| remembers.bound),
+        Some(herald_kinds::Bound::Fitted)
+    );
+    assert_eq!(
+        CratesIoKind::checked(options(None)).unwrap().remembers(0),
+        None
     );
 }

@@ -221,6 +221,11 @@ pub enum Before<'s> {
     /// in whatever order it lists that: such a listing is read whole, to
     /// its end. A first poll reads the first page alone.
     Whole(Option<Timestamp>),
+    /// Nothing that bounds the read: a listing in no order a poll can stop
+    /// by, such as GitHub's tags by name, is read whole, every page up to
+    /// the most, a first poll's too, its first page asked with no
+    /// validators, as Lunarlight's `ReadBack::whole` reads one (ADR-0128).
+    Every,
     /// Whether it read the listing at all, and which names it has `seen`:
     /// a listing by name is read past its first page, where it was read
     /// before, to a page that holds a name seen (ADR-0128 decisions 2 and 4).
@@ -270,6 +275,7 @@ impl<'s> Weighing<'s> {
             Before::Whole(mark) => {
                 Self::Timed(Box::new(ReadBack::whole(marked(mark), reach.pages)))
             }
+            Before::Every => Self::Timed(Box::new(ReadBack::whole(marked(None), reach.pages))),
             Before::Named { read, seen } => Self::Named(ByName {
                 read,
                 seen,

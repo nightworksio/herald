@@ -104,6 +104,7 @@ pub(crate) async fn announced_within<S: Store, C: Clock, G: Signer + Random, H: 
                 http,
                 holder: run,
                 lease: config.announce.lease,
+                kept: config.retention.ledger,
                 seen,
                 view: within.view,
                 advised: within.advised.contains(&route.config.route.id),

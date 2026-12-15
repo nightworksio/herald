@@ -80,6 +80,7 @@ impl From<Release> for ForgeRelease {
             prerelease: None,
             published: release.released_at,
             released: Released::Published,
+            fixed: false,
         }
     }
 }
@@ -187,6 +188,7 @@ pub(crate) fn published(
         prerelease: None,
         published: hook.released_at,
         released,
+        fixed: false,
     };
     Ok(Some((hook.project, found)))
 }

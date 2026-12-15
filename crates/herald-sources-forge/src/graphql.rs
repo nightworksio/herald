@@ -545,6 +545,7 @@ fn polled(
                     prerelease: node.is_prerelease,
                     published: node.published_at,
                     released: Released::Published,
+                    fixed: forge == Forge::GitHub,
                 },
                 rule,
             )

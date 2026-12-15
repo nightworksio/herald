@@ -573,6 +573,7 @@ fn a_source_holds_its_write_credential_apart_from_its_read_credential() {
         forge: Forge::GitHub,
         options,
         names: None,
+        fitted: None,
     };
     let held = source(options(None));
     assert_eq!(
@@ -593,6 +594,7 @@ fn a_source_holds_its_write_credential_apart_from_its_read_credential() {
         forge: Forge::Forgejo,
         options: SourceOptions::default(),
         names: None,
+        fitted: None,
     };
     assert_eq!(
         forgejo.rerunner(None).unwrap_err(),

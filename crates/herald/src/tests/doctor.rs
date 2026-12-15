@@ -167,7 +167,8 @@ fn doctor_names_what_the_config_leaves_to_chance() {
         (
             STOPPED,
             format!(
-                "{READS}{}[store] activity keeps up to 2000 entries a day, and the deno-kv store keeps at most 65536 bytes in a record, room for about 168 entries; each entry past what a day's record holds is counted, not kept.
+                "{READS}{}The source cli's remembered is 347, the most the deno-kv store keeps in a record, as its options set none; set it to choose, or give a store that keeps more.
+[store] activity keeps up to 2000 entries a day, and the deno-kv store keeps at most 65536 bytes in a record, room for about 168 entries; each entry past what a day's record holds is counted, not kept.
 store.kind: keeping records in deno-kv cannot be served: this herald keeps records in sqlite, postgres, d1, durable-object, dynamodb, git-branch, forgejo-branch, gitlab-branch, markers, actions-cache or repo-variables; set [store] kind to one of them. The serverless layer is the first that serves it.
 ",
                 derived(RESUMED)

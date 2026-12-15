@@ -1770,12 +1770,14 @@ dependencies = [
  "lunarlight-feed",
  "lunarlight-http",
  "lunarlight-markdown",
+ "lunarlight-redact",
  "lunarlight-secret",
  "pollster",
  "proptest",
  "pulldown-cmark",
  "schemars",
  "serde",
+ "toml",
 ]
 
 [[package]]
@@ -2741,6 +2743,11 @@ version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?rev=f21100af26e8637996e020974495417c78bf74e8#f21100af26e8637996e020974495417c78bf74e8"
 
 [[package]]
+name = "lunarlight-calendar"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=f21100af26e8637996e020974495417c78bf74e8#f21100af26e8637996e020974495417c78bf74e8"
+
+[[package]]
 name = "lunarlight-cbor"
 version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?rev=f21100af26e8637996e020974495417c78bf74e8#f21100af26e8637996e020974495417c78bf74e8"
@@ -2919,6 +2926,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-ident"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=f21100af26e8637996e020974495417c78bf74e8#f21100af26e8637996e020974495417c78bf74e8"
+dependencies = [
+ "lunarlight-calendar",
+]
+
+[[package]]
 name = "lunarlight-ip"
 version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?rev=f21100af26e8637996e020974495417c78bf74e8#f21100af26e8637996e020974495417c78bf74e8"
@@ -3038,6 +3053,25 @@ source = "git+https://github.com/nightworksio/lunarlight?rev=f21100af26e8637996e
 dependencies = [
  "getrandom 0.4.3",
  "lunarlight-port",
+]
+
+[[package]]
+name = "lunarlight-redact"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=f21100af26e8637996e020974495417c78bf74e8#f21100af26e8637996e020974495417c78bf74e8"
+dependencies = [
+ "aho-corasick",
+ "base64",
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-http",
+ "lunarlight-ident",
+ "lunarlight-json",
+ "lunarlight-named",
+ "lunarlight-secret",
+ "regex",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

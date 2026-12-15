@@ -109,7 +109,7 @@ pub use chosen::{Chosen, Matches};
 pub use chunk::{Room, chunk, size};
 pub use claim_pattern::ClaimPattern;
 pub use credentials::{STAND_IN, base64_of, basic, bot_or_webhook};
-pub use cursor::{Cursor, Polled, Proof, Tombstone, Unheld, fresh};
+pub use cursor::{Cursor, Polled, Proof, Tombstone, Unheld, fresh, fresh_since};
 pub use decide::{
     Answer, Decided, LONGEST_OPTION, MOST_OPTIONS, Options, Question, Slot, decided, state,
 };

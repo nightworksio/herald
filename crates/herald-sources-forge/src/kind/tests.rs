@@ -628,6 +628,7 @@ fn signalled(forge: Forge, repository: &str, webhook: bool, signal: Signal) -> F
             ..options(repository)
         },
         names: None,
+        fitted: None,
     }
 }
 
@@ -735,6 +736,7 @@ fn a_forge_source_folds_the_pull_request_changes_of_its_repository_or_its_owner_
         forge: Forge::GitHub,
         options: SourceOptions::default(),
         names: None,
+        fitted: None,
     };
     assert_eq!(
         neither.folded(&[("X-GitHub-Event", "issue_comment")], comment),

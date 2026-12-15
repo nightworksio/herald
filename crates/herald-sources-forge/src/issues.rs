@@ -98,8 +98,9 @@ impl ForgeIssue {
             occurred: self.occurred,
         };
         let confidential = self.confidential;
-        let event =
-            Event::normalise(draft).map_err(|problem| SourceError::Invalid { what, problem })?;
+        let event = Event::normalise(draft)
+            .map(Event::at_fixed_time)
+            .map_err(|problem| SourceError::Invalid { what, problem })?;
         Ok(if confidential {
             event.seen_as(Visibility::Private)
         } else {
