@@ -7,8 +7,8 @@ use std::collections::BTreeMap;
 
 use herald_core::{Options, Question};
 use herald_models::{Asked, KeyHeader, Model, Speaks, bedrock};
-use lunarlight_http::{Headers, Response};
 use libfuzzer_sys::fuzz_target;
+use lunarlight_http::{Headers, Response};
 use lunarlight_secret::Secret;
 
 fuzz_target!(|bytes: &[u8]| {

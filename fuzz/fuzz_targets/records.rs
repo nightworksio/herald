@@ -5,7 +5,8 @@
 
 use herald_core::{DestinationName, Identity, Key, RouteId, SourceName};
 use herald_ports::{
-    Announcements, Cursors, Inboxes, Keyring, Ledger, Notes, Pins, Schedules, StoreError, Subscriptions,
+    Announcements, Cursors, Inboxes, Keyring, Ledger, Notes, Pins, Schedules, StoreError,
+    Subscriptions,
 };
 use herald_records::{Blob, RecordBackend, RecordStore, Seal, Wrote};
 use libfuzzer_sys::fuzz_target;

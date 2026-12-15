@@ -99,7 +99,8 @@ fuzz_target!(|bytes: &[u8]| {
             }
         }
         3 => {
-            let teams = Teams::new(TEAMS_APP, Secret::named("fuzz", ""), Cloud::Public.hosts()).unwrap();
+            let teams =
+                Teams::new(TEAMS_APP, Secret::named("fuzz", ""), Cloud::Public.hosts()).unwrap();
             let vouched = Vouched {
                 claims: vec![("serviceUrl", TEAMS_SERVICE.to_owned())],
             };

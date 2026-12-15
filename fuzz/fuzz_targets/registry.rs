@@ -10,12 +10,12 @@
 use std::num::NonZeroUsize;
 
 use herald_kinds::{Expanded, Polling, SourceConfig as _, Unlisted};
-use lunarlight_http::{Headers, Http, HttpError, Request, Response};
 use herald_sources_registry::{
     OciOptions, OciSource, Package, Registry, RegistryOptions, RegistrySource,
 };
 use herald_wire::back::Back;
 use libfuzzer_sys::fuzz_target;
+use lunarlight_http::{Headers, Http, HttpError, Request, Response};
 
 const REGISTRIES: [Registry; 5] = [
     Registry::Packagist,
@@ -71,12 +71,23 @@ fn registered(bytes: &[u8]) {
         panic!("a repository is polled as one");
     };
     let challenging = Challenging(String::from_utf8_lossy(bytes).into_owned());
-    for http in [&Answering(bytes.to_vec()) as &dyn lunarlight_http::DynHttp, &challenging] {
-        if let Ok(Some(polled)) = pollster::block_on(image.polled(http, None, jiff::Timestamp::UNIX_EPOCH)) {
+    for http in [
+        &Answering(bytes.to_vec()) as &dyn lunarlight_http::DynHttp,
+        &challenging,
+    ] {
+        if let Ok(Some(polled)) =
+            pollster::block_on(image.polled(http, None, jiff::Timestamp::UNIX_EPOCH))
+        {
             for event in &polled.events {
                 let identity = event.identity().as_str();
-                assert!(identity.starts_with("registry.example/fuzzed/image/"), "{identity}");
-                assert!(identity.ends_with(event.version().unwrap_or_default()), "{identity}");
+                assert!(
+                    identity.starts_with("registry.example/fuzzed/image/"),
+                    "{identity}"
+                );
+                assert!(
+                    identity.ends_with(event.version().unwrap_or_default()),
+                    "{identity}"
+                );
             }
         }
         let _ = pollster::block_on(image.probed(http));

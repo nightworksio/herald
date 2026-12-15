@@ -4,9 +4,9 @@
 
 #![no_main]
 
-use lunarlight_http::{Headers, Response};
 use herald_sources_feed::{Feed, FeedOptions, markdown};
 use libfuzzer_sys::fuzz_target;
+use lunarlight_http::{Headers, Response};
 use pulldown_cmark::{Event, Parser};
 
 const URL: &str = "https://feed.example/feed.xml";
