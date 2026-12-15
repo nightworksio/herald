@@ -4,8 +4,9 @@ use std::sync::{Mutex, PoisonError};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use herald_core::RecordKind;
-use herald_ports::{Http, StoreError};
+use herald_ports::StoreError;
 use herald_records::{Blob, RecordBackend, RecordStore, Wrote};
+use lunarlight_http::Http;
 use lunarlight_secret::Secret;
 use serde::{Deserialize, Serialize};
 

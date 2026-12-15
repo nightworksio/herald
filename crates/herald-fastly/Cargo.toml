@@ -30,6 +30,7 @@ herald-store-fastly-kv.workspace = true
 herald-testing.workspace = true
 
 [dependencies]
+lunarlight-http.workspace = true
 lunarlight-secret.workspace = true
 
 [lints]

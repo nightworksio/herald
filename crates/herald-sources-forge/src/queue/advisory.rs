@@ -4,8 +4,9 @@
 
 use herald_core::{Advisories, Advisory, Unread, Visibility};
 use herald_kinds::Unpolled;
-use herald_ports::{DynHttp, Erased, Http as _, Method, Request};
+use herald_ports::{Answered as _, Answering as _};
 use herald_wire::answered;
+use lunarlight_http::{DynHttp, Method, Request};
 use lunarlight_secret::SecretText;
 
 use crate::alerts::{ForgeAlert, OPENED, Scanner, github_listed, opened, opened_listing};
@@ -157,7 +158,7 @@ impl Reader<'_> {
     /// list them.
     async fn github(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         (scanner, holder, kept): (Scanner, Holder<'_>, Kept<'_>),
         left: usize,
     ) -> Result<Result<Paged, String>, Unpolled> {
@@ -173,7 +174,7 @@ impl Reader<'_> {
         loop {
             page += 1;
             let url = request.url.expose().to_string();
-            let answer = http.send(request).await.map_err(Unpolled::unreachable)?;
+            let answer = http.answer(request).await.map_err(Unpolled::unreachable)?;
             if let Some(limited) = limited(Forge::GitHub, scanner.listed_what(), &answer) {
                 return Err(limited);
             }
@@ -187,7 +188,7 @@ impl Reader<'_> {
             }
             answered(scanner.listed_what(), &answer).map_err(Unpolled::unread)?;
             let found =
-                github_listed(scanner, parse, &answer.body).map_err(Unpolled::unreadable)?;
+                github_listed(scanner, parse, answer.whole()).map_err(Unpolled::unreadable)?;
             alerts.extend(
                 found
                     .into_iter()
@@ -209,7 +210,7 @@ impl Reader<'_> {
             let Some(next) = followed else {
                 return Ok(Ok((alerts, Cut::Whole)));
             };
-            let asked = Request::new(Method::Get, SecretText::plain(next)).at_most(parse);
+            let asked = herald_ports::request(Method::Get, SecretText::plain(next)).at_most(parse);
             request = authorized(Forge::GitHub, asked, self.token);
         }
     }
@@ -218,7 +219,7 @@ impl Reader<'_> {
     /// repository of, at most `left`; or why the forge would not list them.
     async fn gitlab(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         (holder, kept): (Holder<'_>, Kept<'_>),
         left: usize,
     ) -> Result<Result<Paged, String>, Unpolled> {
@@ -236,7 +237,7 @@ impl Reader<'_> {
                 (group, holder.path(), self.token),
                 (after.as_deref(), ADVISORY_PAGE, parse),
             );
-            let answer = http.send(request).await.map_err(Unpolled::unreachable)?;
+            let answer = http.answer(request).await.map_err(Unpolled::unreachable)?;
             if let Some(limited) = limited(Forge::GitLab, OPENED, &answer) {
                 return Err(limited);
             }
@@ -244,7 +245,8 @@ impl Reader<'_> {
                 return Ok(Err(GITLAB_REFUSED.to_owned()));
             }
             answered(OPENED, &answer).map_err(Unpolled::unread)?;
-            let Some((found, next)) = opened(parse, &answer.body).map_err(Unpolled::unreadable)?
+            let Some((found, next)) =
+                opened(parse, answer.whole()).map_err(Unpolled::unreadable)?
             else {
                 return Ok(Err(GITLAB_REFUSED.to_owned()));
             };
@@ -265,7 +267,7 @@ impl Reader<'_> {
     /// path; each listing that could not be read named in `unread`.
     pub(crate) async fn read(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         (holder, member): (Holder<'_>, Member<'_>),
         (most, at): (usize, jiff::Timestamp),
     ) -> Result<Advisories, Unpolled> {

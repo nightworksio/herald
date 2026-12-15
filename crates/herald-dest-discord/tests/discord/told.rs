@@ -5,9 +5,9 @@
 use herald_core::{ActLine, Sent, Text};
 use herald_dest_discord::{Credential, Discord, RouteOptions};
 use herald_kinds::{Reach, Telling};
-use herald_ports::Response;
 use herald_testing::ScriptedHttp;
 use jiff::Timestamp;
+use lunarlight_http::{Headers, Response};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
@@ -38,11 +38,7 @@ fn bot() -> Discord {
 }
 
 fn answered(status: u16, body: &Value) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }
+    Response::new(status, Headers::new(), body.to_string().into_bytes())
 }
 
 fn landed() -> Response {

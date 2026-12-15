@@ -1,5 +1,6 @@
-use herald_ports::{Response, SqlError};
+use herald_ports::SqlError;
 use herald_testing::{ScriptedHttp, ScriptedSql};
+use lunarlight_http::{Headers, Response};
 use lunarlight_secret::Secret;
 
 use super::*;
@@ -11,11 +12,7 @@ fn read(path: &str) -> Statement {
 }
 
 fn answered(status: u16, body: &str) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.as_bytes().to_vec(),
-    }
+    Response::new(status, Headers::new(), body.as_bytes().to_vec())
 }
 
 fn behind(answers: Vec<Response>) -> Behind<ScriptedHttp> {

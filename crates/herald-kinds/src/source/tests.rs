@@ -1,7 +1,8 @@
 use std::future::ready;
 
 use herald_core::{Cursor, Kind, Polled, SecretRef};
-use herald_ports::{Base, Boxed, DynHttp};
+use herald_ports::{Base, Boxed};
+use lunarlight_http::DynHttp;
 use lunarlight_secret::Secret;
 
 use super::*;
@@ -405,16 +406,16 @@ fn an_owner_by_default_registers_no_webhook_on_its_members() {
 #[test]
 fn an_owner_by_default_polls_each_member_on_its_own_and_follows_no_events() {
     struct Nowhere;
-    impl herald_ports::Http for Nowhere {
+    impl lunarlight_http::Http for Nowhere {
         #[expect(
             clippy::unused_async_trait_impl,
             reason = "a fake answers at once, and is written as the async trait it fakes"
         )]
         async fn send(
             &self,
-            _: herald_ports::Request,
-        ) -> Result<herald_ports::Response, herald_ports::HttpError> {
-            Err(herald_ports::HttpError::TimedOut)
+            _: lunarlight_http::Request,
+        ) -> Result<lunarlight_http::Response, lunarlight_http::HttpError> {
+            Err(herald_testing::late())
         }
     }
     let member = |name: &str| herald_core::Listed {

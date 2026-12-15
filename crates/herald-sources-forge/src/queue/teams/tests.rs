@@ -1,6 +1,6 @@
 use herald_kinds::Queue as _;
-use herald_ports::Response;
 use herald_testing::ScriptedHttp;
+use lunarlight_http::{Headers, Response};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
@@ -9,11 +9,7 @@ use crate::SourceOptions;
 use crate::queue::Queued;
 
 fn answer(status: u16, body: &Value) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }
+    Response::new(status, Headers::new(), body.to_string().into_bytes())
 }
 
 fn logins(names: &[&str]) -> Value {
@@ -36,7 +32,7 @@ fn origin(forge: Forge, api: Option<&str>, repository: &str) -> Origin {
 
 fn read(http: &ScriptedHttp, origin: &Origin, owner: &str) -> Result<Teamed, Unpolled> {
     let token = Token::Named(Secret::named("TOKEN", "t"));
-    let read = pollster::block_on(teams(&Erased(http), (origin, Some(&token)), owner));
+    let read = pollster::block_on(teams(http, (origin, Some(&token)), owner));
     assert_eq!(
         crate::declared::undeclared(origin.forge(), origin.api(), &http.called()),
         Vec::<String>::new()
@@ -178,8 +174,8 @@ fn a_forge_refusing_teams_or_members_is_refused_with_the_permission_never_guesse
 fn a_forge_s_rate_limit_stops_the_read_on_each_forge_never_read_as_a_refusal() {
     let spent = Response {
         status: 403,
-        headers: vec![("x-ratelimit-remaining".to_owned(), "0".to_owned())],
-        body: b"{}".to_vec(),
+        headers: Headers::received([("x-ratelimit-remaining", "0")]),
+        body: Some(b"{}".to_vec()),
     };
     let secondary = answer(
         403,

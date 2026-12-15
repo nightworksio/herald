@@ -4,6 +4,7 @@ use herald_core::{Chore, Entry, Sent, Size, Step};
 use herald_kinds::{Bound, DestinationConfig, DestinationKind, Fault, Feeding, Placed, Placing};
 use herald_ports::Base;
 use herald_testing::{FakeSigner, ScriptedHttp, sample};
+use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
 
 use super::*;
@@ -186,11 +187,8 @@ fn a_reached_feed_is_public_declines_nothing_and_is_never_shown_a_section() {
         Some("a herald feed is served to anyone")
     );
     let reached = unset.reach(&placed, "", key()).unwrap();
-    let refusal = herald_ports::Response {
-        status: 403,
-        headers: Vec::new(),
-        body: b"{\"error\":\"forbidden\"}".to_vec(),
-    };
+    let refusal =
+        lunarlight_http::Response::new(403, Headers::new(), b"{\"error\":\"forbidden\"}".to_vec());
     assert!(!reached.declines(&refusal));
     let http = ScriptedHttp::new(Vec::new());
     assert!(matches!(

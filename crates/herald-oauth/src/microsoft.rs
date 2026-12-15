@@ -1,8 +1,8 @@
 //! Microsoft's clouds and Microsoft Entra's client credentials grant.
 
 use herald_core::Declined;
-use herald_ports::Request;
 use jiff::SignedDuration;
+use lunarlight_http::Request;
 use lunarlight_oauth::vendors::microsoft::{self, default_scope};
 use lunarlight_secret::Secret;
 

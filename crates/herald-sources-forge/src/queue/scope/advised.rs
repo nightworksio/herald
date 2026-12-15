@@ -5,7 +5,7 @@
 
 use herald_core::{Advising, Advisories, AdvisoriesFrom, Owner, Unread, Visibility};
 use herald_kinds::{Asked, Unpolled};
-use herald_ports::{DynHttp, Erased};
+use lunarlight_http::DynHttp;
 
 use super::Scoped;
 use super::pushed::Chosen;
@@ -52,7 +52,7 @@ impl Scoped {
     /// request of, each listing read through `http`.
     pub(super) async fn advisories_of(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         (asked, shown): (Asked<'_>, &[&str]),
         (advising, at): (Advising, jiff::Timestamp),
     ) -> Result<Advisories, Unpolled> {

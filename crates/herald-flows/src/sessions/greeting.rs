@@ -10,8 +10,9 @@ use std::time::Duration;
 
 use herald_core::DestinationName;
 use herald_kinds::{Connect, Effect, Session};
-use herald_ports::{Frame, Http, Response, Socket, Sockets};
+use herald_ports::{Answered as _, Answering as _, Frame, Socket, Sockets};
 use lunarlight_clock::Timer;
+use lunarlight_http::{Http, Response};
 
 /// Why a session's platform did not take it up, where it closed it first.
 const CLOSED: &str = "the connection was closed before it was taken up";
@@ -68,7 +69,7 @@ pub(crate) async fn greeted<H: Http, So: Sockets, Ti: Timer>(
     let url = match session.connect() {
         Connect::Poll(request) => {
             let response = http
-                .send(request)
+                .answer(request)
                 .await
                 .map_err(|error| error.to_string())?;
             credential_taken(&response)?;
@@ -78,7 +79,7 @@ pub(crate) async fn greeted<H: Http, So: Sockets, Ti: Timer>(
         Connect::Opening(request) => {
             let response = opening
                 .unwrap_or(http)
-                .send(request)
+                .answer(request)
                 .await
                 .map_err(|error| error.to_string())?;
             credential_taken(&response)?;

@@ -10,6 +10,7 @@ use herald_core::{
 use herald_pages::{COOKIE, Held, PENDING_PURPOSE, Pending, SIGN_IN_HEADERS};
 use herald_ports::{Activity as _, Sealing};
 use jiff::SignedDuration;
+use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
 
 use super::*;
@@ -522,26 +523,18 @@ fn a_viewer_administering_more_repositories_than_a_cookie_holds_is_not_signed_in
     let repositories: Vec<String> = (0..150)
         .map(|n| format!("acme/repository-{n:03}"))
         .collect();
-    let mut keyed: std::collections::BTreeMap<String, herald_ports::Response> = repositories
+    let mut keyed: std::collections::BTreeMap<String, lunarlight_http::Response> = repositories
         .iter()
         .map(|repository| {
             (
                 format!("https://api.github.com/repos/{repository}"),
-                herald_ports::Response {
-                    status: 200,
-                    headers: Vec::new(),
-                    body: ADMIN.as_bytes().to_vec(),
-                },
+                lunarlight_http::Response::new(200, Headers::new(), ADMIN.as_bytes().to_vec()),
             )
         })
         .collect();
     keyed.insert(
         "https://github.com/login/oauth/access_token".to_owned(),
-        herald_ports::Response {
-            status: 200,
-            headers: Vec::new(),
-            body: TOKEN.as_bytes().to_vec(),
-        },
+        lunarlight_http::Response::new(200, Headers::new(), TOKEN.as_bytes().to_vec()),
     );
     let entries = repositories
         .iter()
@@ -650,7 +643,7 @@ fn each_way_a_sign_in_cannot_be_begun_is_refused_and_named() {
         unscripted
             .refused
             .as_deref()
-            .is_some_and(|why| why.contains("nothing scripted")),
+            .is_some_and(|why| why.contains(herald_testing::UNSCRIPTED)),
         "{unscripted:?}"
     );
     let mut keyless = signing_in(

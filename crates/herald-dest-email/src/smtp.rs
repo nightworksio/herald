@@ -7,8 +7,10 @@ use herald_core::{Sent, Waits};
 use herald_kinds::Probe;
 use herald_oauth::microsoft::{self, App};
 use herald_oauth::{Held, Service, google};
-use herald_ports::{Dial, DynHttp, DynSigner, HttpError, Opening, Request, Stream, Streams};
+use herald_ports::Unread;
+use herald_ports::{Dial, DynSigner, Opening, Stream, Streams, dialled};
 use jiff::Timestamp;
+use lunarlight_http::{DynHttp, HttpError, Request, UnansweredKind};
 use lunarlight_secret::SecretText;
 
 pub use dialogue::{
@@ -209,7 +211,7 @@ impl Smtp {
         http: &dyn DynHttp,
         (signer, now): (&dyn DynSigner, Timestamp),
         waits: Waits,
-    ) -> Result<Result<Auth, String>, HttpError> {
+    ) -> Result<Result<Auth, String>, Unread> {
         let (username, oauth) = match &self.login {
             Login::Password(auth) => return Ok(Ok(auth.clone())),
             Login::Oauth { username, oauth } => (username, oauth),
@@ -239,7 +241,7 @@ impl Smtp {
         (written, places): (&Written, &[Position]),
         signing: (&dyn DynSigner, Timestamp),
         waits: Waits,
-    ) -> Result<Sent, HttpError> {
+    ) -> Result<Sent, Unread> {
         let auth = match self.auth(http, signing, waits).await? {
             Ok(auth) => auth,
             Err(why) => return Ok(Sent::Refused(why)),
@@ -281,12 +283,13 @@ impl Smtp {
         auth: &Auth,
         errand: Errand<'_>,
         waits: Waits,
-    ) -> Result<Sent, HttpError> {
+    ) -> Result<Sent, Unread> {
+        let place = dialled(&self.host, self.port);
         let mut stream = streams.open(&self.host, self.port, self.opening).await?;
         let starttls = self.opening == Opening::StartTls;
         let mut session = Session::new(&self.hello, starttls, auth, errand, waits);
         let mut replies = Replies::default();
-        let mut reply = match read(&mut *stream, &mut replies).await? {
+        let mut reply = match read((&mut *stream, &place), &mut replies).await? {
             Ok(reply) => Some(reply),
             Err(garbled) => return Ok(Sent::Refused(garbled.why().to_owned())),
         };
@@ -304,12 +307,12 @@ impl Smtp {
                 }
                 Act::Quit(sent) => {
                     drop(stream.write(SecretText::plain("QUIT\r\n")).await);
-                    drop(read(&mut *stream, &mut replies).await);
+                    drop(read((&mut *stream, &place), &mut replies).await);
                     return Ok(sent);
                 }
             };
             stream.write(said).await?;
-            reply = match read(&mut *stream, &mut replies).await? {
+            reply = match read((&mut *stream, &place), &mut replies).await? {
                 Ok(reply) => Some(reply),
                 Err(garbled) => return Ok(Sent::Refused(garbled.why().to_owned())),
             };
@@ -323,7 +326,7 @@ impl Smtp {
 ///
 /// When the connection broke or closed before a whole reply.
 async fn read(
-    stream: &mut dyn Stream,
+    (stream, place): (&mut dyn Stream, &SecretText),
     replies: &mut Replies,
 ) -> Result<Result<Reply, Garbled>, HttpError> {
     loop {
@@ -334,9 +337,11 @@ async fn read(
         }
         let bytes = stream.read().await?;
         if bytes.is_empty() {
-            return Err(HttpError::unreachable(format!(
-                "{SMTP} closed the connection before its reply"
-            )));
+            return Err(HttpError::new(
+                UnansweredKind::Broken,
+                place,
+                format!("{SMTP} closed the connection before its reply"),
+            ));
         }
         replies.take(&bytes);
     }

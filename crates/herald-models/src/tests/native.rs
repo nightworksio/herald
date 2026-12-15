@@ -1,3 +1,5 @@
+use lunarlight_http::Headers;
+
 use super::*;
 
 pub(super) fn questions(options: &Options) -> [Question<'_>; 1] {
@@ -14,11 +16,7 @@ pub(super) fn answered(
 ) -> Result<BTreeMap<String, Answer>, Unanswered> {
     let options = options();
     model(speaks, None, KeyHeader::Bearer).answers(
-        &Response {
-            status: 200,
-            headers: Vec::new(),
-            body: body.to_string().into_bytes(),
-        },
+        &Response::new(200, Headers::new(), body.to_string().into_bytes()),
         &questions(&options),
     )
 }

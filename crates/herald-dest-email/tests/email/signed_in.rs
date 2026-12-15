@@ -534,7 +534,7 @@ fn a_route_written_with_separately_reads_back_as_written() {
     assert!(!unsaid.contains("separately"), "{unsaid}");
 }
 
-fn sent_through(email: &Email) -> Vec<herald_ports::Request> {
+fn sent_through(email: &Email) -> Vec<lunarlight_http::Request> {
     let http = herald_testing::ScriptedHttp::new(vec![
         crate::common::token(3600),
         crate::common::answer(202, &[], ""),

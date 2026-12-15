@@ -10,9 +10,10 @@ use herald_core::{
     hand_over_capability,
 };
 use herald_kinds::{Approval, HandOver, TokenApprover};
-use herald_ports::{Actions, Http, Signer, Store, Version};
+use herald_ports::{Actions, Signer, Store, Version};
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
+use lunarlight_http::Http;
 
 use super::signing::{SOURCELESS, written};
 use super::steps::approvable;
@@ -268,7 +269,7 @@ async fn held_to<A: Actions>(
     actions: &A,
     approver: &dyn TokenApprover,
     (api, token): (
-        &dyn herald_ports::DynHttp,
+        &dyn lunarlight_http::DynHttp,
         &lunarlight_secret::Secret<String>,
     ),
     (record, login, now): (&ApproveToken, &str, Timestamp),

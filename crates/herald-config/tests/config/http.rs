@@ -2,8 +2,10 @@
 //! read with its defaults, and every value it cannot keep named by key.
 
 use herald_config::load;
-use herald_ports::{Outbound, Proxy, Retry, Roots};
+use herald_ports::{Outbound, Retry};
 use jiff::SignedDuration;
+use lunarlight_egress::{Proxy, Roots};
+use lunarlight_secret::SecretText;
 
 const EXAMPLE: &str = r#"version = 1
 
@@ -79,9 +81,9 @@ fn every_http_setting_is_read() {
         Outbound {
             connect: SignedDuration::from_secs(3),
             total: SignedDuration::from_mins(1),
-            proxy: Proxy::At("https://proxy.example:3128".to_owned()),
+            proxy: Proxy::At(SecretText::plain("https://proxy.example:3128")),
             roots: Some(Roots {
-                file: "ca.pem".to_owned(),
+                origin: "ca.pem".to_owned(),
                 pem: CA.to_owned(),
             }),
             body: 64 << 20,
@@ -92,7 +94,7 @@ fn every_http_setting_is_read() {
             },
         }
     );
-    for (written, proxy) in [("environment", Proxy::Environment), ("none", Proxy::None)] {
+    for (written, proxy) in [("environment", Proxy::Environment), ("none", Proxy::Direct)] {
         let config = load(
             "herald.toml",
             &format!("{EXAMPLE}\n[http]\nproxy = \"{written}\"\n"),

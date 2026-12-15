@@ -12,15 +12,13 @@ mod conformance {
     use std::sync::Mutex;
 
     use herald_core::{DestinationName, Entry, Identity, Key, RouteId, Subscription};
-    use herald_ports::{
-        Boxed, Http, HttpError, Ledger, Method, Pins, Request, Response, Schedules, StoreError,
-        Subscriptions, Written,
-    };
+    use herald_ports::{Boxed, Ledger, Pins, Schedules, StoreError, Subscriptions, Written};
     use herald_records::{RecordBackend, Wrote};
     use herald_store_repo_variables::{
         LockLease, LockPatience, RepoVariables, RepoVariablesStore, Writer,
     };
     use herald_testing::store_conformance;
+    use lunarlight_http::{Http, HttpError, Method, Request, Response};
     use lunarlight_secret::Secret;
     use serde_json::{Value, json};
 
@@ -69,14 +67,14 @@ mod conformance {
         Response {
             status,
             headers: if dated {
-                vec![("Date".to_owned(), NOW.to_owned())]
+                lunarlight_http::Headers::received([("Date", NOW)])
             } else {
-                Vec::new()
+                lunarlight_http::Headers::new()
             },
             body: if body.is_null() {
-                Vec::new()
+                Some(Vec::new())
             } else {
-                body.to_string().into_bytes()
+                Some(body.to_string().into_bytes())
             },
         }
     }
@@ -131,7 +129,7 @@ mod conformance {
                     };
                     answer(status, &Value::Null, dated)
                 }
-                Method::Put => answer(400, &Value::Null, dated),
+                Method::Put | Method::Head => answer(400, &Value::Null, dated),
             }
         }
 
@@ -553,7 +551,7 @@ mod conformance {
 
     impl Http for Unreachable {
         async fn send(&self, _: Request) -> Result<Response, HttpError> {
-            Err(HttpError::TimedOut)
+            Err(herald_testing::late())
         }
     }
 
@@ -568,7 +566,8 @@ mod conformance {
                     .entry(&key())
             ),
             Err(StoreError::Unavailable {
-                reason: "the host did not answer in time".to_owned()
+                reason: "https://elsewhere.example did not answer in time: no answer is scripted"
+                    .to_owned()
             })
         );
     }

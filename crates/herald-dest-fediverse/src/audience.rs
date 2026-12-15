@@ -3,7 +3,8 @@
 //! that approves each follower is private (ADR-0067).
 
 use herald_kinds::{Audience, UNADVISED};
-use herald_ports::Http;
+use herald_ports::{Answered as _, Answering as _};
+use lunarlight_http::Http;
 use serde_json::Value;
 
 use crate::mastodon::Mastodon;
@@ -19,12 +20,12 @@ pub(crate) const REQUESTS: usize = 1;
 
 /// Who may read the statuses `mastodon`'s route posts, asked through
 /// `http`.
-pub(crate) async fn audience<H: Http>(mastodon: &Mastodon, http: &H) -> Audience {
+pub(crate) async fn audience<H: Http + ?Sized>(mastodon: &Mastodon, http: &H) -> Audience {
     if mastodon.route.visibility != Visibility::Private {
         return Audience::Public(UNADVISED.to_owned());
     }
     let answer = match http
-        .send(get(mastodon, "/api/v1/accounts/verify_credentials"))
+        .answer(get(mastodon, "/api/v1/accounts/verify_credentials"))
         .await
     {
         Ok(answer) if answer.succeeded() => answer,
@@ -40,7 +41,7 @@ pub(crate) async fn audience<H: Http>(mastodon: &Mastodon, http: &H) -> Audience
             ));
         }
     };
-    let said: Value = serde_json::from_slice(&answer.body).unwrap_or_default();
+    let said: Value = serde_json::from_slice(answer.whole()).unwrap_or_default();
     match said.get("locked").and_then(Value::as_bool) {
         Some(true) => Audience::Private,
         Some(false) => Audience::Public(

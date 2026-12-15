@@ -1,8 +1,8 @@
 use herald_core::Permission;
 use herald_kinds::Gesture;
-use herald_ports::Method;
 use herald_testing::ScriptedHttp;
 use jiff::Timestamp;
+use lunarlight_http::{Headers, Method, UnansweredKind};
 use lunarlight_secret::Secret;
 
 use super::*;
@@ -51,11 +51,7 @@ pub(super) fn entered(id: Option<&str>) -> Entered {
 }
 
 pub(super) fn answer(status: u16, body: &Value) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }
+    Response::new(status, Headers::new(), body.to_string().into_bytes())
 }
 
 fn handed(
@@ -67,7 +63,7 @@ fn handed(
     (http, handed)
 }
 
-pub(super) fn bearer(request: &herald_ports::Request) -> Vec<String> {
+pub(super) fn bearer(request: &lunarlight_http::Request) -> Vec<String> {
     request
         .headers
         .iter()
@@ -150,11 +146,7 @@ fn github_s_answer_queues_refuses_or_is_lost_and_a_refusal_never_shows_the_crede
         ),
         answer(200, &json!({ "data": { "enqueuePullRequest": null } })),
         answer(200, &json!({ "data": null })),
-        Response {
-            status: 200,
-            headers: Vec::new(),
-            body: b"not json".to_vec(),
-        },
+        Response::new(200, Headers::new(), b"not json".to_vec()),
     ] {
         let status = lost.status;
         let (_, handed) = handed(&writer, vec![lost]);
@@ -362,11 +354,7 @@ fn github_s_answer_to_a_dequeue_takes_out_refuses_or_is_lost_without_the_credent
             200,
             &json!({ "data": { "enqueuePullRequest": { "mergeQueueEntry": { "id": "MQE_1" } } } }),
         ),
-        Response {
-            status: 200,
-            headers: Vec::new(),
-            body: b"not json".to_vec(),
-        },
+        Response::new(200, Headers::new(), b"not json".to_vec()),
     ] {
         let status = lost.status;
         let (_, took) = took_out(&writer, vec![lost]);
@@ -426,11 +414,7 @@ fn gitlab_cancels_the_merge_request_s_auto_merge_which_takes_it_off_the_train() 
         answer(200, &json!({ "id": 1 })),
         answer(500, &json!({})),
         answer(408, &json!({})),
-        Response {
-            status: 201,
-            headers: Vec::new(),
-            body: b"not json".to_vec(),
-        },
+        Response::new(201, Headers::new(), b"not json".to_vec()),
     ] {
         let status = lost.status;
         let (_, took) = took_out(&writer, vec![lost]);
@@ -522,9 +506,9 @@ fn the_cancel_gitlab_takes_follows_its_major_and_minor_version() {
         assert_eq!(cancels(version), calls, "{version}");
     }
     assert_eq!(
-        cancelling(&Err(HttpError::Unreachable {
-            reason: "down".to_owned()
-        })),
+        cancelling(&Err(
+            herald_testing::unanswered(UnansweredKind::Broken).into()
+        )),
         older
     );
     assert_eq!(

@@ -89,7 +89,7 @@ fn asking_polled(
         token: None,
         choice,
     };
-    let http = Erased(http as &dyn DynHttp);
+    let http = http as &dyn DynHttp;
     let asked = pollster::block_on(asking.asked(&http, cursor))?;
     let runs = asking.read(&asked, &repository())?;
     Ok((asked.changed(), runs))

@@ -15,9 +15,10 @@ use futures_util::stream::{FuturesUnordered, StreamExt};
 use herald_config::HeldSessions;
 use herald_core::{Asked, DestinationName, Place, Pressed};
 use herald_kinds::{Connect, Effect, Interacted, Replying, Session};
-use herald_ports::{Frame, Http, Positions, Response, Socket, Sockets, Store};
+use herald_ports::{Answered as _, Answering as _, Frame, Positions, Socket, Sockets, Store};
 use jiff::Timestamp;
 use lunarlight_clock::{Clock, Timer};
+use lunarlight_http::{Http, Response};
 
 use crate::command_answers::{
     completed, deferral, press_deferral, replied, unanswerable, unlisted,
@@ -305,7 +306,7 @@ where
         loop {
             let url = match session.connect() {
                 Connect::Poll(request) => {
-                    let polled = match meanwhile(&mut taking, http.send(request)).await {
+                    let polled = match meanwhile(&mut taking, http.answer(request)).await {
                         Ok(response) if response.refuses_credential() => {
                             let reason = refused(&*session, &response);
                             return self.stop(name, reason, &mut taking).await;
@@ -334,7 +335,7 @@ where
                 }
                 Connect::Socket(url) => Ok(url),
                 Connect::Opening(request) => {
-                    match meanwhile(&mut taking, opening.unwrap_or(http).send(request)).await {
+                    match meanwhile(&mut taking, opening.unwrap_or(http).answer(request)).await {
                         Ok(response) if response.refuses_credential() => {
                             let reason = refused(&*session, &response);
                             return self.stop(name, reason, &mut taking).await;
@@ -578,7 +579,7 @@ where
                 };
             if let Some(request) = interacting.complete(&replying, &projects)
                 && let Err(trouble) = http
-                    .send(request)
+                    .answer(request)
                     .await
                     .map_err(|error| error.to_string())
                     .and_then(|response| interacting.accepted(&response))

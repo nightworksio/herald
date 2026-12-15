@@ -3,9 +3,9 @@
 use herald_core::Kind;
 use herald_core::PrereleaseRule;
 use herald_core::itself::unversioned;
-use herald_ports::Response;
 use herald_sources_forge::{Forge, Hooked, Origin, Repository, Signals, SourceOptions, Token};
 use herald_wire::SourceError;
+use lunarlight_http::{Headers, Response};
 use lunarlight_secret::Secret;
 use proptest::prelude::*;
 use serde_json::{Value, json};
@@ -15,11 +15,7 @@ const RELEASES: &str = include_str!("../../fixtures/forgejo/releases.json");
 const REPOSITORY: &str = include_str!("../../fixtures/forgejo/repository.json");
 
 fn answer(status: u16, body: &str) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.as_bytes().to_vec(),
-    }
+    Response::new(status, Headers::new(), body.as_bytes().to_vec())
 }
 
 fn forgejo() -> Repository {
@@ -267,7 +263,7 @@ proptest! {
     #[test]
     fn any_bytes_are_an_event_nothing_or_an_error(bytes in proptest::collection::vec(any::<u8>(), 0..512)) {
         let _ = Forge::Forgejo.event(&bytes, PrereleaseRule::default());
-        let response = Response { status: 200, headers: Vec::new(), body: bytes };
+        let response = Response::new(200, Headers::new(), bytes);
         let _ = Forge::Forgejo.releases(&forgejo(), &response, (herald_wire::PARSE_LIMIT, PrereleaseRule::default()));
         let _ = Forge::Forgejo.release(&forgejo(), &response, PrereleaseRule::default());
     }

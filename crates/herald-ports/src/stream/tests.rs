@@ -1,8 +1,9 @@
 use std::future::ready;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use super::*;
 use lunarlight_secret::Secret;
+
+use super::*;
 
 /// Streams that open every connection asked for, keeping what each is
 /// asked to do.
@@ -69,7 +70,7 @@ fn opened(
 }
 
 fn refused(at: &str) -> HttpError {
-    HttpError::Refused { url: at.to_owned() }
+    crate::out_of_reach(&SecretText::plain(at))
 }
 
 const fn dial(host: &str, port: u16, opening: Opening) -> Dial<'_> {
@@ -142,9 +143,11 @@ fn a_connection_upgraded_in_place_carries_no_secret_before_its_upgrade() {
     pollster::block_on(stream.write(SecretText::plain("EHLO example.org"))).unwrap();
     assert_eq!(
         pollster::block_on(stream.write(secret())),
-        Err(HttpError::Unconnected {
-            reason: CLEARTEXT.to_owned()
-        })
+        Err(HttpError::new(
+            UnansweredKind::Unconnected,
+            &SecretText::plain("smtp.example.org:587"),
+            CLEARTEXT
+        ))
     );
     assert_eq!(pollster::block_on(stream.read()), Ok(b"220\r\n".to_vec()));
     pollster::block_on(stream.start_tls()).unwrap();
@@ -169,9 +172,11 @@ fn a_host_that_opens_no_connection_refuses_each_and_names_the_ways_that_need_non
     let refused = pollster::block_on(Unstreamed.open("smtp.example.org", 465, Opening::Tls)).err();
     assert_eq!(
         refused,
-        Some(HttpError::Unconnected {
-            reason: UNSTREAMED.to_owned()
-        })
+        Some(HttpError::new(
+            UnansweredKind::Unconnected,
+            &SecretText::plain("smtp.example.org:465"),
+            UNSTREAMED
+        ))
     );
     assert!(UNSTREAMED.contains("ses, mailgun, gmail, graph, postmark or resend"));
 }

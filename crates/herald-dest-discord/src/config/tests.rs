@@ -1,6 +1,6 @@
 use herald_core::{ReadBack, Waits, Wording};
 use herald_kinds::{Connect, Effect};
-use herald_ports::Method;
+use lunarlight_http::{Headers, Method};
 use serde_json::{Value, json};
 
 use super::*;
@@ -289,11 +289,7 @@ fn asked(interacting: &Interacting) -> Asked {
 }
 
 fn response(status: u16, body: &Value) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }
+    Response::new(status, Headers::new(), body.to_string().into_bytes())
 }
 
 #[test]

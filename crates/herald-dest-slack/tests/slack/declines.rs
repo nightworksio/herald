@@ -4,14 +4,15 @@
 use herald_core::media::JSON;
 use herald_dest_slack::{RouteOptions, Slack};
 use herald_kinds::Reach;
-use herald_ports::{Credential, Response};
+use herald_ports::Credential;
+use lunarlight_http::{Headers, Response};
 use lunarlight_secret::Secret;
 
 fn answered(body: &str) -> Response {
     Response {
         status: 403,
-        headers: vec![("Content-Type".to_owned(), JSON.to_owned())],
-        body: body.as_bytes().to_vec(),
+        headers: Headers::received([("Content-Type", JSON)]),
+        body: Some(body.as_bytes().to_vec()),
     }
 }
 

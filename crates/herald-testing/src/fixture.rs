@@ -1,12 +1,12 @@
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 
-use herald_ports::{Http, HttpError, Request, Response};
+use herald_core::itself::unversioned;
+use herald_ports::{Answered as _, Asking as _};
+use lunarlight_http::{Headers, Http, HttpError, Request, Response, UnansweredKind};
+use lunarlight_secret::{SecretText, Segment};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-
-use herald_core::itself::unversioned;
-use lunarlight_secret::{SecretText, Segment};
 
 use crate::audit::{credentials, secret_header};
 use crate::lock;
@@ -74,25 +74,22 @@ impl Answer {
     fn of(response: &Response) -> Self {
         Self {
             status: response.status,
-            headers: response.headers.iter().cloned().collect(),
-            body: body(&response.body),
+            headers: response
+                .headers
+                .iter()
+                .map(|(name, value)| (name.clone(), value.expose().to_string()))
+                .collect(),
+            body: body(response.whole()),
         }
     }
 
     fn response(&self) -> Response {
-        Response {
-            status: self.status,
-            headers: self
-                .headers
-                .iter()
-                .map(|(name, value)| (name.clone(), value.clone()))
-                .collect(),
-            body: match &self.body {
-                None => Vec::new(),
-                Some(Value::String(text)) => text.clone().into_bytes(),
-                Some(json) => json.to_string().into_bytes(),
-            },
-        }
+        let body = match &self.body {
+            None => Vec::new(),
+            Some(Value::String(text)) => text.clone().into_bytes(),
+            Some(json) => json.to_string().into_bytes(),
+        };
+        Response::new(self.status, Headers::received(self.headers.clone()), body)
     }
 }
 
@@ -262,6 +259,9 @@ impl Replay {
     }
 }
 
+/// Why a replay refuses a request its fixture does not expect next.
+const UNRECORDED: &str = "the fixture expects another request next";
+
 impl Http for Replay {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
         let recorded = Recorded::of(&request);
@@ -279,7 +279,11 @@ impl Http for Replay {
                 );
                 let got = serde_json::to_string(&recorded).unwrap_or_default();
                 state.1.push(format!("expected {wanted}, got {got}"));
-                Err(HttpError::Refused { url: recorded.url })
+                Err(HttpError::new(
+                    UnansweredKind::Refused,
+                    &request.url,
+                    UNRECORDED,
+                ))
             }
         }
     }
@@ -330,6 +334,9 @@ impl<H: Http> Http for Recorder<H> {
         let recorded = Recorded::of(&request);
         lock(&self.secrets).extend(secrets(&request));
         let response = self.inner.send(request).await?;
+        if response.body.is_none() {
+            return Ok(response);
+        }
         let exchange = Exchange {
             request: recorded,
             response: Answer::of(&response),

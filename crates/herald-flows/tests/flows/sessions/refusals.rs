@@ -43,16 +43,13 @@ async fn a_command_with_no_place_whose_asker_cannot_be_told_says_both() {
     for (script, unsent) in [
         (
             Vec::new(),
-            unscripted("POST", &format!("https://discord.com/api/v10{callback}")),
+            unscripted("https://discord.com/api/v10/interactions/900/[REDACTED]/callback"),
         ),
         (
             vec![answer(&callback, 204, "")],
-            unscripted(
-                "PATCH",
-                &format!(
-                    "https://discord.com/api/v10/webhooks/{APPLICATION}/{TOKEN}/messages/@original"
-                ),
-            ),
+            unscripted(&format!(
+                "https://discord.com/api/v10/webhooks/{APPLICATION}/[REDACTED]/messages/@original"
+            )),
         ),
     ] {
         let sockets = ScriptedSockets::opening(vec![Ok(vec![
@@ -72,9 +69,13 @@ async fn a_command_with_no_place_whose_asker_cannot_be_told_says_both() {
     }
 }
 
-/// Why a request nothing was scripted for was not sent.
-fn unscripted(method: &str, url: &str) -> String {
-    format!("the host could not be reached: nothing scripted for {method} {url}")
+/// Why a request to `url`, as an error shows it, that nothing was scripted
+/// for was not answered.
+fn unscripted(url: &str) -> String {
+    format!(
+        "{url} broke off before it answered: {}",
+        herald_testing::UNSCRIPTED
+    )
 }
 
 #[tokio::test(start_paused = true)]

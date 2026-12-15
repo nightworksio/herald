@@ -13,7 +13,7 @@ use herald_compose::Reach;
 use herald_core::{Chore, Entry, Facts, Sent, Step};
 use herald_dest_discord::{Credential, Discord, DiscordMarkers, RouteOptions};
 use herald_native::NativeHttp;
-use herald_ports::{HttpError, Markers};
+use herald_ports::{Markers, Unread};
 use herald_testing::sample::{announcement, delivery, marker, route_marker};
 use herald_testing::{Ids, Recorder, Scrub};
 use lunarlight_secret::Secret;
@@ -84,7 +84,7 @@ fn webhook(url: &Secret<String>, forum: bool) -> Discord {
     )
 }
 
-fn landed(step: &dyn fmt::Debug, sent: Result<Sent, HttpError>) -> Result<Facts, String> {
+fn landed(step: &dyn fmt::Debug, sent: Result<Sent, Unread>) -> Result<Facts, String> {
     match sent {
         Ok(Sent::Landed(facts)) => Ok(facts),
         Ok(Sent::RetryAfter(wait)) => Err(format!(

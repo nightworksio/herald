@@ -6,11 +6,11 @@ use herald_core::{
 };
 use herald_kinds::{Permit, Poll, Probed, Unpolled, When, declares};
 use herald_testing::{ScriptedHttp, undeclared};
+use herald_wire::oci::Failure;
 use jiff::Timestamp;
 
 use super::super::image::{Image, invalid};
 use super::*;
-use herald_wire::oci::Failure;
 
 const REGISTRY: &str = "https://registry.example";
 
@@ -64,7 +64,7 @@ fn config(created: &str) -> Response {
 
 fn undated(response: Response) -> Response {
     Response {
-        headers: Vec::new(),
+        headers: Headers::new(),
         ..response
     }
 }

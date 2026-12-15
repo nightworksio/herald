@@ -9,9 +9,10 @@ use herald_dest_teams::{
     ACTIVITY, CHANNEL, Cloud, DestinationOptions, Hosts, Interacting, MARKUP, Reply, bot_profile,
 };
 use herald_kinds::{Carried, DestinationConfig, Interacts, Post, Read, Replying, Said, Vouched};
-use herald_ports::{Base, Method, Request, Response};
+use herald_ports::Base;
 use herald_testing::{FakeSecrets, ScriptedHttp};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_http::{Headers, Method, Request, Response};
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::{Value, json};
 
@@ -260,11 +261,8 @@ fn a_bot_answers_in_its_card_markup_and_says_only_teams_error_code_back() {
     );
     assert_eq!(bot.answering().commands, every_command());
     assert_eq!(bot.answering().replies, Replies::Public);
-    let answer = |status, body: &str| Response {
-        status,
-        headers: Vec::new(),
-        body: body.as_bytes().to_vec(),
-    };
+    let answer =
+        |status, body: &str| Response::new(status, Headers::new(), body.as_bytes().to_vec());
     assert_eq!(bot.accepted(&answer(201, "")), Ok(()));
     assert_eq!(
         bot.accepted(&answer(403, "")),
@@ -555,10 +553,12 @@ fn an_answer_replies_to_the_member_s_message_as_cards_through_the_service_its_ac
 fn signed_in(token: &str) -> Response {
     Response {
         status: 200,
-        headers: Vec::new(),
-        body: json!({ "access_token": token, "expires_in": 3600 })
-            .to_string()
-            .into_bytes(),
+        headers: Headers::new(),
+        body: Some(
+            json!({ "access_token": token, "expires_in": 3600 })
+                .to_string()
+                .into_bytes(),
+        ),
     }
 }
 
@@ -585,7 +585,7 @@ fn an_answer_carries_the_bot_s_token_to_its_service_origin_alone_signing_in_once
             pollster::block_on(signed.authorised(&http, answering_request(url), now)).unwrap();
         assert_eq!(ready.url.redacted(), url);
         assert_eq!(
-            ready.headers,
+            ready.headers.iter().as_slice(),
             [(
                 "Authorization".to_owned(),
                 SecretText::plain("Bearer ").and_secret(Secret::named(
@@ -616,12 +616,12 @@ fn an_answer_carries_the_bot_s_token_to_its_service_origin_alone_signing_in_once
         );
     }
     assert_eq!(http.asked().len(), 1);
-    let refused = ScriptedHttp::new(vec![Response {
-        status: 401,
-        headers: Vec::new(),
-        body: br#"{"error":"invalid_client","error_codes":[7000215],"error_description":"latest"}"#
+    let refused = ScriptedHttp::new(vec![Response::new(
+        401,
+        Headers::new(),
+        br#"{"error":"invalid_client","error_codes":[7000215],"error_description":"latest"}"#
             .to_vec(),
-    }]);
+    )]);
     let unsigned =
         pollster::block_on(bot().authorised(&refused, answering_request(url), now)).unwrap_err();
     assert!(
@@ -713,13 +713,7 @@ fn a_bot_takes_activities_where_its_table_says_so_and_a_layer_serves_an_endpoint
 
 #[test]
 fn a_sign_in_that_asks_herald_to_wait_leaves_the_answer_unsent_for_the_table_s_wait() {
-    let limited = || {
-        ScriptedHttp::new(vec![Response {
-            status: 429,
-            headers: Vec::new(),
-            body: Vec::new(),
-        }])
-    };
+    let limited = || ScriptedHttp::new(vec![Response::new(429, Headers::new(), Vec::new())]);
     let now = Timestamp::from_second(1_800_000_000).unwrap();
     let url = "https://smba.trafficmanager.net/emea/v3/conversations/a/activities/1";
     let unsent = |interacting: &dyn Interacts| {

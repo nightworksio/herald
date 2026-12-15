@@ -6,14 +6,17 @@ use serde_json::json;
 use super::super::tests::{ok, reader, refused};
 use crate::{Forge, Origin, SourceOptions};
 
-fn commit(verified: bool, email: &str) -> herald_ports::Response {
+fn commit(verified: bool, email: &str) -> lunarlight_http::Response {
     ok(&json!({
         "parents": [{ "sha": "h1" }, { "sha": "b1" }],
         "commit": { "committer": { "email": email }, "verification": { "verified": verified } },
     }))
 }
 
-fn made(forge: Forge, answers: Vec<herald_ports::Response>) -> (ScriptedHttp, Option<Vec<String>>) {
+fn made(
+    forge: Forge,
+    answers: Vec<lunarlight_http::Response>,
+) -> (ScriptedHttp, Option<Vec<String>>) {
     let http = ScriptedHttp::new(answers);
     let made = pollster::block_on(reader(forge).forge_made(&http, ("h2", None))).unwrap();
     (http, made)

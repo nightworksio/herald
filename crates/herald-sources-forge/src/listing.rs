@@ -3,8 +3,9 @@
 
 use herald_core::{Cursor, Validators};
 use herald_kinds::Unpolled;
-use herald_ports::{DynHttp, Erased, Http as _, Request, Response};
+use herald_ports::{Answered as _, Answering as _};
 use jiff::Timestamp;
+use lunarlight_http::{DynHttp, Request, Response};
 
 use crate::forge::validators;
 use crate::limited::checked;
@@ -48,7 +49,7 @@ impl Asked {
     /// where `ordered` says, and read back as far as `cursor` says, each
     /// item dated by when it was last changed (ADR-0128).
     pub(crate) async fn asked(
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         (origin, token): (&Origin, Option<&Token>),
         (path, what): (&str, &'static str),
         (cursor, key): (Option<&Cursor>, &str),
@@ -61,7 +62,7 @@ impl Asked {
         let (kept, first) = first(http, request, (cursor, key), conditional).await?;
         let parse = origin.reading().parse;
         let numbered = |number: usize| origin.get(&format!("{path}&page={number}"), token);
-        let held = |page: &Response| Held::dated((Stamp::listed(UPDATED_AT), parse), &page.body);
+        let held = |page: &Response| Held::dated((Stamp::listed(UPDATED_AT), parse), page.whole());
         let further = Further::of(origin, token, what);
         let read = back(http, further, ((first, url), before), &numbered, &held).await?;
         Ok(Self {
@@ -76,7 +77,7 @@ impl Asked {
     /// The listing `request` asks of `forge` through `http`, conditional on
     /// what `cursor` keeps under `key`: its first page alone.
     pub(crate) async fn requested(
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         (forge, request): (Forge, Request),
         (cursor, key): (Option<&Cursor>, &str),
     ) -> Result<Self, Unpolled> {
@@ -108,7 +109,7 @@ impl Asked {
         let mut bodies = Vec::new();
         for page in self.read.pages() {
             checked(self.forge, what, page)?;
-            bodies.push(page.body.as_slice());
+            bodies.push(page.whole());
         }
         Ok((validators(self.read.first()), bodies))
     }
@@ -173,7 +174,7 @@ impl Ordered {
 /// The validators `cursor` keeps under `key`, and the answer to `request`
 /// asked through `http`, conditional on them where `conditional`.
 async fn first(
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     request: Request,
     (cursor, key): (Option<&Cursor>, &str),
     conditional: bool,
@@ -184,7 +185,7 @@ async fn first(
         asked.and_then(|kept| kept.etag.as_deref()),
         asked.and_then(|kept| kept.last_modified.as_deref()),
     );
-    let answer = http.send(request).await.map_err(Unpolled::unreachable)?;
+    let answer = http.answer(request).await.map_err(Unpolled::unreachable)?;
     Ok((kept, answer))
 }
 

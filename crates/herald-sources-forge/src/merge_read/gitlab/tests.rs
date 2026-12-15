@@ -338,7 +338,7 @@ fn an_approval_noted_within_the_skew_after_the_latest_push_proves_nothing() {
 
 #[test]
 fn a_label_removed_by_a_deleted_account_takes_it_out_and_other_actions_are_no_mark() {
-    let read = |events: Value, answers: Vec<herald_ports::Response>| {
+    let read = |events: Value, answers: Vec<lunarlight_http::Response>| {
         let mut all = vec![
             ok(&merge("h1")),
             ok(&events),
@@ -386,7 +386,7 @@ fn one_gitlab_names_no_id_for_holds_no_role() {
     };
     let role = pollster::block_on(role(
         &super::super::tests::reader(Forge::GitLab),
-        &Erased(&http),
+        &http,
         &nameless,
     ));
     assert_eq!(role.unwrap(), herald_kinds::Holds::Unsaid);

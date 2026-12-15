@@ -99,7 +99,7 @@ fn a_record_that_cannot_be_read_ends_status_with_1_and_says_why() {
     let setup = setup(CONFIG);
     let world = World::default();
     announced(&setup, &world, 200);
-    world.state.lock().unwrap().failing = Some(herald_ports::Method::Get);
+    world.state.lock().unwrap().failing = Some(lunarlight_http::Method::Get);
     let unread = herald(&setup, &world, &["status"]);
     assert_eq!((unread.code, unread.out.as_str()), (STOPPED, ""));
     assert!(

@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use lunarlight_http::Headers;
 use serde_json::{Value, json};
 
 use super::*;
@@ -107,7 +108,7 @@ fn doctor_says_what_a_source_announcing_issues_cannot_hear() {
 #[test]
 fn a_gitlab_member_s_hook_sends_what_its_own_signals_take_confidential_issues_only_where_asked() {
     use herald_kinds::Polling;
-    use herald_ports::Response;
+    use lunarlight_http::Response;
     use lunarlight_secret::Secret;
 
     let member = herald_core::Listed {
@@ -123,11 +124,8 @@ fn a_gitlab_member_s_hook_sends_what_its_own_signals_take_confidential_issues_on
         language: None,
         linked: None,
     };
-    let answer = |status: u16, body: &str| Response {
-        status,
-        headers: Vec::new(),
-        body: body.as_bytes().to_vec(),
-    };
+    let answer =
+        |status: u16, body: &str| Response::new(status, Headers::new(), body.as_bytes().to_vec());
     let quiet = BTreeMap::from([(
         "a".to_owned(),
         crate::Override {

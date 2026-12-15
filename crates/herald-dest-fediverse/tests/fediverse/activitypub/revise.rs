@@ -5,10 +5,10 @@ use std::sync::Mutex;
 
 use herald_core::{Entry, Facts, Revision, Sent, Signal, Step};
 use herald_dest_fediverse::{ActivityPub, ActorRouteOptions, Audience};
-use herald_ports::{Http, HttpError, Request, Response};
 use herald_testing::FakeSigner;
 use herald_testing::sample::announcement;
 use jiff::Timestamp;
+use lunarlight_http::{Headers, Http, HttpError, Request, Response};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
@@ -44,11 +44,7 @@ struct Accepting(Mutex<Vec<Request>>);
 impl Http for Accepting {
     fn send(&self, request: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
         self.0.lock().unwrap().push(request);
-        std::future::ready(Ok(Response {
-            status: 202,
-            headers: Vec::new(),
-            body: Vec::new(),
-        }))
+        std::future::ready(Ok(Response::new(202, Headers::new(), Vec::new())))
     }
 }
 

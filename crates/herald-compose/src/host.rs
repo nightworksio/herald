@@ -4,10 +4,12 @@ use std::sync::Arc;
 
 use herald_kinds::{KvAt, SqlAt};
 use herald_ports::{
-    Base, Binding, Changed, DynInfer, Heard, Http, Kv, KvError, Outbound, Pair, Proxy, Scrubber,
-    Signer, Sql, SqlError, Stamped, Statement, Streams, Unstreamed, Verifier, Versionstamp,
+    Base, Binding, Changed, DynInfer, Heard, Kv, KvError, Outbound, Pair, Scrubber, Signer, Sql,
+    SqlError, Stamped, Statement, Streams, Unstreamed, Verifier, Versionstamp,
 };
 use lunarlight_clock::{Clock, DynTimer};
+use lunarlight_egress::Proxy;
+use lunarlight_http::Http;
 use lunarlight_secret::Secrets;
 
 /// What a platform gives herald: its ports, its variables, and the
@@ -200,7 +202,7 @@ pub fn plain(outbound: &Outbound, host: &str) -> Result<(), String> {
     if let Some(roots) = &outbound.roots {
         return Err(format!(
             "{host} cannot trust the certificate authorities in {}; remove [http] ca_file",
-            roots.file
+            roots.origin
         ));
     }
     Ok(())
@@ -208,21 +210,23 @@ pub fn plain(outbound: &Outbound, host: &str) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_secret::SecretText;
+
     use super::*;
 
     #[test]
     fn a_proxy_or_roots_a_host_cannot_use_are_refused_without_the_proxy_s_url() {
         assert_eq!(plain(&Outbound::default(), "this host"), Ok(()));
         let proxied = Outbound {
-            proxy: Proxy::At("https://user:secret@proxy.example".to_owned()),
+            proxy: Proxy::At(SecretText::plain("https://user:secret@proxy.example")),
             ..Outbound::default()
         };
         let refused = plain(&proxied, "this host").unwrap_err();
         assert!(refused.starts_with("this host cannot send"), "{refused}");
         assert!(!refused.contains("secret"), "{refused}");
         let rooted = Outbound {
-            roots: Some(herald_ports::Roots {
-                file: "ca.pem".to_owned(),
+            roots: Some(lunarlight_egress::Roots {
+                origin: "ca.pem".to_owned(),
                 pem: String::new(),
             }),
             ..Outbound::default()
@@ -232,7 +236,7 @@ mod tests {
             Err("this host cannot trust the certificate authorities in ca.pem; remove [http] ca_file".to_owned())
         );
         let unproxied = Outbound {
-            proxy: Proxy::None,
+            proxy: Proxy::Direct,
             ..Outbound::default()
         };
         assert_eq!(plain(&unproxied, "this host"), Ok(()));

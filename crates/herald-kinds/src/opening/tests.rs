@@ -16,7 +16,7 @@ pub(crate) struct Bare {
 }
 
 impl Opening for Bare {
-    fn connect(&self, base: &str) -> Result<Owned<dyn DynHttp + Send>, String> {
+    fn connect(&self, base: &str) -> Result<Box<dyn DynHttp + Send>, String> {
         Err(format!("{base} is out of reach"))
     }
 

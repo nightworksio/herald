@@ -4,7 +4,8 @@
 use std::future::ready;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use herald_ports::{Boxed, HttpError, Opening, Stream, Streams};
+use herald_ports::{Boxed, Opening, Stream, Streams};
+use lunarlight_http::HttpError;
 use lunarlight_secret::SecretText;
 
 /// One session a step would hold: the host and port it connects to, how

@@ -7,9 +7,10 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use herald_core::{Facts, Sent, Step};
 use herald_dest_email::{Email, GMAIL_BYTES, Gmail, Grant, SEND_SCOPE};
 use herald_kinds::{Probe, Reach};
-use herald_ports::{Base, Method};
+use herald_ports::Base;
 use herald_testing::ScriptedHttp;
 use jiff::SignedDuration;
+use lunarlight_http::Method;
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 

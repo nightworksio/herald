@@ -6,13 +6,14 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use herald_config::{Config, RouteConfig};
 use herald_core::{
-    Algorithm, Announcement, Entry, Event, Facts, Pinning, RouteId, SecretRef, Step, Visibility,
-    itself, status, steps,
+    Algorithm, Announcement, Entry, Event, Facts, Pinning, RouteId, STAND_IN, SecretRef, Step,
+    Visibility, itself, status, steps,
 };
 use herald_kinds::{Proving, Reached, Signing};
 use herald_peers::discovery::Instance;
 use herald_peers::jcs::canonical;
-use herald_ports::{CryptoError, Http, HttpError, Request, Response, Signer};
+use herald_ports::{CryptoError, Signer};
+use lunarlight_http::{Headers, Http, HttpError, Request, Response};
 use lunarlight_secret::Secret;
 
 use crate::announce::{PRIVATE, UNSHARED};
@@ -55,12 +56,11 @@ impl Http for Recording {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .push(request);
-        ready(Ok(Response {
-            status: status::OK,
-            headers: Vec::new(),
-            body: format!(r#"{{"id":"{DRY_ID}","access_token":"{DRY_ID}","expires_in":3600}}"#)
-                .into_bytes(),
-        }))
+        ready(Ok(Response::new(
+            status::OK,
+            Headers::new(),
+            format!(r#"{{"id":"{DRY_ID}","access_token":"{DRY_ID}","expires_in":3600}}"#),
+        )))
     }
 }
 
@@ -156,16 +156,16 @@ impl Proof {
     }
 }
 
-/// The secret `reference` names, holding no value: shown as `[REDACTED:NAME]`
-/// wherever a value would be.
+/// The secret `reference` names, holding [`STAND_IN`]: shown as
+/// `[REDACTED:NAME]` wherever a value would be.
 fn placeholder(reference: &SecretRef) -> Secret<String> {
-    Secret::named(reference.secret.clone(), String::new())
+    Secret::named(reference.secret.clone(), STAND_IN.to_owned())
 }
 
 /// What the route `id` of `config` sends to post `announcement` first:
 /// each step its delivery asks of its destination, written by the
-/// destination's own request builder, every secret a placeholder that holds
-/// no value, every id an earlier step's answer gives [`DRY_ID`], and nothing
+/// destination's own request builder, every secret a placeholder holding
+/// [`STAND_IN`], every id an earlier step's answer gives [`DRY_ID`], and nothing
 /// sent (ADR-0095). Where its pins are kept in the store, it unpins
 /// nothing: a route's first post finds no pin of its own there.
 pub async fn wired(

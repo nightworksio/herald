@@ -1,18 +1,17 @@
 //! Each source asked for what it has not seen, and each event it finds
 //! announced (ADR-0003).
 
-use futures_util::stream::{self, StreamExt};
-use herald_config::Config;
 use std::collections::{BTreeMap, BTreeSet};
 use std::iter::once;
 
+use futures_util::stream::{self, StreamExt};
+use herald_config::Config;
 use herald_core::{Cursor, Event, Identity, Polled, Signal, SourceName, fresh};
 use herald_kinds::{Expand, Poll, Polling, Pull, Unpolled};
-use herald_ports::{
-    Cursors, DynVerifier, Http, Signer, Store, StoreError, Versioned, Waiting, Written,
-};
+use herald_ports::{Cursors, DynVerifier, Signer, Store, StoreError, Versioned, Waiting, Written};
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
+use lunarlight_http::Http;
 
 use crate::announce::{
     Announced, Later, Outcome, Ports, Stop, Within, announced_within, at_once, later_kept,

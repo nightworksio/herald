@@ -3,17 +3,13 @@
 
 use herald_dest_matrix::{Matrix, RouteOptions};
 use herald_kinds::{Audience, Reach};
-use herald_ports::Response;
 use herald_testing::ScriptedHttp;
+use lunarlight_http::{Headers, Response};
 use lunarlight_secret::Secret;
 use serde_json::json;
 
 fn answer(body: &serde_json::Value) -> Response {
-    Response {
-        status: 200,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }
+    Response::new(200, Headers::new(), body.to_string().into_bytes())
 }
 
 #[test]

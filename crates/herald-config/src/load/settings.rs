@@ -6,8 +6,10 @@ use std::ops::Range;
 
 use herald_core::{Duration, Inbound, RecordKind, Sandbox, Size};
 use herald_kinds::ConfiguredStore;
-use herald_ports::{Outbound, Proxy, Retry, Roots, Scrubber};
+use herald_ports::{Outbound, Retry, Scrubber};
 use jiff::SignedDuration;
+use lunarlight_egress::{Proxy, Roots};
+use lunarlight_secret::SecretText;
 use toml::Spanned;
 
 use super::{Loader, Value};
@@ -39,9 +41,9 @@ impl Loader<'_> {
         let proxy = file.proxy.map_or(Proxy::Environment, |proxy| {
             match proxy.get_ref().as_str() {
                 "environment" => Proxy::Environment,
-                "none" => Proxy::None,
+                "none" => Proxy::Direct,
                 url if url.starts_with("http://") || url.starts_with("https://") => {
-                    Proxy::At(url.to_owned())
+                    Proxy::At(SecretText::plain(url))
                 }
                 other => {
                     self.error(
@@ -51,7 +53,7 @@ impl Loader<'_> {
                             "\"{other}\" is no proxy; write \"environment\", \"none\" or a proxy's http or https URL"
                         ),
                     );
-                    Proxy::None
+                    Proxy::Direct
                 }
             }
         });
@@ -59,7 +61,7 @@ impl Loader<'_> {
             .ca_file
             .and_then(|ca_file| match read(ca_file.get_ref()) {
                 Ok(pem) if pem.contains("-----BEGIN CERTIFICATE-----") => Some(Roots {
-                    file: ca_file.get_ref().clone(),
+                    origin: ca_file.get_ref().clone(),
                     pem,
                 }),
                 Ok(_) => {

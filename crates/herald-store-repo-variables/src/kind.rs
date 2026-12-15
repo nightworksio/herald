@@ -5,8 +5,9 @@ use herald_kinds::{
     GITHUB_TOKEN, Grant, Host, Job, Local, Opened, Opening, Permit, StoreApp, StoreConfig,
     StoreKind, When, call,
 };
-use herald_ports::{Boxed, Method, RecordOptions};
+use herald_ports::{Boxed, RecordOptions};
 use herald_wire::github;
+use lunarlight_http::Method;
 use lunarlight_secret::Secret;
 
 use crate::{LockLease, RepoVariables, StoreOptions, Writer};
@@ -186,10 +187,10 @@ impl StoreConfig for StoreOptions {
 
 #[cfg(test)]
 mod tests {
-    use crate::LockPatience;
     use herald_core::RecordKind;
 
     use super::*;
+    use crate::LockPatience;
 
     fn secret(name: &str) -> SecretRef {
         SecretRef {

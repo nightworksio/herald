@@ -29,19 +29,20 @@ mod stream;
 pub use credential::Credential;
 pub use crypto::{CryptoError, Sealing, Signer, Verifier};
 pub use dyn_store::{DynActions, DynActivity, DynLinkKeys, DynPulls, DynRecalls, DynStore};
-pub use erased::{
-    Boxed, DynHttp, DynKv, DynMarkers, DynSigner, DynSql, DynVerifier, Erased, Owned,
-};
+pub use erased::{Boxed, DynKv, DynMarkers, DynSigner, DynSql, DynVerifier, Erased, Owned};
 pub use heard::{Heard, Noted, Passed, Requested, Stored, Touched};
 pub use herald_core::Algorithm;
-pub use http::{Base, Http, HttpError, Method, Request, Response, USER_AGENT, WithBody};
+pub use http::{
+    ADDRESSED, Answered, Answering, Asking, Base, LATE, OUT_OF_REACH, Unread, out_of_reach,
+    request, signed, whole,
+};
 pub use infer::{Binding, DynInfer, Infer, InferError, Inference};
 pub use keyring::{Keyring, KnownKey};
 pub use kv::{Kv, KvError, Pair, Stamped, Versionstamp};
 pub use learned::Learned;
 pub use markers::{MarkedThread, Markers, MarkersError, marker};
 pub use operator::{OPERATOR_TOKEN, OperatorToken};
-pub use outbound::{Outbound, Proxy, Roots};
+pub use outbound::Outbound;
 pub use record_options::RecordOptions;
 pub use retry::Retry;
 pub use scrub::{Kept, REDACTION, Scrubber};
@@ -54,5 +55,5 @@ pub use store::{
     Written,
 };
 pub use stream::{
-    CLEARTEXT, Dial, Fenced, Opening, Stream, Streams, UNSTREAMED, Unstreamed, loopback,
+    CLEARTEXT, Dial, Fenced, Opening, Stream, Streams, UNSTREAMED, Unstreamed, dialled, loopback,
 };

@@ -6,8 +6,9 @@
 use herald_config::Config;
 use herald_core::{ApproveToken, ApproveTokenKey, SourceName};
 use herald_kinds::{TokenApprover, TokenApproving};
-use herald_ports::{Actions, DynHttp, Sealing, Signer, Written};
+use herald_ports::{Actions, Sealing, Signer, Written};
 use jiff::Timestamp;
+use lunarlight_http::DynHttp;
 use lunarlight_secret::{DynSecrets, Secret};
 
 /// What a stored Approve token is sealed for.
@@ -315,7 +316,7 @@ where
     S: herald_ports::Store,
     C: lunarlight_clock::Clock,
     G: Signer,
-    H: herald_ports::Http,
+    H: lunarlight_http::Http,
 {
     let approver = approver(serving.config, name, read_of(serving.connected, name))?;
     let key = key_of(serving.config, name, person)?;
@@ -365,7 +366,7 @@ where
     S: herald_ports::Store,
     C: lunarlight_clock::Clock,
     G: Signer,
-    H: herald_ports::Http,
+    H: lunarlight_http::Http,
 {
     let mut findings = crate::Findings::default();
     let (Some(actions), Some(pressing)) = (serving.ports.store.actions(), serving.pressing) else {

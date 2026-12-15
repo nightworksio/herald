@@ -11,8 +11,12 @@ use herald_dest_fediverse::{
     ActorError, ActorKey, KeyOwner, activity_json, actor_key, actor_of, confirms, key_request,
     same_origin,
 };
-use herald_ports::{Admitted, Deliveries, Http, Keyring, KnownKey, Store, StoreError, Verifier};
+use herald_ports::{
+    Admitted, Answering as _, Deliveries, Keyring, KnownKey, Store, StoreError, Verifier,
+};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_http::Http;
+use lunarlight_secret::SecretText;
 
 /// When an inbound request is checked, and the bounds it is held to.
 #[derive(Debug, Clone, Copy)]
@@ -284,16 +288,17 @@ pub(crate) async fn fetched<H: Http>(
     let request = key_request(id, bounds.document)
         .ok_or_else(|| format!("{id} is not an HTTPS URL naming a host"))?;
     let response = http
-        .send(request)
+        .answer(request)
         .await
         .map_err(|error| error.to_string())?;
     if !response.succeeded() {
         return Err(format!("its server answered {}", response.status));
     }
-    if !activity_json(response.header("content-type")) {
+    let kind = response.headers.get("content-type").map(SecretText::expose);
+    if !activity_json(kind.as_deref().map(String::as_str)) {
         return Err("its server did not answer it as ActivityPub JSON".to_owned());
     }
-    Ok(response.body)
+    Ok(response.body.unwrap_or_default())
 }
 
 /// Whether one of `claim`'s signatures holds under `key`.

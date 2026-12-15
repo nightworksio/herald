@@ -92,12 +92,12 @@ pub(crate) async fn tried(
             }
         }
     }
-    posting(
+    Box::pin(posting(
         config,
         (&vars, &run),
         trying.connect,
         (asking.out, &command, &named),
-    )
+    ))
     .await
 }
 

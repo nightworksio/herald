@@ -129,6 +129,7 @@ const PORTS: &[&str] = &[
     "aho-corasick",
     "jiff",
     "lunarlight-clock",
+    "lunarlight-egress",
     "lunarlight-http",
     "lunarlight-pace",
     "lunarlight-secret",
@@ -140,6 +141,7 @@ const FLOWS: &[&str] = &[
     "futures-util",
     "jiff",
     "lunarlight-clock",
+    "lunarlight-http",
     "lunarlight-secret",
 ];
 
@@ -163,18 +165,14 @@ const TESTING: &[&str] = &[
     "futures-util",
     "jiff",
     "lunarlight-clock",
+    "lunarlight-http",
     "lunarlight-secret",
     "serde",
     "serde_json",
 ];
 
 /// The outside crates the bridges layer may name.
-const BRIDGES: &[&str] = &[
-    "lunarlight-crypto",
-    "lunarlight-http",
-    "lunarlight-secret",
-    "lunarlight-store",
-];
+const BRIDGES: &[&str] = &["lunarlight-crypto", "lunarlight-store"];
 
 /// The outside crates the kits layer may name.
 const KITS: &[&str] = &[
@@ -200,6 +198,7 @@ const SOURCES: &[&str] = &[
     "jiff",
     "lunarlight-codeowners",
     "lunarlight-feed",
+    "lunarlight-http",
     "lunarlight-markdown",
     "lunarlight-secret",
     "quick-xml",
@@ -212,6 +211,7 @@ const SOURCES: &[&str] = &[
 /// The outside crates the destinations layer may name.
 const DESTINATIONS: &[&str] = &[
     "jiff",
+    "lunarlight-http",
     "lunarlight-secret",
     "schemars",
     "serde",
@@ -224,6 +224,7 @@ const STORES: &[&str] = &[
     "base64",
     "jiff",
     "lunarlight-clock",
+    "lunarlight-http",
     "lunarlight-secret",
     "lunarlight-store-dynamodb",
     "schemars",
@@ -232,7 +233,15 @@ const STORES: &[&str] = &[
 ];
 
 /// The outside crates the config layer may name.
-const CONFIG: &[&str] = &["jiff", "schemars", "serde", "serde_json", "toml"];
+const CONFIG: &[&str] = &[
+    "jiff",
+    "lunarlight-egress",
+    "lunarlight-secret",
+    "schemars",
+    "serde",
+    "serde_json",
+    "toml",
+];
 
 #[cfg(test)]
 mod tests {

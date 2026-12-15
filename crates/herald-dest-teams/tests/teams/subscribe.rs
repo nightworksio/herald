@@ -10,9 +10,9 @@ use herald_dest_teams::{
     Bot, Cloud, DestinationOptions, RouteOptions, SUBSCRIBE, Teams, TeamsKind, bot_profile, profile,
 };
 use herald_kinds::{DestinationConfig, DestinationKind, Fault, Placing};
-use herald_ports::{Http, HttpError, Request, Response};
 use herald_testing::sample;
 use jiff::Timestamp;
+use lunarlight_http::{Headers, Http, HttpError, Request, Response};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
@@ -30,11 +30,11 @@ impl Http for Bodies {
         request: Request,
     ) -> impl std::future::Future<Output = Result<Response, HttpError>> + Send {
         self.0.lock().unwrap().push(request.body);
-        std::future::ready(Ok(Response {
-            status: 200,
-            headers: Vec::new(),
-            body: br#"{"id":"9","access_token":"t","expires_in":3600}"#.to_vec(),
-        }))
+        std::future::ready(Ok(Response::new(
+            200,
+            Headers::new(),
+            br#"{"id":"9","access_token":"t","expires_in":3600}"#.to_vec(),
+        )))
     }
 }
 

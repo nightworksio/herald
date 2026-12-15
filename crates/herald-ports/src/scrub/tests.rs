@@ -4,11 +4,12 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};
 
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_clock::Clock;
+use lunarlight_http::{Method, Request};
+use lunarlight_secret::{Secret, SecretError, SecretText, Secrets};
 
 use super::*;
-use crate::{Method, Request};
-use lunarlight_clock::Clock;
-use lunarlight_secret::{Secret, SecretError, SecretText, Secrets};
+use crate::Asking as _;
 
 fn shortest(characters: usize) -> NonZeroUsize {
     NonZeroUsize::new(characters).unwrap_or(NonZeroUsize::MIN)
@@ -86,7 +87,7 @@ fn a_minted_token_a_request_carries_is_scrubbed_by_every_clone() {
         SecretText::plain("https://hooks.example/")
             .and_secret(Secret::named("the hook", hook.as_str())),
     )
-    .bearer(Secret::named("github_apps.release", token.as_str()))
+    .bearing(Secret::named("github_apps.release", token.as_str()))
     .header("Accept", SecretText::plain("application/json"));
     let clone = scrubber.clone();
     clone.sent(&request);
@@ -98,7 +99,7 @@ fn a_minted_token_a_request_carries_is_scrubbed_by_every_clone() {
 
 fn sending(value: &str) -> Request {
     Request::new(Method::Get, SecretText::plain("https://api.example/"))
-        .bearer(Secret::named("minted", value))
+        .bearing(Secret::named("minted", value))
 }
 
 /// A clock the test moves on, shared by every clone.
@@ -221,7 +222,7 @@ fn minted(scrubber: &Scrubber, value: &str, expires: Timestamp) {
     let token = Secret::named("github_apps.release", value);
     scrubber.keep_until(&token, expires);
     scrubber
-        .sent(&Request::new(Method::Get, SecretText::plain("https://api.example/")).bearer(token));
+        .sent(&Request::new(Method::Get, SecretText::plain("https://api.example/")).bearing(token));
 }
 
 #[test]
@@ -263,7 +264,7 @@ fn a_minted_token_sent_again_without_its_expiry_is_held_until_its_expiry_and_the
     minted(&scrubber, &token, expires);
     clock.minutes(50);
     let plain = Request::new(Method::Get, SecretText::plain("https://api.example/"))
-        .bearer(Secret::named("github_apps.release", token.as_str()));
+        .bearing(Secret::named("github_apps.release", token.as_str()));
     scrubber.sent(&plain);
     clock.minutes(20);
     assert_eq!(scrubber.scrubbed(&token), "[REDACTED:github_apps.release]");

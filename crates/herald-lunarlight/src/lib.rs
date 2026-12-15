@@ -6,26 +6,18 @@
 use std::fmt;
 
 use herald_ports::{
-    Algorithm, Answers, Changed, Method, Pair, Parameters, Request, Response, Sealing, Stamped,
-    Statement, Value, Versionstamp,
+    Algorithm, Answers, Changed, Pair, Parameters, Sealing, Stamped, Statement, Value, Versionstamp,
 };
 
-pub use http::{error_to_herald, outcome_to_herald, outcome_to_lunarlight};
 pub use kv::kv_error_to_herald;
 pub use sql::sql_error_to_herald;
 
-mod http;
 mod kv;
 mod sql;
 
 /// Why a value has no counterpart on the other side.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Unbridged {
-    /// A `HEAD` request: herald sends none.
-    Head,
-    /// A request held to the addresses it may connect to: a herald request
-    /// holds none.
-    Addressed,
     /// Bytes bound to or read from a statement: herald's values hold none.
     Bytes,
     /// A signature algorithm herald neither signs nor checks under.
@@ -37,10 +29,6 @@ pub enum Unbridged {
 impl fmt::Display for Unbridged {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Head => f.write_str("the request is a HEAD, which herald does not send"),
-            Self::Addressed => f.write_str(
-                "the request is held to the addresses it may connect to, which a herald request does not hold",
-            ),
             Self::Bytes => f.write_str("a value is bytes, which herald binds and reads none of"),
             Self::Algorithm => f.write_str("herald neither signs nor checks under the algorithm"),
             Self::Cipher => f.write_str("herald seals nothing with the cipher"),
@@ -57,110 +45,6 @@ pub struct Herald<P>(pub P);
 /// A herald port, as Lunarlight's port of the same name.
 #[derive(Debug, Clone, Copy)]
 pub struct Lunarlight<P>(pub P);
-
-/// `method` as Lunarlight names it.
-#[must_use]
-pub const fn method_to_lunarlight(method: Method) -> lunarlight_http::Method {
-    match method {
-        Method::Get => lunarlight_http::Method::Get,
-        Method::Post => lunarlight_http::Method::Post,
-        Method::Put => lunarlight_http::Method::Put,
-        Method::Patch => lunarlight_http::Method::Patch,
-        Method::Delete => lunarlight_http::Method::Delete,
-    }
-}
-
-/// `method` as herald names it.
-///
-/// # Errors
-///
-/// [`Unbridged::Head`] where it is `HEAD`.
-pub const fn method_to_herald(method: lunarlight_http::Method) -> Result<Method, Unbridged> {
-    match method {
-        lunarlight_http::Method::Get => Ok(Method::Get),
-        lunarlight_http::Method::Head => Err(Unbridged::Head),
-        lunarlight_http::Method::Post => Ok(Method::Post),
-        lunarlight_http::Method::Put => Ok(Method::Put),
-        lunarlight_http::Method::Patch => Ok(Method::Patch),
-        lunarlight_http::Method::Delete => Ok(Method::Delete),
-    }
-}
-
-/// `request` as Lunarlight holds it, held to no addresses, each secret in
-/// its URL and its headers as they are.
-#[must_use]
-pub fn request_to_lunarlight(request: Request) -> lunarlight_http::Request {
-    let Request {
-        method,
-        url,
-        headers,
-        body,
-        most,
-        sealed,
-        repeatable,
-    } = request;
-    let mut bridged = lunarlight_http::Headers::new();
-    for (name, value) in headers {
-        bridged.add(name, value);
-    }
-    lunarlight_http::Request {
-        method: method_to_lunarlight(method),
-        url,
-        headers: bridged,
-        body,
-        sealed,
-        most,
-        repeatable,
-        addresses: None,
-    }
-}
-
-/// `request` as herald holds it.
-///
-/// # Errors
-///
-/// [`Unbridged::Addressed`] where it is held to addresses, and
-/// [`Unbridged::Head`] where it is a `HEAD`.
-pub fn request_to_herald(request: lunarlight_http::Request) -> Result<Request, Unbridged> {
-    let lunarlight_http::Request {
-        method,
-        url,
-        headers,
-        body,
-        sealed,
-        most,
-        repeatable,
-        addresses,
-    } = request;
-    if addresses.is_some() {
-        return Err(Unbridged::Addressed);
-    }
-    Ok(Request {
-        method: method_to_herald(method)?,
-        url,
-        headers: headers
-            .iter()
-            .map(|(name, value)| (name.clone(), value.clone()))
-            .collect(),
-        body,
-        most,
-        sealed,
-        repeatable,
-    })
-}
-
-/// `response` as Lunarlight holds it: its whole body, and its headers as
-/// received ones, each value held as a secret unless its header carries
-/// none.
-#[must_use]
-pub fn response_to_lunarlight(response: Response) -> lunarlight_http::Response {
-    let Response {
-        status,
-        headers,
-        body,
-    } = response;
-    lunarlight_http::Response::new(status, lunarlight_http::Headers::received(headers), body)
-}
 
 /// `stamp` as Lunarlight holds it.
 #[must_use]

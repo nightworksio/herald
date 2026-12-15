@@ -1,11 +1,14 @@
-use crate::*;
-use herald_core::{Chore, Identity, Key, RouteId, Schedule};
-use herald_ports::{Http, HttpError, Keyring, Method, Request, Response, Schedules, Store};
-use herald_store_git_branch::GitBranch;
-use lunarlight_secret::Secret;
-use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
+
+use herald_core::{Chore, Identity, Key, RouteId, Schedule};
+use herald_ports::{Keyring, Schedules, Store};
+use herald_store_git_branch::GitBranch;
+use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response};
+use lunarlight_secret::Secret;
+use serde_json::{Value, json};
+
+use crate::*;
 
 pub(super) const NOON: &str = "2026-10-31T12:00:00Z";
 
@@ -45,11 +48,11 @@ pub(super) struct World {
 pub(super) fn answer(status: u16, body: &Value) -> Response {
     Response {
         status,
-        headers: Vec::new(),
+        headers: Headers::new(),
         body: if body.is_null() {
-            Vec::new()
+            Some(Vec::new())
         } else {
-            body.to_string().into_bytes()
+            Some(body.to_string().into_bytes())
         },
     }
 }
@@ -71,11 +74,7 @@ impl State {
             return answer(*status, &serde_json::from_str(body).unwrap_or(Value::Null));
         }
         if let Some(text) = self.raw.get(path) {
-            return Response {
-                status: 200,
-                headers: Vec::new(),
-                body: text.clone().into_bytes(),
-            };
+            return Response::new(200, Headers::new(), text.clone().into_bytes());
         }
         if (method, path) == (Method::Get, "/repos/cli/cli/git/ref/heads/herald-state") {
             return if self.branch {
@@ -263,7 +262,7 @@ impl Http for World {
             .iter()
             .any(|path| url.ends_with(path.as_str()))
         {
-            return Err(HttpError::TimedOut);
+            return Err(herald_testing::late());
         }
         let body: Value = serde_json::from_slice(&request.body).unwrap_or(Value::Null);
         if let Some(method) = url.strip_prefix(
@@ -278,11 +277,7 @@ impl Http for World {
                 return Ok(answer(201, &Value::Null));
             }
             let held = state.cache.get(&key).cloned().unwrap_or_default();
-            return Ok(Response {
-                status: 200,
-                headers: Vec::new(),
-                body: held,
-            });
+            return Ok(Response::new(200, Headers::new(), held));
         }
         if let Some(rest) = url.strip_prefix("http://127.0.0.1:9001/2018-06-01/runtime/invocation/")
         {
@@ -291,20 +286,20 @@ impl Http for World {
                     return Ok(answer(status, &Value::Null));
                 }
                 let Some(event) = state.invocations.pop_front() else {
-                    return Err(HttpError::TimedOut);
+                    return Err(herald_testing::late());
                 };
                 state.invoked += 1;
                 return Ok(Response {
                     status: 200,
-                    headers: vec![(
+                    headers: Headers::received(vec![(
                         "Lambda-Runtime-Aws-Request-Id".to_owned(),
                         format!("request-{}", state.invoked),
-                    )],
-                    body: event.to_string().into_bytes(),
+                    )]),
+                    body: Some(event.to_string().into_bytes()),
                 });
             }
             if state.unheard {
-                return Err(HttpError::TimedOut);
+                return Err(herald_testing::late());
             }
             state.given.push((rest.to_owned(), body));
             return Ok(answer(202, &Value::Null));
@@ -346,7 +341,7 @@ impl Http for World {
             return Ok(state.github(request.method, path, &body));
         }
         if url.starts_with("https://herald.peer.example/") {
-            return state.peer.clone().ok_or(HttpError::TimedOut);
+            return state.peer.clone().ok_or(herald_testing::late());
         }
         Ok(state.discord(&line))
     }

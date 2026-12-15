@@ -14,8 +14,9 @@ use herald_peers::keys::{KeySet, method};
 use herald_peers::message::{Component, Covered, Message};
 use herald_peers::multibase::ed25519_public;
 use herald_peers::proof;
-use herald_ports::{Cursors, Response};
+use herald_ports::Cursors;
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner, FakeVerifier, fake_ed25519};
+use lunarlight_http::{Headers, Response};
 use serde_json::{Value, json};
 
 use crate::harness::{Failing, NOON, Script, healthy};
@@ -178,11 +179,7 @@ pub(crate) fn answered(
     };
     let base = covered.base(&message).unwrap();
     headers.extend(covered.fields(&fake_ed25519(key, &base)));
-    Response {
-        status,
-        headers,
-        body,
-    }
+    Response::new(status, Headers::received(headers), body)
 }
 
 /// `envelope` proved by `key` of the instance on `domain`.
@@ -356,7 +353,8 @@ fn a_pull_that_reads_nothing_stops_saying_why() {
     assert_eq!(
         pulled(&config, &healthy(), &Peer::default()),
         Sweep::Stopped(Stop::Unreachable(format!(
-            "the host could not be reached: nothing scripted for GET {FEED}"
+            "{FEED} broke off before it answered: {}",
+            herald_testing::UNSCRIPTED
         )))
     );
     let stranger = Peer::answering(vec![page(&[(1, release("a/1", &NEW))], &NEW)]);
@@ -367,13 +365,8 @@ fn a_pull_that_reads_nothing_stops_saying_why() {
             method(DOMAIN, &NEW)
         )))
     );
-    let refusing = |status| {
-        Peer::answering(vec![Response {
-            status,
-            headers: Vec::new(),
-            body: Vec::new(),
-        }])
-    };
+    let refusing =
+        |status| Peer::answering(vec![Response::new(status, Headers::new(), Vec::new())]);
     assert_eq!(
         pulled(&config, &healthy(), &refusing(404)),
         Sweep::Stopped(Stop::Denied(404, "the feed was answered 404".to_owned()))

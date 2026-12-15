@@ -5,7 +5,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context, Poll};
 
-use herald_ports::{Http, HttpError, Request, Response};
+use lunarlight_http::{Headers, Http, HttpError, Request, Response};
 
 /// Answers each request with the body of the first path its URL holds,
 /// `{}` where it holds none, and with a 503 where its URL holds the path
@@ -57,21 +57,13 @@ impl Http for Answering {
         Yielding(false).await;
         let url = request.url.expose().to_string();
         if self.unavailable.is_some_and(|path| url.contains(path)) {
-            return Ok(Response {
-                status: 503,
-                headers: Vec::new(),
-                body: Vec::new(),
-            });
+            return Ok(Response::new(503, Headers::new(), Vec::new()));
         }
         let body = self
             .bodies
             .iter()
             .find(|(path, _)| url.contains(path))
             .map_or("{}", |(_, body)| body);
-        Ok(Response {
-            status: 200,
-            headers: Vec::new(),
-            body: body.as_bytes().to_vec(),
-        })
+        Ok(Response::new(200, Headers::new(), body.as_bytes().to_vec()))
     }
 }

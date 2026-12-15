@@ -12,10 +12,11 @@ use herald_core::der::{BIT_STRING, INTEGER, SEQUENCE, element};
 use herald_crypto::keygen::{Bits, rsa_key};
 use herald_crypto::{RingSigner, RingVerifier};
 use herald_flows::{Admission, Answered, Budget, Inbound, Keys, Ports, Serving, Webhooks};
-use herald_ports::{Algorithm, Http, HttpError, Request, Response, Signer as _};
+use herald_ports::{Algorithm, Signer as _};
 use herald_records::MemoryKeyring;
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner, FakeStore};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_http::{Headers, Http, HttpError, Request, Response};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
@@ -32,11 +33,11 @@ struct Published(BTreeMap<String, String>);
 impl Http for Published {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
         let body = self.0.get(&request.url.redacted()).cloned();
-        Ok(Response {
-            status: if body.is_some() { 200 } else { 404 },
-            headers: Vec::new(),
-            body: body.unwrap_or_default().into_bytes(),
-        })
+        Ok(Response::new(
+            if body.is_some() { 200 } else { 404 },
+            Headers::new(),
+            body.unwrap_or_default().into_bytes(),
+        ))
     }
 }
 

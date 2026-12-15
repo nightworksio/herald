@@ -2,8 +2,8 @@ use herald_core::{Announcement, Pinning, RouteId, Step};
 use herald_flows::{
     DRY_ID, Proof, Publisher, UNENVELOPED, UNREACHED, UPGRADED, Wire, preview, wired,
 };
-use herald_ports::Opening;
-use herald_ports::{Http as _, Method, Request};
+use herald_ports::{Answered as _, Asking, Opening};
+use lunarlight_http::{Http as _, Method, Request};
 use lunarlight_secret::SecretText;
 
 use crate::harness::*;
@@ -25,10 +25,7 @@ fn wired_with(config: &herald_config::Config, route: &str, event: &herald_core::
 }
 
 fn shown(requests: &[Request]) -> Vec<String> {
-    requests
-        .iter()
-        .map(|request| request.with_body().to_string())
-        .collect()
+    requests.iter().map(Asking::shown).collect()
 }
 
 #[test]
@@ -59,7 +56,7 @@ fn a_first_post_sends_each_step_its_destination_writes_with_each_secret_by_its_n
         authorised,
         Some((
             "Bot [REDACTED:HERALD_DISCORD_TOKEN]".to_owned(),
-            "Bot ".to_owned()
+            format!("Bot {}", herald_core::STAND_IN)
         ))
     );
     assert!(
@@ -208,11 +205,11 @@ fn a_recording_keeps_each_request_until_taken_and_answers_each_with_the_dry_id_a
     let request = Request::new(Method::Get, SecretText::plain("https://example.org"));
     let answer = pollster::block_on(recording.send(request.clone())).unwrap();
     assert_eq!(
-        (answer.status, answer.body),
+        (answer.status, answer.whole()),
         (
             200,
             format!(r#"{{"id":"{DRY_ID}","access_token":"{DRY_ID}","expires_in":3600}}"#)
-                .into_bytes()
+                .as_bytes()
         )
     );
     assert_eq!(recording.taken(), [request]);

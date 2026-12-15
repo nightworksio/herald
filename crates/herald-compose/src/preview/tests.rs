@@ -3,7 +3,8 @@ use herald_flows::{
     Against, Conversation, Previewed, Proof, Publisher, Sampling, Served, Stepped, Wire,
     preview_samples,
 };
-use herald_ports::{Method, Opening, Request};
+use herald_ports::Opening;
+use lunarlight_http::{Method, Request};
 use lunarlight_secret::SecretText;
 use serde_json::json;
 

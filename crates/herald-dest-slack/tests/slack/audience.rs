@@ -3,8 +3,9 @@
 
 use herald_dest_slack::{OrgShared, RouteOptions, SCOPELESS, Slack, UNCHECKED};
 use herald_kinds::{Audience, Reach};
-use herald_ports::{Credential, Response};
+use herald_ports::Credential;
 use herald_testing::ScriptedHttp;
+use lunarlight_http::{Headers, Response};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
@@ -20,11 +21,11 @@ fn bot(channel: Option<&str>) -> Slack {
 }
 
 fn answered(body: &Value) -> Vec<Response> {
-    vec![Response {
-        status: 200,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }]
+    vec![Response::new(
+        200,
+        Headers::new(),
+        body.to_string().into_bytes(),
+    )]
 }
 
 fn info(org: bool) -> Value {

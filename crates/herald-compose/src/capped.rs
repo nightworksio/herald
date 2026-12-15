@@ -1,7 +1,7 @@
 use std::num::NonZeroUsize;
 
 use async_lock::Semaphore;
-use herald_ports::{Http, HttpError, Request, Response};
+use lunarlight_http::{Http, HttpError, Request, Response};
 
 /// An `Http` that sends at most so many requests at once, the rest waiting
 /// their turn.
@@ -35,7 +35,7 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::task::Poll;
 
-    use herald_ports::Method;
+    use lunarlight_http::{Headers, Method};
     use lunarlight_secret::SecretText;
 
     use super::*;
@@ -62,11 +62,7 @@ mod tests {
             })
             .await;
             self.now.fetch_sub(1, Ordering::SeqCst);
-            Ok(Response {
-                status: 202,
-                headers: Vec::new(),
-                body: Vec::new(),
-            })
+            Ok(Response::new(202, Headers::new(), Vec::new()))
         }
     }
 

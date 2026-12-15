@@ -4,7 +4,8 @@
 
 use herald_core::{ActLine, Declined, Facts, Sent, status};
 use herald_kinds::Telling;
-use herald_ports::{Http, HttpError, Method, Request, Response};
+use herald_ports::{Answering as _, Unread};
+use lunarlight_http::{Http, Method, Request, Response};
 use serde_json::{Map, Value, json};
 
 use crate::acts::Act;
@@ -49,11 +50,11 @@ fn read(discord: &Discord, act: Act, response: &Response) -> Sent {
 /// # Errors
 ///
 /// When a request got no response at all.
-pub(crate) async fn told<H: Http>(
+pub(crate) async fn told<H: Http + ?Sized>(
     discord: &Discord,
     http: &H,
     telling: &Telling<'_>,
-) -> Result<Sent, HttpError> {
+) -> Result<Sent, Unread> {
     let planned = recorded(telling.post).and_then(|post| {
         let channel = channel(discord)?;
         Ok(match telling.line {
@@ -72,14 +73,16 @@ pub(crate) async fn told<H: Http>(
         ActLine::Reply => Act::Reply,
         ActLine::Thread | ActLine::Channel | ActLine::None => Act::TellInThread,
     };
-    let first = http.send(line.clone()).await?;
+    let first = http.answer(line.clone()).await?;
     let (Some(start), status::NOT_FOUND) = (start, first.status) else {
         return Ok(read(discord, act, &first));
     };
-    let start = read(discord, Act::OpenThreadToTell, &http.send(start).await?);
-    Ok(match (read(discord, act, &http.send(line).await?), start) {
-        (Sent::Landed(facts), _) => Sent::Landed(facts),
-        (unsent, Sent::Landed(_)) => unsent,
-        (_, unstarted) => unstarted,
-    })
+    let start = read(discord, Act::OpenThreadToTell, &http.answer(start).await?);
+    Ok(
+        match (read(discord, act, &http.answer(line).await?), start) {
+            (Sent::Landed(facts), _) => Sent::Landed(facts),
+            (unsent, Sent::Landed(_)) => unsent,
+            (_, unstarted) => unstarted,
+        },
+    )
 }

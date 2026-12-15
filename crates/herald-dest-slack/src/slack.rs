@@ -3,7 +3,8 @@ use herald_core::{
     Limits, Links, Marker, Markup, Measure, MentionRoom, MentionStyle, PinLookups, Pins, Profile,
     ReadBack, Sent, Step, Threads, Waits, Wording, unreserved,
 };
-use herald_ports::{Credential, Http, HttpError, Learned, Request};
+use herald_ports::{Answering as _, Credential, Learned, Unread};
+use lunarlight_http::{Http, Request};
 use serde_json::Value;
 
 use crate::domain::Domain;
@@ -52,7 +53,7 @@ pub(crate) const UNSETTLED: [&str; 5] = [
 pub(crate) const SLACK: &str = "Slack";
 
 /// An answer read, a reason to stop with, or no answer at all.
-pub(crate) type ApiAnswer<T> = Result<Result<T, Sent>, HttpError>;
+pub(crate) type ApiAnswer<T> = Result<Result<T, Sent>, Unread>;
 
 /// The identity herald posts as (ADR-0011): its bot, and the app it
 /// belongs to.
@@ -209,13 +210,13 @@ impl Slack {
     /// # Errors
     ///
     /// When a request got no response at all.
-    pub async fn send<H: Http>(
+    pub async fn send<H: Http + ?Sized>(
         &self,
         http: &H,
         step_to_take: &Step,
         announcement: &Announcement,
         entry: &Entry,
-    ) -> Result<Sent, HttpError> {
+    ) -> Result<Sent, Unread> {
         let request = match self.request(step_to_take, announcement, entry) {
             Ok(request) => request,
             Err(refusal) => return Ok(Sent::Refused(refusal.to_string())),
@@ -223,32 +224,32 @@ impl Slack {
         match step_to_take {
             Step::Unpin => self.unpin(http, request, announcement, entry).await,
             Step::Pin => {
-                let answer = http.send(request).await?;
+                let answer = http.answer(request).await?;
                 let body = json(&answer);
                 if text(&body, "error") == Some(ALREADY_PINNED) {
                     return Ok(Sent::Landed(Facts::default()));
                 }
                 Ok(failure(&answer, &body, self.waits).unwrap_or(Sent::Landed(Facts::default())))
             }
-            Step::Post => match read(&http.send(request).await?, self.waits) {
+            Step::Post => match read(&http.answer(request).await?, self.waits) {
                 Sent::Landed(facts) => Ok(Sent::Landed(self.linked(http, facts).await?)),
                 sent => Ok(sent),
             },
             Step::Delete(_) => {
-                let answer = http.send(request).await?;
+                let answer = http.answer(request).await?;
                 let body = json(&answer);
                 if text(&body, "error") == Some(MESSAGE_GONE) {
                     return Ok(Sent::Landed(Facts::default()));
                 }
                 Ok(failure(&answer, &body, self.waits).unwrap_or(Sent::Landed(Facts::default())))
             }
-            _ => Ok(read(&http.send(request).await?, self.waits)),
+            _ => Ok(read(&http.answer(request).await?, self.waits)),
         }
     }
 
     /// `facts` with the message's permalink, where Slack gives one. A post
     /// whose permalink cannot be read has still landed.
-    async fn linked<H: Http>(&self, http: &H, facts: Facts) -> Result<Facts, HttpError> {
+    async fn linked<H: Http + ?Sized>(&self, http: &H, facts: Facts) -> Result<Facts, Unread> {
         let (Some(ts), Ok(channel)) = (facts.message.as_deref(), channel(self)) else {
             return Ok(facts);
         };
@@ -257,7 +258,7 @@ impl Slack {
             unreserved(channel),
             unreserved(ts)
         );
-        let answer = http.send(get(self, CHAT_GET_PERMALINK, &asked)).await?;
+        let answer = http.answer(get(self, CHAT_GET_PERMALINK, &asked)).await?;
         let body = json(&answer);
         let permalink = failure(&answer, &body, self.waits)
             .is_none()
@@ -269,13 +270,13 @@ impl Slack {
     /// Unpins the route's earlier pins: the one the store remembers, or else
     /// each of herald's own pins that carries the route's marker. The
     /// announcement's own pin stays (ADR-0011).
-    async fn unpin<H: Http>(
+    async fn unpin<H: Http + ?Sized>(
         &self,
         http: &H,
         listing: Request,
         announcement: &Announcement,
         entry: &Entry,
-    ) -> Result<Sent, HttpError> {
+    ) -> Result<Sent, Unread> {
         let (channel, post) = match (
             channel(self),
             posted(entry, &Step::Post, "the announcement's message"),
@@ -294,7 +295,7 @@ impl Slack {
             },
         };
         for ts in stale.iter().filter(|ts| *ts != post) {
-            let answer = http.send(pin(self, PINS_REMOVE, channel, ts)).await?;
+            let answer = http.answer(pin(self, PINS_REMOVE, channel, ts)).await?;
             let body = json(&answer);
             if text(&body, "error").is_some_and(|error| UNPINNED.contains(&error)) {
                 continue;
@@ -309,7 +310,7 @@ impl Slack {
     /// The pinned messages of `channel` other than `post`, listed by
     /// `listing`, that herald's own identity posted and whose metadata
     /// carries the route's marker `route`.
-    async fn routed<H: Http>(
+    async fn routed<H: Http + ?Sized>(
         &self,
         http: &H,
         listing: Request,
@@ -317,7 +318,7 @@ impl Slack {
         post: &str,
         route: &Marker,
     ) -> ApiAnswer<Vec<String>> {
-        let answer = http.send(listing).await?;
+        let answer = http.answer(listing).await?;
         let listed = json(&answer);
         if let Some(sent) = failure(&answer, &listed, self.waits) {
             return Ok(Err(sent));
@@ -346,7 +347,9 @@ impl Slack {
                 unreserved(channel),
                 ts = unreserved(ts)
             );
-            let answer = http.send(get(self, CONVERSATIONS_HISTORY, &asked)).await?;
+            let answer = http
+                .answer(get(self, CONVERSATIONS_HISTORY, &asked))
+                .await?;
             let found = json(&answer);
             if let Some(sent) = failure(&answer, &found, self.waits) {
                 return Ok(Err(sent));
@@ -381,11 +384,11 @@ pub(crate) fn carried<'a>(message: &'a Value, field: &str) -> Option<&'a str> {
 
 /// Who the bot token is: its bot, from `auth.test`, and that bot's app,
 /// from `bots.info`.
-pub(crate) async fn identity<H: Http>(slack: &Slack, http: &H) -> ApiAnswer<Identity> {
+pub(crate) async fn identity<H: Http + ?Sized>(slack: &Slack, http: &H) -> ApiAnswer<Identity> {
     if let Some(identity) = slack.identity.get() {
         return Ok(Ok(identity.clone()));
     }
-    let answer = http.send(get(slack, AUTH_TEST, "")).await?;
+    let answer = http.answer(get(slack, AUTH_TEST, "")).await?;
     let tested = json(&answer);
     if let Some(sent) = failure(&answer, &tested, slack.waits) {
         return Ok(Err(sent));
@@ -396,7 +399,7 @@ pub(crate) async fn identity<H: Http>(slack: &Slack, http: &H) -> ApiAnswer<Iden
         )));
     };
     let answer = http
-        .send(get(slack, BOTS_INFO, &format!("bot={}", unreserved(bot))))
+        .answer(get(slack, BOTS_INFO, &format!("bot={}", unreserved(bot))))
         .await?;
     let info = json(&answer);
     if let Some(sent) = failure(&answer, &info, slack.waits) {

@@ -7,7 +7,8 @@ use herald_kinds::{
     Interacts, Permit, Placed, Placement, Placing, Post, Reached, Read, Replying, Said, Session,
     Setup, StandIn, optional,
 };
-use herald_ports::{Boxed, Request, Response};
+use herald_ports::{Boxed, Credential};
+use lunarlight_http::{Request, Response};
 use lunarlight_secret::{DynSecrets, Secret, SecretError};
 
 use crate::held::Socketed;
@@ -18,7 +19,6 @@ use crate::options::{
 };
 use crate::setup::Setting;
 use crate::slack::{self, SLACK, Slack};
-use herald_ports::Credential;
 
 /// A Slack command or interaction: `X-Slack-Signature: v0=<hex>`, an HMAC-SHA256 of `v0:<timestamp>:<body>`.
 pub const SCHEME: Scheme = Scheme {

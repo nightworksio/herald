@@ -25,7 +25,7 @@ use herald_core::{
     Event, EventsRead, Listed, Owner, Polled, PrereleaseRule, SecretRef, Selection, Visibility,
 };
 use herald_kinds::{Changed, Credential, Polling, Rounded, SourceConfig as _};
-use herald_ports::{Http, HttpError, Request, Response};
+use lunarlight_http::{Headers, Http, HttpError, Request, Response};
 use herald_sources_forge::{
     AlertAction, Alerts, ForgeSource, GhcrOptions, GhcrSource, Pulls, RunFrom, Runs, SourceOptions,
     DeploymentAnnounce, DeploymentState, Deployments, Milestones, Transport, ci_deployment,
@@ -52,11 +52,7 @@ struct Answering(Vec<u8>);
 
 impl Http for Answering {
     async fn send(&self, _: Request) -> Result<Response, HttpError> {
-        Ok(Response {
-            status: 200,
-            headers: Vec::new(),
-            body: self.0.clone(),
-        })
+        Ok(Response::new(200, Headers::new(), self.0.clone()))
     }
 }
 
@@ -826,11 +822,7 @@ fuzz_target!(|bytes: &[u8]| {
     issues(bytes);
     milestones(bytes);
     deployments(bytes);
-    let response = Response {
-        status: 200,
-        headers: Vec::new(),
-        body: bytes.to_vec(),
-    };
+    let response = Response::new(200, Headers::new(), bytes.to_vec());
     let repository = Repository {
         id: 7,
         name: "fuzzed".to_owned(),

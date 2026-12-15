@@ -1,19 +1,15 @@
 use herald_core::Visibility;
-use herald_ports::Response;
+use herald_core::{Checks, Review};
 use herald_testing::ScriptedHttp;
+use lunarlight_http::{Headers, Response};
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 use super::*;
 use crate::{SourceOptions, Token};
-use herald_core::{Checks, Review};
-use lunarlight_secret::Secret;
 
 fn answer(status: u16, body: &Value) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }
+    Response::new(status, Headers::new(), body.to_string().into_bytes())
 }
 
 fn origin(forge: Forge) -> Origin {
@@ -45,7 +41,7 @@ fn listed(
         queue: false,
     };
     let http = ScriptedHttp::new(answers);
-    let erased = Erased(&http as &dyn DynHttp);
+    let erased = &http as &dyn DynHttp;
     let pulls = pollster::block_on(opened.pulls(&erased));
     let asked = http.asked().into_iter().map(|(url, _)| url).collect();
     (pulls, asked)
@@ -542,7 +538,7 @@ fn predicted(
         queue: false,
     };
     let http = ScriptedHttp::new(answers);
-    let pulls = pollster::block_on(opened.pulls(&Erased(&http as &dyn DynHttp)));
+    let pulls = pollster::block_on(opened.pulls(&http as &dyn DynHttp));
     (pulls, http)
 }
 
@@ -713,11 +709,7 @@ fn a_queued_repository_reads_its_codeowners_and_looks_names_up_through_the_confi
         most_areas: 200,
     };
     let http = ScriptedHttp::new(vec![
-        Response {
-            status: 200,
-            headers: Vec::new(),
-            body: b"* @web\n".to_vec(),
-        },
+        Response::new(200, Headers::new(), b"* @web\n".to_vec()),
         answer(200, &json!([{ "id": 1 }])),
     ]);
     let found = pollster::block_on(herald_kinds::Queue::codeowners(
@@ -782,7 +774,7 @@ fn queued(forge: Forge, answers: Vec<Response>) -> (Vec<Pull>, Vec<String>, Vec<
         queue: true,
     };
     let http = ScriptedHttp::new(answers);
-    let pulls = pollster::block_on(opened.pulls(&Erased(&http as &dyn DynHttp))).unwrap();
+    let pulls = pollster::block_on(opened.pulls(&http as &dyn DynHttp)).unwrap();
     let asked = http.asked().into_iter().map(|(url, _)| url).collect();
     (pulls, asked, http.bodies())
 }

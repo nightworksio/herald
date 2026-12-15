@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+use herald_core::itself::USER_AGENT;
 use herald_core::{
     Attribute, Cursor, Draft, Event, Identity, Kind, KindSpecs, Origin, Polled, Proof, Tombstone,
     Unheld, Visibility, media, status,
@@ -11,8 +12,9 @@ use herald_peers::feed::BEFORE;
 use herald_peers::keys::{WELL_KNOWN, method};
 use herald_peers::proof;
 use herald_peers::reading::{self, Carried, Enveloped};
-use herald_ports::{Algorithm, Boxed, Erased, Http as _, Method, Request, Response, Verifier as _};
+use herald_ports::{Algorithm, Answered as _, Answering as _, Boxed, Erased, Verifier as _};
 use jiff::Timestamp;
+use lunarlight_http::{Method, Response};
 use lunarlight_secret::SecretText;
 use serde_json::Value;
 
@@ -101,7 +103,7 @@ impl Pulled {
             if before.is_none() {
                 polled.etag = tag;
             }
-            let page = reading::page(&answer.body, &url).map_err(unreadable)?;
+            let page = reading::page(answer.whole(), &url).map_err(unreadable)?;
             let mut reached = !page.more;
             for (sequence, envelope) in &page.items {
                 if since.is_some_and(|since| *sequence <= since) {
@@ -503,13 +505,14 @@ async fn fetched(
     url: &str,
     etag: Option<&str>,
 ) -> Result<Option<(Response, Option<String>)>, Unpulled> {
-    let request = Request::new(Method::Get, SecretText::plain(url))
+    let request = herald_ports::request(Method::Get, SecretText::plain(url))
         .accepting(media::JSON)
         .at_most(trust.most)
-        .identified()
+        .identified(USER_AGENT)
         .conditional(etag, None);
-    let response = Erased(pulling.http)
-        .send(request)
+    let response = pulling
+        .http
+        .answer(request)
         .await
         .map_err(|error| Unpulled::Unreachable(error.to_string()))?;
     let unmodified = etag.filter(|_| response.status == status::NOT_MODIFIED);
@@ -519,12 +522,13 @@ async fn fetched(
             reason: format!("the feed was answered {}", response.status),
         });
     }
+    let fields = response.fields();
     let answer = Answer {
         method: Method::Get.as_str(),
         url,
         status: response.status,
-        fields: &response.headers,
-        body: &response.body,
+        fields: &fields,
+        body: response.whole(),
     };
     let bounds = Bounds {
         fields: trust.fields,

@@ -14,6 +14,7 @@ aho-corasick.workspace = true
 herald-core.workspace = true
 jiff.workspace = true
 lunarlight-clock.workspace = true
+lunarlight-egress.workspace = true
 lunarlight-http.workspace = true
 lunarlight-pace.workspace = true
 lunarlight-secret.workspace = true

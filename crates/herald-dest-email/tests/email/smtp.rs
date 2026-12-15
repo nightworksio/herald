@@ -7,9 +7,10 @@ use herald_dest_email::{
 };
 use herald_kinds::{Probe, Probing, Reach, Recorded, Signing};
 use herald_oauth::microsoft::Cloud;
-use herald_ports::{HttpError, Opening, Response};
+use herald_ports::{Opening, Unread};
 use herald_testing::{FakeSigner, ScriptedHttp, ScriptedStreams};
-use lunarlight_secret::Secret;
+use lunarlight_http::{Headers, HttpError, Response, UnansweredKind};
+use lunarlight_secret::{Secret, SecretText};
 
 use crate::common::{announced, body, dial, email_through, field, minted, now, token};
 
@@ -336,7 +337,7 @@ fn an_answer_that_is_no_smtp_reply_or_a_closed_connection_sends_nothing_more() {
         &entry,
     ));
     assert!(
-        matches!(closed, Err(HttpError::Unreachable { .. })),
+        matches!(&closed, Err(Unread::Unanswered(error)) if error.unanswered() == UnansweredKind::Broken),
         "{closed:?}"
     );
 }
@@ -445,11 +446,11 @@ fn xoauth2_signs_in_with_a_token_for_exchange_online_held_and_sent_in_its_sasl_s
 #[test]
 fn a_sign_in_that_gives_no_token_opens_no_connection() {
     let streams = ScriptedStreams::new(&[]);
-    let refused = Response {
-        status: 401,
-        headers: Vec::new(),
-        body: br#"{"error":"invalid_client"}"#.to_vec(),
-    };
+    let refused = Response::new(
+        401,
+        Headers::new(),
+        br#"{"error":"invalid_client"}"#.to_vec(),
+    );
     let http = ScriptedHttp::new(vec![refused]);
     let email = email_through(microsoft(Cloud::Public, EXCHANGE));
     let Sent::Refused(why) = sent_through(&email, &streams, &http) else {
@@ -508,9 +509,11 @@ fn a_probe_signs_in_and_quits_before_mail_from() {
     let kept = streams.kept();
     assert_eq!(kept.last().map(String::as_str), Some("C: QUIT\r\n"));
     assert!(!kept.iter().any(|said| said.starts_with("C: MAIL")));
-    let unreached = ScriptedStreams::refusing(HttpError::Unconnected {
-        reason: "no route".to_owned(),
-    });
+    let unreached = ScriptedStreams::refusing(HttpError::new(
+        UnansweredKind::Unconnected,
+        &SecretText::plain("smtp.example.org:465"),
+        "no route",
+    ));
     let probes = pollster::block_on(email.probe(
         &ScriptedHttp::new(Vec::new()),
         &Delivery::default(),
@@ -524,7 +527,7 @@ fn a_probe_signs_in_and_quits_before_mail_from() {
     assert_eq!(
         probes,
         [Probe::Credential(
-            "the SMTP server could not be reached: the host could not be reached: no route"
+            "the SMTP server could not be reached: smtp.example.org:465 could not be reached: no route"
                 .to_owned()
         )]
     );

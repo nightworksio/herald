@@ -6,9 +6,10 @@ use herald_core::{Facts, Sent, Step, base64_of};
 use herald_dest_email::{Email, GRAPH_BYTES, Graph, Registered};
 use herald_kinds::{Probe, Reach};
 use herald_oauth::microsoft::Cloud;
-use herald_ports::{Base, Method};
+use herald_ports::Base;
 use herald_testing::ScriptedHttp;
 use jiff::SignedDuration;
+use lunarlight_http::Method;
 use lunarlight_secret::Secret;
 use serde_json::json;
 

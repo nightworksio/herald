@@ -1,4 +1,5 @@
 use herald_core::Command;
+use lunarlight_http::Headers;
 
 use super::*;
 use crate::domain::Domain;
@@ -46,11 +47,7 @@ fn a_connection_is_opened_with_the_app_level_token_at_the_address_slack_answers(
         .find(|(name, _)| name == "Authorization")
         .map(|(_, value)| value.expose().to_string());
     assert_eq!(authorization.as_deref(), Some("Bearer xapp-1"));
-    let answer = |body: &str| Response {
-        status: 200,
-        headers: Vec::new(),
-        body: body.as_bytes().to_vec(),
-    };
+    let answer = |body: &str| Response::new(200, Headers::new(), body.as_bytes().to_vec());
     assert_eq!(
         opened(
             &answer(r#"{"ok": true, "url": "wss://wss-primary.slack.com/link"}"#),

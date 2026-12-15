@@ -4,7 +4,7 @@
 )]
 
 use herald_core::{Command, DestinationName, Measure, Place, Replies, Wording};
-use herald_ports::Method;
+use lunarlight_http::{Headers, Method};
 use lunarlight_secret::{SecretText, Secrets};
 
 use super::*;
@@ -75,18 +75,14 @@ impl Secrets for Named {
 /// An `Http` no request is to reach.
 struct Unsent;
 
-impl herald_ports::Http for Unsent {
-    async fn send(&self, _: Request) -> Result<Response, herald_ports::HttpError> {
+impl lunarlight_http::Http for Unsent {
+    async fn send(&self, _: Request) -> Result<Response, lunarlight_http::HttpError> {
         unreachable!("an answer that signs in nowhere sends nothing to be made ready")
     }
 }
 
 fn response(status: u16) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: Vec::new(),
-    }
+    Response::new(status, Headers::new(), Vec::new())
 }
 
 #[test]

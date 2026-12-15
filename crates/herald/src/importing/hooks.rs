@@ -5,9 +5,11 @@
 //! for its chat and host alone, and held in memory, known to the run's
 //! scrubber, only where `--store-secrets` stores it.
 
+use herald_core::itself::USER_AGENT;
 use herald_core::{Address, Signal, unreserved};
-use herald_ports::{Http as _, Method, Request, Scrubber};
+use herald_ports::{Answered as _, Answering as _, Asking as _, Scrubber};
 use herald_sources_forge::Forge;
+use lunarlight_http::{Method, Request};
 use lunarlight_secret::{Secret, SecretText};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -401,11 +403,13 @@ struct MatrixMeta {
 
 /// The request for `url` with `token`, as `forge` takes it.
 fn request(forge: Forge, url: String, token: &Secret<String>) -> Request {
-    let request = Request::new(Method::Get, SecretText::plain(url));
+    let request = herald_ports::request(Method::Get, SecretText::plain(url));
     match forge {
-        Forge::GitHub => herald_wire::github::headed(request).bearer(token.clone()),
-        Forge::GitLab => request.identified().bearer(token.clone()),
-        Forge::Forgejo => herald_wire::forgejo::authorized(request.identified(), token.clone()),
+        Forge::GitHub => herald_wire::github::headed(request).bearing(token.clone()),
+        Forge::GitLab => request.identified(USER_AGENT).bearing(token.clone()),
+        Forge::Forgejo => {
+            herald_wire::forgejo::authorized(request.identified(USER_AGENT), token.clone())
+        }
     }
 }
 
@@ -457,14 +461,14 @@ async fn paged(
     for page in 1..=MOST_PAGES {
         let paged = format!("{url}{joiner}{size}={PAGE}&page={page}");
         let answer = http
-            .send(request(reading.forge, paged, reading.token))
+            .answer(request(reading.forge, paged, reading.token))
             .await
             .map_err(|error| format!("{what} could not be read: {error}"))?;
         if !answer.succeeded() {
             return Err(refused(reading.forge, what, answer.status));
         }
         let items: Vec<serde_json::Value> =
-            herald_wire::read(super::ANSWER, herald_wire::PARSE_LIMIT, &answer.body)
+            herald_wire::read(super::ANSWER, herald_wire::PARSE_LIMIT, answer.whole())
                 .map_err(|error| format!("{what} could not be read: {error}"))?;
         let ended = items.len() < PAGE as usize;
         all.extend(items);

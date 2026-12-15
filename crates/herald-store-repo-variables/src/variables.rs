@@ -2,10 +2,11 @@ use std::fmt;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use herald_core::status;
-use herald_ports::{Boxed, Http, Method, Response, StoreError};
+use herald_ports::{Answered as _, Answering as _, Boxed, StoreError};
 use herald_records::{Blob, RecordBackend, RecordStore, Wrote};
 use herald_wire::github::{self, GITHUB};
 use jiff::Timestamp;
+use lunarlight_http::{Http, Method, Response};
 use lunarlight_secret::Secret;
 use serde::Deserialize;
 use serde_json::json;
@@ -182,7 +183,7 @@ impl<H: Http> VariableRecords<'_, H> {
             request = request.body(body.to_string());
         }
         self.http
-            .send(request)
+            .answer(request)
             .await
             .map_err(StoreError::unavailable)
     }
@@ -195,7 +196,7 @@ impl<H: Http> VariableRecords<'_, H> {
         if !response.succeeded() {
             return Err(answered(&response));
         }
-        let variable = serde_json::from_slice(&response.body)
+        let variable = serde_json::from_slice(response.whole())
             .map_err(|error| StoreError::unreadable(name, error))?;
         Ok(Some((variable, response)))
     }
@@ -217,7 +218,7 @@ impl<H: Http> VariableRecords<'_, H> {
         if !response.succeeded() {
             return Err(answered(&response));
         }
-        serde_json::from_slice(&response.body)
+        serde_json::from_slice(response.whole())
             .map_err(|error| StoreError::unreadable("the repository's variables", error))
     }
 

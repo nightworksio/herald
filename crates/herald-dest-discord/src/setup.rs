@@ -2,7 +2,7 @@
 //! registered and its opt-in roles listed or made (ADR-0016).
 
 use herald_kinds::{Made, Setup, SetupNeeds, SetupStep, SetupTask};
-use herald_ports::{Request, Response};
+use lunarlight_http::{Request, Response};
 use lunarlight_secret::Secret;
 
 use crate::config::KIND;
@@ -132,6 +132,7 @@ fn reported(
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_http::Headers;
     use serde_json::json;
 
     use super::*;
@@ -149,11 +150,7 @@ mod tests {
     }
 
     fn response(status: u16, body: &serde_json::Value) -> Response {
-        Response {
-            status,
-            headers: Vec::new(),
-            body: body.to_string().into_bytes(),
-        }
+        Response::new(status, Headers::new(), body.to_string().into_bytes())
     }
 
     #[test]

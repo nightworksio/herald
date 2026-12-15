@@ -2,8 +2,9 @@ use std::sync::Arc;
 
 use herald_core::Sent;
 use herald_kinds::{Activity, Federates, Inboxes, Reached};
-use herald_ports::{Boxed, CryptoError, DynHttp, DynSigner, Erased, HttpError};
+use herald_ports::{Boxed, CryptoError, DynSigner, Erased, Unread};
 use jiff::Timestamp;
+use lunarlight_http::DynHttp;
 use serde_json::Value;
 
 use super::deliver::ActivityPub;
@@ -123,10 +124,10 @@ impl Federates for ActivityPub {
         now: Timestamp,
         inbox: &'a str,
         answer: &'a str,
-    ) -> Boxed<'a, Result<Sent, HttpError>> {
+    ) -> Boxed<'a, Result<Sent, Unread>> {
         Box::pin(async move {
             let activity: Value = serde_json::from_str(answer).unwrap_or(Value::Null);
-            Self::post(self, &Erased(http), &Erased(signer), now, inbox, &activity).await
+            Self::post(self, http, &Erased(signer), now, inbox, &activity).await
         })
     }
 }

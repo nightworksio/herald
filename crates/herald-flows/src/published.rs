@@ -7,8 +7,9 @@ use std::future::Future;
 
 use herald_core::media::JSON;
 use herald_core::{KeptKeys, KeySet, Untaken};
-use herald_ports::{Http, Method, Request, Store, Tokens};
+use herald_ports::{Answering as _, Store, Tokens};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_http::{Http, Method};
 use lunarlight_secret::SecretText;
 
 /// Why an issuer's keys older than they may be used are not read again
@@ -102,11 +103,11 @@ fn unkept(error: impl std::fmt::Display) -> Untaken {
 ///
 /// It cannot be reached, or answers anything but 200.
 pub(crate) async fn got<H: Http>(http: &H, address: &str, most: usize) -> Result<Vec<u8>, Untaken> {
-    let request = Request::new(Method::Get, SecretText::plain(address))
+    let request = herald_ports::request(Method::Get, SecretText::plain(address))
         .header("Accept", SecretText::plain(JSON))
         .at_most(most);
     let response = http
-        .send(request)
+        .answer(request)
         .await
         .map_err(|error| Untaken::Keys(format!("{address} could not be read: {error}")))?;
     if response.status != herald_core::status::OK {
@@ -115,5 +116,5 @@ pub(crate) async fn got<H: Http>(http: &H, address: &str, most: usize) -> Result
             response.status
         )));
     }
-    Ok(response.body)
+    Ok(response.body.unwrap_or_default())
 }

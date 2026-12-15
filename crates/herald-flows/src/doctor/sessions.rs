@@ -3,8 +3,9 @@
 
 use std::time::Duration;
 
-use herald_ports::{Http, Sockets};
+use herald_ports::Sockets;
 use lunarlight_clock::Timer;
+use lunarlight_http::Http;
 
 use super::{Findings, gap};
 use crate::Connected;

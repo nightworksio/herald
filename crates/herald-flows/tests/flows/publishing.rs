@@ -424,7 +424,8 @@ fn each_refusal_of_the_branch_stops_the_writing_saying_why() {
         (
             vec![],
             Stop::Unreachable(format!(
-                "the host could not be reached: nothing scripted for {head}"
+                "https://api.github.com/repos/owner/site/git/ref/heads/herald-pages broke off before it answered: {}",
+                herald_testing::UNSCRIPTED
             )),
         ),
         (

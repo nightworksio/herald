@@ -455,7 +455,7 @@ fn commands_left_to_answer_are_answered_and_sent() {
             .sent
             .as_ref()
             .unwrap_err()
-            .contains("nothing scripted")
+            .contains(herald_testing::UNSCRIPTED)
     );
     unsent.serving(|serving| {
         assert_eq!(

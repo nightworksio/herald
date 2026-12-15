@@ -5,10 +5,9 @@
 
 use herald_core::{Reran, Rerun, RerunRecord, RunKey};
 use herald_kinds::{Granted, OpenPull, RunNow};
-use herald_ports::{
-    Actions, DynHttp, Http, HttpError, OperatorToken, Response, Signer, Store, Version, Written,
-};
+use herald_ports::{Actions, OperatorToken, Signer, Store, Unread, Version, Written};
 use lunarlight_clock::Clock;
+use lunarlight_http::{DynHttp, Http, Response};
 
 use super::Planned;
 use super::signing::said;
@@ -86,7 +85,7 @@ impl Applied {
 
 /// What the forge's answer to the call says: re-run, refused outright, or
 /// lost, in which case the run is read back.
-fn answered(answer: &Result<Response, HttpError>) -> Option<Reran> {
+fn answered(answer: &Result<Response, Unread>) -> Option<Reran> {
     match answer {
         Ok(response) if response.succeeded() => Some(Reran::Rerun),
         Ok(response)

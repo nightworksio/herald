@@ -9,11 +9,12 @@ use herald_core::Attempts;
 use herald_flows::{Connected, MINTED_AHEAD, unserved, variables_token};
 use herald_kinds::{KvAt, Local, Opened, Opening, SqlAt};
 use herald_ports::{
-    Base, Boxed, DynHttp, DynKv, DynSql, DynStore, Erased, Heard, Http, Keyring, Outbound, Owned,
-    RecordOptions, Scrubber, Signer, Store,
+    Base, Boxed, DynKv, DynSql, DynStore, Erased, Heard, Keyring, Outbound, Owned, RecordOptions,
+    Scrubber, Signer, Store,
 };
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
+use lunarlight_http::{DynHttp, Http};
 use lunarlight_secret::{DynSecrets, Secret, SecretError, Secrets};
 
 use crate::counted::{Counted, Deadlines, Retrying};
@@ -196,13 +197,13 @@ where
     H::Sql: 'static,
     H::Kv: 'static,
 {
-    fn connect(&self, base: &str) -> Result<Owned<dyn DynHttp + Send>, String> {
+    fn connect(&self, base: &str) -> Result<Box<dyn DynHttp + Send>, String> {
         let http = self.host.connect(Base::At(base), &self.outbound)?;
-        Ok(Owned::new(Box::new(
+        Ok(Box::new(
             Counted::scrubbed(http, Arc::clone(&self.made), self.secrets.scrubber.clone())
                 .hearing(self.heard.clone())
                 .retrying(Retrying::of(&*self.host, &self.outbound).within(self.deadlines.clone())),
-        )))
+        ))
     }
 
     fn var(&self, name: &str) -> Option<Cow<'_, str>> {

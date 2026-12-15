@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use herald_core::{Options, Question};
 use herald_models::{Asked, KeyHeader, Model, Speaks, bedrock};
-use herald_ports::Response;
+use lunarlight_http::{Headers, Response};
 use libfuzzer_sys::fuzz_target;
 use lunarlight_secret::Secret;
 
@@ -53,11 +53,7 @@ fuzz_target!(|bytes: &[u8]| {
             Asked::Bound(inference) => inference.inputs,
         };
         assert!(asked.len() > state.len());
-        let response = Response {
-            status: 200,
-            headers: Vec::new(),
-            body: bytes.to_vec(),
-        };
+        let response = Response::new(200, Headers::new(), bytes.to_vec());
         if let Ok(answers) = model.answers(&response, &questions) {
             assert!(answers.keys().all(|id| id == "priority"));
             assert!(bytes.len() <= 4_096);

@@ -16,6 +16,7 @@ herald-kinds.workspace = true
 herald-ports.workspace = true
 herald-records.workspace = true
 herald-wire.workspace = true
+lunarlight-http.workspace = true
 lunarlight-secret.workspace = true
 schemars.workspace = true
 serde.workspace = true

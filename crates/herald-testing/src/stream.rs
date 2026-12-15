@@ -4,7 +4,8 @@
 use std::future::ready;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use herald_ports::{Boxed, HttpError, Opening, Stream, Streams};
+use herald_ports::{Boxed, Opening, Stream, Streams};
+use lunarlight_http::HttpError;
 use lunarlight_secret::SecretText;
 
 /// Streams whose connections answer each read with the next of its
@@ -100,6 +101,7 @@ impl Stream for ScriptedStreams {
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_http::UnansweredKind;
     use lunarlight_secret::Secret;
 
     use super::*;
@@ -129,10 +131,15 @@ mod tests {
 
     #[test]
     fn refusing_streams_refuse_every_connection_and_keep_nothing() {
-        let streams = ScriptedStreams::refusing(HttpError::TimedOut);
+        let late = HttpError::new(
+            UnansweredKind::TimedOut,
+            &SecretText::plain("smtp.example.org:465"),
+            "no answer",
+        );
+        let streams = ScriptedStreams::refusing(late.clone());
         assert_eq!(
             pollster::block_on(streams.open("smtp.example.org", 465, Opening::Tls)).err(),
-            Some(HttpError::TimedOut)
+            Some(late)
         );
         assert_eq!(streams.kept(), Vec::<String>::new());
     }

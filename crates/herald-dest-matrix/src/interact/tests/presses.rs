@@ -3,6 +3,7 @@
 //! (ADR-0106).
 
 use herald_core::{OFFER_BYTES, OfferId};
+use lunarlight_http::Headers;
 
 use super::*;
 
@@ -217,11 +218,7 @@ fn a_reply_to_an_answer_is_read_by_herald_s_account_and_the_answer_s_event() {
 }
 
 fn answer(status: u16, body: &Value) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }
+    Response::new(status, Headers::new(), body.to_string().into_bytes())
 }
 
 fn herald() -> Response {

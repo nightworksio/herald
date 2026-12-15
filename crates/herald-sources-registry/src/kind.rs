@@ -4,9 +4,10 @@ use herald_core::{Cursor, Kind, Polled, SecretRef, Signal, Visibility, status};
 use herald_kinds::{
     Credential, Fault, Host, Permit, Poll, Polling, Probed, SourceConfig, SourceKind, Unpolled,
 };
-use herald_ports::{Boxed, DynHttp, Erased, Http as _, HttpError, Response};
+use herald_ports::{Answered as _, Answering as _, Boxed, Unread};
 use herald_wire::back::{Back, Before, Held, Next, Page, Reach, read};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_http::{DynHttp, Response};
 use lunarlight_secret::Secret;
 
 use crate::namespace::Namespaced;
@@ -230,11 +231,11 @@ impl Poll for Versions {
                 Ok(package.next(page, bearer.as_ref()))
             };
             let held = |page: &Response| {
-                stamp.and_then(|stamp| Held::dated((stamp, reading.parse), &page.body))
+                stamp.and_then(|stamp| Held::dated((stamp, reading.parse), page.whole()))
             };
-            let answered = |sent: Result<Response, HttpError>| sent.map_err(Unpolled::unreachable);
+            let answered = |sent: Result<Response, Unread>| sent.map_err(Unpolled::unreachable);
             let first = ((answer, url), reach);
-            let pages = read(&Erased(http), first, &next, &held, &answered).await?;
+            let pages = read(http, first, &next, &held, &answered).await?;
             package
                 .versions(&pages, since)
                 .map(Some)
@@ -266,10 +267,7 @@ impl Versions {
         let bearer = bearer(&self.package, http, self.token.as_ref()).await?;
         let request = self.package.versions_request(cursor, bearer.as_ref());
         let url = request.url.expose().to_string();
-        let answer = Erased(http)
-            .send(request)
-            .await
-            .map_err(Unpolled::unreachable)?;
+        let answer = http.answer(request).await.map_err(Unpolled::unreachable)?;
         Ok(((answer, url), bearer))
     }
 
@@ -344,10 +342,7 @@ pub(crate) async fn bearer(
     else {
         return Ok(token.cloned());
     };
-    let answer = Erased(http)
-        .send(request)
-        .await
-        .map_err(Unpolled::unreachable)?;
+    let answer = http.answer(request).await.map_err(Unpolled::unreachable)?;
     package
         .exchanged(token, &answer)
         .map(Some)

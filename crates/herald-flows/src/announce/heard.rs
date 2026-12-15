@@ -5,7 +5,8 @@
 use std::sync::OnceLock;
 
 use herald_core::status::{BAD_REQUEST, REQUEST_TIMEOUT, SERVER_ERROR, TOO_MANY_REQUESTS};
-use herald_ports::{Http, HttpError, Method, Request, Response};
+use herald_ports::Answered as _;
+use lunarlight_http::{Http, HttpError, Method, Request, Response};
 
 /// An `Http` keeping the answer to the first request it passed on that
 /// is not a read: the one that makes what the step sends.
@@ -71,11 +72,14 @@ mod tests {
     impl Http for Answers {
         async fn send(&self, _: Request) -> Result<Response, HttpError> {
             let status = self.0.lock().unwrap().pop_front();
-            status.map_or(Err(HttpError::TimedOut), |status| {
+            status.map_or(Err(herald_testing::late()), |status| {
                 Ok(Response {
                     status,
-                    headers: vec![("Content-Type".to_owned(), JSON.to_owned())],
-                    body: b"{}".to_vec(),
+                    headers: lunarlight_http::Headers::received(vec![(
+                        "Content-Type".to_owned(),
+                        JSON.to_owned(),
+                    )]),
+                    body: Some(b"{}".to_vec()),
                 })
             })
         }
@@ -114,6 +118,6 @@ mod tests {
         let request = Request::new(Method::Post, SecretText::plain("https://place.example"));
         drop(pollster::block_on(heard.send(request)));
         assert!(!heard.declined(|_| false));
-        assert!(heard.declined(|answer| answer.body == b"{}"));
+        assert!(heard.declined(|answer| answer.whole() == b"{}"));
     }
 }

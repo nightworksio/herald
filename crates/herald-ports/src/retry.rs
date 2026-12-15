@@ -4,10 +4,10 @@
 use jiff::SignedDuration;
 #[cfg(test)]
 use lunarlight_backoff::Backoff;
-use lunarlight_http::{Headers, UnansweredKind};
-use lunarlight_pace::{Decision, Heard, Hint, Wait};
+use lunarlight_http::{HttpError, Response};
+use lunarlight_pace::{Decision, Hint, Wait};
 
-use crate::http::{HttpError, Response};
+use crate::http::signed;
 
 /// How a request herald may repeat is sent again where it failed in a way
 /// that may pass: a server's own failure but 501, no answer in time, no
@@ -59,34 +59,10 @@ impl Retry {
     /// was sent as many times as these settings allow, its `Retry-After`
     /// asks for longer than `after`, or it is a rate limit that says no
     /// `Retry-After`, which herald does not ask again within the run. It is
-    /// Lunarlight's decision, a time-out sent again and a `Retry-After`
-    /// alone read for a wait, and an answer larger than its request reads
-    /// is not sent again.
+    /// the decision [`Decision::decide`] makes.
     #[must_use]
     pub fn wait(&self, sent: u32, answer: &Result<Response, HttpError>) -> Option<SignedDuration> {
-        let headers;
-        let heard = match answer {
-            Ok(response) => {
-                headers = Headers::received(
-                    response
-                        .headers
-                        .iter()
-                        .map(|(name, value)| (name.as_str(), value.as_str())),
-                );
-                Heard::Answered {
-                    status: response.status,
-                    headers: &headers,
-                    body: None,
-                }
-            }
-            Err(HttpError::TimedOut) => Heard::Unanswered(UnansweredKind::TimedOut),
-            Err(HttpError::Unconnected { .. }) => Heard::Unanswered(UnansweredKind::Unconnected),
-            Err(HttpError::Unreachable { .. }) => Heard::Unanswered(UnansweredKind::Broken),
-            Err(HttpError::Unsendable { .. }) => Heard::Unanswered(UnansweredKind::Unsendable),
-            Err(HttpError::Refused { .. } | HttpError::Larger { .. }) => return None,
-        };
-        let wait = self.lunarlight().again_heard(sent, heard, &[])?;
-        SignedDuration::try_from(wait).ok()
+        signed(self.decide(sent, answer, &[])?.after())
     }
 
     /// The same settings as Lunarlight's: a request sent `times` more
@@ -115,16 +91,15 @@ impl Retry {
     }
 }
 
-/// herald's decision for a Lunarlight client sending a request again, as
-/// [`Retry::wait`] decides over herald's own answer: an answer larger than
-/// its request reads, which comes without its body, is not sent again, and
-/// every other answer is Lunarlight's decision under these settings, which
-/// sends no refused request again.
+/// herald's decision for a client sending a request again: an answer larger
+/// than its request reads, which comes without its body, is not sent again,
+/// and every other answer is Lunarlight's decision under these settings,
+/// which sends no refused request again.
 impl Decision for Retry {
     fn decide(
         &self,
         sent: u32,
-        answer: &Result<lunarlight_http::Response, lunarlight_http::HttpError>,
+        answer: &Result<Response, HttpError>,
         hints: &[Hint],
     ) -> Option<Wait> {
         match answer {
@@ -136,17 +111,25 @@ impl Decision for Retry {
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_http::{Headers, UnansweredKind};
+    use lunarlight_secret::SecretText;
+
     use super::*;
 
     fn answered(status: u16, headers: &[(&str, &str)]) -> Response {
-        Response {
+        Response::new(
             status,
-            headers: headers
-                .iter()
-                .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
-                .collect(),
-            body: Vec::new(),
-        }
+            Headers::received(headers.iter().copied()),
+            Vec::new(),
+        )
+    }
+
+    fn unanswered(kind: UnansweredKind) -> Result<Response, HttpError> {
+        Err(HttpError::new(
+            kind,
+            &SecretText::plain("https://elsewhere.example"),
+            "why",
+        ))
     }
 
     #[test]
@@ -157,11 +140,9 @@ mod tests {
         };
         for answer in [
             Ok(answered(502, &[])),
-            Err(HttpError::TimedOut),
-            Err(HttpError::Unconnected {
-                reason: "refused".to_owned(),
-            }),
-            Err(HttpError::unreachable("reset")),
+            unanswered(UnansweredKind::TimedOut),
+            unanswered(UnansweredKind::Unconnected),
+            unanswered(UnansweredKind::Broken),
         ] {
             assert_eq!(retry.wait(0, &answer), Some(SignedDuration::from_secs(1)));
             assert_eq!(retry.wait(1, &answer), Some(SignedDuration::from_secs(2)));
@@ -172,10 +153,10 @@ mod tests {
 
     #[test]
     fn a_request_no_client_sends_as_it_is_written_is_not_sent_again() {
-        let unsendable = Err(HttpError::Unsendable {
-            reason: "a header value ends in a space".to_owned(),
-        });
-        assert_eq!(Retry::STANDARD.wait(0, &unsendable), None);
+        assert_eq!(
+            Retry::STANDARD.wait(0, &unanswered(UnansweredKind::Unsendable)),
+            None
+        );
     }
 
     #[test]
@@ -187,12 +168,10 @@ mod tests {
             Ok(answered(429, &[("x-ratelimit-remaining", "0")])),
             Ok(answered(404, &[("Retry-After", "1")])),
             Ok(answered(501, &[])),
-            Err(HttpError::Refused {
-                url: "https://elsewhere.example".to_owned(),
-            }),
-            Err(HttpError::Larger {
-                most: 1,
-                status: 503,
+            unanswered(UnansweredKind::Refused),
+            Ok(Response {
+                body: None,
+                ..answered(503, &[])
             }),
         ] {
             assert_eq!(Retry::STANDARD.wait(0, &answer), None, "{answer:?}");
@@ -236,13 +215,8 @@ mod tests {
 
     #[test]
     fn what_a_lunarlight_client_heard_is_decided_as_herald_decides_its_own() {
-        let request = lunarlight_http::Request::new(
-            lunarlight_http::Method::Get,
-            "https://example.org".into(),
-        );
-        let unanswered = |kind| Err(lunarlight_http::HttpError::new(kind, &request.url, "why"));
         let busy = |body: Option<Vec<u8>>| {
-            Ok(lunarlight_http::Response {
+            Ok(Response {
                 status: 503,
                 headers: Headers::new(),
                 body,

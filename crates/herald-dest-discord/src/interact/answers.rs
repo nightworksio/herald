@@ -2,7 +2,7 @@
 //! the requests that answer through the interaction's webhook.
 
 use herald_core::AnswerButton;
-use herald_ports::{Method, Request};
+use lunarlight_http::{Method, Request};
 use lunarlight_secret::SecretText;
 use serde_json::{Map, Value, json};
 

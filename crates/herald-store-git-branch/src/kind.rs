@@ -5,7 +5,8 @@ use herald_kinds::{
     Entry, GITHUB_TOKEN, Grant, Host, Job, JobPermission, Local, Opened, Opening, Permit,
     StoreConfig, StoreKind, When, call,
 };
-use herald_ports::{Method, RecordOptions};
+use herald_ports::RecordOptions;
+use lunarlight_http::Method;
 
 use crate::{GitBranch, StoreOptions};
 

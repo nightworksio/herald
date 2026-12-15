@@ -1,10 +1,10 @@
 use herald_kinds::{Credential, Fault, Permit, Probed, SourceConfig, SourceKind, declares};
 use herald_testing::{ScriptedHttp, undeclared, unwritten};
+use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
 
-use crate::Declared;
-
 use super::*;
+use crate::Declared;
 
 fn named(package: &str, token: Option<&str>) -> RegistryOptions {
     RegistryOptions {
@@ -117,12 +117,8 @@ fn one(source: &RegistrySource) -> Arc<dyn Poll> {
     poll
 }
 
-fn reply(status: u16, body: &str) -> herald_ports::Response {
-    herald_ports::Response {
-        status,
-        headers: Vec::new(),
-        body: body.as_bytes().to_vec(),
-    }
+fn reply(status: u16, body: &str) -> lunarlight_http::Response {
+    lunarlight_http::Response::new(status, Headers::new(), body.as_bytes().to_vec())
 }
 
 const PUBLISHED: &str = r#"{"versions": {"0.1.0": {}}, "time": {"0.1.0": "2026-12-06T09:00:00Z"}}"#;
@@ -133,7 +129,7 @@ fn at(seconds: i64) -> jiff::Timestamp {
 
 fn poll_at(
     poll: &Arc<dyn Poll>,
-    answers: Vec<herald_ports::Response>,
+    answers: Vec<lunarlight_http::Response>,
     cursor: Option<&Cursor>,
     now: jiff::Timestamp,
 ) -> Result<Option<Polled>, Unpolled> {
@@ -208,7 +204,7 @@ fn a_package_seen_before_or_a_source_that_does_not_wait_fails_on_a_missing_packa
     );
 }
 
-fn probed(source: &RegistrySource, answers: Vec<herald_ports::Response>) -> Vec<Probed> {
+fn probed(source: &RegistrySource, answers: Vec<lunarlight_http::Response>) -> Vec<Probed> {
     pollster::block_on(one(source).probed(&ScriptedHttp::new(answers)))
 }
 
@@ -490,11 +486,7 @@ fn crate_page(num: &str, created: &str, seek: &str) -> Response {
         "versions": [{ "num": num, "created_at": created, "yanked": false }],
         "meta": { "next_page": format!("?per_page=1&sort=date&seek={seek}") },
     });
-    Response {
-        status: 200,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }
+    Response::new(200, Headers::new(), body.to_string().into_bytes())
 }
 
 fn identities(polled: &Polled) -> Vec<&str> {
@@ -606,11 +598,7 @@ fn docker_hub_s_tags_follow_a_next_page_under_its_api_and_are_cut_at_one_elsewhe
             "results": [{ "name": name, "last_updated": updated, "tag_last_pushed": updated }],
             "next": next,
         });
-        Response {
-            status: 200,
-            headers: Vec::new(),
-            body: body.to_string().into_bytes(),
-        }
+        Response::new(200, Headers::new(), body.to_string().into_bytes())
     };
     let second = "https://hub.docker.com/v2/namespaces/library/repositories/caddy/tags?page=2&page_size=1&ordering=last_updated";
     let http = ScriptedHttp::new(vec![
@@ -662,13 +650,15 @@ fn a_registry_that_lists_no_dates_in_order_is_never_read_back() {
 fn a_crates_io_page_that_names_no_next_page_ends_the_read() {
     let last = Response {
         status: 200,
-        headers: Vec::new(),
-        body: serde_json::json!({
-            "versions": [{ "num": "0.1.0", "created_at": SINCE, "yanked": false }],
-            "meta": { "next_page": null },
-        })
-        .to_string()
-        .into_bytes(),
+        headers: Headers::new(),
+        body: Some(
+            serde_json::json!({
+                "versions": [{ "num": "0.1.0", "created_at": SINCE, "yanked": false }],
+                "meta": { "next_page": null },
+            })
+            .to_string()
+            .into_bytes(),
+        ),
     };
     let package = Package::new(Registry::CratesIo, "jiff", &RegistryOptions::default());
     assert!(matches!(package.next(&last, None), Next::Ended));
@@ -676,11 +666,7 @@ fn a_crates_io_page_that_names_no_next_page_ends_the_read() {
 
 #[test]
 fn a_package_answered_as_unchanged_polls_nothing() {
-    let http = ScriptedHttp::new(vec![Response {
-        status: 304,
-        headers: Vec::new(),
-        body: Vec::new(),
-    }]);
+    let http = ScriptedHttp::new(vec![Response::new(304, Headers::new(), Vec::new())]);
     let versions = versions_of(Registry::CratesIo, "jiff", None);
     assert_eq!(
         pollster::block_on(versions.polled(&http, Some(&marked()), jiff::Timestamp::UNIX_EPOCH)),
@@ -690,11 +676,11 @@ fn a_package_answered_as_unchanged_polls_nothing() {
 
 #[test]
 fn a_package_answered_as_not_found_fails_the_poll_with_its_status() {
-    let http = ScriptedHttp::new(vec![Response {
-        status: 404,
-        headers: Vec::new(),
-        body: b"{\"errors\":[]}".to_vec(),
-    }]);
+    let http = ScriptedHttp::new(vec![Response::new(
+        404,
+        Headers::new(),
+        b"{\"errors\":[]}".to_vec(),
+    )]);
     let versions = versions_of(Registry::CratesIo, "jiff", None);
     let read = pollster::block_on(versions.polled(&http, None, jiff::Timestamp::UNIX_EPOCH));
     assert!(

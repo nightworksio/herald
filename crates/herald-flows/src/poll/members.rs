@@ -9,9 +9,10 @@ use herald_core::{
     Cursor, Listed, Listing, Membership, Origin, Owner, Polled, RouteId, SourceName, Visibility,
 };
 use herald_kinds::{Changed, Expand, Expanded, Rounded, Unlisted};
-use herald_ports::{Cursors, Http, Signer, Store, StoreError, Version, Versioned, Written};
+use herald_ports::{Cursors, Signer, Store, StoreError, Version, Versioned, Written};
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
+use lunarlight_http::Http;
 
 use super::claims::Claims;
 use super::{Remembered, Sweep, Swept, announced_found, halted, remembered, stored};
@@ -369,7 +370,7 @@ fn chunked(takers: Vec<Held>, size: usize) -> Vec<Vec<Held>> {
 /// it is unchanged, but for `known` no longer stale where it was.
 async fn listed(
     expand: &dyn Expand,
-    http: &dyn herald_ports::DynHttp,
+    http: &dyn lunarlight_http::DynHttp,
     known: Option<&Listing>,
     now: Timestamp,
 ) -> Result<(Option<Vec<Listed>>, Option<Listing>), Unlisted> {

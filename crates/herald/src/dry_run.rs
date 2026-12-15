@@ -3,6 +3,7 @@
 use std::io::Write;
 
 use herald_flows::Recording;
+use herald_ports::Asking as _;
 
 use super::output::say;
 
@@ -15,7 +16,7 @@ pub(super) fn print(dry: &Recording, out: &mut dyn Write) {
     );
     for request in dry.taken() {
         say(out, "");
-        for line in request.with_body().to_string().lines() {
+        for line in request.shown().lines() {
             say(out, line);
         }
     }

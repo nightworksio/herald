@@ -2,7 +2,7 @@
 //! longer needed deleted, and the thread opened from it renamed (ADR-0034).
 
 use herald_core::{Announcement, Declined, Delivery, Entry, NO_PART};
-use herald_ports::{Method, Request};
+use lunarlight_http::{Method, Request};
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::json;
 

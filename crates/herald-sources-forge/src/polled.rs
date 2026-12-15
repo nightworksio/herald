@@ -5,8 +5,9 @@
 use herald_core::status::NOT_FOUND;
 use herald_core::{Address, Cursor, Event, Identity, Missing, Polled, Signal};
 use herald_kinds::{Poll, Unpolled};
-use herald_ports::{Boxed, DynHttp, Erased, Http as _, Response};
+use herald_ports::{Answered as _, Answering as _, Boxed};
 use herald_wire::SourceError;
+use lunarlight_http::{DynHttp, Response};
 
 use crate::alerts;
 use crate::forge::{Repository, validators};
@@ -128,19 +129,15 @@ fn changed(answer: Option<&Response>) -> bool {
 impl Releases {
     async fn ask(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
-        request: herald_ports::Request,
+        http: &(dyn DynHttp + '_),
+        request: lunarlight_http::Request,
     ) -> Result<Response, Unpolled> {
-        http.send(request).await.map_err(Unpolled::unreachable)
+        http.answer(request).await.map_err(Unpolled::unreachable)
     }
 
     /// The tag `listed`, read in full through `http` where its listing
     /// leaves something out.
-    async fn read(
-        &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
-        listed: Listed,
-    ) -> Result<ForgeTag, Unpolled> {
+    async fn read(&self, http: &(dyn DynHttp + '_), listed: Listed) -> Result<ForgeTag, Unpolled> {
         let (forge, token) = (self.origin.forge(), self.token.as_ref());
         let read = match listed {
             Listed::Read(tag) => return Ok(tag),
@@ -190,7 +187,7 @@ impl Releases {
     /// read.
     async fn releases_back(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         first: (Response, String),
         cursor: Option<&Cursor>,
     ) -> Result<Back, Unpolled> {
@@ -204,7 +201,7 @@ impl Releases {
         };
         let path = self.origin.releases_path();
         let numbered = |number: usize| self.origin.get(&format!("{path}&page={number}"), token);
-        let held = |page: &Response| Held::dated((stamp, parse), &page.body);
+        let held = |page: &Response| Held::dated((stamp, parse), page.whole());
         let further = Further::of(&self.origin, token, forge.api().releases);
         back(
             http,
@@ -252,7 +249,7 @@ impl Releases {
     /// newest `backfill`, the rest remembered without being read.
     async fn tagged(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         (repository, answer): (&Repository, (Response, String)),
         (released, cursor): (&[Event], Option<&Cursor>),
     ) -> Result<Tagged, Unpolled> {
@@ -361,7 +358,6 @@ pub async fn tag_event_of(
         milestones: crate::SourceOptions::default().milestone_choice(),
         missing: Missing::Fail,
     };
-    let http = Erased(http);
     let forge = origin.forge();
     let described = releases
         .ask(&http, origin.repository_request(token)?)
@@ -403,7 +399,7 @@ impl Releases {
     /// where its signals take them.
     async fn listed<'a>(
         &'a self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         (cursor, now): (Option<&Cursor>, jiff::Timestamp),
     ) -> Result<Signalled<'a>, Unpolled> {
         let runs = match self.run_asking() {
@@ -498,7 +494,7 @@ impl Releases {
     /// where nothing changed.
     async fn found(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         (cursor, now): (Option<&Cursor>, jiff::Timestamp),
     ) -> Result<Option<Polled>, Unpolled> {
         let token = self.token.as_ref();
@@ -612,7 +608,7 @@ impl Releases {
 
     /// Why it reads nothing yet, its repository asked through `http`, where
     /// its source waits for it and the forge answers it as not found.
-    async fn awaiting(&self, http: &Erased<'_, dyn DynHttp + '_>) -> Option<String> {
+    async fn awaiting(&self, http: &(dyn DynHttp + '_)) -> Option<String> {
         if self.missing != Missing::Wait {
             return None;
         }
@@ -646,7 +642,6 @@ impl Poll for Releases {
         now: jiff::Timestamp,
     ) -> Boxed<'a, Result<Option<Polled>, Unpolled>> {
         Box::pin(async move {
-            let http = Erased(http);
             match Box::pin(self.found(&http, (cursor, now))).await {
                 Err(unpolled @ Unpolled::Answered { .. }) => Err(self
                     .awaiting(&http)
@@ -658,10 +653,7 @@ impl Poll for Releases {
     }
 
     fn awaited<'a>(&'a self, http: &'a dyn DynHttp) -> Boxed<'a, Option<String>> {
-        Box::pin(async move {
-            let http = Erased(http);
-            self.awaiting(&http).await
-        })
+        Box::pin(async move { self.awaiting(&http).await })
     }
 }
 

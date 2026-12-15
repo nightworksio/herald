@@ -1,6 +1,6 @@
 use herald_kinds::{Fault, SourceConfig, SourceKind, declares};
-use herald_ports::Response;
 use herald_testing::{ScriptedHttp, undeclared, unwritten};
+use lunarlight_http::{Headers, Response};
 
 use super::*;
 
@@ -42,11 +42,7 @@ fn every_request_a_poll_makes_is_declared_and_every_declared_path_is_in_its_code
     let herald_kinds::Polling::One(poll) = feed.poller(None, false) else {
         panic!("a source of one is polled as one");
     };
-    let http = ScriptedHttp::new(vec![Response {
-        status: 304,
-        headers: Vec::new(),
-        body: Vec::new(),
-    }]);
+    let http = ScriptedHttp::new(vec![Response::new(304, Headers::new(), Vec::new())]);
     pollster::block_on(poll.polled(&http, None, jiff::Timestamp::UNIX_EPOCH)).unwrap();
     assert_eq!(http.called().len(), 1);
     assert_eq!(

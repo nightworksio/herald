@@ -781,7 +781,7 @@ fn a_key_that_cannot_be_read_lets_no_activity_through_and_says_why() {
         (
             ANA_KEY,
             vec![],
-            "the host could not be reached: nothing scripted for GET https://social.example/users/ana",
+            "https://social.example/users/ana broke off before it answered: no answer is scripted",
         ),
         (
             ANA_KEY,

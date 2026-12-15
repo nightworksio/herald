@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use herald_core::{Options, Question};
-use herald_ports::Response;
+use lunarlight_http::{Headers, Response};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
@@ -46,11 +46,11 @@ impl Model {
     }
 }
 
-fn body(request: &herald_ports::Request) -> Value {
+fn body(request: &lunarlight_http::Request) -> Value {
     serde_json::from_slice(&request.body).unwrap()
 }
 
-fn headers(request: &herald_ports::Request) -> Vec<(String, String)> {
+fn headers(request: &lunarlight_http::Request) -> Vec<(String, String)> {
     request
         .headers
         .iter()
@@ -159,11 +159,7 @@ fn an_openai_server_is_told_the_questions_and_sent_the_state_as_data() {
 }
 
 fn answered(status: u16, body: &Value) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }
+    Response::new(status, Headers::new(), body.to_string().into_bytes())
 }
 
 #[test]

@@ -3,7 +3,8 @@
 
 use herald_core::{BaseRead, Checks, KeptBase, KeptCheck, joined_checks, unreserved};
 use herald_kinds::{BaseFound, Unpolled};
-use herald_ports::{DynHttp, Erased, Http as _};
+use herald_ports::{Answered as _, Answering as _};
+use lunarlight_http::DynHttp;
 use serde::Deserialize;
 
 use super::detail::{self, CHECKS};
@@ -102,7 +103,7 @@ fn statuses(body: &[u8], parse: usize) -> Result<Checks, herald_wire::SourceErro
 /// more than `parse` bytes; on GitLab, the newest pipeline's state, its
 /// failed jobs read by one more request where it failed.
 async fn said(
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     (origin, token): (&Origin, Option<&Token>),
     (index, body): (usize, &[u8]),
 ) -> Result<Checks, Unpolled> {
@@ -132,11 +133,11 @@ async fn said(
                 pipeline.id
             );
             let answer = http
-                .send(origin.get(&path, token)?)
+                .answer(origin.get(&path, token)?)
                 .await
                 .map_err(Unpolled::unreachable)?;
             checked(forge, FAILED_JOBS, &answer)?;
-            let jobs: Vec<Job> = herald_wire::read(FAILED_JOBS, parse, &answer.body)
+            let jobs: Vec<Job> = herald_wire::read(FAILED_JOBS, parse, answer.whole())
                 .map_err(Unpolled::unreadable)?;
             let mut names: Vec<String> = jobs
                 .into_iter()
@@ -161,7 +162,7 @@ async fn said(
 /// Where a request could not be asked, the forge's rate limit was reached,
 /// or it answered what is no check state.
 pub(crate) async fn based(
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     (origin, token): (&Origin, Option<&Token>),
     branch: &str,
     kept: Option<&KeptBase>,
@@ -176,7 +177,7 @@ pub(crate) async fn based(
             before.and_then(|part| part.validators.etag.as_deref()),
             before.and_then(|part| part.validators.last_modified.as_deref()),
         );
-        let answer = http.send(asked).await.map_err(Unpolled::unreachable)?;
+        let answer = http.answer(asked).await.map_err(Unpolled::unreachable)?;
         if let Some(limited) = limited(forge, BASE, &answer) {
             return Err(limited);
         }
@@ -191,7 +192,7 @@ pub(crate) async fn based(
             continue;
         }
         checked(forge, BASE, &answer)?;
-        let checks = said(http, (origin, token), (index, &answer.body)).await?;
+        let checks = said(http, (origin, token), (index, answer.whole())).await?;
         parts.push(KeptCheck {
             validators: validators(&answer),
             checks,

@@ -744,7 +744,7 @@ fn markers_that_cannot_be_read_say_why() {
         read_back(&bot(CHANNEL, false), &nothing, &marker())
             .unwrap_err()
             .to_string(),
-        "the destination's posts could not be read: https://discord.com/api/v10/users/@me is not a host this destination may reach"
+        "the destination's posts could not be read: https://discord.com/api/v10/users/@me may not be reached: the fixture expects another request next"
     );
     assert_eq!(
         read_back(&webhook(false), &nothing, &marker())

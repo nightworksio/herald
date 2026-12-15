@@ -6,8 +6,9 @@
 use std::fmt;
 
 use herald_core::{Permission, Rerun, SecretRef};
-use herald_ports::{Boxed, DynHttp, HttpError, OperatorToken, Response};
+use herald_ports::{Boxed, OperatorToken, Unread};
 use jiff::SignedDuration;
+use lunarlight_http::{DynHttp, Response};
 use lunarlight_secret::Secret;
 
 use crate::Credential;
@@ -227,7 +228,7 @@ pub trait Rerunner: SignsIn {
         write: &'a dyn DynHttp,
         credential: Credential,
         job: (&'a str, &'a Rerun),
-    ) -> Boxed<'a, Result<Result<Response, HttpError>, Unpolled>>;
+    ) -> Boxed<'a, Result<Result<Response, Unread>, Unpolled>>;
 }
 
 /// The one approval a person signed in through a source's approving App or

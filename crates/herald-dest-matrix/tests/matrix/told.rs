@@ -4,9 +4,9 @@
 use herald_core::{ActLine, Sent, Text};
 use herald_dest_matrix::{Matrix, RouteOptions};
 use herald_kinds::{Reach, Telling};
-use herald_ports::Response;
 use herald_testing::ScriptedHttp;
 use jiff::Timestamp;
+use lunarlight_http::Response;
 use lunarlight_secret::Secret;
 use serde_json::json;
 
@@ -36,8 +36,8 @@ fn telling<'a>(text: &'a Text, post: &'a str, line: ActLine) -> Telling<'a> {
 fn a_step_is_told_as_a_notice_in_the_post_s_thread_its_html_beside_its_text() {
     let http = ScriptedHttp::new(vec![Response {
         status: 200,
-        headers: Vec::new(),
-        body: json!({ "event_id": "$told" }).to_string().into_bytes(),
+        headers: lunarlight_http::Headers::new(),
+        body: Some(json!({ "event_id": "$told" }).to_string().into_bytes()),
     }]);
     let text = Text {
         body: "o/r#7 was re-run by ada".to_owned(),

@@ -1,6 +1,6 @@
 use std::future::Future;
 
-use crate::http::HttpError;
+use lunarlight_http::HttpError;
 use lunarlight_secret::SecretText;
 
 /// What a socket received next.

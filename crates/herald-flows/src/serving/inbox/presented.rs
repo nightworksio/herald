@@ -14,8 +14,9 @@ use herald_peers::discovery::Instance;
 use herald_peers::feed::{Envelope, identity, made_at};
 use herald_peers::keys::method;
 use herald_peers::proof::unproved;
-use herald_ports::{Algorithm, DynVerifier, Http, Signer, Store, Verifier};
+use herald_ports::{Algorithm, DynVerifier, Signer, Store, Verifier};
 use jiff::Timestamp;
+use lunarlight_http::Http;
 
 use super::super::discovery::publics;
 use super::super::{Inbound, Serving};

@@ -6,13 +6,15 @@
 use base64::Engine as _;
 #[cfg(test)]
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use herald_ports::{Answered as _, Asking as _};
 use std::collections::BTreeMap;
 use std::fmt;
 
 use herald_core::{Installation, unreserved};
-use herald_ports::{DynHttp, Erased, Http as _, HttpError, Method, Request};
+use herald_ports::{Answering as _, Unread};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_crypto::encode_base64url;
+use lunarlight_http::{DynHttp, Method, Request};
 use lunarlight_secret::{Secret, SecretText};
 use serde::Deserialize;
 
@@ -73,7 +75,7 @@ impl fmt::Display for Wide {
 }
 
 impl Unminted {
-    fn unreachable(error: &HttpError) -> Self {
+    fn unreachable(error: &Unread) -> Self {
         Self::Unreachable(error.to_string())
     }
 
@@ -278,7 +280,7 @@ pub fn jwt(name: &str, assertion: &str, signature: &[u8]) -> Secret<String> {
 
 /// A request to `url` the App asserts itself in with `jwt`.
 fn asserted(method: Method, url: String, jwt: &Secret<String>) -> Request {
-    github::headed(Request::new(method, SecretText::plain(url))).bearer(jwt.clone())
+    github::headed(herald_ports::request(method, SecretText::plain(url))).bearing(jwt.clone())
 }
 
 /// `installation` at `api`, asked through `http` with `jwt`: `known` where
@@ -290,7 +292,7 @@ fn asserted(method: Method, url: String, jwt: &Secret<String>) -> Request {
 ///
 /// Where the App is not installed there, or the lookup could not be made.
 pub async fn installation_id(
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     (api, installation, known): (&str, Installation<'_>, Option<u64>),
     jwt: &Secret<String>,
 ) -> Result<Found, Unminted> {
@@ -309,14 +311,14 @@ pub async fn installation_id(
     };
     for url in lookups {
         let answer = http
-            .send(asserted(Method::Get, url, jwt))
+            .answer(asserted(Method::Get, url, jwt))
             .await
             .map_err(|error| Unminted::unreachable(&error))?;
         if answer.status == herald_core::status::NOT_FOUND {
             continue;
         }
         answered(INSTALLATION, &answer).map_err(|error| Unminted::unreadable(&error))?;
-        return read::<Looked>(INSTALLATION, &answer.body).map(|looked| Found {
+        return read::<Looked>(INSTALLATION, answer.whole()).map(|looked| Found {
             id: looked.id,
             app: looked.app_id,
         });
@@ -335,12 +337,12 @@ pub async fn installation_id(
 ///
 /// Where the installation could not be read, or names no App.
 pub async fn app_of(
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     (api, id): (&str, u64),
     jwt: &Secret<String>,
 ) -> Result<u64, Unminted> {
     let answer = http
-        .send(asserted(
+        .answer(asserted(
             Method::Get,
             format!("{api}/app/installations/{id}"),
             jwt,
@@ -348,7 +350,7 @@ pub async fn app_of(
         .await
         .map_err(|error| Unminted::unreachable(&error))?;
     answered(INSTALLATION, &answer).map_err(|error| Unminted::unreadable(&error))?;
-    read::<Looked>(INSTALLATION, &answer.body)?
+    read::<Looked>(INSTALLATION, answer.whole())?
         .app_id
         .ok_or_else(|| {
             Unminted::Unreadable(format!("GitHub named no App for the installation {id}"))
@@ -422,14 +424,13 @@ pub async fn dropped(
 ///
 /// Where GitHub could not be asked or did not revoke it.
 async fn revoked(http: &dyn DynHttp, api: &str, token: &Secret<String>) -> Result<(), Unminted> {
-    let http = Erased(http);
-    let request = github::headed(Request::new(
+    let request = github::headed(herald_ports::request(
         Method::Delete,
         SecretText::plain(format!("{api}/installation/token")),
     ))
-    .bearer(token.clone());
+    .bearing(token.clone());
     let answer = http
-        .send(request)
+        .answer(request)
         .await
         .map_err(|error| Unminted::unreachable(&error))?;
     answered(REVOKED, &answer).map_err(|error| Unminted::unreadable(&error))
@@ -449,7 +450,6 @@ async fn mint(
     (name, jwt): (&str, &Secret<String>),
     narrowed: Option<&Narrowed>,
 ) -> Result<(InstallationToken, BTreeMap<String, String>, Vec<Named>), Unminted> {
-    let http = Erased(http);
     let found = installation_id(&http, (api, installation, known), jwt).await?;
     let request = asserted(
         Method::Post,
@@ -463,7 +463,7 @@ async fn mint(
         None => request,
     };
     let answer = http
-        .send(request)
+        .answer(request)
         .await
         .map_err(|error| Unminted::unreachable(&error))?;
     answered(MINTED, &answer).map_err(|error| Unminted::unreadable(&error))?;
@@ -472,7 +472,7 @@ async fn mint(
         expires_at,
         permissions,
         repositories,
-    } = read::<Answered>(MINTED, &answer.body)?;
+    } = read::<Answered>(MINTED, answer.whole())?;
     let minted = InstallationToken {
         token: Secret::named(name, token),
         expires: expires_at,

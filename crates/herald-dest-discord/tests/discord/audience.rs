@@ -4,9 +4,9 @@
 use herald_core::Delivery;
 use herald_dest_discord::{Credential, Discord, RouteOptions, UNCHECKED};
 use herald_kinds::{Audience, Probe, Probing, Reach, Recorded};
-use herald_ports::Response;
 use herald_testing::ScriptedHttp;
 use jiff::Timestamp;
+use lunarlight_http::{Headers, Response};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
@@ -33,11 +33,7 @@ fn bot(channel: &str, viewers: &[&str]) -> Discord {
 }
 
 fn answer(status: u16, body: &Value) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }
+    Response::new(status, Headers::new(), body.to_string().into_bytes())
 }
 
 fn overwrite(id: &str, kind: u8, (allow, deny): (u64, u64)) -> Value {

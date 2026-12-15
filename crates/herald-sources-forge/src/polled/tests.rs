@@ -1,11 +1,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use herald_core::{PrereleaseRule, Validators};
+use herald_testing::ScriptedHttp;
+use lunarlight_http::Headers;
 use serde_json::{Value, json};
 
 use super::*;
 use crate::SourceOptions;
-use herald_testing::ScriptedHttp;
 
 /// The round each poll here is made in.
 const ROUND: jiff::Timestamp = jiff::Timestamp::UNIX_EPOCH;
@@ -13,10 +14,11 @@ const ROUND: jiff::Timestamp = jiff::Timestamp::UNIX_EPOCH;
 fn answer(status: u16, body: &Value, etag: Option<&str>) -> Response {
     Response {
         status,
-        headers: etag
-            .map(|etag| vec![("ETag".to_owned(), etag.to_owned())])
-            .unwrap_or_default(),
-        body: body.to_string().into_bytes(),
+        headers: Headers::received(
+            etag.map(|etag| vec![("ETag".to_owned(), etag.to_owned())])
+                .unwrap_or_default(),
+        ),
+        body: Some(body.to_string().into_bytes()),
     }
 }
 

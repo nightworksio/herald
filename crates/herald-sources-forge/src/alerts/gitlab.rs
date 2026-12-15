@@ -2,9 +2,9 @@
 //! vulnerability webhook, and the newest detected through its GraphQL API.
 
 use herald_core::Address;
-use herald_ports::Request;
 use herald_wire::SourceError;
 use jiff::Timestamp;
+use lunarlight_http::Request;
 use serde::Deserialize;
 use serde_json::{Value, json};
 

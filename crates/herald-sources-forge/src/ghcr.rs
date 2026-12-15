@@ -15,9 +15,10 @@ use herald_kinds::{
     Call, Credential, Expand, Expanded, Fault, Host, Job, Permit, Poll, Polling, SourceConfig,
     SourceKind, Unlisted, Unpolled, When,
 };
-use herald_ports::{Boxed, DynHttp, Erased, Http as _, Method, Request, Response};
+use herald_ports::{Answered as _, Answering as _, Boxed};
 use herald_wire::{PARSE_LIMIT, Reading, SourceError};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_http::{DynHttp, Method, Request, Response};
 use lunarlight_secret::SecretText;
 use serde::Deserialize;
 
@@ -365,7 +366,8 @@ impl Images {
     fn get(&self, url: String) -> Request {
         authorized(
             Forge::GitHub,
-            Request::new(Method::Get, SecretText::plain(url)).at_most(self.options.reading().parse),
+            herald_ports::request(Method::Get, SecretText::plain(url))
+                .at_most(self.options.reading().parse),
             self.token.as_ref(),
         )
     }
@@ -403,7 +405,6 @@ impl Images {
         http: &dyn DynHttp,
         known: Option<&Listing>,
     ) -> Result<Expanded, Unlisted> {
-        let http = Erased(http);
         let mut owner = known.map_or(Owner::Organization, |known| known.owner);
         let most = self.options.most_packages();
         let page = Forge::GitHub.api().listed_page;
@@ -416,7 +417,7 @@ impl Images {
                 self.base(owner).map_err(Unlisted::Failed)?
             );
             let answer = http
-                .send(self.get(url))
+                .answer(self.get(url))
                 .await
                 .map_err(|error| Unlisted::Failed(Unpolled::unreachable(error)))?;
             if answer.status == status::NOT_FOUND && number == 1 && owner == Owner::Organization {
@@ -428,7 +429,7 @@ impl Images {
             let images: Vec<Image> = herald_wire::read(
                 Forge::GitHub.api().packages,
                 self.options.reading().parse,
-                &answer.body,
+                answer.whole(),
             )
             .map_err(failed)?;
             let more = next(&answer) && !images.is_empty();
@@ -610,7 +611,7 @@ impl ImageVersions {
     fn get(&self, url: String) -> Request {
         authorized(
             Forge::GitHub,
-            Request::new(Method::Get, SecretText::plain(url)).at_most(self.reading.parse),
+            herald_ports::request(Method::Get, SecretText::plain(url)).at_most(self.reading.parse),
             self.token.as_ref(),
         )
     }
@@ -632,7 +633,7 @@ impl ImageVersions {
             versions.extend(herald_wire::read::<Vec<Version>>(
                 what,
                 self.reading.parse,
-                &answer.body,
+                answer.whole(),
             )?);
         }
         let mut found: Vec<(String, Option<String>, Timestamp)> = versions
@@ -725,16 +726,15 @@ impl Poll for ImageVersions {
         _: jiff::Timestamp,
     ) -> Boxed<'a, Result<Option<Polled>, Unpolled>> {
         Box::pin(async move {
-            let http = Erased(http);
             let mut owner = self.first;
             let mut request = self.request(owner, cursor)?;
             let mut asked = request.url.expose().to_string();
-            let mut answer = http.send(request).await.map_err(Unpolled::unreachable)?;
+            let mut answer = http.answer(request).await.map_err(Unpolled::unreachable)?;
             if let Some(fallback) = self.fallback.filter(|_| answer.status == status::NOT_FOUND) {
                 owner = fallback;
                 request = self.request(owner, cursor)?;
                 asked = request.url.expose().to_string();
-                answer = http.send(request).await.map_err(Unpolled::unreachable)?;
+                answer = http.answer(request).await.map_err(Unpolled::unreachable)?;
             }
             if Forge::unchanged(&answer) {
                 return Ok(None);
@@ -745,7 +745,10 @@ impl Poll for ImageVersions {
             let numbered =
                 |number: usize| Ok::<_, Unpolled>(self.get(format!("{url}&page={number}")));
             let weighed = |page: &Response| {
-                Held::dated((Stamp::listed(CREATED_AT), self.reading.parse), &page.body)
+                Held::dated(
+                    (Stamp::listed(CREATED_AT), self.reading.parse),
+                    page.whole(),
+                )
             };
             let further = Further {
                 forge: Forge::GitHub,

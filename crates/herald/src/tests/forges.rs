@@ -213,7 +213,10 @@ fn a_release_or_a_repository_the_forge_cannot_give_stops_the_run() {
     let unanswered = herald(&setup, &world, &tagged);
     assert_eq!(
         (unanswered.code, unanswered.err.as_str()),
-        (STOPPED, "the host did not answer in time\n")
+        (
+            STOPPED,
+            "https://elsewhere.example did not answer in time: no answer is scripted\n"
+        )
     );
     let (setup, world) = forgejo();
     world

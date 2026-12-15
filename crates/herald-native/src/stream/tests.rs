@@ -1,5 +1,5 @@
-use herald_ports::Roots;
 use jiff::SignedDuration;
+use lunarlight_egress::Roots;
 use lunarlight_secret::Secret;
 use tokio::net::TcpListener;
 
@@ -61,7 +61,7 @@ async fn tls_with_a_server_that_speaks_none_is_no_connection() {
         .open("localhost", port, Opening::Tls)
         .await;
     assert!(
-        matches!(&opened, Err(HttpError::Unconnected { reason }) if reason.starts_with("TLS with localhost failed")),
+        matches!(&opened, Err(error) if error.unanswered() == UnansweredKind::Unconnected && error.reason().starts_with("TLS with localhost failed")),
         "{:?}",
         opened.err()
     );
@@ -77,7 +77,10 @@ async fn a_silent_server_is_given_up_on_after_the_bound() {
         .open("127.0.0.1", port, Opening::StartTls)
         .await
         .unwrap();
-    assert_eq!(stream.read().await, Err(HttpError::TimedOut));
+    assert_eq!(
+        stream.read().await.map_err(|error| error.unanswered()),
+        Err(UnansweredKind::TimedOut)
+    );
     drop(held.await.unwrap());
 }
 
@@ -89,7 +92,7 @@ async fn nothing_listening_is_no_connection() {
     let opened = streams(Outbound::TOTAL)
         .open("127.0.0.1", port, Opening::Tls)
         .await;
-    assert!(matches!(opened, Err(HttpError::Unconnected { .. })));
+    assert!(matches!(opened, Err(error) if error.unanswered() == UnansweredKind::Unconnected));
 }
 
 #[tokio::test]
@@ -113,7 +116,7 @@ async fn a_reply_trickled_a_byte_at_a_time_ends_its_bound_after_the_last_write()
             Err(error) => break error,
         }
     };
-    assert_eq!(ended, HttpError::TimedOut);
+    assert_eq!(ended.unanswered(), UnansweredKind::TimedOut);
     assert!(
         started.elapsed() < Duration::from_secs(2),
         "{:?}",
@@ -147,7 +150,7 @@ fn certified() -> (Roots, tokio_rustls::TlsAcceptor) {
         )
         .unwrap();
     let roots = Roots {
-        file: "authority.pem".to_owned(),
+        origin: "authority.pem".to_owned(),
         pem: authority.pem(),
     };
     (roots, tokio_rustls::TlsAcceptor::from(Arc::new(served)))
@@ -227,18 +230,18 @@ async fn a_plain_connection_is_upgraded_in_place_once_and_is_no_connection_after
     assert_eq!(stream.read().await.unwrap(), b"250 ok\r\n");
     assert_eq!(
         stream.start_tls().await,
-        Err(HttpError::unreachable(
+        Err(HttpError::new(
+            UnansweredKind::Broken,
+            &dialled("localhost", port),
             "the connection is not plain, so it is not upgraded"
         ))
     );
-    assert!(matches!(
-        stream.write(SecretText::plain("QUIT")).await,
-        Err(HttpError::Unreachable { .. })
-    ));
-    assert!(matches!(
-        stream.read().await,
-        Err(HttpError::Unreachable { .. })
-    ));
+    assert!(
+        matches!(stream.write(SecretText::plain("QUIT")).await, Err(error) if error.unanswered() == UnansweredKind::Broken)
+    );
+    assert!(
+        matches!(stream.read().await, Err(error) if error.unanswered() == UnansweredKind::Broken)
+    );
 }
 
 #[tokio::test]
@@ -249,13 +252,15 @@ async fn a_host_that_is_no_certificate_name_is_not_connected_to_and_unreadable_r
         .await;
     assert_eq!(
         opened.err(),
-        Some(HttpError::Unconnected {
-            reason: "bad host is no name a certificate is verified against".to_owned()
-        })
+        Some(HttpError::new(
+            UnansweredKind::Unconnected,
+            &dialled("bad host", 25),
+            "bad host is no name a certificate is verified against"
+        ))
     );
     let broken = NativeStreams::new(&Outbound {
         roots: Some(Roots {
-            file: "broken.pem".to_owned(),
+            origin: "broken.pem".to_owned(),
             pem: "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n".to_owned(),
         }),
         ..Outbound::default()

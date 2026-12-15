@@ -1,19 +1,15 @@
-use herald_ports::{HttpError, Response};
+use herald_testing::ScriptedHttp;
 use herald_wire::SourceError;
+use lunarlight_http::{Headers, Response};
 use serde_json::{Value, json};
 
 use super::*;
-use herald_testing::ScriptedHttp;
 
 const API: &str = "https://gitlab.com/api/v4";
 const URL: &str = "https://herald.example/hooks/group";
 
 fn answer(status: u16, body: &Value) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }
+    Response::new(status, Headers::new(), body.to_string().into_bytes())
 }
 
 fn register(scripted: &ScriptedHttp) -> Result<Registered, Unpolled> {
@@ -153,11 +149,15 @@ fn a_hook_that_cannot_be_listed_or_registered_says_why() {
     assert!(register(&ScriptedHttp::new(vec![answer(200, &json!({}))])).is_err());
     assert_eq!(
         register(&ScriptedHttp::new(Vec::new())),
-        Err(Unpolled::unreachable(HttpError::TimedOut))
+        Err(Unpolled::unreachable(herald_testing::unscripted(
+            "https://gitlab.com/api/v4/projects/7/hooks?per_page=100"
+        )))
     );
     assert_eq!(
         register(&ScriptedHttp::new(vec![answer(200, &json!([]))])),
-        Err(Unpolled::unreachable(HttpError::TimedOut))
+        Err(Unpolled::unreachable(herald_testing::unscripted(
+            "https://gitlab.com/api/v4/projects/7/hooks"
+        )))
     );
 }
 

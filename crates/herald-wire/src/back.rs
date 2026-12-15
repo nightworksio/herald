@@ -5,9 +5,11 @@
 use std::fmt;
 
 use herald_core::status;
-use herald_ports::{DynHttp, Erased, Http as _, HttpError, Request, Response};
+use herald_ports::{Answering as _, Unread};
 use jiff::Timestamp;
-use lunarlight_http::{After, Cursor, ReadBack, Stamped, Validators};
+use lunarlight_http::{
+    After, Cursor, DynHttp, Headers, ReadBack, Request, Response, Stamped, Validators,
+};
 use serde_json::Value;
 
 /// Where a listing's page writes when each item it lists was made or last
@@ -283,9 +285,9 @@ impl<'s> Weighing<'s> {
     fn page(&mut self, status: u16, held: &Held) -> bool {
         match self {
             Self::Timed(read) => {
-                let answer = lunarlight_http::Response {
+                let answer = Response {
                     status,
-                    headers: lunarlight_http::Headers::new(),
+                    headers: Headers::new(),
                     body: None,
                 };
                 read.page(&answer, &held.items)
@@ -347,11 +349,11 @@ impl<'s> Weighing<'s> {
 /// Where `next` cannot name the next page, or `answered` refuses an
 /// answer.
 pub async fn read<E: Send>(
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     ((first, mut url), reach): ((Response, String), Reach<'_>),
     next: &(dyn Fn(Page<'_>, &Held, usize) -> Result<Next, E> + Sync),
     held: &(dyn Fn(&Response) -> Option<Held> + Sync),
-    answered: &(dyn Fn(Result<Response, HttpError>) -> Result<Response, E> + Sync),
+    answered: &(dyn Fn(Result<Response, Unread>) -> Result<Response, E> + Sync),
 ) -> Result<Back, E> {
     let mut weighing = Weighing::of(reach);
     let mut read = Back::alone(first);
@@ -375,7 +377,7 @@ pub async fn read<E: Send>(
             break;
         };
         url = asked.url.expose().to_string();
-        let answer = answered(http.send(asked).await)?;
+        let answer = answered(http.answer(asked).await)?;
         read.later.push(answer);
     }
     read.newest = weighing.newest();

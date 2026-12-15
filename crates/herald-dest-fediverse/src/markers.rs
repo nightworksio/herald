@@ -1,5 +1,6 @@
 use herald_core::{Entry, Facts, Key, Marker, Marks, Step, unreserved};
-use herald_ports::{Http, MarkedThread, Markers, MarkersError};
+use herald_ports::{Answering as _, MarkedThread, Markers, MarkersError};
+use lunarlight_http::Http;
 use serde_json::Value;
 
 use crate::mastodon::Mastodon;
@@ -28,7 +29,7 @@ impl<'a, H: Http> MastodonMarkers<'a, H> {
     }
 
     async fn read(&self, path: &str) -> Result<Value, MarkersError> {
-        let response = self.http.send(get(self.mastodon, path)).await?;
+        let response = self.http.answer(get(self.mastodon, path)).await?;
         match failure(&response, self.mastodon.waits) {
             Some(sent) => Err(MarkersError::unlanded(sent)),
             None => Ok(json(&response)),

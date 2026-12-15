@@ -1,11 +1,12 @@
 use std::collections::BTreeMap;
 
 use herald_core::Visibility;
+use herald_testing::ScriptedHttp;
+use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 use super::*;
-use herald_testing::ScriptedHttp;
 
 /// The round each poll here is made in.
 const ROUND: jiff::Timestamp = jiff::Timestamp::UNIX_EPOCH;
@@ -18,19 +19,15 @@ fn answer(status: u16, body: &Value, etag: &str, next: bool) -> Response {
             "<https://api.github.com/orgs/o/repos?page=2>; rel=\"next\", <https://api.github.com/orgs/o/repos?page=9>; rel=\"last\"".to_owned(),
         ));
     }
-    Response {
+    Response::new(
         status,
-        headers,
-        body: body.to_string().into_bytes(),
-    }
+        Headers::received(headers),
+        body.to_string().into_bytes(),
+    )
 }
 
 fn unchanged() -> Response {
-    Response {
-        status: 304,
-        headers: Vec::new(),
-        body: Vec::new(),
-    }
+    Response::new(304, Headers::new(), Vec::new())
 }
 
 fn github(id: u64, name: &str) -> Value {
@@ -203,11 +200,11 @@ fn each_forge_lists_an_organization_and_a_user_at_its_own_api() {
 #[test]
 fn a_page_is_read_as_each_forge_describes_its_repositories() {
     let page = |forge, body: Value| {
-        owned(forge, &SourceOptions::default()).page(&Response {
-            status: 200,
-            headers: Vec::new(),
-            body: body.to_string().into_bytes(),
-        })
+        owned(forge, &SourceOptions::default()).page(&Response::new(
+            200,
+            Headers::new(),
+            body.to_string().into_bytes(),
+        ))
     };
     let read = page(
         Forge::GitHub,
@@ -284,11 +281,11 @@ fn a_page_is_read_as_each_forge_describes_its_repositories() {
 #[test]
 fn a_forgejo_page_is_read_as_forgejo_describes_its_repositories() {
     let page = |forge, body: Value| {
-        owned(forge, &SourceOptions::default()).page(&Response {
-            status: 200,
-            headers: Vec::new(),
-            body: body.to_string().into_bytes(),
-        })
+        owned(forge, &SourceOptions::default()).page(&Response::new(
+            200,
+            Headers::new(),
+            body.to_string().into_bytes(),
+        ))
     };
     let forgejo = page(
         Forge::Forgejo,
@@ -321,11 +318,11 @@ fn a_forgejo_page_is_read_as_forgejo_describes_its_repositories() {
 fn a_visibility_missing_or_unknown_is_read_as_private() {
     let visibilities = |forge, entries: Value| {
         owned(forge, &SourceOptions::default())
-            .page(&Response {
-                status: 200,
-                headers: Vec::new(),
-                body: entries.to_string().into_bytes(),
-            })
+            .page(&Response::new(
+                200,
+                Headers::new(),
+                entries.to_string().into_bytes(),
+            ))
             .unwrap()
             .into_iter()
             .map(|listed| listed.visibility)
@@ -646,17 +643,13 @@ fn a_member_is_polled_at_its_own_path_with_the_source_s_token() {
 fn a_link_names_a_next_page_only_with_rel_next() {
     let linked = |link: &str| Response {
         status: 200,
-        headers: vec![("Link".to_owned(), link.to_owned())],
-        body: Vec::new(),
+        headers: Headers::received(vec![("Link".to_owned(), link.to_owned())]),
+        body: Some(Vec::new()),
     };
     assert!(next(&linked("<a>; rel=\"next\"")));
     assert!(!next(&linked("<a>; rel=\"last\", <b>; rel=\"prev\"")));
     assert!(!next(&linked("rel=\"next\"")));
-    assert!(!next(&Response {
-        status: 200,
-        headers: Vec::new(),
-        body: Vec::new(),
-    }));
+    assert!(!next(&Response::new(200, Headers::new(), Vec::new())));
 }
 
 #[test]

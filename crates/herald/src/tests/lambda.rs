@@ -102,7 +102,7 @@ fn a_webhook_is_answered_its_work_handed_to_the_function_and_announced_there_onc
     );
     assert!(
         run.out
-            .ends_with("the runtime API could not be reached: the host did not answer in time; the function stops\n"),
+            .ends_with("the runtime API could not be reached: https://elsewhere.example did not answer in time: no answer is scripted; the function stops\n"),
         "{}",
         run.out
     );
@@ -253,7 +253,7 @@ fn a_runtime_api_that_refuses_stops_the_function_and_a_lost_answer_is_said() {
     let run = herald(&function(CONFIG, false), &world, &LAMBDA);
     assert!(
         run.out.contains(
-            "the answer to request-1 could not be given: the host did not answer in time"
+            "the answer to request-1 could not be given: https://elsewhere.example did not answer in time: no answer is scripted"
         ),
         "{}",
         run.out
@@ -284,7 +284,7 @@ fn work_whose_hand_off_times_out_is_done_now_and_an_unread_body_is_not_a_request
     let run = herald(&function(&hooked(), true), &world, &LAMBDA);
     assert!(
         run.out.contains(
-            "the work could not be handed on: the host did not answer in time; it is done now"
+            "the work could not be handed on: https://elsewhere.example did not answer in time: no answer is scripted; it is done now"
         ),
         "{}",
         run.out
@@ -488,7 +488,7 @@ fn a_secrets_manager_that_does_not_answer_stops_the_function_saying_so() {
     assert_eq!(run.code, STOPPED);
     assert!(
         format!("{}{}", run.out, run.err).contains(&format!(
-            "the secret {ARN} could not be read: the host did not answer in time"
+            "the secret {ARN} could not be read: https://elsewhere.example did not answer in time: no answer is scripted"
         )),
         "{}{}",
         run.out,

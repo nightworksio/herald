@@ -1,15 +1,13 @@
+use std::fmt;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use std::fmt;
-
-use herald_lunarlight::{Lunarlight, outcome_to_herald, request_to_lunarlight};
 use herald_ports::{
-    Binding, DynInfer, Heard, Http, HttpError, Infer, InferError, Inference, Outbound, Request,
-    Response, Retry, Scrubber,
+    Binding, DynInfer, Heard, Infer, InferError, Inference, Outbound, Retry, Scrubber,
 };
 use jiff::Timestamp;
 use lunarlight_clock::{Clock, DynTimer};
+use lunarlight_http::{Http, HttpError, Request, Response};
 
 use crate::host::Host;
 
@@ -235,19 +233,16 @@ impl<H: Http> Http for Counted<H> {
         if let Some(scrubber) = &self.scrubber {
             scrubber.sent(&request);
         }
-        let most = request.most;
-        let (client, request) = (Lunarlight(Sending(self)), request_to_lunarlight(request));
-        let retry = self.retrying.retry;
-        let sent = if let Some(deadlines) = self.retrying.deadlines.clone() {
+        let (client, retry) = (Sending(self), self.retrying.retry);
+        if let Some(deadlines) = self.retrying.deadlines.clone() {
             let retrying =
                 lunarlight_pace::Retrying::deciding(client, deadlines.clone(), timer, retry)
                     .until_read(move || deadlines.earliest());
-            lunarlight_http::Http::send(&retrying, request).await
+            retrying.send(request).await
         } else {
             let retrying = lunarlight_pace::Retrying::deciding_without_clock(client, timer, retry);
-            lunarlight_http::Http::send(&retrying, request).await
-        };
-        outcome_to_herald(sent, most)
+            retrying.send(request).await
+        }
     }
 }
 
@@ -280,8 +275,9 @@ impl Infer for Counted<Arc<dyn DynInfer>> {
 
 #[cfg(test)]
 mod tests {
-    use herald_ports::Method;
+    use herald_ports::Asking as _;
     use jiff::SignedDuration;
+    use lunarlight_http::{Headers, Method, UnansweredKind};
     use lunarlight_secret::SecretText;
 
     use super::*;
@@ -290,11 +286,7 @@ mod tests {
 
     impl Http for Answering {
         fn send(&self, _: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
-            std::future::ready(Ok(Response {
-                status: 204,
-                headers: Vec::new(),
-                body: Vec::new(),
-            }))
+            std::future::ready(Ok(Response::new(204, Headers::new(), Vec::new())))
         }
     }
 
@@ -338,7 +330,7 @@ mod tests {
     }
 
     #[test]
-    fn a_minted_token_sent_again_across_lunarlight_is_held_until_its_expiry_and_the_margin() {
+    fn a_minted_token_sent_again_is_held_until_its_expiry_and_the_margin() {
         let clock = herald_testing::FakeClock::at(jiff::Timestamp::UNIX_EPOCH);
         let scrubber = Scrubber::new(herald_config::Log::SCRUB_FROM).timed(clock.clone());
         let counted = Counted::scrubbed(Answering, Arc::new(AtomicUsize::new(0)), scrubber.clone());
@@ -347,15 +339,11 @@ mod tests {
         let minted = lunarlight_secret::Secret::named("github_apps.release", token);
         scrubber.keep_until(&minted, expires);
         let request =
-            Request::new(Method::Get, SecretText::plain("https://api.github.com/")).bearer(minted);
-        let crossed = herald_lunarlight::request_to_herald(
-            herald_lunarlight::request_to_lunarlight(request.clone()),
-        )
-        .unwrap();
+            Request::new(Method::Get, SecretText::plain("https://api.github.com/")).bearing(minted);
         pollster::block_on(async {
-            assert!(counted.send(request).await.is_ok());
+            assert!(counted.send(request.clone()).await.is_ok());
             clock.advance(SignedDuration::from_mins(50));
-            assert!(counted.send(crossed).await.is_ok());
+            assert!(counted.send(request).await.is_ok());
         });
         clock.advance(SignedDuration::from_mins(20));
         assert_eq!(scrubber.scrubbed(token), "[REDACTED:github_apps.release]");
@@ -375,12 +363,12 @@ mod tests {
             .retrying(Retrying::new(Retry::STANDARD, Some(timer.clone())));
         let request = |token: &str| {
             Request::new(Method::Get, SecretText::plain("https://forge.example/x"))
-                .bearer(lunarlight_secret::Secret::named("FORGE_TOKEN", token))
+                .bearing(lunarlight_secret::Secret::named("FORGE_TOKEN", token))
         };
         let answer = pollster::block_on(counted.send(request("token\n")));
         assert_eq!(
             answer.map_err(|error| error.to_string()),
-            Err("the request cannot be sent as it is written: the secret FORGE_TOKEN holds a control character".to_owned())
+            Err("https://forge.example/x cannot be sent as it is written: a header's value is ASCII, with no control byte but a tab and no white space at either end, at byte 12".to_owned())
         );
         assert_eq!(made.load(Ordering::Relaxed), 0);
         assert_eq!(heard.noted().len(), 0);
@@ -404,11 +392,7 @@ mod tests {
     }
 
     fn status(status: u16) -> Response {
-        Response {
-            status,
-            headers: Vec::new(),
-            body: Vec::new(),
-        }
+        Response::new(status, Headers::new(), Vec::new())
     }
 
     fn failing(answers: Vec<Result<Response, HttpError>>) -> Failing {
@@ -425,7 +409,11 @@ mod tests {
         let counted = Counted::new(
             failing(vec![
                 Ok(status(502)),
-                Err(HttpError::TimedOut),
+                Err(HttpError::new(
+                    UnansweredKind::TimedOut,
+                    &SecretText::plain("https://forge.example/x"),
+                    "no answer",
+                )),
                 Ok(status(200)),
             ]),
             Arc::clone(&made),

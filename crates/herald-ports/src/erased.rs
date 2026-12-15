@@ -1,31 +1,17 @@
 use std::future::Future;
 use std::pin::Pin;
 
-use herald_core::{Entry, Key, Marker};
-
 use herald_core::Algorithm;
+use herald_core::{Entry, Key, Marker};
+use lunarlight_secret::Secret;
 
 use crate::crypto::{CryptoError, Sealing, Signer, Verifier};
-use crate::http::{Http, HttpError, Request, Response};
 use crate::kv::{Kv, KvError, Pair, Stamped, Versionstamp};
 use crate::markers::{MarkedThread, Markers, MarkersError};
 use crate::sql::{Changed, Sql, SqlError, Statement};
-use lunarlight_secret::Secret;
 
 /// A future boxed, as a trait object's methods return one.
 pub type Boxed<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
-
-/// [`Http`] as a trait object: every `Http` is one.
-pub trait DynHttp: Sync {
-    /// The response to `request`.
-    fn send_boxed(&self, request: Request) -> Boxed<'_, Result<Response, HttpError>>;
-}
-
-impl<H: Http> DynHttp for H {
-    fn send_boxed(&self, request: Request) -> Boxed<'_, Result<Response, HttpError>> {
-        Box::pin(self.send(request))
-    }
-}
 
 /// [`Signer`] as a trait object: every `Signer` is one.
 pub trait DynSigner: Sync {
@@ -245,12 +231,6 @@ impl<T: ?Sized> Owned<T> {
     }
 }
 
-impl Http for Owned<dyn DynHttp + Send + '_> {
-    fn send(&self, request: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
-        self.0.send_boxed(request)
-    }
-}
-
 impl Sql for Owned<dyn DynSql + '_> {
     fn transaction(
         &self,
@@ -286,12 +266,6 @@ impl Kv for Owned<dyn DynKv + '_> {
 /// A trait object's port, as code generic over the port takes it.
 #[derive(Clone, Copy)]
 pub struct Erased<'a, T: ?Sized>(pub &'a T);
-
-impl Http for Erased<'_, dyn DynHttp + '_> {
-    fn send(&self, request: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
-        self.0.send_boxed(request)
-    }
-}
 
 impl Signer for Erased<'_, dyn DynSigner + '_> {
     async fn sign(
@@ -366,18 +340,6 @@ mod tests {
     )]
 
     use super::*;
-
-    struct Echo;
-
-    impl Http for Echo {
-        async fn send(&self, request: Request) -> Result<Response, HttpError> {
-            Ok(Response {
-                status: 200,
-                headers: Vec::new(),
-                body: request.url.expose().as_bytes().to_vec(),
-            })
-        }
-    }
 
     struct Reversed;
 
@@ -525,13 +487,6 @@ mod tests {
                 changed: 1,
             }])
         );
-        let http: Owned<dyn DynHttp + Send> = Owned::new(Box::new(Echo));
-        let answered = pollster::block_on(http.send(Request::new(
-            crate::http::Method::Get,
-            lunarlight_secret::SecretText::plain("https://example.org/owned"),
-        )))
-        .unwrap();
-        assert_eq!(answered.body, b"https://example.org/owned");
     }
 
     #[test]
@@ -601,13 +556,6 @@ mod tests {
 
     #[test]
     fn an_erased_port_answers_as_the_port_it_erases() {
-        let http: &dyn DynHttp = &Echo;
-        let request = Request::new(
-            crate::http::Method::Get,
-            lunarlight_secret::SecretText::plain("https://example.org/a"),
-        );
-        let answered = pollster::block_on(Erased(http).send(request)).unwrap();
-        assert_eq!(answered.body, b"https://example.org/a");
         let signer: &dyn DynSigner = &Reversed;
         let key = Secret::named("K", "k");
         assert_eq!(

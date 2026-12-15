@@ -1,6 +1,8 @@
+use herald_core::itself::USER_AGENT;
 use herald_core::{Sent, Waits};
 use herald_kinds::Probe;
-use herald_ports::{DynHttp, HttpError, Method, Request, Response};
+use herald_ports::{Answered as _, Unread};
+use lunarlight_http::{DynHttp, Method, Request, Response};
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::{Value, json};
 
@@ -65,8 +67,8 @@ impl Postmark {
 
     /// A request to `path`, carrying its token.
     fn authorised(&self, method: Method, path: &str) -> Request {
-        Request::new(method, SecretText::plain(format!("{}{path}", self.url)))
-            .identified()
+        herald_ports::request(method, SecretText::plain(format!("{}{path}", self.url)))
+            .identified(USER_AGENT)
             .accepting("application/json")
             .header(TOKEN, SecretText::secret(self.token.clone()))
     }
@@ -114,7 +116,7 @@ impl Postmark {
         http: &dyn DynHttp,
         parts: &Parts,
         waits: Waits,
-    ) -> Result<Sent, HttpError> {
+    ) -> Result<Sent, Unread> {
         let answer = http.send_boxed(self.request(parts)).await?;
         Ok(answer
             .failure(waits, None, POSTMARK, || code(&answer))
@@ -140,7 +142,7 @@ impl Postmark {
 /// The error code a Postmark answer names, as it repeats it; none where it
 /// names no number (<https://postmarkapp.com/developer/api/overview>).
 fn code(answer: &Response) -> String {
-    serde_json::from_slice::<Value>(&answer.body)
+    serde_json::from_slice::<Value>(answer.whole())
         .ok()
         .and_then(|said| said.get("ErrorCode")?.as_u64())
         .map(|code| format!("error code {code}"))
@@ -162,7 +164,7 @@ fn server(answer: &Response) -> Vec<Probe> {
             answer.status
         ))];
     }
-    let said = serde_json::from_slice::<Value>(&answer.body).unwrap_or_default();
+    let said = serde_json::from_slice::<Value>(answer.whole()).unwrap_or_default();
     let mut probes = vec![Probe::Taken];
     if said.get("DeliveryType").and_then(Value::as_str) == Some("Sandbox") {
         probes.push(Probe::Route {
@@ -177,6 +179,6 @@ fn server(answer: &Response) -> Vec<Probe> {
 /// carrying the numeric `ErrorCode` every refusal it documents carries.
 pub(crate) fn declines(answer: &Response) -> bool {
     answer.is_json()
-        && serde_json::from_slice::<Value>(&answer.body)
+        && serde_json::from_slice::<Value>(answer.whole())
             .is_ok_and(|said| said.get("ErrorCode").is_some_and(Value::is_u64))
 }

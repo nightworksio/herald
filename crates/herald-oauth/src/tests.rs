@@ -1,9 +1,10 @@
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use herald_core::{Facts, Sent, Waits};
-use herald_ports::{HttpError, Method, Request, Response};
+use herald_ports::Unread;
 use herald_testing::ScriptedHttp;
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_http::{Headers, Method, Request, Response};
 use lunarlight_secret::Secret;
 use serde_json::Value;
 
@@ -22,11 +23,11 @@ fn minted() -> String {
 }
 
 fn answer(status: u16, body: &str) -> Response {
-    Response {
+    Response::new(
         status,
-        headers: vec![("Content-Type".into(), "application/json".into())],
-        body: body.as_bytes().to_vec(),
-    }
+        Headers::received([("Content-Type", "application/json")]),
+        body.as_bytes(),
+    )
 }
 
 fn granted(expires_in: &str) -> Response {
@@ -136,11 +137,7 @@ fn a_refusal_is_named_by_its_error_and_first_code_alone() {
 
 #[test]
 fn a_sign_in_asked_to_wait_waits() {
-    let limited = Response {
-        status: 429,
-        headers: vec![("Retry-After".into(), "7".into())],
-        body: Vec::new(),
-    };
+    let limited = Response::new(429, Headers::received([("Retry-After", "7")]), Vec::new());
     assert_eq!(
         SERVICE.signed(limited, Waits::DEFAULT),
         Err(Sent::RetryAfter(SignedDuration::from_secs(7)))
@@ -178,7 +175,7 @@ fn tokened(
     http: &ScriptedHttp,
     now: Timestamp,
     asked: Result<Request, String>,
-) -> Result<Result<Secret<String>, Sent>, HttpError> {
+) -> Result<Result<Secret<String>, Sent>, Unread> {
     pollster::block_on(SERVICE.token(held, (http, now, Waits::DEFAULT), || async { asked }))
 }
 

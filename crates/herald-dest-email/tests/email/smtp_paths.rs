@@ -9,8 +9,9 @@ use herald_dest_email::{
 };
 use herald_kinds::{DestinationConfig, DestinationKind, Placed, Probe, Probing, Reach, Recorded};
 use herald_oauth::microsoft::Cloud;
-use herald_ports::{Opening, Response};
+use herald_ports::Opening;
 use herald_testing::{FakeSigner, ScriptedHttp, ScriptedStreams};
+use lunarlight_http::{Headers, Response};
 use lunarlight_secret::Secret;
 use serde_json::json;
 
@@ -198,11 +199,11 @@ fn a_probe_names_a_refused_sign_in_a_deferral_and_a_token_it_could_not_get() {
         )]
     );
     let app = email_through(microsoft(Cloud::Public, EXCHANGE));
-    let refusing = ScriptedHttp::new(vec![Response {
-        status: 401,
-        headers: Vec::new(),
-        body: br#"{"error":"invalid_client"}"#.to_vec(),
-    }]);
+    let refusing = ScriptedHttp::new(vec![Response::new(
+        401,
+        Headers::new(),
+        br#"{"error":"invalid_client"}"#.to_vec(),
+    )]);
     let unsigned = probed(&app, &ScriptedStreams::new(&[]), &refusing);
     let [Probe::Credential(why)] = unsigned.as_slice() else {
         panic!("a refused sign-in is taken")
@@ -212,7 +213,10 @@ fn a_probe_names_a_refused_sign_in_a_deferral_and_a_token_it_could_not_get() {
     let [Probe::Credential(why)] = unanswered.as_slice() else {
         panic!("an unanswered sign-in is taken")
     };
-    assert_eq!(why, "the host did not answer in time");
+    assert_eq!(
+        why,
+        "https://login.microsoftonline.com/contoso.onmicrosoft.com/oauth2/v2.0/token did not answer in time: no answer is scripted"
+    );
 }
 
 #[test]
@@ -221,11 +225,7 @@ fn a_destination_by_smtp_is_itself_alone_and_declines_no_http_answer() {
     assert_eq!(smtp.clone(), smtp);
     assert_ne!(server(Opening::Tls, plain()), smtp);
     let email = email_through(smtp);
-    let answer = Response {
-        status: 400,
-        headers: Vec::new(),
-        body: br#"{"error":"x"}"#.to_vec(),
-    };
+    let answer = Response::new(400, Headers::new(), br#"{"error":"x"}"#.to_vec());
     assert!(!Reach::declines(&email, &answer));
 }
 

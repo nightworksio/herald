@@ -100,7 +100,7 @@ async fn an_app_token_slack_refuses_or_scopes_too_narrowly_opens_nothing() {
     let findings = found("slack", Answers::default(), &ScriptedSockets::default()).await;
     assert_eq!(
         why_not(&findings, "slack"),
-        "Slack's Socket Mode could not be opened: the host could not be reached: nothing scripted for POST https://slack.com/api/apps.connections.open"
+        "Slack's Socket Mode could not be opened: https://slack.com/api/apps.connections.open broke off before it answered: no answer is scripted"
     );
     let sockets = ScriptedSockets::default();
     let refused = Answers::of(vec![answer("/apps.connections.open", 401, "{}")]);
@@ -136,8 +136,8 @@ async fn socket_mode_slack_does_not_greet_in_time_or_closes_is_a_gap_naming_neit
             "Slack turned Socket Mode off for the app, so its commands cannot be carried; turn Socket Mode on in the app's settings".to_owned(),
         ),
         (
-            Err(HttpError::TimedOut),
-            "the host did not answer in time".to_owned(),
+            Err(herald_testing::late()),
+            herald_testing::late().to_string(),
         ),
     ];
     for (connection, said) in cases {
@@ -185,7 +185,7 @@ async fn a_gateway_that_takes_no_identify_or_closes_for_good_is_a_gap() {
     let findings = found("discord", Answers::default(), &refusing).await;
     assert_eq!(
         why_not(&findings, "discord"),
-        "Discord's gateway could not be reached: the host could not be reached: the connection refuses what is sent"
+        "Discord's gateway could not be reached: wss://gateway.discord.gg/?[REDACTED] broke off before it answered: the connection refuses what is sent"
     );
     let closing = ScriptedSockets::opening(vec![Ok(vec![Frame::Closed(Some(4014))])]);
     let findings = found("discord", Answers::default(), &closing).await;
@@ -214,7 +214,7 @@ async fn a_sync_the_homeserver_answers_is_taken_up_and_a_refused_or_unreached_on
     let why = why_not(&findings, "matrix");
     assert!(
         why.starts_with(
-            "the homeserver could not be synced: the host could not be reached: nothing scripted for GET https://matrix.example/"
+            "the homeserver could not be synced: https://matrix.example/_matrix/client/v3/sync?[REDACTED] broke off before it answered: no answer is scripted"
         ),
         "{why}"
     );

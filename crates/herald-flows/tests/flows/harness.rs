@@ -10,11 +10,12 @@ use herald_flows::{
     prepare,
 };
 use herald_ports::{
-    Announcements, Cursors, Deliveries, Held, Http, Inboxes, Keeper, Ledger, Notes, Pins,
-    Positions, Schedules, Store, StoreError, Subscriptions, Version, Versioned, Written,
+    Announcements, Cursors, Deliveries, Held, Inboxes, Keeper, Ledger, Notes, Pins, Positions,
+    Schedules, Store, StoreError, Subscriptions, Version, Versioned, Written,
 };
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner, FakeStore};
 use jiff::Timestamp;
+use lunarlight_http::Http;
 
 mod actions;
 mod activity;
@@ -950,7 +951,7 @@ pub(crate) fn keys_in<K>(keyring: &K) -> Keys<'_, K> {
 
 /// Housekeeping at noon over `store`, keeping what `retention` says, its
 /// keys in a keyring of their own.
-pub(crate) fn housekept<S: herald_ports::Store, H: herald_ports::Http>(
+pub(crate) fn housekept<S: herald_ports::Store, H: lunarlight_http::Http>(
     connected: &Connected<H>,
     store: &S,
     retention: &herald_core::Retention,

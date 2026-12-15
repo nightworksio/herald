@@ -1,17 +1,14 @@
 use herald_core::{Permission, SecretRef};
 use herald_kinds::{Granted, Polled, SourceConfig as _};
 use herald_testing::ScriptedHttp;
+use lunarlight_http::Headers;
 use serde_json::{Value, json};
 
 use super::*;
 use crate::{ForgeSource, SignIn as SignInOptions, SourceOptions, Write};
 
 fn answer(status: u16, body: &Value) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }
+    Response::new(status, Headers::new(), body.to_string().into_bytes())
 }
 
 fn ok(body: &Value) -> Response {
@@ -20,7 +17,7 @@ fn ok(body: &Value) -> Response {
 
 fn scoped(scopes: &str, body: &Value) -> Response {
     Response {
-        headers: vec![("x-oauth-scopes".to_owned(), scopes.to_owned())],
+        headers: Headers::received(vec![("x-oauth-scopes".to_owned(), scopes.to_owned())]),
         ..ok(body)
     }
 }

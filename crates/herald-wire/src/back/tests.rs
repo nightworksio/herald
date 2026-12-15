@@ -1,5 +1,6 @@
-use herald_ports::Method;
+use herald_ports::{Answered as _, Unread};
 use herald_testing::ScriptedHttp;
+use lunarlight_http::{Headers, Method};
 use lunarlight_secret::SecretText;
 use serde_json::json;
 
@@ -18,11 +19,11 @@ fn page(status: u16, times: &[&str]) -> Response {
         .iter()
         .map(|time| json!({ "updated_at": time }))
         .collect();
-    Response {
+    Response::new(
         status,
-        headers: Vec::new(),
-        body: Value::Array(items).to_string().into_bytes(),
-    }
+        Headers::new(),
+        Value::Array(items).to_string().into_bytes(),
+    )
 }
 
 fn numbered(number: usize) -> Request {
@@ -56,9 +57,9 @@ fn read_reaching(
     (first, reach): (Response, Reach<'_>),
     next: &Naming,
 ) -> Result<Back, String> {
-    let erased = Erased(http as &dyn DynHttp);
-    let held = |page: &Response| Held::dated((STAMP, PARSE), &page.body);
-    let answered = |sent: Result<Response, HttpError>| sent.map_err(|error| error.to_string());
+    let erased = http as &dyn DynHttp;
+    let held = |page: &Response| Held::dated((STAMP, PARSE), page.whole());
+    let answered = |sent: Result<Response, Unread>| sent.map_err(|error| error.to_string());
     pollster::block_on(read(
         &erased,
         ((first, FIRST.to_owned()), reach),
@@ -73,7 +74,7 @@ const BACK: usize = 4;
 #[test]
 fn a_page_dates_its_items_and_holds_one_read_where_an_item_is_older_than_the_marker() {
     let first = || page(200, &["2026-01-03T00:00:00Z", "2026-01-01T00:00:00Z"]);
-    let held = Held::dated((STAMP, PARSE), &first().body).unwrap();
+    let held = Held::dated((STAMP, PARSE), first().whole()).unwrap();
     assert_eq!(held.items(), 2);
     assert_eq!(held.newest(), Some(at("2026-01-03T00:00:00Z")));
     let read_on = |since: Option<&str>| {
@@ -108,7 +109,9 @@ fn a_page_wrapping_its_items_is_dated_under_its_keys_and_an_item_without_a_time_
 
 #[test]
 fn a_page_that_is_no_listing_or_runs_past_what_is_parsed_is_not_weighed() {
-    let listed = page(200, &["2026-01-01T00:00:00Z"]).body;
+    let listed = page(200, &["2026-01-01T00:00:00Z"])
+        .body
+        .unwrap_or_default();
     assert_eq!(Held::dated((STAMP, listed.len() - 1), &listed), None);
     assert!(Held::dated((STAMP, listed.len()), &listed).is_some());
     assert_eq!(Held::dated((STAMP, PARSE), b"not json"), None);
@@ -211,11 +214,7 @@ fn a_later_page_that_is_no_success_or_no_listing_ends_the_read_as_it_was_answere
     assert_eq!(read.later()[0].status, 502);
     assert!(!read.cut);
     assert_eq!(http.asked().len(), 1);
-    let unread = Response {
-        status: 200,
-        headers: Vec::new(),
-        body: b"not json".to_vec(),
-    };
+    let unread = Response::new(200, Headers::new(), b"not json".to_vec());
     let http = ScriptedHttp::new(vec![unread]);
     let read = read_through(
         &http,
@@ -258,7 +257,7 @@ fn a_next_page_that_cannot_be_named_or_whose_answer_is_refused_fails_the_read() 
     assert_eq!(http.asked(), Vec::new());
     assert_eq!(
         read_through(&http, (first(), BACK), since, BY_NUMBER).unwrap_err(),
-        HttpError::TimedOut.to_string()
+        "https://api.example/items?[REDACTED] did not answer in time: no answer is scripted"
     );
     assert_eq!(http.asked().len(), 1);
 }
@@ -347,19 +346,21 @@ fn a_listing_held_to_what_changed_since_the_mark_is_read_whole_and_a_first_poll_
 fn a_listing_by_name_is_read_back_where_it_was_read_before_to_a_page_holding_a_name_seen() {
     let names = |names: &[&str]| Response {
         status: 200,
-        headers: Vec::new(),
-        body: json!(
-            names
-                .iter()
-                .map(|name| json!({ "name": name }))
-                .collect::<Vec<_>>()
-        )
-        .to_string()
-        .into_bytes(),
+        headers: Headers::new(),
+        body: Some(
+            json!(
+                names
+                    .iter()
+                    .map(|name| json!({ "name": name }))
+                    .collect::<Vec<_>>()
+            )
+            .to_string()
+            .into_bytes(),
+        ),
     };
     let seen = |name: &str| name == "v1";
     let held = |page: &Response| {
-        let listed: Vec<Value> = serde_json::from_slice(&page.body).ok()?;
+        let listed: Vec<Value> = serde_json::from_slice(page.whole()).ok()?;
         Some(Held::named(listed.iter().filter_map(|item| {
             item.get("name")
                 .and_then(Value::as_str)
@@ -371,9 +372,9 @@ fn a_listing_by_name_is_read_back_where_it_was_read_before_to_a_page_holding_a_n
             before: Before::Named { read, seen: &seen },
             pages,
         };
-        let answered = |sent: Result<Response, HttpError>| sent.map_err(|error| error.to_string());
+        let answered = |sent: Result<Response, Unread>| sent.map_err(|error| error.to_string());
         pollster::block_on(super::read(
-            &Erased(http as &dyn DynHttp),
+            http as &dyn DynHttp,
             ((names(&["v4", "v3"]), FIRST.to_owned()), reach),
             BY_NUMBER,
             &held,

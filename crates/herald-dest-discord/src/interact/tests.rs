@@ -1,4 +1,5 @@
 use herald_core::{Asked, Command, DestinationName, Member, Place, Replies};
+use lunarlight_http::Headers;
 use serde_json::json;
 
 use super::*;
@@ -453,11 +454,8 @@ fn roles_are_listed_and_made_mentionable_in_a_server_named_by_id() {
         json!({ "name": "herald updates", "mentionable": true })
     );
     assert_eq!(interacting("").make_role("x", "n"), None);
-    let answer = |status, body: &str| Response {
-        status,
-        headers: Vec::new(),
-        body: body.as_bytes().to_vec(),
-    };
+    let answer =
+        |status, body: &str| Response::new(status, Headers::new(), body.as_bytes().to_vec());
     assert_eq!(
         listed(&answer(200, r#"[{"id": "1", "name": "a"}, {"id": "2"}]"#)),
         Ok(vec![("1".to_owned(), "a".to_owned())])

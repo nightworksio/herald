@@ -4,8 +4,9 @@ use herald_core::{
     Announcement, Bullet, Emphases, Entry, Escape, Facts, Features, Fences, Heading, Limits, Links,
     Markup, Measure, MentionRoom, MentionStyle, Pins, Profile, Sent, Step, Symbols, Threads, Waits,
 };
-use herald_ports::{Base, Http, HttpError, Response};
+use herald_ports::{Answered as _, Answering as _, Base, Unread};
 use jiff::Timestamp;
+use lunarlight_http::{DynHttp, Response};
 use lunarlight_secret::Secret;
 use serde_json::Value;
 use url::Url;
@@ -151,15 +152,15 @@ impl Teams {
     /// # Errors
     ///
     /// When a request got no response at all.
-    pub async fn send<H: Http>(
+    pub async fn send(
         &self,
-        http: &H,
+        http: &dyn DynHttp,
         (step, announcement, entry): (&Step, &Announcement, &Entry),
         now: Timestamp,
-    ) -> Result<Sent, HttpError> {
+    ) -> Result<Sent, Unread> {
         match &self.way {
             Way::Webhook { webhook, .. } => match request(webhook, step, announcement) {
-                Ok(request) => Ok(read(&http.send(request).await?, self.waits)),
+                Ok(request) => Ok(read(&http.answer(request).await?, self.waits)),
                 Err(refusal) => Ok(Sent::Refused(refusal)),
             },
             Way::Bot(bot) => {
@@ -174,7 +175,7 @@ impl Teams {
 /// answered JSON that names them, or else its text, cut short.
 pub(crate) fn said(response: &Response) -> String {
     const QUOTED: usize = 200;
-    let body = serde_json::from_slice::<Value>(&response.body).ok();
+    let body = serde_json::from_slice::<Value>(response.whole()).ok();
     let error = body.as_ref().and_then(|body| body.get("error"));
     let field = |name| {
         error
@@ -184,7 +185,7 @@ pub(crate) fn said(response: &Response) -> String {
     let said = match (field("code"), field("message")) {
         (Some(code), Some(message)) => format!("{code}: {message}"),
         (Some(said), None) | (None, Some(said)) => said.to_owned(),
-        (None, None) => String::from_utf8_lossy(&response.body).into_owned(),
+        (None, None) => String::from_utf8_lossy(response.whole()).into_owned(),
     };
     said.trim().chars().take(QUOTED).collect()
 }

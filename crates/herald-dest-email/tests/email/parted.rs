@@ -6,8 +6,9 @@
 use herald_core::{Delivery, Entry, Facts, Record, Sent, State, Step};
 use herald_dest_email::{Email, POSTMARK_URL, Parts, Postmark, RESEND_URL, Resend, parental};
 use herald_kinds::{Probe, Reach, Signing};
-use herald_ports::{Base, HttpError, Method, Request};
+use herald_ports::{Base, Unread};
 use herald_testing::{FakeSigner, ScriptedHttp};
+use lunarlight_http::{Method, Request, UnansweredKind};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
@@ -486,7 +487,9 @@ fn a_transport_error_on_a_first_part_is_said_as_it_is() {
         &Delivery::default(),
         &entry,
     ));
-    assert!(matches!(sent, Err(HttpError::TimedOut)));
+    assert!(
+        matches!(&sent, Err(Unread::Unanswered(error)) if error.unanswered() == UnansweredKind::TimedOut)
+    );
 }
 
 fn parts() -> Parts {

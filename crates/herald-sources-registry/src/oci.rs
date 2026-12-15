@@ -8,8 +8,8 @@ use herald_kinds::{
     Bound, Call, Credential, Fault, Host, Job, Permit, Polling, Probed, Remembers, Source,
     SourceConfig, SourceKind, UNDOCUMENTED, When,
 };
-use herald_ports::Method;
 use herald_wire::oci::Failure;
+use lunarlight_http::Method;
 use lunarlight_secret::Secret;
 
 mod catalog;

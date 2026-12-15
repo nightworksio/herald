@@ -1,4 +1,5 @@
 use herald_core::{Command, Replies};
+use lunarlight_http::Headers;
 
 use super::*;
 
@@ -352,11 +353,8 @@ fn the_registration_owns_the_sender_alone_with_its_tokens_quoted() {
 
 #[test]
 fn the_homeserver_taking_an_answer_or_not_is_read_from_its_status() {
-    let answer = |status, body: &str| Response {
-        status,
-        headers: Vec::new(),
-        body: body.as_bytes().to_vec(),
-    };
+    let answer =
+        |status, body: &str| Response::new(status, Headers::new(), body.as_bytes().to_vec());
     assert_eq!(accepted(&answer(200, "{}")), Ok(()));
     assert_eq!(
         accepted(&answer(

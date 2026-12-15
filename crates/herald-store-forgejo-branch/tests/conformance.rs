@@ -14,13 +14,11 @@ mod conformance {
     use base64::Engine as _;
     use base64::engine::general_purpose::STANDARD;
     use herald_core::{Identity, Key, RouteId};
-    use herald_ports::{
-        Http, HttpError, Ledger, Method, Pins, Request, Response, Schedules, StoreError,
-        Subscriptions, Version, Written,
-    };
+    use herald_ports::{Ledger, Pins, Schedules, StoreError, Subscriptions, Version, Written};
     use herald_records::RecordBackend;
     use herald_store_forgejo_branch::{ForgejoBranch, ForgejoBranchKind, ForgejoBranchStore};
     use herald_testing::store_conformance;
+    use lunarlight_http::{Http, HttpError, Method, Request, Response};
     use lunarlight_secret::Secret;
     use serde_json::{Value, json};
 
@@ -84,11 +82,11 @@ mod conformance {
     fn answer(status: u16, body: &Value) -> Response {
         Response {
             status,
-            headers: Vec::new(),
+            headers: lunarlight_http::Headers::new(),
             body: if body.is_null() {
-                Vec::new()
+                Some(Vec::new())
             } else {
-                body.to_string().into_bytes()
+                Some(body.to_string().into_bytes())
             },
         }
     }
@@ -293,7 +291,7 @@ mod conformance {
                 Method::Post => model.create(&file, &body),
                 Method::Put => model.update(&file, &body),
                 Method::Delete => model.delete(&file, &body),
-                Method::Patch => answer(400, &json!({})),
+                Method::Patch | Method::Head => answer(400, &json!({})),
             })
         }
     }
@@ -666,7 +664,7 @@ mod conformance {
 
     impl Http for Unreachable {
         async fn send(&self, _: Request) -> Result<Response, HttpError> {
-            Err(HttpError::TimedOut)
+            Err(herald_testing::late())
         }
     }
 
@@ -682,7 +680,9 @@ mod conformance {
         let store = branch.store(Unreachable);
         assert_eq!(
             pollster::block_on(store.entry(&key())),
-            Err(unavailable("the host did not answer in time"))
+            Err(unavailable(
+                "https://elsewhere.example did not answer in time: no answer is scripted"
+            ))
         );
     }
 }

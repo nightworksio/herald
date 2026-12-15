@@ -1,8 +1,8 @@
 //! What a GitHub source may do (ADR-0100).
 
 use herald_kinds::{Entry, Grant, Host, Job, JobPermission, Permit, UNDOCUMENTED, When};
-use herald_ports::Method;
 use herald_wire::github_app::{MERGE_PERMISSIONS, RERUN_PERMISSIONS, UPDATE_PERMISSIONS};
+use lunarlight_http::Method;
 
 use super::{
     ADVISORIES, ALERTS, APP, APPROVE_SIGN_IN, BASE, CAPACITY, CODEOWNERS, DEPLOYMENTS, FILES,

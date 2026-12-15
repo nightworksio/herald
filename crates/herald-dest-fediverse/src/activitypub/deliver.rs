@@ -1,11 +1,13 @@
+use herald_core::itself::USER_AGENT;
 use herald_core::status;
 use herald_core::{
     ACTIVITY_JSON, ActorName, Address, Addressed, Announcement, Bullet, Declined, Emphases, Entry,
     Escape, Facts, Features, Fences, Heading, Limits, Links, Markup, Measure, MentionStyle, Pins,
     Profile, Sent, Step, Threads, Waits, signature_header, signing,
 };
-use herald_ports::{Algorithm, CryptoError, Http, HttpError, Method, Request, Response, Signer};
+use herald_ports::{Algorithm, Answered as _, Answering as _, CryptoError, Signer, Unread};
 use jiff::Timestamp;
+use lunarlight_http::{Http, Method, Response};
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::Value;
 
@@ -163,7 +165,7 @@ impl ActivityPub {
     /// # Errors
     ///
     /// When a delivery got no response at all.
-    pub async fn send<H: Http, G: Signer>(
+    pub async fn send<H: Http + ?Sized, G: Signer>(
         &self,
         http: &H,
         signer: &G,
@@ -171,7 +173,7 @@ impl ActivityPub {
         step: &Step,
         announcement: &Announcement,
         entry: &Entry,
-    ) -> Result<Sent, HttpError> {
+    ) -> Result<Sent, Unread> {
         match step {
             Step::Post => {
                 let note = note_id(
@@ -205,14 +207,14 @@ impl ActivityPub {
     /// Delivers to `inbox` the Note's `Create`, its `Update` to the
     /// revision `entry` brings it to once the deliveries landed, or its
     /// `Delete` where `entry` withdraws it.
-    async fn deliver<H: Http, G: Signer>(
+    async fn deliver<H: Http + ?Sized, G: Signer>(
         &self,
         http: &H,
         signer: &G,
         (now, inbox): (Timestamp, &str),
         announcement: &Announcement,
         entry: &Entry,
-    ) -> Result<Sent, HttpError> {
+    ) -> Result<Sent, Unread> {
         let withdrawing = entry
             .wanted
             .as_ref()
@@ -352,14 +354,14 @@ impl ActivityPub {
     /// # Errors
     ///
     /// When the inbox gave no response at all.
-    pub async fn post<H: Http, G: Signer>(
+    pub async fn post<H: Http + ?Sized, G: Signer>(
         &self,
         http: &H,
         signer: &G,
         now: Timestamp,
         inbox: &str,
         activity: &Value,
-    ) -> Result<Sent, HttpError> {
+    ) -> Result<Sent, Unread> {
         let Some((host, target)) = addressed(inbox) else {
             return Ok(refused(format!(
                 "\"{inbox}\" is not an https inbox, so nothing was delivered to it"
@@ -385,15 +387,15 @@ impl ActivityPub {
                 "the key id {key} holds a quote, which no Signature header can carry; name the actor without one"
             )));
         };
-        let request = Request::new(Method::Post, SecretText::plain(inbox))
+        let request = herald_ports::request(Method::Post, SecretText::plain(inbox))
             .at_most(ANSWER)
-            .identified()
+            .identified(USER_AGENT)
             .header("Content-Type", SecretText::plain(ACTIVITY_JSON))
             .header("Date", SecretText::plain(date))
             .header("Digest", SecretText::plain(delivered.digest))
             .header("Signature", SecretText::plain(header))
             .body(body);
-        Ok(answered(&http.send(request).await?, self.waits))
+        Ok(answered(&http.answer(request).await?, self.waits))
     }
 }
 

@@ -4,9 +4,10 @@
 mod feeds {
     use herald_core::itself::unversioned;
     use herald_core::{Cursor, Kind, digest};
-    use herald_ports::Response;
     use herald_sources_feed::{Feed, FeedOptions};
     use herald_wire::SourceError;
+    use lunarlight_http::{Headers, Response};
+    use lunarlight_secret::SecretText;
     use proptest::prelude::*;
 
     const ATOM: &str = include_str!("../fixtures/rust-blog.atom.xml");
@@ -51,11 +52,7 @@ mod feeds {
         if date {
             headers.push(("Date".to_owned(), DATE.to_owned()));
         }
-        Response {
-            status,
-            headers,
-            body: body.as_bytes().to_vec(),
-        }
+        Response::new(status, Headers::received(headers), body.as_bytes())
     }
 
     fn rss(items: &str) -> String {
@@ -230,7 +227,7 @@ mod feeds {
         let mut civil = answer(200, &body, false);
         civil
             .headers
-            .push(("Date".to_owned(), "2026-11-01T04:01:25".to_owned()));
+            .add("Date", SecretText::plain("2026-11-01T04:01:25"));
         assert_eq!(
             notes.entries(&civil).unwrap().events[0]
                 .occurred()
@@ -375,7 +372,7 @@ mod feeds {
             unreadable("its JSON cannot be read at line 1")
         );
         let mut latin = answer(200, "", true);
-        latin.body = b"<rss><channel><title>\xff</title></channel></rss>".to_vec();
+        latin.body = Some(b"<rss><channel><title>\xff</title></channel></rss>".to_vec());
         assert_eq!(
             notes.entries(&latin),
             unreadable("it is not written in UTF-8")
@@ -413,7 +410,7 @@ mod feeds {
             ]
             .join("\n")
         );
-        assert_eq!(notes.request(None).headers.len(), 2);
+        assert_eq!(notes.request(None).headers.iter().len(), 2);
         assert_eq!(notes.request(None).most, herald_wire::PARSE_LIMIT);
     }
 
@@ -434,7 +431,7 @@ mod feeds {
     proptest! {
         #[test]
         fn any_bytes_are_entries_or_an_error(bytes in proptest::collection::vec(any::<u8>(), 0..512)) {
-            let response = Response { status: 200, headers: Vec::new(), body: bytes };
+            let response = Response::new(200, Headers::new(), bytes);
             let _ = feed("https://notes.example/rss").entries(&response);
         }
 

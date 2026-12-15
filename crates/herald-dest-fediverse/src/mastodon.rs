@@ -2,8 +2,9 @@ use herald_core::{
     Announcement, Bullet, Declined, Emphases, Entry, Escape, Features, Fences, Heading, Limits,
     Links, Markup, Measure, MentionStyle, Pins, Profile, ReadBack, Sent, Step, Threads, Waits,
 };
-use herald_ports::{Http, HttpError, Learned, Request};
+use herald_ports::{Answering as _, Learned, Unread};
 use jiff::SignedDuration;
+use lunarlight_http::{Http, Request};
 use lunarlight_secret::Secret;
 
 use crate::options::RouteOptions;
@@ -113,18 +114,18 @@ impl Mastodon {
     /// # Errors
     ///
     /// When the request got no response at all.
-    pub async fn send<H: Http>(
+    pub async fn send<H: Http + ?Sized>(
         &self,
         http: &H,
         step_to_take: &Step,
         announcement: &Announcement,
         entry: &Entry,
-    ) -> Result<Sent, HttpError> {
+    ) -> Result<Sent, Unread> {
         let request = match self.request(step_to_take, announcement, entry) {
             Ok(request) => request,
             Err(refusal) => return Ok(Sent::Refused(refusal.to_string())),
         };
-        let response = http.send(request).await?;
+        let response = http.answer(request).await?;
         if herald_core::already_deleted(step_to_take, response.status) {
             return Ok(Sent::Landed(herald_core::Facts::default()));
         }

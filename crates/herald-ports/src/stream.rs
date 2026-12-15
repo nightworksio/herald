@@ -2,9 +2,11 @@ use std::fmt;
 use std::future::ready;
 use std::net::IpAddr;
 
-use crate::erased::Boxed;
-use crate::http::HttpError;
+use lunarlight_http::{HttpError, UnansweredKind};
 use lunarlight_secret::{SecretText, Segment};
+
+use crate::erased::Boxed;
+use crate::http::out_of_reach;
 
 /// How a connection is secured as it opens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,6 +56,12 @@ pub trait Streams: fmt::Debug + Sync {
     ) -> Boxed<'a, Result<Box<dyn Stream>, HttpError>>;
 }
 
+/// Where a connection to `host` at `port` goes, as an error names it.
+#[must_use]
+pub fn dialled(host: &str, port: u16) -> SecretText {
+    SecretText::plain(format!("{host}:{port}"))
+}
+
 /// Why a host that opens no TCP connection refuses one.
 pub const UNSTREAMED: &str = "this host opens no TCP connection, so it sends no email by SMTP; herald doctor --layer names the hosts that do, and every host sends through ses, mailgun, gmail, graph, postmark or resend";
 
@@ -64,13 +72,15 @@ pub struct Unstreamed;
 impl Streams for Unstreamed {
     fn open<'a>(
         &'a self,
-        _: &'a str,
-        _: u16,
+        host: &'a str,
+        port: u16,
         _: Opening,
     ) -> Boxed<'a, Result<Box<dyn Stream>, HttpError>> {
-        Box::pin(ready(Err(HttpError::Unconnected {
-            reason: UNSTREAMED.to_owned(),
-        })))
+        Box::pin(ready(Err(HttpError::new(
+            UnansweredKind::Unconnected,
+            &dialled(host, port),
+            UNSTREAMED,
+        ))))
     }
 }
 
@@ -119,14 +129,13 @@ impl Streams for Fenced<'_> {
                 && to.opening == opening
                 && (opening != Opening::Plain || loopback(host))
         }) else {
-            return Box::pin(ready(Err(HttpError::Refused {
-                url: format!("{host}:{port}"),
-            })));
+            return Box::pin(ready(Err(out_of_reach(&dialled(host, port)))));
         };
         Box::pin(async move {
             let stream = self.streams.open(to.host, port, opening).await?;
             Ok(Box::new(Guarded {
                 stream,
+                place: dialled(to.host, port),
                 secured: opening != Opening::StartTls,
             }) as Box<dyn Stream>)
         })
@@ -140,6 +149,7 @@ pub const CLEARTEXT: &str =
 /// A connection that writes nothing secret before it is upgraded in place.
 struct Guarded {
     stream: Box<dyn Stream>,
+    place: SecretText,
     secured: bool,
 }
 
@@ -150,9 +160,11 @@ impl Stream for Guarded {
             .iter()
             .any(|segment| matches!(segment, Segment::Secret(_)));
         if secret && !self.secured {
-            return Box::pin(ready(Err(HttpError::Unconnected {
-                reason: CLEARTEXT.to_owned(),
-            })));
+            return Box::pin(ready(Err(HttpError::new(
+                UnansweredKind::Unconnected,
+                &self.place,
+                CLEARTEXT,
+            ))));
         }
         self.stream.write(text)
     }

@@ -1,5 +1,6 @@
 use herald_compose::{EGRESS_GUARDED, Host as _};
-use herald_ports::{Base, Http as _, HttpError, Method, Outbound, Request};
+use herald_ports::{Answered as _, Answering as _, Base, Outbound, Unread};
+use lunarlight_http::{Http as _, Method, Request, UnansweredKind};
 use lunarlight_secret::{SecretError, SecretText, Secrets as _};
 
 use super::host::{HELD, Held, WasiHost};
@@ -197,7 +198,7 @@ fn a_public_connection_refuses_a_name_until_the_host_is_said_to_be_guarded() {
         .unwrap();
     assert!(matches!(
         wstd::runtime::block_on(http.send(asked())),
-        Err(HttpError::Refused { .. })
+        Err(error) if error.unanswered() == UnansweredKind::Refused
     ));
     if std::env::var("HERALD_TEST_BASE").is_err() {
         return;
@@ -206,7 +207,7 @@ fn a_public_connection_refuses_a_name_until_the_host_is_said_to_be_guarded() {
     let http = guarded.connect(Base::Public, &Outbound::default()).unwrap();
     assert!(!matches!(
         wstd::runtime::block_on(http.send(asked())),
-        Err(HttpError::Refused { .. })
+        Err(error) if error.unanswered() == UnansweredKind::Refused
     ));
 }
 
@@ -222,16 +223,22 @@ fn a_connection_fetches_what_it_may_reach_and_reads_no_further_than_asked() {
     asked.body = b"hello".to_vec();
     let answer = wstd::runtime::block_on(http.send(asked)).unwrap();
     assert_eq!(answer.status, 200);
-    assert_eq!(answer.body, b"POST /said hello");
+    assert_eq!(answer.whole(), b"POST /said hello");
     assert!(
         answer
             .headers
             .iter()
-            .any(|(name, value)| name == "x-fixture" && value == "yes")
+            .any(|(name, value)| name == "x-fixture" && value.expose().as_str() == "yes")
     );
     let mut little = Request::new(Method::Get, SecretText::plain(format!("{base}/said")));
     little.most = 2;
-    assert!(wstd::runtime::block_on(http.send(little)).is_err());
+    assert_eq!(
+        wstd::runtime::block_on(http.answer(little)),
+        Err(Unread::Larger {
+            most: 2,
+            status: 200
+        })
+    );
 }
 
 #[test]

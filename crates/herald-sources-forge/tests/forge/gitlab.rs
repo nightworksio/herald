@@ -3,9 +3,9 @@
 use herald_core::PrereleaseRule;
 use herald_core::itself::unversioned;
 use herald_core::{Cursor, Kind};
-use herald_ports::Response;
 use herald_sources_forge::{Forge, Hooked, Origin, Repository, Signals, SourceOptions, Token};
 use herald_wire::SourceError;
+use lunarlight_http::{Headers, Response};
 use lunarlight_secret::Secret;
 use proptest::prelude::*;
 use serde_json::{Value, json};
@@ -23,11 +23,11 @@ fn edited(edit: impl FnOnce(&mut Value)) -> Vec<u8> {
 fn answer(status: u16, body: &str) -> Response {
     Response {
         status,
-        headers: vec![(
+        headers: Headers::received(vec![(
             "ETag".to_owned(),
             "W/\"638d6739141e7711a8b7d5d5f7cdd0fa\"".to_owned(),
-        )],
-        body: body.as_bytes().to_vec(),
+        )]),
+        body: Some(body.as_bytes().to_vec()),
     }
 }
 
@@ -390,7 +390,7 @@ proptest! {
     #[test]
     fn any_bytes_are_an_event_nothing_or_an_error(bytes in proptest::collection::vec(any::<u8>(), 0..512)) {
         let _ = Forge::GitLab.event(&bytes, PrereleaseRule::default());
-        let response = Response { status: 200, headers: Vec::new(), body: bytes };
+        let response = Response::new(200, Headers::new(), bytes);
         let _ = Forge::GitLab.releases(&cli(), &response, (herald_wire::PARSE_LIMIT, PrereleaseRule::default()));
         let _ = Forge::GitLab.release(&cli(), &response, PrereleaseRule::default());
         let _ = Forge::GitLab.repository(&response);

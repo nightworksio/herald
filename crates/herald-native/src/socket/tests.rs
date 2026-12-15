@@ -1,3 +1,5 @@
+use herald_ports::out_of_reach;
+
 use super::*;
 
 fn silent_for(silence: Duration) -> NativeSockets {
@@ -22,12 +24,10 @@ fn a_url_not_allowed_is_refused_without_its_query() {
     let refused = pollster::block_on(sockets().open("wss://evil.example/?ticket=secret"));
     assert_eq!(
         refused.err(),
-        Some(HttpError::Refused {
-            url: "wss://evil.example/".to_owned()
-        })
+        Some(out_of_reach(&SecretText::plain("wss://evil.example/")))
     );
     let unparsed = pollster::block_on(sockets().open("not a url"));
-    assert!(matches!(unparsed, Err(HttpError::Refused { .. })));
+    assert!(matches!(unparsed, Err(error) if error.unanswered() == UnansweredKind::Refused));
 }
 
 #[tokio::test]
@@ -75,7 +75,7 @@ async fn a_connection_carries_text_frames_both_ways_and_says_how_it_closed() {
             .unwrap();
     });
     let unopened = sockets().open(&format!("ws://{raw_address}/")).await;
-    assert!(matches!(unopened, Err(HttpError::Unreachable { .. })));
+    assert!(matches!(unopened, Err(error) if error.unanswered() == UnansweredKind::Broken));
     refusing.await.unwrap();
 }
 
@@ -110,7 +110,7 @@ async fn a_silent_connection_is_pinged_then_lost_and_one_that_never_opens_is_not
     .await
     .expect("an answer within the bound");
     assert!(
-        matches!(&unopened, Err(HttpError::Unreachable { reason }) if reason.contains("did not open")),
+        matches!(&unopened, Err(error) if error.unanswered() == UnansweredKind::Broken && error.reason().contains("did not open")),
         "{unopened:?}"
     );
     drop(mute);

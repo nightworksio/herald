@@ -4,7 +4,7 @@
 
 #![no_main]
 
-use herald_ports::Response;
+use lunarlight_http::{Headers, Response};
 use herald_sources_feed::{Feed, FeedOptions, markdown};
 use libfuzzer_sys::fuzz_target;
 use pulldown_cmark::{Event, Parser};
@@ -12,11 +12,7 @@ use pulldown_cmark::{Event, Parser};
 const URL: &str = "https://feed.example/feed.xml";
 
 fuzz_target!(|bytes: &[u8]| {
-    let response = Response {
-        status: 200,
-        headers: Vec::new(),
-        body: bytes.to_vec(),
-    };
+    let response = Response::new(200, Headers::new(), bytes.to_vec());
     let feed = Feed::new(&FeedOptions {
         url: URL.to_owned(),
         backfill: 0,

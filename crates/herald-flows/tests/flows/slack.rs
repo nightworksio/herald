@@ -286,5 +286,5 @@ fn a_slack_route_keeps_no_thread_chores_and_its_channel_lists_no_threads() {
     let Err(herald_ports::MarkersError::Unreadable { reason }) = read else {
         panic!("{read:?}");
     };
-    assert!(reason.contains("nothing scripted"), "{reason}");
+    assert!(reason.contains(herald_testing::UNSCRIPTED), "{reason}");
 }

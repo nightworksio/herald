@@ -14,11 +14,10 @@ use herald_core::merging::{
 use herald_kinds::{
     Branched, EnterAsked, Entered, Marked, MergeReader, Methods, TakenBack, Unpolled,
 };
-use herald_ports::{
-    Actions, Base, Boxed, DynHttp, Http, Signer, Store, Version, Versioned, Written,
-};
+use herald_ports::{Actions, Base, Boxed, Signer, Store, Version, Versioned, Written};
 use jiff::Timestamp;
 use lunarlight_clock::{Clock, DynTimer};
+use lunarlight_http::{DynHttp, Http};
 use lunarlight_secret::DynSecrets;
 
 use crate::{Connected, Ports, Stop};

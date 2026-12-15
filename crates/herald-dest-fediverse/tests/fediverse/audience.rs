@@ -5,9 +5,10 @@
 use herald_core::{Entry, Facts, Step};
 use herald_dest_fediverse::{Mastodon, MastodonMarkers, RouteOptions, Visibility};
 use herald_kinds::{Audience, DestinationConfig as _, Reach};
-use herald_ports::{Markers, MarkersError, Response};
+use herald_ports::{Markers, MarkersError};
 use herald_testing::ScriptedHttp;
 use herald_testing::sample::{announcement, marker};
+use lunarlight_http::{Headers, Response};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
@@ -23,11 +24,7 @@ fn mastodon(visibility: Visibility) -> Mastodon {
 }
 
 fn answer(status: u16, body: &Value) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }
+    Response::new(status, Headers::new(), body.to_string().into_bytes())
 }
 
 #[test]

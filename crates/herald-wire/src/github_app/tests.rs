@@ -1,17 +1,13 @@
-use herald_ports::{HttpError, Response};
+use herald_testing::{ScriptedHttp, unscripted};
+use lunarlight_http::{Headers, Response};
 use serde_json::{Value, json};
 
 use super::*;
-use herald_testing::ScriptedHttp;
 
 const API: &str = "https://api.github.com";
 
 fn answer(status: u16, body: &Value) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }
+    Response::new(status, Headers::new(), body.to_string().into_bytes())
 }
 
 fn token() -> Value {
@@ -153,12 +149,16 @@ fn an_app_installed_nowhere_or_refused_mints_nothing_and_says_why() {
     let scripted = ScriptedHttp::new(Vec::new());
     assert_eq!(
         mint(&scripted, Installation::Fixed(1), None),
-        Err(Unminted::Unreachable(HttpError::TimedOut.to_string()))
+        Err(Unminted::Unreachable(
+            unscripted("https://api.github.com/app/installations/1/access_tokens").to_string()
+        ))
     );
     let scripted = ScriptedHttp::new(Vec::new());
     assert_eq!(
         mint(&scripted, Installation::Owner("o"), None),
-        Err(Unminted::Unreachable(HttpError::TimedOut.to_string()))
+        Err(Unminted::Unreachable(
+            unscripted("https://api.github.com/orgs/o/installation").to_string()
+        ))
     );
     assert_eq!(Unminted::Unreachable("down".to_owned()).to_string(), "down");
     assert_eq!(Unminted::Unreadable("odd".to_owned()).to_string(), "odd");
@@ -287,7 +287,7 @@ fn an_installation_s_app_is_named_by_its_lookup_or_asked_for_by_its_id() {
         answer(200, &json!({ "id": 9 })),
         answer(404, &json!({})),
     ]);
-    let erased = Erased(&scripted as &dyn DynHttp);
+    let erased = &scripted as &dyn DynHttp;
     let app = |id| pollster::block_on(app_of(&erased, (API, id), &jwt_of()));
     assert_eq!(app(9), Ok(90));
     assert!(matches!(app(9), Err(Unminted::Unreadable(ref reason)) if reason.contains("no App")));
@@ -298,18 +298,22 @@ fn an_installation_s_app_is_named_by_its_lookup_or_asked_for_by_its_id() {
 #[test]
 fn an_app_lookup_or_a_revocation_that_reaches_nothing_or_reads_nothing_says_so() {
     let unreached = ScriptedHttp::new(Vec::new());
-    let erased = Erased(&unreached as &dyn DynHttp);
+    let erased = &unreached as &dyn DynHttp;
     assert_eq!(
         pollster::block_on(app_of(&erased, (API, 9), &jwt_of())),
-        Err(Unminted::Unreachable(HttpError::TimedOut.to_string()))
+        Err(Unminted::Unreachable(
+            unscripted("https://api.github.com/app/installations/9").to_string()
+        ))
     );
     let token = Secret::named("github_apps.rerun", "ghs_minted");
     assert_eq!(
         pollster::block_on(revoked(&unreached, API, &token)),
-        Err(Unminted::Unreachable(HttpError::TimedOut.to_string()))
+        Err(Unminted::Unreachable(
+            unscripted("https://api.github.com/installation/token").to_string()
+        ))
     );
     let unread = ScriptedHttp::new(vec![answer(200, &json!({ "id": "x" }))]);
-    let erased = Erased(&unread as &dyn DynHttp);
+    let erased = &unread as &dyn DynHttp;
     assert!(matches!(
         pollster::block_on(app_of(&erased, (API, 9), &jwt_of())),
         Err(Unminted::Unreadable(_))

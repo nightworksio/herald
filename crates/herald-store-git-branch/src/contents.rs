@@ -4,9 +4,10 @@ use std::sync::{MutexGuard, PoisonError};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use herald_core::status;
-use herald_ports::{Http, Method, Request, Response, StoreError};
+use herald_ports::{Answered as _, Answering as _, StoreError};
 use herald_records::{Blob, RecordBackend, Wrote};
 use herald_wire::github::{self, GITHUB};
+use lunarlight_http::{Http, Method, Request, Response};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -61,11 +62,15 @@ impl GitBranch {
         self.request(method, &format!("/contents/{path}"))
     }
 
-    async fn send<H: Http>(&self, http: &H, request: Request) -> Result<Response, StoreError> {
-        http.send(request).await.map_err(StoreError::unavailable)
+    async fn send<H: Http + ?Sized>(
+        &self,
+        http: &H,
+        request: Request,
+    ) -> Result<Response, StoreError> {
+        http.answer(request).await.map_err(StoreError::unavailable)
     }
 
-    async fn made<H: Http>(
+    async fn made<H: Http + ?Sized>(
         &self,
         http: &H,
         path: &str,
@@ -75,19 +80,24 @@ impl GitBranch {
         self.send(http, request).await
     }
 
-    async fn sha<H: Http>(&self, http: &H, path: &str, body: &Value) -> Result<String, StoreError> {
+    async fn sha<H: Http + ?Sized>(
+        &self,
+        http: &H,
+        path: &str,
+        body: &Value,
+    ) -> Result<String, StoreError> {
         let response = self.made(http, path, body).await?;
         if !response.succeeded() {
             return Err(StoreError::answered(GITHUB, response.status));
         }
-        let made: Made = serde_json::from_slice(&response.body)
+        let made: Made = serde_json::from_slice(response.whole())
             .map_err(|error| StoreError::unreadable(path, error))?;
         Ok(made.sha)
     }
 
     /// Whether the branch is there, as GitHub's Git references API reads
     /// it.
-    async fn branched<H: Http>(&self, http: &H) -> Result<bool, StoreError> {
+    async fn branched<H: Http + ?Sized>(&self, http: &H) -> Result<bool, StoreError> {
         let request = self.request(Method::Get, &format!("/git/ref/heads/{}", self.branch));
         let response = self.send(http, request).await?;
         match response.status {
@@ -101,7 +111,7 @@ impl GitBranch {
     /// with no parent, so none of the repository's files or workflows ride
     /// on it. GitHub refuses a reference that exists, so of two runs making
     /// it one names it and the other writes on that one's branch.
-    async fn branch_made<H: Http>(&self, http: &H) -> Result<(), StoreError> {
+    async fn branch_made<H: Http + ?Sized>(&self, http: &H) -> Result<(), StoreError> {
         if self.branched(http).await? {
             return Ok(());
         }
@@ -137,7 +147,7 @@ impl<H> BranchRecords<H> {
             .as_ref()
             .ok()
             .filter(|response| response.succeeded())
-            .and_then(|response| serde_json::from_slice::<Committed>(&response.body).ok())
+            .and_then(|response| serde_json::from_slice::<Committed>(response.whole()).ok())
             .map(|committed| committed.commit.sha);
         self.written().wrote(path, commit);
         answered
@@ -161,7 +171,7 @@ impl<H: Http> RecordBackend for BranchRecords<H> {
         if response.status != status::OK {
             return Err(StoreError::answered(GITHUB, response.status));
         }
-        let content: Content = serde_json::from_slice(&response.body)
+        let content: Content = serde_json::from_slice(response.whole())
             .map_err(|error| StoreError::unreadable(path, error))?;
         let bytes = STANDARD
             .decode(content.content.replace('\n', ""))
@@ -184,7 +194,7 @@ impl<H: Http> RecordBackend for BranchRecords<H> {
         if response.status != status::OK {
             return Err(StoreError::answered(GITHUB, response.status));
         }
-        let tree: Tree = serde_json::from_slice(&response.body)
+        let tree: Tree = serde_json::from_slice(response.whole())
             .map_err(|error| StoreError::unreadable(directory, error))?;
         if tree.truncated {
             return Err(StoreError::unavailable(format_args!(

@@ -8,12 +8,14 @@
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
+use herald_core::itself::USER_AGENT;
 use herald_core::{Installation, unreserved};
 use herald_crypto::RingSigner;
 use herald_crypto::sealed::sealed_box;
-use herald_ports::{Algorithm, Http as _, Method, Request, Response, Scrubber, Signer as _};
+use herald_ports::{Algorithm, Answered as _, Answering as _, Asking as _, Scrubber, Signer as _};
 use herald_sources_forge::Forge;
 use herald_wire::github_app::{self, Unminted};
+use lunarlight_http::{Method, Request, Response};
 use lunarlight_secret::{Secret, SecretText};
 use serde::Deserialize;
 
@@ -169,24 +171,26 @@ pub(crate) async fn stored(
 
 /// A request to `url` as `forge` takes it, carrying `token`.
 fn request(forge: Forge, method: Method, url: String, token: &Secret<String>) -> Request {
-    let request = Request::new(method, SecretText::plain(url));
+    let request = herald_ports::request(method, SecretText::plain(url));
     match forge {
-        Forge::GitHub => herald_wire::github::headed(request).bearer(token.clone()),
-        Forge::GitLab => request.identified().bearer(token.clone()),
-        Forge::Forgejo => herald_wire::forgejo::authorized(request.identified(), token.clone()),
+        Forge::GitHub => herald_wire::github::headed(request).bearing(token.clone()),
+        Forge::GitLab => request.identified(USER_AGENT).bearing(token.clone()),
+        Forge::Forgejo => {
+            herald_wire::forgejo::authorized(request.identified(USER_AGENT), token.clone())
+        }
     }
 }
 
 /// `request` sent through `http`, or why it reached nothing.
 async fn sent(http: &Connection, request: Request, what: &str) -> Result<Response, String> {
-    http.send(request)
+    http.answer(request)
         .await
         .map_err(|error| format!("{what} could not be asked: {error}"))
 }
 
 /// `T` read from `answer` to `what`, or why not.
 fn read<T: serde::de::DeserializeOwned>(answer: &Response, what: &str) -> Result<T, String> {
-    herald_wire::read(super::ANSWER, herald_wire::PARSE_LIMIT, &answer.body)
+    herald_wire::read(super::ANSWER, herald_wire::PARSE_LIMIT, answer.whole())
         .map_err(|error| format!("{what} could not be read: {error}"))
 }
 

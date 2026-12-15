@@ -5,6 +5,7 @@ use herald_kinds::{
 };
 use herald_ports::Base;
 use herald_testing::{FakeSigner, ScriptedHttp, sample};
+use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
 
 use super::*;
@@ -374,11 +375,8 @@ fn a_push_is_public_unless_its_peer_takes_private_events_and_declines_nothing() 
         .unwrap();
     assert_eq!(private.public(&placed(), &delivery), None);
     let reached = private.reach(&placed(), "", key()).unwrap();
-    let refusal = herald_ports::Response {
-        status: 403,
-        headers: Vec::new(),
-        body: b"{\"error\":\"forbidden\"}".to_vec(),
-    };
+    let refusal =
+        lunarlight_http::Response::new(403, Headers::new(), b"{\"error\":\"forbidden\"}".to_vec());
     assert!(!reached.declines(&refusal));
     let http = ScriptedHttp::new(Vec::new());
     assert!(matches!(

@@ -3,8 +3,9 @@ use std::future::{Future, ready};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use herald_kinds::{KvAt, SqlAt};
-use herald_ports::{Base, CryptoError, Http, HttpError, Request, Response, Signer, Verifier};
+use herald_ports::{Base, CryptoError, Signer, Verifier, out_of_reach};
 use herald_testing::{FakeClock, FakeKv, FakeSecrets, FakeSigner, FakeVerifier, ScriptedSql};
+use lunarlight_http::{Http, HttpError, Request, Response};
 use lunarlight_secret::Secret;
 
 use super::*;
@@ -31,9 +32,7 @@ struct Unsent;
 
 impl Http for Unsent {
     fn send(&self, request: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
-        ready(Err(HttpError::Refused {
-            url: request.url.redacted(),
-        }))
+        ready(Err(out_of_reach(&request.url)))
     }
 }
 

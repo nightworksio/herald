@@ -17,9 +17,10 @@ use herald_core::{
     state,
 };
 use herald_models::{Asked, Model, bedrock};
-use herald_ports::{Decisions, Http, Request, Signer, Store};
+use herald_ports::{Answering as _, Decisions, Signer, Store};
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
+use lunarlight_http::{Http, Request};
 
 use crate::announce::Ports;
 use crate::merging::with_left;
@@ -203,7 +204,7 @@ async fn asked<H: Http>(
 ) -> Option<BTreeMap<String, Answer>> {
     match (model.model.asked(input, questions), asking) {
         (Asked::Sent(request), Asking::Http(http)) => {
-            let response = http.send(sign(&model.model, request, now)?).await.ok()?;
+            let response = http.answer(sign(&model.model, request, now)?).await.ok()?;
             model.model.answers(&response, questions).ok()
         }
         (Asked::Bound(inference), Asking::Bound(infer)) => {

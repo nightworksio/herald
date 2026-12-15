@@ -3,7 +3,8 @@
 
 use herald_core::Delivery;
 use herald_kinds::{Audience, Probe, Recorded};
-use herald_ports::{Credential, Http, Method};
+use herald_ports::{Answered as _, Answering as _, Credential};
+use lunarlight_http::{Http, Method};
 use lunarlight_secret::SecretText;
 use serde::Deserialize;
 
@@ -22,7 +23,7 @@ struct Bot {
 /// route's channel and of the permissions a route delivering as
 /// `delivery`, its announcements `recorded` so, needs there, asked through
 /// `http`.
-pub(crate) async fn probe<H: Http>(
+pub(crate) async fn probe<H: Http + ?Sized>(
     discord: &Discord,
     http: &H,
     needs: (&Delivery, Recorded),
@@ -32,7 +33,9 @@ pub(crate) async fn probe<H: Http>(
         Credential::Bot(_) => SecretText::plain(format!("{}/users/@me", discord.api)),
         Credential::Webhook(url) => SecretText::secret(url.clone()),
     };
-    let answer = http.send(bare(Method::Get, asked, credential.bot())).await;
+    let answer = http
+        .answer(bare(Method::Get, asked, credential.bot()))
+        .await;
     let taken = Probe::credential(DISCORD, &answer);
     let mut probes = vec![taken];
     if let (Some(Probe::Taken), Credential::Bot(_), Some(channel)) =
@@ -40,7 +43,7 @@ pub(crate) async fn probe<H: Http>(
     {
         let bot = answer
             .ok()
-            .and_then(|answer| serde_json::from_slice::<Bot>(&answer.body).ok());
+            .and_then(|answer| serde_json::from_slice::<Bot>(answer.whole()).ok());
         probes.extend(channelled(discord, http, (channel, bot), needs).await);
     }
     probes
@@ -49,7 +52,7 @@ pub(crate) async fn probe<H: Http>(
 /// What Discord says, asked through `http`, of the route's channel
 /// `channel`, of what the bot `bot` may do there of what `needs` asks, and
 /// of who may view it.
-async fn channelled<H: Http>(
+async fn channelled<H: Http + ?Sized>(
     discord: &Discord,
     http: &H,
     (channel, bot): (&str, Option<Bot>),
@@ -65,7 +68,7 @@ async fn channelled<H: Http>(
         }
     };
     let answer = http
-        .send(bare(Method::Get, url, discord.credential.bot()))
+        .answer(bare(Method::Get, url, discord.credential.bot()))
         .await;
     let unseen = Probe::route(DISCORD, Some("channel"), &answer, &|status| {
         format!(
@@ -82,7 +85,7 @@ async fn channelled<H: Http>(
     };
     let Some(found) = answer
         .ok()
-        .and_then(|answer| serde_json::from_slice::<Channel>(&answer.body).ok())
+        .and_then(|answer| serde_json::from_slice::<Channel>(answer.whole()).ok())
     else {
         return vec![withheld(
             "Discord's answer did not say who may view the channel".to_owned(),

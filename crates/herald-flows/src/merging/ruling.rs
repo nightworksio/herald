@@ -12,8 +12,9 @@ use herald_core::merging::{
     ChatKey, Enter, EnteredBy, Facts, MOST_ENTERED, Needs, Rule, RuleMark, RuleMarks, Runs, green,
 };
 use herald_kinds::{Candidate, Entered, MergeReader, RuleAsked, Unpolled};
-use herald_ports::{Actions, DynHttp, Signer, Written};
+use herald_ports::{Actions, Signer, Written};
 use jiff::Timestamp;
+use lunarlight_http::DynHttp;
 
 use super::Due;
 use super::chatting::chat_key;

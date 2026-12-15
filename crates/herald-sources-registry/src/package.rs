@@ -1,16 +1,17 @@
 use std::collections::BTreeMap;
-
 use std::collections::BTreeSet;
 
+use herald_core::itself::USER_AGENT;
 use herald_core::{
     Address, Cursor, Draft, Event, Kind, Origin, Polled, RELEASE_LINK, Signal, Visibility,
     path_of_names, pep440_prerelease, prerelease_version, versioned,
 };
 use herald_core::{media, status};
-use herald_ports::{Method, Request, Response};
+use herald_ports::{Answered as _, Asking as _};
 use herald_wire::back::{Back, Next, Stamp};
 use herald_wire::{Reading, SourceError, answered};
 use jiff::Timestamp;
+use lunarlight_http::{Method, Request, Response};
 use lunarlight_secret::{Secret, SecretText};
 
 use crate::options::{CratesOwner, RegistryOptions, TagOrdering};
@@ -309,13 +310,13 @@ impl Package {
         let username = self.username.as_deref()?;
         self.registry.exchanges_its_token().then(|| {
             let body = serde_json::json!({ "identifier": username, "secret": token.expose() });
-            Request::new(
+            herald_ports::request(
                 Method::Post,
                 SecretText::plain(format!("{}/auth/token", self.api)),
             )
             .at_most(docker_hub::TOKEN_ANSWER)
             .header("Content-Type", SecretText::plain(media::JSON))
-            .identified()
+            .identified(USER_AGENT)
             .sealed_body(body.to_string())
         })
     }
@@ -419,7 +420,7 @@ impl Package {
                 "Authorization",
                 basic(self.username.as_deref().unwrap_or_default()),
             ),
-            _ => request.bearer(token.clone()),
+            _ => request.bearing(token.clone()),
         }
     }
 
@@ -430,10 +431,10 @@ impl Package {
             Registry::PyPi => pypi::SIMPLE_JSON,
             _ => media::JSON,
         };
-        let request = Request::new(Method::Get, SecretText::plain(url))
+        let request = herald_ports::request(Method::Get, SecretText::plain(url))
             .at_most(self.reading.parse)
             .accepting(accepted)
-            .identified();
+            .identified(USER_AGENT);
         match token.filter(|_| self.registry.takes_token()) {
             Some(token) => self.authorised(request, token),
             None => request,
@@ -481,9 +482,9 @@ impl Package {
     #[must_use]
     pub fn next(&self, page: &Response, token: Option<&Secret<String>>) -> Next {
         let url = match self.registry {
-            Registry::CratesIo => crates_io::next(&self.name, self.reading.parse, &page.body)
+            Registry::CratesIo => crates_io::next(&self.name, self.reading.parse, page.whole())
                 .map(|path| format!("{}{path}", self.api)),
-            Registry::DockerHub => docker_hub::next(self.reading.parse, &page.body),
+            Registry::DockerHub => docker_hub::next(self.reading.parse, page.whole()),
             Registry::Packagist | Registry::Npm | Registry::PyPi => None,
         };
         match url {
@@ -508,7 +509,7 @@ impl Package {
         let mut found = Vec::new();
         for response in read.pages() {
             answered(api.versions, response)?;
-            let body = &response.body;
+            let body = response.whole();
             found.extend(match self.registry {
                 Registry::Packagist => packagist::found(api, self.reading.parse, &self.name, body)?,
                 Registry::CratesIo => crates_io::found(api, self.reading.parse, body)?,

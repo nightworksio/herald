@@ -1,5 +1,3 @@
-use super::world::*;
-use crate::*;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use herald_crypto::RingSigner;
@@ -9,8 +7,12 @@ use herald_peers::discovery::Instance;
 use herald_peers::keys::{Key, KeySet, fingerprint, method};
 use herald_peers::message::Covered;
 use herald_peers::multibase::ed25519_public;
-use herald_ports::{Algorithm, Response, Signer as _};
+use herald_ports::{Algorithm, Signer as _};
+use lunarlight_http::{Headers, Response};
 use lunarlight_secret::Secret;
+
+use super::world::*;
+use crate::*;
 
 const PKCS8_ED25519: [u8; 16] = [
     0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20,
@@ -89,11 +91,7 @@ fn served(seeds: &[&str], sequence: u64) -> Response {
     ))
     .unwrap();
     headers.extend(covered.fields(&signature));
-    Response {
-        status: 200,
-        headers,
-        body,
-    }
+    Response::new(200, Headers::received(headers), body)
 }
 
 fn peered(peers: &str, seeds: &[&str]) -> (Setup, World) {

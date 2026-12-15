@@ -2,7 +2,8 @@
 //! its device flow or by its web redirect, and reads with the viewer's own
 //! token the repositories they administer (ADR-0099 decision 6).
 
-use herald_ports::{Boxed, DynHttp, OperatorToken};
+use herald_ports::{Boxed, OperatorToken};
+use lunarlight_http::DynHttp;
 use lunarlight_secret::Secret;
 
 use crate::rerunning::SignsIn;

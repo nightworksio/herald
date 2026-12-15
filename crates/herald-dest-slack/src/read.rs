@@ -1,5 +1,6 @@
 use herald_core::{Facts, Sent, Waits};
-use herald_ports::Response;
+use herald_ports::Answered as _;
+use lunarlight_http::Response;
 use serde_json::Value;
 
 use crate::slack::SLACK;
@@ -8,8 +9,8 @@ const QUOTED: usize = 200;
 
 /// The JSON `response` holds, or else its text as a string.
 pub(crate) fn json(response: &Response) -> Value {
-    serde_json::from_slice(&response.body)
-        .unwrap_or_else(|_| Value::String(String::from_utf8_lossy(&response.body).into_owned()))
+    serde_json::from_slice(response.whole())
+        .unwrap_or_else(|_| Value::String(String::from_utf8_lossy(response.whole()).into_owned()))
 }
 
 /// `said` trimmed, and cut to the most of an answer a refusal quotes.

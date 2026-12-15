@@ -14,14 +14,13 @@ mod conformance {
     use base64::Engine as _;
     use base64::engine::general_purpose::STANDARD;
     use herald_core::{Identity, Key, RouteId};
-    use herald_ports::{
-        Http, HttpError, Ledger, Method, Pins, Request, Response, Schedules, StoreError,
-        Subscriptions, Version, Written,
-    };
+    use herald_ports::{Ledger, Pins, Schedules, StoreError, Subscriptions, Version, Written};
     use herald_records::{RecordBackend, Wrote};
     use herald_store_gitlab_branch::{GitLabBranch, GitLabBranchKind, GitLabBranchStore};
     use herald_testing::store_conformance;
+    use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response};
     use lunarlight_secret::Secret;
+    use lunarlight_secret::SecretText;
     use serde_json::{Value, json};
 
     const API: &str = "https://gitlab.example/api/v4";
@@ -94,11 +93,7 @@ mod conformance {
     }
 
     fn answer(status: u16, body: &Value) -> Response {
-        Response {
-            status,
-            headers: Vec::new(),
-            body: body.to_string().into_bytes(),
-        }
+        Response::new(status, Headers::new(), body.to_string().into_bytes())
     }
 
     fn message(status: u16, message: &str) -> Response {
@@ -151,10 +146,7 @@ mod conformance {
                 } else {
                     format!("&page_token=t{end}")
                 };
-                response.headers.push((
-                    "link".to_owned(),
-                    format!("<{PREFIX}/repository/tree?id=1{token}&pagination=keyset&per_page=100>; rel=\"next\""),
-                ));
+                response.headers.add("link".to_owned(), SecretText::plain(format!("<{PREFIX}/repository/tree?id=1{token}&pagination=keyset&per_page=100>; rel=\"next\"")));
             }
             response
         }
@@ -165,11 +157,7 @@ mod conformance {
                 .values()
                 .find(|(held, _)| held == id && !self.pruned)
             {
-                Some((_, bytes)) => Response {
-                    status: 200,
-                    headers: Vec::new(),
-                    body: bytes.clone(),
-                },
+                Some((_, bytes)) => Response::new(200, Headers::new(), bytes.clone()),
                 None => message(404, "404 Blob Not Found"),
             }
         }
@@ -688,7 +676,7 @@ mod conformance {
 
     impl Http for Unreachable {
         async fn send(&self, _: Request) -> Result<Response, HttpError> {
-            Err(HttpError::TimedOut)
+            Err(herald_testing::late())
         }
     }
 
@@ -704,7 +692,9 @@ mod conformance {
         let store = branch.store(Unreachable);
         assert_eq!(
             block(store.entry(&key())),
-            Err(unavailable("the host did not answer in time"))
+            Err(unavailable(
+                "https://elsewhere.example did not answer in time: no answer is scripted"
+            ))
         );
     }
 

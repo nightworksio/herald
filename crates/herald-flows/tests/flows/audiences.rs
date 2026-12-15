@@ -6,8 +6,9 @@ use std::collections::BTreeMap;
 
 use herald_config::{Config, load};
 use herald_core::AdvisedReports;
-use herald_ports::{Recalls, Response, Store};
+use herald_ports::{Recalls, Store};
 use jiff::SignedDuration;
+use lunarlight_http::{Headers, Response};
 
 use crate::advised::boarded;
 use crate::advisories::{
@@ -65,11 +66,7 @@ fn one_place_is_checked_once_a_run_however_many_reports_send_there() {
     let mut answer = |url: String, (_, status, body): (&str, u16, &str)| {
         held.insert(
             url,
-            Response {
-                status,
-                headers: Vec::new(),
-                body: body.as_bytes().to_vec(),
-            },
+            Response::new(status, Headers::new(), body.as_bytes().to_vec()),
         );
     };
     answer(GRAPHQL.to_owned(), (GRAPHQL, 200, &page));

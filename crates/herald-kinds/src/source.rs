@@ -9,8 +9,9 @@ use herald_core::{
     Cursor, Event, EventsRead, Folding, Grant, Kind, Listed, Listing, Origin, Owner, Polled, Reach,
     RouteId, Scheme, SecretRef, Visibility, Zoning,
 };
-use herald_ports::{Base, Boxed, DynHttp};
+use herald_ports::{Base, Boxed};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_http::DynHttp;
 
 pub use herald_core::Installation;
 pub use remembers::{Bound, Remembers};

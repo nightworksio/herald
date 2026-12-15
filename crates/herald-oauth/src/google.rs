@@ -2,9 +2,9 @@
 //! service account's signed assertion acting for a user of its Workspace
 //! domain.
 
-use herald_ports::Request;
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_crypto::{Algorithm, encode_base64url};
+use lunarlight_http::Request;
 use lunarlight_oauth::{Client, Grant};
 use lunarlight_secret::Secret;
 

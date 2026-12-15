@@ -1,5 +1,5 @@
 use herald_core::SecretRef;
-use herald_ports::{Request, Response};
+use lunarlight_http::{Request, Response};
 use lunarlight_secret::Secret;
 
 /// What a destination is asked to set up to take commands (ADR-0016).

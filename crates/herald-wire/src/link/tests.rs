@@ -1,20 +1,17 @@
-use herald_ports::Response;
+use lunarlight_http::{Headers, Response};
 
 use super::*;
 
 fn answered(fields: &[&str]) -> Response {
-    Response {
-        status: 200,
-        headers: fields
-            .iter()
-            .map(|field| ("Link".to_owned(), (*field).to_owned()))
-            .collect(),
-        body: Vec::new(),
-    }
+    Response::new(
+        200,
+        Headers::received(fields.iter().map(|field| ("Link", *field))),
+        Vec::new(),
+    )
 }
 
 fn next_of(field: &str) -> Option<String> {
-    next(&answered(&[field])).map(str::to_owned)
+    next(&answered(&[field]))
 }
 
 #[test]
@@ -116,7 +113,7 @@ fn a_link_written_otherwise_is_passed_over_to_the_next() {
 fn every_link_field_line_is_read_in_its_order() {
     assert_eq!(
         next(&answered(&["<a>; rel=\"prev\"", "<b>; rel=\"next\""])),
-        Some("b")
+        Some("b".to_owned())
     );
     assert_eq!(next(&answered(&[])), None);
 }

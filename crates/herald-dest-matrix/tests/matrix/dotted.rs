@@ -2,14 +2,16 @@
 //! passed, and an event id that is not one: refused before a request, at
 //! the point each was refused before (ADR-0067).
 
+use herald_core::itself::USER_AGENT;
 use herald_core::itself::unversioned;
 use herald_core::{Declined, Delivery, Entry, Facts, Sent, Step};
 use herald_dest_matrix::{Matrix, MatrixMarkers, RouteOptions};
 use herald_kinds::{Probe, Probing, Reach, Recorded};
-use herald_ports::{Markers, Response, USER_AGENT};
+use herald_ports::Markers;
 use herald_testing::sample::{announcement, marker};
 use herald_testing::{Fixture, Replay, ScriptedHttp};
 use jiff::Timestamp;
+use lunarlight_http::{Headers, Response};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
@@ -26,11 +28,7 @@ fn matrix(room: &str) -> Matrix {
 }
 
 fn answer(body: &Value) -> Response {
-    Response {
-        status: 200,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }
+    Response::new(200, Headers::new(), body.to_string().into_bytes())
 }
 
 fn posted(event: &str) -> Entry {

@@ -3,9 +3,9 @@
 //! passes, its compare-and-set as the database's own (ADR-0119).
 
 use herald_native::NativeSqlite;
-use herald_ports::{Http, HttpError, Request, Response};
 use herald_records::{Behind, Dialect, RecordStore, Served, SqlRecords};
 use herald_testing::{keyring_conformance, store_conformance};
+use lunarlight_http::{Headers, Http, HttpError, Request, Response};
 use lunarlight_secret::Secret;
 
 const TOKEN: &str = "store-reader";
@@ -32,27 +32,19 @@ impl Http for Endpoint {
             .iter()
             .any(|(name, value)| name == "Authorization" && value.expose().as_str() == bearer);
         if !presented {
-            return Ok(Response {
-                status: 401,
-                headers: Vec::new(),
-                body: Vec::new(),
-            });
+            return Ok(Response::new(401, Headers::new(), Vec::new()));
         }
         let served = Served {
             sql: &self.sql,
             dialect: Dialect::Sqlite,
         };
         Ok(match served.answer(&request.body).await {
-            Ok(body) => Response {
-                status: 200,
-                headers: Vec::new(),
-                body,
-            },
-            Err(unserved) => Response {
-                status: unserved.status(),
-                headers: Vec::new(),
-                body: unserved.to_string().into_bytes(),
-            },
+            Ok(body) => Response::new(200, Headers::new(), body),
+            Err(unserved) => Response::new(
+                unserved.status(),
+                Headers::new(),
+                unserved.to_string().into_bytes(),
+            ),
         })
     }
 }

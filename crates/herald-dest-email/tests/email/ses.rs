@@ -11,9 +11,10 @@ use herald_dest_email::{
     Addressing, Credentials, Email, Letter, Mailbox, MessageId, Recipients, Ses, regional,
 };
 use herald_kinds::{Audience, Probe, Probing, Reach, Recorded, Signing};
-use herald_ports::{Base, HttpError, Method, Request, Response};
+use herald_ports::Base;
 use herald_testing::{FakeSigner, ScriptedHttp, sample};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_http::{Headers, Method, Request, Response};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
@@ -64,20 +65,20 @@ fn email() -> Email {
 fn ok(body: &Value) -> Response {
     Response {
         status: 200,
-        headers: vec![("Content-Type".to_owned(), "application/json".to_owned())],
-        body: body.to_string().into_bytes(),
+        headers: Headers::received(vec![(
+            "Content-Type".to_owned(),
+            "application/json".to_owned(),
+        )]),
+        body: Some(body.to_string().into_bytes()),
     }
 }
 
 fn refused(status: u16, headers: &[(&str, &str)], body: &str) -> Response {
-    Response {
+    Response::new(
         status,
-        headers: headers
-            .iter()
-            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
-            .collect(),
-        body: body.as_bytes().to_vec(),
-    }
+        Headers::received(headers.iter().copied()),
+        body.as_bytes().to_vec(),
+    )
 }
 
 fn sent(email: &Email, http: &ScriptedHttp, step: &Step, announcement: &Announcement) -> Sent {
@@ -599,7 +600,7 @@ fn the_doctor_names_a_refused_credential_by_its_error_alone() {
         unasked,
         [Probe::Credential(format!(
             "Amazon SES could not be asked: {}",
-            HttpError::TimedOut
+            herald_testing::unscripted("https://email.eu-west-1.amazonaws.com/v2/email/account")
         ))]
     );
 }

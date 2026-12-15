@@ -7,9 +7,10 @@ use herald_dest_email::{
     Addressing, Email, Letter, MAILGUN_BYTES, Mailbox, Mailgun, MessageId, Recipients, hosted,
 };
 use herald_kinds::{Probe, Probing, Reach, Recorded, Signing};
-use herald_ports::{Base, HttpError, Method, Request, Response};
+use herald_ports::Base;
 use herald_testing::{FakeSigner, ScriptedHttp, sample};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_http::{Headers, Method, Request, Response};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
@@ -65,14 +66,11 @@ fn email() -> Email {
 }
 
 fn answer(status: u16, headers: &[(&str, &str)], body: &str) -> Response {
-    Response {
+    Response::new(
         status,
-        headers: headers
-            .iter()
-            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
-            .collect(),
-        body: body.as_bytes().to_vec(),
-    }
+        Headers::received(headers.iter().copied()),
+        body.as_bytes().to_vec(),
+    )
 }
 
 fn ok(body: &Value) -> Response {
@@ -481,7 +479,7 @@ fn the_doctor_says_a_key_that_may_not_read_the_domain_may_still_send() {
         unasked,
         [Probe::Credential(format!(
             "Mailgun could not be asked: {}",
-            HttpError::TimedOut
+            herald_testing::unscripted("https://api.eu.mailgun.net/v4/domains/mg.example.org")
         ))]
     );
 }

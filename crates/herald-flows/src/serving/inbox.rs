@@ -21,10 +21,11 @@ use herald_kinds::{Pulling, Receive, Trust};
 pub(super) use herald_peers::discovery::INBOX;
 use herald_peers::request::{Request, checked};
 use herald_ports::{
-    Admitted, Algorithm, Cursors, Deliveries, DynVerifier, Erased, Http, Published, Signer, Store,
+    Admitted, Algorithm, Cursors, Deliveries, DynVerifier, Erased, Published, Signer, Store,
     Verifier, Versioned, Written,
 };
 use jiff::Timestamp;
+use lunarlight_http::Http;
 
 use super::discovery::instance;
 use super::jobs::Job;

@@ -1,7 +1,7 @@
 use herald_core::merging::{Message, Method, Update};
 use herald_kinds::{Done, Merge, MergeWriter};
-use herald_ports::Method as Verb;
 use herald_testing::ScriptedHttp;
+use lunarlight_http::Method as Verb;
 use serde_json::{Value, json};
 
 use super::super::tests::{answer, bearer, entered, write_value, writer};
@@ -10,7 +10,7 @@ use crate::Forge;
 fn updated(
     forge: Forge,
     update: Update,
-    answers: Vec<herald_ports::Response>,
+    answers: Vec<lunarlight_http::Response>,
 ) -> (ScriptedHttp, Done) {
     let http = ScriptedHttp::new(answers);
     let writer = writer(forge, None);
@@ -21,7 +21,7 @@ fn updated(
 fn merged(
     forge: Forge,
     (method, message): (Method, Message),
-    answers: Vec<herald_ports::Response>,
+    answers: Vec<lunarlight_http::Response>,
 ) -> (ScriptedHttp, Result<Done, herald_kinds::Unpolled>) {
     let http = ScriptedHttp::new(answers);
     let writer = writer(forge, None);

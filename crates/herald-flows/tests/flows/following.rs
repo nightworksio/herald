@@ -382,7 +382,7 @@ fn a_follower_is_kept_though_its_inbox_cannot_be_reached_for_the_accept() {
     let Sent::Refused(reason) = answered else {
         panic!("{answered:?}");
     };
-    assert!(reason.contains("nothing scripted"), "{reason}");
+    assert!(reason.contains(herald_testing::UNSCRIPTED), "{reason}");
     assert_eq!(kept(&store).len(), 1);
 }
 

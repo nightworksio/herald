@@ -13,11 +13,12 @@ mod conformance {
 
     use base64::Engine as _;
     use base64::engine::general_purpose::STANDARD;
-    use herald_ports::{Http, HttpError, RecordOptions, Request, Response, StoreError};
+    use herald_ports::{RecordOptions, StoreError};
     use herald_records::{RecordBackend, Wrote};
     use herald_store_dynamodb::StoreOptions;
     use herald_store_dynamodb::{Credentials, Dynamodb, DynamodbStore};
     use herald_testing::{FakeClock, FakeSecrets, store_conformance};
+    use lunarlight_http::{Headers, Http, HttpError, Request, Response};
     use lunarlight_secret::Secret;
     use serde_json::{Value, json};
 
@@ -37,11 +38,7 @@ mod conformance {
     }
 
     fn reply(status: u16, body: &Value) -> Response {
-        Response {
-            status,
-            headers: Vec::new(),
-            body: body.to_string().into_bytes(),
-        }
+        Response::new(status, Headers::new(), body.to_string().into_bytes())
     }
 
     fn failed(kind: &str) -> Response {
@@ -360,7 +357,7 @@ mod conformance {
 
     impl Http for Unreachable {
         async fn send(&self, _: Request) -> Result<Response, HttpError> {
-            Err(HttpError::TimedOut)
+            Err(herald_testing::late())
         }
     }
 

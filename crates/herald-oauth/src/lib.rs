@@ -3,15 +3,17 @@
 //! refresh token and service account grants, and the token a sign-in gives,
 //! held in memory alone until shortly before it ends.
 
+use herald_ports::Answered as _;
 pub mod google;
 pub mod microsoft;
 
 use std::future::Future;
 
+use herald_core::itself::USER_AGENT;
 use herald_core::{Sent, Waits, media, unreserved};
-use herald_lunarlight::{Unbridged, request_to_herald};
-use herald_ports::{DynHttp, HttpError, Method, Request, Response, USER_AGENT};
+use herald_ports::Unread;
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_http::{DynHttp, Method, Request, Response};
 use lunarlight_oauth::{Client, Encoding, Grant, Preview};
 use lunarlight_secret::{Secret, SecretText};
 use serde::Deserialize;
@@ -94,7 +96,7 @@ impl Service {
     /// [`Self::longest`], where it holds one herald can send; its body
     /// wiped either way.
     fn minted(self, answer: &mut Response) -> Option<(Secret<String>, SignedDuration)> {
-        let read = serde_json::from_slice::<Answered>(&answer.body).ok();
+        let read = serde_json::from_slice::<Answered>(answer.whole()).ok();
         answer.wipe();
         let Answered {
             access_token,
@@ -154,7 +156,7 @@ impl Service {
         held: &Held,
         (http, now, waits): (&dyn DynHttp, Timestamp, Waits),
         asking: impl FnOnce() -> F,
-    ) -> Result<Result<Secret<String>, Sent>, HttpError>
+    ) -> Result<Result<Secret<String>, Sent>, Unread>
     where
         F: Future<Output = Result<Request, String>>,
     {
@@ -191,8 +193,8 @@ pub fn form(fields: &[(&str, &str)]) -> String {
 /// nowhere.
 #[must_use]
 pub fn asking(url: String, body: String) -> Request {
-    Request::new(Method::Post, SecretText::plain(url))
-        .identified()
+    herald_ports::request(Method::Post, SecretText::plain(url))
+        .identified(USER_AGENT)
         .header(
             "Content-Type",
             SecretText::plain("application/x-www-form-urlencoded"),
@@ -224,21 +226,12 @@ pub(crate) fn presenting(
         .within(TOKEN_ANSWER)
         .identified(USER_AGENT);
     match grant.request(endpoint, client) {
-        Ok(request) => request_to_herald(request).map_err(unbridged),
+        Ok(request) => Ok(request),
         Err(refused) => grant
             .preview(endpoint, client)
             .map(|preview| previewed(&preview))
             .map_err(|_| refused.to_string()),
     }
-}
-
-/// Why `why`, a value herald and Lunarlight hold apart, stops a sign-in.
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "it is handed to map_err, which passes each error by value"
-)]
-pub(crate) fn unbridged(why: Unbridged) -> String {
-    why.to_string()
 }
 
 /// The request `preview` shows, its body sealed.
@@ -247,7 +240,7 @@ fn previewed(preview: &Preview) -> Request {
         .headers()
         .iter()
         .fold(
-            Request::new(Method::Post, SecretText::plain(preview.url())),
+            herald_ports::request(Method::Post, SecretText::plain(preview.url())),
             |request, (name, value)| {
                 request.header(name.clone(), SecretText::plain(value.as_str()))
             },
@@ -259,7 +252,7 @@ fn previewed(preview: &Preview) -> Request {
 /// What a refused sign-in said: its error and Microsoft Entra's first
 /// code, never its description.
 fn refused(response: &Response) -> String {
-    let refusal = serde_json::from_slice::<Refusal>(&response.body).ok();
+    let refusal = serde_json::from_slice::<Refusal>(response.whole()).ok();
     let error = refusal
         .as_ref()
         .and_then(|refusal| refusal.error.as_deref())

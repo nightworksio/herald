@@ -2,6 +2,8 @@
 //! source's token where it has one, and with an anonymous pull token
 //! otherwise.
 
+use lunarlight_http::Headers;
+
 use super::*;
 
 const CHALLENGE: &str =
@@ -10,8 +12,8 @@ const CHALLENGE: &str =
 fn challenged() -> Response {
     Response {
         status: 401,
-        headers: vec![("WWW-Authenticate".to_owned(), CHALLENGE.to_owned())],
-        body: Vec::new(),
+        headers: Headers::received([("WWW-Authenticate", CHALLENGE)]),
+        body: Some(Vec::new()),
     }
 }
 
@@ -118,11 +120,11 @@ fn an_image_the_registry_will_not_pull_anonymously_fails_the_poll_naming_the_api
     let http = ScriptedHttp::new(vec![
         github_repository("Organization"),
         challenged(),
-        Response {
-            status: 403,
-            headers: Vec::new(),
-            body: br#"{"errors":[{"code":"DENIED"}]}"#.to_vec(),
-        },
+        Response::new(
+            403,
+            Headers::new(),
+            br#"{"errors":[{"code":"DENIED"}]}"#.to_vec(),
+        ),
     ]);
     assert_eq!(
         polled(&releases, &http, None).unwrap_err(),
@@ -140,11 +142,7 @@ fn a_registry_failing_to_list_an_image_fails_the_poll_with_its_answer() {
         github_repository("Organization"),
         challenged(),
         anonymous(),
-        Response {
-            status: 500,
-            headers: Vec::new(),
-            body: Vec::new(),
-        },
+        Response::new(500, Headers::new(), Vec::new()),
     ]);
     assert!(matches!(
         polled(&releases, &http, None),
@@ -180,7 +178,7 @@ fn with_job_token(releases: Releases) -> Releases {
     }
 }
 
-fn authorization(request: &herald_ports::Request) -> Option<String> {
+fn authorization(request: &lunarlight_http::Request) -> Option<String> {
     request
         .headers
         .iter()
@@ -233,11 +231,11 @@ fn a_token_ghcr_refuses_fails_the_poll_naming_what_may_read_the_image() {
     let http = ScriptedHttp::new(vec![
         github_repository("Organization"),
         challenged(),
-        Response {
-            status: 403,
-            headers: Vec::new(),
-            body: br#"{"errors":[{"code":"DENIED"}]}"#.to_vec(),
-        },
+        Response::new(
+            403,
+            Headers::new(),
+            br#"{"errors":[{"code":"DENIED"}]}"#.to_vec(),
+        ),
     ]);
     assert_eq!(
         polled(&releases, &http, None).unwrap_err(),
@@ -261,12 +259,12 @@ fn a_registry_other_than_ghcr_is_asked_with_no_credential_though_the_source_has_
         github_repository("Organization"),
         Response {
             status: 401,
-            headers: vec![(
+            headers: Headers::received(vec![(
                 "WWW-Authenticate".to_owned(),
                 r#"Bearer realm="https://registry.example/token",service="registry.example""#
                     .to_owned(),
-            )],
-            body: Vec::new(),
+            )]),
+            body: Some(Vec::new()),
         },
         anonymous(),
         tags(&["v1.0.0"]),

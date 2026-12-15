@@ -1,9 +1,10 @@
 use herald_kinds::{Probed, Unpolled};
-use herald_ports::{HttpError, Method};
+use herald_ports::Answered as _;
 use herald_testing::ScriptedHttp;
+use herald_wire::oci::{Blob, Failure, Reached, Session};
+use lunarlight_http::Method;
 
 use super::*;
-use herald_wire::oci::{Blob, Failure, Reached, Session};
 
 const HUB_CHALLENGE: &str = r#"Bearer realm="https://auth.docker.io/token",service="registry.docker.io",scope="repository:library/caddy:pull""#;
 
@@ -53,7 +54,10 @@ fn an_anonymous_bearer_challenge_is_answered_from_the_trusted_realm_and_asked_ag
         200
     );
     let again = session.get("/v2/library/caddy/manifests/1");
-    assert_eq!(pollster::block_on(session.send(again)).unwrap().body, b"[]");
+    assert_eq!(
+        pollster::block_on(session.send(again)).unwrap().whole(),
+        b"[]"
+    );
     let requests = http.requests();
     assert_eq!(
         requests[1].url.expose().as_str(),
@@ -247,7 +251,10 @@ fn an_answer_without_a_challenge_herald_answers_is_handed_back() {
     let silent = ScriptedHttp::new(Vec::new());
     assert_eq!(
         sent(&reached, &silent, "/v2/").unwrap_err(),
-        Failure::unreached("registry", HttpError::TimedOut)
+        Failure::unreached(
+            "registry",
+            herald_testing::unscripted("https://registry-1.docker.io/v2/")
+        )
     );
 }
 

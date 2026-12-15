@@ -5,9 +5,10 @@ use std::path::Path;
 use std::pin::Pin;
 
 use herald_core::SecretRef;
-use herald_ports::{Boxed, DynHttp, DynKv, DynSql, DynStore, Owned};
+use herald_ports::{Boxed, DynKv, DynSql, DynStore, Owned};
 use jiff::SignedDuration;
 use lunarlight_clock::Clock;
+use lunarlight_http::DynHttp;
 use lunarlight_secret::{DynSecrets, Secret};
 
 /// The token a store reaching GitHub falls back on, as GitHub Actions sets it.
@@ -41,7 +42,7 @@ pub trait Opening: Send + Sync {
     /// # Errors
     ///
     /// Where `base` cannot be reached from here, saying why.
-    fn connect(&self, base: &str) -> Result<Owned<dyn DynHttp + Send>, String>;
+    fn connect(&self, base: &str) -> Result<Box<dyn DynHttp + Send>, String>;
 
     /// The variable `name`, where the platform sets it and it is not empty.
     fn var(&self, name: &str) -> Option<Cow<'_, str>>;

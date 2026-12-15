@@ -6,7 +6,8 @@
 use herald_core::Rerun;
 use herald_core::merging::{Message, Method, StepKind, Update};
 use herald_kinds::{Done, Entered, Merge, Unpolled};
-use herald_ports::{HttpError, Method as Verb, Request, Response};
+use herald_ports::{Answered as _, Unread};
+use lunarlight_http::{Method as Verb, Request, Response};
 use serde_json::{Map, Value, json};
 
 use super::{ForgeMergeWriter, refusing, said_of};
@@ -43,7 +44,7 @@ fn conflicts(forge: Forge, kind: StepKind, answer: &Response) -> bool {
             Forge::Forgejo => answer.status == 409,
             Forge::GitHub => {
                 answer.status == 422
-                    && String::from_utf8_lossy(&answer.body)
+                    && String::from_utf8_lossy(answer.whole())
                         .to_lowercase()
                         .contains(CONFLICTING)
             }
@@ -148,7 +149,7 @@ impl ForgeMergeWriter {
 
     /// What `answer` to a step of `kind` says, the write credential hidden
     /// in any refusal.
-    pub(super) fn done(&self, answer: &Result<Response, HttpError>, kind: StepKind) -> Done {
+    pub(super) fn done(&self, answer: &Result<Response, Unread>, kind: StepKind) -> Done {
         let Ok(answer) = answer else {
             return Done::Lost;
         };

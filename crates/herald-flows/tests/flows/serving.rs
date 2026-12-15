@@ -790,7 +790,13 @@ fn work_that_stops_or_fails_releases_its_delivery() {
     }) else {
         panic!("the activity is taken");
     };
-    assert_eq!(taken, Err(FollowError::Unfetched("the host could not be reached: nothing scripted for GET https://social.example/users/ana".to_owned())));
+    assert_eq!(
+        taken,
+        Err(FollowError::Unfetched(
+            "https://social.example/users/ana broke off before it answered: no answer is scripted"
+                .to_owned()
+        ))
+    );
     assert_eq!(
         world.admits(herald_dest_fediverse::ACTOR_SCHEME.name, "d2"),
         Admitted::Fresh

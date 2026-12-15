@@ -1,4 +1,5 @@
 use herald_core::Replies;
+use lunarlight_http::Headers;
 
 use super::*;
 use crate::Domain;
@@ -281,7 +282,7 @@ fn an_answer_is_one_message_of_sections_seen_by_the_asker_unless_public() {
             .collect::<Vec<_>>(),
         [
             ("Content-Type", "application/json; charset=utf-8".to_owned()),
-            ("User-Agent", herald_ports::USER_AGENT.to_owned()),
+            ("User-Agent", herald_core::itself::USER_AGENT.to_owned()),
         ]
     );
     assert!(!answer.url.redacted().contains("abc"));
@@ -329,11 +330,8 @@ fn the_subscribe_block_holds_one_button_valued_by_its_project() {
 
 #[test]
 fn slack_taking_an_answer_or_not_is_read_from_its_status() {
-    let answer = |status, body: &str| Response {
-        status,
-        headers: Vec::new(),
-        body: body.as_bytes().to_vec(),
-    };
+    let answer =
+        |status, body: &str| Response::new(status, Headers::new(), body.as_bytes().to_vec());
     assert_eq!(accepted(&answer(200, "ok")), Ok(()));
     assert_eq!(
         accepted(&answer(404, "expired_url")),

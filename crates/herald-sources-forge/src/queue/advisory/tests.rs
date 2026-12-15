@@ -1,8 +1,8 @@
 use herald_core::{Advising, Advisories, AdvisoriesFrom, Listed, Owner, Visibility};
 use herald_kinds::{Asked, Scope};
-use herald_ports::Response;
 use herald_testing::ScriptedHttp;
 use jiff::Timestamp;
+use lunarlight_http::{Headers, Response};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
@@ -15,19 +15,15 @@ mod paging;
 const SECRET_VALUE: &str = "never-shown-value";
 
 fn answer(status: u16, body: &Value) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }
+    Response::new(status, Headers::new(), body.to_string().into_bytes())
 }
 
 fn paged(body: &Value, next: &str) -> Response {
     Response {
-        headers: vec![(
+        headers: Headers::received(vec![(
             "Link".to_owned(),
             format!("<{next}>; rel=\"next\", <https://api.github.com/x?page=9>; rel=\"last\""),
-        )],
+        )]),
         ..answer(200, body)
     }
 }

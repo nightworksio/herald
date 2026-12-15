@@ -6,9 +6,10 @@ use herald_dest_teams::{DestinationOptions, KIND, RouteOptions, UNCHECKED, bot_p
 use herald_kinds::{
     Audience, Checking, DestinationConfig, Placed, Placement, Probe, Probing, Recorded,
 };
-use herald_ports::{Base, Response};
+use herald_ports::Base;
 use herald_testing::{Fixture, Replay};
 use jiff::Timestamp;
+use lunarlight_http::Response;
 use lunarlight_secret::Secret;
 use serde_json::json;
 
@@ -154,8 +155,11 @@ fn a_webhook_reads_nothing_back_cannot_tell_who_reads_it_and_keeps_every_record_
     drop(reached.posts(&replay));
     let refusal = Response {
         status: 400,
-        headers: vec![("Content-Type".to_owned(), "application/json".to_owned())],
-        body: br#"{"error":{"code":"x","message":"y"}}"#.to_vec(),
+        headers: lunarlight_http::Headers::received(vec![(
+            "Content-Type".to_owned(),
+            "application/json".to_owned(),
+        )]),
+        body: Some(br#"{"error":{"code":"x","message":"y"}}"#.to_vec()),
     };
     assert!(!reached.declines(&refusal));
     replay.finish().unwrap();

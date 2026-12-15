@@ -7,7 +7,8 @@ use std::sync::Arc;
 
 use herald_flows::Missed;
 use herald_native::{ConnectError, NativeHttp, PublicHttp};
-use herald_ports::{Base, Heard, Http, HttpError, Outbound, Request, Response, Scrubber};
+use herald_ports::{Base, Heard, Outbound, Scrubber};
+use lunarlight_http::{Http, HttpError, Request, Response};
 
 use crate::worded;
 

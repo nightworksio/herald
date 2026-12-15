@@ -5,7 +5,8 @@ use std::collections::BTreeSet;
 
 use herald_core::{Association, Pull, Visibility};
 use herald_kinds::{Asked, Unpolled};
-use herald_ports::{DynHttp, Erased, Http as _, Request};
+use herald_ports::Answering as _;
+use lunarlight_http::{DynHttp, Request};
 
 use crate::forge::authorized;
 use crate::limited::checked;
@@ -30,13 +31,13 @@ pub(crate) use rerun::planned;
 /// `what`.
 async fn asked(
     origin: &Origin,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     request: Request,
     what: &'static str,
 ) -> Result<Vec<u8>, Unpolled> {
-    let answer = http.send(request).await.map_err(Unpolled::unreachable)?;
+    let answer = http.answer(request).await.map_err(Unpolled::unreachable)?;
     checked(origin.forge(), what, &answer)?;
-    Ok(answer.body)
+    Ok(answer.body.unwrap_or_default())
 }
 mod scope;
 pub(crate) mod teams;
@@ -250,7 +251,7 @@ impl Opened<'_> {
     /// The body of the answer to `request`, read as `what`.
     async fn asked(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         request: Request,
         what: &'static str,
     ) -> Result<Vec<u8>, Unpolled> {
@@ -258,11 +259,7 @@ impl Opened<'_> {
     }
 
     /// `pull` with its reviews and its head's checks read.
-    async fn detailed(
-        &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
-        pull: &mut Pull,
-    ) -> Result<(), Unpolled> {
+    async fn detailed(&self, http: &(dyn DynHttp + '_), pull: &mut Pull) -> Result<(), Unpolled> {
         let forge = self.origin.forge();
         let parse = self.origin.reading().parse;
         let asked = self
@@ -283,11 +280,7 @@ impl Opened<'_> {
     }
 
     /// `pull` with the paths its head changes read, where it reads them.
-    async fn changed(
-        &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
-        pull: &mut Pull,
-    ) -> Result<(), Unpolled> {
+    async fn changed(&self, http: &(dyn DynHttp + '_), pull: &mut Pull) -> Result<(), Unpolled> {
         if self.files {
             pull.files = Some(self.files_of(http, pull.number).await?);
         }
@@ -299,7 +292,7 @@ impl Opened<'_> {
     /// and lists any.
     async fn furthered(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         pulls: &mut [Pull],
     ) -> Result<(), Unpolled> {
         for pull in pulls.iter_mut().take(self.most_pulls) {
@@ -314,11 +307,7 @@ impl Opened<'_> {
     /// `pull`, read through GraphQL naming a renamed file, with the old
     /// path of each renamed file its first page of changed files over REST
     /// names (ADR-0063).
-    async fn renamed(
-        &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
-        pull: &mut Pull,
-    ) -> Result<(), Unpolled> {
+    async fn renamed(&self, http: &(dyn DynHttp + '_), pull: &mut Pull) -> Result<(), Unpolled> {
         let read = self.files_of(http, pull.number).await?;
         if let Some(files) = pull.files.as_mut() {
             files.whole |= read.whole;
@@ -331,7 +320,7 @@ impl Opened<'_> {
     /// files of those `renamed` holds, at most `most_pulls` of them.
     async fn renames_read(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         pulls: &mut [Pull],
         renamed: &Renamed,
     ) -> Result<(), Unpolled> {
@@ -348,7 +337,7 @@ impl Opened<'_> {
     /// Where the page could not be asked or read.
     pub async fn files_of(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         number: u64,
     ) -> Result<herald_core::Changed, Unpolled> {
         let path = detail::files_path(self.origin.forge(), number);
@@ -373,7 +362,7 @@ impl Opened<'_> {
     /// # Errors
     ///
     /// Where a page could not be asked or read.
-    pub async fn pulls(&self, http: &Erased<'_, dyn DynHttp + '_>) -> Result<Vec<Pull>, Unpolled> {
+    pub async fn pulls(&self, http: &(dyn DynHttp + '_)) -> Result<Vec<Pull>, Unpolled> {
         let what = self.what();
         let mut pulls = Vec::new();
         let mut renamed = Renamed::new();
@@ -481,7 +470,7 @@ impl herald_kinds::Queue for Queued {
             };
             let holder = advisory::Holder::Repository(self.origin.path());
             reader
-                .read(&Erased(http), (holder, &|_| None), (advising.most, at))
+                .read(http, (holder, &|_| None), (advising.most, at))
                 .await
         })
     }
@@ -499,7 +488,7 @@ impl herald_kinds::Queue for Queued {
                 return Ok(capacity::counted(Vec::new()));
             }
             self.asking(Asked::default())
-                .capacity(&Erased(http), herald_core::Visibility::Private)
+                .capacity(http, herald_core::Visibility::Private)
                 .await
         })
     }
@@ -512,7 +501,7 @@ impl herald_kinds::Queue for Queued {
     ) -> herald_ports::Boxed<'a, Result<herald_kinds::Plan, Unpolled>> {
         Box::pin(async move {
             self.asking(Asked::default())
-                .planned(&Erased(http), (head, check), most)
+                .planned(http, (head, check), most)
                 .await
         })
     }
@@ -522,11 +511,7 @@ impl herald_kinds::Queue for Queued {
         http: &'a dyn DynHttp,
         (_, number): (&'a str, u64),
     ) -> herald_ports::Boxed<'a, Result<herald_core::Changed, Unpolled>> {
-        Box::pin(async move {
-            self.asking(Asked::default())
-                .files_of(&Erased(http), number)
-                .await
-        })
+        Box::pin(async move { self.asking(Asked::default()).files_of(http, number).await })
     }
 
     fn opened<'a>(
@@ -534,7 +519,7 @@ impl herald_kinds::Queue for Queued {
         http: &'a dyn DynHttp,
         asked: Asked<'a>,
     ) -> herald_ports::Boxed<'a, Result<Vec<Pull>, Unpolled>> {
-        Box::pin(async move { self.asking(asked).pulls(&Erased(http)).await })
+        Box::pin(async move { self.asking(asked).pulls(http).await })
     }
 
     fn listed<'a>(
@@ -543,7 +528,7 @@ impl herald_kinds::Queue for Queued {
         asked: Asked<'a>,
         validators: &'a [herald_core::Validators],
     ) -> herald_ports::Boxed<'a, Result<herald_kinds::Relisted, Unpolled>> {
-        Box::pin(async move { self.asking(asked).relisted(&Erased(http), validators).await })
+        Box::pin(async move { self.asking(asked).relisted(http, validators).await })
     }
 
     fn completed<'a>(
@@ -552,7 +537,7 @@ impl herald_kinds::Queue for Queued {
         asked: Asked<'a>,
         pulls: Vec<Pull>,
     ) -> herald_ports::Boxed<'a, Result<Vec<Pull>, Unpolled>> {
-        Box::pin(async move { self.asking(asked).completed(&Erased(http), pulls).await })
+        Box::pin(async move { self.asking(asked).completed(http, pulls).await })
     }
 
     fn repository(&self) -> Option<&str> {
@@ -570,7 +555,7 @@ impl herald_kinds::Queue for Queued {
     ) -> herald_ports::Boxed<'a, Result<Option<herald_kinds::Found>, Unpolled>> {
         Box::pin(async move {
             let reading = (&self.origin, self.token.as_ref());
-            codeowners::found(&Erased(http), reading, reference, codeowning).await
+            codeowners::found(http, reading, reference, codeowning).await
         })
     }
 
@@ -579,9 +564,9 @@ impl herald_kinds::Queue for Queued {
         http: &'a dyn DynHttp,
         name: &'a str,
     ) -> herald_ports::Boxed<'a, Result<herald_core::AreaKind, Unpolled>> {
-        Box::pin(async move {
-            codeowners::named(&Erased(http), (&self.origin, self.token.as_ref()), name).await
-        })
+        Box::pin(
+            async move { codeowners::named(http, (&self.origin, self.token.as_ref()), name).await },
+        )
     }
 
     fn milestone_groups(&self) -> Option<&str> {
@@ -596,7 +581,7 @@ impl herald_kinds::Queue for Queued {
     ) -> herald_ports::Boxed<'a, Result<herald_core::Header, Unpolled>> {
         Box::pin(async move {
             let reading = (&self.origin, self.token.as_ref());
-            crate::milestones::header(&Erased(http), reading, read, asked).await
+            crate::milestones::header(http, reading, read, asked).await
         })
     }
 
@@ -608,7 +593,7 @@ impl herald_kinds::Queue for Queued {
     ) -> herald_ports::Boxed<'a, Result<herald_kinds::BaseFound, Unpolled>> {
         Box::pin(async move {
             let reading = (&self.origin, self.token.as_ref());
-            base::based(&Erased(http), reading, branch, kept).await
+            base::based(http, reading, branch, kept).await
         })
     }
 
@@ -624,7 +609,7 @@ impl herald_kinds::Queue for Queued {
         Box::pin(async move {
             let owner = teams::owner_of(self.origin.forge(), self.origin.path());
             let reading = (&self.origin, self.token.as_ref());
-            teams::teams(&Erased(http), reading, owner).await
+            teams::teams(http, reading, owner).await
         })
     }
 }

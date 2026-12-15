@@ -1,7 +1,7 @@
 use herald_core::{Capacity, Listed, Overviews, Owner, Visibility};
 use herald_kinds::{Asked, Queue as _, Scope};
-use herald_ports::Response;
 use herald_testing::ScriptedHttp;
+use lunarlight_http::{Headers, Response};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
@@ -10,11 +10,7 @@ use crate::queue::Queued;
 use crate::{Origin, SourceOptions, Token};
 
 fn answer(status: u16, body: &Value) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }
+    Response::new(status, Headers::new(), body.to_string().into_bytes())
 }
 
 fn queued(forge: Forge) -> Queued {

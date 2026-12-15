@@ -7,8 +7,10 @@ use std::fmt;
 
 use herald_core::{media, status};
 use herald_ports::{
-    Answers, Changed, DynSql, Http, Method, Request, Sql, SqlError, Statement, Value,
+    Answered as _, Answering as _, Answers, Asking as _, Changed, DynSql, Sql, SqlError, Statement,
+    Value,
 };
+use lunarlight_http::{Http, Method};
 use lunarlight_secret::{Secret, SecretText};
 use serde::{Deserialize, Serialize};
 
@@ -273,18 +275,18 @@ impl<H: Http> Sql for Behind<H> {
             statements: statements.into_iter().map(Wired::from).collect(),
         };
         let body = serde_json::to_vec(&asked).map_err(SqlError::unavailable)?;
-        let request = Request::new(Method::Post, SecretText::plain(&self.url))
-            .bearer(self.token.clone())
+        let request = herald_ports::request(Method::Post, SecretText::plain(&self.url))
+            .bearing(self.token.clone())
             .header("Content-Type", SecretText::plain(media::JSON))
             .accepting(media::JSON)
             .sealed_body(body);
         let response = self
             .http
-            .send(request)
+            .answer(request)
             .await
             .map_err(|error| self.unavailable(format_args!("could not be reached: {error}")))?;
         if response.status != status::OK {
-            let said: String = String::from_utf8_lossy(&response.body)
+            let said: String = String::from_utf8_lossy(response.whole())
                 .chars()
                 .take(SHOWN)
                 .collect();
@@ -301,7 +303,7 @@ impl<H: Http> Sql for Behind<H> {
                 self.unavailable(format_args!("answered {}{said}{remedy}", response.status))
             );
         }
-        let answered: Answered = serde_json::from_slice(&response.body)
+        let answered: Answered = serde_json::from_slice(response.whole())
             .map_err(|error| self.unavailable(format_args!("answered no transaction: {error}")))?;
         if answered.answers.len() != count {
             return Err(self.unavailable(format_args!(

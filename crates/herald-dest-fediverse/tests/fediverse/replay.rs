@@ -350,7 +350,7 @@ fn an_account_that_cannot_be_reached_says_why() {
         pollster::block_on(markers.entry(&announcement().key, &marker())),
         Err(MarkersError::Unreadable {
             reason: format!(
-                "{SERVER}/api/v1/accounts/verify_credentials is not a host this destination may reach"
+                "{SERVER}/api/v1/accounts/verify_credentials may not be reached: the fixture expects another request next"
             )
         })
     );

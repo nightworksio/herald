@@ -1,4 +1,5 @@
-use herald_ports::Method;
+use herald_core::itself::USER_AGENT;
+use lunarlight_http::Method;
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::json;
 
@@ -68,7 +69,7 @@ fn a_user_agent_is_recorded_with_herald_s_version_shown_whatever_it_is() {
             "If-None-Match",
             SecretText::plain(herald_core::itself::VERSION),
         )
-        .identified();
+        .identified(USER_AGENT);
     assert_eq!(
         Recorded::of(&request).headers,
         BTreeMap::from([
@@ -89,20 +90,25 @@ fn a_replay_answers_the_request_it_holds_next() {
     let replay = Replay::of(fixture());
     let response = pollster::block_on(replay.send(message("hi"))).unwrap();
     assert_eq!(response.status, 200);
-    assert_eq!(response.header("content-type"), Some("application/json"));
-    assert_eq!(response.body, br#"{"id":"9"}"#);
+    assert_eq!(
+        response
+            .headers
+            .get("content-type")
+            .map(|value| value.expose().to_string())
+            .as_deref(),
+        Some("application/json")
+    );
+    assert_eq!(response.whole(), br#"{"id":"9"}"#);
     assert_eq!(replay.finish(), Ok(()));
 }
 
 #[test]
 fn a_replay_refuses_a_request_it_does_not_hold_and_says_so() {
     let replay = Replay::of(fixture());
-    let refused = pollster::block_on(replay.send(message("bye")));
+    let refused = pollster::block_on(replay.send(message("bye"))).unwrap_err();
     assert_eq!(
-        refused,
-        Err(HttpError::Refused {
-            url: "https://discord.com/api/v10/channels/1/messages".to_owned()
-        })
+        refused.to_string(),
+        "https://discord.com/api/v10/channels/1/messages may not be reached: the fixture expects another request next"
     );
     let problems = replay.finish().unwrap_err();
     assert!(problems.contains(r#""content":"bye""#), "{problems}");
@@ -185,9 +191,9 @@ fn an_answer_gives_back_its_body_as_it_was_recorded() {
         headers: BTreeMap::new(),
         body,
     };
-    assert_eq!(answer(None).response().body, b"");
-    assert_eq!(answer(Some(json!("text"))).response().body, b"text");
-    assert_eq!(answer(Some(json!([1]))).response().body, b"[1]");
+    assert_eq!(answer(None).response().whole(), b"");
+    assert_eq!(answer(Some(json!("text"))).response().whole(), b"text");
+    assert_eq!(answer(Some(json!([1]))).response().whole(), b"[1]");
 }
 
 #[test]

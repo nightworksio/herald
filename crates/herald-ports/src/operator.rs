@@ -42,9 +42,11 @@ impl fmt::Display for OperatorToken {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::http::{Method, Request};
+    use lunarlight_http::{Method, Request};
     use lunarlight_secret::SecretText;
+
+    use super::*;
+    use crate::Asking as _;
 
     const VALUE: &str = "shown-nowhere";
 
@@ -66,7 +68,7 @@ mod tests {
             Method::Get,
             SecretText::plain("https://api.github.com/user"),
         )
-        .bearer(token.sent());
+        .bearing(token.sent());
         assert!(!format!("{request:?}").contains(VALUE));
         assert_eq!(token.sent().expose(), VALUE);
     }

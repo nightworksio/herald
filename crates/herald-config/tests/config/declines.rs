@@ -4,7 +4,7 @@
 //! (ADR-0067).
 
 use herald_core::media::JSON;
-use herald_ports::Response;
+use lunarlight_http::Response;
 use lunarlight_secret::Secret;
 
 use crate::addressed::loaded;
@@ -36,8 +36,11 @@ const ENVELOPES: [(&str, Option<&str>); 9] = [
 fn forbidden(body: &str) -> Response {
     Response {
         status: 403,
-        headers: vec![("Content-Type".to_owned(), JSON.to_owned())],
-        body: body.as_bytes().to_vec(),
+        headers: lunarlight_http::Headers::received(vec![(
+            "Content-Type".to_owned(),
+            JSON.to_owned(),
+        )]),
+        body: Some(body.as_bytes().to_vec()),
     }
 }
 

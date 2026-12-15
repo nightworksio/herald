@@ -5,7 +5,8 @@
 use std::fmt;
 
 use herald_core::{Permission, SecretRef};
-use herald_ports::{Boxed, DynHttp};
+use herald_ports::Boxed;
+use lunarlight_http::DynHttp;
 use lunarlight_secret::Secret;
 
 use crate::{Approval, Holds, OpenPull, Unpolled};

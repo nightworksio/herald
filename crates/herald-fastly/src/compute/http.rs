@@ -1,11 +1,13 @@
+use std::fmt;
 use std::future::{Future, ready};
 use std::io::Read as _;
 use std::time::Duration;
 
 use fastly::Backend;
 use fastly::http::Method;
-use herald_compose::{Reaching, received};
-use herald_ports::{Http, HttpError, Outbound, Request, Response};
+use herald_compose::Reaching;
+use herald_ports::{Asking as _, Outbound};
+use lunarlight_http::{Headers, Http, HttpError, Request, Response, UnansweredKind};
 
 /// An `Http` over a dynamic backend per origin, reaching what one connection
 /// may. The service must have dynamic backends enabled.
@@ -37,6 +39,12 @@ impl FastlyHttp {
     }
 
     fn sent(&self, request: &Request) -> Result<Response, HttpError> {
+        if let Some(unsent) = request.unsent() {
+            return Err(unsent);
+        }
+        let broken = |why: &dyn fmt::Display| {
+            HttpError::new(UnansweredKind::Broken, &request.url, why.to_string())
+        };
         let url = self.reaching.admitted(&request.url)?;
         let host = url.host_str().unwrap_or_default();
         let port = url.port_or_known_default().unwrap_or(443);
@@ -55,18 +63,18 @@ impl FastlyHttp {
         let backend = match backend.finish() {
             Ok(backend) => backend,
             Err(fastly::backend::BackendCreationError::NameInUse) => {
-                let kept = Backend::from_name(&name).map_err(HttpError::unreachable)?;
+                let kept = Backend::from_name(&name).map_err(|error| broken(&error))?;
                 if kept.get_host() != host || kept.get_port() != port || kept.is_ssl() != secure {
-                    return Err(HttpError::unreachable(format_args!(
+                    return Err(broken(&format_args!(
                         "the backend {name} reaches another origin than {host}:{port}"
                     )));
                 }
                 kept
             }
-            Err(error) => return Err(HttpError::unreachable(error)),
+            Err(error) => return Err(broken(&error)),
         };
         let method = Method::from_bytes(request.method.as_str().as_bytes())
-            .map_err(HttpError::unreachable)?;
+            .map_err(|error| broken(&error))?;
         let mut asked = fastly::Request::new(method, url.as_str());
         for (name, value) in &request.headers {
             asked.append_header(name.as_str(), value.expose().as_str());
@@ -74,14 +82,11 @@ impl FastlyHttp {
         asked.set_body(request.body.clone());
         let mut answer = asked
             .send(backend)
-            .map_err(|error| HttpError::unreachable(error.root_cause()))?;
+            .map_err(|error| broken(error.root_cause()))?;
         let status = answer.get_status().as_u16();
-        let headers = answer
-            .get_headers()
-            .filter_map(|(name, value)| {
-                Some((name.as_str().to_owned(), value.to_str().ok()?.to_owned()))
-            })
-            .collect();
+        let headers = Headers::received(answer.get_headers().filter_map(|(name, value)| {
+            Some((name.as_str().to_owned(), value.to_str().ok()?.to_owned()))
+        }));
         let limit = u64::try_from(request.most)
             .unwrap_or(u64::MAX)
             .saturating_add(1);
@@ -90,15 +95,8 @@ impl FastlyHttp {
             .take_body()
             .take(limit)
             .read_to_end(&mut body)
-            .map_err(HttpError::unreachable)?;
-        received(
-            request,
-            Response {
-                status,
-                headers,
-                body,
-            },
-        )
+            .map_err(|error| broken(&error))?;
+        Ok(Response::new(status, headers, body).within(request.most))
     }
 }
 

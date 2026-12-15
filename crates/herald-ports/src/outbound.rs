@@ -2,6 +2,7 @@
 //! bounds a request on others' behalf keeps (ADR-0007).
 
 use jiff::SignedDuration;
+use lunarlight_egress::{Proxy, Roots};
 
 use crate::retry::Retry;
 
@@ -77,7 +78,7 @@ impl Outbound {
         Self {
             connect: self.connect.min(Self::PUBLIC_CONNECT),
             total: self.total.min(Self::PUBLIC_TOTAL),
-            proxy: Proxy::None,
+            proxy: Proxy::Direct,
             roots: None,
             body: self.body.min(Self::BODY),
             retry: Retry::NEVER,
@@ -91,28 +92,10 @@ impl Default for Outbound {
     }
 }
 
-/// The proxy herald's own requests go through.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Proxy {
-    /// The host's `HTTPS_PROXY` and `NO_PROXY`, where the host honours them.
-    Environment,
-    /// None.
-    None,
-    /// The proxy at this http or https URL.
-    At(String),
-}
-
-/// Certificate authorities trusted beside the Mozilla roots.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Roots {
-    /// The file they were read from, as the config names it.
-    pub file: String,
-    /// Their certificates, in PEM.
-    pub pem: String,
-}
-
 #[cfg(test)]
 mod tests {
+    use lunarlight_secret::SecretText;
+
     use super::*;
 
     #[test]
@@ -134,9 +117,9 @@ mod tests {
         let generous = Outbound {
             connect: SignedDuration::from_secs(20),
             total: SignedDuration::from_mins(2),
-            proxy: Proxy::At("https://proxy.example".to_owned()),
+            proxy: Proxy::At(SecretText::plain("https://proxy.example")),
             roots: Some(Roots {
-                file: "ca.pem".to_owned(),
+                origin: "ca.pem".to_owned(),
                 pem: String::new(),
             }),
             body: Outbound::BODY_MOST,
@@ -147,7 +130,7 @@ mod tests {
             Outbound {
                 connect: Outbound::PUBLIC_CONNECT,
                 total: Outbound::PUBLIC_TOTAL,
-                proxy: Proxy::None,
+                proxy: Proxy::Direct,
                 roots: None,
                 body: Outbound::BODY,
                 retry: Retry::NEVER,

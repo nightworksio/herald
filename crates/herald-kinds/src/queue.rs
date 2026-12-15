@@ -5,7 +5,8 @@ use herald_core::{
     Header, HeaderRead, KeptBase, KeptCheck, KeptCodeowners, Listed, Overviews, Owner, Pull, Rerun,
     Teams, Validators, Visibility,
 };
-use herald_ports::{Boxed, DynHttp};
+use herald_ports::Boxed;
+use lunarlight_http::DynHttp;
 
 use crate::Unpolled;
 

@@ -9,10 +9,11 @@ use herald_core::{
     Threads, Waits,
 };
 use herald_dest_matrix::{Matrix, MatrixMarkers, RouteOptions, profile};
-use herald_ports::{Markers, MarkersError, Method};
+use herald_ports::{Markers, MarkersError};
 use herald_testing::sample::{self, marker, route_marker};
 use herald_testing::{Fixture, Replay};
 use jiff::SignedDuration;
+use lunarlight_http::Method;
 use lunarlight_secret::Secret;
 
 const HOMESERVER: &str = "https://matrix.example";

@@ -7,7 +7,8 @@ use std::collections::BTreeSet;
 
 use herald_core::{Listed, Owner, Pull, Validators};
 use herald_kinds::{Asked, Expand as _, Most, Relisted, Scope, Unpolled};
-use herald_ports::{DynHttp, Erased, Http as _, Request, Response};
+use herald_ports::{Answered as _, Answering as _};
+use lunarlight_http::{DynHttp, Request, Response};
 
 use super::reconcile::Paged;
 use super::{Opened, PAGE, PER_PULL, ReadPath, Renamed, github, gitlab, listing};
@@ -138,7 +139,7 @@ impl Scoped {
         let (found, items, total) = match lists {
             Lists::Group => {
                 let (found, items) =
-                    gitlab::grouped(&answer.body, parse).map_err(Unpolled::unreadable)?;
+                    gitlab::grouped(answer.whole(), parse).map_err(Unpolled::unreadable)?;
                 let found = found
                     .into_iter()
                     .map(|(id, pull)| (Located::Id(id), pull))
@@ -146,9 +147,9 @@ impl Scoped {
                 (found, items, None)
             }
             Lists::Issues | Lists::Members => {
-                search::forgejo(&answer.body, parse).map_err(Unpolled::unreadable)?
+                search::forgejo(answer.whole(), parse).map_err(Unpolled::unreadable)?
             }
-            Lists::Search => search::github(&answer.body, parse).map_err(Unpolled::unreadable)?,
+            Lists::Search => search::github(answer.whole(), parse).map_err(Unpolled::unreadable)?,
         };
         let more = match lists {
             Lists::Issues | Lists::Members => items > 0,
@@ -214,7 +215,7 @@ impl Scoped {
     /// on its own until `most.open` are, unconditionally.
     async fn each_member(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         most: Most,
         members: &[Listed],
     ) -> Result<Relisted, Unpolled> {
@@ -252,7 +253,7 @@ impl Scoped {
     /// Where a page could not be asked or read.
     async fn relisted(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         (most, scope): (Most, Scope<'_>),
         kept: &[Validators],
     ) -> Result<Relisted, Unpolled> {
@@ -306,7 +307,7 @@ impl Scoped {
     /// Where one could not be asked or read.
     async fn read_in_full(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         (most, files, queue): (Most, bool, bool),
         pulls: Vec<Pull>,
     ) -> Result<Vec<Pull>, Unpolled> {
@@ -341,7 +342,7 @@ impl Scoped {
     /// `files` says, its changed paths.
     async fn detailed(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         pull: &mut Pull,
         (path, files): (ReadPath, bool),
     ) -> Result<(), Unpolled> {
@@ -368,7 +369,7 @@ impl Scoped {
     /// of them (ADR-0063).
     async fn batched(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         mut pulls: Vec<Pull>,
         (most, files, queue): (Most, bool, bool),
     ) -> Result<Vec<Pull>, Unpolled> {
@@ -402,10 +403,10 @@ impl Scoped {
                 github::scoped_request(&self.graphql, &groups, ask),
                 self.token.as_ref(),
             );
-            let answer = http.send(request).await.map_err(Unpolled::unreachable)?;
+            let answer = http.answer(request).await.map_err(Unpolled::unreachable)?;
             checked(Forge::GitHub, github::WHAT, &answer)?;
             let (pulls, found) =
-                github::scoped(&answer.body, parse, &named).map_err(Unpolled::unreadable)?;
+                github::scoped(answer.whole(), parse, &named).map_err(Unpolled::unreadable)?;
             read.extend(pulls);
             renamed.extend(found);
         }
@@ -441,10 +442,7 @@ impl herald_kinds::Queue for Scoped {
         (asked, shown): (Asked<'a>, &'a [&'a str]),
         advising: (herald_core::Advising, jiff::Timestamp),
     ) -> herald_ports::Boxed<'a, Result<herald_core::Advisories, Unpolled>> {
-        Box::pin(async move {
-            self.advisories_of(&Erased(http), (asked, shown), advising)
-                .await
-        })
+        Box::pin(async move { self.advisories_of(http, (asked, shown), advising).await })
     }
 
     fn capacity<'a>(
@@ -453,10 +451,7 @@ impl herald_kinds::Queue for Scoped {
         (asked, shown): (Asked<'a>, &'a [&'a str]),
         capacity: herald_core::Capacity,
     ) -> herald_ports::Boxed<'a, Result<herald_core::Overviews, Unpolled>> {
-        Box::pin(async move {
-            self.capacity_of(&Erased(http), (asked, shown), capacity)
-                .await
-        })
+        Box::pin(async move { self.capacity_of(http, (asked, shown), capacity).await })
     }
 
     fn planned<'a>(
@@ -469,7 +464,7 @@ impl herald_kinds::Queue for Scoped {
             let origin = self.origin(repository);
             let reading = (Most::default(), false);
             let opened = self.reading(&origin, ("", herald_core::Visibility::Private), reading);
-            opened.planned(&Erased(http), (head, check), most).await
+            opened.planned(http, (head, check), most).await
         })
     }
 
@@ -482,7 +477,7 @@ impl herald_kinds::Queue for Scoped {
             let origin = self.origin(repository);
             let reading = (Most::default(), false);
             let opened = self.reading(&origin, ("", herald_core::Visibility::Private), reading);
-            opened.files_of(&Erased(http), number).await
+            opened.files_of(http, number).await
         })
     }
 
@@ -495,7 +490,6 @@ impl herald_kinds::Queue for Scoped {
             let Some(scope) = asked.scope else {
                 return Ok(Vec::new());
             };
-            let http = Erased(http);
             let listed = self.relisted(&http, (asked.most, scope), &[]).await?;
             self.read_in_full(
                 &http,
@@ -514,10 +508,7 @@ impl herald_kinds::Queue for Scoped {
     ) -> herald_ports::Boxed<'a, Result<Relisted, Unpolled>> {
         Box::pin(async move {
             match asked.scope {
-                Some(scope) => {
-                    self.relisted(&Erased(http), (asked.most, scope), validators)
-                        .await
-                }
+                Some(scope) => self.relisted(http, (asked.most, scope), validators).await,
                 None => Ok(Relisted::Unchanged),
             }
         })
@@ -530,7 +521,7 @@ impl herald_kinds::Queue for Scoped {
         pulls: Vec<Pull>,
     ) -> herald_ports::Boxed<'a, Result<Vec<Pull>, Unpolled>> {
         Box::pin(async move {
-            self.read_in_full(&Erased(http), (asked.most, asked.files, asked.queue), pulls)
+            self.read_in_full(http, (asked.most, asked.files, asked.queue), pulls)
                 .await
         })
     }
@@ -551,7 +542,7 @@ impl herald_kinds::Queue for Scoped {
         Box::pin(async move {
             let origin = self.origin(repository);
             let reading = (&origin, self.token.as_ref());
-            super::codeowners::found(&Erased(http), reading, reference, codeowning).await
+            super::codeowners::found(http, reading, reference, codeowning).await
         })
     }
 
@@ -562,7 +553,7 @@ impl herald_kinds::Queue for Scoped {
     ) -> herald_ports::Boxed<'a, Result<herald_core::AreaKind, Unpolled>> {
         Box::pin(async move {
             let reading = (&self.root, self.token.as_ref());
-            super::codeowners::named(&Erased(http), reading, name).await
+            super::codeowners::named(http, reading, name).await
         })
     }
 
@@ -582,7 +573,7 @@ impl herald_kinds::Queue for Scoped {
         Box::pin(async move {
             let member = (!headed.group).then(|| self.origin(&headed.path));
             let reading = (member.as_ref().unwrap_or(&self.root), self.token.as_ref());
-            crate::milestones::header(&Erased(http), reading, (headed, glob), asked).await
+            crate::milestones::header(http, reading, (headed, glob), asked).await
         })
     }
 
@@ -595,7 +586,7 @@ impl herald_kinds::Queue for Scoped {
         Box::pin(async move {
             let origin = self.origin(repository);
             let reading = (&origin, self.token.as_ref());
-            super::base::based(&Erased(http), reading, branch, kept).await
+            super::base::based(http, reading, branch, kept).await
         })
     }
 
@@ -609,7 +600,7 @@ impl herald_kinds::Queue for Scoped {
     ) -> herald_ports::Boxed<'a, Result<herald_kinds::Teamed, Unpolled>> {
         Box::pin(async move {
             let reading = (&self.root, self.token.as_ref());
-            super::teams::teams(&Erased(http), reading, &self.owner).await
+            super::teams::teams(http, reading, &self.owner).await
         })
     }
 }

@@ -5,9 +5,10 @@
 use herald_core::{ActLine, Sent, Text};
 use herald_dest_slack::{RouteOptions, Slack};
 use herald_kinds::{Reach, Telling};
-use herald_ports::{Credential, Response};
+use herald_ports::Credential;
 use herald_testing::ScriptedHttp;
 use jiff::Timestamp;
+use lunarlight_http::{Headers, Response};
 use lunarlight_secret::Secret;
 use serde_json::json;
 
@@ -44,10 +45,12 @@ fn telling(text: &Text, line: ActLine) -> Telling<'_> {
 fn told(line: ActLine) -> serde_json::Value {
     let http = ScriptedHttp::new(vec![Response {
         status: 200,
-        headers: Vec::new(),
-        body: json!({ "ok": true, "ts": "1793448000.000300" })
-            .to_string()
-            .into_bytes(),
+        headers: Headers::new(),
+        body: Some(
+            json!({ "ok": true, "ts": "1793448000.000300" })
+                .to_string()
+                .into_bytes(),
+        ),
     }]);
     let text = Text {
         body: LINE.to_owned(),

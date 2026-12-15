@@ -12,8 +12,6 @@ publish.workspace = true
 [dependencies]
 herald-ports.workspace = true
 lunarlight-crypto.workspace = true
-lunarlight-http.workspace = true
-lunarlight-secret.workspace = true
 lunarlight-store.workspace = true
 
 [dev-dependencies]

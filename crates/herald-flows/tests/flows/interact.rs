@@ -879,7 +879,7 @@ fn an_answer_is_sent_in_its_destination_s_parts_and_a_refusal_said() {
             at(),
         ))
         .unwrap_err(),
-        "the host could not be reached: nothing scripted for PATCH https://discord.com/api/v10/webhooks/123456789012345678/[REDACTED:the interaction's token]/messages/@original"
+        "https://discord.com/api/v10/webhooks/123456789012345678/[REDACTED]/messages/@original broke off before it answered: no answer is scripted"
     );
     let mismatched = pollster::block_on(replied(
         &world.connected,

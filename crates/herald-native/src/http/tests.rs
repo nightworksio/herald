@@ -1,9 +1,11 @@
-use super::*;
 use herald_core::media;
+use herald_ports::{Answered as _, Answering as _, Unread};
+use lunarlight_http::UnansweredKind;
+use lunarlight_secret::{Secret, SecretText};
 use tokio::net::TcpListener;
 
+use super::*;
 use crate::serving::{answer, serve};
-use lunarlight_secret::{Secret, SecretText};
 
 fn http(base: &str) -> NativeHttp {
     NativeHttp::new(Reach::new([base]).unwrap(), &Outbound::default()).unwrap()
@@ -29,8 +31,14 @@ async fn a_request_is_sent_as_given_and_its_response_read_back() {
     .body(r#"{"content":"hi"}"#);
     let response = http(&base).send(request).await.unwrap();
     assert_eq!(response.status, 201);
-    assert_eq!(response.header("x-test"), Some("yes"));
-    assert_eq!(response.body, b"{\"id\":\"1\"}");
+    assert_eq!(
+        response
+            .headers
+            .get("x-test")
+            .map(|value| value.expose().to_string()),
+        Some("yes".to_owned())
+    );
+    assert_eq!(response.whole(), b"{\"id\":\"1\"}");
     let sent = server.await.unwrap();
     assert!(
         sent[0].starts_with("POST /channels/1/messages HTTP/1.1\r\n"),
@@ -62,6 +70,7 @@ async fn each_method_is_sent_as_http_spells_it() {
         Method::Put,
         Method::Patch,
         Method::Delete,
+        Method::Head,
     ];
     let (base, server) = serve(
         methods
@@ -84,7 +93,7 @@ async fn each_method_is_sent_as_http_spells_it() {
         .iter()
         .map(|request| request.split(' ').next().unwrap().to_owned())
         .collect();
-    assert_eq!(sent, ["GET", "POST", "PUT", "PATCH", "DELETE"]);
+    assert_eq!(sent, ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"]);
 }
 
 #[tokio::test]
@@ -93,17 +102,18 @@ async fn a_url_outside_the_reach_is_refused_with_its_secrets_redacted() {
     let url = SecretText::plain("https://example.org/api/webhooks/1/")
         .and_secret(Secret::named("HERALD_DISCORD_WEBHOOK", "hunter2"));
     assert_eq!(
-        http.send(Request::new(Method::Post, url)).await,
-        Err(HttpError::Refused {
-            url: "https://example.org/api/webhooks/1/[REDACTED:HERALD_DISCORD_WEBHOOK]".to_owned()
-        })
+        http.send(Request::new(Method::Post, url))
+            .await
+            .unwrap_err()
+            .to_string(),
+        "https://example.org/api/webhooks/1/[REDACTED] may not be reached: it is not a host this destination may reach"
     );
     assert_eq!(
         http.send(Request::new(Method::Get, SecretText::plain("not a url")))
-            .await,
-        Err(HttpError::Refused {
-            url: "not a url".to_owned()
-        })
+            .await
+            .unwrap_err()
+            .to_string(),
+        "not a url may not be reached: it is not a host this destination may reach"
     );
 }
 
@@ -123,24 +133,33 @@ async fn a_redirect_is_answered_not_followed() {
         .await
         .unwrap();
     assert_eq!(response.status, 302);
-    assert_eq!(response.header("location"), Some("https://example.org/"));
+    assert_eq!(
+        response
+            .headers
+            .get("location")
+            .map(|value| value.expose().to_string()),
+        Some("https://example.org/".to_owned())
+    );
     assert_eq!(server.await.unwrap().len(), 1);
 }
 
 #[tokio::test]
-async fn a_host_that_cannot_be_reached_says_why_without_its_url() {
+async fn a_host_that_cannot_be_reached_says_why_with_its_url_redacted() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
     drop(listener);
     let url = SecretText::plain(format!("{base}/")).and_secret(Secret::named("HOOK", "hunter2"));
-    let Err(HttpError::Unconnected { reason }) =
-        http(&base).send(Request::new(Method::Get, url)).await
-    else {
+    let Err(error) = http(&base).send(Request::new(Method::Get, url)).await else {
         panic!("reached a closed port");
     };
-    assert!(reason.contains("onnect"), "{reason}");
-    assert!(!reason.contains("hunter2"), "{reason}");
-    assert!(!reason.contains(&base), "{reason}");
+    assert_eq!(error.unanswered(), UnansweredKind::Unconnected);
+    let said = error.to_string();
+    assert!(error.reason().contains("onnect"), "{said}");
+    assert!(!said.contains("hunter2"), "{said}");
+    assert!(
+        said.starts_with(&format!("{base}/[REDACTED] could not be reached: ")),
+        "{said}"
+    );
 }
 
 #[tokio::test]
@@ -159,10 +178,11 @@ async fn a_host_that_hangs_up_once_connected_may_have_taken_the_request() {
             SecretText::plain(format!("{base}/")),
         ))
         .await;
-    let Err(error @ HttpError::Unreachable { .. }) = sent else {
+    let Err(error) = sent else {
         panic!("{sent:?}");
     };
-    assert!(!error.unsent());
+    assert_eq!(error.unanswered(), UnansweredKind::Broken);
+    assert!(!error.unanswered().unsent());
     hung_up.await.unwrap();
 }
 
@@ -182,14 +202,15 @@ async fn a_host_that_does_not_answer_in_time_times_out() {
         Some(Duration::from_millis(200)),
     )
     .unwrap();
-    assert_eq!(
-        http.send(Request::new(
+    let late = http
+        .send(Request::new(
             Method::Get,
-            SecretText::plain(format!("{base}/"))
+            SecretText::plain(format!("{base}/")),
         ))
-        .await,
-        Err(HttpError::TimedOut)
-    );
+        .await
+        .unwrap_err();
+    assert_eq!(late.unanswered(), UnansweredKind::TimedOut);
+    assert_eq!(late.url(), format!("{base}/"));
     silent.abort();
 }
 
@@ -203,15 +224,15 @@ async fn a_body_up_to_the_cap_is_read_and_a_larger_one_refused() {
     ])
     .await;
     let http = http(&base);
-    let request = || Request::new(Method::Get, SecretText::plain(format!("{base}/")));
+    let request = || herald_ports::request(Method::Get, SecretText::plain(format!("{base}/")));
     assert_eq!(
-        http.send(request()).await.unwrap().body.len(),
+        http.answer(request()).await.unwrap().whole().len(),
         Outbound::BODY
     );
     assert_eq!(
-        http.send(request()).await,
-        Err(HttpError::Larger {
-            most: Outbound::BODY,
+        http.answer(request()).await,
+        Err(Unread::Larger {
+            most: Outbound::BODY_MOST,
             status: 200
         })
     );
@@ -241,7 +262,7 @@ async fn a_waiting_client_waits_past_the_usual_bound_and_reaches_its_origin_alon
         ))
         .await
         .unwrap();
-    assert_eq!(answered.body, b"ok");
+    assert_eq!(answered.whole(), b"ok");
     slow.await.unwrap();
     assert!(NativeHttp::waiting("http://10.0.0.1").is_err());
 }
@@ -328,21 +349,15 @@ async fn a_request_reads_at_most_its_own_cap_whether_or_not_the_length_is_said()
     .await;
     let http = http(&base);
     let request = || Request::new(Method::Get, SecretText::plain(format!("{base}/"))).at_most(4);
-    let larger = Err(HttpError::Larger {
+    let larger = Err(Unread::Larger {
         most: 4,
         status: 200,
     });
-    assert_eq!(http.send(request()).await.unwrap().body, b"abcd");
-    assert_eq!(http.send(request()).await, larger);
-    assert_eq!(http.send(request()).await.unwrap().body, b"abcd");
-    assert_eq!(http.send(request()).await, larger);
+    assert_eq!(http.answer(request()).await.unwrap().whole(), b"abcd");
+    assert_eq!(http.answer(request()).await, larger);
+    assert_eq!(http.answer(request()).await.unwrap().whole(), b"abcd");
+    assert_eq!(http.answer(request()).await, larger);
     server.await.unwrap();
-    assert_eq!(
-        Request::new(Method::Get, SecretText::plain("x"))
-            .at_most(Outbound::BODY_MOST + 1)
-            .most,
-        Outbound::BODY_MOST
-    );
 }
 
 #[tokio::test]
@@ -357,12 +372,12 @@ async fn a_response_is_read_no_further_than_the_config_s_body() {
         ..Outbound::default()
     };
     let http = NativeHttp::new(Reach::new([base.as_str()]).unwrap(), &outbound).unwrap();
-    let request = || Request::new(Method::Get, SecretText::plain(format!("{base}/")));
-    assert_eq!(http.send(request()).await.unwrap().body, b"abcd");
+    let request = || herald_ports::request(Method::Get, SecretText::plain(format!("{base}/")));
+    assert_eq!(http.answer(request()).await.unwrap().whole(), b"abcd");
     assert_eq!(
-        http.send(request()).await,
-        Err(HttpError::Larger {
-            most: 4,
+        http.answer(request()).await,
+        Err(Unread::Larger {
+            most: Outbound::BODY_MOST,
             status: 200
         })
     );
@@ -373,18 +388,18 @@ async fn a_response_is_read_no_further_than_the_config_s_body() {
 fn a_config_s_roots_are_trusted_beside_the_mozilla_roots() {
     let mozilla = trusted(None).unwrap().len();
     let roots = Roots {
-        file: "test-ca.pem".to_owned(),
+        origin: "test-ca.pem".to_owned(),
         pem: include_str!("../../fixtures/test-ca.pem").to_owned(),
     };
     assert_eq!(trusted(Some(&roots)).unwrap().len(), mozilla + 1);
     let broken = Roots {
-        file: "broken.pem".to_owned(),
+        origin: "broken.pem".to_owned(),
         pem: "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n".to_owned(),
     };
     let refused = trusted(Some(&broken)).unwrap_err();
     assert!(refused.0.starts_with("broken.pem: "), "{refused}");
     let unencoded = Roots {
-        file: "unencoded.pem".to_owned(),
+        origin: "unencoded.pem".to_owned(),
         pem: "-----BEGIN CERTIFICATE-----\n!!!!\n-----END CERTIFICATE-----\n".to_owned(),
     };
     let unread = trusted(Some(&unencoded)).unwrap_err();
@@ -406,7 +421,7 @@ fn a_config_s_roots_are_trusted_beside_the_mozilla_roots() {
 async fn a_request_goes_through_the_proxy_a_config_names() {
     let (proxy, server) = serve(vec![answer("200 OK", "", b"proxied")]).await;
     let outbound = Outbound {
-        proxy: Proxy::At(proxy),
+        proxy: Proxy::At(SecretText::plain(proxy)),
         ..Outbound::default()
     };
     let http = NativeHttp::new(Reach::new(["http://127.0.0.1:9"]).unwrap(), &outbound).unwrap();
@@ -417,7 +432,7 @@ async fn a_request_goes_through_the_proxy_a_config_names() {
         ))
         .await
         .unwrap();
-    assert_eq!(answer.body, b"proxied");
+    assert_eq!(answer.whole(), b"proxied");
     let asked = server.await.unwrap();
     assert!(
         asked[0].starts_with("GET http://127.0.0.1:9/path HTTP/1.1"),
@@ -429,7 +444,7 @@ async fn a_request_goes_through_the_proxy_a_config_names() {
 #[test]
 fn a_proxy_that_is_no_url_is_refused() {
     let outbound = Outbound {
-        proxy: Proxy::At("http://exa mple:3128".to_owned()),
+        proxy: Proxy::At(SecretText::plain("http://exa mple:3128")),
         ..Outbound::default()
     };
     assert!(NativeHttp::new(Reach::new(["https://a.example"]).unwrap(), &outbound).is_err());
@@ -439,7 +454,7 @@ fn a_proxy_that_is_no_url_is_refused() {
 async fn a_request_set_to_no_proxy_goes_straight_to_its_origin() {
     let (base, server) = serve(vec![answer("200 OK", "", b"direct")]).await;
     let outbound = Outbound {
-        proxy: Proxy::None,
+        proxy: Proxy::Direct,
         ..Outbound::default()
     };
     let http = NativeHttp::new(Reach::new([base.as_str()]).unwrap(), &outbound).unwrap();
@@ -450,7 +465,7 @@ async fn a_request_set_to_no_proxy_goes_straight_to_its_origin() {
         ))
         .await
         .unwrap();
-    assert_eq!(answer.body, b"direct");
+    assert_eq!(answer.whole(), b"direct");
     let asked = server.await.unwrap();
     assert!(asked[0].starts_with("GET /path HTTP/1.1"), "{}", asked[0]);
 }

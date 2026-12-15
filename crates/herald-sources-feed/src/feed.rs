@@ -1,13 +1,15 @@
 use std::collections::BTreeMap;
 
+use herald_core::itself::USER_AGENT;
 use herald_core::status;
 use herald_core::{Address, Cursor, Draft, ENTRY_LINK, Event, Kind, Polled, digest};
-use herald_ports::{Method, Request, Response};
+use herald_ports::Answered as _;
 use herald_wire::{SourceError, answered};
 use jiff::Timestamp;
 use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
 use lunarlight_feed::{Entry, Limits, Markup, Options, Text};
+use lunarlight_http::{Method, Request, Response};
 use lunarlight_secret::SecretText;
 
 use crate::html::{plain, within};
@@ -130,10 +132,10 @@ impl Feed {
     /// holds.
     #[must_use]
     pub fn request(&self, cursor: Option<&Cursor>) -> Request {
-        let request = Request::new(Method::Get, SecretText::plain(self.url.clone()))
+        let request = herald_ports::request(Method::Get, SecretText::plain(self.url.clone()))
             .at_most(self.reading.parse)
             .accepting(ACCEPT)
-            .identified();
+            .identified(USER_AGENT);
         request.conditional(
             cursor.and_then(|cursor| cursor.etag.as_deref()),
             cursor.and_then(|cursor| cursor.last_modified.as_deref()),
@@ -157,8 +159,11 @@ impl Feed {
     /// entry makes no event.
     pub fn entries(&self, response: &Response) -> Result<Polled, SourceError> {
         answered(WHAT, response)?;
-        let (feed_title, entries) = read(&response.body, self.reading.parse)?;
-        let answered_at = response.header("date").and_then(when);
+        let (feed_title, entries) = read(response.whole(), self.reading.parse)?;
+        let answered_at = response
+            .headers
+            .get("date")
+            .and_then(|date| when(&date.expose()));
         let project = if feed_title.is_empty() {
             untitled(&self.url)
         } else {

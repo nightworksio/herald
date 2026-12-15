@@ -2,8 +2,8 @@
 
 use herald_core::merging::{Check, CheckState};
 use herald_kinds::{Branched, Holds, Proved, Queued, Unpolled};
-use herald_ports::{DynHttp, Erased};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_http::DynHttp;
 use serde::Deserialize;
 
 use super::{
@@ -233,7 +233,7 @@ struct Detailed {
 /// The open merge requests into `branch`, at most [`MOST_OPENED`].
 pub(super) async fn opened(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     branch: &str,
 ) -> Result<Vec<Opened>, Unpolled> {
     let target = herald_core::unreserved(branch);
@@ -249,7 +249,7 @@ pub(super) async fn opened(
 /// The merge request `number`, where it is open into `branch`.
 pub(super) async fn one(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     (branch, number): (&str, u64),
 ) -> Result<Option<Opened>, Unpolled> {
     let merge: Option<Merge> = reader
@@ -268,7 +268,7 @@ pub(super) async fn one(
 /// it once its pipeline succeeds.
 pub(super) async fn queued(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     number: u64,
 ) -> Result<bool, Unpolled> {
     let train = reader.get(&format!("/merge_trains/merge_requests/{number}"))?;
@@ -290,7 +290,7 @@ pub(super) async fn queued(
 /// merged, and those GitLab says are set to auto-merge.
 pub(super) async fn in_queue(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     branch: &str,
 ) -> Result<Vec<u64>, Unpolled> {
     let target = herald_core::unreserved(branch);
@@ -324,7 +324,7 @@ pub(super) async fn in_queue(
 /// whole.
 pub(super) async fn labelled(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     number: u64,
     label: &str,
 ) -> Result<(Vec<Mark>, bool), Unpolled> {
@@ -361,7 +361,7 @@ pub(super) async fn labelled(
 /// notes left out, with whether they were read whole.
 pub(super) async fn commented(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     number: u64,
 ) -> Result<(Vec<Said>, bool), Unpolled> {
     let ask = |query: &str| {
@@ -392,7 +392,7 @@ pub(super) async fn commented(
 /// none where they are no member, or GitLab named no id.
 pub(super) async fn role(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     actor: &Actor,
 ) -> Result<Holds, Unpolled> {
     let Some(id) = actor.id else {
@@ -409,7 +409,7 @@ pub(super) async fn role(
 /// matches without regard to case; none where it names no such account.
 pub(super) async fn account(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     login: &str,
 ) -> Result<Option<u64>, Unpolled> {
     let username = whole(login, "login")?;
@@ -433,7 +433,7 @@ struct Account {
 /// each with the head the one before it left.
 pub(super) async fn pushes(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     number: u64,
 ) -> Result<Pushes, Unpolled> {
     let request = reader.get(&format!(
@@ -470,7 +470,7 @@ fn versioned(mut versions: Vec<Version>) -> Pushes {
 /// trains are on, where GitLab says.
 pub(super) async fn branch(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     branch: &str,
 ) -> Result<Branched, Unpolled> {
     let project: Project = reader.needed(http, reader.get("")?, "project").await?;
@@ -508,7 +508,7 @@ pub(super) async fn branch(
 /// or of the pipeline `pipeline` alone, with whether they were read whole.
 async fn statuses(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     (head, pipeline): (&str, Option<u64>),
 ) -> Result<(Vec<Status>, bool), Unpolled> {
     let sha = crate::forge::named(head, "head")?;
@@ -523,7 +523,7 @@ async fn statuses(
 /// pipelines that set them name it, with whether they were read whole.
 async fn outside(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     (head, piped): (&str, Option<&Pipeline>),
 ) -> Result<(Vec<Check>, bool), Unpolled> {
     let (all, whole) = statuses(reader, http, (head, None)).await?;
@@ -559,7 +559,7 @@ fn stated(status: &Status) -> CheckState {
 /// that pipeline.
 pub(super) async fn proved(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     (number, head): (u64, &str),
     branched: &Branched,
 ) -> Result<Proved, Unpolled> {
@@ -622,7 +622,7 @@ fn mergeable(state: Option<&str>) -> Option<bool> {
 /// nothing.
 pub(super) async fn reviews(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     (pull, skew): (&Opened, SignedDuration),
 ) -> Result<Reviews, Unpolled> {
     let number = pull.number;

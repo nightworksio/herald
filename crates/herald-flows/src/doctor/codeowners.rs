@@ -6,8 +6,8 @@
 use herald_config::Config;
 use herald_core::{CodeownersKey, KeptCodeowners, SourceName};
 use herald_kinds::{Codeowning, Found, Unpolled};
-use herald_ports::{DynHttp, Http};
 use jiff::Timestamp;
+use lunarlight_http::{DynHttp, Http};
 
 use super::Findings;
 use crate::Connected;

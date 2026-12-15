@@ -1,7 +1,8 @@
 //! The requests Forgejo's API takes, which its sources and stores share.
 
+use herald_core::itself::USER_AGENT;
 use herald_core::media;
-use herald_ports::{Method, Request};
+use lunarlight_http::{Method, Request};
 use lunarlight_secret::{Secret, SecretText};
 
 /// Codeberg's API, the Forgejo most projects are on.
@@ -24,16 +25,16 @@ pub fn authorized(request: Request, token: Secret<String>) -> Request {
 #[must_use]
 pub fn request(method: Method, url: String, token: Secret<String>) -> Request {
     authorized(
-        Request::new(method, SecretText::plain(url))
+        herald_ports::request(method, SecretText::plain(url))
             .accepting(media::JSON)
-            .identified(),
+            .identified(USER_AGENT),
         token,
     )
 }
 
 #[cfg(test)]
 mod tests {
-    use herald_ports::USER_AGENT;
+    use herald_core::itself::USER_AGENT;
 
     use super::*;
 

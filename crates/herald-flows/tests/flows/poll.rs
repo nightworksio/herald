@@ -10,6 +10,7 @@ use herald_sources_feed::FeedOptions;
 use herald_sources_forge::{ForgeSource, SourceOptions};
 use herald_sources_registry::{Registry, RegistryOptions, RegistrySource};
 use herald_testing::{FakeClock, FakeSigner};
+use lunarlight_http::Headers;
 use lunarlight_secret::SecretError;
 
 use crate::harness::*;
@@ -402,11 +403,7 @@ fn doctor_online_notes_the_repository_a_waiting_source_finds_not_found() {
     });
     let script = Script::keyed(std::collections::BTreeMap::from([(
         format!("https://api.github.com{}", REPOSITORY.0),
-        herald_ports::Response {
-            status: 404,
-            headers: Vec::new(),
-            body: b"{}".to_vec(),
-        },
+        lunarlight_http::Response::new(404, Headers::new(), b"{}".to_vec()),
     )]));
     let prepared =
         pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();

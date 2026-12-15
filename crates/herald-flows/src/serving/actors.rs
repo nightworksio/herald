@@ -6,9 +6,10 @@ use herald_core::{ACTIVITY_JSON, Addressed, DestinationName, Escaping, Key};
 use herald_kinds::Federates;
 use herald_peers::discovery::ACCOUNT;
 use herald_ports::{
-    CryptoError, Http, Keyring, Notes, Outboxed, Signer, Store, StoreError, Subscriptions, Verifier,
+    CryptoError, Keyring, Notes, Outboxed, Signer, Store, StoreError, Subscriptions, Verifier,
 };
 use lunarlight_clock::Clock;
+use lunarlight_http::Http;
 
 use super::discovery::instance;
 use super::jobs::Job;

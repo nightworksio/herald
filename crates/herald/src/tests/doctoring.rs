@@ -1,6 +1,5 @@
-use serde_json::{Value, json};
-
 use herald_compose::Hosting;
+use serde_json::{Value, json};
 
 use super::setup_queue::DEFAULTS;
 use super::world::*;
@@ -645,7 +644,7 @@ fn online_doctor_says_where_the_store_does_not_keep_an_app_s_tokens() {
         );
     }
     let gap = "github_apps.herald.store_token: keeping the GitHub App herald's installation tokens cannot be served";
-    world.state.lock().unwrap().failing = Some(herald_ports::Method::Put);
+    world.state.lock().unwrap().failing = Some(lunarlight_http::Method::Put);
     let refused = herald(&kept, &world, &["doctor", "--online"]);
     assert_eq!(refused.code, STOPPED, "{}", refused.out);
     assert!(
@@ -710,7 +709,7 @@ fn doctor_names_each_signed_peer_and_the_keys_it_handed_over_to() {
         "{}",
         drifted.out
     );
-    world.state.lock().unwrap().failing = Some(herald_ports::Method::Get);
+    world.state.lock().unwrap().failing = Some(lunarlight_http::Method::Get);
     let unread = herald(&setup, &world, &["doctor", "--online"]);
     assert!(
         unread.out.contains(

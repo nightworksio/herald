@@ -11,12 +11,10 @@ mod conformance {
     use std::sync::{Arc, Mutex};
 
     use herald_core::{Entry, Identity, Key, RecordKind, RouteId, Subscription};
-    use herald_ports::{
-        Http, HttpError, Ledger, Method, Request, Response, Store, StoreError, Subscriptions,
-        Version, Written,
-    };
+    use herald_ports::{Ledger, Store, StoreError, Subscriptions, Version, Written};
     use herald_store_actions_cache::{ActionsCache, ActionsCacheStore, Blobs};
     use herald_testing::store_conformance;
+    use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response};
     use lunarlight_secret::Secret;
     use serde_json::{Value, json};
 
@@ -40,11 +38,7 @@ mod conformance {
     }
 
     fn answer(status: u16, body: &Value) -> Response {
-        Response {
-            status,
-            headers: Vec::new(),
-            body: body.to_string().into_bytes(),
-        }
+        Response::new(status, Headers::new(), body.to_string().into_bytes())
     }
 
     impl State {
@@ -52,11 +46,7 @@ mod conformance {
             if let Some((failing, status, answered)) = &self.fail
                 && failing == method
             {
-                return Response {
-                    status: *status,
-                    headers: Vec::new(),
-                    body: answered.clone().into_bytes(),
-                };
+                return Response::new(*status, Headers::new(), answered.clone().into_bytes());
             }
             assert_eq!(
                 body["version"],
@@ -121,11 +111,11 @@ mod conformance {
             if method == Method::Put {
                 assert!(path.ends_with("?sig=write"));
                 self.uploads.push((key, body));
-                return Response {
-                    status: self.upload_status.unwrap_or(201),
-                    headers: Vec::new(),
-                    body: Vec::new(),
-                };
+                return Response::new(
+                    self.upload_status.unwrap_or(201),
+                    Headers::new(),
+                    Vec::new(),
+                );
             }
             let data = self
                 .entries
@@ -133,11 +123,7 @@ mod conformance {
                 .find(|(held, _)| *held == key)
                 .and_then(|(_, data)| data.clone())
                 .unwrap_or_default();
-            Response {
-                status: 200,
-                headers: Vec::new(),
-                body: data,
-            }
+            Response::new(200, Headers::new(), data)
         }
     }
 
@@ -472,7 +458,7 @@ mod conformance {
 
     impl Http for Unreachable {
         async fn send(&self, _: Request) -> Result<Response, HttpError> {
-            Err(HttpError::TimedOut)
+            Err(herald_testing::late())
         }
     }
 
@@ -487,7 +473,9 @@ mod conformance {
         let store = cache.store(Unreachable, Box::new(|_| Ok(Unreachable)));
         assert_eq!(
             pollster::block_on(store.entry(&key("a"))),
-            Err(unavailable("the host did not answer in time"))
+            Err(unavailable(
+                "https://elsewhere.example did not answer in time: no answer is scripted"
+            ))
         );
         assert!(format!("{:?}", store.records()).contains("CacheRecords"));
     }

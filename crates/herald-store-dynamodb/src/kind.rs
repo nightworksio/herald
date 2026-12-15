@@ -3,7 +3,8 @@ use std::sync::Arc;
 use herald_aws::{base_refused, region_refused};
 use herald_core::SecretRef;
 use herald_kinds::{Host, Job, Local, Opened, Opening, Permit, StoreConfig, StoreKind, When, call};
-use herald_ports::{Method, RecordOptions};
+use herald_ports::RecordOptions;
+use lunarlight_http::Method;
 
 use crate::{Dynamodb, StoreOptions};
 

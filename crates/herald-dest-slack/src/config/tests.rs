@@ -1,6 +1,7 @@
 use herald_core::{ReadBack, Waits, Wording};
 use herald_kinds::{Connect, Effect};
 use herald_testing::FakeSecrets;
+use lunarlight_http::Headers;
 use serde_json::{Value, json};
 
 use super::*;
@@ -254,11 +255,7 @@ fn interacted(options: &DestinationOptions, secrets: &FakeSecrets) -> Interactin
 }
 
 fn response(status: u16, body: &Value) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }
+    Response::new(status, Headers::new(), body.to_string().into_bytes())
 }
 
 #[test]

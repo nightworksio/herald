@@ -9,10 +9,11 @@ use herald_core::{
     Text,
 };
 use herald_ports::{
-    Base, Boxed, Dial, DynHttp, DynMarkers, DynSigner, HttpError, MarkedThread, Markers,
-    MarkersError, Response, Streams,
+    Answered as _, Base, Boxed, Dial, DynMarkers, DynSigner, MarkedThread, Markers, MarkersError,
+    Streams, Unread,
 };
 use jiff::Timestamp;
+use lunarlight_http::{DynHttp, Response};
 
 use crate::{Fed, Federates, Itself, Pushed};
 
@@ -76,7 +77,7 @@ pub trait Reach: fmt::Debug + Send + Sync + Itself {
         announcement: &'a Announcement,
         delivery: &'a Delivery,
         entry: &'a Entry,
-    ) -> Boxed<'a, Result<Sent, HttpError>>;
+    ) -> Boxed<'a, Result<Sent, Unread>>;
 
     /// Does `chore` to `thread` through `http`.
     fn housekeep<'a>(
@@ -84,7 +85,7 @@ pub trait Reach: fmt::Debug + Send + Sync + Itself {
         http: &'a dyn DynHttp,
         chore: Chore,
         thread: &'a str,
-    ) -> Boxed<'a, Result<Sent, HttpError>>;
+    ) -> Boxed<'a, Result<Sent, Unread>>;
 
     /// Posts the line `telling` tells through `http` where its `line`
     /// says, where it tells a press's step there (ADR-0108); none where it
@@ -93,7 +94,7 @@ pub trait Reach: fmt::Debug + Send + Sync + Itself {
         &'a self,
         _http: &'a dyn DynHttp,
         _telling: Telling<'a>,
-    ) -> Option<Boxed<'a, Result<Sent, HttpError>>> {
+    ) -> Option<Boxed<'a, Result<Sent, Unread>>> {
         None
     }
 
@@ -250,7 +251,7 @@ impl Probe {
     /// What `platform`'s `answer` to a request made with the credential
     /// says of it.
     #[must_use]
-    pub fn credential(platform: &str, answer: &Result<Response, HttpError>) -> Self {
+    pub fn credential(platform: &str, answer: &Result<Response, Unread>) -> Self {
         let why = match answer {
             Ok(response) if response.succeeded() => return Self::Taken,
             Ok(response) if response.refuses_credential() => format!(
@@ -273,7 +274,7 @@ impl Probe {
     pub fn route(
         platform: &str,
         key: Option<&'static str>,
-        answer: &Result<Response, HttpError>,
+        answer: &Result<Response, Unread>,
         withheld: &dyn Fn(u16) -> String,
     ) -> Option<Self> {
         let why = match answer {

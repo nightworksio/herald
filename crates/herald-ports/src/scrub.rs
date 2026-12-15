@@ -5,9 +5,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use aho_corasick::{AhoCorasick, MatchKind};
 use jiff::{SignedDuration, Timestamp};
-
-use crate::Request;
 use lunarlight_clock::Clock;
+use lunarlight_http::Request;
 use lunarlight_secret::{Secret, SecretError, SecretText, Secrets};
 
 /// Every secret value herald resolves or sends, shown as `[REDACTED:NAME]`

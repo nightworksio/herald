@@ -18,9 +18,10 @@ use herald_peers::keys::{KeySet, method};
 use herald_peers::multibase::ed25519_public;
 use herald_peers::pages::{Log, Logged, NOJEKYLL, Written, signature_of, statement};
 use herald_peers::proof;
-use herald_ports::{Algorithm, Http, Published, Signer, Store, Version};
+use herald_ports::{Algorithm, Published, Signer, Store, Version};
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
+use lunarlight_http::Http;
 use lunarlight_secret::Secret;
 
 use crate::announce::{Ports, Stop};

@@ -8,8 +8,9 @@ use herald_kinds::{
     Interacts, Permit, Placed, Placement, Placing, Post, Reached, Read, Replying, Said, Session,
     Setup, StandIn, optional,
 };
-use herald_ports::{Boxed, Request, Response};
+use herald_ports::Boxed;
 use jiff::SignedDuration;
+use lunarlight_http::{Request, Response};
 use lunarlight_secret::{DynSecrets, Secret, SecretError};
 
 use crate::held::Syncing;

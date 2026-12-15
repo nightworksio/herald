@@ -2,12 +2,13 @@ use std::future::Future;
 use std::rc::Rc;
 use std::time::Duration;
 
-use herald_compose::{Composed, Left, SocketReach, Told, told};
+use herald_compose::{Composed, Left, SocketReach, Told, told, unqueried};
 use herald_core::DestinationName;
 use herald_flows::{Job, Place, Taker};
-use herald_ports::{Frame, HttpError, Socket, Sockets};
+use herald_ports::{Frame, Socket, Sockets};
 use js_sys::Promise;
 use lunarlight_clock::Timer;
+use lunarlight_http::{HttpError, UnansweredKind};
 use lunarlight_secret::SecretText;
 use send_wrapper::SendWrapper;
 use wasm_bindgen::JsCast as _;
@@ -24,33 +25,34 @@ pub(crate) struct JsSockets {
     pub(crate) reach: SocketReach,
 }
 
-/// One connection the host opened.
-pub(crate) struct JsSocket(SendWrapper<SocketObject>);
+/// One connection the host opened, with where it goes, as an error names
+/// it.
+pub(crate) struct JsSocket(SendWrapper<SocketObject>, SecretText);
 
 impl Sockets for JsSockets {
     type Socket = JsSocket;
 
     fn open(&self, url: &str) -> impl Future<Output = Result<JsSocket, HttpError>> + Send {
-        let admitted = self.reach.admitted(url);
+        let (admitted, place) = (self.reach.admitted(url), unqueried(url));
         let opener = self.opener.clone();
         SendWrapper::new(async move {
             let url = admitted?;
             let socket = settled(opener.open(url.as_str()))
                 .await
-                .map_err(|reason| HttpError::Unreachable { reason })?;
-            Ok(JsSocket(SendWrapper::new(socket.unchecked_into())))
+                .map_err(|reason| HttpError::new(UnansweredKind::Broken, &place, reason))?;
+            Ok(JsSocket(SendWrapper::new(socket.unchecked_into()), place))
         })
     }
 }
 
 impl Socket for JsSocket {
     fn send(&mut self, frame: SecretText) -> impl Future<Output = Result<(), HttpError>> + Send {
-        let socket = self.0.clone();
+        let (socket, place) = (self.0.clone(), self.1.clone());
         SendWrapper::new(async move {
             settled(socket.send(&frame.expose()))
                 .await
                 .map(|_| ())
-                .map_err(|reason| HttpError::Unreachable { reason })
+                .map_err(|reason| HttpError::new(UnansweredKind::Broken, &place, reason))
         })
     }
 

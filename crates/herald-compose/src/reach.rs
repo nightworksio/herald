@@ -1,7 +1,9 @@
 use std::fmt;
 
 use herald_core::under_domain;
-use herald_ports::HttpError;
+use herald_ports::out_of_reach;
+use lunarlight_http::HttpError;
+use lunarlight_secret::SecretText;
 use url::{Host, Url};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -125,10 +127,15 @@ impl SocketReach {
         Url::parse(url)
             .ok()
             .filter(|parsed| self.allows(parsed))
-            .ok_or_else(|| HttpError::Refused {
-                url: url.split('?').next().unwrap_or_default().to_owned(),
-            })
+            .ok_or_else(|| out_of_reach(&unqueried(url)))
     }
+}
+
+/// `url` without its query, which can carry a ticket: where a socket's
+/// error names it.
+#[must_use]
+pub fn unqueried(url: &str) -> SecretText {
+    SecretText::plain(url.split('?').next().unwrap_or_default())
 }
 
 fn loopback(url: &Url) -> bool {
@@ -214,10 +221,10 @@ mod tests {
     fn a_socket_not_allowed_is_refused_without_its_query() {
         let reach = SocketReach::under(["discord.gg", "slack.com"]);
         assert_eq!(
-            reach.admitted("wss://evil.example/?ticket=secret"),
-            Err(HttpError::Refused {
-                url: "wss://evil.example/".to_owned()
-            })
+            reach
+                .admitted("wss://evil.example/?ticket=secret")
+                .map_err(|error| error.to_string()),
+            Err("wss://evil.example/ may not be reached: it is not a host this destination may reach".to_owned())
         );
         assert!(reach.admitted("not a url").is_err());
         assert_eq!(

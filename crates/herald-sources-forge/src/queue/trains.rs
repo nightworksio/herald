@@ -6,8 +6,9 @@ use std::collections::BTreeMap;
 use herald_core::status::FORBIDDEN;
 use herald_core::{Pull, QueueEntry, QueueState};
 use herald_kinds::Unpolled;
-use herald_ports::{DynHttp, Erased, Http as _};
+use herald_ports::{Answered as _, Answering as _};
 use jiff::Timestamp;
+use lunarlight_http::DynHttp;
 use serde::Deserialize;
 
 use super::PAGE;
@@ -78,16 +79,16 @@ fn cars(body: &[u8], parse: usize) -> Result<BTreeMap<u64, QueueEntry>, herald_w
 /// Where the request could not be made or answered, its rate limit was
 /// reached, or the answer could not be read.
 async fn entries(
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     (origin, token): (&Origin, Option<&Token>),
 ) -> Result<BTreeMap<u64, QueueEntry>, Unpolled> {
     let request = origin.get(&path(), token)?;
-    let answer = http.send(request).await.map_err(Unpolled::unreachable)?;
+    let answer = http.answer(request).await.map_err(Unpolled::unreachable)?;
     if answer.status == FORBIDDEN && limited(Forge::GitLab, WHAT, &answer).is_none() {
         return Ok(BTreeMap::new());
     }
     checked(Forge::GitLab, WHAT, &answer)?;
-    cars(&answer.body, origin.reading().parse).map_err(Unpolled::unreadable)
+    cars(answer.whole(), origin.reading().parse).map_err(Unpolled::unreadable)
 }
 
 /// `pulls`, each of the project `origin` names, with its merge train
@@ -97,7 +98,7 @@ async fn entries(
 ///
 /// As [`entries`].
 pub(crate) async fn trained<'p>(
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     (origin, token): (&Origin, Option<&Token>),
     pulls: impl IntoIterator<Item = &'p mut Pull>,
 ) -> Result<(), Unpolled> {

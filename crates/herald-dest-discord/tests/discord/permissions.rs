@@ -5,9 +5,9 @@
 use herald_core::{ActLine, Acting, Delivery, Edits, Mentions, Pinning, RoleId, Thread};
 use herald_dest_discord::{Credential, Discord, RouteOptions, Subscribe};
 use herald_kinds::{Probe, Probing, Reach, Recorded};
-use herald_ports::Response;
 use herald_testing::ScriptedHttp;
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_http::{Headers, Response};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
@@ -46,11 +46,7 @@ fn discord(forum: bool, subscribe: Option<&str>) -> Discord {
 }
 
 fn answer(status: u16, body: &Value) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }
+    Response::new(status, Headers::new(), body.to_string().into_bytes())
 }
 
 fn overwrite(id: &str, kind: u8, (allow, deny): (u64, u64)) -> Value {

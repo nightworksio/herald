@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use herald_core::{Checks, Review, Visibility};
 use herald_kinds::Queue as _;
 use herald_testing::ScriptedHttp;
+use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
@@ -11,8 +12,8 @@ use super::*;
 fn answer(status: u16, body: &Value) -> Response {
     Response {
         status,
-        headers: vec![("ETag".to_owned(), "\"e\"".to_owned())],
-        body: body.to_string().into_bytes(),
+        headers: Headers::received(vec![("ETag".to_owned(), "\"e\"".to_owned())]),
+        body: Some(body.to_string().into_bytes()),
     }
 }
 
@@ -356,11 +357,7 @@ fn a_kept_listing_asks_each_page_conditionally_and_finds_it_unchanged() {
         etag: Some("\"e\"".to_owned()),
         last_modified: None,
     }];
-    let http = ScriptedHttp::new(vec![Response {
-        status: 304,
-        headers: Vec::new(),
-        body: Vec::new(),
-    }]);
+    let http = ScriptedHttp::new(vec![Response::new(304, Headers::new(), Vec::new())]);
     let listed = pollster::block_on(scoped.listed(
         &http,
         asked(Owner::Organization, &members, Most::default()),

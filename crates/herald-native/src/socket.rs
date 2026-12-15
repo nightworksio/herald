@@ -2,8 +2,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::{SinkExt as _, StreamExt as _};
-use herald_compose::SocketReach;
-use herald_ports::{Frame, HttpError, Socket, Sockets};
+use herald_compose::{SocketReach, unqueried};
+use herald_ports::{Frame, Socket, Sockets};
+use lunarlight_http::{HttpError, UnansweredKind};
 use lunarlight_secret::SecretText;
 use rustls::ClientConfig;
 use tokio::net::TcpStream;
@@ -28,6 +29,7 @@ pub struct NativeSockets {
 /// One connection [`NativeSockets`] opened.
 #[derive(Debug)]
 pub struct NativeSocket {
+    place: SecretText,
     stream: WebSocketStream<MaybeTlsStream<TcpStream>>,
     silence: Duration,
     heard: Instant,
@@ -58,6 +60,10 @@ impl Sockets for NativeSockets {
 
     async fn open(&self, url: &str) -> Result<NativeSocket, HttpError> {
         let parsed = self.reach.admitted(url)?;
+        let place = unqueried(url);
+        let broken = |why: &dyn std::fmt::Display| {
+            HttpError::new(UnansweredKind::Broken, &place, why.to_string())
+        };
         let connecting = tokio_tungstenite::connect_async_tls_with_config(
             parsed.as_str(),
             None,
@@ -66,11 +72,10 @@ impl Sockets for NativeSockets {
         );
         let (stream, _) = timeout(self.silence, connecting)
             .await
-            .map_err(|_| {
-                HttpError::unreachable(format_args!("it did not open within {:?}", self.silence))
-            })?
-            .map_err(HttpError::unreachable)?;
+            .map_err(|_| broken(&format_args!("it did not open within {:?}", self.silence)))?
+            .map_err(|error| broken(&error))?;
         Ok(NativeSocket {
+            place,
             stream,
             silence: self.silence,
             heard: Instant::now(),
@@ -84,7 +89,7 @@ impl Socket for NativeSocket {
         self.stream
             .send(Message::text(frame.expose().to_string()))
             .await
-            .map_err(HttpError::unreachable)
+            .map_err(|error| HttpError::new(UnansweredKind::Broken, &self.place, error.to_string()))
     }
 
     async fn receive(&mut self) -> Frame {

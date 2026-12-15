@@ -1,11 +1,13 @@
 use std::sync::Arc;
 
+use herald_core::itself::USER_AGENT;
 use herald_core::{Algorithm, Sent, Waits};
 use herald_kinds::Probe;
 use herald_oauth::google::{self, Assertion};
 use herald_oauth::{Held, Service};
-use herald_ports::{DynHttp, DynSigner, HttpError, Method, Request, Response};
+use herald_ports::{Answered as _, Answering as _, Asking as _, DynSigner, Unread};
 use jiff::Timestamp;
+use lunarlight_http::{DynHttp, Method, Request, Response};
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::Value;
 
@@ -150,10 +152,10 @@ impl Gmail {
     /// The request sending `written` with `token`.
     #[must_use]
     pub fn request(written: &Written, token: Secret<String>) -> Request {
-        Request::new(Method::Post, SecretText::plain(SEND))
-            .identified()
+        herald_ports::request(Method::Post, SecretText::plain(SEND))
+            .identified(USER_AGENT)
             .header("Content-Type", SecretText::plain("message/rfc822"))
-            .bearer(token)
+            .bearing(token)
             .body(written.message.clone())
     }
 
@@ -169,7 +171,7 @@ impl Gmail {
         written: &Written,
         (signer, now): (&dyn DynSigner, Timestamp),
         waits: Waits,
-    ) -> Result<Sent, HttpError> {
+    ) -> Result<Sent, Unread> {
         let token = match SERVICE
             .token(&self.held, (http, now, waits), || {
                 self.signing_in(signer, now)
@@ -192,7 +194,7 @@ impl Gmail {
             Ok(request) => request,
             Err(why) => return Probe::Credential(why),
         };
-        match http.send_boxed(request).await {
+        match http.answer(request).await {
             Ok(answer) => SERVICE
                 .probed(answer)
                 .map_or_else(Probe::Credential, |()| Probe::Taken),
@@ -206,7 +208,7 @@ impl Gmail {
 /// (<https://docs.cloud.google.com/apis/design/errors>).
 pub(crate) fn declines(answer: &Response) -> bool {
     answer.is_json()
-        && serde_json::from_slice::<Value>(&answer.body).is_ok_and(|said| {
+        && serde_json::from_slice::<Value>(answer.whole()).is_ok_and(|said| {
             said.get("error")
                 .and_then(|error| error.get("code"))
                 .is_some_and(Value::is_number)

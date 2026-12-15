@@ -6,8 +6,7 @@
 //! listing's next page is the target of the first link whose `rel` lists
 //! `next` (ADR-0128).
 
-use herald_ports::Response;
-use lunarlight_http::{Headers, WrittenLink};
+use lunarlight_http::{Response, WrittenLink};
 
 /// The header an answer names its links in.
 pub const LINK: &str = "link";
@@ -36,14 +35,12 @@ impl Link<'_> {
 /// The target of the first link `answer`'s `Link` field lines name, in
 /// their order, whose `rel` lists `next`: whether a listing goes on.
 #[must_use]
-pub fn next(answer: &Response) -> Option<&str> {
-    answer
-        .headers
-        .iter()
-        .filter(|(name, _)| name.eq_ignore_ascii_case(LINK))
-        .flat_map(|(_, value)| links(value))
-        .find(|link| link.relates(NEXT))
-        .map(|link| link.target)
+pub fn next(answer: &Response) -> Option<String> {
+    answer.headers.all(LINK).find_map(|value| {
+        links(&value.expose())
+            .find(|link| link.relates(NEXT))
+            .map(|link| link.target.to_owned())
+    })
 }
 
 /// The links `header`, a `Link` field value, names, in its order. A part
@@ -82,12 +79,6 @@ pub enum NextPage {
 /// none where no link is `next`, which ends the listing.
 #[must_use]
 pub fn next_page(answer: &Response, page: &str) -> Option<NextPage> {
-    let linked = answer
-        .headers
-        .iter()
-        .filter(|(name, _)| name.eq_ignore_ascii_case(LINK))
-        .cloned();
-    let answer = lunarlight_http::Response::new(answer.status, Headers::received(linked), []);
     match answer.next_page_as_written(page) {
         Ok(None) => None,
         Ok(Some(lunarlight_http::NextPage::At(url))) => {

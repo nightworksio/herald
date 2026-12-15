@@ -2,8 +2,9 @@
 //! followers each actor keeps.
 
 use herald_core::{DestinationName, Sent, Subscription};
-use herald_ports::{Http, Signer, Store, Subscriptions};
+use herald_ports::{Signer, Store, Subscriptions};
 use jiff::Timestamp;
+use lunarlight_http::Http;
 
 use crate::acting::{Acting, Found, Standing, Wanted, found};
 use crate::follows::{FollowError, answered, following, kept};

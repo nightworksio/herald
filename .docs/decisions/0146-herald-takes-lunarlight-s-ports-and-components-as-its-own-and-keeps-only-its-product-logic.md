@@ -80,6 +80,37 @@ the decisions above say:
   beside the token, as a Lunarlight secret holds none.
 - A secret given more than one way is named as given "among NAME,
   NAME_FILE, the secrets directory and the secret store".
+- A request that comes to no answer says so as Lunarlight's `HttpError`
+  does: where it was going, the URL or `host:port`, what came of it, and
+  why, as in `https://example.org/ may not be reached: it is not a host
+  this destination may reach`. A response longer than its request reads
+  is still refused as "the response is larger than N bytes".
+- The URL such an error names shows each secret in it as `[REDACTED]`,
+  not by its name, and withholds its query and anything else in it that
+  reads as a credential, as Lunarlight's `HttpError` does. Why it went
+  unanswered is the client's own account, a time-out included.
+- A request refused for a header names no secret: it says what is wrong
+  with the header and at which byte, as Lunarlight's header error says.
+  This supersedes ADR-0143's 2026-12-12 decision for that wording until
+  Lunarlight's header error names the secret it refused.
+- Where `[http] body` is lower than what a request reads, a longer
+  response is refused with the number the request asked for, not the
+  config's.
+- `Retry-After` is read as Lunarlight reads it: a number of seconds in
+  decimal digits alone, or an HTTP date; `1e2` or `+5` asks for no wait.
+- A `Date` or a `Retry-After` date whose weekday does not match its day
+  is still read.
+- A response's `Debug` shows its body by its length alone, and the value
+  of each header not known to carry no credential as redacted.
+- A preview holds each secret it names as a fixed stand-in, which it
+  shows by the secret's name alone, so that each header is written as a
+  real request writes it; a sealed body in a preview counts the
+  stand-in's length.
+- AWS credentials that are all empty are refused as unsigned
+  (`AWS_ACCESS_KEY_ID` empty) where they were read as a preview's; a
+  preview is told by the stand-in, and a run never holds an empty secret,
+  as the environment reads one as missing.
+- The native client sends `HEAD`, which herald's former client refused.
 
 ## Alternatives
 

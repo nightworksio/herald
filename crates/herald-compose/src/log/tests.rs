@@ -3,8 +3,9 @@ use std::num::NonZeroUsize;
 
 use herald_config::{Level, LogFormat};
 use herald_core::{FilterKey, RouteId, SourceName};
-use herald_ports::{Http, HttpError, Method, Passed, Request, Response, Scrubber};
+use herald_ports::{Passed, Scrubber};
 use herald_testing::FakeClock;
+use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response};
 use lunarlight_secret::{Secret, SecretText};
 
 use super::*;
@@ -270,12 +271,8 @@ impl Http for Taking {
         self.0.advance(jiff::SignedDuration::from_millis(7));
         std::future::ready(
             self.1
-                .map(|status| Response {
-                    status,
-                    headers: Vec::new(),
-                    body: Vec::new(),
-                })
-                .ok_or(HttpError::TimedOut),
+                .map(|status| Response::new(status, Headers::new(), Vec::new()))
+                .ok_or(herald_testing::late()),
         )
     }
 }

@@ -2,7 +2,8 @@ use std::future::ready;
 
 use herald_core::{Announcement, Chore, Declined, Delivery, Entry, Profile, Sent, Step};
 use herald_kinds::{Audience, Probe, Probing, Reach, Signing, Telling, UNREAD, UnreadPosts};
-use herald_ports::{Base, Boxed, DynHttp, DynMarkers, Erased, HttpError, Response};
+use herald_ports::{Base, Boxed, DynMarkers, Unread};
+use lunarlight_http::{DynHttp, Response};
 
 use crate::teams::{TEAMS, Teams, UNCHECKED, Way, unaddressed};
 
@@ -26,16 +27,10 @@ impl Reach for Teams {
         announcement: &'a Announcement,
         _: &'a Delivery,
         entry: &'a Entry,
-    ) -> Boxed<'a, Result<Sent, HttpError>> {
-        Box::pin(async move {
-            Self::send(
-                self,
-                &Erased(http),
-                (step, announcement, entry),
-                signing.now,
-            )
-            .await
-        })
+    ) -> Boxed<'a, Result<Sent, Unread>> {
+        Box::pin(
+            async move { Self::send(self, http, (step, announcement, entry), signing.now).await },
+        )
     }
 
     fn housekeep<'a>(
@@ -43,7 +38,7 @@ impl Reach for Teams {
         _: &'a dyn DynHttp,
         _: Chore,
         _: &'a str,
-    ) -> Boxed<'a, Result<Sent, HttpError>> {
+    ) -> Boxed<'a, Result<Sent, Unread>> {
         Box::pin(ready(Ok(Sent::Refused(
             Declined::Cannot {
                 platform: TEAMS,
@@ -57,7 +52,7 @@ impl Reach for Teams {
         &'a self,
         http: &'a dyn DynHttp,
         telling: Telling<'a>,
-    ) -> Option<Boxed<'a, Result<Sent, HttpError>>> {
+    ) -> Option<Boxed<'a, Result<Sent, Unread>>> {
         let Way::Bot(bot) = &self.way else {
             return None;
         };

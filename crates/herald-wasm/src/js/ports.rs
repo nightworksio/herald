@@ -1,14 +1,14 @@
 use std::future::Future;
 
-use herald_compose::{Reaching, received};
+use herald_compose::Reaching;
 use herald_lunarlight::Herald;
 use herald_ports::{
-    Changed, Http, HttpError, Infer, InferError, Inference, Request, Response, Sql, SqlError,
-    Statement, Value,
+    Asking as _, Changed, Infer, InferError, Inference, Sql, SqlError, Statement, Value,
 };
 use jiff::Timestamp;
 use js_sys::{Array, BigInt, Uint8Array};
 use lunarlight_clock::Clock;
+use lunarlight_http::{Headers, Http, HttpError, Request, Response, UnansweredKind};
 use lunarlight_secret::{Secret, SecretError, Secrets};
 use lunarlight_store_d1::D1;
 use lunarlight_store_deno_kv::DenoKv;
@@ -35,6 +35,9 @@ impl Http for JsHttp {
         let timeout = self.timeout;
         let request = request.within(self.body);
         SendWrapper::new(async move {
+            if let Some(unsent) = request.unsent() {
+                return Err(unsent);
+            }
             let url = reaching.admitted(&request.url)?;
             let headers: Array = request
                 .headers
@@ -56,26 +59,23 @@ impl Http for JsHttp {
                 ("public", reaching.public().into()),
                 ("timeout", timeout.into()),
             ]);
-            let answered = settled(host.fetch(&asked))
-                .await
-                .map_err(|reason| HttpError::Unreachable { reason })?;
+            let broken = |why: String| HttpError::new(UnansweredKind::Broken, &request.url, why);
+            let answered = settled(host.fetch(&asked)).await.map_err(broken)?;
             let status = member(&answered, "status")
                 .as_f64()
                 .and_then(count)
                 .and_then(|status| u16::try_from(status).ok())
-                .ok_or_else(|| HttpError::unreachable("the host answered with no status"))?;
+                .ok_or_else(|| broken("the host answered with no status".to_owned()))?;
+            let headers = Headers::received(pairs(&member(&answered, "headers")));
             if member(&answered, "larger").is_truthy() {
-                return Err(HttpError::Larger {
-                    most: request.most,
+                return Ok(Response {
                     status,
+                    headers,
+                    body: None,
                 });
             }
-            let response = Response {
-                status,
-                headers: pairs(&member(&answered, "headers")),
-                body: bytes(&member(&answered, "body")),
-            };
-            received(&request, response)
+            let body = bytes(&member(&answered, "body"));
+            Ok(Response::new(status, headers, body).within(request.most))
         })
     }
 }

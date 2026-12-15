@@ -11,7 +11,8 @@ use herald_kinds::{
 };
 use herald_peers::discovery::inbox_of;
 use herald_peers::feed;
-use herald_ports::{Base, Boxed, DynHttp, DynMarkers, HttpError, Method, Response};
+use herald_ports::{Base, Boxed, DynMarkers, Unread};
+use lunarlight_http::{DynHttp, Method, Response};
 use lunarlight_secret::Secret;
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -467,7 +468,7 @@ impl Reach for Push {
         _: &'a Announcement,
         _: &'a Delivery,
         _: &'a Entry,
-    ) -> Boxed<'a, Result<Sent, HttpError>> {
+    ) -> Boxed<'a, Result<Sent, Unread>> {
         Box::pin(ready(Ok(Sent::Refused(UNSENT.to_owned()))))
     }
 
@@ -476,7 +477,7 @@ impl Reach for Push {
         _: &'a dyn DynHttp,
         _: Chore,
         _: &'a str,
-    ) -> Boxed<'a, Result<Sent, HttpError>> {
+    ) -> Boxed<'a, Result<Sent, Unread>> {
         Box::pin(ready(Ok(Sent::Refused(UNSENT.to_owned()))))
     }
 

@@ -3,8 +3,9 @@ use std::sync::Mutex;
 use herald_core::{Addressed, Entry, Sent, Step, activity_claim, key, public_pem};
 use herald_crypto::{RingSigner, RingVerifier};
 use herald_dest_fediverse::{ActivityPub, ActorRouteOptions};
-use herald_ports::{Algorithm, Http, HttpError, Request, Response, Signer as _, Verifier as _};
+use herald_ports::{Algorithm, Signer as _, Verifier as _};
 use herald_testing::sample;
+use lunarlight_http::{Headers, Http, HttpError, Request, Response};
 use lunarlight_secret::Secret;
 
 use crate::*;
@@ -19,11 +20,7 @@ struct Kept(Mutex<Option<Request>>);
 impl Http for Kept {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
         *self.0.lock().unwrap() = Some(request);
-        Ok(Response {
-            status: 202,
-            headers: Vec::new(),
-            body: Vec::new(),
-        })
+        Ok(Response::new(202, Headers::new(), Vec::new()))
     }
 }
 

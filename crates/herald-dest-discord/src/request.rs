@@ -3,7 +3,8 @@ use herald_core::{
     Announcement, Button, Chore, Declined, Delivery, Entry, Phrase, Step, Wording, digest,
     unreserved,
 };
-use herald_ports::{Credential, Method, Request};
+use herald_ports::Credential;
+use lunarlight_http::{Method, Request};
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::{Map, Value, json};
 
@@ -100,7 +101,8 @@ const NO_INBOX: Declined = Declined::Cannot {
 
 /// A request to Discord, sent as the bot where `bot` holds its token.
 pub(crate) fn bare(method: Method, url: SecretText, bot: Option<&Secret<String>>) -> Request {
-    let request = Request::new(method, url).header("User-Agent", SecretText::plain(USER_AGENT));
+    let request =
+        herald_ports::request(method, url).header("User-Agent", SecretText::plain(USER_AGENT));
     match bot {
         Some(token) => request.header(
             "Authorization",

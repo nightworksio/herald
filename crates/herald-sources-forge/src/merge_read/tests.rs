@@ -1,8 +1,7 @@
-use herald_ports::Response;
-use herald_testing::ScriptedHttp;
-use serde_json::{Value, json};
-
 use herald_core::merging::SKEW;
+use herald_testing::ScriptedHttp;
+use lunarlight_http::{Headers, Response};
+use serde_json::{Value, json};
 
 use super::*;
 use crate::SourceOptions;
@@ -10,19 +9,11 @@ use crate::SourceOptions;
 pub(super) const LABEL: &str = "herald:merge";
 
 pub(super) fn ok(body: &Value) -> Response {
-    Response {
-        status: 200,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }
+    Response::new(200, Headers::new(), body.to_string().into_bytes())
 }
 
 pub(super) fn refused(status: u16) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: b"{}".to_vec(),
-    }
+    Response::new(status, Headers::new(), b"{}".to_vec())
 }
 
 pub(super) fn at(minute: u32) -> Timestamp {
@@ -172,7 +163,7 @@ pub(super) fn approved_within(
         head_repository: None,
         head_branch: None,
     };
-    pollster::block_on(reader(forge).approved(&Erased(&http), &pull, asked, &mut BTreeMap::new()))
+    pollster::block_on(reader(forge).approved(&http, &pull, asked, &mut BTreeMap::new()))
 }
 
 pub(super) fn proved(

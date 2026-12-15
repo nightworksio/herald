@@ -9,9 +9,9 @@ use herald_core::{
     MERGED_BY, NUMBER, PULL_LINK, SIGNAL, Signal,
 };
 use herald_kinds::Unpolled;
-use herald_ports::{DynHttp, Erased};
 use herald_wire::SourceError;
 use jiff::Timestamp;
+use lunarlight_http::DynHttp;
 
 use crate::forge::Repository;
 pub(crate) use crate::listing::Asked;
@@ -210,7 +210,7 @@ impl Asking<'_> {
     /// `http` conditional on what `cursor` keeps, with its answer.
     pub(crate) async fn asked(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         cursor: Option<&Cursor>,
     ) -> Result<Asked, Unpolled> {
         let page = self.origin.reading().page;

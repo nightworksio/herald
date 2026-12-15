@@ -5,10 +5,10 @@
 mod registries {
     use herald_core::itself::unversioned;
     use herald_core::{Cursor, Kind, Problem};
-    use herald_ports::Response;
     use herald_sources_registry::{Declared, Package, Registry, RegistryOptions};
     use herald_wire::SourceError;
     use herald_wire::back::Back;
+    use lunarlight_http::{Headers, Response};
     use lunarlight_secret::Secret;
     use proptest::prelude::*;
     use serde_json::json;
@@ -40,14 +40,14 @@ mod registries {
     fn answer(status: u16, body: &str) -> Response {
         Response {
             status,
-            headers: vec![
+            headers: Headers::received(vec![
                 ("ETag".to_owned(), "\"6abc0fc9-14ab6\"".to_owned()),
                 (
                     "Last-Modified".to_owned(),
                     "Tue, 29 Sep 2026 19:21:45 GMT".to_owned(),
                 ),
-            ],
-            body: body.as_bytes().to_vec(),
+            ]),
+            body: Some(body.as_bytes().to_vec()),
         }
     }
 
@@ -691,7 +691,7 @@ mod registries {
     proptest! {
         #[test]
         fn any_bytes_are_versions_or_an_error(bytes in proptest::collection::vec(any::<u8>(), 0..512)) {
-            let response = Response { status: 200, headers: Vec::new(), body: bytes };
+            let response = Response::new(200, Headers::new(), bytes);
             for registry in REGISTRIES {
                 let _ = package(registry, "a/b", None).versions(&Back::alone(response.clone()), None);
             }

@@ -4,7 +4,8 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll};
 
-use herald_ports::{Frame, HttpError, Socket, Sockets};
+use herald_ports::{Frame, Socket, Sockets};
+use lunarlight_http::{HttpError, UnansweredKind};
 use lunarlight_secret::SecretText;
 
 use crate::lock;
@@ -28,6 +29,7 @@ pub struct ScriptedSockets {
 /// One connection [`ScriptedSockets`] opened.
 #[derive(Debug)]
 pub struct ScriptedSocket {
+    place: SecretText,
     frames: VecDeque<Frame>,
     sent: Arc<Mutex<Vec<String>>>,
     taking: Option<usize>,
@@ -91,9 +93,16 @@ impl Sockets for ScriptedSockets {
         Turn::default().await;
         lock(&self.opened).push(url.to_owned());
         let next = lock(&self.connections).pop_front();
-        let frames =
-            next.unwrap_or_else(|| Err(HttpError::unreachable("no connection is scripted")))?;
+        let place = SecretText::plain(url);
+        let frames = next.unwrap_or_else(|| {
+            Err(HttpError::new(
+                UnansweredKind::Unconnected,
+                &place,
+                "no connection is scripted",
+            ))
+        })?;
         Ok(ScriptedSocket {
+            place,
             frames: frames.into(),
             sent: Arc::clone(&self.sent),
             taking: self.taking,
@@ -105,7 +114,9 @@ impl Socket for ScriptedSocket {
     async fn send(&mut self, frame: SecretText) -> Result<(), HttpError> {
         match &mut self.taking {
             Some(0) => {
-                return Err(HttpError::unreachable(
+                return Err(HttpError::new(
+                    UnansweredKind::Broken,
+                    &self.place,
                     "the connection refuses what is sent",
                 ));
             }
@@ -128,11 +139,19 @@ impl Socket for ScriptedSocket {
 mod tests {
     use super::*;
 
+    fn late() -> HttpError {
+        HttpError::new(
+            UnansweredKind::TimedOut,
+            &SecretText::plain("wss://two"),
+            "no answer",
+        )
+    }
+
     #[test]
     fn each_connection_receives_its_frames_and_the_spent_script_reaches_nothing() {
         let sockets = ScriptedSockets::opening(vec![
             Ok(vec![Frame::Text("a".to_owned()), Frame::Closed(Some(1000))]),
-            Err(HttpError::TimedOut),
+            Err(late()),
         ]);
         let mut socket = pollster::block_on(sockets.open("wss://one")).unwrap();
         assert_eq!(
@@ -150,12 +169,14 @@ mod tests {
         assert_eq!(sockets.sent(), ["b"]);
         assert_eq!(
             pollster::block_on(sockets.open("wss://two")).err(),
-            Some(HttpError::TimedOut)
+            Some(late())
         );
-        assert!(matches!(
-            pollster::block_on(sockets.open("wss://three")),
-            Err(HttpError::Unreachable { .. })
-        ));
+        assert_eq!(
+            pollster::block_on(sockets.open("wss://three"))
+                .err()
+                .map(|error| error.unanswered()),
+            Some(UnansweredKind::Unconnected)
+        );
         assert_eq!(sockets.opened(), ["wss://one", "wss://two", "wss://three"]);
     }
 

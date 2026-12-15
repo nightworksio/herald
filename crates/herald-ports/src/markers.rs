@@ -1,14 +1,13 @@
 use std::fmt;
 use std::future::Future;
 
-use herald_core::{Entry, Key, Marker, Sent};
-
 use herald_core::Algorithm;
-
-use crate::crypto::{CryptoError, Signer};
-use crate::http::HttpError;
+use herald_core::{Entry, Key, Marker, Sent};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_secret::Secret;
+
+use crate::crypto::{CryptoError, Signer};
+use crate::http::Unread;
 
 /// Why a destination's posts could not be read.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,8 +39,8 @@ impl MarkersError {
     }
 }
 
-impl From<HttpError> for MarkersError {
-    fn from(error: HttpError) -> Self {
+impl From<Unread> for MarkersError {
+    fn from(error: Unread) -> Self {
         Self::Unreadable {
             reason: error.to_string(),
         }
@@ -202,9 +201,12 @@ mod tests {
             }
         );
         assert_eq!(
-            MarkersError::from(HttpError::TimedOut),
+            MarkersError::from(Unread::Larger {
+                most: 4,
+                status: 200
+            }),
             MarkersError::Unreadable {
-                reason: "the host did not answer in time".to_owned()
+                reason: "the response is larger than 4 bytes".to_owned()
             }
         );
     }

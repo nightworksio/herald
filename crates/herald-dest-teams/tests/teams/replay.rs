@@ -2,13 +2,14 @@
 //! fixture holds it, and each answer read back into what the ledger
 //! records.
 
-use herald_core::{Announcement, Button, Entry, Facts, Sent, Step, Text, WaitOptions, Waits};
-use herald_dest_teams::{MESSAGE, Teams};
 use std::future::{Future, ready};
 
-use herald_ports::{Base, Http, HttpError, Request, Response};
+use herald_core::{Announcement, Button, Entry, Facts, Sent, Step, Text, WaitOptions, Waits};
+use herald_dest_teams::{MESSAGE, Teams};
+use herald_ports::Base;
 use herald_testing::{Fixture, Recorder, Replay, Scrub, sample};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_http::{DynHttp, Headers, Http, HttpError, Request, Response};
 use lunarlight_secret::Secret;
 
 const WEBHOOK: &str = "HERALD_TEAMS_WEBHOOK";
@@ -27,7 +28,7 @@ fn teams() -> Teams {
     Teams::new(Secret::named(WEBHOOK, url()))
 }
 
-fn send<H: Http>(teams: &Teams, http: &H, step: &Step, announcement: &Announcement) -> Sent {
+fn send(teams: &Teams, http: &dyn DynHttp, step: &Step, announcement: &Announcement) -> Sent {
     let entry = Entry::new(announcement.key);
     pollster::block_on(teams.send(http, (step, announcement, &entry), Timestamp::UNIX_EPOCH))
         .unwrap()
@@ -204,11 +205,7 @@ impl Http for Answered {
 }
 
 fn answer(status: u16, body: &[u8]) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.to_vec(),
-    }
+    Response::new(status, Headers::new(), body.to_vec())
 }
 
 fn answered(teams: &Teams, response: Response) -> Sent {

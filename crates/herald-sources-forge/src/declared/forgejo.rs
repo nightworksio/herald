@@ -1,7 +1,7 @@
 //! What a Forgejo source may do (ADR-0100).
 
 use herald_kinds::{Host, Job, Permit, When};
-use herald_ports::Method;
+use lunarlight_http::Method;
 
 use super::{
     BASE, CAPACITY, CODEOWNERS, FILES, HEADER, HERALD_RUNS, ISSUE_ROWS, ISSUES, MERGE_QUEUE,

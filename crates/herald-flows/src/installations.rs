@@ -9,13 +9,14 @@ use herald_config::GithubApp;
 use herald_core::KeptToken;
 use herald_core::SourceName;
 use herald_kinds::{Installation, Installed, Minted};
-use herald_ports::{Algorithm, Http, Scrubber, Sealing, Signer, Store, Tokens, Version};
+use herald_ports::{Algorithm, Scrubber, Sealing, Signer, Store, Tokens, Version};
+use herald_wire::github_app::{InstallationToken, Narrowed, Unminted, Wide};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::Clock;
+use lunarlight_http::{DynHttp, Http};
 use lunarlight_secret::{DynSecrets, Secret, SecretError};
 
 use crate::announce::{Ports, Stop};
-use herald_wire::github_app::{InstallationToken, Narrowed, Unminted, Wide};
 
 /// What an installation token kept in the store is sealed for.
 const PURPOSE: &str = "herald github-app installation token v1";
@@ -198,16 +199,16 @@ impl Minting {
             return Ok((id, app));
         }
         let jwt = self.jwt(signer, now).await?;
-        let erased = herald_ports::Erased(http as &dyn herald_ports::DynHttp);
+        let erased = http as &dyn DynHttp;
         let found = herald_wire::github_app::installation_id(
-            &erased,
+            erased,
             (&self.api, self.target.installation(), self.installation()),
             &jwt,
         )
         .await?;
         let app = match found.app.or(app) {
             Some(app) => app,
-            None => herald_wire::github_app::app_of(&erased, (&self.api, found.id), &jwt).await?,
+            None => herald_wire::github_app::app_of(erased, (&self.api, found.id), &jwt).await?,
         };
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         held.id = Some(found.id);

@@ -4,13 +4,15 @@
 
 use std::fmt;
 
+use herald_core::itself::USER_AGENT;
 use herald_core::media;
 use herald_core::{
     AnswerButton, Answering, Asked, DestinationName, Duration, OfferButton, OfferId, Place,
     Pressed, Stage, Text, Verb, Worded, convert, digest, status, unreserved, worded,
 };
-use herald_ports::{Method, Request, Response};
+use herald_ports::{Answered as _, Asking as _};
 use jiff::Timestamp;
+use lunarlight_http::{Method, Request, Response};
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::{Map, Value, json};
 
@@ -400,7 +402,7 @@ impl Interacting {
             return Vec::new();
         };
         let get = |path: String| {
-            self.authorised(Request::new(
+            self.authorised(herald_ports::request(
                 Method::Get,
                 SecretText::plain(format!("{}{CLIENT}{path}", self.homeserver)),
             ))
@@ -468,7 +470,7 @@ impl Interacting {
     }
 
     fn authorised(&self, request: Request) -> Request {
-        request.identified().bearer(self.token.clone())
+        request.identified(USER_AGENT).bearing(self.token.clone())
     }
 
     /// The request for the messages given since `since`, or for where the
@@ -485,7 +487,7 @@ impl Interacting {
             url.push_str("&since=");
             url.push_str(&unreserved(since));
         }
-        self.authorised(Request::new(Method::Get, SecretText::plain(url)))
+        self.authorised(herald_ports::request(Method::Get, SecretText::plain(url)))
     }
 
     /// How long a sync waits for a message, in milliseconds.
@@ -592,7 +594,7 @@ impl Interacting {
                     "{}{CLIENT}/rooms/{room}/send/{MESSAGE}/herald.{drawn}.{index}",
                     self.homeserver
                 );
-                self.authorised(Request::new(Method::Put, SecretText::plain(url)))
+                self.authorised(herald_ports::request(Method::Put, SecretText::plain(url)))
                     .header("Content-Type", SecretText::plain(media::JSON))
                     .body(Value::Object(content).to_string())
             })

@@ -1,9 +1,10 @@
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use herald_core::{media, status, unreserved};
-use herald_ports::{Http, Method, Response, StoreError};
+use herald_ports::{Answered as _, Answering as _, StoreError};
 use herald_records::{Blob, RecordBackend, Wrote};
 use herald_wire::gitlab::{self, GITLAB};
+use lunarlight_http::{Http, Method, Response};
 use lunarlight_secret::SecretText;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -98,7 +99,7 @@ impl GitLabBranch {
 
     /// What GitLab answers `method` on the project's `path`, carrying the
     /// JSON `body` where there is one.
-    async fn call<H: Http>(
+    async fn call<H: Http + ?Sized>(
         &self,
         http: &H,
         (method, path): (Method, &str),
@@ -111,12 +112,12 @@ impl GitLabBranch {
                 .body(body.to_string()),
             None => request,
         };
-        http.send(request).await.map_err(StoreError::unavailable)
+        http.answer(request).await.map_err(StoreError::unavailable)
     }
 
     /// Every entry of the directory `path` at the branch's head, read a
     /// page at a time; none where the branch holds no such directory.
-    async fn entries<H: Http>(
+    async fn entries<H: Http + ?Sized>(
         &self,
         http: &H,
         path: &str,
@@ -140,7 +141,7 @@ impl GitLabBranch {
             if response.status != status::OK {
                 return Err(StoreError::answered(GITLAB, response.status));
             }
-            let listed: Vec<Listed> = serde_json::from_slice(&response.body).map_err(|error| {
+            let listed: Vec<Listed> = serde_json::from_slice(response.whole()).map_err(|error| {
                 StoreError::unreadable(
                     path,
                     format_args!(
@@ -166,14 +167,14 @@ impl GitLabBranch {
     }
 
     /// The record directory `path` at the branch's head.
-    async fn held<H: Http>(&self, http: &H, path: &str) -> Result<Held, StoreError> {
+    async fn held<H: Http + ?Sized>(&self, http: &H, path: &str) -> Result<Held, StoreError> {
         Ok(Held::of(
             self.entries(http, path).await?.unwrap_or_default(),
         ))
     }
 
     /// Whether the branch is there.
-    async fn branched<H: Http>(&self, http: &H) -> Result<bool, StoreError> {
+    async fn branched<H: Http + ?Sized>(&self, http: &H) -> Result<bool, StoreError> {
         let path = format!("/repository/branches/{}", unreserved(&self.branch));
         let response = self.call(http, (Method::Get, &path), None).await?;
         match response.status {
@@ -185,7 +186,7 @@ impl GitLabBranch {
 
     /// The commit of `actions` on the branch, for the record `path`: what
     /// GitLab answered.
-    async fn commit<H: Http>(
+    async fn commit<H: Http + ?Sized>(
         &self,
         http: &H,
         path: &str,
@@ -243,7 +244,7 @@ impl<H: Http> RecordBackend for BranchRecords<H> {
         }
         Ok(Some(Blob {
             token: version.to_string(),
-            bytes: response.body,
+            bytes: response.body.unwrap_or_default(),
         }))
     }
 

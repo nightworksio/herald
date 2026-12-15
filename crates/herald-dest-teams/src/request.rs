@@ -1,5 +1,6 @@
+use herald_core::itself::USER_AGENT;
 use herald_core::{Announcement, Declined, Step};
-use herald_ports::{Method, Request};
+use lunarlight_http::{Method, Request};
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::Value;
 
@@ -23,10 +24,12 @@ const fn cannot(what: &'static str) -> Declined {
 /// takes.
 fn posted(url: &Secret<String>, card: &Value) -> Result<Request, String> {
     let body = Measured::Bytes(MESSAGE).fitted(card.to_string())?;
-    Ok(Request::new(Method::Post, SecretText::secret(url.clone()))
-        .identified()
-        .header("Content-Type", SecretText::plain(JSON))
-        .body(body))
+    Ok(
+        herald_ports::request(Method::Post, SecretText::secret(url.clone()))
+            .identified(USER_AGENT)
+            .header("Content-Type", SecretText::plain(JSON))
+            .body(body),
+    )
 }
 
 /// The request for `step` of `announcement` to the webhook `url`, or why a

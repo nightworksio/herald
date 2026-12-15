@@ -5,8 +5,8 @@
 
 use herald_core::Identity;
 use herald_flows::{Stop, Sweep};
-use herald_ports::Response;
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_http::Response;
 use serde_json::{Value, json};
 
 use super::{
@@ -77,8 +77,8 @@ fn an_unchanged_answer_is_read_only_once_signed_over_the_tag_the_pull_holds() {
     );
     let unsigned = Response {
         status: 304,
-        headers: vec![("etag".to_owned(), TAG.to_owned())],
-        body: Vec::new(),
+        headers: lunarlight_http::Headers::received([("etag", TAG)]),
+        body: Some(Vec::new()),
     };
     assert_eq!(
         pulled(&config, &store, &Peer::answering(vec![unsigned])),

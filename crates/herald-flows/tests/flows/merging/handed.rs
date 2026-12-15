@@ -13,9 +13,10 @@ use herald_flows::{
     Budget, Cancels, Connected, Found, GONE, Handing, MergeQueueRead, Next, Ports, RACED, SERVED,
     Took, UNNAMED, UNSEPARATED, merge_apply, merge_queues, prepare,
 };
-use herald_ports::{Actions as _, Base, Http, HttpError, Request, Response};
+use herald_ports::{Actions as _, Base};
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
 use lunarlight_clock::Timer;
+use lunarlight_http::{Headers, Http, HttpError, Request, Response};
 use serde_json::{Value, json};
 
 use crate::harness::{Failing, Fault, NOON, config, healthy, secrets};
@@ -57,11 +58,7 @@ struct Forge {
 }
 
 fn answer(status: u16, body: &Value) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }
+    Response::new(status, Headers::new(), body.to_string().into_bytes())
 }
 
 impl Forge {
@@ -157,7 +154,7 @@ impl Http for Forge {
         if queued.len() > 1 {
             return Ok(queued.pop_front().unwrap());
         }
-        queued.front().cloned().ok_or(HttpError::TimedOut)
+        queued.front().cloned().ok_or(herald_testing::late())
     }
 }
 
@@ -197,11 +194,7 @@ fn queued(is: bool) -> Response {
 }
 
 fn enqueued() -> Response {
-    Response {
-        status: 200,
-        headers: Vec::new(),
-        body: ENQUEUED.as_bytes().to_vec(),
-    }
+    Response::new(200, Headers::new(), ENQUEUED.as_bytes().to_vec())
 }
 
 /// The forge with pull request 7, head `h7`, queued by `w`'s label after

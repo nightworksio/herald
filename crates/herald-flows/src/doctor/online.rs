@@ -6,8 +6,9 @@ use herald_config::Config;
 use herald_core::{Listed, SourceName};
 use herald_keys::ed25519_of;
 use herald_kinds::{Expand, Expanded, Polling, Probe, Probing, Standing, Unlisted};
-use herald_ports::{Algorithm, DynHttp, Fenced, Http, Signer, Streams, Tokens};
+use herald_ports::{Algorithm, Fenced, Signer, Streams, Tokens};
 use jiff::Timestamp;
+use lunarlight_http::{DynHttp, Http};
 use lunarlight_secret::{SecretError, Secrets};
 
 use super::{Findings, Gap, Here, gap, unnamed_gap};

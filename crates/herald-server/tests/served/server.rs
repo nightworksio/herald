@@ -19,8 +19,7 @@ use herald_config::{Config, Uses, load};
 use herald_core::{DestinationName, Hold, Identity, Pending, RouteId, Subscription};
 use herald_flows::{Connected, Handing, Keys, Ports, Serving, Stop, prepare};
 use herald_ports::{
-    Admitted, Deliveries, Http, HttpError, Keyring, KnownKey, Request, Response, StoreError,
-    Subscriptions, Waiting as _,
+    Admitted, Deliveries, Keyring, KnownKey, StoreError, Subscriptions, Waiting as _,
 };
 use herald_records::MemoryKeyring;
 use herald_server::{Heard, HostTimers, Limits, Listener, serve};
@@ -28,6 +27,7 @@ use herald_testing::{
     FakeClock, FakeSecrets, FakeSigner, FakeStore, FakeVerifier, ScriptedSockets,
 };
 use lunarlight_clock::Clock as _;
+use lunarlight_http::{Headers, Http, HttpError, Request, Response};
 use lunarlight_secret::Secret;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -102,11 +102,7 @@ impl Http for Gate {
         if self.gated {
             self.open.notified().await;
         }
-        Ok(Response {
-            status: 202,
-            headers: Vec::new(),
-            body: Vec::new(),
-        })
+        Ok(Response::new(202, Headers::new(), Vec::new()))
     }
 }
 

@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use herald_core::merging::{Facts, MOST_ENTERED, Needs};
 use herald_core::{Bumped, dependabot, read_moved};
 use herald_kinds::{Branched, Candidate, Holds, Proved, RuleAsked, Unpolled};
-use herald_ports::{DynHttp, Erased};
+use lunarlight_http::DynHttp;
 use serde::Deserialize;
 
 use super::{ForgeMergeReader, Opened, arrived, forgejo, github, gitlab};
@@ -44,7 +44,7 @@ impl ForgeMergeReader {
     /// on `branched`.
     pub(super) async fn proving(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         pull: (u64, &str),
         branched: &Branched,
     ) -> Result<Proved, Unpolled> {
@@ -56,11 +56,7 @@ impl ForgeMergeReader {
     }
 
     /// The message of the commit `head`.
-    async fn message(
-        &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
-        head: &str,
-    ) -> Result<String, Unpolled> {
+    async fn message(&self, http: &(dyn DynHttp + '_), head: &str) -> Result<String, Unpolled> {
         Ok(match self.forge() {
             Forge::GitHub => {
                 let path = format!("/git/commits/{head}");
@@ -87,7 +83,7 @@ impl ForgeMergeReader {
     /// Every path `pull` changes, where the forge listed them whole.
     async fn changed(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         pull: &Opened,
     ) -> Result<Option<Vec<String>>, Unpolled> {
         let path = crate::queue::files_path(self.forge(), pull.number);
@@ -113,7 +109,7 @@ impl ForgeMergeReader {
     /// is given.
     async fn candidate(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         pull: Opened,
         (asked, branched): (RuleAsked, Option<&Branched>),
         roles: &mut BTreeMap<String, Holds>,
@@ -177,7 +173,7 @@ impl ForgeMergeReader {
     /// candidates a rule is judged by.
     pub(super) async fn candidates_of(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         branch: &str,
         asked: RuleAsked,
     ) -> Result<Vec<Candidate>, Unpolled> {

@@ -10,8 +10,9 @@ use herald_core::{media, status};
 use herald_peers::answer::{Answer, Bounds, Unanswered, checked};
 use herald_peers::discovery;
 use herald_peers::keys::{Key, KeySet, Unkeyed, Unrotated};
-use herald_ports::{Algorithm, Http, Method, Request, Response, Verifier};
+use herald_ports::{Algorithm, Answered as _, Answering as _, Verifier};
 use jiff::Timestamp;
+use lunarlight_http::{Http, Method, Response};
 use lunarlight_secret::SecretText;
 
 /// Where a peer's discovery document is, and what bounds its answer.
@@ -102,7 +103,7 @@ pub async fn discovered<H: Http, V: Verifier>(
     let response = fetched(http, reading).await?;
     let listed = pinned
         .is_none()
-        .then(|| key_set(&response.body, reading.domain))
+        .then(|| key_set(response.whole(), reading.domain))
         .transpose()?;
     let trusted = pinned
         .or_else(|| listed.as_ref().map(|set| set.keys.as_slice()))
@@ -110,7 +111,7 @@ pub async fn discovered<H: Http, V: Verifier>(
     let by = vouched(verifier, reading, &response, trusted).await?;
     let set = match listed {
         Some(set) => set,
-        None => key_set(&response.body, reading.domain)?,
+        None => key_set(response.whole(), reading.domain)?,
     };
     Ok(Discovered { set, by })
 }
@@ -134,7 +135,7 @@ pub async fn handed_over<H: Http, V: Verifier>(
 ) -> Result<Option<KeySet>, Undiscovered> {
     let response = fetched(http, reading).await?;
     vouched(verifier, reading, &response, &held.keys).await?;
-    match discovery::handed_over(&response.body, held, reading.domain) {
+    match discovery::handed_over(response.whole(), held, reading.domain) {
         Ok(rotation) => {
             let proved = verifier
                 .verify(
@@ -158,10 +159,10 @@ pub async fn handed_over<H: Http, V: Verifier>(
 /// The discovery document `reading` names, fetched through `http` within
 /// its body bound.
 async fn fetched<H: Http>(http: &H, reading: Reading<'_>) -> Result<Response, Undiscovered> {
-    let request = Request::new(Method::Get, SecretText::plain(reading.url))
+    let request = herald_ports::request(Method::Get, SecretText::plain(reading.url))
         .accepting(media::JSON)
         .at_most(reading.most);
-    let response = http.send(request).await.map_err(unreached)?;
+    let response = http.answer(request).await.map_err(unreached)?;
     if response.status == status::OK {
         Ok(response)
     } else {
@@ -177,12 +178,13 @@ async fn vouched<V: Verifier>(
     response: &Response,
     trusted: &[Key],
 ) -> Result<Key, Undiscovered> {
+    let fields = response.fields();
     let answer = Answer {
         method: Method::Get.as_str(),
         url: reading.url,
         status: response.status,
-        fields: &response.headers,
-        body: &response.body,
+        fields: &fields,
+        body: response.whole(),
     };
     let (by, shown) = checked(&answer, reading.domain, trusted, reading.bounds)
         .map_err(Undiscovered::Unanswered)?;

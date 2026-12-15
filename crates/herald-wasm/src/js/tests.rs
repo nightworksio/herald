@@ -3,15 +3,16 @@ use base64::engine::general_purpose::STANDARD;
 use herald_compose::{Host as _, KvAt, SqlAt};
 use herald_config::{Files as _, Reach, UNCONTAINED, Unread, Within};
 use herald_ports::{
-    Algorithm, Base, Binding, Changed, CryptoError, Frame, Http as _, HttpError, InferError,
-    Inference, Kv as _, Method, Opening, Outbound, Request, Sealing, Signer as _, Socket as _,
+    Algorithm, Answered as _, Answering as _, Base, Binding, Changed, CryptoError, Frame,
+    InferError, Inference, Kv as _, Opening, Outbound, Sealing, Signer as _, Socket as _,
     Sockets as _, Sql as _, SqlError, Statement, Streams as _, UNSTREAMED, Value, Verifier as _,
-    Versionstamp,
+    Versionstamp, dialled, out_of_reach,
 };
 use herald_records::KvRecords;
 use herald_testing::{kv_conformance, store_conformance};
 use js_sys::{Array, Uint8Array};
 use lunarlight_clock::{Clock as _, Timer as _};
+use lunarlight_http::{Http as _, HttpError, Method, Request, UnansweredKind};
 use lunarlight_secret::{Secret, SecretError, SecretText, Secrets as _};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
@@ -414,32 +415,25 @@ async fn a_connection_fetches_through_the_host_only_what_it_may_reach() {
         .body(b"hi".to_vec());
     let response = http.send(request).await.unwrap();
     assert_eq!(response.status, 200);
-    assert_eq!(response.body, b"POST https://api.example/v1/x 1 2");
-    assert_eq!(response.header("x-public"), Some("false"));
+    assert_eq!(response.whole(), b"POST https://api.example/v1/x 1 2");
     assert_eq!(
-        http.send(Request::new(
-            Method::Get,
-            SecretText::plain("https://other.example/")
-        ))
-        .await,
-        Err(HttpError::Refused {
-            url: "https://other.example/".to_owned()
-        })
+        response.headers.get("x-public").map(SecretText::redacted),
+        Some("false".to_owned())
     );
+    let other = SecretText::plain("https://other.example/");
     assert_eq!(
-        http.send(Request::new(
-            Method::Get,
-            SecretText::plain("https://api.example/down")
-        ))
-        .await,
-        Err(HttpError::Unreachable {
-            reason: "down".to_owned()
-        })
+        http.send(Request::new(Method::Get, other.clone())).await,
+        Err(out_of_reach(&other))
+    );
+    let down = SecretText::plain("https://api.example/down");
+    assert_eq!(
+        http.send(Request::new(Method::Get, down.clone())).await,
+        Err(HttpError::new(UnansweredKind::Broken, &down, "down"))
     );
     let small = Request::new(Method::Get, SecretText::plain("https://api.example/v1")).at_most(3);
     assert_eq!(
-        http.send(small).await,
-        Err(HttpError::Larger {
+        http.answer(small).await,
+        Err(herald_ports::Unread::Larger {
             most: 3,
             status: 200
         })
@@ -447,8 +441,8 @@ async fn a_connection_fetches_through_the_host_only_what_it_may_reach() {
     let larger =
         Request::new(Method::Get, SecretText::plain("https://api.example/larger")).at_most(9);
     assert_eq!(
-        http.send(larger).await,
-        Err(HttpError::Larger {
+        http.answer(larger).await,
+        Err(herald_ports::Unread::Larger {
             most: 9,
             status: 200
         })
@@ -461,7 +455,10 @@ async fn a_connection_fetches_through_the_host_only_what_it_may_reach() {
         ))
         .await
         .unwrap();
-    assert_eq!(fetched.header("x-public"), Some("true"));
+    assert_eq!(
+        fetched.headers.get("x-public").map(SecretText::redacted),
+        Some("true".to_owned())
+    );
     assert!(
         hosted
             .connect(Base::At("http://api.example"), &Outbound::default())
@@ -685,11 +682,11 @@ async fn a_session_s_socket_carries_text_both_ways_and_says_how_it_closed() {
     };
     assert!(matches!(
         opened.open("wss://evil.example/?ticket=1").await,
-        Err(HttpError::Refused { .. })
+        Err(error) if error.unanswered() == UnansweredKind::Refused
     ));
     assert!(matches!(
         opened.open("wss://down.discord.gg").await,
-        Err(HttpError::Unreachable { .. })
+        Err(error) if error.unanswered() == UnansweredKind::Broken
     ));
     let mut socket = opened.open("wss://gateway.discord.gg/?v=10").await.unwrap();
     assert_eq!(
@@ -891,7 +888,7 @@ async fn a_connection_is_opened_as_its_opening_names_it_carries_bytes_and_closes
     assert_eq!(format!("{opened:?}"), "JsStreams");
     assert!(matches!(
         opened.open("down.example.org", 465, Opening::Tls).await,
-        Err(HttpError::Unconnected { .. })
+        Err(error) if error.unanswered() == UnansweredKind::Unconnected
     ));
     for opening in [Opening::Tls, Opening::Plain] {
         drop(opened.open("smtp.example.org", 25, opening).await.unwrap());
@@ -910,7 +907,7 @@ async fn a_connection_is_opened_as_its_opening_names_it_carries_bytes_and_closes
     assert_eq!(stream.read().await, Ok(Vec::new()));
     assert!(matches!(
         stream.read().await,
-        Err(HttpError::Unreachable { .. })
+        Err(error) if error.unanswered() == UnansweredKind::Broken
     ));
     drop(stream);
     assert_eq!(
@@ -942,9 +939,11 @@ async fn a_host_offering_no_streams_or_null_ones_opens_no_connection() {
                 .open("smtp.example.org", 465, Opening::Tls)
                 .await
                 .err(),
-            Some(HttpError::Unconnected {
-                reason: UNSTREAMED.to_owned()
-            })
+            Some(HttpError::new(
+                UnansweredKind::Unconnected,
+                &dialled("smtp.example.org", 465),
+                UNSTREAMED
+            ))
         );
     }
 }

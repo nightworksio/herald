@@ -13,12 +13,13 @@ use std::time::Duration;
 use herald_config::{Config, Uses, load};
 use herald_core::{Kind, Latest, RouteId, Shown};
 use herald_flows::{Connected, Did, Keys, Ports, Serving, Webhooks, Worked, prepare};
-use herald_ports::{Announcements, Frame, Http, HttpError, Request, Response};
+use herald_ports::{Announcements, Frame};
 use herald_records::MemoryKeyring;
 use herald_server::{Heard, Limits, Listener, serve};
 use herald_testing::{
     FakeClock, FakeSecrets, FakeSigner, FakeStore, FakeVerifier, ScriptedSockets,
 };
+use lunarlight_http::{Headers, Http, HttpError, Request, Response, UnansweredKind};
 use serde_json::json;
 use tokio::net::TcpStream;
 use tokio::sync::Notify;
@@ -164,18 +165,16 @@ impl Http for Answers {
             found.and_then(|index| script.remove(index))
         };
         let Some((_, answer)) = next else {
-            return Err(HttpError::Unreachable {
-                reason: format!("nothing scripted for {line}"),
-            });
+            return Err(HttpError::new(
+                UnansweredKind::Broken,
+                &request.url,
+                herald_testing::UNSCRIPTED,
+            ));
         };
         let Some((status, body)) = answer else {
             return std::future::pending().await;
         };
-        Ok(Response {
-            status,
-            headers: Vec::new(),
-            body: body.into_bytes(),
-        })
+        Ok(Response::new(status, Headers::new(), body.into_bytes()))
     }
 }
 

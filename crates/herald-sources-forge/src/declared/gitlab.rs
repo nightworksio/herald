@@ -1,7 +1,7 @@
 //! What a GitLab source may do (ADR-0100).
 
 use herald_kinds::{Host, Job, Permit, UNDOCUMENTED, When};
-use herald_ports::Method;
+use lunarlight_http::Method;
 
 use super::{
     ADVISORIES, ALERTS, APPROVE_SIGN_IN, BASE, CAPACITY, CODEOWNERS, FILES, FLAKY, FORGE_RUNS,

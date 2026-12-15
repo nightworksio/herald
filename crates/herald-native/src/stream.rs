@@ -1,7 +1,9 @@
+use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
-use herald_ports::{Boxed, HttpError, Opening, Outbound, Stream, Streams};
+use herald_ports::{Boxed, LATE, Opening, Outbound, Stream, Streams, dialled};
+use lunarlight_http::{HttpError, UnansweredKind};
 use lunarlight_secret::SecretText;
 use rustls::ClientConfig;
 use rustls::pki_types::ServerName;
@@ -61,6 +63,7 @@ enum Connection {
 
 /// One connection [`NativeStreams`] opened.
 pub struct NativeStream {
+    place: SecretText,
     connection: Connection,
     name: ServerName<'static>,
     tls: Arc<ClientConfig>,
@@ -71,16 +74,24 @@ pub struct NativeStream {
 impl NativeStream {
     async fn secured(
         tls: Arc<ClientConfig>,
-        name: ServerName<'static>,
+        (name, place): (ServerName<'static>, &SecretText),
         plain: TcpStream,
     ) -> Result<TlsStream<TcpStream>, HttpError> {
         let host = name.to_str().into_owned();
         TlsConnector::from(tls)
             .connect(name, plain)
             .await
-            .map_err(|error| HttpError::Unconnected {
-                reason: format!("TLS with {host} failed: {error}"),
+            .map_err(|error| {
+                HttpError::new(
+                    UnansweredKind::Unconnected,
+                    place,
+                    format!("TLS with {host} failed: {error}"),
+                )
             })
+    }
+
+    fn failed(&self, unanswered: UnansweredKind, why: impl fmt::Display) -> HttpError {
+        HttpError::new(unanswered, &self.place, why.to_string())
     }
 
     async fn written(&mut self, bytes: &[u8]) -> std::io::Result<()> {
@@ -114,29 +125,38 @@ impl Streams for NativeStreams {
         opening: Opening,
     ) -> Boxed<'a, Result<Box<dyn Stream>, HttpError>> {
         Box::pin(async move {
-            let name =
-                ServerName::try_from(host.to_owned()).map_err(|_| HttpError::Unconnected {
-                    reason: format!("{host} is no name a certificate is verified against"),
-                })?;
+            let place = dialled(host, port);
+            let unconnected =
+                |why: String| HttpError::new(UnansweredKind::Unconnected, &place, why);
+            let name = ServerName::try_from(host.to_owned()).map_err(|_| {
+                unconnected(format!(
+                    "{host} is no name a certificate is verified against"
+                ))
+            })?;
             let plain = timeout(self.connect, TcpStream::connect((host, port)))
                 .await
                 .unwrap_or(Err(std::io::ErrorKind::TimedOut.into()))
-                .map_err(|error| HttpError::Unconnected {
-                    reason: format!("{host}:{port}: {error}"),
-                })?;
+                .map_err(|error| unconnected(error.to_string()))?;
             let connection = match opening {
                 Opening::Tls => {
                     let secured = timeout(
                         self.connect,
-                        NativeStream::secured(Arc::clone(&self.tls), name.clone(), plain),
+                        NativeStream::secured(Arc::clone(&self.tls), (name.clone(), &place), plain),
                     )
                     .await
-                    .map_err(|_| HttpError::TimedOut)??;
+                    .map_err(|_| {
+                        HttpError::new(
+                            UnansweredKind::TimedOut,
+                            &place,
+                            "TLS did not begin in time",
+                        )
+                    })??;
                     Connection::Tls(Box::new(secured))
                 }
                 Opening::StartTls | Opening::Plain => Connection::Plain(plain),
             };
             Ok(Box::new(NativeStream {
+                place,
                 connection,
                 name,
                 tls: Arc::clone(&self.tls),
@@ -152,10 +172,10 @@ impl Stream for NativeStream {
         Box::pin(async move {
             let total = self.total;
             self.deadline = Instant::now() + total;
-            timeout(total, self.written(text.expose().as_bytes()))
-                .await
-                .map_err(|_| HttpError::TimedOut)?
-                .map_err(HttpError::unreachable)
+            let written = timeout(total, self.written(text.expose().as_bytes())).await;
+            written
+                .map_err(|_| self.failed(UnansweredKind::TimedOut, LATE))?
+                .map_err(|error| self.failed(UnansweredKind::Broken, error))
         })
     }
 
@@ -163,10 +183,10 @@ impl Stream for NativeStream {
         Box::pin(async move {
             let mut buffer = vec![0; READ];
             let deadline = self.deadline;
-            let read = timeout_at(deadline, self.received(&mut buffer))
-                .await
-                .map_err(|_| HttpError::TimedOut)?
-                .map_err(HttpError::unreachable)?;
+            let read = timeout_at(deadline, self.received(&mut buffer)).await;
+            let read = read
+                .map_err(|_| self.failed(UnansweredKind::TimedOut, LATE))?
+                .map_err(|error| self.failed(UnansweredKind::Broken, error))?;
             buffer.truncate(read);
             Ok(buffer)
         })
@@ -177,16 +197,21 @@ impl Stream for NativeStream {
             let Connection::Plain(plain) =
                 std::mem::replace(&mut self.connection, Connection::Broken)
             else {
-                return Err(HttpError::unreachable(
+                return Err(self.failed(
+                    UnansweredKind::Broken,
                     "the connection is not plain, so it is not upgraded",
                 ));
             };
             let secured = timeout(
                 self.total,
-                Self::secured(Arc::clone(&self.tls), self.name.clone(), plain),
+                Self::secured(
+                    Arc::clone(&self.tls),
+                    (self.name.clone(), &self.place),
+                    plain,
+                ),
             )
             .await
-            .map_err(|_| HttpError::TimedOut)??;
+            .map_err(|_| self.failed(UnansweredKind::TimedOut, "TLS did not begin in time"))??;
             self.connection = Connection::Tls(Box::new(secured));
             Ok(())
         })

@@ -16,8 +16,11 @@ use herald_peers::jcs::canonical;
 use herald_peers::keys::method;
 use herald_peers::message::{Covered, Message};
 use herald_peers::request::demanded;
-use herald_ports::{Algorithm, Http, Ledger, Method, Request, Signer, Store, Versioned};
+use herald_ports::{
+    Algorithm, Answered as _, Answering as _, Asking as _, Ledger, Signer, Store, Versioned,
+};
 use lunarlight_clock::Clock;
+use lunarlight_http::{Http, Method, Request};
 use lunarlight_secret::{Secret, SecretText};
 
 use super::feeding::unprovable;
@@ -160,16 +163,16 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Run<'_, S, C, G, H> {
                     return Err(unmeant(audience));
                 }
                 let body = envelope.to_string().into_bytes();
-                let request = Request::new(Method::Post, SecretText::plain(pushed.inbox))
+                let request = herald_ports::request(Method::Post, SecretText::plain(pushed.inbox))
                     .header(CONTENT_TYPE, SecretText::plain(JSON))
-                    .bearer(token.clone());
+                    .bearing(token.clone());
                 spent = read.map(|read| (read, token));
                 (body, request)
             }
         };
         let response = self
             .http
-            .send(Request {
+            .answer(Request {
                 body,
                 most: Audited::NAMED_MOST,
                 ..request
@@ -181,7 +184,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Run<'_, S, C, G, H> {
                 }
                 Stop::Unreachable(error.to_string())
             })?;
-        let said = || Audited::named(&String::from_utf8_lossy(&response.body));
+        let said = || Audited::named(&String::from_utf8_lossy(response.whole()));
         match response.failure(pushed.waits, None, INBOX, said) {
             None | Some(Sent::Landed(_)) => Ok(()),
             Some(Sent::RetryAfter(after)) => Err(Stop::RetryAfter(after)),
@@ -226,10 +229,10 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Run<'_, S, C, G, H> {
         let asked = SecretText::secret(url.clone()).and(IdToken::asking(url.expose(), audience));
         let response = self
             .http
-            .send(
-                Request::new(Method::Get, asked)
+            .answer(
+                herald_ports::request(Method::Get, asked)
                     .header("Accept", SecretText::plain(JSON))
-                    .bearer(token.clone())
+                    .bearing(token.clone())
                     .at_most(IdToken::MOST.saturating_mul(2)),
             )
             .await
@@ -240,7 +243,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Run<'_, S, C, G, H> {
                 response.status
             )));
         }
-        IdToken::answered(&response.body)
+        IdToken::answered(response.whole())
             .map(|value| (Secret::named(ASKED, value), None))
             .ok_or_else(|| {
                 Stop::Refused("the CI answered no ID token when asked for one".to_owned())
@@ -290,7 +293,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Run<'_, S, C, G, H> {
             .map_err(unprovable)?;
         fields.extend(covered.fields(&signature));
         let request = fields.into_iter().fold(
-            Request::new(Method::Post, SecretText::plain(inbox)),
+            herald_ports::request(Method::Post, SecretText::plain(inbox)),
             |request, (name, value)| request.header(name, SecretText::plain(&value)),
         );
         Ok((body, request))

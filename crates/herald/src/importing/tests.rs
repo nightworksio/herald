@@ -7,7 +7,8 @@ use base64::engine::general_purpose::STANDARD;
 use clap::Parser as _;
 use crypto_box::SecretKey;
 use herald_crypto::keygen::{Bits, rsa_key};
-use herald_ports::{Base, Http, HttpError, Outbound, Request, Response};
+use herald_ports::{Base, Outbound};
+use lunarlight_http::{Headers, Http, HttpError, Request, Response};
 use serde_json::{Value, json};
 
 use super::*;
@@ -85,12 +86,8 @@ impl Http for Fake {
         faked
             .answers
             .get(&asked)
-            .map(|(status, body)| Response {
-                status: *status,
-                headers: Vec::new(),
-                body: body.clone().into_bytes(),
-            })
-            .ok_or(HttpError::TimedOut)
+            .map(|(status, body)| Response::new(*status, Headers::new(), body.clone().into_bytes()))
+            .ok_or(herald_testing::late())
     }
 }
 
