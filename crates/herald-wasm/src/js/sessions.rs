@@ -36,17 +36,22 @@ impl JsSockets {
         silence: Duration,
         connect: Function,
     ) -> Result<Self, Unkept> {
-        let policy = Policy {
-            connect: Timeout::new(silence).unwrap_or(Policy::STANDARD.connect),
-            ..Policy::STANDARD
-        }
-        .internal_allowed()
-        .names_unchecked();
         Ok(Self {
             reach: SocketReach::under(domains),
-            sockets: lunarlight_egress_workers::client(policy, connect)?,
+            sockets: lunarlight_egress_workers::client(socket_policy(silence), connect)?,
         })
     }
+}
+
+/// What a session's connection is held to: opened within `silence`, or
+/// Lunarlight's standard where `silence` is zero, anywhere
+/// [`SocketReach`] admits, as a native session's is.
+pub(crate) fn socket_policy(silence: Duration) -> Policy {
+    Policy {
+        connect: Timeout::new(silence).unwrap_or(Policy::STANDARD.connect),
+        ..Policy::STANDARD
+    }
+    .internal_allowed()
 }
 
 impl WebSockets for JsSockets {

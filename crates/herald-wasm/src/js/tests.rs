@@ -9,11 +9,12 @@ use herald_ports::{
 use herald_records::KvRecords;
 use herald_testing::{kv_conformance, store_conformance};
 use js_sys::{Array, Uint8Array};
-use lunarlight_clock::{Clock as _, Timer as _};
+use lunarlight_clock::{Clock as _, Timeout, Timer as _};
 use lunarlight_crypto::{
     Algorithm, Cipher, CryptoError, NONCE_LENGTH, PrivateKey, PublicKey, Sealing, SharedKey,
     Signer as _, SigningKey, TAG_LENGTH, Verifier as _, VerifyingKey,
 };
+use lunarlight_egress::{Outward, Policy};
 use lunarlight_http::{Http as _, HttpError, Method, Request, UnansweredKind};
 use lunarlight_rand::Random as _;
 use lunarlight_secret::{Secret, SecretError, SecretText, Secrets as _};
@@ -26,7 +27,7 @@ use super::bindings::HostObject;
 use super::crypto::{WebSigner, WebVerifier};
 use super::herald::{Given, Herald, Hosted};
 use super::host::{JsHost, sql_at};
-use super::sessions::{JsTaker, JsTimer};
+use super::sessions::{JsTaker, JsTimer, socket_policy};
 use super::{bytes, member, object, pair_array, pairs, strings, strings_of};
 
 mod connections;
@@ -860,4 +861,25 @@ fn the_files_a_host_gives_a_config_are_read_and_resolved_by_their_reader() {
         host: &host,
     };
     assert_eq!(files.resolved("/srv/link"), Some("/etc".to_owned()));
+}
+
+#[wasm_bindgen_test]
+fn a_session_s_connection_opens_within_its_silence_anywhere_its_reach_admits() {
+    let silence = std::time::Duration::from_secs(7);
+    let held = socket_policy(silence);
+    assert_eq!(held.connect, Timeout::new(silence).unwrap());
+    assert_ne!(held.connect, Policy::STANDARD.connect);
+    assert_eq!(held.outward, Outward::InternalAllowed);
+    assert_eq!(
+        Policy {
+            connect: Policy::STANDARD.connect,
+            outward: Policy::STANDARD.outward,
+            ..held
+        },
+        Policy::STANDARD
+    );
+    assert_eq!(
+        socket_policy(std::time::Duration::ZERO).connect,
+        Policy::STANDARD.connect
+    );
 }
