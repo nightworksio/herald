@@ -38,6 +38,11 @@ skip = [
   { crate = "crypto-common@0.1", reason = "crypto_box 0.9 builds on aead 0.5 and digest 0.10, each on crypto-common 0.1" },
   { crate = "block-buffer@0.10", reason = "digest 0.10, under crypto_box 0.9's blake2, builds on block-buffer 0.10" },
   { crate = "rand_core@0.6", reason = "crypto_box 0.9 draws its ephemeral key through aead 0.5 on rand_core 0.6" },
+  { crate = "aead@0.5", reason = "crypto_box 0.9 and crypto_secretbox 0.1 build on aead 0.5; chacha20poly1305 0.11, under lunarlight-crypto-rustcrypto, on aead 0.6" },
+  { crate = "cipher@0.4", reason = "crypto_secretbox 0.1 and salsa20 0.10, under crypto_box 0.9, build on cipher 0.4; chacha20 0.10 on cipher 0.5" },
+  { crate = "inout@0.1", reason = "cipher 0.4, under crypto_box 0.9, builds on inout 0.1" },
+  { crate = "poly1305@0.8", reason = "crypto_secretbox 0.1, under crypto_box 0.9, builds on poly1305 0.8; chacha20poly1305 0.11 on poly1305 0.9" },
+  { crate = "universal-hash@0.5", reason = "poly1305 0.8, under crypto_box 0.9, builds on universal-hash 0.5" },
 ]
 deny = [
   { crate = "amplitude", reason = "reports on the person running it" },

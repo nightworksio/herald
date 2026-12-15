@@ -11,7 +11,7 @@ use send_wrapper::SendWrapper;
 use wasm_bindgen::{JsCast as _, JsValue};
 
 use super::bindings::HostObject;
-use super::crypto::{WebSigner, WebVerifier};
+use super::crypto::WorkerCrypto;
 use super::ports::{DenoStore, JsAi, JsClock, JsDatabase, JsHttp, JsSecrets, deno_store};
 use super::sessions::JsTimer;
 use super::streams::JsStreams;
@@ -23,6 +23,7 @@ pub(crate) struct JsHost {
     host: SendWrapper<HostObject>,
     vars: BTreeMap<String, String>,
     secrets: JsSecrets,
+    crypto: WorkerCrypto,
 }
 
 impl JsHost {
@@ -34,6 +35,7 @@ impl JsHost {
             secrets: JsSecrets { host: host.clone() },
             host,
             vars,
+            crypto: WorkerCrypto::default(),
         }
     }
 }
@@ -91,8 +93,8 @@ impl Host for JsHost {
     type Http = JsHttp;
     type Secrets = JsSecrets;
     type Clock = JsClock;
-    type Signer = WebSigner;
-    type Verifier = WebVerifier;
+    type Signer = WorkerCrypto;
+    type Verifier = WorkerCrypto;
     type Sql = JsDatabase;
     type Kv = DenoStore;
 
@@ -140,16 +142,16 @@ impl Host for JsHost {
         Some(Arc::new(JsTimer))
     }
 
-    fn signer(&self) -> &WebSigner {
-        &WebSigner
+    fn signer(&self) -> &WorkerCrypto {
+        &self.crypto
     }
 
     fn pauser(&self) -> Option<&dyn DynTimer> {
         Some(&JsTimer)
     }
 
-    fn verifier(&self) -> &WebVerifier {
-        &WebVerifier
+    fn verifier(&self) -> &WorkerCrypto {
+        &self.crypto
     }
 
     async fn sql(&self, at: SqlAt<'_>) -> Result<JsDatabase, String> {

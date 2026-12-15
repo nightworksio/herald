@@ -25,7 +25,6 @@ lunarlight-http.workspace = true
 lunarlight-secret.workspace = true
 lunarlight-socket.workspace = true
 lunarlight-store.workspace = true
-zeroize.workspace = true
 
 [features]
 conformance = ["dep:herald-records", "dep:herald-testing"]
@@ -35,9 +34,10 @@ models = ["herald-compose/models"]
 herald-records = { workspace = true, optional = true }
 herald-testing = { workspace = true, optional = true }
 js-sys = "0.3"
+lunarlight-crypto-webcrypto.workspace = true
 lunarlight-egress.workspace = true
 lunarlight-egress-workers.workspace = true
-lunarlight-rand.workspace = true
+lunarlight-rand = { workspace = true, features = ["system"] }
 lunarlight-store-d1.workspace = true
 lunarlight-store-deno-kv.workspace = true
 lunarlight-store-durable-object.workspace = true

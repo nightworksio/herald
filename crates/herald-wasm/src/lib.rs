@@ -7,7 +7,6 @@
 //! What decides is plain Rust, tested natively; what speaks to JavaScript
 //! is built for `wasm32` alone, and tested under Node.
 
-pub mod keys;
 pub mod numbers;
 
 #[cfg(target_arch = "wasm32")]

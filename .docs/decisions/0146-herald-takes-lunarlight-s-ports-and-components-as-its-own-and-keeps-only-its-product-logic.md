@@ -341,6 +341,14 @@ the decisions above say:
   given here", where herald said the key "is refused here: its size, or a
   number in it, is not one this implementation signs, verifies, agrees or
   seals with".
+- The Worker signs, verifies and seals through Lunarlight's WebCrypto
+  backend, where herald's own Web Crypto code did. It checks an
+  HMAC-SHA512 signature, which herald's said it could not; it seals and
+  opens under ChaCha20-Poly1305, which Web Crypto lacks, through
+  Lunarlight's RustCrypto, where herald's answered that nothing could be
+  sealed; and it gives no public half of a key Web Crypto cannot sign
+  with, which it refuses as the native signer refuses a key ring reads no
+  pair of, where herald's read the half out of the key.
 
 ## Alternatives
 
