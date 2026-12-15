@@ -72,3 +72,14 @@ async fn a_client_that_hangs_up_before_its_body_is_whole_ends_its_connection_alo
     let requests = server.await.unwrap();
     assert!(requests[0].ends_with("\r\n\r\nab"), "{requests:?}");
 }
+
+#[tokio::test]
+async fn a_client_that_hangs_up_before_its_head_is_whole_ends_its_connection_alone() {
+    let (base, server) = serve(vec![answer("200 OK", "", b"")]).await;
+    let mut stream = TcpStream::connect(base.trim_start_matches("http://"))
+        .await
+        .unwrap();
+    stream.write_all(b"GET / HTTP/1.1\r\n").await.unwrap();
+    stream.shutdown().await.unwrap();
+    assert_eq!(server.await.unwrap(), ["GET / HTTP/1.1\r\n"]);
+}
