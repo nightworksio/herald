@@ -350,11 +350,10 @@ fn ended(role: &str) -> String {
     )
 }
 
-fn refused() -> Result<Vec<Answer>, String> {
-    Err(
-        "the store refused: the connection ended (error 57P01) and could not be made again: error 28000"
-            .to_owned(),
-    )
+fn refused(role: &str) -> Result<Vec<Answer>, String> {
+    Err(format!(
+        "the store refused: the connection ended (terminating connection due to administrator command, error 57P01) and could not be made again: role \"{role}\" is not permitted to log in (error 28000)"
+    ))
 }
 
 async fn reconnecting(role: &str) -> Option<(NativeSql, NativeSql)> {
@@ -396,7 +395,7 @@ async fn a_connection_the_database_closed_between_statements_is_made_again_or_sa
         .unwrap();
     ran(&admin, &ended(role)).await.unwrap();
     for _ in 0..2 {
-        assert_eq!(after_closing(&sql).await, refused());
+        assert_eq!(after_closing(&sql).await, refused(role));
     }
     ran(&admin, &format!("ALTER ROLE {role} LOGIN"))
         .await
@@ -429,9 +428,12 @@ async fn a_connection_the_database_closed_during_a_statement_is_said_why_as_betw
     });
     assert_eq!(
         statement,
-        Err("the store could not be reached: statement 1: error 57P01".to_owned())
+        Err(
+            "the store could not be reached: statement 1: terminating connection due to administrator command (error 57P01)"
+                .to_owned()
+        )
     );
-    assert_eq!(after_closing(&sql).await, refused());
+    assert_eq!(after_closing(&sql).await, refused(role));
     ran(&admin, &format!("ALTER ROLE {role} LOGIN"))
         .await
         .unwrap();
@@ -463,7 +465,10 @@ async fn a_statement_that_runs_past_its_timeout_is_cancelled() {
     let Err(reason) = ran(&sql, "SELECT pg_sleep(2)::text").await else {
         panic!("a statement past its timeout is cancelled");
     };
-    assert!(reason.ends_with("error 57014"), "{reason}");
+    assert!(
+        reason.ends_with("canceling statement due to statement timeout (error 57014)"),
+        "{reason}"
+    );
     assert!(ran(&sql, "SELECT 1").await.is_ok());
 }
 

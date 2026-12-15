@@ -132,9 +132,6 @@ the decisions above say:
   address could not be read.
 - The reason a store's error gives withholds what reads as a
   credential, as Lunarlight's `StoreError` does.
-- A Postgres connection URL that cannot be read is said as "the store's
-  address could not be read: the secret NAME is not a Postgres
-  connection URL".
 - A column Spin's database answers in a type herald keeps no records in
   is said as refused, as a column the native database answers so is.
 - A key that cannot sign, give its public key, seal or open says so as
@@ -217,10 +214,20 @@ the decisions above say:
   and the offset; a column herald does not read names its place, its type
   and to cast it to text, "statement 2: a column is of the type float8;
   cast it to text in the statement", where herald said "a column holds
-  neither an integer nor text"; what the database said is its SQLSTATE,
-  "error 57P01", where herald quoted its message, severity, detail and
-  hint; a connection made again in vain is "the connection ended (error
-  57P01) and could not be made again: error 28000"; a URL that cannot be
+  neither an integer nor text"; what the database said is its message
+  with its SQLSTATE beside it, "terminating connection due to
+  administrator command (error 57P01)", where herald gave the message
+  alone, and the severity, detail and hint too for a connection that
+  closed, but only for a SQLSTATE whose message names a role, a database
+  or the server's state and never a row's data: of the classes 08
+  (connection), 28 (authorization), 53 (resources) and 57 (operator), and
+  3D000 (no such database); any other is its SQLSTATE alone, "error
+  22P02", where herald quoted its message; a connection made again in
+  vain is "the connection ended
+  (terminating connection due to administrator command, error 57P01) and
+  could not be made again: role \"x\" is not permitted to log in (error
+  28000)", where herald said "the connection closed (db error: FATAL: …)
+  and could not be made again: …"; a URL that cannot be
   read is "[REDACTED:NAME] is not the address of a database"; and a
   SQLite file that cannot be made "cannot be made". A row holding bytes
   is refused as "a value is bytes, which herald binds and reads none of",
