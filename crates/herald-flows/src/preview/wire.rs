@@ -6,8 +6,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use herald_config::{Config, RouteConfig};
 use herald_core::{
-    Announcement, Entry, Event, Facts, Pinning, RouteId, STAND_IN, SecretRef, Step, Visibility,
-    itself, status, steps,
+    Announcement, Entry, Event, Facts, Pinning, RouteId, SecretRef, Step, Visibility, itself,
+    status, steps,
 };
 use herald_kinds::{Proving, Reached, Signing};
 use herald_peers::discovery::Instance;
@@ -158,16 +158,16 @@ impl Proof {
     }
 }
 
-/// The secret `reference` names, holding [`STAND_IN`]: shown as
+/// The secret `reference` names as Lunarlight's stand-in for it: shown as
 /// `[REDACTED:NAME]` wherever a value would be.
 fn placeholder(reference: &SecretRef) -> Secret<String> {
-    Secret::named(reference.secret.clone(), STAND_IN.to_owned())
+    Secret::stand_in(reference.secret.clone())
 }
 
 /// What the route `id` of `config` sends to post `announcement` first:
 /// each step its delivery asks of its destination, written by the
-/// destination's own request builder, every secret a placeholder holding
-/// [`STAND_IN`], every id an earlier step's answer gives [`DRY_ID`], and nothing
+/// destination's own request builder, every secret Lunarlight's stand-in
+/// for it, every id an earlier step's answer gives [`DRY_ID`], and nothing
 /// sent (ADR-0095). Where its pins are kept in the store, it unpins
 /// nothing: a route's first post finds no pin of its own there.
 pub async fn wired(
@@ -324,6 +324,7 @@ fn served(document: Option<String>, by: Publisher, proof: Proof) -> Wire {
 #[cfg(test)]
 mod tests {
     use lunarlight_crypto::SharedKey;
+    use lunarlight_secret::STAND_IN;
 
     use super::*;
 

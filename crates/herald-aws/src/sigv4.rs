@@ -1,10 +1,9 @@
-use herald_core::STAND_IN;
 #[cfg(test)]
 use herald_core::hex;
 use jiff::Timestamp;
 use lunarlight_aws::{Credentials, Signer, Unkeyed};
 use lunarlight_http::Request;
-use lunarlight_secret::{Secret, SecretText};
+use lunarlight_secret::{STAND_IN, Secret, SecretText};
 
 /// What a request is signed with, and for which service where.
 #[derive(Debug, Clone, PartialEq, Eq)]

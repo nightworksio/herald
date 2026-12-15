@@ -349,6 +349,11 @@ the decisions above say:
   sealed; and it gives no public half of a key Web Crypto cannot sign
   with, which it refuses as the native signer refuses a key ring reads no
   pair of, where herald's read the half out of the key.
+- `herald preview --format wire` holds each secret it names as
+  Lunarlight's stand-in, whose value is `stand-in`, where herald's held
+  `preview`, so a body that carries a secret, shown by its length alone,
+  is a byte longer for each such secret: `«sealed: 151 bytes»` where it
+  was 150.
 
 ## Alternatives
 

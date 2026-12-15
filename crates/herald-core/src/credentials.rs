@@ -3,10 +3,6 @@ use base64::engine::general_purpose::STANDARD;
 
 use crate::route::SecretRef;
 
-/// What a preview holds in each secret it names: a value every header
-/// carries as it is written, shown by the secret's name alone.
-pub const STAND_IN: &str = "preview";
-
 /// `bytes` in base64 with its padding (RFC 4648 §4).
 #[must_use]
 pub fn base64_of(bytes: &[u8]) -> String {
