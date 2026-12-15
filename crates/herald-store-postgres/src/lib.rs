@@ -101,93 +101,9 @@ impl StoreOptions {
     }
 }
 
-/// The schemes a connection address written as a URL starts with.
-const URI_SCHEMES: [&str; 2] = ["postgresql://", "postgres://"];
-
-/// The connection address `address`, a URL or `key=value` pairs, with
-/// `connect` and `statement` as its connection and statement timeouts, for
-/// a host that hands the address to its database driver as it is. A timeout
-/// the address already sets is kept as it is written.
-#[must_use]
-pub fn within(address: &str, connect: SignedDuration, statement: SignedDuration) -> String {
-    let keyed = !URI_SCHEMES.iter().any(|scheme| address.starts_with(scheme));
-    let pairs: Vec<&str> = if keyed {
-        address.split_whitespace().collect()
-    } else {
-        address
-            .split_once('?')
-            .map_or("", |(_, query)| query)
-            .split('&')
-            .collect()
-    };
-    let sets = |key: &str| {
-        pairs.iter().any(|pair| {
-            pair.strip_prefix(key)
-                .is_some_and(|rest| rest.starts_with('='))
-        })
-    };
-    let mut added = Vec::new();
-    if !sets("connect_timeout") {
-        let seconds = connect.unsigned_abs().as_secs().max(1);
-        added.push(format!("connect_timeout={seconds}"));
-    }
-    if !sets("options") {
-        let millis = statement.unsigned_abs().as_millis();
-        added.push(if keyed {
-            format!("options='-c statement_timeout={millis}'")
-        } else {
-            format!("options=-c%20statement_timeout%3D{millis}")
-        });
-    }
-    if added.is_empty() {
-        address.to_owned()
-    } else if keyed {
-        format!("{address} {}", added.join(" "))
-    } else {
-        let separator = if address.contains('?') { '&' } else { '?' };
-        format!("{address}{separator}{}", added.join("&"))
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn an_address_takes_the_timeouts_it_does_not_set_itself() {
-        let ten = SignedDuration::from_secs(10);
-        let half = SignedDuration::from_millis(500);
-        assert_eq!(
-            within("postgres://db/herald", ten, half),
-            "postgres://db/herald?connect_timeout=10&options=-c%20statement_timeout%3D500"
-        );
-        assert_eq!(
-            within("postgres://db/herald?sslmode=require", half, ten),
-            "postgres://db/herald?sslmode=require&connect_timeout=1&options=-c%20statement_timeout%3D10000"
-        );
-        assert_eq!(
-            within("host=db dbname=herald", ten, half),
-            "host=db dbname=herald connect_timeout=10 options='-c statement_timeout=500'"
-        );
-        assert_eq!(
-            within("postgres://db/herald?connect_timeout=3", ten, half),
-            "postgres://db/herald?connect_timeout=3&options=-c%20statement_timeout%3D500"
-        );
-        let both = "host=db connect_timeout=3 options='-c search_path=herald'";
-        assert_eq!(within(both, ten, half), both);
-        assert_eq!(
-            within(
-                "host=db connect_timeouts=1 application_name=a://b?xconnect_timeout=1",
-                ten,
-                half
-            ),
-            "host=db connect_timeouts=1 application_name=a://b?xconnect_timeout=1 connect_timeout=10 options='-c statement_timeout=500'"
-        );
-        assert_eq!(
-            within("postgresql://db/options=x?sslmode=require", ten, half),
-            "postgresql://db/options=x?sslmode=require&connect_timeout=10&options=-c%20statement_timeout%3D500"
-        );
-    }
 
     #[test]
     fn the_timeouts_are_the_ones_named_or_else_ten_and_thirty_seconds_and_five_minutes() {

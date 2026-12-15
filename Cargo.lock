@@ -2159,7 +2159,6 @@ dependencies = [
  "herald-ports",
  "herald-records",
  "herald-spin",
- "herald-store-postgres",
  "herald-testing",
  "jiff",
  "lunarlight-clock",

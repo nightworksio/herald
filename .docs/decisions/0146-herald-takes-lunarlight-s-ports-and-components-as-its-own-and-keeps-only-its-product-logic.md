@@ -496,6 +496,13 @@ the decisions above say:
   `Quoting::Messages` words it, as the store's own `Quoting` option, the
   message trimmed and left out where it is empty.
 
+- On Spin, a Postgres address takes its timeouts as Lunarlight's
+  `SpinPostgres::within` writes them: `connect_timeout` in whole seconds
+  rounded up, and the statement timeout in milliseconds rounded up, where
+  herald rounded both down; and an address that sets `options` of its own
+  keeps them, with the statement timeout put before them, where herald
+  left such an address without a statement timeout.
+
 ## Alternatives
 
 - **Keep herald's surface (ADR-0143).** Every port and value is defined

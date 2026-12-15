@@ -19,7 +19,6 @@ crate-type = ["cdylib", "rlib"]
 spin-postgres = [
   "dep:herald-pieces",
   "dep:herald-spin",
-  "dep:herald-store-postgres",
   "dep:lunarlight-store-spin",
 ]
 # The databases and models Spin offers. A component built with it runs on
@@ -40,7 +39,6 @@ herald-ports.workspace = true
 herald-pieces = { workspace = true, optional = true }
 herald-spin = { workspace = true, optional = true }
 herald-records = { workspace = true, optional = true }
-herald-store-postgres = { workspace = true, optional = true }
 herald-testing = { workspace = true, optional = true }
 jiff = { workspace = true, optional = true }
 lunarlight-egress.workspace = true

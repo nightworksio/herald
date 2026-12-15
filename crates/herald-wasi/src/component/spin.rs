@@ -12,7 +12,6 @@ use herald_ports::{BYTES, unbytes};
 use herald_ports::{Infer, InferError, Inference};
 #[cfg(feature = "spin")]
 use jiff::SignedDuration;
-use lunarlight_secret::Secret;
 use lunarlight_store::{Answer, Dialect, Sql, Statement, StoreError};
 #[cfg(feature = "spin")]
 use lunarlight_store_spin::SpinSqlite;
@@ -46,10 +45,9 @@ impl SpinSql {
         ))
     }
 
-    /// The Postgres database at `address`, reached over TLS unless it sets
-    /// `sslmode=disable`.
-    pub(super) fn postgres(address: &Secret<String>) -> Self {
-        Self::Postgres(SpinPostgresSql::new(SpinPostgres::new(address)).quoting(Quoting::Messages))
+    /// The Postgres database `database`.
+    pub(super) fn postgres(database: SpinPostgres) -> Self {
+        Self::Postgres(SpinPostgresSql::new(database).quoting(Quoting::Messages))
     }
 }
 

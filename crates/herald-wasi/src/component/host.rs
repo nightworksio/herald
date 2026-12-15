@@ -203,10 +203,10 @@ impl Host for WasiHost {
                 connect,
                 statement,
                 ..
-            } => Ok(Database::postgres(&Secret::named_if(
-                url.name(),
-                herald_store_postgres::within(url.expose(), connect, statement),
-            ))),
+            } => lunarlight_store_spin::SpinPostgres::new(url)
+                .within(connect.unsigned_abs(), statement.unsigned_abs())
+                .map(Database::postgres)
+                .map_err(|refused| refused.to_string()),
             #[cfg(not(feature = "spin"))]
             SqlAt::Sqlite { .. } | SqlAt::D1(_) | SqlAt::DurableObject { .. } => {
                 Err(UNOFFERED.to_owned())

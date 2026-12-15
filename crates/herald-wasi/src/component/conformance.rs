@@ -11,6 +11,7 @@ use herald_testing::{sql_conformance, store_conformance};
 use jiff::SignedDuration;
 use lunarlight_secret::Secret;
 use lunarlight_store::{Sql as _, Statement};
+use lunarlight_store_spin::SpinPostgres;
 
 use super::spin::SpinSql;
 
@@ -61,7 +62,7 @@ pub(super) async fn answered(path: &str) -> Option<Reply> {
     let sql = match path {
         "/conformance/sqlite" => SpinSql::sqlite("default", SignedDuration::from_secs(5)),
         "/conformance/postgres" => match std::env::var(URL) {
-            Ok(url) => SpinSql::postgres(&Secret::named(URL, url)),
+            Ok(url) => SpinSql::postgres(SpinPostgres::new(&Secret::named(URL, url))),
             Err(_) => return Some(plain(status::SERVER_ERROR, format!("{URL} is not set"))),
         },
         _ => return None,
