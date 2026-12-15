@@ -9,8 +9,8 @@ use lunarlight_socket::{DynWebSocket, Guarded, Handshake, Received, WebSocket, W
 use rustls::ClientConfig;
 use tokio::net::TcpStream;
 use tokio::time::{Instant, timeout, timeout_at};
+use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::protocol::{CloseFrame, WebSocketConfig};
-use tokio_tungstenite::tungstenite::{Error, Message};
 use tokio_tungstenite::{Connector, MaybeTlsStream, WebSocketStream};
 
 use crate::http::{BuildError, provider, tls};
@@ -129,7 +129,7 @@ impl WebSocket for NativeSocket {
                     continue;
                 }
                 Ok(Some(Ok(message))) => message,
-                Ok(Some(Err(Error::ConnectionClosed | Error::AlreadyClosed)) | None) => {
+                Ok(None) => {
                     self.closed = true;
                     return Ok(Received::Closed(None));
                 }

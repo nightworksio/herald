@@ -36,6 +36,27 @@ fn a_url_not_allowed_is_refused_without_its_query() {
 }
 
 #[tokio::test]
+async fn a_connection_dropped_without_a_close_is_broken_and_then_closed() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move {
+        let (stream, _) = listener.accept().await.unwrap();
+        drop(tokio_tungstenite::accept_async(stream).await.unwrap());
+    });
+    let mut socket = opened(&sockets(), &format!("ws://{address}/"))
+        .await
+        .unwrap();
+    server.await.unwrap();
+    let dropped = heard(&mut socket).await;
+    assert!(
+        matches!(&dropped, Err(error) if error.unanswered() == UnansweredKind::Broken),
+        "{dropped:?}"
+    );
+    assert_eq!(heard(&mut socket).await, Ok(Received::Closed(None)));
+    assert_eq!(heard(&mut socket).await, Ok(Received::Closed(None)));
+}
+
+#[tokio::test]
 async fn a_connection_carries_text_frames_both_ways_and_says_how_it_closed() {
     use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 
