@@ -184,8 +184,8 @@ fn tag_within(html: &str) -> Option<(Token<'_>, &str)> {
 /// headings, emphasis, code, lists, quotes and links to the web or mail
 /// kept; scripts, styles and every other element that shows nothing left
 /// out with what they hold; and the text escaped so that nothing in it
-/// reads as markup. HTML nested more than 128 deep is shown as its
-/// [`plain`] text.
+/// reads as markup, each carriage return in it a space, as CSS shows one.
+/// HTML nested more than 128 deep is shown as its [`plain`] text.
 #[must_use]
 pub fn markdown(html: &str) -> String {
     within(html, html.len())
@@ -194,8 +194,10 @@ pub fn markdown(html: &str) -> String {
 /// `html` as [`markdown`] writes it, read within `bytes` bytes and 128
 /// deep; past them, its [`plain`] text, shown as it is.
 pub(crate) fn within(html: &str, bytes: usize) -> String {
-    lunarlight_markdown::html::markdown(html, Limits::new().bytes(bytes).depth(DEPTH))
-        .unwrap_or_else(|_| escaped(&plain(html)))
+    lunarlight_markdown::html::markdown(html, Limits::new().bytes(bytes).depth(DEPTH)).map_or_else(
+        |_| escaped(&plain(html)),
+        |markdown| markdown.replace('\r', " "),
+    )
 }
 
 /// `html` as one line of plain text: its tags left out, its references
