@@ -70,10 +70,12 @@ lunarlight-clock = { git = "https://github.com/nightworksio/lunarlight", rev = "
 lunarlight-codeowners = { git = "https://github.com/nightworksio/lunarlight", rev = "6bc9ef7b19eaf1629119244ae4eb4fa1e1450531" }
 lunarlight-crypto = { git = "https://github.com/nightworksio/lunarlight", rev = "6bc9ef7b19eaf1629119244ae4eb4fa1e1450531" }
 lunarlight-egress = { git = "https://github.com/nightworksio/lunarlight", rev = "6bc9ef7b19eaf1629119244ae4eb4fa1e1450531" }
+lunarlight-egress-reqwest = { git = "https://github.com/nightworksio/lunarlight", rev = "6bc9ef7b19eaf1629119244ae4eb4fa1e1450531" }
 lunarlight-feed = { git = "https://github.com/nightworksio/lunarlight", rev = "6bc9ef7b19eaf1629119244ae4eb4fa1e1450531" }
 lunarlight-glob = { git = "https://github.com/nightworksio/lunarlight", rev = "6bc9ef7b19eaf1629119244ae4eb4fa1e1450531" }
 lunarlight-http = { git = "https://github.com/nightworksio/lunarlight", rev = "6bc9ef7b19eaf1629119244ae4eb4fa1e1450531" }
 lunarlight-markdown = { git = "https://github.com/nightworksio/lunarlight", rev = "6bc9ef7b19eaf1629119244ae4eb4fa1e1450531", default-features = false }
+lunarlight-native = { git = "https://github.com/nightworksio/lunarlight", rev = "6bc9ef7b19eaf1629119244ae4eb4fa1e1450531" }
 lunarlight-oauth = { git = "https://github.com/nightworksio/lunarlight", rev = "6bc9ef7b19eaf1629119244ae4eb4fa1e1450531", features = ["vendors"] }
 lunarlight-oci = { git = "https://github.com/nightworksio/lunarlight", rev = "6bc9ef7b19eaf1629119244ae4eb4fa1e1450531" }
 lunarlight-pace = { git = "https://github.com/nightworksio/lunarlight", rev = "6bc9ef7b19eaf1629119244ae4eb4fa1e1450531" }

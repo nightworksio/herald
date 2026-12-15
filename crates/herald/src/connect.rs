@@ -6,7 +6,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use herald_flows::Missed;
-use herald_native::{ConnectError, NativeHttp, PublicHttp};
+use herald_native::{NativeHttp, public_http};
 use herald_ports::{Base, Heard, Outbound, Scrubber};
 use lunarlight_http::{Http, HttpError, Request, Response};
 
@@ -235,16 +235,13 @@ pub fn waiting(base: &str, _: &Outbound) -> Result<Connection, String> {
 ///
 /// When `base` may not be reached, or the client cannot be built.
 pub fn native(base: Base<'_>, outbound: &Outbound) -> Result<Connection, String> {
-    let connection = match base {
-        Base::At(url) => NativeHttp::reaching([url], outbound).map(Connection::new),
-        Base::Among(urls) => {
-            NativeHttp::reaching(urls.iter().map(String::as_str), outbound).map(Connection::new)
-        }
-        Base::Public => PublicHttp::new(outbound)
-            .map(Connection::new)
-            .map_err(ConnectError::Build),
-    };
-    worded(connection)
+    match base {
+        Base::At(url) => worded(NativeHttp::reaching([url], outbound).map(Connection::new)),
+        Base::Among(urls) => worded(
+            NativeHttp::reaching(urls.iter().map(String::as_str), outbound).map(Connection::new),
+        ),
+        Base::Public => worded(public_http(outbound).map(Connection::new)),
+    }
 }
 
 #[cfg(test)]

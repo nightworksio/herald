@@ -15,7 +15,7 @@ mod timer;
 
 pub use http::{BuildError, ConnectError, NativeHttp};
 pub use postgres::{NativePostgres, Timeouts};
-pub use public::PublicHttp;
+pub use public::{PublicHttp, public_http};
 pub use random::random_secret;
 pub use socket::{NativeSocket, NativeSockets};
 pub use sql::NativeSql;

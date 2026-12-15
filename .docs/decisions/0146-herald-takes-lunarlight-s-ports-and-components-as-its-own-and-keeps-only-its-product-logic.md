@@ -26,8 +26,9 @@ Read at Lunarlight `88f21c6e1`:
 - `lunarlight-store-forge`'s `BranchKv` keeps each value in a file on a
   branch with a write stamp on its first line, and refuses a file without
   one. The records herald keeps on a branch hold no stamp.
-- `lunarlight-egress`'s `outward::internal` judges an IPv4-compatible
-  address in `::/96` by the IPv4 address it carries.
+- `lunarlight-egress`'s `outward::internal` refuses every IPv4-compatible
+  address in `::/96`, whatever IPv4 address it carries, as herald's own
+  refusal beside it does.
 
 ## Decision
 
@@ -58,8 +59,8 @@ Read at Lunarlight `88f21c6e1`:
    branch written before this decision is rewritten once, as the
    `## Migration` section of the change that makes it says.
 6. **An address is public where Lunarlight's `outward::internal` says it
-   is.** herald's own refusal of `::/96` is removed; an IPv4-compatible
-   address is judged by the IPv4 address it carries.
+   is.** herald's own refusal of `::/96` is removed; Lunarlight's rule
+   refuses every IPv4-compatible address itself.
 7. **What is listed.** ADR-0143's table of facades (decision 8) is
    superseded: a crate's `Cargo.toml` names the Lunarlight crates it uses.
    Where a swap answers otherwise than herald's former code, the
@@ -169,6 +170,21 @@ the decisions above say:
   than was read before TLS began", where herald refused it as bytes sent
   ahead of TLS.
 
+- A host reached on others' behalf, an ActivityPub actor's key or a
+  follower's inbox, is reached through Lunarlight's reqwest egress, which
+  looks its name up and refuses it before anything is sent where it
+  stands for an address that is not on the internet: "`URL` may not be
+  reached: its host stands for an address that is not on the internet",
+  where herald said it "could not be reached: HOST resolves to an address
+  that is not public". A name that cannot be looked up "could not be
+  reached: its name could not be looked up: R", and a connection to such
+  a host that took too long to open "could not be reached", where herald
+  said it "did not answer in time".
+- Such a request connects on a connection of its own to the addresses
+  its name was checked against, and the headers of its answer are read a
+  character for each byte, as Fetch reads them, where herald read them as
+  UTF-8.
+
 ## Alternatives
 
 - **Keep herald's surface (ADR-0143).** Every port and value is defined
@@ -181,8 +197,9 @@ the decisions above say:
   stamp.** The first keeps a second branch store; the second makes
   Lunarlight read a format no Lunarlight store writes. The owner chose a
   one-time rewrite on 2026-12-14.
-- **Keep refusing all of `::/96`.** Decided against by the owner on
-  2026-12-14: herald follows Lunarlight's shared rule.
+- **Keep herald's own refusal of `::/96` beside Lunarlight's.** It
+  refuses nothing Lunarlight's rule lets through. Decided against by the
+  owner on 2026-12-14: herald follows Lunarlight's shared rule.
 
 ## Consequences
 

@@ -10,7 +10,10 @@ Every TLS connection the native binary makes goes through rustls:
 (`tokio-tungstenite`), its SMTP streams (`tokio-rustls`) and its PostgreSQL
 store (`tokio-postgres-rustls`), each with a `ClientConfig` built from a
 `CryptoProvider` herald names itself
-([ADR-0001](0001-a-sans-io-core-behind-ports.md)). `herald-live`'s client,
+([ADR-0001](0001-a-sans-io-core-behind-ports.md)), and Lunarlight's
+reqwest egress, which reaches the hosts herald reaches on others' behalf,
+with one `lunarlight-native` builds from AWS-LC's provider
+([ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md)). `herald-live`'s client,
 which reads each live check's outcome back, builds one the same way.
 
 rustls 0.23.48 deprecates `rustls::crypto::ring::default_provider`, saying
@@ -44,10 +47,11 @@ The release rehearsal built all six with `aws-lc-sys` 0.47.0 (run
 
 1. **AWS-LC is TLS's cryptography.** rustls takes its `aws_lc_rs`
    feature, with `std` and `tls12`, and not its `ring` feature.
-   `herald-native` builds every TLS client config from one function,
-   `http::provider()`, which is
+   `herald-native` builds every TLS client config of its own from one
+   function, `http::provider()`, which is
    `rustls::crypto::aws_lc_rs::default_provider()`; `herald-live` takes
-   the same provider.
+   the same provider, and so does `lunarlight-native`'s `client`, which
+   builds the TLS of Lunarlight's native adapters.
 2. **The post-quantum hybrid is offered first.** herald takes the
    provider's key-exchange groups as rustls orders them, X25519MLKEM768
    first, and keeps the classical groups after it for a server that offers

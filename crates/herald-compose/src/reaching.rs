@@ -3,7 +3,8 @@
 
 use crate::public::{public, reachable};
 use crate::reach::Reach;
-use herald_ports::{Base, out_of_reach};
+use herald_ports::{Base, Outbound, out_of_reach};
+use lunarlight_egress::{Outward, Policy};
 use lunarlight_http::HttpError;
 use lunarlight_secret::SecretText;
 use url::Url;
@@ -60,6 +61,21 @@ impl Reaching {
     #[must_use]
     pub fn public(&self) -> bool {
         *self == Self::Public
+    }
+
+    /// The egress policy a connection reaching this is held to within
+    /// `outbound`: a base's, as `outbound` says, and one on others' behalf
+    /// within ADR-0007's bounds, out on the internet as far as `public`
+    /// says the host can tell.
+    #[must_use]
+    pub fn policy(&self, outbound: &Outbound, public: Outward) -> Policy {
+        match self {
+            Self::Public => Policy {
+                outward: public,
+                ..outbound.public().policy()
+            },
+            Self::Base(_) | Self::Nothing => outbound.policy(),
+        }
     }
 
     /// The URL `request` names, where it may be reached.
@@ -199,6 +215,30 @@ mod tests {
         for refused in ["https://10.0.0.1/", "http://social.example/", "not a url"] {
             assert!(reaching.admitted(&plain(refused)).is_err(), "{refused}");
         }
+    }
+
+    #[test]
+    fn a_base_is_reached_as_the_config_says_and_others_within_the_public_bounds() {
+        let outbound = Outbound {
+            connect: jiff::SignedDuration::from_secs(20),
+            body: 1024,
+            ..Outbound::STANDARD
+        };
+        for reaching in [
+            Reaching::of(Base::At("https://discord.com/api")).unwrap(),
+            Reaching::Nothing,
+        ] {
+            assert_eq!(reaching.policy(&outbound, Outward::Only), outbound.policy());
+        }
+        let public = Reaching::Public.policy(&outbound, Outward::NamesUnchecked);
+        assert_eq!(
+            public,
+            Policy {
+                outward: Outward::NamesUnchecked,
+                ..outbound.public().policy()
+            }
+        );
+        assert_eq!(public.connect.get(), std::time::Duration::from_secs(5));
     }
 
     #[test]

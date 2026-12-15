@@ -2,7 +2,8 @@
 //! bounds a request on others' behalf keeps (ADR-0007).
 
 use jiff::SignedDuration;
-use lunarlight_egress::{Proxy, Roots};
+use lunarlight_clock::Timeout;
+use lunarlight_egress::{Policy, Proxy, Roots};
 use lunarlight_pace::Retry;
 
 /// How herald's own requests reach the services a config names. None of it
@@ -118,6 +119,29 @@ impl Outbound {
             retry: Retry::NEVER,
         }
     }
+
+    /// The egress policy these settings hold a request to: their bounds,
+    /// proxy and roots, internal addresses allowed, as the bases a config
+    /// names are its own to choose, and no redirect followed (ADR-0007). A
+    /// length of no time, which no config gives, is the standard one.
+    #[must_use]
+    pub fn policy(&self) -> Policy {
+        Policy {
+            connect: timeout(self.connect, Policy::STANDARD.connect),
+            total: timeout(self.total, Policy::STANDARD.total),
+            body_most: self.body,
+            proxy: self.proxy.clone(),
+            roots: self.roots.clone(),
+            ..Policy::STANDARD
+        }
+        .internal_allowed()
+    }
+}
+
+/// `length` as a timeout, its sign dropped, or `otherwise` where it is no
+/// time at all.
+fn timeout(length: SignedDuration, otherwise: Timeout) -> Timeout {
+    Timeout::new(length.unsigned_abs()).unwrap_or(otherwise)
 }
 
 impl Default for Outbound {
@@ -185,6 +209,50 @@ mod tests {
         assert_eq!(small.public().body, 1024);
         assert_eq!(Outbound::BODY_MOST, 128 << 20);
         assert_eq!(brisk.public().total, SignedDuration::from_secs(2));
+    }
+
+    #[test]
+    fn a_policy_holds_requests_to_the_settings_and_lets_them_reach_their_own_bases() {
+        let roots = Roots {
+            origin: "ca.pem".to_owned(),
+            pem: "-----BEGIN CERTIFICATE-----".to_owned(),
+        };
+        let configured = Outbound {
+            connect: SignedDuration::from_secs(3),
+            total: SignedDuration::from_secs(7),
+            proxy: Proxy::At(SecretText::plain("https://proxy.example")),
+            roots: Some(roots.clone()),
+            body: 1024,
+            retry: Outbound::RETRY,
+        };
+        assert_eq!(
+            configured.policy(),
+            Policy {
+                connect: Timeout::seconds::<3>(),
+                total: Timeout::seconds::<7>(),
+                body_most: 1024,
+                proxy: Proxy::At(SecretText::plain("https://proxy.example")),
+                roots: Some(roots),
+                outward: lunarlight_egress::Outward::InternalAllowed,
+                ..Policy::STANDARD
+            }
+        );
+        let timeless = Outbound {
+            connect: SignedDuration::ZERO,
+            total: SignedDuration::ZERO,
+            ..Outbound::STANDARD
+        };
+        assert_eq!(timeless.policy().connect, Policy::STANDARD.connect);
+        assert_eq!(timeless.policy().total, Policy::STANDARD.total);
+        assert_eq!(
+            Outbound {
+                total: SignedDuration::from_secs(-4),
+                ..Outbound::STANDARD
+            }
+            .policy()
+            .total,
+            Timeout::seconds::<4>()
+        );
     }
 
     #[test]

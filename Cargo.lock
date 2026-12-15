@@ -1591,7 +1591,9 @@ dependencies = [
  "jiff",
  "lunarlight-clock",
  "lunarlight-egress",
+ "lunarlight-egress-reqwest",
  "lunarlight-http",
+ "lunarlight-native",
  "lunarlight-secret",
  "lunarlight-socket",
  "lunarlight-store",
@@ -2789,6 +2791,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-egress-reqwest"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+dependencies = [
+ "hyper",
+ "hyper-util",
+ "lunarlight-egress",
+ "lunarlight-http",
+ "lunarlight-native",
+ "lunarlight-secret",
+ "reqwest",
+ "rustls",
+ "tokio",
+ "tokio-rustls",
+]
+
+[[package]]
 name = "lunarlight-feed"
 version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
@@ -2875,9 +2894,16 @@ version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
 dependencies = [
  "aws-lc-rs",
+ "lunarlight-egress",
+ "lunarlight-http",
+ "lunarlight-ip",
  "lunarlight-secret",
  "rustls",
+ "tokio",
+ "tokio-rustls",
+ "url",
  "webpki-roots",
+ "zeroize",
 ]
 
 [[package]]
