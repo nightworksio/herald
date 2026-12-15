@@ -191,7 +191,8 @@ fn a_connection_refuses_what_it_may_not_reach() {
 }
 
 #[test]
-fn a_public_connection_refuses_a_name_until_the_host_is_said_to_be_guarded() {
+fn a_public_connection_refuses_a_name_until_the_host_is_said_to_be_guarded_and_a_special_use_name_always()
+ {
     let asked = || Request::new(Method::Get, SecretText::plain("https://localhost:9/"));
     let http = hosted()
         .connect(Base::Public, &Outbound::default())
@@ -205,8 +206,18 @@ fn a_public_connection_refuses_a_name_until_the_host_is_said_to_be_guarded() {
     }
     let guarded = WasiHost::new([(EGRESS_GUARDED.to_owned(), "true".to_owned())], HELD);
     let http = guarded.connect(Base::Public, &Outbound::default()).unwrap();
-    assert!(!matches!(
+    assert!(matches!(
         wstd::runtime::block_on(http.send(asked())),
+        Err(error) if error.unanswered() == UnansweredKind::Refused
+    ));
+    let soon = Outbound {
+        total: jiff::SignedDuration::from_secs(1),
+        ..Outbound::default()
+    };
+    let http = guarded.connect(Base::Public, &soon).unwrap();
+    let public = Request::new(Method::Get, SecretText::plain("https://1.1.1.1:9/"));
+    assert!(!matches!(
+        wstd::runtime::block_on(http.send(public)),
         Err(error) if error.unanswered() == UnansweredKind::Refused
     ));
 }

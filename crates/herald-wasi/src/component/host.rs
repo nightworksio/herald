@@ -2,16 +2,22 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::future::{Future, ready};
 
-use herald_compose::{EGRESS_GUARDED, Host, KvAt, Reaching, SqlAt, UNOFFERED, Unoffered, plain};
+use herald_compose::{
+    EGRESS_GUARDED, Host, KvAt, Reached, Reaching, SqlAt, UNOFFERED, Unoffered, plain,
+};
 use herald_crypto::{RingSigner, RingVerifier};
 use herald_environment::{EnvSecrets, SystemClock};
 
 use herald_ports::{Base, Outbound};
 use lunarlight_clock::{DynTimer, Timer};
+use lunarlight_egress::{Egress, NoResolver, Outward, Policy, Proxy};
+use lunarlight_egress_spin::SpinHttp;
 use lunarlight_secret::{Secret, SecretError, Secrets};
 use send_wrapper::SendWrapper;
 
-use super::http::WasiHttp;
+/// The component's `Http`: `wasi:http` through Lunarlight's Spin egress,
+/// sending only what one connection may reach.
+pub(super) type WasiHttp = Reached<Egress<SpinHttp, NoResolver>>;
 
 /// Waiting, with the component's own monotonic clock.
 pub(super) struct WasiTimer;
@@ -131,8 +137,16 @@ impl Host for WasiHost {
 
     fn connect(&self, base: Base<'_>, outbound: &Outbound) -> Result<WasiHttp, String> {
         plain(outbound, "a WASI component")?;
-        Reaching::unresolved(base, self.var(EGRESS_GUARDED).as_deref())
-            .map(|reaching| WasiHttp::new(reaching, outbound))
+        let reaching = Reaching::unresolved(base, self.var(EGRESS_GUARDED).as_deref())?;
+        let policy = reaching.policy(outbound, Outward::NamesUnchecked);
+        let policy = Policy {
+            connect: policy.total,
+            proxy: Proxy::Direct,
+            ..policy
+        };
+        lunarlight_egress_spin::client(policy)
+            .map(|client| Reached::new(client, reaching))
+            .map_err(|unkept| unkept.to_string())
     }
 
     fn pauser(&self) -> Option<&dyn DynTimer> {

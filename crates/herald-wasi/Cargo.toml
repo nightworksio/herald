@@ -38,13 +38,15 @@ herald-records = { workspace = true, optional = true }
 herald-store-postgres = { workspace = true, optional = true }
 herald-testing = { workspace = true, optional = true }
 jiff = { workspace = true, optional = true }
+lunarlight-egress.workspace = true
+lunarlight-egress-spin.workspace = true
 send_wrapper = { version = "0.6", features = ["futures"] }
-http-body-util = "0.1"
 wasip2 = "2"
 wstd = "0.6"
 
 [target.'cfg(all(target_arch = "wasm32", target_os = "wasi"))'.dev-dependencies]
 herald-compose = { workspace = true, features = ["conformance"] }
+jiff.workspace = true
 
 [dependencies]
 lunarlight-clock.workspace = true

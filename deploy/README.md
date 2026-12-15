@@ -346,10 +346,12 @@ it runs on.
 ActivityPub fetches and delivers to whatever origin an actor names. The
 `wasi:http` component, Spin and Fastly Compute resolve names out of herald's
 sight, so herald can refuse a private address written literally but not a name
-that resolves to one. These hosts refuse every such fetch, and ActivityPub with
-it, until `HERALD_EGRESS_GUARDED` is `true`. Set it, in the environment or
-Fastly's Config Store, only once the host's own egress refuses private,
-loopback and link-local addresses. Routes to configured origins are unaffected.
+that resolves to one; the `wasi:http` component and Spin refuse a special-use
+name, such as `localhost`, as well. These hosts refuse every such fetch, and
+ActivityPub with it, until `HERALD_EGRESS_GUARDED` is `true`. Set it, in the
+environment or Fastly's Config Store, only once the host's own egress refuses
+private, loopback and link-local addresses. Routes to configured origins are
+unaffected.
 
 ## Spin
 

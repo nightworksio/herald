@@ -2090,9 +2090,10 @@ dependencies = [
  "herald-spin",
  "herald-store-postgres",
  "herald-testing",
- "http-body-util",
  "jiff",
  "lunarlight-clock",
+ "lunarlight-egress",
+ "lunarlight-egress-spin",
  "lunarlight-http",
  "lunarlight-secret",
  "lunarlight-store",
@@ -2823,6 +2824,17 @@ dependencies = [
  "rustls",
  "tokio",
  "tokio-rustls",
+]
+
+[[package]]
+name = "lunarlight-egress-spin"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+dependencies = [
+ "lunarlight-egress",
+ "lunarlight-http",
+ "url",
+ "wasip2 2.0.2+wasi-0.2.12",
 ]
 
 [[package]]

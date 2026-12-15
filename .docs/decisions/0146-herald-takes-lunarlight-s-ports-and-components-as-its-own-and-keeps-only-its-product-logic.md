@@ -258,6 +258,16 @@ the decisions above say:
   secret of `Authorization`, as the key's id is, so a request that is shown
   shows neither.
 
+- The `wasi:http` component, on Spin and every other host of it, sends
+  through Lunarlight's Spin egress, which waits in the host for each
+  answer, so requests awaited together are sent one after the other,
+  where herald's client let them overlap. A request on others' behalf to
+  a special-use name, such as `localhost`, is refused before it is sent,
+  even where `HERALD_EGRESS_GUARDED` is `true`. A failed request says what
+  Lunarlight's egress says of the host's error, where herald said what
+  its client said. A connection opens within the whole of `[http] total`,
+  as herald's did.
+
 ## Alternatives
 
 - **Keep herald's surface (ADR-0143).** Every port and value is defined
