@@ -2,12 +2,11 @@ use std::fmt;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use herald_ports::{
-    Binding, DynInfer, Heard, Infer, InferError, Inference, Outbound, Retry, Scrubber,
-};
+use herald_ports::{Binding, DynInfer, Heard, Infer, InferError, Inference, Outbound, Scrubber};
 use jiff::Timestamp;
 use lunarlight_clock::{Clock, DynTimer};
 use lunarlight_http::{Http, HttpError, Request, Response};
+use lunarlight_pace::{Decision, Hint, Retry, Wait};
 
 use crate::host::Host;
 
@@ -133,6 +132,26 @@ impl Clock for Deadlines {
     }
 }
 
+/// herald's decision whether a request is sent again, under the settings
+/// it holds: an answer longer than its request reads, which comes without
+/// its body, is not sent again, and every other answer is decided as the
+/// settings decide it.
+struct Deciding(Retry);
+
+impl Decision for Deciding {
+    fn decide(
+        &self,
+        sent: u32,
+        answer: &Result<Response, HttpError>,
+        hints: &[Hint],
+    ) -> Option<Wait> {
+        match answer {
+            Ok(response) if response.body.is_none() => None,
+            _ => self.0.decide(sent, answer, hints),
+        }
+    }
+}
+
 /// Each sending of a request a [`Counted`] sends again, as herald's one
 /// sending: counted, its secrets known to the scrubber and heard.
 struct Sending<'c, H>(&'c Counted<H>);
@@ -233,14 +252,15 @@ impl<H: Http> Http for Counted<H> {
         if let Some(scrubber) = &self.scrubber {
             scrubber.sent(&request);
         }
-        let (client, retry) = (Sending(self), self.retrying.retry);
+        let (client, decision) = (Sending(self), Deciding(self.retrying.retry));
         if let Some(deadlines) = self.retrying.deadlines.clone() {
             let retrying =
-                lunarlight_pace::Retrying::deciding(client, deadlines.clone(), timer, retry)
+                lunarlight_pace::Retrying::deciding(client, deadlines.clone(), timer, decision)
                     .until_read(move || deadlines.earliest());
             retrying.send(request).await
         } else {
-            let retrying = lunarlight_pace::Retrying::deciding_without_clock(client, timer, retry);
+            let retrying =
+                lunarlight_pace::Retrying::deciding_without_clock(client, timer, decision);
             retrying.send(request).await
         }
     }
@@ -275,6 +295,8 @@ impl Infer for Counted<Arc<dyn DynInfer>> {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use herald_ports::Asking as _;
     use jiff::SignedDuration;
     use lunarlight_http::{Headers, Method, UnansweredKind};
@@ -360,7 +382,7 @@ mod tests {
         let answers = failing(vec![Ok(status(200))]);
         let counted = Counted::scrubbed(answers, Arc::clone(&made), scrubber.clone())
             .hearing(heard.clone())
-            .retrying(Retrying::new(Retry::STANDARD, Some(timer.clone())));
+            .retrying(Retrying::new(Outbound::RETRY, Some(timer.clone())));
         let request = |token: &str| {
             Request::new(Method::Get, SecretText::plain("https://forge.example/x"))
                 .bearing(lunarlight_secret::Secret::named("FORGE_TOKEN", token))
@@ -377,7 +399,7 @@ mod tests {
         assert_eq!(made.load(Ordering::Relaxed), 1);
         assert_eq!(heard.noted().len(), 1);
         assert_eq!(scrubber.scrubbed("carried-token"), "[REDACTED:FORGE_TOKEN]");
-        assert_eq!(timer.waited(), Vec::<std::time::Duration>::new());
+        assert_eq!(timer.waited(), Vec::<Duration>::new());
     }
 
     struct Failing {
@@ -405,7 +427,7 @@ mod tests {
     fn a_request_it_may_repeat_is_sent_again_after_a_failure_that_may_pass() {
         let made = Arc::new(AtomicUsize::new(0));
         let timer = Arc::new(herald_testing::FakeTimer::default());
-        let retrying = Retrying::new(Retry::STANDARD, Some(timer.clone()));
+        let retrying = Retrying::new(Outbound::RETRY, Some(timer.clone()));
         let counted = Counted::new(
             failing(vec![
                 Ok(status(502)),
@@ -425,12 +447,9 @@ mod tests {
         assert_eq!(made.load(Ordering::Relaxed), 3);
         assert_eq!(
             timer.waited(),
-            [
-                std::time::Duration::from_secs(1),
-                std::time::Duration::from_secs(2)
-            ]
+            [Duration::from_secs(1), Duration::from_secs(2)]
         );
-        let shown = format!("{:?}", Retrying::new(Retry::STANDARD, None));
+        let shown = format!("{:?}", Retrying::new(Outbound::RETRY, None));
         assert!(shown.starts_with("Retrying { retry: "), "{shown}");
         assert!(shown.ends_with("waits: false }"), "{shown}");
     }
@@ -456,16 +475,16 @@ mod tests {
         let get = || Request::new(Method::Get, SecretText::plain("https://forge.example/x"));
         let post = Request::new(Method::Post, SecretText::plain("https://chat.example/x"));
         assert_eq!(
-            sent(Retrying::new(Retry::STANDARD, timer()), post),
+            sent(Retrying::new(Outbound::RETRY, timer()), post),
             (Ok(503), 1)
         );
         assert_eq!(
-            sent(Retrying::new(Retry::STANDARD, None), get()),
+            sent(Retrying::new(Outbound::RETRY, None), get()),
             (Ok(503), 1)
         );
         assert_eq!(sent(Retrying::NEVER, get()), (Ok(503), 1));
         assert_eq!(
-            sent(Retrying::new(Retry::STANDARD, timer()), get()),
+            sent(Retrying::new(Outbound::RETRY, timer()), get()),
             (Ok(503), 3)
         );
         let query = Request::new(
@@ -474,7 +493,7 @@ mod tests {
         )
         .repeatable();
         assert_eq!(
-            sent(Retrying::new(Retry::STANDARD, timer()), query),
+            sent(Retrying::new(Outbound::RETRY, timer()), query),
             (Ok(503), 3)
         );
     }
@@ -488,7 +507,7 @@ mod tests {
             let made = Arc::new(AtomicUsize::new(0));
             let timer = Arc::new(herald_testing::FakeTimer::default());
             let retrying =
-                Retrying::new(Retry::STANDARD, Some(timer.clone())).within(Some(deadlines.clone()));
+                Retrying::new(Outbound::RETRY, Some(timer.clone())).within(Some(deadlines.clone()));
             let counted = Counted::new(
                 failing(vec![Ok(status(503)), Ok(status(503)), Ok(status(503))]),
                 Arc::clone(&made),
@@ -519,6 +538,139 @@ mod tests {
         assert_eq!(sent(&deadlines), (3, 2));
         let shown = format!("{:?}", Retrying::NEVER.within(Some(deadlines)));
         assert!(shown.contains("bounded: true"), "{shown}");
+    }
+
+    fn answered(status: u16, headers: &[(&str, &str)]) -> Response {
+        Response::new(
+            status,
+            Headers::received(headers.iter().copied()),
+            Vec::new(),
+        )
+    }
+
+    fn unanswered(kind: UnansweredKind) -> Result<Response, HttpError> {
+        Err(HttpError::new(
+            kind,
+            &SecretText::plain("https://elsewhere.example"),
+            "why",
+        ))
+    }
+
+    fn waited(retry: Retry, sent: u32, answer: &Result<Response, HttpError>) -> Option<Duration> {
+        Deciding(retry).decide(sent, answer, &[]).map(Wait::after)
+    }
+
+    #[test]
+    fn a_failure_that_may_pass_is_waited_on_doubling_each_time() {
+        let retry = Retry {
+            attempts: 4,
+            ..Outbound::RETRY
+        };
+        for answer in [
+            Ok(answered(502, &[])),
+            unanswered(UnansweredKind::TimedOut),
+            unanswered(UnansweredKind::Unconnected),
+            unanswered(UnansweredKind::Broken),
+        ] {
+            assert_eq!(waited(retry, 0, &answer), Some(Duration::from_secs(1)));
+            assert_eq!(waited(retry, 1, &answer), Some(Duration::from_secs(2)));
+            assert_eq!(waited(retry, 2, &answer), Some(Duration::from_secs(4)));
+            assert_eq!(waited(retry, 3, &answer), None);
+        }
+    }
+
+    #[test]
+    fn a_success_a_lasting_failure_or_a_request_no_client_sends_is_not_sent_again() {
+        for answer in [
+            Ok(answered(200, &[])),
+            Ok(answered(304, &[])),
+            Ok(answered(403, &[])),
+            Ok(answered(429, &[("x-ratelimit-remaining", "0")])),
+            Ok(answered(404, &[("Retry-After", "1")])),
+            Ok(answered(501, &[])),
+            unanswered(UnansweredKind::Refused),
+            unanswered(UnansweredKind::Unsendable),
+        ] {
+            assert_eq!(waited(Outbound::RETRY, 0, &answer), None, "{answer:?}");
+        }
+        assert_eq!(waited(Retry::NEVER, 0, &Ok(answered(503, &[]))), None);
+    }
+
+    #[test]
+    fn an_answer_longer_than_its_request_reads_is_not_sent_again() {
+        let busy = |body: Option<Vec<u8>>| {
+            Ok(Response {
+                status: 503,
+                headers: Headers::new(),
+                body,
+            })
+        };
+        assert_eq!(
+            waited(Outbound::RETRY, 1, &busy(Some(Vec::new()))),
+            Some(Duration::from_secs(2))
+        );
+        assert_eq!(waited(Outbound::RETRY, 0, &busy(None)), None);
+        assert_eq!(waited(Outbound::RETRY, 2, &busy(Some(Vec::new()))), None);
+    }
+
+    #[test]
+    fn a_retry_after_is_waited_out_up_to_its_longest() {
+        for limited in [403, 429] {
+            let asked = Ok(answered(limited, &[("Retry-After", "30")]));
+            assert_eq!(
+                waited(Outbound::RETRY, 0, &asked),
+                Some(Duration::from_secs(30))
+            );
+        }
+        let asked = |after| Ok(answered(503, &[("Retry-After", after)]));
+        assert_eq!(
+            waited(Outbound::RETRY, 0, &asked("7")),
+            Some(Duration::from_secs(7))
+        );
+        assert_eq!(
+            waited(Outbound::RETRY, 1, &asked("60")),
+            Some(Duration::from_mins(1))
+        );
+        assert_eq!(waited(Outbound::RETRY, 0, &asked("61")), None);
+    }
+
+    #[test]
+    fn a_rate_limit_that_names_only_its_reset_is_not_waited_out() {
+        for limited in [403, 429] {
+            for reset in ["RateLimit-Reset", "X-RateLimit-Reset-After"] {
+                let answer = Ok(answered(
+                    limited,
+                    &[(reset, "5"), ("x-ratelimit-remaining", "0")],
+                ));
+                assert_eq!(
+                    waited(Outbound::RETRY, 0, &answer),
+                    None,
+                    "{limited} {reset}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_doubled_wait_is_never_longer_than_the_longest_retry_after() {
+        let retry = Outbound::retry(
+            Outbound::RETRIES_MOST,
+            Outbound::RETRY_WAIT_MOST,
+            SignedDuration::from_secs(10),
+        );
+        let failed = Ok(answered(500, &[]));
+        assert_eq!(waited(retry, 1, &failed), Some(Duration::from_secs(8)));
+        assert_eq!(waited(retry, 2, &failed), Some(Duration::from_secs(10)));
+        assert_eq!(waited(retry, 7, &failed), Some(Duration::from_secs(10)));
+        let longer_first = Outbound::retry(
+            Outbound::RETRIES,
+            SignedDuration::from_secs(4),
+            SignedDuration::from_secs(2),
+        );
+        let busy = Ok(answered(503, &[]));
+        assert_eq!(waited(longer_first, 0, &busy), Some(Duration::from_secs(2)));
+        assert_eq!(waited(longer_first, 1, &busy), Some(Duration::from_secs(2)));
+        assert_eq!(waited(longer_first, 2, &busy), None);
     }
 
     #[derive(Debug)]

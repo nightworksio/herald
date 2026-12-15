@@ -3,8 +3,7 @@
 
 use jiff::SignedDuration;
 use lunarlight_egress::{Proxy, Roots};
-
-use crate::retry::Retry;
+use lunarlight_pace::Retry;
 
 /// How herald's own requests reach the services a config names. None of it
 /// applies to the hosts herald reaches on others' behalf (ADR-0007).
@@ -40,6 +39,24 @@ impl Outbound {
     /// The most bytes of a response's body a config may let herald read:
     /// four times the default.
     pub const BODY_MOST: usize = Self::BODY * 4;
+    /// How many more times a request is sent where the config says
+    /// nothing.
+    pub const RETRIES: u32 = 2;
+    /// The most more times a config may send a request: four times the
+    /// default.
+    pub const RETRIES_MOST: u32 = Self::RETRIES * 4;
+    /// The first wait before a request is sent again where the config says
+    /// nothing.
+    pub const RETRY_WAIT: SignedDuration = SignedDuration::from_secs(1);
+    /// The longest first wait a config may set: four times the default.
+    pub const RETRY_WAIT_MOST: SignedDuration = SignedDuration::from_secs(4);
+    /// The longest `Retry-After` waited out where the config says nothing.
+    pub const RETRY_AFTER: SignedDuration = SignedDuration::from_mins(1);
+    /// The longest `Retry-After` a config may let herald wait out: four
+    /// times the default.
+    pub const RETRY_AFTER_MOST: SignedDuration = SignedDuration::from_mins(4);
+    /// How a request is sent again where the config says nothing.
+    pub const RETRY: Retry = Self::retry(Self::RETRIES, Self::RETRY_WAIT, Self::RETRY_AFTER);
     /// The settings where the config says nothing.
     pub const STANDARD: Self = Self {
         connect: Self::CONNECT,
@@ -47,7 +64,7 @@ impl Outbound {
         proxy: Proxy::Environment,
         roots: None,
         body: Self::BODY,
-        retry: Retry::STANDARD,
+        retry: Self::RETRY,
     };
     /// The most a connection to a host reached on others' behalf may take
     /// to open, whatever the config says (ADR-0007).
@@ -55,6 +72,23 @@ impl Outbound {
     /// The most a request to a host reached on others' behalf may take,
     /// whatever the config says (ADR-0007).
     pub const PUBLIC_TOTAL: SignedDuration = SignedDuration::from_secs(10);
+
+    /// How a request herald may repeat is sent again: `retries` more times
+    /// after its first, where it failed in a way that may pass, a time-out
+    /// included; first after `wait`, doubled before each time after and
+    /// never longer than `after`; or after the wait its `Retry-After` asks
+    /// for, where that is no longer than `after`. A rate limit that names
+    /// only when it resets is not waited out (ADR-0125).
+    #[must_use]
+    pub const fn retry(retries: u32, wait: SignedDuration, after: SignedDuration) -> Retry {
+        Retry {
+            attempts: retries.saturating_add(1),
+            wait: wait.unsigned_abs(),
+            longest: after.unsigned_abs(),
+            timed_out: true,
+            reset: false,
+        }
+    }
 
     /// These settings, taking `total` from `HERALD_TIMEOUT_MS` where the
     /// host sets it to a whole number of milliseconds.
@@ -94,6 +128,8 @@ impl Default for Outbound {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use lunarlight_secret::SecretText;
 
     use super::*;
@@ -123,7 +159,7 @@ mod tests {
                 pem: String::new(),
             }),
             body: Outbound::BODY_MOST,
-            retry: Retry::STANDARD,
+            retry: Outbound::RETRY,
         };
         assert_eq!(
             generous.public(),
@@ -149,5 +185,32 @@ mod tests {
         assert_eq!(small.public().body, 1024);
         assert_eq!(Outbound::BODY_MOST, 128 << 20);
         assert_eq!(brisk.public().total, SignedDuration::from_secs(2));
+    }
+
+    #[test]
+    fn a_request_is_sent_three_times_in_all_a_second_then_two_apart_and_a_time_out_again() {
+        assert_eq!(
+            Outbound::STANDARD.retry,
+            Retry {
+                attempts: 3,
+                wait: Duration::from_secs(1),
+                longest: Duration::from_mins(1),
+                timed_out: true,
+                reset: false,
+            }
+        );
+        assert_eq!(Outbound::RETRIES_MOST, 8);
+        assert_eq!(Outbound::RETRY_WAIT_MOST, SignedDuration::from_secs(4));
+        assert_eq!(Outbound::RETRY_AFTER_MOST, SignedDuration::from_mins(4));
+        let once = Outbound::retry(
+            0,
+            SignedDuration::from_secs(2),
+            SignedDuration::from_mins(3),
+        );
+        assert_eq!(once.attempts, 1);
+        assert_eq!(once.wait, Duration::from_secs(2));
+        assert_eq!(once.longest, Duration::from_mins(3));
+        let most = Outbound::retry(u32::MAX, Outbound::RETRY_WAIT, Outbound::RETRY_AFTER);
+        assert_eq!(most.attempts, u32::MAX);
     }
 }

@@ -18,7 +18,6 @@ mod markers;
 mod operator;
 mod outbound;
 mod record_options;
-mod retry;
 mod scrub;
 mod sql;
 mod store;
@@ -40,7 +39,6 @@ pub use markers::{MarkedThread, Markers, MarkersError, marker};
 pub use operator::{OPERATOR_TOKEN, OperatorToken};
 pub use outbound::Outbound;
 pub use record_options::RecordOptions;
-pub use retry::Retry;
 pub use scrub::{Kept, REDACTION, Scrubber};
 pub use sql::{BYTES, unbytes};
 pub use store::{

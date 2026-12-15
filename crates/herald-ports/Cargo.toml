@@ -24,7 +24,6 @@ lunarlight-store.workspace = true
 zeroize.workspace = true
 
 [dev-dependencies]
-lunarlight-backoff.workspace = true
 pollster.workspace = true
 
 [lints]
