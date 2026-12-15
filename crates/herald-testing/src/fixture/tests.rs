@@ -184,6 +184,23 @@ fn a_failed_send_records_nothing() {
     assert_eq!(recorder.fixture(&Scrub::default()), Ok(Fixture::default()));
 }
 
+/// Answers every request with a body longer than it reads.
+struct Longer;
+
+impl Http for Longer {
+    async fn send(&self, _: Request) -> Result<Response, HttpError> {
+        Ok(Response::new(200, lunarlight_http::Headers::new(), b"long".to_vec()).within(1))
+    }
+}
+
+#[test]
+fn a_response_longer_than_its_request_reads_is_handed_back_unrecorded() {
+    let recorder = Recorder::new(Longer);
+    let response = pollster::block_on(recorder.send(message("hi"))).unwrap();
+    assert_eq!((response.status, response.body), (200, None));
+    assert_eq!(recorder.fixture(&Scrub::default()), Ok(Fixture::default()));
+}
+
 #[test]
 fn an_answer_gives_back_its_body_as_it_was_recorded() {
     let answer = |body| Answer {

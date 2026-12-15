@@ -417,7 +417,10 @@ async fn a_connection_fetches_through_the_host_only_what_it_may_reach() {
     assert_eq!(response.status, 200);
     assert_eq!(response.whole(), b"POST https://api.example/v1/x 1 2");
     assert_eq!(
-        response.headers.get("x-public").map(SecretText::redacted),
+        response
+            .headers
+            .get("x-public")
+            .map(|value| value.expose().to_string()),
         Some("false".to_owned())
     );
     let other = SecretText::plain("https://other.example/");
@@ -456,7 +459,10 @@ async fn a_connection_fetches_through_the_host_only_what_it_may_reach() {
         .await
         .unwrap();
     assert_eq!(
-        fetched.headers.get("x-public").map(SecretText::redacted),
+        fetched
+            .headers
+            .get("x-public")
+            .map(|value| value.expose().to_string()),
         Some("true".to_owned())
     );
     assert!(

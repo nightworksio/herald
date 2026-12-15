@@ -118,6 +118,20 @@ async fn a_url_outside_the_reach_is_refused_with_its_secrets_redacted() {
 }
 
 #[tokio::test]
+async fn a_request_that_cannot_be_sent_as_written_never_leaves() {
+    let broken = Request::new(
+        Method::Get,
+        SecretText::plain("https://discord.com/api/v10/x"),
+    )
+    .header("X-Note", SecretText::plain("a\nb"));
+    let refused = http("https://discord.com/api/v10").send(broken).await;
+    assert!(
+        matches!(&refused, Err(error) if error.unanswered() == UnansweredKind::Unsendable),
+        "{refused:?}"
+    );
+}
+
+#[tokio::test]
 async fn a_redirect_is_answered_not_followed() {
     let (base, server) = serve(vec![answer(
         "302 Found",

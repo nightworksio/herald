@@ -61,6 +61,20 @@ async fn a_request_hung_up_before_its_body_is_complete_is_kept_as_read() {
 }
 
 #[tokio::test]
+async fn a_request_that_cannot_be_sent_as_written_never_leaves() {
+    let broken =
+        get("https://social.example/users/ana").header("X-Note", SecretText::plain("a\nb"));
+    let refused = PublicHttp::new(&Outbound::default())
+        .unwrap()
+        .send(broken)
+        .await;
+    assert!(
+        matches!(&refused, Err(error) if error.unanswered() == UnansweredKind::Unsendable),
+        "{refused:?}"
+    );
+}
+
+#[tokio::test]
 async fn a_url_without_a_host_is_refused_unsent() {
     let url = "data:text/plain,herald";
     assert_eq!(

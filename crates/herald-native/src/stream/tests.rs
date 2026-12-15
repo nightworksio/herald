@@ -85,6 +85,25 @@ async fn a_silent_server_is_given_up_on_after_the_bound() {
 }
 
 #[tokio::test]
+async fn tls_that_a_server_never_begins_is_given_up_on_after_the_connect_bound() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let held = tokio::spawn(async move { listener.accept().await.unwrap() });
+    let streams = NativeStreams::new(&Outbound {
+        connect: SignedDuration::from_millis(50),
+        ..Outbound::default()
+    })
+    .unwrap();
+    let opened = streams.open("localhost", port, Opening::Tls).await;
+    assert!(
+        matches!(&opened, Err(error) if error.unanswered() == UnansweredKind::TimedOut && error.reason() == "TLS did not begin in time"),
+        "{:?}",
+        opened.err()
+    );
+    drop(held.await.unwrap());
+}
+
+#[tokio::test]
 async fn nothing_listening_is_no_connection() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
