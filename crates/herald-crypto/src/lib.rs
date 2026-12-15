@@ -75,22 +75,25 @@ impl RingSigner {
                 Ok(hmac::sign(&key, message).as_ref().to_vec())
             }
             (Algorithm::Ed25519, SigningKey::Private(private)) => {
-                let der = private.pkcs8_der().expose();
-                let pair = Ed25519KeyPair::from_pkcs8_maybe_unchecked(der).map_err(|_| unread())?;
-                Ok(pair.sign(message).as_ref().to_vec())
+                Ed25519KeyPair::from_pkcs8_maybe_unchecked(private.pkcs8_der().expose())
+                    .ok()
+                    .map(|pair| pair.sign(message).as_ref().to_vec())
+                    .ok_or_else(unread)
             }
-            (Algorithm::RsaPkcs1Sha256, SigningKey::Private(private)) => {
-                let pair = self.rsa_pair(private).ok_or_else(unread)?;
-                let mut signature = vec![0; pair.public().modulus_len()];
-                pair.sign(
-                    &RSA_PKCS1_SHA256,
-                    &SystemRandom::new(),
-                    message,
-                    &mut signature,
-                )
-                .map_err(|_| unread())?;
-                Ok(signature)
-            }
+            (Algorithm::RsaPkcs1Sha256, SigningKey::Private(private)) => self
+                .rsa_pair(private)
+                .and_then(|pair| {
+                    let mut signature = vec![0; pair.public().modulus_len()];
+                    pair.sign(
+                        &RSA_PKCS1_SHA256,
+                        &SystemRandom::new(),
+                        message,
+                        &mut signature,
+                    )
+                    .ok()
+                    .map(|()| signature)
+                })
+                .ok_or_else(unread),
             _ => Err(CryptoError::Unsupported { algorithm }),
         }
     }
@@ -183,11 +186,10 @@ impl Sealer for RingSigner {
         sealing: Sealing<'_>,
         plain: &[u8],
     ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
-        ready(
-            sealed(key, sealing, plain).ok_or_else(|| CryptoError::Unsealable {
-                name: key.name().map(str::to_owned),
-            }),
-        )
+        let unsealable = CryptoError::Unsealable {
+            name: key.name().map(str::to_owned),
+        };
+        ready(sealed(key, sealing, plain).ok_or(unsealable))
     }
 
     fn open(

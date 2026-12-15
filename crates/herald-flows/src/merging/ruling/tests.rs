@@ -1,7 +1,7 @@
 use herald_core::merging::{CheckState, RoleLost};
 use herald_kinds::Proved;
 use herald_testing::{FakeSigner, FakeStore, ScriptedHttp};
-use lunarlight_rand::Undrawn;
+use lunarlight_rand::{Random, RandomError, Undrawn};
 use serde_json::json;
 
 use super::*;
@@ -304,6 +304,20 @@ fn the_marks_a_run_makes_are_written_at_once_and_a_head_a_rule_marked_is_never_m
     assert!(!stored.pulls[&2][0].into);
 }
 
+/// Draws sevens where it is told to, and nothing where it is not.
+struct Drawing(bool);
+
+impl Random for Drawing {
+    fn fill(&self, bytes: &mut [u8]) -> Result<(), RandomError> {
+        if self.0 {
+            bytes.fill(7);
+            Ok(())
+        } else {
+            Undrawn.fill(bytes)
+        }
+    }
+}
+
 #[test]
 fn marks_that_cannot_be_drawn_read_or_written_say_why_and_none_is_kept() {
     let queue = ruled(Runs::Herald);
@@ -315,8 +329,25 @@ fn marks_that_cannot_be_drawn_read_or_written_say_why_and_none_is_kept() {
     };
     let fake = FakeStore::default();
     let drawless =
-        said(&|ruled| pollster::block_on(recorded((&fake, &Undrawn), &queue, ruled, now())));
+        said(&|ruled| pollster::block_on(recorded((&fake, &Drawing(false)), &queue, ruled, now())));
     assert_eq!(drawless, [UNDRAWN]);
+    let drawing = FakeStore::default();
+    assert_eq!(
+        pollster::block_on(recorded(
+            (&drawing, &Drawing(true)),
+            &queue,
+            Vec::new(),
+            now()
+        )),
+        []
+    );
+    let drawn = pollster::block_on(recorded(
+        (&drawing, &Drawing(true)),
+        &queue,
+        vec![entering(1, "h1")],
+        now(),
+    ));
+    assert_eq!(drawn[0].recorded, Some(Ok(())));
     let raced = said(&|ruled| {
         pollster::block_on(recorded(
             (&Judging::Conflicting, &FakeSigner),

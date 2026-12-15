@@ -178,9 +178,10 @@ impl Signer for FakeSigner {
                 &[1, 0, 1],
             ),
         };
-        public.map_err(|_| CryptoError::Refused {
+        let unread = CryptoError::Refused {
             name: key.name().map(str::to_owned),
-        })
+        };
+        public.ok().ok_or(unread)
     }
 }
 
