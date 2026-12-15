@@ -270,3 +270,8 @@ the decisions above say:
   reaches herald's code at the next revision.
 - A deployment that keeps its records on a branch rewrites them once.
 - The logs and previews show secrets as `[REDACTED:NAME]`.
+- `herald-arch` judges what a crate reaches by the graph a build of that
+  crate alone holds, with its own features, as `cargo tree` resolves it. A
+  Lunarlight crate that turns a feature on for the whole workspace, as
+  `lunarlight-egress-tokio` turns on `lunarlight-rand`'s `system`, counts
+  against the crates whose own build holds it, and no other.

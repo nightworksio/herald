@@ -55,7 +55,7 @@ fn a_workspace_is_read_with_its_kinds_reach_and_clippy_configs() -> io::Result<(
         .other_options(vec!["--offline".to_owned()])
         .exec()
         .map_err(io::Error::other)?;
-    let workspace = Workspace::from_metadata(&metadata);
+    let workspace = Workspace::from_metadata(&metadata)?;
 
     let app = workspace
         .packages
@@ -95,5 +95,48 @@ fn a_workspace_is_read_with_its_kinds_reach_and_clippy_configs() -> io::Result<(
     assert_eq!(configured, ["deep"]);
     assert!(workspace.has("testkit"));
     assert!(!workspace.has("missing"));
+    Ok(())
+}
+
+#[test]
+fn a_package_reaches_only_what_a_build_of_it_alone_turns_on() -> io::Result<()> {
+    let root = tempfile::tempdir()?;
+    let root = root.path();
+    write(
+        root,
+        "Cargo.toml",
+        "[workspace]\nresolver = \"3\"\nmembers = [\"core\", \"wide\", \"runtime\"]\n",
+    )?;
+    member(
+        root,
+        "core",
+        "[dependencies]\nruntime = { path = \"../runtime\", optional = true }\n\n[features]\nsystem = [\"dep:runtime\"]\n",
+    )?;
+    member(
+        root,
+        "wide",
+        "[dependencies]\ncore = { path = \"../core\", features = [\"system\"] }\n",
+    )?;
+    member(root, "runtime", "")?;
+
+    let metadata = MetadataCommand::new()
+        .manifest_path(root.join("Cargo.toml"))
+        .other_options(vec!["--offline".to_owned()])
+        .exec()
+        .map_err(io::Error::other)?;
+    let workspace = Workspace::from_metadata(&metadata)?;
+
+    let reaches = |name: &str| {
+        workspace
+            .packages
+            .iter()
+            .find(|package| package.name == name)
+            .map(|package| package.reaches.iter().cloned().collect::<Vec<_>>())
+    };
+    assert_eq!(reaches("core"), Some(vec![]));
+    assert_eq!(
+        reaches("wide"),
+        Some(vec!["core".to_owned(), "runtime".to_owned()])
+    );
     Ok(())
 }
