@@ -20,7 +20,7 @@ pub(super) fn mailed(config: &Config, layer: &Layer, findings: &mut Findings) {
             continue;
         };
         let name = name.as_str();
-        let port = dial.port;
+        let port = dial.port();
         match layer.smtp {
             Smtp::Unoffered => {
                 findings.gaps.push(gap(
@@ -47,7 +47,7 @@ pub(super) fn mailed(config: &Config, layer: &Layer, findings: &mut Findings) {
                 layer.name
             )),
         }
-        if let (Opening::StartTls, Upgrade::Unknown(why)) = (dial.opening, layer.upgrade) {
+        if let (Opening::StartTls, Upgrade::Unknown(why)) = (Opening::of(&dial), layer.upgrade) {
             findings.notes.push(format!(
                 "The destination {name} sends by SMTP over a connection upgraded to TLS in place (tls = \"starttls\") on the {} layer, where {why}; tls = \"implicit\" (port 465), TLS from the first byte, leaves nothing to upgrade and is the one to use there where the server takes it.",
                 layer.name

@@ -18,7 +18,7 @@ release to discord, sample release (plain):
 ```text
 release to discord, sample release (plain):
   post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
@@ -41,7 +41,7 @@ release to discord, sample release (pre-release):
 ```text
 release to discord, sample release (pre-release):
   post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
@@ -99,43 +99,43 @@ release to discord, sample release (long):
 ```text
 release to discord, sample release (long):
   post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"Release","style":5,"type":2,"url":"https://example.org/release"},{"label":"Changelog","style":5,"type":2,"url":"https://example.org/changelog"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
   chunk 1:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[]},"content":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n-…
   chunk 2:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[]},"content":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n-…
   chunk 3:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[]},"content":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n-…
   chunk 4:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[]},"content":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n-…
   chunk 5:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[]},"content":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n-…
   chunk 6:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
 … cut here; `herald preview --destination discord --kind release --sample long --format wire` prints it all
 ```
@@ -153,7 +153,7 @@ release to discord, sample release (no-body):
 ```text
 release to discord, sample release (no-body):
   post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
@@ -178,7 +178,7 @@ package-version to discord, sample package-version (plain):
 ```text
 package-version to discord, sample package-version (plain):
   post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
@@ -201,7 +201,7 @@ package-version to discord, sample package-version (pre-release):
 ```text
 package-version to discord, sample package-version (pre-release):
   post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
@@ -260,43 +260,43 @@ package-version to discord, sample package-version (long):
 ```text
 package-version to discord, sample package-version (long):
   post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"Release","style":5,"type":2,"url":"https://example.org/release"},{"label":"Changelog","style":5,"type":2,"url":"https://example.org/changelog"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
   chunk 1:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[]},"content":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n-…
   chunk 2:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[]},"content":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n-…
   chunk 3:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[]},"content":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n-…
   chunk 4:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[]},"content":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n-…
   chunk 5:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[]},"content":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n-…
   chunk 6:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
 … cut here; `herald preview --destination discord --kind package-version --sample long --format wire` prints it all
 ```
@@ -314,7 +314,7 @@ package-version to discord, sample package-version (no-body):
 ```text
 package-version to discord, sample package-version (no-body):
   post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
@@ -337,7 +337,7 @@ feed-entry to discord, sample feed-entry (plain):
 ```text
 feed-entry to discord, sample feed-entry (plain):
   post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
@@ -395,43 +395,43 @@ feed-entry to discord, sample feed-entry (long):
 ```text
 feed-entry to discord, sample feed-entry (long):
   post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"Read","style":5,"type":2,"url":"https://example.org/entry"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a …
   chunk 1:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[]},"content":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n-…
   chunk 2:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[]},"content":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n-…
   chunk 3:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[]},"content":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n-…
   chunk 4:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[]},"content":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n-…
   chunk 5:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[]},"content":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n-…
   chunk 6:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
 … cut here; `herald preview --destination discord --kind feed-entry --sample long --format wire` prints it all
 ```
@@ -452,7 +452,7 @@ message to discord, sample message (plain):
 ```text
 message to discord, sample message (plain):
   post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
@@ -510,43 +510,43 @@ message to discord, sample message (long):
 ```text
 message to discord, sample message (long):
   post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"Release","style":5,"type":2,"url":"https://example.org/release"},{"label":"Changelog","style":5,"type":2,"url":"https://example.org/changelog"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
   chunk 1:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[]},"content":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n-…
   chunk 2:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[]},"content":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n-…
   chunk 3:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[]},"content":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n-…
   chunk 4:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[]},"content":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n-…
   chunk 5:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[]},"content":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n-…
   chunk 6:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
 … cut here; `herald preview --destination discord --kind message --sample long --format wire` prints it all
 ```
@@ -567,7 +567,7 @@ run to discord, sample run (plain):
 ```text
 run to discord, sample run (plain):
   post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
@@ -625,43 +625,43 @@ run to discord, sample run (long):
 ```text
 run to discord, sample run (long):
   post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"run","style":5,"type":2,"url":"https://example.org/run"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a …
   chunk 1:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[]},"content":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n-…
   chunk 2:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[]},"content":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n-…
   chunk 3:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[]},"content":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n-…
   chunk 4:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[]},"content":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n-…
   chunk 5:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[]},"content":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n-…
   chunk 6:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
 … cut here; `herald preview --destination discord --kind run --sample long --format wire` prints it all
 ```
@@ -679,7 +679,7 @@ run to discord, sample run (no-body):
 ```text
 run to discord, sample run (no-body):
   post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
@@ -702,7 +702,7 @@ alert to discord, sample alert (plain):
 ```text
 alert to discord, sample alert (plain):
   post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
@@ -723,7 +723,7 @@ alert to discord, sample alert (long):
 ```text
 alert to discord, sample alert (long):
   post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
@@ -748,7 +748,7 @@ pull-request to discord, sample pull-request (plain):
 ```text
 pull-request to discord, sample pull-request (plain):
   post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
@@ -771,7 +771,7 @@ pull-request to discord, sample pull-request (long):
 ```text
 pull-request to discord, sample pull-request (long):
   post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
@@ -795,7 +795,7 @@ issue to discord, sample issue (plain):
 ```text
 issue to discord, sample issue (plain):
   post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
@@ -817,7 +817,7 @@ issue to discord, sample issue (long):
 ```text
 issue to discord, sample issue (long):
   post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
@@ -840,7 +840,7 @@ milestone to discord, sample milestone (plain):
 ```text
 milestone to discord, sample milestone (plain):
   post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
@@ -861,7 +861,7 @@ milestone to discord, sample milestone (pre-release):
 ```text
 milestone to discord, sample milestone (pre-release):
   post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
@@ -919,43 +919,43 @@ milestone to discord, sample milestone (long):
 ```text
 milestone to discord, sample milestone (long):
   post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"milestone","style":5,"type":2,"url":"https://example.org/milestone"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
   chunk 1:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[]},"content":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n-…
   chunk 2:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[]},"content":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n-…
   chunk 3:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[]},"content":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n-…
   chunk 4:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[]},"content":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n-…
   chunk 5:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[]},"content":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n-…
   chunk 6:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
 … cut here; `herald preview --destination discord --kind milestone --sample long --format wire` prints it all
 ```
@@ -973,7 +973,7 @@ milestone to discord, sample milestone (no-body):
 ```text
 milestone to discord, sample milestone (no-body):
   post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
@@ -999,7 +999,7 @@ deployment to discord, sample deployment (plain):
 ```text
 deployment to discord, sample deployment (plain):
   post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
@@ -1058,43 +1058,43 @@ deployment to discord, sample deployment (long):
 ```text
 deployment to discord, sample deployment (long):
   post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"environment","style":5,"type":2,"url":"https://example.org/environment"},{"label":"log","style":5,"type":2,"url":"https://example.org/log"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n-…
   chunk 1:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[]},"content":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n-…
   chunk 2:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[]},"content":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n-…
   chunk 3:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[]},"content":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n-…
   chunk 4:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[]},"content":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n-…
   chunk 5:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
     {"allowed_mentions":{"parse":[]},"content":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n-…
   chunk 6:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&thread_id=0
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&thread_id=0
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
 … cut here; `herald preview --destination discord --kind deployment --sample long --format wire` prints it all
 ```
@@ -1114,7 +1114,7 @@ deployment to discord, sample deployment (no-body):
 ```text
 deployment to discord, sample deployment (no-body):
   post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
@@ -1157,7 +1157,7 @@ report to discord, report daily (sample view):
 ```text
 report to discord, report daily (sample view):
   post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
@@ -1181,7 +1181,7 @@ nudge to discord, sample nudge (plain):
 ```text
 nudge to discord, sample nudge (plain):
   post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
@@ -1202,7 +1202,7 @@ nudge to discord, sample nudge (long):
 ```text
 nudge to discord, sample nudge (long):
   post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
@@ -1225,7 +1225,7 @@ rerun to discord, sample rerun (plain):
 ```text
 rerun to discord, sample rerun (plain):
   post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
@@ -1247,7 +1247,7 @@ rerun to discord, sample rerun (long):
 ```text
 rerun to discord, sample rerun (long):
   post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
@@ -1271,7 +1271,7 @@ dequeued to discord, sample dequeued (plain):
 ```text
 dequeued to discord, sample dequeued (plain):
   post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
@@ -1292,7 +1292,7 @@ dequeued to discord, sample dequeued (long):
 ```text
 dequeued to discord, sample dequeued (long):
   post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
@@ -1315,7 +1315,7 @@ readiness to discord, sample readiness (plain):
 ```text
 readiness to discord, sample readiness (plain):
   post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
@@ -1336,7 +1336,7 @@ readiness to discord, sample readiness (long):
 ```text
 readiness to discord, sample readiness (long):
   post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
+    POST [REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     

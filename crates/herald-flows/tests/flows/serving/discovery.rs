@@ -26,8 +26,8 @@ fn federated(keys: &[&str]) -> Config {
     .unwrap()
 }
 
-fn multikey(key: &str) -> String {
-    ed25519_public(&key.as_bytes().try_into().unwrap())
+fn multikey(key: [u8; 32]) -> String {
+    ed25519_public(&key)
 }
 
 fn document(world: &World) -> serde_json::Value {
@@ -120,21 +120,25 @@ fn a_key_set_the_store_cannot_read_or_write_is_not_served() {
 
 #[test]
 fn a_federation_key_that_is_no_ed25519_key_or_cannot_be_read_is_not_served() {
-    for (key, why) in [
-        (
-            "HERALD_KEY_RSA",
-            "the federation key HERALD_KEY_RSA is not an Ed25519 key",
-        ),
-        (
-            "BAD",
-            "the federation key cannot be read: the secret BAD is not a key for this signature; give a private key as PEM, PKCS#8 or an RSA key's PKCS#1",
-        ),
-    ] {
+    for key in ["HERALD_KEY_RSA", "BAD"] {
         let world = World::with(federated(&[key]), Script::default());
         let answered = world.answer(&get("/.well-known/herald"));
         assert_eq!(answered.reply.status, 500, "{key}");
-        assert_eq!(answered.refused.as_deref(), Some(why));
+        assert_eq!(
+            answered.refused,
+            Some(format!(
+                "the federation key cannot be read: the key {key} is not a key EdDSA signs or verifies with; give an Ed25519 key"
+            ))
+        );
     }
+    let mut world = World::with(federated(&["HERALD_KEY_NEW"]), Script::default());
+    world.broken = Broken::Public;
+    let answered = world.answer(&get("/.well-known/herald"));
+    assert_eq!(answered.reply.status, 500);
+    assert_eq!(
+        answered.refused.as_deref(),
+        Some("the federation key HERALD_KEY_NEW is not an Ed25519 key")
+    );
 }
 
 #[test]
@@ -252,12 +256,11 @@ fn the_key_set_is_proved_by_its_oldest_key_so_a_peer_pinning_it_takes_the_set() 
     );
     let found = document(&world);
     let proof = &found["keys"]["proof"];
-    let oldest: [u8; 32] = OLD_KEY.as_bytes().try_into().unwrap();
     assert_eq!(
         proof["verificationMethod"],
-        herald_peers::keys::method("herald.example", &oldest)
+        herald_peers::keys::method("herald.example", &OLD_KEY)
     );
     let signature =
         herald_peers::multibase::decode(proof["proofValue"].as_str().unwrap(), 4096).unwrap();
-    assert!(signature.starts_with(&[b"Ed25519|".as_slice(), OLD_KEY.as_bytes(), b"|"].concat()));
+    assert!(signature.starts_with(&[b"Ed25519|".as_slice(), OLD_KEY.as_slice(), b"|"].concat()));
 }

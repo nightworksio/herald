@@ -2,7 +2,9 @@
 //! its device flow or by its web redirect, and reads with the viewer's own
 //! token the repositories they administer (ADR-0099 decision 6).
 
-use herald_ports::{Boxed, DynHttp, OperatorToken, Secret};
+use herald_ports::{Boxed, OperatorToken};
+use lunarlight_http::DynHttp;
+use lunarlight_secret::Secret;
 
 use crate::rerunning::SignsIn;
 use crate::source::Unpolled;
@@ -43,7 +45,7 @@ pub struct Exchanging<'a> {
     /// The PKCE verifier.
     pub verifier: &'a str,
     /// The client secret.
-    pub secret: &'a Secret,
+    pub secret: &'a Secret<String>,
 }
 
 /// What signs a viewer in at a forge and reads, with their token, whether

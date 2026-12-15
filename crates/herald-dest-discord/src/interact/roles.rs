@@ -1,7 +1,9 @@
 //! The roles a subscription gives: given, taken, listed and made.
 
 use herald_core::{Phrase, unreserved};
-use herald_ports::{Method, Request, Response, SecretText};
+use herald_ports::Answered as _;
+use lunarlight_http::{Method, Request, Response};
+use lunarlight_secret::SecretText;
 use serde_json::{Value, json};
 
 use super::{Interacting, accepted, text};
@@ -69,7 +71,7 @@ impl Interacting {
 /// What Discord said, where it did not list them.
 pub fn listed(response: &Response) -> Result<Vec<(String, String)>, String> {
     accepted(response)?;
-    let body: Value = serde_json::from_slice(&response.body).unwrap_or(Value::Null);
+    let body: Value = serde_json::from_slice(response.whole()).unwrap_or(Value::Null);
     Ok(body
         .as_array()
         .map(|roles| {
@@ -90,7 +92,7 @@ pub fn listed(response: &Response) -> Result<Vec<(String, String)>, String> {
 /// What Discord said, where it made none.
 pub fn made(response: &Response) -> Result<(String, String), String> {
     accepted(response)?;
-    let body: Value = serde_json::from_slice(&response.body).unwrap_or(Value::Null);
+    let body: Value = serde_json::from_slice(response.whole()).unwrap_or(Value::Null);
     match (text(&body, "id"), text(&body, "name")) {
         (Some(id), Some(name)) => Ok((id.to_owned(), name.to_owned())),
         _ => Err("Discord answered with no role".to_owned()),

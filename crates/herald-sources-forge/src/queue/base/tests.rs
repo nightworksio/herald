@@ -1,6 +1,6 @@
 use herald_core::{BaseKey, SourceName, Validators};
-use herald_ports::Response;
 use herald_testing::ScriptedHttp;
+use lunarlight_http::{Headers, Response};
 use serde_json::{Value, json};
 
 use super::*;
@@ -13,11 +13,8 @@ fn answer(status: u16, body: &Value) -> Response {
 fn tagged(status: u16, body: &Value, etag: Option<&str>) -> Response {
     Response {
         status,
-        headers: etag
-            .map(|etag| ("etag".to_owned(), etag.to_owned()))
-            .into_iter()
-            .collect(),
-        body: body.to_string().into_bytes(),
+        headers: Headers::received(etag.map(|etag| ("etag".to_owned(), etag.to_owned()))),
+        body: Some(body.to_string().into_bytes()),
     }
 }
 
@@ -31,12 +28,7 @@ fn read(
         ..SourceOptions::default()
     };
     let origin = Origin::new(forge, &options, "o/r");
-    let found = pollster::block_on(based(
-        &Erased(http as &dyn DynHttp),
-        (&origin, None),
-        branch,
-        kept,
-    ));
+    let found = pollster::block_on(based(http as &dyn DynHttp, (&origin, None), branch, kept));
     assert_eq!(
         crate::declared::undeclared(forge, origin.api(), &http.called()),
         Vec::<String>::new()

@@ -209,7 +209,7 @@ fn a_living_route_that_cannot_edit_posts_each_window_anew_beside_one_that_edits(
             200,
             &page("Change", "PUBLIC", "2026-10-30T11:00:00Z"),
         ),
-        ("«secret:HERALD_SLACK_WEBHOOK»", 200, "ok"),
+        ("[REDACTED:HERALD_SLACK_WEBHOOK]", 200, "ok"),
         POSTED,
         PINNED,
         WHO,
@@ -896,7 +896,7 @@ fn a_release_that_turns_ready_is_told_to_each_audience_once_and_only_as_its_boar
             "blocked_by = [\"failed\"]",
             &format!("blocked_by = [\"failed\"], withheld = \"{withheld}\""),
         ));
-        let slack = ("«secret:HERALD_SLACK_WEBHOOK»", 200, "ok");
+        let slack = ("[REDACTED:HERALD_SLACK_WEBHOOK]", 200, "ok");
         let script = Script::answering(&[if public { slack } else { POSTED }]);
         let swept = round(&config, &store, &script, NOON);
         let mut wanted = vec![(

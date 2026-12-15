@@ -10,8 +10,12 @@ use herald_core::{
     hand_over_capability,
 };
 use herald_kinds::{Approval, HandOver, TokenApprover};
-use herald_ports::{Actions, Clock, Http, Signer, Store, Version};
+use herald_ports::{Actions, Store, Version};
 use jiff::Timestamp;
+use lunarlight_clock::Clock;
+use lunarlight_crypto::{Sealer, Signer};
+use lunarlight_http::Http;
+use lunarlight_rand::Random;
 
 use super::signing::{SOURCELESS, written};
 use super::steps::approvable;
@@ -33,7 +37,7 @@ const ENDED: &str = "your stored Approve token has ended, so herald deleted it; 
 /// The press's offer, as read, and the version it was read at.
 type Pressing<'a, A> = (&'a A, Offer, Version);
 
-impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
+impl<S: Store, C: Clock, G: Signer + Sealer + Random, H: Http> Press<'_, '_, S, C, G, H> {
     /// The Review press of `person`, known on the forge as `login`, on the
     /// source `name`, whose `approver` approves with stored tokens.
     pub(super) async fn stored<A: Actions>(
@@ -132,8 +136,8 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
         let drawn = self
             .ports
             .signer
-            .random(CAPABILITY_BYTES)
-            .await
+            .bytes(CAPABILITY_BYTES)
+            .ok()
             .filter(|drawn| drawn.len() == CAPABILITY_BYTES)
             .ok_or("no capability could be drawn")?;
         let capability = hand_over_capability(&drawn);
@@ -266,7 +270,10 @@ pub(super) fn standing(
 async fn held_to<A: Actions>(
     actions: &A,
     approver: &dyn TokenApprover,
-    (api, token): (&dyn herald_ports::DynHttp, &herald_ports::Secret),
+    (api, token): (
+        &dyn lunarlight_http::DynHttp,
+        &lunarlight_secret::Secret<String>,
+    ),
     (record, login, now): (&ApproveToken, &str, Timestamp),
 ) -> Result<(), Result<String, String>> {
     let Err(unowned) = owned(approver, (api, token), login, now).await else {

@@ -6,9 +6,11 @@ use herald_core::{Facts, Sent, Step, base64_of};
 use herald_dest_email::{Email, GRAPH_BYTES, Graph, Registered};
 use herald_kinds::{Probe, Reach};
 use herald_oauth::microsoft::Cloud;
-use herald_ports::{Base, Method, Secret};
+use herald_ports::Base;
 use herald_testing::ScriptedHttp;
 use jiff::SignedDuration;
+use lunarlight_http::Method;
+use lunarlight_secret::Secret;
 use serde_json::json;
 
 use crate::common::{
@@ -20,7 +22,7 @@ fn app(cloud: Cloud, tenant: &str) -> Registered {
         cloud,
         tenant: tenant.to_owned(),
         client_id: "0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9".to_owned(),
-        client_secret: Secret::new("GRAPH_CLIENT_SECRET", ["cl1", "3nt"].concat()),
+        client_secret: Secret::named("GRAPH_CLIENT_SECRET", ["cl1", "3nt"].concat()),
     }
 }
 
@@ -72,7 +74,7 @@ fn an_app_signs_in_once_and_each_part_is_sent_whole_in_base64_from_its_user_s_ma
         assert_eq!(header(send, "Content-Type").as_deref(), Some("text/plain"));
         assert_eq!(
             header(send, "Authorization").as_deref(),
-            Some("Bearer «secret:the Microsoft Graph sender's token»")
+            Some("Bearer [REDACTED:the Microsoft Graph sender's token]")
         );
         let message = body(send);
         assert!(

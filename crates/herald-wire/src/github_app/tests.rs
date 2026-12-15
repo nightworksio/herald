@@ -1,25 +1,21 @@
-use herald_ports::{HttpError, Response};
+use herald_testing::{ScriptedHttp, unscripted};
+use lunarlight_http::{Headers, Response};
 use serde_json::{Value, json};
 
 use super::*;
-use herald_testing::ScriptedHttp;
 
 const API: &str = "https://api.github.com";
 
 fn answer(status: u16, body: &Value) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }
+    Response::new(status, Headers::new(), body.to_string().into_bytes())
 }
 
 fn token() -> Value {
     json!({ "token": "ghs_minted", "expires_at": "2026-11-16T13:00:00Z" })
 }
 
-fn jwt_of() -> Secret {
-    Secret::new("JWT", "header.claims.signature")
+fn jwt_of() -> Secret<String> {
+    Secret::named("JWT", "header.claims.signature")
 }
 
 fn mint(
@@ -50,8 +46,8 @@ fn an_app_asserts_itself_with_an_rs256_jwt_issued_a_minute_back_for_nine_minutes
         })
     );
     let signed = jwt("JWT", &assertion, &[0xfb, 0xff]);
-    assert_eq!(signed.expose(), format!("{assertion}.-_8"));
-    assert_eq!(signed.name(), "JWT");
+    assert_eq!(signed.expose().as_str(), format!("{assertion}.-_8"));
+    assert_eq!(signed.name(), Some("JWT"));
 }
 
 #[test]
@@ -63,7 +59,7 @@ fn an_owner_s_installation_is_looked_up_as_an_organization_then_a_user_and_minte
     ]);
     let minted = mint(&scripted, Installation::Owner("wessel"), None).unwrap();
     assert_eq!(minted.token.expose(), "ghs_minted");
-    assert_eq!(minted.token.name(), "herald");
+    assert_eq!(minted.token.name(), Some("herald"));
     assert_eq!(minted.installation, 42);
     assert_eq!(
         minted.expires,
@@ -153,12 +149,16 @@ fn an_app_installed_nowhere_or_refused_mints_nothing_and_says_why() {
     let scripted = ScriptedHttp::new(Vec::new());
     assert_eq!(
         mint(&scripted, Installation::Fixed(1), None),
-        Err(Unminted::Unreachable(HttpError::TimedOut.to_string()))
+        Err(Unminted::Unreachable(
+            unscripted("https://api.github.com/app/installations/1/access_tokens").to_string()
+        ))
     );
     let scripted = ScriptedHttp::new(Vec::new());
     assert_eq!(
         mint(&scripted, Installation::Owner("o"), None),
-        Err(Unminted::Unreachable(HttpError::TimedOut.to_string()))
+        Err(Unminted::Unreachable(
+            unscripted("https://api.github.com/orgs/o/installation").to_string()
+        ))
     );
     assert_eq!(Unminted::Unreachable("down".to_owned()).to_string(), "down");
     assert_eq!(Unminted::Unreadable("odd".to_owned()).to_string(), "odd");
@@ -200,7 +200,7 @@ fn a_narrowed_token_names_its_permissions_and_repositories_and_a_whole_one_sends
     let request = &scripted.requests()[0];
     assert_eq!(request.body, narrowed.body().as_bytes());
     assert!(request.headers.iter().any(|(name, value)| {
-        name == "Content-Type" && value.expose() == herald_core::media::JSON
+        name == "Content-Type" && value.expose().as_str() == herald_core::media::JSON
     }));
     let scripted = ScriptedHttp::new(vec![answer(201, &token())]);
     mint(&scripted, Installation::Fixed(9), None).unwrap();
@@ -246,7 +246,7 @@ fn a_narrowed_token_holding_more_than_re_running_on_the_one_repository_is_refuse
 fn a_token_is_revoked_with_itself_and_a_failed_revocation_is_said() {
     for (status, revoked_now) in [(204, true), (500, false)] {
         let wide = Wide(
-            Secret::new("github_apps.rerun", "ghs_minted"),
+            Secret::named("github_apps.rerun", "ghs_minted"),
             RERUN_PERMISSIONS.permissions,
         );
         let scripted = ScriptedHttp::new(vec![answer(status, &json!({}))]);
@@ -256,14 +256,14 @@ fn a_token_is_revoked_with_itself_and_a_failed_revocation_is_said() {
         assert_eq!(requests.len(), 1);
         assert_eq!(requests[0].method, Method::Delete);
         assert_eq!(
-            requests[0].url.expose(),
+            requests[0].url.expose().as_str(),
             format!("{API}/installation/token")
         );
         let bearer: Vec<String> = requests[0]
             .headers
             .iter()
             .filter(|(name, _)| name.eq_ignore_ascii_case("authorization"))
-            .map(|(_, value)| value.expose())
+            .map(|(_, value)| value.expose().to_string())
             .collect();
         assert_eq!(bearer, ["Bearer ghs_minted"]);
     }
@@ -287,7 +287,7 @@ fn an_installation_s_app_is_named_by_its_lookup_or_asked_for_by_its_id() {
         answer(200, &json!({ "id": 9 })),
         answer(404, &json!({})),
     ]);
-    let erased = Erased(&scripted as &dyn DynHttp);
+    let erased = &scripted as &dyn DynHttp;
     let app = |id| pollster::block_on(app_of(&erased, (API, id), &jwt_of()));
     assert_eq!(app(9), Ok(90));
     assert!(matches!(app(9), Err(Unminted::Unreadable(ref reason)) if reason.contains("no App")));
@@ -298,18 +298,22 @@ fn an_installation_s_app_is_named_by_its_lookup_or_asked_for_by_its_id() {
 #[test]
 fn an_app_lookup_or_a_revocation_that_reaches_nothing_or_reads_nothing_says_so() {
     let unreached = ScriptedHttp::new(Vec::new());
-    let erased = Erased(&unreached as &dyn DynHttp);
+    let erased = &unreached as &dyn DynHttp;
     assert_eq!(
         pollster::block_on(app_of(&erased, (API, 9), &jwt_of())),
-        Err(Unminted::Unreachable(HttpError::TimedOut.to_string()))
+        Err(Unminted::Unreachable(
+            unscripted("https://api.github.com/app/installations/9").to_string()
+        ))
     );
-    let token = Secret::new("github_apps.rerun", "ghs_minted");
+    let token = Secret::named("github_apps.rerun", "ghs_minted");
     assert_eq!(
         pollster::block_on(revoked(&unreached, API, &token)),
-        Err(Unminted::Unreachable(HttpError::TimedOut.to_string()))
+        Err(Unminted::Unreachable(
+            unscripted("https://api.github.com/installation/token").to_string()
+        ))
     );
     let unread = ScriptedHttp::new(vec![answer(200, &json!({ "id": "x" }))]);
-    let erased = Erased(&unread as &dyn DynHttp);
+    let erased = &unread as &dyn DynHttp;
     assert!(matches!(
         pollster::block_on(app_of(&erased, (API, 9), &jwt_of())),
         Err(Unminted::Unreadable(_))
@@ -386,7 +390,7 @@ fn an_import_s_token_holds_secrets_write_and_hooks_read_on_the_one_repository_an
         assert!(matches!(held(&permissions), Ok(Err(_))), "{permissions}");
     }
     let scripted = ScriptedHttp::new(vec![answer(204, &json!({}))]);
-    let token = Secret::new("github_apps.import", "ghs_minted");
+    let token = Secret::named("github_apps.import", "ghs_minted");
     assert_eq!(pollster::block_on(dropped(&scripted, API, &token)), Ok(()));
     assert_eq!(scripted.requests()[0].method, Method::Delete);
 }

@@ -3,8 +3,12 @@
 
 use herald_config::Config;
 use herald_core::{Event, HeldEvent, Hold, Pending, Reach, Signal, SourceName};
-use herald_ports::{Clock, Cursors, Http, Signer, Store, Waiting};
+use herald_ports::{Cursors, Store, Waiting};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_clock::Clock;
+use lunarlight_crypto::Signer;
+use lunarlight_http::Http;
+use lunarlight_rand::Random;
 
 use super::{Fresh, Sweep, Swept, stored};
 use crate::announce::{Outcome, Ports, Stop, Within, announce_within};
@@ -68,7 +72,7 @@ pub(crate) async fn held<S: Store, C: Clock, G>(
 /// # Errors
 ///
 /// Where its held record cannot be read or written.
-pub async fn held_or_announced<S: Store, C: Clock, G: Signer, H: Http>(
+pub async fn held_or_announced<S: Store, C: Clock, G: Signer + Random, H: Http>(
     config: &Config,
     connected: &Connected<H>,
     ports: &Ports<'_, S, C, G>,
@@ -126,7 +130,7 @@ pub async fn held_or_announced<S: Store, C: Clock, G: Signer, H: Http>(
 /// # Errors
 ///
 /// Where the held events cannot be read.
-pub async fn announce_held<S: Store, C: Clock, G: Signer, H: Http>(
+pub async fn announce_held<S: Store, C: Clock, G: Signer + Random, H: Http>(
     config: &Config,
     connected: &Connected<H>,
     ports: &Ports<'_, S, C, G>,
@@ -236,7 +240,7 @@ pub(crate) async fn as_now<S: Store, C, G, H>(
 
 /// `held` announced to the routes that take it, from its owner's member as
 /// the member's last membership record names it, where it is one's.
-async fn announced<S: Store, C: Clock, G: Signer, H: Http>(
+async fn announced<S: Store, C: Clock, G: Signer + Random, H: Http>(
     config: &Config,
     connected: &Connected<H>,
     ports: &Ports<'_, S, C, G>,

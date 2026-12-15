@@ -229,14 +229,14 @@ fn a_slack_bot_mentions_the_person_an_event_names_and_stops_at_an_event_naming_n
 #[test]
 fn a_slack_webhook_posts_where_it_was_made() {
     let store = healthy();
-    let script = Script::answering(&[("«secret:HERALD_SLACK_WEBHOOK»", 200, "ok")]);
+    let script = Script::answering(&[("[REDACTED:HERALD_SLACK_WEBHOOK]", 200, "ok")]);
     assert_eq!(
         announced(&slack(HOOK, ""), &store, &script),
         Outcome::Sent {
             steps: vec![Step::Post]
         }
     );
-    assert_eq!(script.seen(), ["POST «secret:HERALD_SLACK_WEBHOOK»"]);
+    assert_eq!(script.seen(), ["POST [REDACTED:HERALD_SLACK_WEBHOOK]"]);
 }
 
 #[test]
@@ -264,7 +264,7 @@ fn a_slack_route_keeps_no_thread_chores_and_its_channel_lists_no_threads() {
     );
     assert_eq!(script.seen(), Vec::<String>::new());
     let reached = Reached::new(herald_dest_slack::Slack::new(
-        herald_dest_slack::Credential::Bot(herald_ports::Secret::new(
+        herald_dest_slack::Credential::Bot(lunarlight_secret::Secret::named(
             "HERALD_SLACK_TOKEN",
             "xoxb-t0ken",
         )),
@@ -286,5 +286,5 @@ fn a_slack_route_keeps_no_thread_chores_and_its_channel_lists_no_threads() {
     let Err(herald_ports::MarkersError::Unreadable { reason }) = read else {
         panic!("{read:?}");
     };
-    assert!(reason.contains("nothing scripted"), "{reason}");
+    assert!(reason.contains(herald_testing::UNSCRIPTED), "{reason}");
 }

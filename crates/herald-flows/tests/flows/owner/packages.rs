@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
-use herald_ports::{Http, HttpError, Request, Response};
 use jiff::SignedDuration;
+use lunarlight_http::{Headers, Http, HttpError, Request, Response, UnansweredKind};
 use serde_json::json;
 
 use super::*;
@@ -634,12 +634,16 @@ impl Http for Keyed {
         self.answers
             .iter()
             .find(|(expected, _, _)| line.ends_with(expected.as_str()))
-            .map(|(_, status, body)| Response {
-                status: *status,
-                headers: Vec::new(),
-                body: body.clone().into_bytes(),
+            .map(|(_, status, body)| {
+                Response::new(*status, Headers::new(), body.clone().into_bytes())
             })
-            .ok_or(HttpError::Unreachable { reason: line })
+            .ok_or_else(|| {
+                HttpError::new(
+                    UnansweredKind::Broken,
+                    &request.url,
+                    herald_testing::UNSCRIPTED,
+                )
+            })
     }
 }
 

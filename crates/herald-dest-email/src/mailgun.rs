@@ -1,6 +1,9 @@
+use herald_core::itself::USER_AGENT;
 use herald_core::{Sent, Waits, status};
 use herald_kinds::Probe;
-use herald_ports::{DynHttp, HttpError, Method, Request, Response, Secret, SecretText};
+use herald_ports::{Answered as _, Unread};
+use lunarlight_http::{DynHttp, Method, Request, Response};
+use lunarlight_secret::{Secret, SecretText};
 use serde_json::Value;
 
 use crate::email::landed;
@@ -82,7 +85,7 @@ pub fn hosted(region: &str) -> Result<&'static str, String> {
 pub struct Mailgun {
     url: String,
     domain: String,
-    key: Secret,
+    key: Secret<String>,
     tls_required: bool,
 }
 
@@ -90,7 +93,7 @@ impl Mailgun {
     /// Mailgun at the base URL `url`, sending as `domain` with the API key
     /// `key`.
     #[must_use]
-    pub fn new(url: &str, domain: &str, key: Secret) -> Self {
+    pub fn new(url: &str, domain: &str, key: Secret<String>) -> Self {
         Self {
             url: url.to_owned(),
             domain: domain.to_owned(),
@@ -118,11 +121,11 @@ impl Mailgun {
     /// credentials.
     fn authorised(&self, method: Method, path: &str) -> Request {
         let url = format!("{}{path}", self.url);
-        Request::new(method, SecretText::plain(url))
-            .identified()
+        herald_ports::request(method, SecretText::plain(url))
+            .identified(USER_AGENT)
             .header(
                 "Authorization",
-                SecretText::plain("Basic ").then_secret(Secret::new(
+                SecretText::plain("Basic ").and_secret(Secret::named_if(
                     self.key.name(),
                     herald_core::basic(USER, self.key.expose()),
                 )),
@@ -184,7 +187,7 @@ impl Mailgun {
         http: &dyn DynHttp,
         written: &Written,
         waits: Waits,
-    ) -> Result<Sent, HttpError> {
+    ) -> Result<Sent, Unread> {
         let answer = http.send_boxed(self.request(written)).await?;
         Ok(sent(&answer, waits))
     }
@@ -228,7 +231,7 @@ fn domain(answer: &Response) -> Vec<Probe> {
             answer.status
         ))];
     }
-    let said = serde_json::from_slice::<Value>(&answer.body).unwrap_or_default();
+    let said = serde_json::from_slice::<Value>(answer.whole()).unwrap_or_default();
     let field = |name| said.get("domain").and_then(|domain| domain.get(name));
     let mut probes = vec![Probe::Taken];
     if field("is_disabled").and_then(Value::as_bool) == Some(true) {
@@ -262,6 +265,6 @@ fn sent(answer: &Response, waits: Waits) -> Sent {
 /// carrying the `message` every refusal it documents carries.
 pub(crate) fn declines(answer: &Response) -> bool {
     answer.is_json()
-        && serde_json::from_slice::<Value>(&answer.body)
+        && serde_json::from_slice::<Value>(answer.whole())
             .is_ok_and(|said| said.get("message").is_some_and(Value::is_string))
 }

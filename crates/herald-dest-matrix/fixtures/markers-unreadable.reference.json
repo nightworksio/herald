@@ -5,7 +5,7 @@
         "method": "GET",
         "url": "https://matrix.example/_matrix/client/v3/account/whoami",
         "headers": {
-          "Authorization": "Bearer «secret:HERALD_MATRIX_TOKEN»",
+          "Authorization": "Bearer [REDACTED:HERALD_MATRIX_TOKEN]",
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         }
       },
@@ -22,7 +22,7 @@
         "method": "GET",
         "url": "https://matrix.example/_matrix/client/v3/account/whoami",
         "headers": {
-          "Authorization": "Bearer «secret:HERALD_MATRIX_TOKEN»",
+          "Authorization": "Bearer [REDACTED:HERALD_MATRIX_TOKEN]",
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         }
       },
@@ -36,7 +36,7 @@
         "method": "GET",
         "url": "https://matrix.example/_matrix/client/v3/account/whoami",
         "headers": {
-          "Authorization": "Bearer «secret:HERALD_MATRIX_TOKEN»",
+          "Authorization": "Bearer [REDACTED:HERALD_MATRIX_TOKEN]",
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         }
       },
@@ -52,7 +52,7 @@
         "method": "GET",
         "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/messages?dir=b&limit=100",
         "headers": {
-          "Authorization": "Bearer «secret:HERALD_MATRIX_TOKEN»",
+          "Authorization": "Bearer [REDACTED:HERALD_MATRIX_TOKEN]",
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         }
       },
@@ -88,7 +88,7 @@
         "method": "GET",
         "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/state/m.room.pinned_events",
         "headers": {
-          "Authorization": "Bearer «secret:HERALD_MATRIX_TOKEN»",
+          "Authorization": "Bearer [REDACTED:HERALD_MATRIX_TOKEN]",
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         }
       },

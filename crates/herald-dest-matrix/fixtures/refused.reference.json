@@ -5,7 +5,7 @@
         "method": "PUT",
         "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/send/m.room.message/da765393824b2f92d4e0df694048a62b994615c2ca027d5a69263e41b6828159",
         "headers": {
-          "Authorization": "Bearer «secret:HERALD_MATRIX_TOKEN»",
+          "Authorization": "Bearer [REDACTED:HERALD_MATRIX_TOKEN]",
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)",
           "Content-Type": "application/json"
         },
@@ -36,7 +36,7 @@
         "method": "PUT",
         "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/send/m.room.message/da765393824b2f92d4e0df694048a62b994615c2ca027d5a69263e41b6828159",
         "headers": {
-          "Authorization": "Bearer «secret:HERALD_MATRIX_TOKEN»",
+          "Authorization": "Bearer [REDACTED:HERALD_MATRIX_TOKEN]",
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)",
           "Content-Type": "application/json"
         },
@@ -64,7 +64,7 @@
         "method": "PUT",
         "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/send/m.room.message/da765393824b2f92d4e0df694048a62b994615c2ca027d5a69263e41b6828159",
         "headers": {
-          "Authorization": "Bearer «secret:HERALD_MATRIX_TOKEN»",
+          "Authorization": "Bearer [REDACTED:HERALD_MATRIX_TOKEN]",
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)",
           "Content-Type": "application/json"
         },

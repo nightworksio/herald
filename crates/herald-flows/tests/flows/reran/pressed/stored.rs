@@ -6,9 +6,9 @@
 
 use herald_core::{ApproveToken, ApproveTokenKey, PressAnswer};
 use herald_flows::{Answered, Inbound, Serving, Webhooks, answer};
-use herald_ports::Sealing;
 use herald_records::MemoryKeyring;
 use herald_testing::FakeVerifier;
+use lunarlight_crypto::Sealing;
 
 use super::*;
 use crate::harness::keys_in;
@@ -141,13 +141,10 @@ fn keep_under(
     (expires, owner): (Option<Timestamp>, Option<u64>),
 ) {
     let bound = ApproveToken::bound(&ada(), owner);
-    let sealed = pollster::block_on(herald_ports::Signer::seal(
+    let sealed = pollster::block_on(herald_ports::sealed_with(
         &FakeSigner,
-        &herald_ports::Secret::new(KEY, key),
-        Sealing {
-            purpose: "herald approve token",
-            bound: bound.as_bytes(),
-        },
+        &lunarlight_secret::Secret::named(KEY, key),
+        Sealing::new("herald approve token", bound.as_bytes()),
         token.as_bytes(),
     ))
     .unwrap();
@@ -929,8 +926,8 @@ fn the_operator_stores_a_person_s_token_held_to_them_and_deletes_it() {
     let config = expiring();
     let store = held(&review_offer());
     let name = SourceName::new("open");
-    let token = herald_ports::Secret::new("the token", "glpat-ada");
-    let by_operator = |script: &Script, token: Option<&herald_ports::Secret>, person: &str| {
+    let token = lunarlight_secret::Secret::named("the token", "glpat-ada");
+    let by_operator = |script: &Script, token: Option<&_>, person: &str| {
         serving_with((&config, &store), script, (NOON, true), |serving| {
             pollster::block_on(herald_flows::approve_token_by_operator(
                 serving,

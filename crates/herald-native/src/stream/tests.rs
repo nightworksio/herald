@@ -1,8 +1,22 @@
-use herald_ports::{Roots, Secret};
+use herald_ports::Opening;
 use jiff::SignedDuration;
+use lunarlight_egress::Roots;
+use lunarlight_secret::Secret;
 use tokio::net::TcpListener;
 
 use super::*;
+
+fn dial(host: &str, port: u16, opening: Opening) -> Dial {
+    opening.dial(host, port).unwrap()
+}
+
+/// The bytes `stream` reads next, as many as one read of 64 takes.
+async fn read(stream: &mut Box<dyn DynStream>) -> Result<Vec<u8>, HttpError> {
+    let mut buffer = vec![0; 64];
+    let read = stream.read(&mut buffer).await?;
+    buffer.truncate(read);
+    Ok(buffer)
+}
 
 fn streams(total: SignedDuration) -> NativeStreams {
     NativeStreams::new(&Outbound {
@@ -36,16 +50,16 @@ async fn a_plain_connection_carries_bytes_both_ways_and_reads_none_once_closed()
     });
     let streams = streams(SignedDuration::from_secs(2));
     let mut stream = streams
-        .open("127.0.0.1", port, Opening::Plain)
+        .dial(dial("127.0.0.1", port, Opening::Plain))
         .await
         .unwrap();
-    assert_eq!(stream.read().await.unwrap(), b"220 hello\r\n");
+    assert_eq!(read(&mut stream).await.unwrap(), b"220 hello\r\n");
     let line =
-        SecretText::plain("AUTH PLAIN ").then_secret(Secret::new("SMTP_PASSWORD", "dmFsdWU="));
+        SecretText::plain("AUTH PLAIN ").and_secret(Secret::named("SMTP_PASSWORD", "dmFsdWU="));
     stream.write(line).await.unwrap();
-    assert_eq!(stream.read().await.unwrap(), b"250 ok\r\n");
+    assert_eq!(read(&mut stream).await.unwrap(), b"250 ok\r\n");
     assert_eq!(heard(server).await, b"AUTH PLAIN dmFsdWU=");
-    assert_eq!(stream.read().await.unwrap(), Vec::<u8>::new());
+    assert_eq!(read(&mut stream).await.unwrap(), Vec::<u8>::new());
 }
 
 #[tokio::test]
@@ -57,10 +71,10 @@ async fn tls_with_a_server_that_speaks_none_is_no_connection() {
         socket.write_all(b"220 plain\r\n").await.unwrap();
     });
     let opened = streams(Outbound::TOTAL)
-        .open("localhost", port, Opening::Tls)
+        .dial(dial("localhost", port, Opening::Tls))
         .await;
     assert!(
-        matches!(&opened, Err(HttpError::Unconnected { reason }) if reason.starts_with("TLS with localhost failed")),
+        matches!(&opened, Err(error) if error.unanswered() == UnansweredKind::Unconnected && error.reason().starts_with("TLS with localhost failed")),
         "{:?}",
         opened.err()
     );
@@ -73,10 +87,66 @@ async fn a_silent_server_is_given_up_on_after_the_bound() {
     let port = listener.local_addr().unwrap().port();
     let held = tokio::spawn(async move { listener.accept().await.unwrap() });
     let mut stream = streams(SignedDuration::from_millis(50))
-        .open("127.0.0.1", port, Opening::StartTls)
+        .dial(dial("127.0.0.1", port, Opening::StartTls))
         .await
         .unwrap();
-    assert_eq!(stream.read().await, Err(HttpError::TimedOut));
+    assert_eq!(
+        read(&mut stream).await.map_err(|error| error.unanswered()),
+        Err(UnansweredKind::TimedOut)
+    );
+    drop(held.await.unwrap());
+}
+
+#[tokio::test]
+async fn tls_that_a_server_never_begins_is_given_up_on_after_the_connect_bound() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let held = tokio::spawn(async move { listener.accept().await.unwrap() });
+    let streams = NativeStreams::new(&Outbound {
+        connect: SignedDuration::from_millis(50),
+        ..Outbound::default()
+    })
+    .unwrap();
+    let opened = streams.dial(dial("localhost", port, Opening::Tls)).await;
+    assert!(
+        matches!(&opened, Err(error) if error.unanswered() == UnansweredKind::TimedOut && error.reason() == "TLS did not begin in time"),
+        "{:?}",
+        opened.err()
+    );
+    drop(held.await.unwrap());
+}
+
+#[tokio::test]
+async fn an_upgrade_a_server_never_answers_is_given_up_on_after_the_bound() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let held = tokio::spawn(async move { listener.accept().await.unwrap() });
+    let mut stream = streams(SignedDuration::from_millis(50))
+        .dial(dial("localhost", port, Opening::StartTls))
+        .await
+        .unwrap();
+    let upgraded = stream.start_tls().await;
+    assert!(
+        matches!(&upgraded, Err(error) if error.unanswered() == UnansweredKind::TimedOut && error.reason() == "TLS did not begin in time"),
+        "{upgraded:?}"
+    );
+    drop(held.await.unwrap());
+}
+
+#[tokio::test]
+async fn a_write_a_server_never_reads_is_given_up_on_after_the_bound() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let held = tokio::spawn(async move { listener.accept().await.unwrap() });
+    let mut stream = streams(SignedDuration::from_millis(100))
+        .dial(dial("127.0.0.1", port, Opening::StartTls))
+        .await
+        .unwrap();
+    let written = stream.write(SecretText::plain("x".repeat(64 << 20))).await;
+    assert!(
+        matches!(&written, Err(error) if error.unanswered() == UnansweredKind::TimedOut),
+        "{written:?}"
+    );
     drop(held.await.unwrap());
 }
 
@@ -86,9 +156,9 @@ async fn nothing_listening_is_no_connection() {
     let port = listener.local_addr().unwrap().port();
     drop(listener);
     let opened = streams(Outbound::TOTAL)
-        .open("127.0.0.1", port, Opening::Tls)
+        .dial(dial("127.0.0.1", port, Opening::Tls))
         .await;
-    assert!(matches!(opened, Err(HttpError::Unconnected { .. })));
+    assert!(matches!(opened, Err(error) if error.unanswered() == UnansweredKind::Unconnected));
 }
 
 #[tokio::test]
@@ -102,17 +172,17 @@ async fn a_reply_trickled_a_byte_at_a_time_ends_its_bound_after_the_last_write()
         }
     });
     let mut stream = streams(SignedDuration::from_millis(100))
-        .open("127.0.0.1", port, Opening::Plain)
+        .dial(dial("127.0.0.1", port, Opening::Plain))
         .await
         .unwrap();
     let started = Instant::now();
     let ended = loop {
-        match stream.read().await {
+        match read(&mut stream).await {
             Ok(read) => assert!(!read.is_empty(), "the server closed"),
             Err(error) => break error,
         }
     };
-    assert_eq!(ended, HttpError::TimedOut);
+    assert_eq!(ended.unanswered(), UnansweredKind::TimedOut);
     assert!(
         started.elapsed() < Duration::from_secs(2),
         "{:?}",
@@ -146,7 +216,7 @@ fn certified() -> (Roots, tokio_rustls::TlsAcceptor) {
         )
         .unwrap();
     let roots = Roots {
-        file: "authority.pem".to_owned(),
+        origin: "authority.pem".to_owned(),
         pem: authority.pem(),
     };
     (roots, tokio_rustls::TlsAcceptor::from(Arc::new(served)))
@@ -180,10 +250,10 @@ async fn tls_from_the_first_byte_agrees_a_hybrid_key_and_carries_bytes_under_the
         (group, heard)
     });
     let mut stream = trusting(roots)
-        .open("localhost", port, Opening::Tls)
+        .dial(dial("localhost", port, Opening::Tls))
         .await
         .unwrap();
-    assert_eq!(stream.read().await.unwrap(), b"220 secured\r\n");
+    assert_eq!(read(&mut stream).await.unwrap(), b"220 secured\r\n");
     stream
         .write(SecretText::plain("EHLO example.org"))
         .await
@@ -213,48 +283,59 @@ async fn a_plain_connection_is_upgraded_in_place_once_and_is_no_connection_after
         heard
     });
     let mut stream = trusting(roots)
-        .open("localhost", port, Opening::StartTls)
+        .dial(dial("localhost", port, Opening::StartTls))
         .await
         .unwrap();
-    assert_eq!(stream.read().await.unwrap(), b"220 go\r\n");
+    assert_eq!(read(&mut stream).await.unwrap(), b"220 go\r\n");
+    assert!(!stream.secured());
     stream.start_tls().await.unwrap();
+    assert!(stream.secured());
     stream
         .write(SecretText::plain("EHLO example.org"))
         .await
         .unwrap();
     assert_eq!(heard(server).await, b"EHLO example.org");
-    assert_eq!(stream.read().await.unwrap(), b"250 ok\r\n");
+    assert_eq!(read(&mut stream).await.unwrap(), b"250 ok\r\n");
     assert_eq!(
         stream.start_tls().await,
-        Err(HttpError::unreachable(
+        Err(HttpError::new(
+            UnansweredKind::Broken,
+            &dial("localhost", port, Opening::StartTls).place(),
             "the connection is not plain, so it is not upgraded"
         ))
     );
-    assert!(matches!(
-        stream.write(SecretText::plain("QUIT")).await,
-        Err(HttpError::Unreachable { .. })
-    ));
-    assert!(matches!(
-        stream.read().await,
-        Err(HttpError::Unreachable { .. })
-    ));
+    assert!(
+        matches!(stream.write(SecretText::plain("QUIT")).await, Err(error) if error.unanswered() == UnansweredKind::Broken)
+    );
+    assert!(
+        matches!(read(&mut stream).await, Err(error) if error.unanswered() == UnansweredKind::Broken)
+    );
 }
 
 #[tokio::test]
 async fn a_host_that_is_no_certificate_name_is_not_connected_to_and_unreadable_roots_build_nothing()
 {
+    let longest = format!(
+        "{}.{}.{}.{}.",
+        "a".repeat(63),
+        "b".repeat(63),
+        "c".repeat(63),
+        "d".repeat(61)
+    );
     let opened = streams(Outbound::TOTAL)
-        .open("bad host", 25, Opening::Plain)
+        .dial(dial(&longest, 25, Opening::Plain))
         .await;
     assert_eq!(
         opened.err(),
-        Some(HttpError::Unconnected {
-            reason: "bad host is no name a certificate is verified against".to_owned()
-        })
+        Some(HttpError::new(
+            UnansweredKind::Unconnected,
+            &dial(&longest, 25, Opening::Plain).place(),
+            format!("{longest} is no name a certificate is verified against")
+        ))
     );
     let broken = NativeStreams::new(&Outbound {
         roots: Some(Roots {
-            file: "broken.pem".to_owned(),
+            origin: "broken.pem".to_owned(),
             pem: "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n".to_owned(),
         }),
         ..Outbound::default()
@@ -264,4 +345,74 @@ async fn a_host_that_is_no_certificate_name_is_not_connected_to_and_unreadable_r
         why.starts_with("TLS for outbound connections could not be set up: broken.pem: "),
         "{why}"
     );
+}
+
+#[tokio::test]
+async fn a_dial_held_to_addresses_connects_to_them_and_looks_no_name_up() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let server = tokio::spawn(async move {
+        let (mut socket, _) = listener.accept().await.unwrap();
+        socket.write_all(b"220 held\r\n").await.unwrap();
+    });
+    let mut held = dial("herald.invalid", port, Opening::Plain);
+    held.addresses = Some(vec![std::net::IpAddr::from([127, 0, 0, 1])]);
+    let mut stream = streams(Outbound::TOTAL).dial(held).await.unwrap();
+    assert_eq!(read(&mut stream).await.unwrap(), b"220 held\r\n");
+    heard(server).await;
+    let mut nowhere = dial("herald.invalid", port, Opening::Plain);
+    nowhere.addresses = Some(Vec::new());
+    let opened = streams(Outbound::TOTAL).dial(nowhere).await;
+    assert!(
+        matches!(&opened, Err(error) if error.unanswered() == UnansweredKind::Unconnected),
+        "{:?}",
+        opened.err()
+    );
+}
+
+#[tokio::test]
+async fn a_closed_connection_is_ended_for_the_other_side_and_carries_nothing_more() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let server = tokio::spawn(async move {
+        let (mut socket, _) = listener.accept().await.unwrap();
+        let mut heard = Vec::new();
+        socket.read_to_end(&mut heard).await.unwrap();
+        heard
+    });
+    let mut stream = streams(Outbound::TOTAL)
+        .dial(dial("127.0.0.1", port, Opening::Plain))
+        .await
+        .unwrap();
+    stream.write(SecretText::plain("QUIT")).await.unwrap();
+    stream.close().await;
+    assert_eq!(heard(server).await, b"QUIT");
+    assert!(!stream.secured());
+    assert!(
+        matches!(stream.write(SecretText::plain("NOOP")).await, Err(error) if error.unanswered() == UnansweredKind::Broken)
+    );
+    stream.close().await;
+}
+
+#[tokio::test]
+async fn a_connection_secured_from_its_first_byte_says_so_and_closes_with_tls_s_own_close() {
+    let (roots, acceptor) = certified();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let server = tokio::spawn(async move {
+        let (socket, _) = listener.accept().await.unwrap();
+        let mut secured = acceptor.accept(socket).await.unwrap();
+        let mut heard = Vec::new();
+        secured.read_to_end(&mut heard).await.unwrap();
+        heard
+    });
+    let mut stream = trusting(roots)
+        .dial(dial("localhost", port, Opening::Tls))
+        .await
+        .unwrap();
+    assert!(stream.secured());
+    stream.write(SecretText::plain("QUIT")).await.unwrap();
+    stream.close().await;
+    assert_eq!(heard(server).await, b"QUIT");
+    assert!(!stream.secured());
 }

@@ -33,7 +33,7 @@ fn app(key: &str) -> GithubApp {
 fn a_store_s_token_is_minted_once_and_again_once_it_is_good_for_minutes_alone() {
     let host = Arc::new(Hosting {
         secrets: FakeSecrets::default()
-            .with("HERALD_VARIABLES_KEY", "key")
+            .with("HERALD_VARIABLES_KEY", &herald_testing::rsa_pem(2))
             .with("BAD", "key"),
         answers: Answering::of(vec![
             ("/repos/cli/cli/installation", r#"{"id":42}"#),

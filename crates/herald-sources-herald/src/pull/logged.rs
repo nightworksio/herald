@@ -4,13 +4,17 @@
 //! written within `stale_after`, and each page only where its bytes are
 //! the ones the document lists.
 
+use herald_core::itself::USER_AGENT;
 use herald_core::{Cursor, Polled, media, status};
 use herald_kinds::{Pulling, Trust, Unpulled};
 use herald_peers::digest::content_digest;
 use herald_peers::keys::{WELL_KNOWN, method};
 use herald_peers::pages::{self, Log, signature_of};
 use herald_peers::reading;
-use herald_ports::{Algorithm, Erased, Http as _, Method, Request, SecretText, Verifier as _};
+use herald_ports::{Answering as _, verified};
+use lunarlight_crypto::Algorithm;
+use lunarlight_http::Method;
+use lunarlight_secret::SecretText;
 
 use super::{Pulled, Shares, unreadable};
 
@@ -87,9 +91,14 @@ impl Pulled {
             .iter()
             .find(|key| method(&trust.domain, key) == shown.method)
             .ok_or_else(|| Unpulled::Stranger(shown.method.clone()))?;
-        if !Erased(pulling.verifier)
-            .verify(Algorithm::Ed25519, key, &shown.message, &shown.signature)
-            .await
+        if !verified(
+            pulling.verifier,
+            Algorithm::Ed25519,
+            key,
+            &shown.message,
+            &shown.signature,
+        )
+        .await
         {
             return Err(Unpulled::Unreadable(
                 "the static log's signature does not hold".to_owned(),
@@ -126,12 +135,13 @@ impl Pulled {
 /// The body of the file at `url`, read without asking for a change, at
 /// most `trust.most` bytes.
 async fn got(pulling: Pulling<'_>, trust: &Trust, url: &str) -> Result<Vec<u8>, Unpulled> {
-    let request = Request::new(Method::Get, SecretText::plain(url))
+    let request = herald_ports::request(Method::Get, SecretText::plain(url))
         .accepting(media::JSON)
         .at_most(trust.most)
-        .identified();
-    let response = Erased(pulling.http)
-        .send(request)
+        .identified(USER_AGENT);
+    let response = pulling
+        .http
+        .answer(request)
         .await
         .map_err(|error| Unpulled::Unreachable(error.to_string()))?;
     if response.status != status::OK {
@@ -140,5 +150,5 @@ async fn got(pulling: Pulling<'_>, trust: &Trust, url: &str) -> Result<Vec<u8>, 
             reason: format!("the static log's {url} was answered {}", response.status),
         });
     }
-    Ok(response.body)
+    Ok(response.body.unwrap_or_default())
 }

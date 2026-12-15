@@ -1,17 +1,19 @@
 use std::sync::Arc;
 
+use herald_core::itself::USER_AGENT;
 use herald_core::{
     Address, Cursor, Event, KeyForm, Polled, PrereleaseRule, Scheme, Selection, Signal, Signed,
     Validators, unreserved,
 };
 use herald_core::{media, status};
 use herald_kinds::{Credential, Hooked, Minted, Unpolled};
-use herald_ports::{Method, Request, Response, Secret, SecretText};
+use herald_ports::{Answered as _, Asking as _};
+use herald_wire::{Reading, SourceError};
+use lunarlight_http::{Method, Request, Response};
+use lunarlight_secret::{Secret, SecretText};
 use serde::Deserialize;
 
 use crate::options::{Signals, SourceOptions};
-use herald_wire::{Reading, SourceError};
-
 use crate::wire::{ForgeRelease, event, read};
 use crate::{forgejo, github, gitlab};
 
@@ -138,10 +140,10 @@ pub struct Repository {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Token {
     /// A token the config names.
-    Named(Secret),
+    Named(Secret<String>),
     /// The CI run's own token, such as `GITHUB_TOKEN` or GitLab's
     /// `CI_JOB_TOKEN`.
-    Run(Secret),
+    Run(Secret<String>),
     /// A GitHub App's installation token, refreshed before each round, and
     /// none where its minting failed (ADR-0041).
     Minted(Arc<Minted>),
@@ -158,7 +160,7 @@ impl Token {
     }
 
     /// The secret it reads with now, where it holds one.
-    pub(crate) fn held(&self) -> Option<Secret> {
+    pub(crate) fn held(&self) -> Option<Secret<String>> {
         match self {
             Self::Named(secret) | Self::Run(secret) => Some(secret.clone()),
             Self::Minted(minted) => minted.current(),
@@ -516,7 +518,7 @@ impl Forge {
     pub fn repository(self, response: &Response) -> Result<Repository, SourceError> {
         let what = self.api().repository;
         crate::limited::answered(self, what, response)?;
-        read(what, &response.body)
+        read(what, response.whole())
     }
 
     fn found(self, what: &'static str, body: &[u8]) -> Result<ForgeRelease, SourceError> {
@@ -553,7 +555,7 @@ impl Forge {
     ) -> Result<Option<Event>, SourceError> {
         let what = self.api().release;
         crate::limited::answered(self, what, response)?;
-        event(what, repository, self.found(what, &response.body)?, rule)
+        event(what, repository, self.found(what, response.whole())?, rule)
     }
 
     /// The published releases of `repository` in the forge's answer to
@@ -572,7 +574,7 @@ impl Forge {
         let what = self.api().releases;
         crate::limited::answered(self, what, response)?;
         let events = self
-            .all_found(what, limit, &response.body)?
+            .all_found(what, limit, response.whole())?
             .into_iter()
             .filter_map(|found| event(what, repository, found, rule).transpose())
             .collect::<Result<Vec<Event>, SourceError>>()?;
@@ -600,7 +602,7 @@ pub(crate) use herald_wire::validators;
 pub(crate) fn authorized(forge: Forge, request: Request, token: Option<&Token>) -> Request {
     let request = match forge {
         Forge::GitHub => herald_wire::github::headed(request),
-        Forge::GitLab | Forge::Forgejo => request.accepting(media::JSON).identified(),
+        Forge::GitLab | Forge::Forgejo => request.accepting(media::JSON).identified(USER_AGENT),
     };
     let current;
     let token = match token {
@@ -619,7 +621,7 @@ pub(crate) fn authorized(forge: Forge, request: Request, token: Option<&Token>) 
             herald_wire::forgejo::authorized(request, token.clone())
         }
         (Forge::GitHub | Forge::GitLab, Some(Token::Named(token) | Token::Run(token))) => {
-            request.bearer(token.clone())
+            request.bearing(token.clone())
         }
     }
 }
@@ -708,7 +710,7 @@ pub(crate) struct Checked<'o> {
 impl Checked<'_> {
     /// The request for `path` under the repository, carrying `token`.
     pub(crate) fn get(&self, path: &str, token: Option<&Token>) -> Request {
-        let request = Request::new(
+        let request = herald_ports::request(
             Method::Get,
             SecretText::plain(format!("{}{path}", self.base)),
         )
@@ -763,7 +765,7 @@ impl Origin {
         crate::delivered::answered_origin(
             self.forge,
             (&self.host(), self.forge.api().repository, &self.repository),
-            &response.body,
+            response.whole(),
         )
     }
 
@@ -821,7 +823,7 @@ impl Origin {
 
     /// The request for `path` under the API's base URL, carrying `token`.
     pub(crate) fn rooted(&self, path: &str, token: Option<&Token>) -> Request {
-        let request = Request::new(
+        let request = herald_ports::request(
             Method::Get,
             SecretText::plain(format!("{}{path}", self.api)),
         )

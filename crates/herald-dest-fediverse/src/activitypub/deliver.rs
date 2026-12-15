@@ -1,13 +1,15 @@
+use herald_core::itself::USER_AGENT;
 use herald_core::status;
 use herald_core::{
     ACTIVITY_JSON, ActorName, Address, Addressed, Announcement, Bullet, Declined, Emphases, Entry,
     Escape, Facts, Features, Fences, Heading, Limits, Links, Markup, Measure, MentionStyle, Pins,
     Profile, Sent, Step, Threads, Waits, signature_header, signing,
 };
-use herald_ports::{
-    Algorithm, CryptoError, Http, HttpError, Method, Request, Response, Secret, SecretText, Signer,
-};
+use herald_ports::{Answered as _, Answering as _, Unread, public_half, signature};
 use jiff::Timestamp;
+use lunarlight_crypto::{Algorithm, CryptoError, Signer};
+use lunarlight_http::{Http, Method, Response};
+use lunarlight_secret::{Secret, SecretText};
 use serde_json::Value;
 
 use super::documents::{
@@ -48,7 +50,7 @@ const HTTP_DATE: &str = "%a, %d %b %Y %H:%M:%S GMT";
 pub struct ActivityPub {
     domain: String,
     origin: String,
-    key: Secret,
+    key: Secret<String>,
     route: ActorRouteOptions,
     naming: Option<ActorName>,
     waits: Waits,
@@ -78,7 +80,7 @@ impl ActivityPub {
     /// The actor `route` names on `domain`, served under the path `base`,
     /// signing with `key`.
     #[must_use]
-    pub fn new(domain: &str, base: &str, key: Secret, route: ActorRouteOptions) -> Self {
+    pub fn new(domain: &str, base: &str, key: Secret<String>, route: ActorRouteOptions) -> Self {
         Self {
             domain: domain.to_owned(),
             origin: format!("{domain}{base}"),
@@ -164,7 +166,7 @@ impl ActivityPub {
     /// # Errors
     ///
     /// When a delivery got no response at all.
-    pub async fn send<H: Http, G: Signer>(
+    pub async fn send<H: Http + ?Sized, G: Signer + ?Sized>(
         &self,
         http: &H,
         signer: &G,
@@ -172,7 +174,7 @@ impl ActivityPub {
         step: &Step,
         announcement: &Announcement,
         entry: &Entry,
-    ) -> Result<Sent, HttpError> {
+    ) -> Result<Sent, Unread> {
         match step {
             Step::Post => {
                 let note = note_id(
@@ -206,14 +208,14 @@ impl ActivityPub {
     /// Delivers to `inbox` the Note's `Create`, its `Update` to the
     /// revision `entry` brings it to once the deliveries landed, or its
     /// `Delete` where `entry` withdraws it.
-    async fn deliver<H: Http, G: Signer>(
+    async fn deliver<H: Http + ?Sized, G: Signer + ?Sized>(
         &self,
         http: &H,
         signer: &G,
         (now, inbox): (Timestamp, &str),
         announcement: &Announcement,
         entry: &Entry,
-    ) -> Result<Sent, HttpError> {
+    ) -> Result<Sent, Unread> {
         let withdrawing = entry
             .wanted
             .as_ref()
@@ -243,8 +245,8 @@ impl ActivityPub {
     /// # Errors
     ///
     /// When `signer` cannot read the public key.
-    pub async fn document<G: Signer>(&self, signer: &G) -> Result<String, CryptoError> {
-        let public = signer.public(Algorithm::RsaSha256, &self.key).await?;
+    pub async fn document<G: Signer + ?Sized>(&self, signer: &G) -> Result<String, CryptoError> {
+        let public = public_half(signer, Algorithm::RsaPkcs1Sha256, &self.key).await?;
         Ok(actor_document(
             &self.origin,
             &self.route.actor,
@@ -353,14 +355,14 @@ impl ActivityPub {
     /// # Errors
     ///
     /// When the inbox gave no response at all.
-    pub async fn post<H: Http, G: Signer>(
+    pub async fn post<H: Http + ?Sized, G: Signer + ?Sized>(
         &self,
         http: &H,
         signer: &G,
         now: Timestamp,
         inbox: &str,
         activity: &Value,
-    ) -> Result<Sent, HttpError> {
+    ) -> Result<Sent, Unread> {
         let Some((host, target)) = addressed(inbox) else {
             return Ok(refused(format!(
                 "\"{inbox}\" is not an https inbox, so nothing was delivered to it"
@@ -373,9 +375,13 @@ impl ActivityPub {
             audience: &host,
         };
         let delivered = signing(to, &date, body.as_bytes());
-        let signature = match signer
-            .sign(Algorithm::RsaSha256, &self.key, delivered.string.as_bytes())
-            .await
+        let signature = match signature(
+            signer,
+            Algorithm::RsaPkcs1Sha256,
+            &self.key,
+            delivered.string.as_bytes(),
+        )
+        .await
         {
             Ok(signature) => signature,
             Err(error) => return Ok(refused(error.to_string())),
@@ -386,15 +392,15 @@ impl ActivityPub {
                 "the key id {key} holds a quote, which no Signature header can carry; name the actor without one"
             )));
         };
-        let request = Request::new(Method::Post, SecretText::plain(inbox))
+        let request = herald_ports::request(Method::Post, SecretText::plain(inbox))
             .at_most(ANSWER)
-            .identified()
+            .identified(USER_AGENT)
             .header("Content-Type", SecretText::plain(ACTIVITY_JSON))
             .header("Date", SecretText::plain(date))
             .header("Digest", SecretText::plain(delivered.digest))
             .header("Signature", SecretText::plain(header))
             .body(body);
-        Ok(answered(&http.send(request).await?, self.waits))
+        Ok(answered(&http.answer(request).await?, self.waits))
     }
 }
 

@@ -10,8 +10,8 @@ use herald_flows::{
     BranchSaid, Budget, Connected, Found, Ports, merge_branch, merge_queues, prepare,
 };
 use herald_kinds::Methods;
-use herald_ports::Response;
 use herald_testing::{FakeClock, FakeSigner};
+use lunarlight_http::{Headers, Response};
 use serde_json::json;
 
 use crate::harness::{NOON, Script, config, healthy, secrets};
@@ -173,11 +173,7 @@ fn a_queue_s_base_branch_read_says_the_forge_s_queue_and_the_methods_its_reposit
         answers
             .into_iter()
             .map(|(path, body)| {
-                let answer = Response {
-                    status: 200,
-                    headers: Vec::new(),
-                    body: body.to_string().into_bytes(),
-                };
+                let answer = Response::new(200, Headers::new(), body.to_string().into_bytes());
                 (format!("{gate}{path}"), answer)
             })
             .collect(),

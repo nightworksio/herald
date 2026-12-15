@@ -6,7 +6,9 @@
 use herald_core::Rerun;
 use herald_core::merging::{StepKind, Update};
 use herald_kinds::{Answered, Done, Entered, Merge, MergeWriter, TakenBack, Unpolled};
-use herald_ports::{Boxed, DynHttp, Erased, Http as _, HttpError, Method, Response, Secret};
+use herald_ports::{Answered as _, Answering as _, Boxed, Unread};
+use lunarlight_http::{DynHttp, Method, Response};
+use lunarlight_secret::Secret;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -151,7 +153,7 @@ fn messages(said: &[Said]) -> String {
 
 /// What `answer` says, without the credential's value `held`.
 fn said_of(answer: &Response, held: Option<&str>) -> String {
-    let said = serde_json::from_slice::<Said>(&answer.body)
+    let said = serde_json::from_slice::<Said>(answer.whole())
         .map(|said| messages(&[said]))
         .unwrap_or_default();
     let said = if said.is_empty() {
@@ -184,7 +186,7 @@ fn github_answered(answer: &Response, held: Option<&str>, read: MutationRead) ->
     if !answer.succeeded() {
         return Answered::Lost;
     }
-    let Some((errors, entry)) = read(&answer.body) else {
+    let Some((errors, entry)) = read(answer.whole()) else {
         return Answered::Lost;
     };
     if !errors.is_empty() {
@@ -225,12 +227,12 @@ fn dequeued(body: &[u8]) -> Option<(Vec<Said>, bool)> {
 /// [`UNROUTED`]: [`AUTO_MERGE_CANCEL`] falling back to [`PIPELINE_CANCEL`]
 /// from [`AUTO_MERGE_CANCELS_FROM`], else [`PIPELINE_CANCEL`] alone, which a
 /// GitLab whose version herald cannot read is asked too.
-fn cancelling(answer: &Result<Response, HttpError>) -> (&'static str, Option<&'static str>) {
+fn cancelling(answer: &Result<Response, Unread>) -> (&'static str, Option<&'static str>) {
     let version = answer
         .as_ref()
         .ok()
         .filter(|answer| answer.succeeded())
-        .and_then(|answer| serde_json::from_slice::<Versioned>(&answer.body).ok())
+        .and_then(|answer| serde_json::from_slice::<Versioned>(answer.whole()).ok())
         .and_then(|versioned| {
             let mut parts = versioned.version.splitn(3, '.');
             let major = parts.next()?.parse::<u32>().ok()?;
@@ -250,7 +252,7 @@ fn cancelling(answer: &Result<Response, HttpError>) -> (&'static str, Option<&'s
 }
 
 /// Whether `answer` is one of [`UNROUTED`].
-fn unrouted(answer: &Result<Response, HttpError>) -> bool {
+fn unrouted(answer: &Result<Response, Unread>) -> bool {
     answer
         .as_ref()
         .is_ok_and(|answer| UNROUTED.contains(&answer.status))
@@ -265,7 +267,7 @@ fn gitlab_cancelled(answer: &Response, held: Option<&str>) -> Answered {
     if !answer.succeeded() {
         return Answered::Lost;
     }
-    match serde_json::from_slice::<Cancelled>(&answer.body) {
+    match serde_json::from_slice::<Cancelled>(answer.whole()) {
         Ok(cancelled) if cancelled.status.as_deref() == Some(CANCELLED) => Answered::Done,
         Ok(Cancelled {
             status: None,
@@ -308,13 +310,13 @@ fn gitlab_handed(answer: &Response, held: Option<&str>) -> Answered {
 
 impl ForgeMergeWriter {
     /// The write credential, where it holds one now.
-    fn held(&self) -> Option<Secret> {
+    fn held(&self) -> Option<Secret<String>> {
         self.token.held()
     }
 
     /// The GraphQL request posting `body` to GitHub with the write
     /// credential.
-    fn mutation(&self, body: &Value) -> herald_ports::Request {
+    fn mutation(&self, body: &Value) -> lunarlight_http::Request {
         let request = crate::graphql::posted(&self.graphql, body, self.origin.reading().parse);
         crate::forge::authorized(Forge::GitHub, request, Some(&self.token))
     }
@@ -329,7 +331,7 @@ impl ForgeMergeWriter {
     }
 
     /// The request handing `entered` over, or why none can be made.
-    fn request(&self, entered: &Entered) -> Result<herald_ports::Request, Unpolled> {
+    fn request(&self, entered: &Entered) -> Result<lunarlight_http::Request, Unpolled> {
         match self.origin.forge() {
             Forge::GitHub => {
                 let id = Self::node(entered.id.as_deref(), "handed to the merge queue")?;
@@ -354,7 +356,11 @@ impl ForgeMergeWriter {
 
     /// The request taking `taken` out of the forge's queue, GitLab's by the
     /// call its version `cancels` takes, or why none can be made.
-    fn taking(&self, taken: &TakenBack, cancels: &str) -> Result<herald_ports::Request, Unpolled> {
+    fn taking(
+        &self,
+        taken: &TakenBack,
+        cancels: &str,
+    ) -> Result<lunarlight_http::Request, Unpolled> {
         match self.origin.forge() {
             Forge::GitHub => {
                 let id = Self::node(taken.id.as_deref(), "taken out of the merge queue")?;
@@ -377,14 +383,14 @@ impl ForgeMergeWriter {
     /// the write credential hidden in any refusal.
     fn answered(
         &self,
-        answer: &Result<Response, HttpError>,
+        answer: &Result<Response, Unread>,
         (github, gitlab): (MutationRead, WriteRead),
     ) -> Answered {
         let Ok(answer) = answer else {
             return Answered::Lost;
         };
         let held = self.held();
-        let held = held.as_ref().map(Secret::expose);
+        let held = held.as_ref().map(|secret| secret.expose().as_str());
         match self.origin.forge() {
             Forge::GitHub => github_answered(answer, held, github),
             Forge::GitLab | Forge::Forgejo => gitlab(answer, held),
@@ -404,7 +410,7 @@ impl MergeWriter for ForgeMergeWriter {
     ) -> Boxed<'a, Result<Answered, Unpolled>> {
         Box::pin(async move {
             let request = self.request(entered)?;
-            let answer = Erased(write).send(request).await;
+            let answer = write.answer(request).await;
             Ok(self.answered(&answer, (enqueued, gitlab_handed)))
         })
     }
@@ -417,15 +423,15 @@ impl MergeWriter for ForgeMergeWriter {
         Box::pin(async move {
             let (cancels, unrouted_by) = if self.origin.forge() == Forge::GitLab {
                 let asked = self.origin.rooted(VERSION, Some(&self.token));
-                cancelling(&Erased(write).send(asked).await)
+                cancelling(&write.answer(asked).await)
             } else {
                 (AUTO_MERGE_CANCEL, None)
             };
-            let mut answer = Erased(write).send(self.taking(taken, cancels)?).await;
+            let mut answer = write.answer(self.taking(taken, cancels)?).await;
             if let Some(fallback) = unrouted_by
                 && unrouted(&answer)
             {
-                answer = Erased(write).send(self.taking(taken, fallback)?).await;
+                answer = write.answer(self.taking(taken, fallback)?).await;
             }
             Ok(self.answered(&answer, (dequeued, gitlab_cancelled)))
         })
@@ -439,7 +445,7 @@ impl MergeWriter for ForgeMergeWriter {
     ) -> Boxed<'a, Result<Done, Unpolled>> {
         Box::pin(async move {
             let request = self.updating(entered, update)?;
-            let answer = Erased(write).send(request).await;
+            let answer = write.answer(request).await;
             Ok(self.done(&answer, StepKind::Update))
         })
     }
@@ -451,7 +457,7 @@ impl MergeWriter for ForgeMergeWriter {
     ) -> Boxed<'a, Result<Done, Unpolled>> {
         Box::pin(async move {
             let request = self.merging(merge)?;
-            let answer = Erased(write).send(request).await;
+            let answer = write.answer(request).await;
             Ok(self.done(&answer, StepKind::Merge))
         })
     }
@@ -463,7 +469,7 @@ impl MergeWriter for ForgeMergeWriter {
     ) -> Boxed<'a, Result<Done, Unpolled>> {
         Box::pin(async move {
             let request = self.rerunning(job)?;
-            let answer = Erased(write).send(request).await;
+            let answer = write.answer(request).await;
             Ok(self.done(&answer, StepKind::Rerun))
         })
     }

@@ -6,7 +6,11 @@ use herald_config::Config;
 use herald_core::{
     Entry, HeldEvent, Identity, Key, Pending, RouteId, SourceName, Step, Visibility, withdrawal,
 };
-use herald_ports::{Clock, Http, Ledger, Signer, Store, Versioned, Waiting};
+use herald_ports::{Ledger, Store, Versioned, Waiting};
+use lunarlight_clock::Clock;
+use lunarlight_crypto::Signer;
+use lunarlight_http::Http;
+use lunarlight_rand::Random;
 
 use crate::acting::acting;
 use crate::announce::{Announced, Asked, Outcome, Ports, Run, Stop, stored};
@@ -65,7 +69,7 @@ fn acts(route: &PreparedRoute) -> bool {
 
 /// `identity`'s posts withdrawn from `route`, or from every route where it
 /// names none, whatever each route's `withdraw` says, as `run`.
-pub async fn withdraw<S: Store, C: Clock, G: Signer, H: Http>(
+pub async fn withdraw<S: Store, C: Clock, G: Signer + Random, H: Http>(
     config: &Config,
     connected: &Connected<H>,
     ports: &Ports<'_, S, C, G>,
@@ -96,7 +100,7 @@ pub async fn withdraw<S: Store, C: Clock, G: Signer, H: Http>(
 /// `withdraw` says, where `source` announced them, as the project's actor
 /// where the route announces as each project's own; nothing where the
 /// route announced nothing of it, or another source did.
-pub(crate) async fn tombstoned<S: Store, C: Clock, G: Signer, H: Http>(
+pub(crate) async fn tombstoned<S: Store, C: Clock, G: Signer + Random, H: Http>(
     config: &Config,
     connected: &Connected<H>,
     ports: &Ports<'_, S, C, G>,
@@ -147,7 +151,7 @@ pub(crate) async fn tombstoned<S: Store, C: Clock, G: Signer, H: Http>(
 /// # Errors
 ///
 /// Where the ledger cannot be read.
-pub async fn withdrawable<S: Store, C: Clock, G: Signer, H: Http>(
+pub async fn withdrawable<S: Store, C: Clock, G: Signer + Random, H: Http>(
     config: &Config,
     connected: &Connected<H>,
     ports: &Ports<'_, S, C, G>,
@@ -177,7 +181,7 @@ pub async fn withdrawable<S: Store, C: Clock, G: Signer, H: Http>(
 
 /// The posts of `identity` the route of `running` keeps, as a withdrawal
 /// would remove them.
-async fn posts<S: Store, C: Clock, G: Signer, H: Http>(
+async fn posts<S: Store, C: Clock, G: Signer + Random, H: Http>(
     running: &Run<'_, S, C, G, H>,
     identity: &Identity,
 ) -> Result<Vec<WithdrawablePost>, Stop> {
@@ -239,7 +243,7 @@ fn running<'a, S, C, G, H>(
 /// What the route `route_of` did, as `holder`, finishing the withdrawal of
 /// `identity` the forge's deletion `deleted` began: as the actor of its
 /// project where the route announces each project as one.
-async fn resumed<S: Store, C: Clock, G: Signer, H: Http>(
+async fn resumed<S: Store, C: Clock, G: Signer + Random, H: Http>(
     config: &Config,
     (connected, ports): (&Connected<H>, &Ports<'_, S, C, G>),
     (prepared, http): (&PreparedRoute, &H),
@@ -262,7 +266,7 @@ async fn resumed<S: Store, C: Clock, G: Signer, H: Http>(
 /// What a round did with the withdrawal of `identity` from `route` its
 /// record `kept` holds, as `run`: finished, from the release the forge
 /// deleted where the record holds it; forgotten where the route is gone.
-pub(crate) async fn round<S: Store, C: Clock, G: Signer, H: Http>(
+pub(crate) async fn round<S: Store, C: Clock, G: Signer + Random, H: Http>(
     config: &Config,
     connected: &Connected<H>,
     ports: &Ports<'_, S, C, G>,

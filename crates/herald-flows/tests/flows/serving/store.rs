@@ -3,8 +3,8 @@
 //! statements, run in one transaction of the Worker's database, every
 //! reply uncached (ADR-0119).
 
-use herald_ports::{Changed, Value};
 use herald_testing::ScriptedSql;
+use lunarlight_store::{Answer, Value};
 
 use super::*;
 
@@ -73,7 +73,7 @@ fn uncached(answered: &Answered) {
 
 #[test]
 fn a_store_token_runs_herald_s_statements_in_the_worker_s_database() {
-    let world = keeping(ScriptedSql::default().answering(Ok(vec![Changed {
+    let world = keeping(ScriptedSql::default().answering(Ok(vec![Answer {
         rows: vec![vec![
             Value::Text("{}".to_owned()),
             Value::Text("e".to_owned()),

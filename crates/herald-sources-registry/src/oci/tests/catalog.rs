@@ -12,7 +12,7 @@ use herald_wire::oci::Failure;
 
 const REGISTRY: &str = "https://registry.example";
 
-fn catalog(options: &OciOptions, token: Option<Secret>) -> Catalogued {
+fn catalog(options: &OciOptions, token: Option<Secret<String>>) -> Catalogued {
     Catalogued::new(Arc::new(reaching(options, token)), options)
 }
 
@@ -131,7 +131,7 @@ fn a_catalog_read_with_a_token_takes_its_repositories_as_private_and_asks_for_ca
         )]
     );
     assert_eq!(
-        http.requests()[1].url.expose(),
+        http.requests()[1].url.expose().as_str(),
         "https://registry.example/token?scope=registry%3Acatalog%3A%2A"
     );
 }

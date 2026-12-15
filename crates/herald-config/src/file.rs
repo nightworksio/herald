@@ -713,7 +713,7 @@ pub(crate) struct LogFile {
     /// `--log-format` takes the place of both.
     pub(crate) format: Option<crate::config::LogFormat>,
     /// The fewest characters a secret's value holds to be written as
-    /// `«secret:NAME»` in everything herald writes: 8 where absent, as a
+    /// `[REDACTED:NAME]` in everything herald writes: 8 where absent, as a
     /// shorter value would rewrite ordinary words. On GitHub Actions every
     /// secret is masked whatever its length.
     pub(crate) scrub_from: Option<NonZeroUsize>,

@@ -6,30 +6,31 @@
     reason = "each helper is a scripted answer, which a database gives as a Result"
 )]
 
-use herald_ports::{Changed, SqlError, StoreError, Value};
-use herald_records::{Dialect, LAYOUT, RecordBackend as _, SqlRecords, Wrote};
+use herald_ports::StoreError;
+use herald_records::{LAYOUT, RecordBackend as _, SqlRecords, Wrote};
 use herald_testing::ScriptedSql;
+use lunarlight_store::{Answer, Dialect, Value};
 
-fn laid_out(layout: Value) -> Result<Vec<Changed>, SqlError> {
+fn laid_out(layout: Value) -> Result<Vec<Answer>, lunarlight_store::StoreError> {
     Ok(vec![
-        Changed::default(),
-        Changed::default(),
-        Changed::default(),
-        Changed {
+        Answer::default(),
+        Answer::default(),
+        Answer::default(),
+        Answer {
             rows: vec![vec![layout]],
             changed: 0,
         },
     ])
 }
 
-fn rows(rows: Vec<Vec<Value>>) -> Result<Vec<Changed>, SqlError> {
-    Ok(vec![Changed { rows, changed: 0 }])
+fn rows(rows: Vec<Vec<Value>>) -> Result<Vec<Answer>, lunarlight_store::StoreError> {
+    Ok(vec![Answer { rows, changed: 0 }])
 }
 
-fn changed(counts: &[u64]) -> Result<Vec<Changed>, SqlError> {
+fn changed(counts: &[u64]) -> Result<Vec<Answer>, lunarlight_store::StoreError> {
     Ok(counts
         .iter()
-        .map(|&changed| Changed {
+        .map(|&changed| Answer {
             rows: vec![],
             changed,
         })
@@ -38,13 +39,13 @@ fn changed(counts: &[u64]) -> Result<Vec<Changed>, SqlError> {
 
 fn opened(
     dialect: Dialect,
-    answers: Vec<Result<Vec<Changed>, SqlError>>,
+    answers: Vec<Result<Vec<Answer>, lunarlight_store::StoreError>>,
 ) -> SqlRecords<ScriptedSql> {
     let sql = answers.into_iter().fold(
-        ScriptedSql::default().answering(laid_out(Value::Integer(LAYOUT))),
+        ScriptedSql::speaking(dialect).answering(laid_out(Value::Integer(LAYOUT))),
         ScriptedSql::answering,
     );
-    pollster::block_on(SqlRecords::open(sql, dialect)).unwrap()
+    pollster::block_on(SqlRecords::open(sql)).unwrap()
 }
 
 fn corrupt(reason: &str) -> StoreError {
@@ -59,7 +60,7 @@ fn text(value: &str) -> Value {
 
 #[test]
 fn postgres_is_sent_its_own_numbered_parameters() {
-    let sql = ScriptedSql::default()
+    let sql = ScriptedSql::speaking(Dialect::Postgres)
         .answering(laid_out(Value::Integer(LAYOUT)))
         .answering(rows(vec![vec![
             text("{}"),
@@ -67,7 +68,7 @@ fn postgres_is_sent_its_own_numbered_parameters() {
             Value::Integer(4),
         ]]))
         .answering(changed(&[1]));
-    let records = pollster::block_on(SqlRecords::open(sql, Dialect::Postgres)).unwrap();
+    let records = pollster::block_on(SqlRecords::open(sql)).unwrap();
     let blob = pollster::block_on(records.read("ledger/a.json"))
         .unwrap()
         .unwrap();
@@ -106,27 +107,27 @@ fn a_layout_that_is_not_herald_s_is_refused_as_it_opens() {
     for layout in [Value::Text("1".to_owned()), Value::Integer(0)] {
         let sql = ScriptedSql::default().answering(laid_out(layout));
         assert_eq!(
-            pollster::block_on(SqlRecords::open(sql, Dialect::Sqlite)).err(),
+            pollster::block_on(SqlRecords::open(sql)).err(),
             Some(corrupt("the database's herald_meta table is not herald's"))
         );
     }
     let preview = ScriptedSql::default().answering(laid_out(Value::Integer(LAYOUT - 1)));
     assert_eq!(
-        pollster::block_on(SqlRecords::open(preview, Dialect::Sqlite)).err(),
+        pollster::block_on(SqlRecords::open(preview)).err(),
         Some(corrupt(
             "a preview of herald laid the database out; give this herald an empty database"
         ))
     );
     let newer = ScriptedSql::default().answering(laid_out(Value::Integer(LAYOUT + 1)));
     assert_eq!(
-        pollster::block_on(SqlRecords::open(newer, Dialect::Sqlite)).err(),
+        pollster::block_on(SqlRecords::open(newer)).err(),
         Some(corrupt(
             "a newer herald laid the database out; run that herald or a later one"
         ))
     );
     let unlaid = ScriptedSql::default().answering(changed(&[0, 0, 0]));
     assert_eq!(
-        pollster::block_on(SqlRecords::open(unlaid, Dialect::Sqlite)).err(),
+        pollster::block_on(SqlRecords::open(unlaid)).err(),
         Some(corrupt("the database's herald_meta table is not herald's"))
     );
 }
@@ -147,9 +148,7 @@ fn a_row_that_is_not_a_record_is_read_as_corrupt() {
                 vec![text("ledger/a.json")],
                 vec![text("ledger/b.json")],
             ]),
-            Err(SqlError::Unavailable {
-                reason: "locked".to_owned(),
-            }),
+            Err(lunarlight_store::StoreError::unavailable("locked")),
         ],
     );
     let read = || pollster::block_on(records.read("ledger/a.json"));
@@ -172,7 +171,7 @@ fn a_row_that_is_not_a_record_is_read_as_corrupt() {
     assert_eq!(
         read(),
         Err(StoreError::Unavailable {
-            reason: "the database refused the statements: locked".to_owned()
+            reason: "locked".to_owned()
         })
     );
 }
@@ -186,8 +185,8 @@ fn a_write_or_removal_reads_what_the_database_changed() {
             changed(&[0]),
             changed(&[1]),
             Ok(vec![
-                Changed::default(),
-                Changed {
+                Answer::default(),
+                Answer {
                     rows: vec![vec![Value::Integer(9)]],
                     changed: 0,
                 },

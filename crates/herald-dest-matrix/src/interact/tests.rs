@@ -1,4 +1,5 @@
 use herald_core::{Command, Replies};
+use lunarlight_http::Headers;
 
 use super::*;
 
@@ -13,7 +14,7 @@ fn interacting(extra: &str) -> Interacting {
     Interacting::new(
         "https://matrix.example/",
         interactions(extra),
-        Secret::new("HERALD_MATRIX_AS", "as-token"),
+        Secret::named("HERALD_MATRIX_AS", "as-token"),
     )
 }
 
@@ -203,7 +204,7 @@ fn a_sync_s_commands_are_read_from_each_joined_room_with_where_the_next_starts()
 fn a_sync_waits_from_where_the_last_left_off_with_herald_s_filter() {
     let first = interacting("").sync(None, 0);
     assert_eq!(first.method, Method::Get);
-    let url = first.url.expose();
+    let url = first.url.expose().to_string();
     assert!(
         url.starts_with("https://matrix.example/_matrix/client/v3/sync?timeout=0&filter=%7B")
             && url.contains("%22presence%22%3A%7B%22types%22%3A%5B%5D%7D")
@@ -213,7 +214,11 @@ fn a_sync_waits_from_where_the_last_left_off_with_herald_s_filter() {
     assert!(!url.contains("since"));
     let synced = interacting("");
     assert_eq!(synced.sync_wait(), 20_000);
-    let next = synced.sync(Some("s 2"), synced.sync_wait()).url.expose();
+    let next = synced
+        .sync(Some("s 2"), synced.sync_wait())
+        .url
+        .expose()
+        .to_string();
     assert!(next.contains("timeout=20000"));
     assert!(next.contains("%22limit%22%3A20%2C"), "{next}");
     assert!(next.ends_with("&since=s%202"), "{next}");
@@ -221,7 +226,7 @@ fn a_sync_waits_from_where_the_last_left_off_with_herald_s_filter() {
         .headers
         .iter()
         .find(|(name, _)| name == "Authorization")
-        .map(|(_, value)| value.expose());
+        .map(|(_, value)| value.expose().to_string());
     assert_eq!(header.as_deref(), Some("Bearer as-token"));
 }
 
@@ -229,7 +234,11 @@ fn a_sync_waits_from_where_the_last_left_off_with_herald_s_filter() {
 fn a_sync_waits_and_reads_as_long_and_as_far_as_the_config_says() {
     let set = interacting(r#", "sync_wait": "5s", "timeline": 50"#);
     assert_eq!(set.sync_wait(), 5_000);
-    let url = set.sync(Some("s"), set.sync_wait()).url.expose();
+    let url = set
+        .sync(Some("s"), set.sync_wait())
+        .url
+        .expose()
+        .to_string();
     assert!(url.contains("timeout=5000"), "{url}");
     assert!(url.contains("%22limit%22%3A50%2C"), "{url}");
 }
@@ -257,7 +266,7 @@ fn an_answer_is_threaded_under_the_command_unless_public_once_per_part() {
     assert_eq!(threaded[0].method, Method::Put);
     let drawn: String = digest("$command").chars().take(32).collect();
     assert_eq!(
-        threaded[0].url.expose(),
+        threaded[0].url.expose().as_str(),
         format!(
             "https://matrix.example/_matrix/client/v3/rooms/%21room%3Amatrix.example/send/m.room.message/herald.{drawn}.0"
         )
@@ -344,11 +353,8 @@ fn the_registration_owns_the_sender_alone_with_its_tokens_quoted() {
 
 #[test]
 fn the_homeserver_taking_an_answer_or_not_is_read_from_its_status() {
-    let answer = |status, body: &str| Response {
-        status,
-        headers: Vec::new(),
-        body: body.as_bytes().to_vec(),
-    };
+    let answer =
+        |status, body: &str| Response::new(status, Headers::new(), body.as_bytes().to_vec());
     assert_eq!(accepted(&answer(200, "{}")), Ok(()));
     assert_eq!(
         accepted(&answer(

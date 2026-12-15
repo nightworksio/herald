@@ -5,8 +5,10 @@ use std::collections::BTreeMap;
 use herald_compose::{Composed, LOG_LEVEL, ServingOn, Through, Told};
 use herald_config::Uses;
 use herald_core::{FilterKey, RouteId, SourceName};
-use herald_ports::{Heard, Http, Keyring, Method, Passed, Request, SecretText, Store};
+use herald_ports::{Heard, Keyring, Passed, Store};
 use herald_testing::{FakeClock, FakeSecrets};
+use lunarlight_http::{Http, Method, Request};
+use lunarlight_secret::SecretText;
 
 use super::{Hosting, NODE, asked, config};
 
@@ -115,7 +117,7 @@ fn a_composed_herald_logs_at_the_level_its_host_names_scrubbing_each_secret_it_r
         composed
             .log()
             .lines([Told::info("polled"), Told::warn(format!("echoed {token}")),]),
-        ["echoed «secret:HERALD_ROUND_SECRET»"]
+        ["echoed [REDACTED:HERALD_ROUND_SECRET]"]
     );
     let refused = pollster::block_on(Composed::new(
         host("loud"),

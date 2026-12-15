@@ -7,8 +7,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use herald_config::{Level, LogFormat};
 use herald_flows::Missed;
-use herald_ports::{Clock, Heard, Scrubber};
+use herald_ports::{Heard, Scrubber};
 use jiff::Timestamp;
+use lunarlight_clock::Clock;
 
 /// The variable naming the least grave line the log writes, in place of
 /// the config's `[log] level`.

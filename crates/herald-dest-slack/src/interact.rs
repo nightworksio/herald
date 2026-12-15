@@ -5,11 +5,14 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+use herald_core::itself::USER_AGENT;
 use herald_core::{
     Acts, AnswerButton, Answering, Asked, Command, DestinationName, Doing, OfferButton, Phrase,
     Place, Pressed, SecretRef, Stage, Worded, Wording, worded,
 };
-use herald_ports::{Method, Request, Response, Secret, SecretText};
+use herald_ports::Answered as _;
+use lunarlight_http::{Method, Request, Response};
+use lunarlight_secret::{Secret, SecretText};
 use serde_json::{Map, Value, json};
 
 use crate::domain::Domain;
@@ -34,8 +37,8 @@ pub struct Interacting {
     given: Option<String>,
     domain: Domain,
     interactions: Interactions,
-    signing: Option<Secret>,
-    app: Option<Secret>,
+    signing: Option<Secret<String>>,
+    app: Option<Secret<String>>,
     enterprise: Option<String>,
     team: Option<String>,
 }
@@ -45,7 +48,7 @@ pub struct Interacting {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Replying {
     /// The response URL, which carries its own token.
-    pub url: Secret,
+    pub url: Secret<String>,
 }
 
 /// What a request Slack sent asks of herald.
@@ -141,7 +144,7 @@ impl Interacting {
     /// How it takes commands, with the signing secret requests are checked
     /// against and the app-level token Socket Mode is opened with.
     #[must_use]
-    pub fn keyed(self, signing: Option<Secret>, app: Option<Secret>) -> Self {
+    pub fn keyed(self, signing: Option<Secret<String>>, app: Option<Secret<String>>) -> Self {
         Self {
             signing,
             app,
@@ -151,13 +154,13 @@ impl Interacting {
 
     /// The signing secret requests are checked against, where it is set.
     #[must_use]
-    pub(crate) fn signing_secret(&self) -> Option<&Secret> {
+    pub(crate) fn signing_secret(&self) -> Option<&Secret<String>> {
         self.signing.as_ref()
     }
 
     /// The app-level token Socket Mode is opened with, where it is set.
     #[must_use]
-    pub(crate) fn app_token(&self) -> Option<&Secret> {
+    pub(crate) fn app_token(&self) -> Option<&Secret<String>> {
         self.app.as_ref()
     }
 
@@ -393,7 +396,7 @@ impl Interacting {
                 button,
             }),
             replying: Replying {
-                url: Secret::new("the press's response URL", url),
+                url: Secret::named("the press's response URL", url),
             },
         })
     }
@@ -427,7 +430,7 @@ impl Interacting {
                 member: None,
             }),
             replying: Replying {
-                url: Secret::new("the command's response URL", url),
+                url: Secret::named("the command's response URL", url),
             },
         })
     }
@@ -505,12 +508,12 @@ fn answer_request(
         "text": parts.first().cloned().unwrap_or_default(),
         "blocks": blocks,
     });
-    Request::new(Method::Post, SecretText::secret(replying.url.clone()))
+    herald_ports::request(Method::Post, SecretText::secret(replying.url.clone()))
         .header(
             "Content-Type",
             SecretText::plain("application/json; charset=utf-8"),
         )
-        .identified()
+        .identified(USER_AGENT)
         .body(body.to_string())
 }
 
@@ -649,7 +652,7 @@ pub fn acts_block(acts: &Acts, wording: &Wording) -> Value {
 /// What Slack said, where it refused or was unwell.
 pub fn accepted(response: &Response) -> Result<(), String> {
     response.accepted(None, SLACK, || {
-        quoted(&String::from_utf8_lossy(&response.body))
+        quoted(&String::from_utf8_lossy(response.whole()))
     })
 }
 

@@ -7,7 +7,8 @@ use base64::engine::general_purpose::STANDARD;
 use clap::Parser as _;
 use crypto_box::SecretKey;
 use herald_crypto::keygen::{Bits, rsa_key};
-use herald_ports::{Base, Http, HttpError, Outbound, Request, Response};
+use herald_ports::{Base, Outbound};
+use lunarlight_http::{Headers, Http, HttpError, Request, Response};
 use serde_json::{Value, json};
 
 use super::*;
@@ -53,7 +54,13 @@ impl Fake {
     pub(super) fn seen(&self) -> Vec<String> {
         self.requests()
             .iter()
-            .map(|request| format!("{} {}", request.method.as_str(), request.url.expose()))
+            .map(|request| {
+                format!(
+                    "{} {}",
+                    request.method.as_str(),
+                    request.url.expose().as_str()
+                )
+            })
             .collect()
     }
 
@@ -70,17 +77,17 @@ impl Http for Fake {
     )]
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
         let mut faked = self.0.lock().unwrap();
-        let asked = format!("{} {}", request.method.as_str(), request.url.expose());
+        let asked = format!(
+            "{} {}",
+            request.method.as_str(),
+            request.url.expose().as_str()
+        );
         faked.seen.push(request);
         faked
             .answers
             .get(&asked)
-            .map(|(status, body)| Response {
-                status: *status,
-                headers: Vec::new(),
-                body: body.clone().into_bytes(),
-            })
-            .ok_or(HttpError::TimedOut)
+            .map(|(status, body)| Response::new(*status, Headers::new(), body.clone().into_bytes()))
+            .ok_or(herald_testing::late())
     }
 }
 

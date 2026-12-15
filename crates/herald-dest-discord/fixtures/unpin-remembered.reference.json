@@ -5,7 +5,7 @@
         "method": "DELETE",
         "url": "https://discord.com/api/v10/channels/1566184281406177531/messages/pins/1566200000000000008",
         "headers": {
-          "Authorization": "Bot «secret:HERALD_DISCORD_TOKEN»",
+          "Authorization": "Bot [REDACTED:HERALD_DISCORD_TOKEN]",
           "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, «version»)"
         }
       },
@@ -22,7 +22,7 @@
         "method": "DELETE",
         "url": "https://discord.com/api/v10/channels/1566184281406177531/messages/pins/1566200000000000008",
         "headers": {
-          "Authorization": "Bot «secret:HERALD_DISCORD_TOKEN»",
+          "Authorization": "Bot [REDACTED:HERALD_DISCORD_TOKEN]",
           "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, «version»)"
         }
       },

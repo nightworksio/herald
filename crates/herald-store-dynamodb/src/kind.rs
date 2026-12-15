@@ -3,8 +3,8 @@ use std::sync::Arc;
 use herald_aws::{base_refused, region_refused};
 use herald_core::SecretRef;
 use herald_kinds::{Host, Job, Local, Opened, Opening, Permit, StoreConfig, StoreKind, When, call};
-use herald_ports::Erased;
-use herald_ports::{Method, RecordOptions};
+use herald_ports::RecordOptions;
+use lunarlight_http::Method;
 
 use crate::{Dynamodb, StoreOptions};
 
@@ -78,7 +78,7 @@ impl StoreConfig for StoreOptions {
         options: RecordOptions,
     ) -> Local<'s, Result<Opened<'o>, String>> {
         Box::pin(async move {
-            let table = Dynamodb::reached(self, &Erased(opening.secrets())).await?;
+            let table = Dynamodb::reached(self, &opening.secrets()).await?;
             let http = opening.connect(table.api())?;
             let store = table.store(http, opening.clock(), opening.nonce(), options)?;
             Ok(Opened::Kept(Box::new(store)))

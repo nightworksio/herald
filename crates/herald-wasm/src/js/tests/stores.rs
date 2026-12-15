@@ -10,6 +10,7 @@ async fn a_database_the_host_offers_runs_statements_and_one_it_does_not_is_refus
         })
         .await
         .unwrap();
+    assert_eq!(sql.dialect(), Dialect::Sqlite);
     let big = 1_i64 << 60;
     let answered = sql
         .transaction(vec![Statement::query(
@@ -53,9 +54,11 @@ async fn a_database_the_host_offers_runs_statements_and_one_it_does_not_is_refus
 }
 
 #[wasm_bindgen_test]
-async fn a_d1_binding_runs_statements_through_lunarlight_s_d1_store_and_refuses_a_fraction() {
+async fn a_d1_binding_runs_statements_through_lunarlight_s_d1_store_and_refuses_a_fraction_and_bytes()
+ {
     let hosted = hosted();
     let d1 = hosted.sql(SqlAt::D1("HERALD_DB")).await.unwrap();
+    assert_eq!(d1.dialect(), Dialect::Sqlite);
     let answered = d1
         .transaction(vec![
             Statement::query(
@@ -69,18 +72,12 @@ async fn a_d1_binding_runs_statements_through_lunarlight_s_d1_store_and_refuses_
     assert_eq!(
         answered,
         [
-            Changed {
-                rows: vec![vec![
-                    Value::Null,
-                    Value::Integer(-5),
-                    Value::Text("t".to_owned()),
-                ]],
-                changed: 0,
-            },
-            Changed {
-                rows: vec![],
-                changed: 3,
-            },
+            Answer::rows(vec![vec![
+                Value::Null,
+                Value::Integer(-5),
+                Value::Text("t".to_owned()),
+            ]]),
+            Answer::changed(3),
         ]
     );
     assert_eq!(
@@ -88,10 +85,21 @@ async fn a_d1_binding_runs_statements_through_lunarlight_s_d1_store_and_refuses_
             "SELECT ?1, 1.5 AS fraction",
             vec![Value::Integer(1)]
         )])
-        .await,
-        Err(SqlError::unavailable(
-            "statement 1: a column holds a fraction; cast it to text in the statement"
-        ))
+        .await
+        .map_err(|error| error.to_string()),
+        Err(
+            "the store refused: statement 1: a column holds a fraction; cast it to text in the statement"
+                .to_owned()
+        )
+    );
+    assert_eq!(
+        d1.transaction(vec![Statement::query(
+            "SELECT ?1",
+            vec![Value::Bytes(vec![1])]
+        )])
+        .await
+        .map_err(|error| error.to_string()),
+        Err("the store refused: a value is bytes, which herald binds and reads none of".to_owned())
     );
 }
 
@@ -107,7 +115,7 @@ fn a_database_is_asked_for_with_its_waits_in_milliseconds() {
         Some("herald.sqlite")
     );
     assert_eq!(member(&sqlite, "busy").as_f64(), Some(5_000.0));
-    let url = herald_ports::Secret::new("HERALD_POSTGRES_URL", "postgres://db/herald");
+    let url = lunarlight_secret::Secret::named("HERALD_POSTGRES_URL", "postgres://db/herald");
     let postgres = sql_at(SqlAt::Postgres {
         url: &url,
         connect: jiff::SignedDuration::from_secs(10),

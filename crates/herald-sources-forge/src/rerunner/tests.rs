@@ -1,18 +1,14 @@
 use herald_core::{Permission, SecretRef};
 use herald_kinds::{Granted, Polled, SourceConfig as _};
-use herald_ports::{Method, Response, Secret};
 use herald_testing::ScriptedHttp;
+use lunarlight_http::Headers;
 use serde_json::{Value, json};
 
 use super::*;
 use crate::{ForgeSource, SignIn as SignInOptions, SourceOptions, Write};
 
 fn answer(status: u16, body: &Value) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }
+    Response::new(status, Headers::new(), body.to_string().into_bytes())
 }
 
 fn ok(body: &Value) -> Response {
@@ -21,7 +17,7 @@ fn ok(body: &Value) -> Response {
 
 fn scoped(scopes: &str, body: &Value) -> Response {
     Response {
-        headers: vec![("x-oauth-scopes".to_owned(), scopes.to_owned())],
+        headers: Headers::received(vec![("x-oauth-scopes".to_owned(), scopes.to_owned())]),
         ..ok(body)
     }
 }
@@ -72,7 +68,7 @@ fn rerunner(forge: Forge, options: &SourceOptions) -> ForgeRerunner {
         forge,
         api: crate::forge::api_of(forge, options),
         parse: 1 << 20,
-        read: Some(Token::Named(Secret::new("HERALD_READ", "read-value"))),
+        read: Some(Token::Named(Secret::named("HERALD_READ", "read-value"))),
         credential: "HERALD_RERUN".to_owned(),
         signing: options.signing(forge),
         holds: Holds::Reads,
@@ -103,7 +99,7 @@ fn bearer(request: &Request) -> Option<String> {
         .headers
         .iter()
         .find(|(name, _)| name.eq_ignore_ascii_case("authorization"))
-        .map(|(_, value)| value.expose())
+        .map(|(_, value)| value.expose().to_string())
 }
 
 #[test]
@@ -219,7 +215,7 @@ fn a_device_code_is_asked_for_and_each_answer_of_the_wait_is_told_apart() {
             ]
         );
         let requests = http.requests();
-        assert_eq!(requests[0].url.expose(), start);
+        assert_eq!(*requests[0].url.expose(), start);
         assert_eq!(requests[0].method, Method::Post);
         assert!(!requests[0].sealed);
         let scope = if rerunner.forge == Forge::GitLab {
@@ -231,7 +227,7 @@ fn a_device_code_is_asked_for_and_each_answer_of_the_wait_is_told_apart() {
             String::from_utf8(requests[0].body.clone()).unwrap(),
             format!("client_id=Iv23liClient&scope={scope}")
         );
-        assert_eq!(requests[1].url.expose(), token);
+        assert_eq!(*requests[1].url.expose(), token);
         assert!(requests[1].sealed);
         assert!(!format!("{:?}", requests[1]).contains("device-value"));
         assert!(requests.iter().all(|request| bearer(request).is_none()));
@@ -285,7 +281,7 @@ fn an_operator_s_token_holding_a_scope_that_writes_is_refused() {
         assert_eq!(named.is_ok(), held, "{scope}: {named:?}");
         let requests = http.requests();
         assert_eq!(
-            requests[1].url.expose(),
+            *requests[1].url.expose(),
             "https://gitlab.example/oauth/token/info"
         );
         assert_eq!(
@@ -305,7 +301,7 @@ fn a_gitlab_token_is_revoked_as_a_public_client_and_a_github_one_cannot_be() {
     let requests = http.requests();
     assert_eq!(requests[0].method, Method::Post);
     assert_eq!(
-        requests[0].url.expose(),
+        *requests[0].url.expose(),
         "https://gitlab.example/oauth/revoke"
     );
     assert!(requests[0].sealed && bearer(&requests[0]).is_none());
@@ -341,16 +337,19 @@ fn the_operator_is_named_and_their_role_read_with_their_own_token() {
     );
     assert_eq!(granted(&http).unwrap(), Granted::Enough);
     let requests = http.requests();
-    assert_eq!(requests[0].url.expose(), "https://api.github.com/user");
+    assert_eq!(*requests[0].url.expose(), "https://api.github.com/user");
     assert_eq!(
-        requests[1].url.expose(),
+        *requests[1].url.expose(),
         "https://api.github.com/user/installations?per_page=100&page=1"
     );
     assert_eq!(
-        requests[2].url.expose(),
+        *requests[2].url.expose(),
         "https://api.github.com/apps/herald-sign-in"
     );
-    assert_eq!(requests[3].url.expose(), "https://api.github.com/repos/o/r");
+    assert_eq!(
+        *requests[3].url.expose(),
+        "https://api.github.com/repos/o/r"
+    );
     let sent = format!("Bearer {}", token.sent().expose());
     assert!(
         requests
@@ -392,7 +391,7 @@ fn a_gitlab_operator_holds_the_higher_of_their_project_and_group_access() {
     assert_eq!(granted(), Granted::Short("access level 20".to_owned()));
     assert_eq!(granted(), Granted::Short("access level 0".to_owned()));
     assert_eq!(
-        http.requests()[2].url.expose(),
+        *http.requests()[2].url.expose(),
         "https://gitlab.example/api/v4/projects/g%2Fp"
     );
 }
@@ -447,15 +446,15 @@ fn a_pull_request_s_head_and_a_job_are_read_with_the_read_credential() {
     );
     let requests = http.requests();
     assert_eq!(
-        requests[0].url.expose(),
+        *requests[0].url.expose(),
         "https://api.github.com/repos/o/r/pulls/5"
     );
     assert_eq!(
-        requests[2].url.expose(),
+        *requests[2].url.expose(),
         "https://api.github.com/repos/o/r/actions/jobs/70"
     );
     assert_eq!(
-        requests[3].url.expose(),
+        *requests[3].url.expose(),
         "https://api.github.com/repos/o/r/actions/runs/7"
     );
     assert_eq!(requests.len(), 7);
@@ -505,7 +504,7 @@ fn a_gitlab_job_counts_the_retried_jobs_of_its_name_on_every_page_of_its_pipelin
     let urls: Vec<String> = http
         .requests()
         .iter()
-        .map(|request| request.url.expose())
+        .map(|request| request.url.expose().to_string())
         .collect();
     assert_eq!(
         urls,
@@ -538,7 +537,7 @@ fn the_one_job_is_re_run_with_the_write_credential_alone_and_only_a_numbered_job
             "https://gitlab.example/api/v4/projects/o%2Fr/jobs/70/retry",
         ),
     ] {
-        let written = || Credential::Named(Secret::new("HERALD_RERUN", "write-value"));
+        let written = || Credential::Named(Secret::named("HERALD_RERUN", "write-value"));
         let http = ScriptedHttp::new(vec![answer(201, &json!({}))]);
         let answered =
             pollster::block_on(rerunner.rerun(&http, written(), ("o/r", &job("7", "70")))).unwrap();
@@ -546,7 +545,7 @@ fn the_one_job_is_re_run_with_the_write_credential_alone_and_only_a_numbered_job
         let requests = http.requests();
         assert_eq!(requests.len(), 1);
         assert_eq!(requests[0].method, Method::Post);
-        assert_eq!(requests[0].url.expose(), url);
+        assert_eq!(*requests[0].url.expose(), url);
         assert_eq!(bearer(&requests[0]).as_deref(), Some("Bearer write-value"));
         for unnumbered in ["", "7/../8", "..", "7a"] {
             let refused = pollster::block_on(rerunner.rerun(
@@ -626,7 +625,7 @@ fn a_rerunner_with_no_sign_in_asks_nothing_and_a_forge_naming_no_login_is_refuse
     let device = Device {
         user_code: "c".to_owned(),
         verification: "v".to_owned(),
-        device_code: Secret::new("the device code", "device-value"),
+        device_code: Secret::named("the device code", "device-value"),
         interval: INTERVAL,
         expires: EXPIRES,
     };
@@ -777,7 +776,7 @@ fn an_app_s_user_token_is_read_on_every_page_and_refused_where_they_cannot_be_re
     let urls: Vec<String> = http
         .requests()
         .iter()
-        .map(|request| request.url.expose())
+        .map(|request| request.url.expose().to_string())
         .collect();
     assert_eq!(
         urls[2..],
@@ -959,7 +958,7 @@ fn an_app_s_user_token_is_refused_where_its_app_holds_more_than_read_or_is_named
     let urls: Vec<String> = http
         .requests()
         .iter()
-        .map(|request| request.url.expose())
+        .map(|request| request.url.expose().to_string())
         .collect();
     assert_eq!(
         urls[2..],

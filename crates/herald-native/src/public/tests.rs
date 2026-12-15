@@ -1,4 +1,6 @@
-use herald_ports::{Method, Outbound, SecretText};
+use herald_ports::{Answered as _, Outbound, out_of_reach};
+use lunarlight_http::{Method, UnansweredKind};
+use lunarlight_secret::SecretText;
 
 use super::*;
 use crate::serving::{answer, serve};
@@ -29,9 +31,7 @@ async fn a_url_off_https_with_a_user_or_on_a_private_address_is_refused_unsent()
     ] {
         assert_eq!(
             http.send(get(url)).await,
-            Err(HttpError::Refused {
-                url: url.to_owned()
-            }),
+            Err(out_of_reach(&SecretText::plain(url))),
             "{url}"
         );
     }
@@ -61,13 +61,25 @@ async fn a_request_hung_up_before_its_body_is_complete_is_kept_as_read() {
 }
 
 #[tokio::test]
+async fn a_request_that_cannot_be_sent_as_written_never_leaves() {
+    let broken =
+        get("https://social.example/users/ana").header("X-Note", SecretText::plain("a\nb"));
+    let refused = PublicHttp::new(&Outbound::default())
+        .unwrap()
+        .send(broken)
+        .await;
+    assert!(
+        matches!(&refused, Err(error) if error.unanswered() == UnansweredKind::Unsendable),
+        "{refused:?}"
+    );
+}
+
+#[tokio::test]
 async fn a_url_without_a_host_is_refused_unsent() {
     let url = "data:text/plain,herald";
     assert_eq!(
         admitting("data", |_| true).send(get(url)).await,
-        Err(HttpError::Refused {
-            url: url.to_owned()
-        })
+        Err(out_of_reach(&SecretText::plain(url)))
     );
 }
 
@@ -77,16 +89,19 @@ async fn a_host_is_reached_only_on_the_addresses_it_resolves_to_and_admits() {
     let port = base.rsplit(':').next().unwrap();
     let named = format!("http://localhost:{port}/users/ana");
     let refused = admitting("http", public).send(get(&named)).await;
-    let Err(HttpError::Unconnected { reason }) = refused else {
+    let Err(error) = refused else {
         panic!("{refused:?}");
     };
+    assert_eq!(error.unanswered(), UnansweredKind::Unconnected);
     assert!(
-        reason.contains("localhost resolves to an address that is not public"),
-        "{reason}"
+        error
+            .reason()
+            .contains("localhost resolves to an address that is not public"),
+        "{error}"
     );
     let response = admitting("http", |_| true).send(get(&named)).await.unwrap();
     assert_eq!(response.status, 200);
-    assert_eq!(response.body, b"{\"id\":\"ana\"}");
+    assert_eq!(response.whole(), b"{\"id\":\"ana\"}");
     let requests = server.await.unwrap();
     assert!(
         requests[0].starts_with("GET /users/ana HTTP/1.1"),

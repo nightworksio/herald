@@ -6,18 +6,18 @@
 //! App or a GitLab application of its own gives a pull request with their
 //! own token (ADR-0098 decision 7, ADR-0109).
 
+use std::collections::{BTreeMap, BTreeSet};
+
+use herald_core::itself::USER_AGENT;
 use herald_core::media::{FORM, JSON};
 use herald_core::{Address, Permission, Rerun, unreserved};
 use herald_kinds::{
     Credential, Device, Granted, OpenPull, Polled, Rerunner, RunNow, SignIn, SignsIn, Unpolled,
 };
-use herald_ports::{
-    Boxed, DynHttp, Erased, Http as _, HttpError, Method, OperatorToken, Request, Response, Secret,
-    SecretText,
-};
-use std::collections::{BTreeMap, BTreeSet};
-
+use herald_ports::{Answered as _, Answering as _, Boxed, OperatorToken, Unread};
 use jiff::SignedDuration;
+use lunarlight_http::{DynHttp, Method, Request, Response};
+use lunarlight_secret::{Secret, SecretText};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
@@ -309,12 +309,9 @@ async fn succeeded<T: DeserializeOwned>(
     request: Request,
     (what, parse): (&'static str, usize),
 ) -> Result<T, Unpolled> {
-    let answer = Erased(http)
-        .send(request)
-        .await
-        .map_err(Unpolled::unreachable)?;
+    let answer = http.answer(request).await.map_err(Unpolled::unreachable)?;
     crate::limited::checked(forge, what, &answer)?;
-    herald_wire::read(what, parse, &answer.body).map_err(Unpolled::unreadable)
+    herald_wire::read(what, parse, answer.whole()).map_err(Unpolled::unreadable)
 }
 
 /// Whether `page`, a page the forge names to sign in at, is on `web` over
@@ -571,7 +568,10 @@ impl ForgeRerunner {
         (token, user): (&OperatorToken, &Response),
         writer: Option<&str>,
     ) -> Result<Vec<String>, Unpolled> {
-        let named = user.header(GITHUB_SCOPES_HEADER);
+        let named = user
+            .headers
+            .get(GITHUB_SCOPES_HEADER)
+            .map(|value| value.expose().to_string());
         match Self::github_token(token) {
             None => return Err(Unpolled::Unreadable(UNKNOWN_TOKEN.to_owned())),
             Some(GithubToken::OAuth) if self.holds == Holds::Approves => {
@@ -610,8 +610,8 @@ impl ForgeRerunner {
         token: &OperatorToken,
         writer: Option<&str>,
     ) -> Result<Response, Unpolled> {
-        let user = Erased(api)
-            .send(self.operators(format!("{}/user", self.api), token))
+        let user = api
+            .answer(self.operators(format!("{}/user", self.api), token))
             .await
             .map_err(Unpolled::unreachable)?;
         crate::limited::checked(self.forge, "the signed-in operator", &user)?;
@@ -643,7 +643,7 @@ impl ForgeRerunner {
     fn request(&self, method: Method, url: String, token: Option<&Token>) -> Request {
         authorized(
             self.forge,
-            Request::new(method, SecretText::plain(url)).at_most(self.parse),
+            herald_ports::request(method, SecretText::plain(url)).at_most(self.parse),
             token,
         )
     }
@@ -663,13 +663,13 @@ impl ForgeRerunner {
 
     /// A form's POST to the sign-in's web root at `path`.
     fn posted(sign_in: &SignIn, path: &str, body: String, sealed: bool) -> Request {
-        let request = Request::new(
+        let request = herald_ports::request(
             Method::Post,
             SecretText::plain(format!("{}{path}", sign_in.web)),
         )
         .header("Content-Type", SecretText::plain(FORM))
         .accepting(JSON)
-        .identified();
+        .identified(USER_AGENT);
         if sealed {
             request.sealed_body(body)
         } else {
@@ -716,7 +716,7 @@ impl SignsIn for ForgeRerunner {
             Ok(Device {
                 user_code: answer.user_code,
                 verification: answer.verification_uri,
-                device_code: Secret::new("the device code", answer.device_code),
+                device_code: Secret::named("the device code", answer.device_code),
                 interval: seconds(answer.interval, INTERVAL),
                 expires: seconds(answer.expires_in, EXPIRES),
             })
@@ -736,12 +736,9 @@ impl SignsIn for ForgeRerunner {
                 ("grant_type", DEVICE_GRANT),
             ]);
             let request = Self::posted(sign_in, self.endpoints().1, body, true);
-            let mut answer = Erased(web)
-                .send(request)
-                .await
-                .map_err(Unpolled::unreachable)?;
+            let mut answer = web.answer(request).await.map_err(Unpolled::unreachable)?;
             let read =
-                herald_wire::read::<TokenAnswer>("a sign-in's token", self.parse, &answer.body);
+                herald_wire::read::<TokenAnswer>("a sign-in's token", self.parse, answer.whole());
             answer.wipe();
             let answer = read.map_err(Unpolled::unreadable)?;
             let token = answer.access_token.map(OperatorToken::new);
@@ -771,8 +768,9 @@ impl SignsIn for ForgeRerunner {
     ) -> Boxed<'a, Result<String, Unpolled>> {
         Box::pin(async move {
             let answer = self.scoped((api, web), token, writer).await?;
-            let user: User = herald_wire::read("the signed-in operator", self.parse, &answer.body)
-                .map_err(Unpolled::unreadable)?;
+            let user: User =
+                herald_wire::read("the signed-in operator", self.parse, answer.whole())
+                    .map_err(Unpolled::unreadable)?;
             user.login
                 .or(user.username)
                 .filter(|login| !login.is_empty())
@@ -795,10 +793,7 @@ impl SignsIn for ForgeRerunner {
             let sent = token.sent();
             let body = form(&[("client_id", &sign_in.client_id), ("token", sent.expose())]);
             let request = Self::posted(sign_in, GITLAB_REVOKE, body, true);
-            let answer = Erased(web)
-                .send(request)
-                .await
-                .map_err(Unpolled::unreachable)?;
+            let answer = web.answer(request).await.map_err(Unpolled::unreachable)?;
             crate::limited::checked(self.forge, "the operator's token revoked", &answer)?;
             Ok(true)
         })
@@ -915,7 +910,7 @@ impl Rerunner for ForgeRerunner {
         write: &'a dyn DynHttp,
         credential: Credential,
         (repository, rerun): (&'a str, &'a Rerun),
-    ) -> Boxed<'a, Result<Result<Response, HttpError>, Unpolled>> {
+    ) -> Boxed<'a, Result<Result<Response, Unread>, Unpolled>> {
         Box::pin(async move {
             let url = format!(
                 "{}{}",
@@ -923,8 +918,8 @@ impl Rerunner for ForgeRerunner {
                 rerun_path(self.forge, rerun)?
             );
             let credential = Token::of(credential);
-            Ok(Erased(write)
-                .send(self.request(Method::Post, url, Some(&credential)))
+            Ok(write
+                .answer(self.request(Method::Post, url, Some(&credential)))
                 .await)
         })
     }

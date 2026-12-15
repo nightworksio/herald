@@ -24,7 +24,7 @@ guild = "1200000000000000002"
 commands = ["latest"]
 `;
 const D1 = 'version = 1\n[store]\nkind = "d1"\n[sources.news]\nkind = "feed"\nurl = "https://feed.invalid/feed.xml"\n';
-const POLLED = /^news: stopped: the host could not be reached: .*\. The next poll asks again\. 1 of its polls in a row failed; the run fails once 3 do\.\n$/;
+const POLLED = /^news: stopped: https:\/\/feed\.invalid\/feed\.xml broke off before it answered: .*\. The next poll asks again\. 1 of its polls in a row failed; the run fails once 3 do\.\n$/;
 
 function shipped(config, { bindings = {}, durableObjects = { HERALD: { className: "HeraldObject", useSQLite: true } } } = {}) {
   const said = { out: "" };
@@ -97,7 +97,7 @@ test("a Durable Object's own SQLite storage keeps every record a store keeps, an
       assert.equal(suite.status, 200, database);
     }
     const refused = await worker.dispatchFetch("http://localhost/refusing");
-    assert.equal(await refused.text(), "the store could not be reached: the database refused the statements: the database refused");
+    assert.equal(await refused.text(), "the store could not be reached: the database refused");
     assert.equal(refused.status, 500);
   });
 });

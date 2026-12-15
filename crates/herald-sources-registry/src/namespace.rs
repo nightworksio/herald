@@ -5,13 +5,14 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use herald_core::itself::USER_AGENT;
 use herald_core::{Listed, Listing, Origin, Owner, Selection, Visibility, media, status};
 use herald_kinds::{Expand, Expanded, Poll, Probed, Unlisted, Unpolled};
-use herald_ports::{
-    Boxed, DynHttp, Erased, Http as _, Method, Request, Response, Secret, SecretText,
-};
+use herald_ports::{Answered as _, Answering as _, Boxed};
 use herald_wire::{SourceError, answered};
 use jiff::SignedDuration;
+use lunarlight_http::{DynHttp, Method, Request, Response};
+use lunarlight_secret::{Secret, SecretText};
 
 use crate::kind::{Versions, bearer};
 use crate::options::{CratesOwner, RegistryOptions, VendorListing};
@@ -36,7 +37,7 @@ pub(crate) struct Namespaced {
     listing_api: Option<String>,
     selection: Selection,
     options: RegistryOptions,
-    token: Option<Secret>,
+    token: Option<Secret<String>>,
 }
 
 impl Namespaced {
@@ -46,7 +47,7 @@ impl Namespaced {
         lister: Lister,
         namespace: &str,
         options: &RegistryOptions,
-        token: Option<Secret>,
+        token: Option<Secret<String>>,
     ) -> Self {
         let registry = lister.registry();
         let asker = Package::new(registry, namespace, options);
@@ -104,11 +105,11 @@ impl Namespaced {
 
     /// A request for `url`, authorised by `bearer` where it is asked of the
     /// registry's own API, conditional on `etag`.
-    fn request(&self, url: String, bearer: Option<&Secret>, etag: Option<&str>) -> Request {
-        let request = Request::new(Method::Get, SecretText::plain(url))
+    fn request(&self, url: String, bearer: Option<&Secret<String>>, etag: Option<&str>) -> Request {
+        let request = herald_ports::request(Method::Get, SecretText::plain(url))
             .at_most(self.options.reading(self.registry).parse)
             .accepting(media::JSON)
-            .identified();
+            .identified(USER_AGENT);
         let request = match bearer.filter(|_| self.listing_api.is_none()) {
             Some(token) => self.asker.authorised(request, token),
             None => request,
@@ -119,7 +120,7 @@ impl Namespaced {
     /// What a page of the listing holds.
     fn page(&self, response: &Response) -> Result<Page, Unlisted> {
         let limit = self.options.reading(self.registry).parse;
-        let body = &response.body;
+        let body = response.whole();
         match self.lister {
             Lister::Npm => npm::org_packages(limit, &self.namespace, self.options.unscoped, body),
             Lister::Packagist => match self.listing_api {
@@ -143,12 +144,12 @@ impl Namespaced {
             self.asker.api(),
             crates_io::owner_path(&self.owner())
         );
-        let answer = Erased(http)
-            .send(self.request(url, None, None))
+        let answer = http
+            .answer(self.request(url, None, None))
             .await
             .map_err(|error| Unlisted::Failed(Unpolled::unreachable(error)))?;
         answered(crates_io::OWNER, &answer).map_err(failed)?;
-        crates_io::owner_id(self.options.reading(self.registry).parse, &answer.body)
+        crates_io::owner_id(self.options.reading(self.registry).parse, answer.whole())
             .map(Some)
             .map_err(failed)
     }
@@ -194,8 +195,8 @@ impl Namespaced {
         loop {
             let url = self.page_url(pages.len() + 1, id);
             let asked = etag.as_deref().filter(|_| pages.is_empty());
-            let answer = Erased(http)
-                .send(self.request(url, bearer.as_ref(), asked))
+            let answer = http
+                .answer(self.request(url, bearer.as_ref(), asked))
                 .await
                 .map_err(|error| Unlisted::Failed(Unpolled::unreachable(error)))?;
             if asked.is_some() && answer.status == status::NOT_MODIFIED {
@@ -306,13 +307,13 @@ impl Namespaced {
             }
         };
         let request = self.request(self.page_url(1, None), bearer.as_ref(), None);
-        let Ok(answer) = Erased(http).send(request).await else {
+        let Ok(answer) = http.answer(request).await else {
             return Vec::new();
         };
         if self.answered(&answer, bearer.is_some()).is_err() {
             return Vec::new();
         }
-        match docker_hub::counted(self.options.reading(self.registry).parse, &answer.body) {
+        match docker_hub::counted(self.options.reading(self.registry).parse, answer.whole()) {
             Ok(count) if bearer.is_none() && count > docker_hub::ANONYMOUS_LISTED => {
                 vec![Probed::gap(
                     "token",

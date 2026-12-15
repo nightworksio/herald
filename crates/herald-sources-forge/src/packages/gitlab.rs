@@ -3,8 +3,9 @@
 
 use herald_core::{Address, Cursor, Identity, Visibility};
 use herald_kinds::Unpolled;
-use herald_ports::{DynHttp, Erased, Response};
+use herald_ports::Answered as _;
 use jiff::Timestamp;
+use lunarlight_http::{DynHttp, Response};
 use serde::Deserialize;
 
 use super::{
@@ -64,7 +65,7 @@ impl Asking<'_> {
     /// seen as the project's `visibility` lets it be.
     pub(super) async fn gitlab(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         (repository, path, visibility): (&Repository, &str, Visibility),
         cursor: Option<&Cursor>,
         found: &mut Packaged,
@@ -89,7 +90,7 @@ impl Asking<'_> {
                 held.and_then(|held| held.etag.as_deref()),
                 held.and_then(|held| held.last_modified.as_deref()),
             );
-            let url = request.url.expose();
+            let url = request.url.expose().to_string();
             let answer = self.ask(http, request).await?;
             if let Some(held) = held.filter(|_| Forge::unchanged(&answer)) {
                 found.validators.insert(LISTING.to_owned(), held.clone());
@@ -103,7 +104,7 @@ impl Asking<'_> {
                     Ok::<_, Unpolled>(checked.get(&format!("{listing}&page={number}"), self.token))
                 };
                 let weighed =
-                    |page: &Response| Held::dated((Stamp::listed(CREATED_AT), parse), &page.body);
+                    |page: &Response| Held::dated((Stamp::listed(CREATED_AT), parse), page.whole());
                 let further = Further::of(self.origin, self.token, api.packages);
                 let pages = back(
                     http,
@@ -166,7 +167,7 @@ impl Asking<'_> {
     /// `checked`, as many as the source reads.
     async fn pages<T: serde::de::DeserializeOwned>(
         &self,
-        (http, checked): (&Erased<'_, dyn DynHttp + '_>, &Checked<'_>),
+        (http, checked): (&(dyn DynHttp + '_), &Checked<'_>),
         (what, path): (&'static str, &str),
         listed: &mut usize,
     ) -> Result<Vec<T>, Unpolled> {
@@ -199,7 +200,7 @@ impl Asking<'_> {
     /// unread where it has not.
     async fn images(
         &self,
-        (http, checked): (&Erased<'_, dyn DynHttp + '_>, &Checked<'_>),
+        (http, checked): (&(dyn DynHttp + '_), &Checked<'_>),
         (repository, path, visibility): (&Repository, &str, Visibility),
         cursor: Option<&Cursor>,
         found: &mut Packaged,

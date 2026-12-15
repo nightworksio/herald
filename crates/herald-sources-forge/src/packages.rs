@@ -13,9 +13,10 @@ use herald_core::{
     versioned,
 };
 use herald_kinds::Unpolled;
-use herald_ports::{DynHttp, Erased, Http as _, Request, Response};
+use herald_ports::{Answered as _, Answering as _};
 use herald_wire::SourceError;
 use jiff::Timestamp;
+use lunarlight_http::{DynHttp, Request, Response};
 use serde::Deserialize;
 
 use crate::forge::{Repository, api_of};
@@ -255,7 +256,7 @@ fn read<T: serde::de::DeserializeOwned>(
     response: &Response,
 ) -> Result<T, Unpolled> {
     crate::limited::checked(origin.forge(), what, response)?;
-    herald_wire::read(what, origin.reading().parse, &response.body).map_err(Unpolled::unreadable)
+    herald_wire::read(what, origin.reading().parse, response.whole()).map_err(Unpolled::unreadable)
 }
 
 /// The identity of the image `image` of `owner`, tagged `tag`, on
@@ -288,12 +289,8 @@ pub(crate) fn seen_packages(cursor: Option<&Cursor>) -> bool {
 }
 
 impl Asking<'_> {
-    async fn ask(
-        &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
-        request: Request,
-    ) -> Result<Response, Unpolled> {
-        http.send(request).await.map_err(Unpolled::unreachable)
+    async fn ask(&self, http: &(dyn DynHttp + '_), request: Request) -> Result<Response, Unpolled> {
+        http.answer(request).await.map_err(Unpolled::unreachable)
     }
 
     /// Why a listing of more than the source reads is refused.
@@ -387,7 +384,7 @@ impl Asking<'_> {
 /// `described`, asked through `http` as `asking` says, since `cursor`, in
 /// the round at `now`.
 pub(crate) async fn packaged_of(
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     asking: &Asking<'_>,
     (repository, described): (&Repository, &Response),
     (cursor, now): (Option<&Cursor>, Timestamp),
@@ -398,7 +395,7 @@ pub(crate) async fn packaged_of(
     let forge = asking.origin.forge();
     let what = forge.api().repository;
     let named: Described =
-        crate::wire::read(what, &described.body).map_err(Unpolled::unreadable)?;
+        crate::wire::read(what, described.whole()).map_err(Unpolled::unreadable)?;
     let mut found = Packaged::default();
     let versions = if asking.packaging.pulled.is_empty() {
         asking
@@ -419,7 +416,7 @@ impl Asking<'_> {
     /// forge's packages API lists, asked through `http` since `cursor`.
     async fn listed_versions(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         (repository, named): (&Repository, &Described),
         cursor: Option<&Cursor>,
         found: &mut Packaged,
@@ -459,7 +456,7 @@ impl Asking<'_> {
 /// listing its owner source read once for the round, asked through `http`
 /// as `asking` says, since `cursor`.
 pub(crate) async fn packaged_member(
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     asking: &Asking<'_>,
     (member, owned): (&Listed, &OwnerPackages),
     cursor: Option<&Cursor>,

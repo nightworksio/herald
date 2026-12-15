@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use herald_ports::REDACTED;
+use herald_ports::REDACTION;
 use serde_json::Value;
 
 /// One request a fixture records.
@@ -145,7 +145,7 @@ pub fn unwritten<'a>(
     Ok(paths
         .into_iter()
         .filter(|path| {
-            !path.starts_with(REDACTED)
+            !path.starts_with(REDACTION)
                 && path
                     .split('/')
                     .any(|segment| !matches!(segment, "" | "{}" | "*") && !code.contains(segment))
@@ -185,7 +185,7 @@ fn sources(dir: &Path, files: &mut Vec<std::path::PathBuf>) -> Result<(), String
 /// secret's redacted form.
 #[must_use]
 pub fn path_of(url: &str) -> String {
-    if url.starts_with(REDACTED) {
+    if url.starts_with(REDACTION) {
         return url.to_owned();
     }
     let after = url.split_once("://").map_or(url, |(_, rest)| rest);

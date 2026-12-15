@@ -10,9 +10,10 @@ use herald_core::{
     Kind, NUMBER, Polled, RUN_LINK, SIGNAL, Signal, TRIGGER, Validators, WORKFLOW,
 };
 use herald_kinds::Unpolled;
-use herald_ports::{DynHttp, Erased, Http as _, Request, Response};
+use herald_ports::{Answered as _, Answering as _};
 use herald_wire::SourceError;
 use jiff::Timestamp;
+use lunarlight_http::{DynHttp, Request, Response};
 
 use crate::alerts;
 use crate::forge::{Repository, validators};
@@ -488,15 +489,15 @@ impl Asking<'_> {
         let what = listed(forge, ran);
         crate::limited::answered(forge, what, answer)?;
         match (forge, ran) {
-            (Forge::GitLab, _) => gitlab::listed(parse, &answer.body),
-            (Forge::Forgejo, _) => forgejo::listed(parse, &answer.body),
-            (Forge::GitHub, Ran::Run) => github::listed_runs(parse, &answer.body),
+            (Forge::GitLab, _) => gitlab::listed(parse, answer.whole()),
+            (Forge::Forgejo, _) => forgejo::listed(parse, answer.whole()),
+            (Forge::GitHub, Ran::Run) => github::listed_runs(parse, answer.whole()),
             (Forge::GitHub, Ran::CheckSuite) => {
-                github::listed_suites(parse, repository, &answer.body)
+                github::listed_suites(parse, repository, answer.whole())
             }
             (Forge::GitHub, Ran::Status) => {
                 let reference = self.choice.only_branch().map(ToOwned::to_owned);
-                github::listed_statuses(parse, (repository, reference), &answer.body)
+                github::listed_statuses(parse, (repository, reference), answer.whole())
             }
         }
     }
@@ -505,16 +506,16 @@ impl Asking<'_> {
     /// read back as far as `cursor` says, with its pages (ADR-0128).
     pub(crate) async fn asked(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         cursor: Option<&Cursor>,
     ) -> Result<Asked, Unpolled> {
         let forge = self.origin.forge();
         let parse = self.origin.reading().parse;
         let mut answers = Vec::new();
         for listing in self.listings(cursor)? {
-            let url = listing.request.url.expose();
+            let url = listing.request.url.expose().to_string();
             let answer = http
-                .send(listing.request)
+                .answer(listing.request)
                 .await
                 .map_err(Unpolled::unreachable)?;
             let (ran, since, path) = (listing.ran, listing.reached, &listing.path);
@@ -523,7 +524,7 @@ impl Asking<'_> {
                 self.origin
                     .get(&format!("{path}&page={number}"), self.token)
             };
-            let held = |page: &Response| Held::dated((stamp(forge, ran), parse), &page.body);
+            let held = |page: &Response| Held::dated((stamp(forge, ran), parse), page.whole());
             let first = (answer, url);
             let read = back(
                 http,

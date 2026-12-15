@@ -3,7 +3,8 @@
 //! what doctor says of it (ADR-0098 decision 7, ADR-0109).
 
 use herald_kinds::{Approval, Approver, SignIn, Unpolled};
-use herald_ports::{Boxed, DynHttp, Erased, Http as _, Method, OperatorToken};
+use herald_ports::{Answering as _, Boxed, OperatorToken};
+use lunarlight_http::{DynHttp, Method};
 
 use super::ForgeRerunner;
 use crate::Forge;
@@ -34,10 +35,7 @@ impl Approver for ForgeRerunner {
                 crate::graphql::sent(Method::Post, &url, &body, self.parse),
                 Some(&Token::Named(token.sent())),
             );
-            let answer = Erased(api)
-                .send(request)
-                .await
-                .map_err(Unpolled::unreachable)?;
+            let answer = api.answer(request).await.map_err(Unpolled::unreachable)?;
             crate::limited::checked(self.forge, "the approval", &answer)
         })
     }

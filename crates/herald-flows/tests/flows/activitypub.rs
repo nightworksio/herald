@@ -83,7 +83,8 @@ fn announced_within(
     script: &Script,
     budget: herald_flows::Budget<'_>,
 ) -> Outcome {
-    let secrets = FakeSecrets::default().with("HERALD_ACTIVITYPUB_KEY", "the-key");
+    let secrets =
+        FakeSecrets::default().with("HERALD_ACTIVITYPUB_KEY", &herald_testing::rsa_pem(1));
     let prepared = pollster::block_on(prepare(config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let ports = Ports {
@@ -260,7 +261,7 @@ fn an_actor_reads_no_posts_back_and_delivers_to_its_own_followers() {
     let reached = Reached::new(herald_dest_fediverse::ActivityPub::new(
         "herald.example",
         "",
-        herald_ports::Secret::new("HERALD_ACTIVITYPUB_KEY", "the-key"),
+        herald_testing::rsa_key("HERALD_ACTIVITYPUB_KEY", 1),
         herald_dest_fediverse::ActorRouteOptions {
             actor: "php-mutation-gate".to_owned(),
             content_warning: None,
@@ -301,7 +302,8 @@ fn an_actor_keeps_no_thread_chores() {
     };
     pollster::block_on(store.put_schedules(&[thread], &[])).unwrap();
     let script = Script::default();
-    let secrets = FakeSecrets::default().with("HERALD_ACTIVITYPUB_KEY", "the-key");
+    let secrets =
+        FakeSecrets::default().with("HERALD_ACTIVITYPUB_KEY", &herald_testing::rsa_pem(1));
     let prepared =
         pollster::block_on(prepare(&config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
@@ -352,7 +354,7 @@ fn doctor_checks_each_actor_s_key_where_it_is_set() {
     let found = |config: &Config, secrets: &FakeSecrets| {
         pollster::block_on(keys(config, secrets, &FakeSigner))
     };
-    let set = FakeSecrets::default().with("HERALD_ACTIVITYPUB_KEY", "the-key");
+    let set = FakeSecrets::default().with("HERALD_ACTIVITYPUB_KEY", &herald_testing::rsa_pem(1));
     assert_eq!(found(&activitypub(), &set), Findings::default());
     assert_eq!(
         found(&activitypub(), &FakeSecrets::default()),
@@ -377,8 +379,8 @@ fn doctor_checks_each_instance_key_is_an_ed25519_key_where_it_is_set() {
         })
         .to_vec();
     let secrets = FakeSecrets::default()
-        .with("HERALD_ACTIVITYPUB_KEY", "the-key")
-        .with("NEW", "an-ed25519-key-of-thirty-two-b!!")
+        .with("HERALD_ACTIVITYPUB_KEY", &herald_testing::rsa_pem(1))
+        .with("NEW", &herald_testing::ed25519_pem(0x61))
         .with("RSA", "an RSA key");
     let found = pollster::block_on(keys(&federated, &secrets, &FakeSigner));
     assert_eq!(

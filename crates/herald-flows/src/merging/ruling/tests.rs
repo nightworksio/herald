@@ -1,7 +1,7 @@
 use herald_core::merging::{CheckState, RoleLost};
 use herald_kinds::Proved;
-use herald_ports::{Algorithm, CryptoError, Secret};
 use herald_testing::{FakeSigner, FakeStore, ScriptedHttp};
+use lunarlight_rand::{Random, RandomError, Undrawn};
 use serde_json::json;
 
 use super::*;
@@ -283,39 +283,12 @@ fn whether_a_rule_still_stands_is_read_without_its_head_s_checks_or_age() {
     assert_eq!(asked, [(Some(1), Needs::default())]);
 }
 
-/// A host that signs as the fake one does, and draws random bytes as it
-/// does where it draws any.
-struct Drawing(bool);
-
-impl Signer for Drawing {
-    async fn sign(
-        &self,
-        algorithm: Algorithm,
-        key: &Secret,
-        message: &[u8],
-    ) -> Result<Vec<u8>, CryptoError> {
-        FakeSigner.sign(algorithm, key, message).await
-    }
-
-    async fn public(&self, algorithm: Algorithm, key: &Secret) -> Result<Vec<u8>, CryptoError> {
-        FakeSigner.public(algorithm, key).await
-    }
-
-    async fn random(&self, length: usize) -> Option<Vec<u8>> {
-        if self.0 {
-            FakeSigner.random(length).await
-        } else {
-            None
-        }
-    }
-}
-
 #[test]
 fn the_marks_a_run_makes_are_written_at_once_and_a_head_a_rule_marked_is_never_marked_twice() {
     let queue = ruled(Runs::Herald);
     let store = FakeStore::default();
     let record = |store: &FakeStore, ruled: Vec<(Ruled, String)>| {
-        pollster::block_on(recorded((store, &Drawing(true)), &queue, ruled, now()))
+        pollster::block_on(recorded((store, &FakeSigner), &queue, ruled, now()))
     };
     assert_eq!(record(&store, Vec::new()), Vec::new());
     let out = (unmarked(2, "deps", false), "h2".to_owned());
@@ -331,6 +304,20 @@ fn the_marks_a_run_makes_are_written_at_once_and_a_head_a_rule_marked_is_never_m
     assert!(!stored.pulls[&2][0].into);
 }
 
+/// Draws sevens where it is told to, and nothing where it is not.
+struct Drawing(bool);
+
+impl Random for Drawing {
+    fn fill(&self, bytes: &mut [u8]) -> Result<(), RandomError> {
+        if self.0 {
+            bytes.fill(7);
+            Ok(())
+        } else {
+            Undrawn.fill(bytes)
+        }
+    }
+}
+
 #[test]
 fn marks_that_cannot_be_drawn_read_or_written_say_why_and_none_is_kept() {
     let queue = ruled(Runs::Herald);
@@ -344,6 +331,23 @@ fn marks_that_cannot_be_drawn_read_or_written_say_why_and_none_is_kept() {
     let drawless =
         said(&|ruled| pollster::block_on(recorded((&fake, &Drawing(false)), &queue, ruled, now())));
     assert_eq!(drawless, [UNDRAWN]);
+    let drawing = FakeStore::default();
+    assert_eq!(
+        pollster::block_on(recorded(
+            (&drawing, &Drawing(true)),
+            &queue,
+            Vec::new(),
+            now()
+        )),
+        []
+    );
+    let drawn = pollster::block_on(recorded(
+        (&drawing, &Drawing(true)),
+        &queue,
+        vec![entering(1, "h1")],
+        now(),
+    ));
+    assert_eq!(drawn[0].recorded, Some(Ok(())));
     let raced = said(&|ruled| {
         pollster::block_on(recorded(
             (&Judging::Conflicting, &FakeSigner),

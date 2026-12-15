@@ -9,11 +9,11 @@ use herald_core::merging::{
     Vouches, Write,
 };
 use herald_core::{Permission, Rerun, Visibility};
-use herald_ports::{Boxed, DynHttp};
+use herald_ports::Boxed;
+use jiff::{SignedDuration, Timestamp};
+use lunarlight_http::DynHttp;
 
 use crate::Credential;
-use jiff::{SignedDuration, Timestamp};
-
 use crate::{Plan, Unpolled};
 
 /// What a merge queue asks of the source it names.

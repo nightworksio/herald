@@ -4,7 +4,9 @@
 use herald_core::Delivery;
 use herald_core::status;
 use herald_kinds::Probe;
-use herald_ports::{Credential, Http, Secret, SecretText};
+use herald_ports::{Answered as _, Answering as _, Credential};
+use lunarlight_http::Http;
+use lunarlight_secret::{Secret, SecretText};
 use serde_json::{Map, Value};
 
 use crate::read::{json, quoted, text};
@@ -50,18 +52,18 @@ fn lacking(granted: &str, delivery: &Delivery) -> Vec<String> {
 
 /// What Slack answers an empty post to the incoming webhook `url`, which
 /// it refuses before anything reaches the channel.
-async fn webhook<H: Http>(slack: &Slack, http: &H, url: &Secret) -> Probe {
+async fn webhook<H: Http + ?Sized>(slack: &Slack, http: &H, url: &Secret<String>) -> Probe {
     let empty = posted_json(
         slack,
         SecretText::secret(url.clone()),
         &Value::Object(Map::new()),
     );
-    match http.send(empty).await {
+    match http.answer(empty).await {
         Ok(answer) if answer.status == LIVE => Probe::Taken,
         Ok(answer) if DEAD.contains(&answer.status) => Probe::Credential(format!(
             "Slack refuses its webhook, answering {}: {}",
             answer.status,
-            quoted(&String::from_utf8_lossy(&answer.body))
+            quoted(&String::from_utf8_lossy(answer.whole()))
         )),
         other => Probe::credential(SLACK, &other),
     }
@@ -69,11 +71,15 @@ async fn webhook<H: Http>(slack: &Slack, http: &H, url: &Secret) -> Probe {
 
 /// What Slack says of `slack`'s bot token and of the scopes `delivery`
 /// needs, asked through `http`.
-pub(crate) async fn probe<H: Http>(slack: &Slack, http: &H, delivery: &Delivery) -> Vec<Probe> {
+pub(crate) async fn probe<H: Http + ?Sized>(
+    slack: &Slack,
+    http: &H,
+    delivery: &Delivery,
+) -> Vec<Probe> {
     if let Credential::Webhook(url) = &slack.credential {
         return vec![webhook(slack, http, url).await];
     }
-    let answer = match http.send(get(slack, AUTH_TEST, "")).await {
+    let answer = match http.answer(get(slack, AUTH_TEST, "")).await {
         Ok(answer) if answer.succeeded() => answer,
         other => return vec![Probe::credential(SLACK, &other)],
     };
@@ -90,7 +96,12 @@ pub(crate) async fn probe<H: Http>(slack: &Slack, http: &H, delivery: &Delivery)
         return vec![Probe::Credential("the token is installed across an Enterprise Grid organization, so each call names a workspace; set team to the workspace's id".to_owned())];
     }
     let mut probes = vec![Probe::Taken];
-    let lacks = lacking(answer.header(SCOPES).unwrap_or_default(), delivery);
+    let scopes = answer
+        .headers
+        .get(SCOPES)
+        .map(|value| value.expose().to_string())
+        .unwrap_or_default();
+    let lacks = lacking(&scopes, delivery);
     if !lacks.is_empty() {
         probes.push(Probe::Route {
             key: None,

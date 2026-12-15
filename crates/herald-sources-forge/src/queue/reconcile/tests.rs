@@ -1,6 +1,7 @@
 use herald_core::{Checks, Review, Visibility};
-use herald_ports::Secret;
 use herald_testing::ScriptedHttp;
+use lunarlight_http::Headers;
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 use super::*;
@@ -10,20 +11,13 @@ use crate::{Origin, SourceOptions, Token};
 fn answer(status: u16, etag: Option<&str>, body: &Value) -> Response {
     Response {
         status,
-        headers: etag
-            .map(|etag| ("ETag".to_owned(), etag.to_owned()))
-            .into_iter()
-            .collect(),
-        body: body.to_string().into_bytes(),
+        headers: Headers::received(etag.map(|etag| ("ETag".to_owned(), etag.to_owned()))),
+        body: Some(body.to_string().into_bytes()),
     }
 }
 
 fn unchanged() -> Response {
-    Response {
-        status: 304,
-        headers: Vec::new(),
-        body: Vec::new(),
-    }
+    Response::new(304, Headers::new(), Vec::new())
 }
 
 fn tagged(etag: &str) -> Validators {
@@ -65,7 +59,7 @@ fn relisted(forge: Forge, tokened: bool, kept: &[Validators], answers: Vec<Respo
         },
         "o/r",
     );
-    let token = Token::Named(Secret::new("TOKEN", "t"));
+    let token = Token::Named(Secret::named("TOKEN", "t"));
     let opened = Opened {
         origin: &origin,
         token: tokened.then_some(&token),
@@ -79,7 +73,7 @@ fn relisted(forge: Forge, tokened: bool, kept: &[Validators], answers: Vec<Respo
         queue: false,
     };
     let http = ScriptedHttp::new(answers);
-    let answer = pollster::block_on(opened.relisted(&Erased(&http as &dyn DynHttp), kept));
+    let answer = pollster::block_on(opened.relisted(&http as &dyn DynHttp, kept));
     Asked {
         answer,
         asked: http.asked(),
@@ -267,7 +261,7 @@ fn completed(
         },
         "o/r",
     );
-    let token = Token::Named(Secret::new("TOKEN", "t"));
+    let token = Token::Named(Secret::named("TOKEN", "t"));
     let opened = Opened {
         origin: &origin,
         token: tokened.then_some(&token),
@@ -281,10 +275,9 @@ fn completed(
         queue: false,
     };
     let http = ScriptedHttp::new(answers);
-    let read = pollster::block_on(opened.completed(
-        &Erased(&http as &dyn DynHttp),
-        vec![listed_pull(7), listed_pull(8)],
-    ));
+    let read = pollster::block_on(
+        opened.completed(&http as &dyn DynHttp, vec![listed_pull(7), listed_pull(8)]),
+    );
     (read, http)
 }
 

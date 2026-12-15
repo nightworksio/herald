@@ -5,9 +5,11 @@
 use herald_core::{ActLine, Sent, Text};
 use herald_dest_slack::{RouteOptions, Slack};
 use herald_kinds::{Reach, Telling};
-use herald_ports::{Credential, Response, Secret};
+use herald_ports::Credential;
 use herald_testing::ScriptedHttp;
 use jiff::Timestamp;
+use lunarlight_http::{Headers, Response};
+use lunarlight_secret::Secret;
 use serde_json::json;
 
 fn slack(credential: Credential, channel: Option<&str>) -> Slack {
@@ -23,7 +25,7 @@ fn slack(credential: Credential, channel: Option<&str>) -> Slack {
 
 fn bot(channel: Option<&str>) -> Slack {
     slack(
-        Credential::Bot(Secret::new("HERALD_SLACK_TOKEN", "test-token")),
+        Credential::Bot(Secret::named("HERALD_SLACK_TOKEN", "test-token")),
         channel,
     )
 }
@@ -43,10 +45,12 @@ fn telling(text: &Text, line: ActLine) -> Telling<'_> {
 fn told(line: ActLine) -> serde_json::Value {
     let http = ScriptedHttp::new(vec![Response {
         status: 200,
-        headers: Vec::new(),
-        body: json!({ "ok": true, "ts": "1793448000.000300" })
-            .to_string()
-            .into_bytes(),
+        headers: Headers::new(),
+        body: Some(
+            json!({ "ok": true, "ts": "1793448000.000300" })
+                .to_string()
+                .into_bytes(),
+        ),
     }]);
     let text = Text {
         body: LINE.to_owned(),
@@ -88,7 +92,7 @@ fn a_webhook_a_bot_with_no_channel_or_a_line_slack_has_none_of_tells_nothing() {
         html: None,
     };
     let hook = slack(
-        Credential::Webhook(Secret::new(
+        Credential::Webhook(Secret::named(
             "HERALD_SLACK_WEBHOOK",
             "https://hooks.slack.com/services/T0/B0/xyz",
         )),

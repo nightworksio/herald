@@ -1,6 +1,7 @@
 use herald_core::{DestinationName, Subscription};
-use herald_ports::{Secret, Subscriptions as _};
+use herald_ports::Subscriptions as _;
 use herald_store_git_branch::GitBranch;
+use lunarlight_secret::Secret;
 
 use super::activitypub::pkcs8;
 use super::world::*;
@@ -44,12 +45,12 @@ fn followed() -> Setup {
 fn kept(world: &World, follower: &str, pending: Option<&str>) {
     let store = GitBranch::new(
         "cli/cli",
-        Secret::new("GITHUB_TOKEN", "github-token"),
+        Secret::named("GITHUB_TOKEN", "github-token"),
         None,
         None,
     )
     .store(Connection::new(world.clone()))
-    .sealed(herald_records::Seal::new(Secret::new(
+    .sealed(herald_records::Seal::new(Secret::named(
         "HERALD_STORE_KEY",
         "store-key",
     )));

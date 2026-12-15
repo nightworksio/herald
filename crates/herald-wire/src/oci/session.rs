@@ -1,7 +1,10 @@
 //! A registry as a source reaches it, and one poll's requests to it.
 
+use herald_core::itself::USER_AGENT;
 use herald_core::{Address, Glob, ReadFailure, Visibility, status, unreserved, web_url};
-use herald_ports::{DynHttp, Erased, Http as _, Method, Request, Response, Secret, SecretText};
+use herald_ports::{Answered as _, Answering as _};
+use lunarlight_http::{DynHttp, Method, Request, Response};
+use lunarlight_secret::{Secret, SecretText};
 
 use super::wire::{self, Challenge};
 use super::{GHCR, GHCR_BLOBS, LISTED_PAGE, MOST_TAGS};
@@ -28,7 +31,7 @@ pub struct Reached {
     /// Whether the registry is Docker Hub's.
     pub docker_hub: bool,
     /// The account and token it is asked with, where it is given one.
-    pub credentials: Option<(String, Secret)>,
+    pub credentials: Option<(String, Secret<String>)>,
     /// How a poll reads.
     pub reading: Reading,
     /// How many entries one page of a listing asks for.
@@ -85,7 +88,7 @@ impl Reached {
     /// The registry `reach` names, asked with `token` where it names a
     /// username.
     #[must_use]
-    pub fn new(reach: Reach, token: Option<Secret>) -> Self {
+    pub fn new(reach: Reach, token: Option<Secret<String>>) -> Self {
         let registry = reach.registry.trim_end_matches('/').to_owned();
         let auth = reach.auth.map(|auth| auth.trim_end_matches('/').to_owned());
         let mut bases = vec![registry.clone()];
@@ -123,7 +126,7 @@ impl Reached {
     /// where it is given them and with no credential otherwise: every tag
     /// read, none moving, and GitHub's blob host trusted beside ghcr.io.
     #[must_use]
-    pub fn naming(registry: &str, credentials: Option<(String, Secret)>) -> Self {
+    pub fn naming(registry: &str, credentials: Option<(String, Secret<String>)>) -> Self {
         let host = Address::parse(registry)
             .map(|address| address.authority())
             .unwrap_or_default()
@@ -290,12 +293,12 @@ impl<'a> Session<'a> {
     /// A request for `path` under the registry.
     #[must_use]
     pub fn get(&self, path: &str) -> Request {
-        Request::new(
+        herald_ports::request(
             Method::Get,
             SecretText::plain(format!("{}{path}", self.reached.registry)),
         )
         .at_most(self.reached.reading.parse)
-        .identified()
+        .identified(USER_AGENT)
     }
 
     /// The registry's answer to `request`, asked again with a credential
@@ -309,7 +312,12 @@ impl<'a> Session<'a> {
     pub async fn send(&mut self, request: Request) -> Result<Response, Failure> {
         let answer = self.sent(request.clone()).await?;
         let challenge = (answer.status == status::UNAUTHORIZED)
-            .then(|| answer.header("www-authenticate").and_then(wire::challenge))
+            .then(|| {
+                answer
+                    .headers
+                    .get("www-authenticate")
+                    .and_then(|header| wire::challenge(&header.expose()))
+            })
             .flatten();
         let Some(challenge) = challenge else {
             return Ok(answer);
@@ -334,8 +342,8 @@ impl<'a> Session<'a> {
             Some(authorization) => request.replacing("Authorization", authorization.clone()),
             None => request,
         };
-        Erased(self.http)
-            .send(request)
+        self.http
+            .answer(request)
             .await
             .map_err(|error| Failure::unreached("registry", error))
     }
@@ -375,17 +383,18 @@ impl<'a> Session<'a> {
             unreserved(scope.as_deref().unwrap_or(&self.scope))
         ));
         let separator = if realm.contains('?') { '&' } else { '?' };
-        let mut request = Request::new(
+        let mut request = herald_ports::request(
             Method::Get,
             SecretText::plain(format!("{realm}{separator}{}", query.join("&"))),
         )
         .at_most(wire::TOKEN_ANSWER)
-        .identified();
+        .identified(USER_AGENT);
         if let Some(basic) = self.basic() {
             request = request.header("Authorization", basic);
         }
-        let answer = Erased(self.http)
-            .send(request)
+        let answer = self
+            .http
+            .answer(request)
             .await
             .map_err(|error| Failure::unreached("auth", error))?;
         if !answer.succeeded() {
@@ -403,18 +412,18 @@ impl<'a> Session<'a> {
                 ),
             ));
         }
-        let token = wire::issued(&answer.body).map_err(|error| Failure::read("auth", &error))?;
+        let token = wire::issued(answer.whole()).map_err(|error| Failure::read("auth", &error))?;
         let name = self.reached.credentials.as_ref().map_or_else(
             || wire::TOKEN.to_owned(),
-            |(_, secret)| secret.name().to_owned(),
+            |(_, secret)| secret.name().unwrap_or_default().to_owned(),
         );
-        Ok(SecretText::plain("Bearer ").then_secret(Secret::new(name, token)))
+        Ok(SecretText::plain("Bearer ").and_secret(Secret::named(name, token)))
     }
 
     /// The credentials as HTTP Basic, where the source has them.
     fn basic(&self) -> Option<SecretText> {
         self.reached.credentials.as_ref().map(|(username, token)| {
-            SecretText::plain("Basic ").then_secret(Secret::new(
+            SecretText::plain("Basic ").and_secret(Secret::named_if(
                 token.name(),
                 herald_core::basic(username, token.expose()),
             ))
@@ -434,24 +443,29 @@ impl<'a> Session<'a> {
         if !REDIRECTS.contains(&answer.status) {
             return Ok(Blob::Read(answer));
         }
-        let location = answer.header("location").unwrap_or_default();
+        let location = answer
+            .headers
+            .get("location")
+            .map(|value| value.expose().to_string())
+            .unwrap_or_default();
         let target = if location.starts_with('/') && !location.starts_with("//") {
             format!("{}{location}", self.reached.origin)
         } else {
-            location.to_owned()
+            location
         };
-        let request = Request::new(
+        let request = herald_ports::request(
             Method::Get,
-            SecretText::secret(Secret::new(LOCATION, target.clone())),
+            SecretText::secret(Secret::named(LOCATION, target.clone())),
         )
         .at_most(self.reached.reading.parse)
-        .identified();
+        .identified(USER_AGENT);
         match origin_of(&target) {
             Some(origin) if origin == self.reached.origin => {
                 self.send(request).await.map(Blob::Read)
             }
-            Some(origin) if self.reached.blobs.contains(&origin) => Erased(self.http)
-                .send(request)
+            Some(origin) if self.reached.blobs.contains(&origin) => self
+                .http
+                .answer(request)
                 .await
                 .map(Blob::Read)
                 .map_err(|error| Failure::unreached("blobs", error)),

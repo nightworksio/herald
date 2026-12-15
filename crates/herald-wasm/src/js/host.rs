@@ -3,8 +3,10 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use herald_compose::{Host, KvAt, Reaching, SqlAt, plain, unbound};
-use herald_ports::{Base, Binding, DynInfer, DynTimer, Outbound, Streams, Unstreamed};
+use herald_ports::{Base, Binding, DynInfer, Outbound, Unstreamed};
 use jiff::SignedDuration;
+use lunarlight_clock::DynTimer;
+use lunarlight_socket::DynDialer;
 use send_wrapper::SendWrapper;
 use wasm_bindgen::{JsCast as _, JsValue};
 
@@ -104,7 +106,7 @@ impl Host for JsHost {
         })
     }
 
-    fn streams(&self, outbound: &Outbound) -> Result<Box<dyn Streams + Send>, String> {
+    fn streams(&self, outbound: &Outbound) -> Result<Box<dyn DynDialer + Send>, String> {
         let opener = self.host.streams();
         if opener.is_undefined() || opener.is_null() {
             return Ok(Box::new(Unstreamed));
@@ -151,9 +153,8 @@ impl Host for JsHost {
     }
 
     async fn sql(&self, at: SqlAt<'_>) -> Result<JsDatabase, String> {
-        let d1 = matches!(at, SqlAt::D1(_));
         let opened = settled(self.host.sql(&sql_at(at))).await?;
-        Ok(JsDatabase::opened(opened, d1))
+        Ok(JsDatabase::opened(opened, at))
     }
 
     async fn kv(&self, at: KvAt<'_>) -> Result<DenoStore, String> {

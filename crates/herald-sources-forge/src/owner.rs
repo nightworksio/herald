@@ -1,3 +1,4 @@
+use herald_ports::Answered as _;
 use std::num::NonZeroUsize;
 use std::sync::Arc;
 
@@ -8,11 +9,12 @@ use herald_core::{
 use herald_kinds::{
     Changed, Expand, Expanded, Poll, Registered, Registering, Rounded, Unlisted, Unpolled,
 };
-use herald_ports::{
-    Boxed, DynHttp, Erased, Http as _, Method, Request, Response, Secret, SecretText,
-};
+use herald_ports::Answering as _;
+use herald_ports::Boxed;
 use herald_wire::{Reading, SourceError};
 use jiff::SignedDuration;
+use lunarlight_http::{DynHttp, Method, Request, Response};
+use lunarlight_secret::{Secret, SecretText};
 
 use crate::forge::{OWNER, api_of, authorized, whole};
 use crate::graphql::{Asking, polled_together};
@@ -115,7 +117,7 @@ impl Owned {
     /// reads no file through the forge.
     async fn read_file(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         etag: Option<&str>,
     ) -> Result<Read, Unlisted> {
         let Some(file) = &self.file else {
@@ -133,7 +135,7 @@ impl Owned {
             )
             .map_err(Unlisted::Failed)?;
         let answer = http
-            .send(asked)
+            .answer(asked)
             .await
             .map_err(|error| Unlisted::Failed(Unpolled::unreachable(error)))?;
         if etag.is_some() && Forge::unchanged(&answer) {
@@ -145,7 +147,7 @@ impl Owned {
         crate::limited::answered(self.forge, self.forge.api().file, &answer).map_err(failed)?;
         let names = crate::members::names(
             &file.path,
-            &String::from_utf8_lossy(&answer.body),
+            &String::from_utf8_lossy(answer.whole()),
             &self.options.tables,
             self.options.key(),
         )
@@ -204,7 +206,7 @@ impl Owned {
     /// `signals` say.
     async fn packaged(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         (repository, list): (&Listed, &PackageList),
         (signals, cursor): (&crate::Signals, Option<&Cursor>),
     ) -> Result<packages::Packaged, Unpolled> {
@@ -245,7 +247,7 @@ impl Owned {
     /// `http` beside what GraphQL read of it, and whether they changed.
     async fn ran(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         repository: &Listed,
         cursor: Option<&Cursor>,
     ) -> Result<(bool, crate::runs::Found), Unpolled> {
@@ -266,7 +268,7 @@ impl Owned {
     /// changed.
     async fn pulled(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         repository: &Listed,
         cursor: Option<&Cursor>,
     ) -> Result<(bool, crate::runs::Found), Unpolled> {
@@ -287,7 +289,7 @@ impl Owned {
     /// changed.
     async fn issued(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         repository: &Listed,
         cursor: Option<&Cursor>,
     ) -> Result<(bool, crate::runs::Found), Unpolled> {
@@ -307,7 +309,7 @@ impl Owned {
     /// are, read through `http`, and whether a listing of them changed.
     async fn milestoned(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         repository: &Listed,
         (cursor, now): (Option<&Cursor>, jiff::Timestamp),
     ) -> Result<(bool, crate::runs::Found), Unpolled> {
@@ -328,7 +330,7 @@ impl Owned {
     /// changed.
     async fn alerted(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         repository: &Listed,
         cursor: Option<&Cursor>,
     ) -> Result<(bool, crate::runs::Found), Unpolled> {
@@ -397,8 +399,8 @@ impl Owned {
                 format!("{api}/users/{name}/repos?{sized}={page}&page={number}")
             }
         };
-        let request =
-            Request::new(Method::Get, SecretText::plain(url)).at_most(self.reading().parse);
+        let request = herald_ports::request(Method::Get, SecretText::plain(url))
+            .at_most(self.reading().parse);
         Ok(authorized(
             self.forge,
             request.conditional(etag, None),
@@ -416,15 +418,15 @@ impl Owned {
         crate::limited::answered(self.forge, what, response)?;
         let limit = self.reading().parse;
         Ok(match self.forge {
-            Forge::GitHub => herald_wire::read::<Vec<GitHub>>(what, limit, &response.body)?
+            Forge::GitHub => herald_wire::read::<Vec<GitHub>>(what, limit, response.whole())?
                 .into_iter()
                 .map(Listed::from)
                 .collect(),
-            Forge::GitLab => herald_wire::read::<Vec<GitLab>>(what, limit, &response.body)?
+            Forge::GitLab => herald_wire::read::<Vec<GitLab>>(what, limit, response.whole())?
                 .into_iter()
                 .map(Listed::from)
                 .collect(),
-            Forge::Forgejo => herald_wire::read::<Vec<Forgejo>>(what, limit, &response.body)?
+            Forge::Forgejo => herald_wire::read::<Vec<Forgejo>>(what, limit, response.whole())?
                 .into_iter()
                 .map(Listed::from)
                 .collect(),
@@ -436,7 +438,6 @@ impl Owned {
         http: &dyn DynHttp,
         known: Option<&Listing>,
     ) -> Result<Expanded, Unlisted> {
-        let http = Erased(http);
         let fingerprint = self.fingerprint();
         let known = known.filter(|known| known.fingerprint == fingerprint);
         let mut owner = known.map_or(Owner::Organization, |known| known.owner);
@@ -457,7 +458,7 @@ impl Owned {
                 .cloned()
                 .flatten();
             let answer = http
-                .send(
+                .answer(
                     self.page_request(owner, number, etag.as_deref())
                         .map_err(Unlisted::Failed)?,
                 )
@@ -667,7 +668,7 @@ impl Expand for Owned {
         &'a self,
         http: &'a dyn DynHttp,
         repository: &'a Listed,
-        hook: (&'a str, &'a Secret),
+        hook: (&'a str, &'a Secret<String>),
     ) -> Boxed<'a, Result<Registered, Unpolled>> {
         Box::pin(async move {
             let sent = self.sent(&repository.name);
@@ -740,7 +741,7 @@ impl Expand for Owned {
                 parse: self.reading().parse,
                 tags: self.options.may_take(herald_core::Signal::Tag),
             };
-            Some(events::changed(&Erased(http), &asking, read).await)
+            Some(events::changed(http, &asking, read).await)
         })
     }
 
@@ -765,7 +766,7 @@ impl Expand for Owned {
             );
             let packages = self
                 .asking(&origin, &list, self.options.prerelease.unwrap_or_default())
-                .listed(&Erased(http), (&self.owner, owner), (None, None))
+                .listed(http, (&self.owner, owner), (None, None))
                 .await?;
             Ok(Rounded::Read {
                 named: packages.linked().cloned().collect(),
@@ -810,12 +811,11 @@ impl Expand for Owned {
                     )
                 })
                 .collect();
-            let http = Erased(http);
             let answered = polled_together(&http, &asking, &signalled).await;
             let mut polled = Vec::new();
             for (answered, (repository, cursor, signals)) in answered.into_iter().zip(&signalled) {
                 if matches!(&answered, Ok(Some(found)) if found.cut) {
-                    polled.push(self.alone(http.0, (*repository, *cursor), &list, now).await);
+                    polled.push(self.alone(http, (*repository, *cursor), &list, now).await);
                     continue;
                 }
                 let answered = match answered {

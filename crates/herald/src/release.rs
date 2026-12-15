@@ -7,10 +7,11 @@ use herald_compose::GITHUB_TOKEN;
 use herald_core::{Event, PrereleaseRule, Signal};
 use herald_environment::EnvSecrets;
 use herald_kinds::{GITHUB_API_URL, GITHUB_REPOSITORY, Unpolled};
-use herald_ports::{Http, Secrets};
+use herald_ports::Answering as _;
 use herald_sources_forge::{
     Forge, Origin, Repository, Signals, SourceOptions, Token, tag_event_of,
 };
+use lunarlight_secret::Secrets;
 
 use super::output::Logged;
 use super::{Connect, JOB_TOKEN};
@@ -118,15 +119,11 @@ pub(super) async fn tagged(
     let secrets = EnvSecrets::from_vars(vars.clone());
     let token = match &options.token {
         Some(named) => {
-            Some(Token::Named(secrets.secret(&named.secret).await.map_err(
+            Some(Token::Named(secrets.get(&named.secret).await.map_err(
                 |_| format!("{} is not set; the source names it", named.secret),
             )?))
         }
-        None => secrets
-            .secret(Ci::of(forge).token)
-            .await
-            .ok()
-            .map(Token::Run),
+        None => secrets.get(Ci::of(forge).token).await.ok().map(Token::Run),
     };
     let origin = Origin::new(
         forge,
@@ -145,7 +142,11 @@ pub(super) async fn tagged(
     if !signals.takes(Signal::Release) {
         return tag_event().await;
     }
-    let asked = |request| async { http.send(request).await.map_err(|error| error.to_string()) };
+    let asked = |request| async {
+        http.answer(request)
+            .await
+            .map_err(|error| error.to_string())
+    };
     let said = Unpolled::into_reason;
     let request = origin.release_request(tag, token).map_err(said)?;
     let answer = asked(request).await?;

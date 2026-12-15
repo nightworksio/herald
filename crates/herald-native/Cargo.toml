@@ -13,10 +13,13 @@ publish.workspace = true
 futures-util = { workspace = true, features = ["sink"] }
 herald-core.workspace = true
 herald-compose.workspace = true
-herald-lunarlight.workspace = true
 herald-ports.workspace = true
 jiff.workspace = true
+lunarlight-clock.workspace = true
+lunarlight-egress.workspace = true
+lunarlight-http.workspace = true
 lunarlight-secret.workspace = true
+lunarlight-socket.workspace = true
 lunarlight-store.workspace = true
 lunarlight-store-postgres.workspace = true
 lunarlight-store-sqlite.workspace = true

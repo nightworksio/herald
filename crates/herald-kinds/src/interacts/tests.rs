@@ -4,7 +4,8 @@
 )]
 
 use herald_core::{Command, DestinationName, Measure, Place, Replies, Wording};
-use herald_ports::{Method, SecretText, Secrets};
+use lunarlight_http::{Headers, Method};
+use lunarlight_secret::{SecretText, Secrets};
 
 use super::*;
 use crate::reach::tests::PLAIN;
@@ -61,31 +62,27 @@ impl Interacts for Plain {
 struct Named;
 
 impl Secrets for Named {
-    async fn secret(&self, name: &str) -> Result<Secret, SecretError> {
+    async fn get(&self, name: &str) -> Result<Secret<String>, SecretError> {
         if name == "MISSING" {
             return Err(SecretError::Missing {
                 name: name.to_owned(),
             });
         }
-        Ok(Secret::new(name, "value"))
+        Ok(Secret::named(name, "value"))
     }
 }
 
 /// An `Http` no request is to reach.
 struct Unsent;
 
-impl herald_ports::Http for Unsent {
-    async fn send(&self, _: Request) -> Result<Response, herald_ports::HttpError> {
+impl lunarlight_http::Http for Unsent {
+    async fn send(&self, _: Request) -> Result<Response, lunarlight_http::HttpError> {
         unreachable!("an answer that signs in nowhere sends nothing to be made ready")
     }
 }
 
 fn response(status: u16) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: Vec::new(),
-    }
+    Response::new(status, Headers::new(), Vec::new())
 }
 
 #[test]
@@ -219,7 +216,7 @@ fn an_optional_secret_is_read_only_where_one_is_named() {
     };
     assert_eq!(
         pollster::block_on(optional(&Named, Some(&named("HERALD_KEY")))),
-        Ok(Some(Secret::new("HERALD_KEY", "value")))
+        Ok(Some(Secret::named("HERALD_KEY", "value")))
     );
     assert_eq!(pollster::block_on(optional(&Named, None)), Ok(None));
     assert_eq!(
@@ -243,5 +240,8 @@ fn an_answer_to_a_press_with_a_button_is_answered_as_any_where_answers_carry_non
     };
     let answered = Plain("https://plain.example").answered_with(&place, &parts, &button);
     assert_eq!(answered.len(), 1);
-    assert_eq!(answered[0].url.expose(), "https://plain.example/answer");
+    assert_eq!(
+        answered[0].url.expose().as_str(),
+        "https://plain.example/answer"
+    );
 }

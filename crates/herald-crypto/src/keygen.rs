@@ -3,8 +3,8 @@
 
 use aws_lc_rs::encoding::AsDer as _;
 use aws_lc_rs::rsa::{KeyPair, KeySize};
-use herald_ports::{Algorithm, Secret};
-use lunarlight_crypto::pem;
+use lunarlight_crypto::{PrivateKey, pem};
+use lunarlight_secret::Secret;
 use zeroize::Zeroizing;
 
 use crate::RingSigner;
@@ -77,17 +77,19 @@ pub fn rsa_key(bits: Bits) -> Result<Made, &'static str> {
     let der = der.as_ref();
     let armoured = pem::armour_private(&lunarlight_secret::Secret::new(der));
     let private = Zeroizing::new(armoured.expose().clone());
-    let secret = Secret::new("activitypub keygen", private.as_str());
-    let public = RingSigner::default()
-        .public_half(Algorithm::RsaSha256, &secret)
-        .ok_or("herald's signer could not read the RSA key AWS-LC made")?;
+    let secret = Secret::named("activitypub keygen", private.as_str());
+    let public = PrivateKey::from_pem(&secret)
+        .ok()
+        .and_then(|key| RingSigner::default().public_key(&key).ok())
+        .ok_or("herald's signer could not read the RSA key AWS-LC made")?
+        .to_spki();
     Ok(Made { private, public })
 }
 
 #[cfg(test)]
 mod tests {
     use herald_keys::{Public, subject};
-    use herald_ports::{Signer as _, Verifier as _};
+    use lunarlight_crypto::Algorithm;
     use ring::signature::RsaKeyPair;
 
     use super::*;
@@ -104,15 +106,17 @@ mod tests {
             let pair = RsaKeyPair::from_pkcs8(&der).unwrap();
             assert_eq!(pair.public().modulus_len() * 8, usize::from(bits.bits()));
             assert_eq!(made.public, subject(Public::Rsa, pair.public().as_ref()));
-            let secret = Secret::new("KEY", made.private.as_str());
-            let signature = pollster::block_on(RingSigner::default().sign(
-                Algorithm::RsaSha256,
+            let secret = Secret::named("KEY", made.private.as_str());
+            let signature = pollster::block_on(herald_ports::signature(
+                &RingSigner::default(),
+                Algorithm::RsaPkcs1Sha256,
                 &secret,
                 b"message",
             ))
             .unwrap();
-            assert!(pollster::block_on(crate::RingVerifier.verify(
-                Algorithm::RsaSha256,
+            assert!(pollster::block_on(herald_ports::verified(
+                &crate::RingVerifier,
+                Algorithm::RsaPkcs1Sha256,
                 pair.public().as_ref(),
                 b"message",
                 &signature

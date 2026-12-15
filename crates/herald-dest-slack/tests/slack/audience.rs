@@ -3,13 +3,15 @@
 
 use herald_dest_slack::{OrgShared, RouteOptions, SCOPELESS, Slack, UNCHECKED};
 use herald_kinds::{Audience, Reach};
-use herald_ports::{Credential, Response, Secret};
+use herald_ports::Credential;
 use herald_testing::ScriptedHttp;
+use lunarlight_http::{Headers, Response};
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 fn bot(channel: Option<&str>) -> Slack {
     Slack::new(
-        Credential::Bot(Secret::new("HERALD_SLACK_TOKEN", "test-token")),
+        Credential::Bot(Secret::named("HERALD_SLACK_TOKEN", "test-token")),
         RouteOptions {
             channel: channel.map(ToOwned::to_owned),
             ..RouteOptions::default()
@@ -19,11 +21,11 @@ fn bot(channel: Option<&str>) -> Slack {
 }
 
 fn answered(body: &Value) -> Vec<Response> {
-    vec![Response {
-        status: 200,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }]
+    vec![Response::new(
+        200,
+        Headers::new(),
+        body.to_string().into_bytes(),
+    )]
 }
 
 fn info(org: bool) -> Value {
@@ -82,7 +84,7 @@ fn a_channel_slack_will_not_describe_is_never_taken_as_private() {
         assert!(matches!(unread, Audience::Unread(_)), "{unread:?}");
     }
     let webhook = Slack::new(
-        Credential::Webhook(Secret::new(
+        Credential::Webhook(Secret::named(
             "HERALD_SLACK_WEBHOOK",
             "https://hooks.slack.com/services/T/B/x",
         )),

@@ -3,7 +3,7 @@
 //! channels. The app manifest asks for every scope they name.
 
 use herald_kinds::{Call, Host, Job, PINS, Permit, SECRET_URL, When};
-use herald_ports::Method;
+use lunarlight_http::Method;
 
 /// A Web API method and the bot scopes it needs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

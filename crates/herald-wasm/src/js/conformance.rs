@@ -1,8 +1,9 @@
 //! The conformance suites run over a host's own databases and key-value
 //! stores: built only with the `conformance` feature, for testing a host.
 
-use herald_ports::Parameters;
-use herald_records::{Dialect, SqlRecords};
+use herald_records::SqlRecords;
+use lunarlight_store::Dialect;
+use lunarlight_store_d1::D1;
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 
@@ -21,13 +22,13 @@ fn failed(failure: &impl ToString) -> JsError {
 /// Why the store could not open, or the first case it fails.
 #[wasm_bindgen]
 pub async fn conformance(sql: JsValue) -> Result<(), JsError> {
-    let store = SqlRecords::kept(
-        JsSql(SendWrapper::new(sql.unchecked_into())),
-        Dialect::Sqlite,
-        herald_ports::RecordOptions::default(),
-    )
-    .await
-    .map_err(|error| failed(&error))?;
+    let sql = JsSql {
+        sql: SendWrapper::new(sql.unchecked_into()),
+        dialect: Dialect::Sqlite,
+    };
+    let store = SqlRecords::kept(sql, herald_ports::RecordOptions::default())
+        .await
+        .map_err(|error| failed(&error))?;
     herald_testing::store_conformance(&store)
         .await
         .map_err(|failure| failed(&failure))
@@ -42,12 +43,16 @@ pub async fn conformance(sql: JsValue) -> Result<(), JsError> {
 /// A dialect herald does not speak, or the first case the database fails.
 #[wasm_bindgen(js_name = sqlConformance)]
 pub async fn sql_conformance(sql: JsValue, dialect: String) -> Result<(), JsError> {
-    let parameters = match dialect.as_str() {
-        "sqlite" => Parameters::Question,
-        "postgres" => Parameters::Dollar,
+    let dialect = match dialect.as_str() {
+        "sqlite" => Dialect::Sqlite,
+        "postgres" => Dialect::Postgres,
         other => return Err(JsError::new(&format!("herald speaks no {other} dialect"))),
     };
-    herald_testing::sql_conformance(&JsSql(SendWrapper::new(sql.unchecked_into())), parameters)
+    let sql = JsSql {
+        sql: SendWrapper::new(sql.unchecked_into()),
+        dialect,
+    };
+    herald_testing::sql_conformance(&sql)
         .await
         .map_err(|failure| failed(&failure))
 }
@@ -60,7 +65,7 @@ pub async fn sql_conformance(sql: JsValue, dialect: String) -> Result<(), JsErro
 /// The first case the database fails.
 #[wasm_bindgen(js_name = d1Conformance)]
 pub async fn d1_conformance(d1: JsValue) -> Result<(), JsError> {
-    herald_testing::sql_conformance(&JsDatabase::opened(d1, true), Parameters::Question)
+    herald_testing::sql_conformance(&JsDatabase::D1(D1::new(d1)))
         .await
         .map_err(|failure| failed(&failure))
 }

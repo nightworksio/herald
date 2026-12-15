@@ -1,20 +1,16 @@
-use herald_ports::{Erased, Response, Secret};
 use herald_testing::ScriptedHttp;
+use lunarlight_http::{Headers, Method, Response};
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 use super::*;
 
 fn page(names: &[&str], next: Option<&str>) -> Response {
-    Response {
-        status: 200,
-        headers: Vec::new(),
-        body: json!({"data": {"repository": {"refs": {
-            "pageInfo": {"hasNextPage": next.is_some(), "endCursor": next},
-            "nodes": names.iter().map(|name| json!({"name": name})).collect::<Vec<Value>>(),
-        }}}})
-        .to_string()
-        .into_bytes(),
-    }
+    let body = json!({"data": {"repository": {"refs": {
+        "pageInfo": {"hasNextPage": next.is_some(), "endCursor": next},
+        "nodes": names.iter().map(|name| json!({"name": name})).collect::<Vec<Value>>(),
+    }}}});
+    Response::new(200, Headers::new(), body.to_string().into_bytes())
 }
 
 fn names(
@@ -22,7 +18,7 @@ fn names(
     (read, seen): (bool, &[&str]),
     pages: usize,
 ) -> Result<(Vec<String>, bool), Unpolled> {
-    let token = Token::Named(Secret::new("GITHUB_TOKEN", "t"));
+    let token = Token::Named(Secret::named("GITHUB_TOKEN", "t"));
     let graphed = Graphed {
         endpoint: "https://api.github.com/graphql",
         token: Some(&token),
@@ -32,7 +28,7 @@ fn names(
         parse: 1 << 20,
     };
     let seen = |name: &str| seen.contains(&name);
-    pollster::block_on(graphed.names(&Erased(http), (read, &seen)))
+    pollster::block_on(graphed.names(http, (read, &seen)))
 }
 
 #[test]
@@ -61,7 +57,7 @@ fn a_repository_s_tags_are_listed_newest_commit_first_and_read_back_to_one_seen(
             .contains("orderBy: {field: TAG_COMMIT_DATE, direction: DESC}")
     );
     let requests = http.requests();
-    assert_eq!(requests[0].method, herald_ports::Method::Post);
+    assert_eq!(requests[0].method, Method::Post);
     assert!(
         requests[0]
             .headers
@@ -97,12 +93,11 @@ fn a_first_read_lists_one_page_and_one_that_reaches_its_most_pages_is_cut() {
 
 #[test]
 fn an_answer_holding_no_listing_says_what_github_said() {
-    let refused = ScriptedHttp::new(vec![Response {
-        status: 200,
-        headers: Vec::new(),
-        body: br#"{"data": {"repository": null}, "errors": [{"message": "Could not resolve"}]}"#
-            .to_vec(),
-    }]);
+    let refused = ScriptedHttp::new(vec![Response::new(
+        200,
+        Headers::new(),
+        br#"{"data": {"repository": null}, "errors": [{"message": "Could not resolve"}]}"#,
+    )]);
     assert_eq!(
         names(&refused, (true, &[]), 2),
         Err(Unpolled::Unreadable(
@@ -114,7 +109,7 @@ fn an_answer_holding_no_listing_says_what_github_said() {
 
 #[test]
 fn a_source_lists_its_tags_through_graphql_on_github_with_a_token_alone() {
-    let token = Token::Named(Secret::new("GITHUB_TOKEN", "t"));
+    let token = Token::Named(Secret::named("GITHUB_TOKEN", "t"));
     let options = SourceOptions::default();
     assert_eq!(
         tags_graph(Forge::GitHub, &options, Some(&token)).as_deref(),

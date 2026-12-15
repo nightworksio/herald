@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use herald_ports::Timer;
+use lunarlight_clock::Timer;
 
 /// The `Timer` of a native run, over Tokio's clock.
 #[derive(Debug, Clone, Copy, Default)]

@@ -1,13 +1,13 @@
 use std::future::Future;
 
-use herald_compose::{Reaching, received};
-use herald_lunarlight::Herald;
-use herald_ports::{
-    Changed, Clock, Http, HttpError, Infer, InferError, Inference, Request, Response, Secret,
-    SecretError, Secrets, Sql, SqlError, Statement, Value,
-};
+use herald_compose::{Reaching, SqlAt};
+use herald_ports::{Asking as _, BYTES, Infer, InferError, Inference, unbytes};
 use jiff::Timestamp;
 use js_sys::{Array, BigInt, Uint8Array};
+use lunarlight_clock::Clock;
+use lunarlight_http::{Headers, Http, HttpError, Request, Response, UnansweredKind};
+use lunarlight_secret::{Secret, SecretError, Secrets};
+use lunarlight_store::{Answer, Dialect, Sql, Statement, StoreError, Value};
 use lunarlight_store_d1::D1;
 use lunarlight_store_deno_kv::DenoKv;
 use send_wrapper::SendWrapper;
@@ -33,6 +33,9 @@ impl Http for JsHttp {
         let timeout = self.timeout;
         let request = request.within(self.body);
         SendWrapper::new(async move {
+            if let Some(unsent) = request.unsent() {
+                return Err(unsent);
+            }
             let url = reaching.admitted(&request.url)?;
             let headers: Array = request
                 .headers
@@ -54,26 +57,23 @@ impl Http for JsHttp {
                 ("public", reaching.public().into()),
                 ("timeout", timeout.into()),
             ]);
-            let answered = settled(host.fetch(&asked))
-                .await
-                .map_err(|reason| HttpError::Unreachable { reason })?;
+            let broken = |why: String| HttpError::new(UnansweredKind::Broken, &request.url, why);
+            let answered = settled(host.fetch(&asked)).await.map_err(broken)?;
             let status = member(&answered, "status")
                 .as_f64()
                 .and_then(count)
                 .and_then(|status| u16::try_from(status).ok())
-                .ok_or_else(|| HttpError::unreachable("the host answered with no status"))?;
+                .ok_or_else(|| broken("the host answered with no status".to_owned()))?;
+            let headers = Headers::received(pairs(&member(&answered, "headers")));
             if member(&answered, "larger").is_truthy() {
-                return Err(HttpError::Larger {
-                    most: request.most,
+                return Ok(Response {
                     status,
+                    headers,
+                    body: None,
                 });
             }
-            let response = Response {
-                status,
-                headers: pairs(&member(&answered, "headers")),
-                body: bytes(&member(&answered, "body")),
-            };
-            received(&request, response)
+            let body = bytes(&member(&answered, "body"));
+            Ok(Response::new(status, headers, body).within(request.most))
         })
     }
 }
@@ -119,7 +119,7 @@ pub(crate) struct JsSecrets {
 }
 
 impl Secrets for JsSecrets {
-    fn secret(&self, name: &str) -> impl Future<Output = Result<Secret, SecretError>> + Send {
+    fn get(&self, name: &str) -> impl Future<Output = Result<Secret<String>, SecretError>> + Send {
         let host = self.host.clone();
         let name = name.to_owned();
         SendWrapper::new(async move {
@@ -129,7 +129,7 @@ impl Secrets for JsSecrets {
             value
                 .as_string()
                 .filter(|value| !value.is_empty())
-                .map(|value| Secret::new(name.clone(), value))
+                .map(|value| Secret::named(name.clone(), value))
                 .ok_or_else(missing)
         })
     }
@@ -147,8 +147,11 @@ impl Clock for JsClock {
     }
 }
 
-/// A database the host offers.
-pub(crate) struct JsSql(pub(crate) SendWrapper<SqlObject>);
+/// A database the host offers, speaking the dialect it was opened as.
+pub(crate) struct JsSql {
+    pub(crate) sql: SendWrapper<SqlObject>,
+    pub(crate) dialect: Dialect,
+}
 
 fn bound(value: &Value) -> JsValue {
     match value {
@@ -157,6 +160,7 @@ fn bound(value: &Value) -> JsValue {
             number(*whole).map_or_else(|| BigInt::from(*whole).into(), JsValue::from)
         }
         Value::Text(text) => JsValue::from_str(text),
+        Value::Bytes(bytes) => Uint8Array::from(bytes.as_slice()).into(),
     }
 }
 
@@ -173,11 +177,15 @@ fn read(value: &JsValue) -> Value {
 }
 
 impl Sql for JsSql {
+    fn dialect(&self) -> Dialect {
+        self.dialect
+    }
+
     fn transaction(
         &self,
         statements: Vec<Statement>,
-    ) -> impl Future<Output = Result<Vec<Changed>, SqlError>> + Send {
-        let sql = self.0.clone();
+    ) -> impl Future<Output = Result<Vec<Answer>, StoreError>> + Send {
+        let sql = self.sql.clone();
         SendWrapper::new(async move {
             let sent: Array = statements
                 .iter()
@@ -191,10 +199,10 @@ impl Sql for JsSql {
                 .collect();
             let answered = settled(sql.transaction(&sent))
                 .await
-                .map_err(|reason| SqlError::Unavailable { reason })?;
+                .map_err(StoreError::unavailable)?;
             Ok(Array::from(&answered)
                 .iter()
-                .map(|changed| Changed {
+                .map(|changed| Answer {
                     rows: Array::from(&member(&changed, "rows"))
                         .iter()
                         .map(|row| Array::from(&row).iter().map(|value| read(&value)).collect())
@@ -215,34 +223,44 @@ pub(crate) enum JsDatabase {
     /// A database offering `transaction(statements)`.
     Host(JsSql),
     /// A D1 binding, offering `prepare` and `batch`.
-    D1(Herald<D1>),
+    D1(D1),
 }
 
 impl JsDatabase {
-    /// The database `opened`, as the host handed it for `d1`, a D1 binding
-    /// where it is one.
-    pub(crate) fn opened(opened: JsValue, d1: bool) -> Self {
-        if d1 {
-            Self::D1(Herald(D1::new(opened)))
+    /// The database `opened`, as the host handed it for `at`: a D1 binding
+    /// where `at` is one, and else one speaking `at`'s dialect.
+    pub(crate) fn opened(opened: JsValue, at: SqlAt<'_>) -> Self {
+        if matches!(at, SqlAt::D1(_)) {
+            Self::D1(D1::new(opened))
         } else {
-            Self::Host(JsSql(SendWrapper::new(opened.unchecked_into())))
+            Self::Host(JsSql {
+                sql: SendWrapper::new(opened.unchecked_into()),
+                dialect: at.dialect(),
+            })
         }
     }
 }
 
 impl Sql for JsDatabase {
-    async fn transaction(&self, statements: Vec<Statement>) -> Result<Vec<Changed>, SqlError> {
+    fn dialect(&self) -> Dialect {
+        match self {
+            Self::Host(sql) => sql.dialect(),
+            Self::D1(d1) => d1.dialect(),
+        }
+    }
+
+    async fn transaction(&self, statements: Vec<Statement>) -> Result<Vec<Answer>, StoreError> {
         match self {
             Self::Host(sql) => sql.transaction(statements).await,
-            Self::D1(d1) => d1.transaction(statements).await,
+            Self::D1(d1) => unbytes(d1.transaction(statements).await?, BYTES),
         }
     }
 }
 
 /// A Deno KV store the host offers, kept by Lunarlight's Deno KV store.
-pub(crate) type DenoStore = Herald<DenoKv>;
+pub(crate) type DenoStore = DenoKv;
 
 /// The Deno KV store `opened`, as the host handed it.
 pub(crate) fn deno_store(opened: JsValue) -> DenoStore {
-    Herald(DenoKv::new(opened))
+    DenoKv::new(opened)
 }

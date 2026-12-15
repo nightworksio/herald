@@ -9,8 +9,12 @@ use herald_core::{
     Cursor, Listed, Listing, Membership, Origin, Owner, Polled, RouteId, SourceName, Visibility,
 };
 use herald_kinds::{Changed, Expand, Expanded, Rounded, Unlisted};
-use herald_ports::{Clock, Cursors, Http, Signer, Store, StoreError, Version, Versioned, Written};
+use herald_ports::{Cursors, Store, StoreError, Version, Versioned, Written};
 use jiff::Timestamp;
+use lunarlight_clock::Clock;
+use lunarlight_crypto::Signer;
+use lunarlight_http::Http;
+use lunarlight_rand::Random;
 
 use super::claims::Claims;
 use super::{Remembered, Sweep, Swept, announced_found, halted, remembered, stored};
@@ -174,7 +178,7 @@ fn originated(polled: Option<Polled>, origin: &Origin) -> Option<Polled> {
 
 /// The member `held`, whose poll answered `polled`, announced, and its
 /// cursor written where it moved.
-async fn member<S: Store, C: Clock, G: Signer, H: Http>(
+async fn member<S: Store, C: Clock, G: Signer + Random, H: Http>(
     flow: (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     (source, expand): (&PreparedSource, &dyn Expand),
     (mut held, first): (Held, Timestamp),
@@ -294,7 +298,7 @@ static JOINED: Cursor = Cursor {
 /// The members `chunk` polled together through `http`, as one request
 /// where the source batches them, and each announced in turn, each
 /// member's sweep heard by `heard` once it is done.
-async fn chunk<S: Store, C: Clock, G: Signer, H: Http, F: Fn(&Swept)>(
+async fn chunk<S: Store, C: Clock, G: Signer + Random, H: Http, F: Fn(&Swept)>(
     flow: (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     source: &PreparedSource,
     (expand, http, rounded): (&dyn Expand, &H, &Rounded),
@@ -370,7 +374,7 @@ fn chunked(takers: Vec<Held>, size: usize) -> Vec<Vec<Held>> {
 /// it is unchanged, but for `known` no longer stale where it was.
 async fn listed(
     expand: &dyn Expand,
-    http: &dyn herald_ports::DynHttp,
+    http: &dyn lunarlight_http::DynHttp,
     known: Option<&Listing>,
     now: Timestamp,
 ) -> Result<(Option<Vec<Listed>>, Option<Listing>), Unlisted> {
@@ -669,7 +673,7 @@ fn told(source: &SourceName, member: Option<&str>, outcome: Sweep) -> Swept {
 /// is written only once every member it changed is, so a listing the next
 /// round finds unchanged never hides a member. Each sweep is heard by
 /// `heard` as it is done.
-pub(super) async fn finished<S: Store, C: Clock, G: Signer, H: Http, F: Fn(&Swept)>(
+pub(super) async fn finished<S: Store, C: Clock, G: Signer + Random, H: Http, F: Fn(&Swept)>(
     flow: (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     (source, expand, http): (&PreparedSource, &dyn Expand, &H),
     (owning, claims): (Owning, &Claims),

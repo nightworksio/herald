@@ -1,4 +1,5 @@
-use herald_ports::Secret;
+use lunarlight_http::Method;
+use lunarlight_secret::Secret;
 
 use super::*;
 
@@ -49,7 +50,10 @@ fn github_s_tags_by_name_are_read_whole_with_no_validators_so_a_new_one_listed_p
     let second = format!("{TAGS}&page=2");
     let http = ScriptedHttp::new(vec![
         Response {
-            headers: vec![("Link".to_owned(), format!("<{second}>; rel=\"next\""))],
+            headers: Headers::received(vec![(
+                "Link".to_owned(),
+                format!("<{second}>; rel=\"next\""),
+            )]),
             ..answer(200, &listed(&["v2", "v1"]), Some("t2"))
         },
         repository(Forge::GitHub),
@@ -79,7 +83,7 @@ fn github_s_tags_by_name_are_read_whole_with_no_validators_so_a_new_one_listed_p
 fn github_s_tags_are_listed_through_graphql_where_the_source_has_a_token() {
     let graph = "https://forge.example/api/graphql";
     let source = Releases {
-        token: Some(Token::Named(Secret::new("GITHUB_TOKEN", "t"))),
+        token: Some(Token::Named(Secret::named("GITHUB_TOKEN", "t"))),
         graphql: Some(graph.to_owned()),
         ..releases(Forge::GitHub, &[Signal::Tag], (PrereleaseRule::Either, 0))
     };
@@ -108,7 +112,7 @@ fn github_s_tags_are_listed_through_graphql_where_the_source_has_a_token() {
             graph.to_owned()
         ]
     );
-    assert_eq!(http.requests()[1].method, herald_ports::Method::Post);
+    assert_eq!(http.requests()[1].method, Method::Post);
     assert_eq!(
         found.signals.get(&Signal::Tag),
         Some(&Validators::default())

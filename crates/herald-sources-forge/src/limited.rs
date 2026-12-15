@@ -4,9 +4,10 @@
 
 use herald_core::status::{FORBIDDEN, OK, TOO_MANY_REQUESTS};
 use herald_kinds::Unpolled;
-use herald_ports::Response;
+use herald_ports::{Answered as _, signed};
 use herald_wire::SourceError;
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_http::Response;
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 
@@ -45,22 +46,22 @@ const fn headers(forge: Forge) -> Option<(&'static str, &'static str)> {
 /// is left.
 fn reached(forge: Forge, answer: &Response) -> bool {
     let waits = || {
-        answer.header("retry-after").is_some()
+        answer.headers.get("retry-after").is_some()
             || headers(forge)
-                .and_then(|(left, _)| answer.header(left))
-                .is_some_and(|left| left.trim() == "0")
+                .and_then(|(left, _)| answer.headers.get(left))
+                .is_some_and(|left| left.expose().trim() == "0")
     };
     match answer.status {
         TOO_MANY_REQUESTS => true,
         FORBIDDEN => {
             let said = forge == Forge::GitHub
-                && serde_json::from_slice::<Said>(&answer.body)
+                && serde_json::from_slice::<Said>(answer.whole())
                     .is_ok_and(|said| said.message.to_ascii_lowercase().contains("rate limit"));
             said || waits()
         }
         OK => {
             forge == Forge::GitHub
-                && serde_json::from_slice::<Erred>(&answer.body)
+                && serde_json::from_slice::<Erred>(answer.whole())
                     .is_ok_and(|erred| !erred.errors.is_empty())
                 && waits()
         }
@@ -71,10 +72,18 @@ fn reached(forge: Forge, answer: &Response) -> bool {
 /// How long until `forge`'s rate limit that `answer` names resets: its
 /// `Retry-After`, else its reset header measured from its own `Date`.
 fn resets(forge: Forge, answer: &Response) -> Option<SignedDuration> {
-    answer.retry_after().or_else(|| {
+    answer.waited().or_else(|| {
         let (_, reset) = headers(forge)?;
-        let second = answer.header(reset)?.trim().parse::<i64>().ok()?;
-        answer.until(Timestamp::from_second(second).ok()?)
+        let second = answer
+            .headers
+            .get(reset)?
+            .expose()
+            .trim()
+            .parse::<i64>()
+            .ok()?;
+        answer
+            .until(Timestamp::from_second(second).ok()?)
+            .and_then(signed)
     })
 }
 

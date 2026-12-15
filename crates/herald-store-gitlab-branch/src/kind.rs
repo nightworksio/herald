@@ -3,8 +3,9 @@ use std::sync::Arc;
 
 use herald_core::SecretRef;
 use herald_kinds::{Host, Job, Local, Opened, Opening, Permit, StoreConfig, StoreKind, When, call};
-use herald_ports::{Method, RecordOptions};
+use herald_ports::RecordOptions;
 use herald_wire::gitlab::{self, CI_API_V4_URL, CI_PROJECT_PATH};
+use lunarlight_http::Method;
 
 use crate::{GitLabBranch, StoreOptions};
 

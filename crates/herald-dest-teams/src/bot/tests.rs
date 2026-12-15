@@ -1,11 +1,12 @@
 use herald_core::status;
 use jiff::SignedDuration;
+use lunarlight_http::Headers;
 
 use super::*;
 use crate::cloud::Cloud;
 
-fn password() -> Secret {
-    Secret::new("HERALD_TEAMS_APP_PASSWORD", ["p&", "1 ="].concat())
+fn password() -> Secret<String> {
+    Secret::named("HERALD_TEAMS_APP_PASSWORD", ["p&", "1 ="].concat())
 }
 
 fn bot(threads: Option<bool>) -> Bot {
@@ -22,11 +23,7 @@ fn bot(threads: Option<bool>) -> Bot {
 }
 
 fn answer(status: u16, body: &str) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.as_bytes().to_vec(),
-    }
+    Response::new(status, Headers::new(), body.as_bytes().to_vec())
 }
 
 #[test]
@@ -81,9 +78,7 @@ fn an_answer_names_its_message_waits_on_412_and_names_a_refusal() {
         Sent::RetryAfter(waits.outage)
     );
     let mut named = answer(status::PRECONDITION_FAILED, "");
-    named
-        .headers
-        .push(("Retry-After".to_owned(), "9".to_owned()));
+    named.headers.add("Retry-After", SecretText::plain("9"));
     assert_eq!(
         read(&named, waits),
         Sent::RetryAfter(SignedDuration::from_secs(9))
@@ -129,7 +124,7 @@ fn it_reaches_its_sign_in_service_and_service_url_and_shows_neither_secret_nor_t
     assert!(bot.threads());
     let shown = format!("{bot:?}");
     assert!(
-        shown.contains("«secret:HERALD_TEAMS_APP_PASSWORD»") && !shown.contains("p&"),
+        shown.contains("[REDACTED:HERALD_TEAMS_APP_PASSWORD]") && !shown.contains("p&"),
         "{shown}"
     );
     assert_eq!(bot, bot.clone());

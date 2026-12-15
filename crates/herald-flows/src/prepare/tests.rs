@@ -9,12 +9,12 @@ use super::*;
 
 #[test]
 fn a_secret_read_first_is_taken_again_and_one_not_read_is_missing() {
-    let read = ReadSecrets([("TOKEN".to_owned(), Secret::new("TOKEN", "t"))].into());
+    let read = ReadSecrets([("TOKEN".to_owned(), Secret::named("TOKEN", "t"))].into());
     assert_eq!(
-        pollster::block_on(read.secret("TOKEN")),
-        Ok(Secret::new("TOKEN", "t"))
+        pollster::block_on(read.get("TOKEN")),
+        Ok(Secret::named("TOKEN", "t"))
     );
-    let missing = pollster::block_on(read.secret("OTHER")).unwrap_err();
+    let missing = pollster::block_on(read.get("OTHER")).unwrap_err();
     assert_eq!(
         PrepareError::from(missing.clone()).to_string(),
         "no secret is named OTHER; set it where this platform keeps secrets"
@@ -34,9 +34,9 @@ fn reached(destination: &Destination, options: &Placed) -> Option<Reached> {
     Resolved {
         destination,
         base: "",
-        secret: Secret::new("HERALD_TOKEN", "token"),
+        secret: Secret::named("HERALD_TOKEN", "token"),
         read: Vec::new(),
-        marker_key: Secret::new("HERALD_MARKERS_KEY", "key"),
+        marker_key: Secret::named("HERALD_MARKERS_KEY", "key"),
         derived: false,
     }
     .reached(options)
@@ -46,7 +46,7 @@ fn reached(destination: &Destination, options: &Placed) -> Option<Reached> {
 fn each_destination_reads_back_and_looks_as_its_config_says() {
     let pages = ReadBack::new(9).unwrap();
     let token = json!({ "secret": "HERALD_TOKEN" });
-    let secret = || Secret::new("HERALD_TOKEN", "token");
+    let secret = || Secret::named("HERALD_TOKEN", "token");
     let discord = Destination::new(
         serde_json::from_value::<herald_dest_discord::DestinationOptions>(json!({
             "token": token, "read_back": 9,
@@ -139,7 +139,7 @@ fn each_destination_reads_back_and_looks_as_its_config_says() {
 #[test]
 fn each_destination_waits_as_its_config_says_and_its_platform_elsewhere() {
     let token = json!({ "secret": "HERALD_TOKEN" });
-    let secret = || Secret::new("HERALD_TOKEN", "token");
+    let secret = || Secret::named("HERALD_TOKEN", "token");
     let outage = jiff::SignedDuration::from_secs(40);
     let waits = json!({ "outage": "40s" });
     let matrix = Destination::new(
@@ -207,7 +207,7 @@ fn a_slack_on_its_government_cloud_takes_commands_there() {
     );
     let secrets = herald_testing::FakeSecrets::default().with("HERALD_SLACK_APP", "xapp");
     let interacting =
-        pollster::block_on(slack.interacts(&Secret::new("HERALD_TOKEN", "token"), &secrets))
+        pollster::block_on(slack.interacts(&Secret::named("HERALD_TOKEN", "token"), &secrets))
             .unwrap();
     let interacting = interacting.unwrap();
     let interacting = interacting.of::<herald_dest_slack::Interacting>().unwrap();
@@ -215,4 +215,26 @@ fn a_slack_on_its_government_cloud_takes_commands_there() {
         (interacting.api(), interacting.hooks()),
         ("https://slack-gov.com/api", "https://hooks.slack-gov.com")
     );
+}
+
+#[test]
+fn a_connection_scrubbing_holds_its_scrubber() {
+    let connected: Connected<()> = Connected {
+        models: Vec::new(),
+        routes: Vec::new(),
+        projects: BTreeMap::new(),
+        sources: Vec::new(),
+        mintings: Vec::new(),
+        interacting: Vec::new(),
+        webhooks: Webhooks::default(),
+        instance: Vec::new(),
+        pages: None,
+        issuers: Vec::new(),
+        recorded: Recorded::Posts,
+        heard: Heard::default(),
+        scrubber: None,
+    };
+    let scrubber = Scrubber::new(std::num::NonZeroUsize::new(8).unwrap());
+    let scrubbing = connected.scrubbing(scrubber);
+    assert!(scrubbing.scrubber.is_some());
 }

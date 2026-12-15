@@ -9,8 +9,9 @@ use herald_core::{
     Cursor, Event, EventsRead, Folding, Grant, Kind, Listed, Listing, Origin, Owner, Polled, Reach,
     RouteId, Scheme, SecretRef, Visibility, Zoning,
 };
-use herald_ports::{Base, Boxed, DynHttp};
+use herald_ports::{Base, Boxed};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_http::DynHttp;
 
 pub use herald_core::Installation;
 pub use remembers::{Bound, Remembers};
@@ -651,7 +652,7 @@ pub trait Expand: fmt::Debug + Send + Sync {
         &'a self,
         _http: &'a dyn DynHttp,
         _repository: &'a Listed,
-        (_url, _secret): (&'a str, &'a herald_ports::Secret),
+        (_url, _secret): (&'a str, &'a lunarlight_secret::Secret<String>),
     ) -> Boxed<'a, Result<Registered, Unpolled>> {
         Box::pin(std::future::ready(Ok(Registered::Found)))
     }

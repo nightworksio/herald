@@ -7,7 +7,9 @@ use herald_kinds::{
     Interacts, Permit, Placed, Placement, Placing, Post, Reached, Read, Replying, Said, Session,
     Setup, StandIn, optional,
 };
-use herald_ports::{Boxed, DynSecrets, Request, Response, Secret, SecretError};
+use herald_ports::{Boxed, Credential};
+use lunarlight_http::{Request, Response};
+use lunarlight_secret::{DynSecrets, Secret, SecretError};
 
 use crate::held::Socketed;
 use crate::interact::{self, Interacting, Received, SECTION, accepted, workspace};
@@ -17,7 +19,6 @@ use crate::options::{
 };
 use crate::setup::Setting;
 use crate::slack::{self, SLACK, Slack};
-use herald_ports::Credential;
 
 /// A Slack command or interaction: `X-Slack-Signature: v0=<hex>`, an HMAC-SHA256 of `v0:<timestamp>:<body>`.
 pub const SCHEME: Scheme = Scheme {
@@ -152,7 +153,7 @@ impl DestinationConfig for DestinationOptions {
         ))
     }
 
-    fn reach(&self, placed: &Placed, _: &str, secret: Secret) -> Option<Reached> {
+    fn reach(&self, placed: &Placed, _: &str, secret: Secret<String>) -> Option<Reached> {
         let placed = placed.of::<RouteOptions>()?;
         let credential = if self.token.is_some() {
             Credential::Bot(secret)
@@ -178,7 +179,7 @@ impl DestinationConfig for DestinationOptions {
 
     fn interacts<'a>(
         &'a self,
-        _credential: &'a Secret,
+        _credential: &'a Secret<String>,
         secrets: &'a dyn DynSecrets,
     ) -> Boxed<'a, Result<Option<Interacted>, SecretError>> {
         Box::pin(async move {
@@ -330,7 +331,7 @@ impl Interacts for Interacting {
     fn posted(&self, endpoint: Endpoint) -> Option<Result<(Scheme, &str), &'static str>> {
         (endpoint == Endpoint::Posted).then(|| {
             self.signing_secret()
-                .map(|signing| (SCHEME, signing.expose()))
+                .map(|signing| (SCHEME, signing.expose().as_str()))
                 .ok_or("commands for such a destination")
         })
     }

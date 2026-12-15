@@ -7,7 +7,7 @@ use herald_dest_email::{
     RouteOptions, Transport,
 };
 use herald_kinds::{DestinationConfig, DestinationKind, Fault, Placed};
-use herald_ports::Secret;
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 fn options(transport: &str, extra: &Value) -> DestinationOptions {
@@ -86,7 +86,7 @@ fn a_postmark_table_names_its_server_token_and_reaches_postmark_or_its_endpoint(
     let placed = Placed::new(
         serde_json::from_value::<RouteOptions>(json!({ "to": "team@example.org" })).unwrap(),
     );
-    let token = Secret::new("POSTMARK_SERVER_TOKEN", "p".repeat(36));
+    let token = Secret::named("POSTMARK_SERVER_TOKEN", "p".repeat(36));
     assert!(proxied.reach(&placed, "", token.clone()).is_some());
     let (unreached, _) = postmark(&json!({ "endpoint": "http://postmark.example.org" }));
     assert!(unreached.reach(&placed, "", token).is_none());
@@ -177,7 +177,7 @@ fn a_resend_table_names_its_api_key_and_reaches_resend_or_its_endpoint() {
     );
     assert!(
         proxied
-            .reach(&placed, "", Secret::new("RESEND_API_KEY", "r".repeat(36)))
+            .reach(&placed, "", Secret::named("RESEND_API_KEY", "r".repeat(36)))
             .is_some()
     );
     let (_, missing) = checked("resend", &json!({}));

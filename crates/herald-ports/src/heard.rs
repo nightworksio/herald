@@ -3,8 +3,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use herald_core::{Address, FilterKey, RouteId, SourceName};
 use jiff::SignedDuration;
-
-use crate::{Clock, Http, HttpError, Method, Request, Response};
+use lunarlight_clock::Clock;
+use lunarlight_http::{Http, HttpError, Method, Request, Response};
 
 /// What a run heard as it went, for its log's `debug` lines, known to
 /// every clone: each request it sent, each route that passed over an event
@@ -120,7 +120,7 @@ impl Heard {
     /// # Errors
     ///
     /// The error `http` gives.
-    pub async fn sending<H: Http>(
+    pub async fn sending<H: Http + ?Sized>(
         &self,
         http: &H,
         request: Request,
@@ -202,9 +202,10 @@ mod tests {
     use std::sync::atomic::{AtomicI64, Ordering};
 
     use jiff::Timestamp;
+    use lunarlight_http::{Headers, UnansweredKind};
+    use lunarlight_secret::SecretText;
 
     use super::*;
-    use crate::SecretText;
 
     struct Ticking(AtomicI64);
 
@@ -217,20 +218,13 @@ mod tests {
     struct Answering(Option<u16>);
 
     impl Http for Answering {
-        fn send(&self, _: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
+        fn send(
+            &self,
+            request: Request,
+        ) -> impl Future<Output = Result<Response, HttpError>> + Send {
             std::future::ready(self.0.map_or_else(
-                || {
-                    Err(HttpError::Unreachable {
-                        reason: "down".to_owned(),
-                    })
-                },
-                |status| {
-                    Ok(Response {
-                        status,
-                        headers: Vec::new(),
-                        body: Vec::new(),
-                    })
-                },
+                || Err(HttpError::new(UnansweredKind::Broken, &request.url, "down")),
+                |status| Ok(Response::new(status, Headers::new(), Vec::new())),
             ))
         }
     }

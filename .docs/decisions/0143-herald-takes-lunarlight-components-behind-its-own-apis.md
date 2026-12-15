@@ -1,6 +1,6 @@
 # ADR-0143: herald takes Lunarlight components behind its own APIs
 
-**Status:** Accepted; amends [ADR-0008](0008-every-line-is-covered-and-no-mutant-survives.md) decision 1 (the MSRV) and [ADR-0138](0138-herald-may-depend-on-crates-under-the-hippocratic-license-3-0.md) decision 2; extends [ADR-0007](0007-secrets-stay-out-of-reach-and-every-inbound-request-is-verified-first.md) decision 6; decisions 3, 4 and 8 amended in place on 2026-12-10
+**Status:** Accepted; amends [ADR-0008](0008-every-line-is-covered-and-no-mutant-survives.md) decision 1 (the MSRV) and [ADR-0138](0138-herald-may-depend-on-crates-under-the-hippocratic-license-3-0.md) decision 2; extends [ADR-0007](0007-secrets-stay-out-of-reach-and-every-inbound-request-is-verified-first.md) decision 6; decisions 3, 4 and 8 amended in place on 2026-12-10; decisions 1, 3 and 8 and the `public` row superseded by [ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md) on 2026-12-14
 **Date:** 2026-12-10
 
 ## Context

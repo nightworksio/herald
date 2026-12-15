@@ -9,9 +9,11 @@ use herald_dest_teams::{
 use herald_kinds::{
     DestinationConfig, DestinationKind, Fault, Placed, Placing, Probe, Probing, Recorded,
 };
-use herald_ports::{Base, Secret};
+use herald_ports::Base;
 use herald_testing::{Fixture, Replay, sample};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_http::Headers;
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 const PASSWORD: &str = "HERALD_TEAMS_APP_PASSWORD";
@@ -46,8 +48,8 @@ fn route(threads: Option<bool>) -> RouteOptions {
     }
 }
 
-fn password() -> Secret {
-    Secret::new(PASSWORD, ["app-", "password-", "1"].concat())
+fn password() -> Secret<String> {
+    Secret::named(PASSWORD, ["app-", "password-", "1"].concat())
 }
 
 pub(crate) fn reached(threads: Option<bool>) -> herald_kinds::Reached {
@@ -259,11 +261,11 @@ fn a_bot_reaches_its_sign_in_and_service_hosts_alone_and_names_its_preview() {
     );
     assert_eq!(bot_profile(false).features.threads, Threads::None);
     assert_eq!(reached_unthreaded().profile(), bot_profile(false));
-    let envelope = herald_ports::Response {
-        status: 403,
-        headers: Vec::new(),
-        body: br#"{"error":{"code":"BotNotInConversationRoster","message":"m"}}"#.to_vec(),
-    };
+    let envelope = lunarlight_http::Response::new(
+        403,
+        Headers::new(),
+        br#"{"error":{"code":"BotNotInConversationRoster","message":"m"}}"#.to_vec(),
+    );
     assert!(reached.declines(&envelope));
     let replay = fixture(include_str!("../../fixtures/bot.reference.json"));
     let probes = pollster::block_on(reached.probe(&replay, &Delivery::default(), probing()));
@@ -604,22 +606,23 @@ fn a_bot_s_route_names_its_conversation_and_a_webhook_s_names_none() {
 #[derive(Default)]
 struct Kept(std::sync::Mutex<Vec<String>>);
 
-impl herald_ports::Http for Kept {
+impl lunarlight_http::Http for Kept {
     fn send(
         &self,
-        request: herald_ports::Request,
-    ) -> impl std::future::Future<Output = Result<herald_ports::Response, herald_ports::HttpError>> + Send
-    {
+        request: lunarlight_http::Request,
+    ) -> impl std::future::Future<
+        Output = Result<lunarlight_http::Response, lunarlight_http::HttpError>,
+    > + Send {
         self.0.lock().unwrap().push(format!(
             "{} {}",
             request.method.as_str(),
             request.url.redacted()
         ));
-        std::future::ready(Ok(herald_ports::Response {
-            status: 200,
-            headers: Vec::new(),
-            body: br#"{"id":"9","access_token":"t","expires_in":3600}"#.to_vec(),
-        }))
+        std::future::ready(Ok(lunarlight_http::Response::new(
+            200,
+            Headers::new(),
+            br#"{"id":"9","access_token":"t","expires_in":3600}"#.to_vec(),
+        )))
     }
 }
 
@@ -659,7 +662,7 @@ fn a_bot_s_route_is_placed_in_its_conversation_and_shown_without_its_secret() {
     let shown = format!("{:?}", teams(None));
     assert!(
         shown.starts_with("Teams { bot: Bot {")
-            && shown.contains("«secret:HERALD_TEAMS_APP_PASSWORD»")
+            && shown.contains("[REDACTED:HERALD_TEAMS_APP_PASSWORD]")
             && !shown.contains("app-password"),
         "{shown}"
     );

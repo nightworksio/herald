@@ -2,13 +2,15 @@
 //! fixture holds it, and each answer read back into what the ledger
 //! records.
 
-use herald_core::{Announcement, Button, Entry, Facts, Sent, Step, Text, WaitOptions, Waits};
-use herald_dest_teams::{MESSAGE, Teams};
 use std::future::{Future, ready};
 
-use herald_ports::{Base, Http, HttpError, Request, Response, Secret};
+use herald_core::{Announcement, Button, Entry, Facts, Sent, Step, Text, WaitOptions, Waits};
+use herald_dest_teams::{MESSAGE, Teams};
+use herald_ports::Base;
 use herald_testing::{Fixture, Recorder, Replay, Scrub, sample};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_http::{DynHttp, Headers, Http, HttpError, Request, Response};
+use lunarlight_secret::Secret;
 
 const WEBHOOK: &str = "HERALD_TEAMS_WEBHOOK";
 
@@ -23,10 +25,10 @@ fn url() -> String {
 }
 
 fn teams() -> Teams {
-    Teams::new(Secret::new(WEBHOOK, url()))
+    Teams::new(Secret::named(WEBHOOK, url()))
 }
 
-fn send<H: Http>(teams: &Teams, http: &H, step: &Step, announcement: &Announcement) -> Sent {
+fn send(teams: &Teams, http: &dyn DynHttp, step: &Step, announcement: &Announcement) -> Sent {
     let entry = Entry::new(announcement.key);
     pollster::block_on(teams.send(http, (step, announcement, &entry), Timestamp::UNIX_EPOCH))
         .unwrap()
@@ -108,11 +110,11 @@ fn it_reaches_its_url_s_own_https_origin_alone() {
         teams().base(),
         Base::At("https://default0.12.environment.api.example")
     );
-    let ported = Teams::new(Secret::new(WEBHOOK, "https://hook.example:8443/x"));
+    let ported = Teams::new(Secret::named(WEBHOOK, "https://hook.example:8443/x"));
     assert_eq!(ported.base(), Base::At("https://hook.example:8443"));
     let shown = format!("{:?}", teams());
     assert!(
-        shown.contains("«secret:HERALD_TEAMS_WEBHOOK»") && !shown.contains("example"),
+        shown.contains("[REDACTED:HERALD_TEAMS_WEBHOOK]") && !shown.contains("example"),
         "{shown}"
     );
 }
@@ -126,14 +128,14 @@ fn a_secret_holding_no_https_url_reaches_nothing_and_its_post_names_the_secret_a
         "http://hook.example/x?sig=s2",
         "mailto:a@example.org",
     ] {
-        let teams = Teams::new(Secret::new(WEBHOOK, held));
+        let teams = Teams::new(Secret::named(WEBHOOK, held));
         assert_eq!(teams.base(), Base::Among(&[]), "{held}");
         let recorder = Recorder::new(Answering);
         send(&teams, &recorder, &Step::Post, &announcement);
         let fixture = recorder.fixture(&Scrub::default()).unwrap();
         assert_eq!(
             fixture.exchanges[0].request.url,
-            "«secret:HERALD_TEAMS_WEBHOOK»"
+            "[REDACTED:HERALD_TEAMS_WEBHOOK]"
         );
     }
 }
@@ -203,11 +205,7 @@ impl Http for Answered {
 }
 
 fn answer(status: u16, body: &[u8]) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.to_vec(),
-    }
+    Response::new(status, Headers::new(), body.to_vec())
 }
 
 fn answered(teams: &Teams, response: Response) -> Sent {

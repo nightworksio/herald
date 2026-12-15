@@ -1,15 +1,17 @@
 use std::collections::BTreeMap;
 
+use herald_core::itself::USER_AGENT;
 use herald_core::status;
 use herald_core::{Address, Cursor, Draft, ENTRY_LINK, Event, Identity, Kind, Polled, digest};
-use herald_ports::{Method, Request, Response, Secret, SecretText};
+use herald_ports::Answered as _;
 use herald_wire::{SourceError, answered};
 use jiff::Timestamp;
 use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
 use lunarlight_feed::{Entry, Limits, Markup, Options, Text};
-use lunarlight_http::percent;
+use lunarlight_http::{Method, Request, Response, percent};
 use lunarlight_redact::Gate;
+use lunarlight_secret::{Secret, SecretText};
 
 use crate::html::{plain, within};
 use crate::options::{FeedOptions, FeedUrl};
@@ -35,7 +37,7 @@ enum Located {
     /// At the URL the config writes.
     Plain(String),
     /// At the URL a secret holds.
-    Secret(Secret),
+    Secret(Secret<String>),
     /// At the URL the secret of this name holds, which was not read.
     Unread(String),
 }
@@ -53,7 +55,7 @@ const WORDY: usize = 20;
 struct Reached<'a> {
     url: &'a str,
     address: Address,
-    secret: Option<&'a Secret>,
+    secret: Option<&'a Secret<String>>,
     guard: Option<Guard>,
 }
 
@@ -129,9 +131,8 @@ impl Guard {
                     .chain(pathed)
                     .filter(|part| part.len() >= SHORTEST),
             );
-        let looked: Vec<lunarlight_secret::Secret<String>> = parts
-            .map(|part| lunarlight_secret::Secret::new(part.to_lowercase()))
-            .collect();
+        let looked: Vec<Secret<String>> =
+            parts.map(|part| Secret::new(part.to_lowercase())).collect();
         Gate::new(&looked).ok().map(|gate| Self { gate, short })
     }
 
@@ -276,12 +277,12 @@ impl Feed {
     /// The feed `options` name, its URL read from `secret` where a secret
     /// holds it.
     #[must_use]
-    pub fn of(options: &FeedOptions, secret: Option<Secret>) -> Self {
+    pub fn of(options: &FeedOptions, secret: Option<Secret<String>>) -> Self {
         let located = match (&options.url, secret) {
             (FeedUrl::Plain(url), _) => Located::Plain(url.trim().to_owned()),
             (FeedUrl::Secret(_), Some(secret)) => {
                 let url = secret.expose().trim().to_owned();
-                Located::Secret(Secret::new(secret.name(), url))
+                Located::Secret(Secret::named_if(secret.name(), url))
             }
             (FeedUrl::Secret(named), None) => Located::Unread(named.secret.clone()),
         };
@@ -316,7 +317,7 @@ impl Feed {
         (credentialed && self.guard_path.is_none()).then(|| {
             format!(
                 "the URL the secret {} holds carries a credential in its query, and guard_path is not set, so its whole path is kept out of what its entries show and an entry linking under it shows its origin alone; set guard_path = false where the path is only the feed's address, as a repository's feed authenticated by ?token= or ?feed_token= is",
-                secret.name()
+                secret.name().unwrap_or_default()
             )
         })
     }
@@ -344,7 +345,7 @@ impl Feed {
     fn reached(&self) -> Result<Reached<'_>, SourceError> {
         let (url, secret) = match &self.located {
             Located::Plain(url) => (url.as_str(), None),
-            Located::Secret(secret) => (secret.expose(), Some(secret)),
+            Located::Secret(secret) => (secret.expose().as_str(), Some(secret)),
             Located::Unread(name) => {
                 return Err(unreadable(format!(
                     "its URL is held in the secret {name}, which was not read"
@@ -354,9 +355,10 @@ impl Feed {
         let address = Address::parse(url)
             .filter(|_| herald_core::web_url(url))
             .ok_or_else(|| match secret {
-                Some(held) => {
-                    unreadable(format!("the secret {} holds no web address", held.name()))
-                }
+                Some(held) => unreadable(format!(
+                    "the secret {} holds no web address",
+                    held.name().unwrap_or_default()
+                )),
                 None => unreadable(format!("\"{url}\" is not a web address")),
             })?;
         let guard = secret.and_then(|_| Guard::of(url, &address, self.guard_path.unwrap_or(true)));
@@ -381,10 +383,10 @@ impl Feed {
             Some(secret) => SecretText::secret(secret.clone()),
             None => SecretText::plain(reached.url.to_owned()),
         };
-        let request = Request::new(Method::Get, url)
+        let request = herald_ports::request(Method::Get, url)
             .at_most(self.reading.parse)
             .accepting(ACCEPT)
-            .identified();
+            .identified(USER_AGENT);
         Ok(request.conditional(
             cursor.and_then(|cursor| cursor.etag.as_deref()),
             cursor.and_then(|cursor| cursor.last_modified.as_deref()),
@@ -423,8 +425,11 @@ impl Feed {
     ) -> Result<Polled, SourceError> {
         let reached = self.reached()?;
         answered(WHAT, response)?;
-        let (feed_title, entries) = read(&response.body, self.reading.parse)?;
-        let answered_at = response.header("date").and_then(when);
+        let (feed_title, entries) = read(response.whole(), self.reading.parse)?;
+        let answered_at = response
+            .headers
+            .get("date")
+            .and_then(|date| when(&date.expose()));
         let project = if feed_title.is_empty() || !reached.shows(&feed_title) {
             reached.address.host().to_owned()
         } else {

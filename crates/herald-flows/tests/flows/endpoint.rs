@@ -201,7 +201,7 @@ fn a_slack_command_is_verified_then_answered_at_once_with_its_work_or_its_usage(
     world.work(job);
     assert_eq!(
         world.script.seen(),
-        ["POST «secret:the command's response URL»"]
+        ["POST [REDACTED:the command's response URL]"]
     );
     let usage = form("deploy");
     let explained = post(&world, path, &signed_slack(&usage), &usage);
@@ -455,7 +455,7 @@ fn commands_left_to_answer_are_answered_and_sent() {
             .sent
             .as_ref()
             .unwrap_err()
-            .contains("nothing scripted")
+            .contains(herald_testing::UNSCRIPTED)
     );
     unsent.serving(|serving| {
         assert_eq!(
@@ -497,7 +497,7 @@ fn slack_press() -> (Vec<u8>, herald_core::Offered) {
 fn a_signed_slack_press_is_taken_up_and_answered_through_its_response_url() {
     let world = World::new(
         "",
-        Script::answering(&[("«secret:the press's response URL»", 200, "ok")]),
+        Script::answering(&[("[REDACTED:the press's response URL]", 200, "ok")]),
     );
     let (body, offered) = slack_press();
     let answered = post(&world, "/interactions/slack", &signed_slack(&body), &body);
@@ -525,7 +525,7 @@ fn a_signed_slack_press_is_taken_up_and_answered_through_its_response_url() {
     assert_eq!((pressing.answer.public, pressing.sent), (false, Ok(())));
     assert_eq!(
         world.script.seen(),
-        ["POST «secret:the press's response URL»"]
+        ["POST [REDACTED:the press's response URL]"]
     );
     assert_eq!(
         post(&world, "/interactions/slack", &[], &body).reply.status,

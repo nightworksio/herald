@@ -10,12 +10,12 @@
 use std::num::NonZeroUsize;
 
 use herald_kinds::{Expanded, Polling, SourceConfig as _, Unlisted};
-use herald_ports::{Http, HttpError, Request, Response};
 use herald_sources_registry::{
     OciOptions, OciSource, Package, Registry, RegistryOptions, RegistrySource,
 };
 use herald_wire::back::Back;
 use libfuzzer_sys::fuzz_target;
+use lunarlight_http::{Headers, Http, HttpError, Request, Response};
 
 const REGISTRIES: [Registry; 5] = [
     Registry::Packagist,
@@ -33,11 +33,7 @@ struct Answering(Vec<u8>);
 
 impl Http for Answering {
     async fn send(&self, _: Request) -> Result<Response, HttpError> {
-        Ok(Response {
-            status: 200,
-            headers: Vec::new(),
-            body: self.0.clone(),
-        })
+        Ok(Response::new(200, Headers::new(), self.0.clone()))
     }
 }
 
@@ -46,11 +42,11 @@ struct Challenging(String);
 
 impl Http for Challenging {
     async fn send(&self, _: Request) -> Result<Response, HttpError> {
-        Ok(Response {
-            status: 401,
-            headers: vec![("WWW-Authenticate".to_owned(), self.0.clone())],
-            body: Vec::new(),
-        })
+        Ok(Response::new(
+            401,
+            Headers::received([("WWW-Authenticate", self.0.clone())]),
+            Vec::new(),
+        ))
     }
 }
 
@@ -75,12 +71,23 @@ fn registered(bytes: &[u8]) {
         panic!("a repository is polled as one");
     };
     let challenging = Challenging(String::from_utf8_lossy(bytes).into_owned());
-    for http in [&Answering(bytes.to_vec()) as &dyn herald_ports::DynHttp, &challenging] {
-        if let Ok(Some(polled)) = pollster::block_on(image.polled(http, None, jiff::Timestamp::UNIX_EPOCH)) {
+    for http in [
+        &Answering(bytes.to_vec()) as &dyn lunarlight_http::DynHttp,
+        &challenging,
+    ] {
+        if let Ok(Some(polled)) =
+            pollster::block_on(image.polled(http, None, jiff::Timestamp::UNIX_EPOCH))
+        {
             for event in &polled.events {
                 let identity = event.identity().as_str();
-                assert!(identity.starts_with("registry.example/fuzzed/image/"), "{identity}");
-                assert!(identity.ends_with(event.version().unwrap_or_default()), "{identity}");
+                assert!(
+                    identity.starts_with("registry.example/fuzzed/image/"),
+                    "{identity}"
+                );
+                assert!(
+                    identity.ends_with(event.version().unwrap_or_default()),
+                    "{identity}"
+                );
             }
         }
         let _ = pollster::block_on(image.probed(http));
@@ -138,11 +145,7 @@ fn listed(bytes: &[u8]) {
 }
 
 fuzz_target!(|bytes: &[u8]| {
-    let response = Response {
-        status: 200,
-        headers: Vec::new(),
-        body: bytes.to_vec(),
-    };
+    let response = Response::new(200, Headers::new(), bytes.to_vec());
     let options = RegistryOptions::default();
     for registry in REGISTRIES {
         let package = Package::new(registry, "fuzzed/package", &options);

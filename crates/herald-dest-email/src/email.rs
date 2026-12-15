@@ -4,8 +4,10 @@ use herald_core::{
     Threads, Waits, safe_url, web_url,
 };
 use herald_kinds::{Probe, Probing, Signing};
-use herald_ports::{Base, Dial, DynHttp, HttpError, Response};
+use herald_ports::{Answered as _, Base, Unread};
 use jiff::Timestamp;
+use lunarlight_http::{DynHttp, Response};
+use lunarlight_socket::Dial;
 
 use crate::address::{AddrSpec, Mailbox, Unparsed};
 use crate::copies::{Copying, Mailing};
@@ -176,9 +178,9 @@ impl Carrier {
     /// The host and port its connections reach and how each opens, where
     /// it sends over its own.
     #[must_use]
-    pub fn streams_to(&self) -> Option<Dial<'_>> {
+    pub fn streams_to(&self) -> Option<Dial> {
         match self {
-            Self::Smtp(smtp) => Some(smtp.to()),
+            Self::Smtp(smtp) => smtp.to(),
             _ => None,
         }
     }
@@ -206,7 +208,7 @@ impl Carrier {
         (written, parts, mailing, key): (&Written, &Parts, &Mailing, &str),
         signing: Signing<'_>,
         waits: Waits,
-    ) -> Result<Sent, HttpError> {
+    ) -> Result<Sent, Unread> {
         let now = signing.now;
         match self {
             Self::Ses(ses) => {
@@ -410,7 +412,7 @@ impl Email {
         announcement: &Announcement,
         signing: Signing<'_>,
         thread: Option<&str>,
-    ) -> Result<Sent, HttpError> {
+    ) -> Result<Sent, Unread> {
         let part = match step {
             Step::Post => 0,
             Step::Chunk(index) => *index,
@@ -594,7 +596,7 @@ pub(crate) fn landed(answer: &Response, field: &str) -> Sent {
 /// The message id the JSON body of `answer` names at `field`, where herald
 /// keeps it: at most [`ID`] bytes of printable ASCII.
 pub(crate) fn kept(answer: &Response, field: &str) -> Option<String> {
-    serde_json::from_slice::<serde_json::Value>(&answer.body)
+    serde_json::from_slice::<serde_json::Value>(answer.whole())
         .ok()
         .and_then(|body| body.get(field)?.as_str().map(str::to_owned))
         .filter(|id| id.len() <= ID && id.bytes().all(|byte| byte.is_ascii_graphic()))

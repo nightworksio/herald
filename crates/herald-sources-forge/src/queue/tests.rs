@@ -1,19 +1,15 @@
 use herald_core::Visibility;
-use herald_ports::Response;
+use herald_core::{Checks, Review};
 use herald_testing::ScriptedHttp;
+use lunarlight_http::{Headers, Response};
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 use super::*;
 use crate::{SourceOptions, Token};
-use herald_core::{Checks, Review};
-use herald_ports::Secret;
 
 fn answer(status: u16, body: &Value) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }
+    Response::new(status, Headers::new(), body.to_string().into_bytes())
 }
 
 fn origin(forge: Forge) -> Origin {
@@ -31,7 +27,7 @@ fn listed(
     answers: Vec<Response>,
 ) -> (Result<Vec<Pull>, Unpolled>, Vec<String>) {
     let origin = origin(forge);
-    let token = Token::Named(Secret::new("TOKEN", "t"));
+    let token = Token::Named(Secret::named("TOKEN", "t"));
     let opened = Opened {
         origin: &origin,
         token: tokened.then_some(&token),
@@ -45,7 +41,7 @@ fn listed(
         queue: false,
     };
     let http = ScriptedHttp::new(answers);
-    let erased = Erased(&http as &dyn DynHttp);
+    let erased = &http as &dyn DynHttp;
     let pulls = pollster::block_on(opened.pulls(&erased));
     let asked = http.asked().into_iter().map(|(url, _)| url).collect();
     (pulls, asked)
@@ -324,7 +320,7 @@ fn a_cost_names_its_path_requests_and_whether_it_reads_mergeability() {
 fn a_queued_repository_reads_its_pulls_through_its_own_path_at_its_most() {
     let queued = Queued {
         origin: origin(Forge::GitHub),
-        token: Some(Token::Named(Secret::new("TOKEN", "t"))),
+        token: Some(Token::Named(Secret::named("TOKEN", "t"))),
         project: "r".to_owned(),
         graphql: "https://ghe.example/api/graphql".to_owned(),
     };
@@ -349,7 +345,7 @@ fn a_queued_repository_reads_its_pulls_through_its_own_path_at_its_most() {
 fn stated_rows(forge: Forge, tokened: bool, stated: bool, named: &str) -> Vec<Visibility> {
     let queued = Queued {
         origin: origin(forge),
-        token: tokened.then(|| Token::Named(Secret::new("TOKEN", "t"))),
+        token: tokened.then(|| Token::Named(Secret::named("TOKEN", "t"))),
         project: "r".to_owned(),
         graphql: "https://api.github.com/graphql".to_owned(),
     };
@@ -528,7 +524,7 @@ fn predicted(
     answers: Vec<Response>,
 ) -> (Result<Vec<Pull>, Unpolled>, ScriptedHttp) {
     let origin = origin(forge);
-    let token = Token::Named(Secret::new("TOKEN", "t"));
+    let token = Token::Named(Secret::named("TOKEN", "t"));
     let opened = Opened {
         origin: &origin,
         token: tokened.then_some(&token),
@@ -542,7 +538,7 @@ fn predicted(
         queue: false,
     };
     let http = ScriptedHttp::new(answers);
-    let pulls = pollster::block_on(opened.pulls(&Erased(&http as &dyn DynHttp)));
+    let pulls = pollster::block_on(opened.pulls(&http as &dyn DynHttp));
     (pulls, http)
 }
 
@@ -635,7 +631,7 @@ fn changed_at(
     };
     let queued = Queued {
         origin: Origin::new(forge, &options, "o/r"),
-        token: Some(Token::Named(Secret::new("TOKEN", "t"))),
+        token: Some(Token::Named(Secret::named("TOKEN", "t"))),
         project: "r".to_owned(),
         graphql: "https://ghe.example/api/graphql".to_owned(),
     };
@@ -701,7 +697,7 @@ fn a_queued_repository_reads_its_codeowners_and_looks_names_up_through_the_confi
     };
     let queued = Queued {
         origin: Origin::new(Forge::GitLab, &options, "o/r"),
-        token: Some(Token::Named(Secret::new("TOKEN", "t"))),
+        token: Some(Token::Named(Secret::named("TOKEN", "t"))),
         project: "r".to_owned(),
         graphql: String::new(),
     };
@@ -713,11 +709,7 @@ fn a_queued_repository_reads_its_codeowners_and_looks_names_up_through_the_confi
         most_areas: 200,
     };
     let http = ScriptedHttp::new(vec![
-        Response {
-            status: 200,
-            headers: Vec::new(),
-            body: b"* @web\n".to_vec(),
-        },
+        Response::new(200, Headers::new(), b"* @web\n".to_vec()),
         answer(200, &json!([{ "id": 1 }])),
     ]);
     let found = pollster::block_on(herald_kinds::Queue::codeowners(
@@ -768,7 +760,7 @@ fn a_cost_names_how_each_forge_reads_the_merge_queue() {
 /// queue entry, each request's URL it asked, and each body it posted.
 fn queued(forge: Forge, answers: Vec<Response>) -> (Vec<Pull>, Vec<String>, Vec<Value>) {
     let origin = origin(forge);
-    let token = Token::Named(Secret::new("TOKEN", "t"));
+    let token = Token::Named(Secret::named("TOKEN", "t"));
     let opened = Opened {
         origin: &origin,
         token: Some(&token),
@@ -782,7 +774,7 @@ fn queued(forge: Forge, answers: Vec<Response>) -> (Vec<Pull>, Vec<String>, Vec<
         queue: true,
     };
     let http = ScriptedHttp::new(answers);
-    let pulls = pollster::block_on(opened.pulls(&Erased(&http as &dyn DynHttp))).unwrap();
+    let pulls = pollster::block_on(opened.pulls(&http as &dyn DynHttp)).unwrap();
     let asked = http.asked().into_iter().map(|(url, _)| url).collect();
     (pulls, asked, http.bodies())
 }

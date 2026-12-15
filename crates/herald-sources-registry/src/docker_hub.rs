@@ -1,14 +1,15 @@
 use herald_core::{Visibility, unreserved};
+use herald_kinds::{Call, Host, Job, Permit, When};
+use herald_ports::Answered as _;
 use herald_wire::back::Stamp;
 use herald_wire::{SourceError, read};
 use jiff::Timestamp;
+use lunarlight_http::Method;
 use serde::Deserialize;
 
 use crate::namespace::Page;
 use crate::options::TagOrdering;
 use crate::package::{Api, RegistryVersion};
-use herald_kinds::{Call, Host, Job, Permit, When};
-use herald_ports::Method;
 
 pub(crate) const API: Api = Api {
     url: "https://hub.docker.com/v2",
@@ -26,10 +27,10 @@ struct Exchanged {
 
 /// The access token Docker Hub answered an exchange with, where it
 /// answered one.
-pub(crate) fn exchanged(response: &herald_ports::Response) -> Option<String> {
+pub(crate) fn exchanged(response: &lunarlight_http::Response) -> Option<String> {
     response
         .succeeded()
-        .then(|| serde_json::from_slice::<Exchanged>(&response.body).ok())
+        .then(|| serde_json::from_slice::<Exchanged>(response.whole()).ok())
         .flatten()
         .map(|exchanged| exchanged.access_token)
         .filter(|token| !token.is_empty())

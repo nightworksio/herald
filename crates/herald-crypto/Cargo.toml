@@ -12,7 +12,7 @@ publish.workspace = true
 [features]
 # Makes new RSA keys, as `herald activitypub keygen` does: the native CLI
 # alone builds it, so no component or Compute service links AWS-LC.
-keygen = ["dep:aws-lc-rs", "dep:lunarlight-crypto", "dep:lunarlight-secret"]
+keygen = ["dep:aws-lc-rs"]
 # Seals a value in a libsodium sealed box, as `herald import --store-secrets`
 # does for a GitHub Actions secret: the native CLI alone builds it.
 sealed-box = ["dep:crypto_box"]
@@ -20,10 +20,9 @@ sealed-box = ["dep:crypto_box"]
 [dependencies]
 aws-lc-rs = { workspace = true, optional = true }
 crypto_box = { workspace = true, optional = true }
-herald-keys.workspace = true
-herald-ports.workspace = true
-lunarlight-crypto = { workspace = true, optional = true }
-lunarlight-secret = { workspace = true, optional = true }
+lunarlight-crypto.workspace = true
+lunarlight-rand.workspace = true
+lunarlight-secret.workspace = true
 ring.workspace = true
 zeroize.workspace = true
 
@@ -33,7 +32,9 @@ base64.workspace = true
 # the mutation run's is, tests the keys it makes.
 herald-crypto = { path = ".", features = ["keygen", "sealed-box"] }
 herald-core.workspace = true
+herald-keys.workspace = true
 herald-peers.workspace = true
+herald-ports.workspace = true
 herald-testing.workspace = true
 jiff.workspace = true
 pollster.workspace = true

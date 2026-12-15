@@ -3,7 +3,8 @@ use std::net::{IpAddr, SocketAddr};
 use std::time::Duration;
 
 use herald_compose::{public, reachable};
-use herald_ports::{Http, HttpError, Outbound, Request, Response};
+use herald_ports::{Asking as _, Outbound, out_of_reach};
+use lunarlight_http::{Http, HttpError, Request, Response};
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 use rustls::ClientConfig;
 use url::Url;
@@ -124,13 +125,14 @@ impl PublicHttp {
 
 impl Http for PublicHttp {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
+        if let Some(unsent) = request.unsent() {
+            return Err(unsent);
+        }
         let reachable = Url::parse(&request.url.expose())
             .ok()
             .filter(|url| self.reachable(url));
         let Some(url) = reachable else {
-            return Err(HttpError::Refused {
-                url: request.url.redacted(),
-            });
+            return Err(out_of_reach(&request.url));
         };
         sent(&self.client, request.within(self.body), url).await
     }

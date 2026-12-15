@@ -1,11 +1,10 @@
-use herald_ports::{Changed, EXACT_INTEGER, Parameters, Sql, SqlError, Statement, Value};
+use lunarlight_store::{Answer, Dialect, EXACT_INTEGER, Sql, Statement, StoreError, Value};
 
 use super::{Checks, Failure};
 
-impl From<SqlError> for Failure {
-    fn from(error: SqlError) -> Self {
-        Self(format!("the database failed: {error}"))
-    }
+/// What the database `answered`, or the suite's failure for its error.
+fn answered<T>(answered: Result<T, StoreError>) -> Result<T, Failure> {
+    answered.map_err(|error| Failure(format!("the database failed: {error}")))
 }
 
 /// The table the suite makes, and drops again.
@@ -15,19 +14,8 @@ const TABLE: &str = "herald_conformance";
 /// fails.
 const TEXT: &str = "héraldé ✓";
 
-const fn changed(changed: u64) -> Changed {
-    Changed {
-        rows: Vec::new(),
-        changed,
-    }
-}
-
-fn rows(rows: Vec<Vec<Value>>) -> Changed {
-    Changed { rows, changed: 0 }
-}
-
-/// Whether `sql`, whose statements name their parameters as `parameters`
-/// says, runs each transaction all or none, binds and reads back every kind
+/// Whether `sql`, whose statements name their parameters as its dialect
+/// writes them, runs each transaction all or none, binds and reads back every kind
 /// of value, and answers how many rows each statement changed and nothing
 /// for one that changed none. Every database passes this suite over a
 /// table named `herald_conformance` it may drop, and so does
@@ -36,11 +24,11 @@ fn rows(rows: Vec<Vec<Value>>) -> Changed {
 /// # Errors
 ///
 /// The first way the database fails, as a sentence.
-pub async fn sql_conformance<S: Sql>(sql: &S, parameters: Parameters) -> Result<(), Failure> {
+pub async fn sql_conformance<S: Sql>(sql: &S) -> Result<(), Failure> {
     let mut checks = Checks::default();
-    let [made, failed, counted, changing, dropped] = transactions(parameters);
+    let [made, failed, counted, changing, dropped] = transactions(sql.dialect());
     let [making, counting, changes] = expected();
-    let answers = sql.transaction(made).await?;
+    let answers = answered(sql.transaction(made).await)?;
     checks.ensure(
         answers.get(..4) == making.get(..4),
         "a statement did not answer how many rows it changed, or answered for one that changed none",
@@ -58,19 +46,19 @@ pub async fn sql_conformance<S: Sql>(sql: &S, parameters: Parameters) -> Result<
         "a transaction holding a statement the database refuses was not refused",
     );
     checks.ensure(
-        sql.transaction(counted).await? == counting,
+        answered(sql.transaction(counted).await)? == counting,
         "a transaction that was refused kept a statement it ran before the refusal",
     );
     checks.ensure(
-        sql.transaction(changing).await? == changes,
+        answered(sql.transaction(changing).await)? == changes,
         "an update or delete did not answer how many rows it changed",
     );
-    sql.transaction(dropped).await?;
+    answered(sql.transaction(dropped).await)?;
     checks.done()
 }
 
-fn transactions(parameters: Parameters) -> [Vec<Statement>; 5] {
-    let at = |place| parameters.at(place);
+fn transactions(dialect: Dialect) -> [Vec<Statement>; 5] {
+    let at = |place| dialect.at(place);
     [
         vec![
             Statement::change(format!("DROP TABLE IF EXISTS {TABLE}"), vec![]),
@@ -132,14 +120,14 @@ fn transactions(parameters: Parameters) -> [Vec<Statement>; 5] {
 
 /// What a database passing the suite answers the transactions that make,
 /// count and change its rows with.
-fn expected() -> [Vec<Changed>; 3] {
+fn expected() -> [Vec<Answer>; 3] {
     [
         vec![
-            changed(0),
-            changed(0),
-            changed(2),
-            changed(0),
-            rows(vec![
+            Answer::changed(0),
+            Answer::changed(0),
+            Answer::changed(2),
+            Answer::changed(0),
+            Answer::rows(vec![
                 vec![
                     Value::Integer(1),
                     Value::Integer(EXACT_INTEGER),
@@ -152,16 +140,16 @@ fn expected() -> [Vec<Changed>; 3] {
                 ],
             ]),
         ],
-        vec![rows(vec![vec![Value::Integer(2)]])],
+        vec![Answer::rows(vec![vec![Value::Integer(2)]])],
         vec![
-            changed(1),
-            changed(0),
-            changed(1),
-            rows(vec![vec![
+            Answer::changed(1),
+            Answer::changed(0),
+            Answer::changed(1),
+            Answer::rows(vec![vec![
                 Value::Integer(2),
                 Value::Text("updated".to_owned()),
             ]]),
-            rows(Vec::new()),
+            Answer::rows(Vec::new()),
         ],
     ]
 }

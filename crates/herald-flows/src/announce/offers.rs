@@ -8,8 +8,11 @@ use herald_core::{
     Acts, Announcement, Attribute, Event, Kind, OFFER_BYTES, Offer, OfferId, Offered, REPOSITORY,
     SourceName, Step, Target, Verb,
 };
-use herald_ports::{Actions, Clock, Http, Signer, Store, Written};
+use herald_ports::{Actions, Store, Written};
 use jiff::Timestamp;
+use lunarlight_clock::Clock;
+use lunarlight_http::Http;
+use lunarlight_rand::Random;
 
 use super::{Run, Stop, stored};
 use crate::prepare::Connected;
@@ -63,11 +66,11 @@ pub(crate) fn chatted(
     })
 }
 
-impl<S: Store, C: Clock, G: Signer, H: Http> Run<'_, S, C, G, H> {
+impl<S: Store, C: Clock, G: Random, H: Http> Run<'_, S, C, G, H> {
     /// The buttons the route's post of `event` carries that act, each
     /// naming an offer of its own, where the route offers any and `event`
     /// names a pull request.
-    pub(super) async fn acts(&self, event: &Event) -> Result<Option<Acts>, Stop> {
+    pub(super) fn acts(&self, event: &Event) -> Result<Option<Acts>, Stop> {
         let (Some(acting), Some(_), Some(target)) = (
             &self.route.config.route.delivery.act,
             &self.route.workspace,
@@ -85,7 +88,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Run<'_, S, C, G, H> {
                 _ => vec![None],
             };
             for snoozes in lengths {
-                let id = drawn(self.ports.signer.random(OFFER_BYTES).await)?;
+                let id = drawn(self.ports.signer.bytes(OFFER_BYTES).ok())?;
                 offered.push(Offered {
                     verb: *verb,
                     id,

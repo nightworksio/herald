@@ -11,11 +11,12 @@ use herald_core::{
     NUMBER, PrereleaseRule, SIGNAL, Signal, Validators, versioned,
 };
 use herald_kinds::Unpolled;
-use herald_ports::{DynHttp, Erased, Http as _, Request};
+use herald_ports::{Answered as _, Answering as _};
 use herald_wire::SourceError;
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan as _};
+use lunarlight_http::{DynHttp, Request};
 
 use crate::forge::Repository;
 use crate::limited::checked;
@@ -408,7 +409,7 @@ impl Asking<'_> {
     /// of each one announced, where they are read.
     pub(crate) async fn asked(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         cursor: Option<&Cursor>,
         now: Timestamp,
     ) -> Result<Followed, Unpolled> {
@@ -427,7 +428,7 @@ impl Asking<'_> {
     /// `followed` with what `listing` finds at `now` since `cursor`.
     async fn follow(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         (cursor, now): (Option<&Cursor>, Timestamp),
         listing: Listing,
         followed: &mut Followed,
@@ -539,7 +540,7 @@ impl Asking<'_> {
     /// that pass after it.
     async fn overdue(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         (cursor, now): (Option<&Cursor>, Timestamp),
         (listing, open, listed): (Listing, &BTreeSet<u64>, &BTreeMap<u64, Milestone>),
         followed: &mut Followed,
@@ -596,19 +597,19 @@ impl Asking<'_> {
     /// `None` where the forge no longer has it.
     async fn read_one(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         listing: Listing,
         key: u64,
     ) -> Result<Option<Milestone>, Unpolled> {
         let forge = self.origin.forge();
         let what = ONE.on(forge);
         let request = self.request(listing, &format!("/milestones/{key}"))?;
-        let answer = http.send(request).await.map_err(Unpolled::unreachable)?;
+        let answer = http.answer(request).await.map_err(Unpolled::unreachable)?;
         if answer.status == herald_core::status::NOT_FOUND {
             return Ok(None);
         }
         checked(forge, what, &answer)?;
-        read_one(forge, what, self.origin.reading().parse, &answer.body)
+        read_one(forge, what, self.origin.reading().parse, answer.whole())
             .map(Some)
             .map_err(Unpolled::unreadable)
     }
@@ -617,7 +618,7 @@ impl Asking<'_> {
     /// read through `http` where GitLab names none and they are read.
     async fn found(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         listing: Listing,
         mut found: ForgeMilestone,
         followed: &mut Followed,
@@ -629,13 +630,13 @@ impl Asking<'_> {
         if forge == Forge::GitLab && self.choice.counts {
             let path = gitlab::statistics_path(&found.milestone.title);
             let answer = http
-                .send(self.request(listing, &path)?)
+                .answer(self.request(listing, &path)?)
                 .await
                 .map_err(Unpolled::unreachable)?;
             let what = gitlab::STATISTICS;
             checked(Forge::GitLab, what, &answer)?;
             found.milestone.counts = Some(
-                gitlab::counted(self.origin.reading().parse, &answer.body)
+                gitlab::counted(self.origin.reading().parse, answer.whole())
                     .map_err(Unpolled::unreadable)?,
             );
         }

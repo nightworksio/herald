@@ -6,10 +6,11 @@
 
 use herald_core::{media, status};
 use herald_flows::Reply;
-use herald_ports::{Parameters, Secret, Sql as _, SqlError, Statement};
-use herald_records::{Dialect, SqlRecords};
+use herald_records::SqlRecords;
 use herald_testing::{sql_conformance, store_conformance};
 use jiff::SignedDuration;
+use lunarlight_secret::Secret;
+use lunarlight_store::{Sql as _, Statement};
 
 use super::spin::SpinSql;
 
@@ -31,37 +32,22 @@ async fn failure_kept(sql: &SpinSql) -> Result<(), String> {
         .transaction(vec![Statement::change("NOT SQL", vec![])])
         .await
     {
-        Err(SqlError::Unavailable { reason }) if reason.contains("syntax") => Ok(()),
+        Err(error) if error.reason().contains("syntax") => Ok(()),
         answered => Err(format!("a statement that is not SQL answered {answered:?}")),
     }
 }
 
-async fn conforms(sql: SpinSql, postgres: bool) -> Result<(), String> {
+async fn conforms(sql: SpinSql) -> Result<(), String> {
     failure_kept(&sql).await?;
-    let parameters = if postgres {
-        Parameters::Dollar
-    } else {
-        Parameters::Question
-    };
-    sql_conformance(&sql, parameters)
+    sql_conformance(&sql)
         .await
         .map_err(|failure| failure.to_string())?;
-    if postgres {
-        let store = SqlRecords::kept(
-            sql,
-            Dialect::Postgres,
-            herald_ports::RecordOptions::default(),
-        )
+    let store = SqlRecords::kept(sql, herald_ports::RecordOptions::default())
         .await
         .map_err(|error| error.to_string())?;
-        store_conformance(&store).await
-    } else {
-        let store = SqlRecords::kept(sql, Dialect::Sqlite, herald_ports::RecordOptions::default())
-            .await
-            .map_err(|error| error.to_string())?;
-        store_conformance(&store).await
-    }
-    .map_err(|failure| failure.to_string())
+    store_conformance(&store)
+        .await
+        .map_err(|failure| failure.to_string())
 }
 
 /// The suite's answer for `path`, or `None` where it names none.
@@ -72,13 +58,12 @@ pub(super) async fn answered(path: &str) -> Option<Reply> {
             busy: SignedDuration::from_secs(5),
         },
         "/conformance/postgres" => match std::env::var(URL) {
-            Ok(url) => SpinSql::Postgres(Secret::new(URL, url)),
+            Ok(url) => SpinSql::Postgres(Secret::named(URL, url)),
             Err(_) => return Some(plain(status::SERVER_ERROR, format!("{URL} is not set"))),
         },
         _ => return None,
     };
-    let postgres = matches!(sql, SpinSql::Postgres(_));
-    Some(match conforms(sql, postgres).await {
+    Some(match conforms(sql).await {
         Ok(()) => plain(status::OK, "conforms"),
         Err(failure) => plain(status::SERVER_ERROR, failure),
     })

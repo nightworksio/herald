@@ -1,11 +1,14 @@
 use std::sync::Arc;
 
+use herald_core::itself::USER_AGENT;
 use herald_core::{Declined, Facts, Sent, Waits, base64_of};
 use herald_kinds::Probe;
 use herald_oauth::microsoft::{self, App, Cloud};
 use herald_oauth::{Held, Service};
-use herald_ports::{DynHttp, HttpError, Method, Request, Response, Secret, SecretText};
+use herald_ports::{Answered as _, Answering as _, Asking as _, Unread};
 use jiff::Timestamp;
+use lunarlight_http::{DynHttp, Method, Request, Response};
+use lunarlight_secret::{Secret, SecretText};
 use serde_json::Value;
 
 use crate::email::repeatable;
@@ -44,7 +47,7 @@ pub struct Registered {
     /// Its app registration's id.
     pub client_id: String,
     /// Its client secret.
-    pub client_secret: Secret,
+    pub client_secret: Secret<String>,
 }
 
 /// Microsoft Graph, sending from one user's mailbox as one app, its token
@@ -106,18 +109,18 @@ impl Graph {
     /// # Errors
     ///
     /// Where its user is no path segment.
-    pub fn request(&self, written: &Written, token: Secret) -> Result<Request, Declined> {
+    pub fn request(&self, written: &Written, token: Secret<String>) -> Result<Request, Declined> {
         let user = Declined::segment(&self.user, "sending mailbox")?;
-        Ok(Request::new(
+        Ok(herald_ports::request(
             Method::Post,
             SecretText::plain(format!(
                 "{}/v1.0/users/{user}/sendMail",
                 self.app.cloud.graph()
             )),
         )
-        .identified()
+        .identified(USER_AGENT)
         .header("Content-Type", SecretText::plain("text/plain"))
-        .bearer(token)
+        .bearing(token)
         .body(base64_of(written.message.as_bytes())))
     }
 
@@ -134,7 +137,7 @@ impl Graph {
         written: &Written,
         now: Timestamp,
         waits: Waits,
-    ) -> Result<Sent, HttpError> {
+    ) -> Result<Sent, Unread> {
         let token = match SERVICE
             .token(&self.held, (http, now, waits), || {
                 std::future::ready(self.signing_in().map_err(|declined| declined.to_string()))
@@ -160,7 +163,7 @@ impl Graph {
             Ok(request) => request,
             Err(declined) => return Probe::Credential(declined.to_string()),
         };
-        match http.send_boxed(request).await {
+        match http.answer(request).await {
             Ok(answer) => SERVICE
                 .probed(answer)
                 .map_or_else(Probe::Credential, |()| Probe::Taken),
@@ -180,7 +183,7 @@ fn said(answer: &Response) -> String {
 /// The code a Microsoft Graph error envelope names
 /// (<https://learn.microsoft.com/en-us/graph/errors>).
 fn code(answer: &Response) -> Option<String> {
-    serde_json::from_slice::<Value>(&answer.body)
+    serde_json::from_slice::<Value>(answer.whole())
         .ok()?
         .get("error")?
         .get("code")?

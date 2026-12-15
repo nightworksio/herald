@@ -1,6 +1,7 @@
 use herald_core::{Entry, Facts, Key, Marker, Marks, Step, unreserved};
-use herald_ports::{Http, MarkedThread, Markers, MarkersError};
+use herald_ports::{Answering as _, MarkedThread, Markers, MarkersError};
 use jiff::Timestamp;
+use lunarlight_http::Http;
 use serde_json::Value;
 
 use crate::discord::Discord;
@@ -30,7 +31,7 @@ impl<'a, H: Http> DiscordMarkers<'a, H> {
     }
 
     async fn read(&self, path: &str) -> Result<Value, MarkersError> {
-        let response = self.http.send(get(self.discord, path)).await?;
+        let response = self.http.answer(get(self.discord, path)).await?;
         match failure(&response, self.discord.waits) {
             Some(sent) => Err(MarkersError::unlanded(sent)),
             None => Ok(json(&response)),

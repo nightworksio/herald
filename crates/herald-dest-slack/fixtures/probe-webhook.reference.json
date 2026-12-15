@@ -8,7 +8,7 @@
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "POST",
-        "url": "«secret:HERALD_SLACK_WEBHOOK»"
+        "url": "[REDACTED:HERALD_SLACK_WEBHOOK]"
       },
       "response": {
         "body": "invalid_payload",

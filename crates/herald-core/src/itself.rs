@@ -19,6 +19,10 @@ macro_rules! repository {
 /// herald's version.
 pub const VERSION: &str = version!();
 
+/// The `User-Agent` every request herald sends carries: herald, its version
+/// and its repository (ADR-0003).
+pub const USER_AGENT: &str = concat!("herald/", version!(), " (+", repository!(), ")");
+
 /// herald's name, as it names itself to other software.
 pub const NAME: &str = "herald";
 

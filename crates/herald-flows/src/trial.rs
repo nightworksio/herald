@@ -8,8 +8,12 @@ use herald_core::{
     Delivery, Draft, Event, Facts, Key, Kind, Problem, Rendering, Step, TemplateName, Templates,
     Visibility,
 };
-use herald_ports::{Clock, Http, Ledger, Signer, Store};
+use herald_ports::{Ledger, Store};
 use jiff::Timestamp;
+use lunarlight_clock::Clock;
+use lunarlight_crypto::Signer;
+use lunarlight_http::Http;
+use lunarlight_rand::Random;
 
 use crate::announce::{Announced, Outcome, Ports, Run, Stop};
 use crate::prepare::Connected;
@@ -92,7 +96,7 @@ pub struct Tried {
 /// with no crosspost, thread, pin or mention, worded by the destination's
 /// wording and kept in `ports`' store, which `run` holds (ADR-0002). A route
 /// to one of herald's own actors or feeds posts nowhere, and is left out.
-pub async fn trial<S: Store, C: Clock, G: Signer, H: Http>(
+pub async fn trial<S: Store, C: Clock, G: Signer + Random, H: Http>(
     config: &Config,
     connected: &Connected<H>,
     ports: &Ports<'_, S, C, G>,

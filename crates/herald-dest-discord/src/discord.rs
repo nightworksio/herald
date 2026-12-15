@@ -3,7 +3,8 @@ use herald_core::{
     Heading, Limits, Links, Markup, Measure, MentionStyle, PinLookups, Pins, Profile, ReadBack,
     Sent, Step, Threads, Waits, Wording,
 };
-use herald_ports::{Credential, Http, HttpError, Learned, Request};
+use herald_ports::{Answering as _, Credential, Learned, Unread};
+use lunarlight_http::{Http, Request};
 
 use crate::acts::Act;
 use crate::interact::MESSAGE;
@@ -139,14 +140,14 @@ impl Discord {
     /// # Errors
     ///
     /// When the request got no response at all.
-    pub async fn send<H: Http>(
+    pub async fn send<H: Http + ?Sized>(
         &self,
         http: &H,
         step_to_take: &Step,
         announcement: &Announcement,
         delivery: &Delivery,
         entry: &Entry,
-    ) -> Result<Sent, HttpError> {
+    ) -> Result<Sent, Unread> {
         if *step_to_take == Step::Unpin {
             return unpinned(self, http, announcement, entry).await;
         }
@@ -155,7 +156,11 @@ impl Discord {
             Err(refusal) => return Ok(Sent::Refused(refusal.to_string())),
         };
         let act = Act::of(self, step_to_take, entry);
-        Ok(read(self, (step_to_take, act), &http.send(request).await?))
+        Ok(read(
+            self,
+            (step_to_take, act),
+            &http.answer(request).await?,
+        ))
     }
 
     /// Does `housekeeping` to the thread `thread`. A lock unarchives the
@@ -165,19 +170,19 @@ impl Discord {
     /// # Errors
     ///
     /// When a request got no response at all.
-    pub async fn housekeep<H: Http>(
+    pub async fn housekeep<H: Http + ?Sized>(
         &self,
         http: &H,
         housekeeping: Chore,
         thread: &str,
-    ) -> Result<Sent, HttpError> {
+    ) -> Result<Sent, Unread> {
         let requests = match chore(self, housekeeping, thread) {
             Ok(requests) => requests,
             Err(refusal) => return Ok(Sent::Refused(refusal.to_string())),
         };
         let act = Some(Act::chore(housekeeping));
         for request in requests {
-            if let Some(failure) = refusal(&http.send(request).await?, self.waits, act) {
+            if let Some(failure) = refusal(&http.answer(request).await?, self.waits, act) {
                 return Ok(failure);
             }
         }

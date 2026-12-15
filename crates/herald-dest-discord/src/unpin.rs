@@ -1,6 +1,7 @@
 use herald_core::status;
 use herald_core::{Announcement, Declined, Entry, Facts, Marker, Sent, Step, unreserved};
-use herald_ports::{Http, HttpError};
+use herald_ports::{Answering as _, Unread};
+use lunarlight_http::Http;
 use serde_json::Value;
 
 use crate::acts::Act;
@@ -18,9 +19,9 @@ const PINS: u8 = 50;
 const GONE: u16 = status::NOT_FOUND;
 
 /// An answer read, a reason to stop with, or no answer at all.
-type ApiAnswer<T> = Result<Result<T, Sent>, HttpError>;
+type ApiAnswer<T> = Result<Result<T, Sent>, Unread>;
 
-async fn read<H: Http>(
+async fn read<H: Http + ?Sized>(
     discord: &Discord,
     http: &H,
     path: Result<String, Declined>,
@@ -29,7 +30,7 @@ async fn read<H: Http>(
         Ok(path) => path,
         Err(declined) => return Ok(Err(Sent::Refused(declined.to_string()))),
     };
-    let response = http.send(get(discord, &path)).await?;
+    let response = http.answer(get(discord, &path)).await?;
     Ok(failure(&response, discord.waits).map_or_else(|| Ok(json(&response)), Err))
 }
 
@@ -40,7 +41,7 @@ fn routed(message: &Value, bot: &str, route: &Marker) -> bool {
             .any(|(marked, _)| marked == route.as_str())
 }
 
-async fn bot<H: Http>(discord: &Discord, http: &H) -> ApiAnswer<String> {
+async fn bot<H: Http + ?Sized>(discord: &Discord, http: &H) -> ApiAnswer<String> {
     if let Some(bot) = discord.bot.get() {
         return Ok(Ok(bot.clone()));
     }
@@ -53,7 +54,7 @@ async fn bot<H: Http>(discord: &Discord, http: &H) -> ApiAnswer<String> {
         .ok_or_else(|| Sent::Refused(UNNAMED.to_owned())))
 }
 
-async fn pinned_messages<H: Http>(
+async fn pinned_messages<H: Http + ?Sized>(
     discord: &Discord,
     http: &H,
     channel: &str,
@@ -97,7 +98,7 @@ async fn pinned_messages<H: Http>(
     Ok(Ok(routed_pins))
 }
 
-async fn pinned_posts<H: Http>(
+async fn pinned_posts<H: Http + ?Sized>(
     discord: &Discord,
     http: &H,
     forum: &str,
@@ -148,7 +149,7 @@ async fn pinned_posts<H: Http>(
     Ok(Ok(posts))
 }
 
-async fn earlier<H: Http>(
+async fn earlier<H: Http + ?Sized>(
     discord: &Discord,
     http: &H,
     channel: &str,
@@ -168,12 +169,12 @@ async fn earlier<H: Http>(
 /// Unpins the route's earlier pins: the one the store remembers, or else
 /// each of the bot's own pins carrying the route's marker. The
 /// announcement's own pin stays.
-pub(crate) async fn unpinned<H: Http>(
+pub(crate) async fn unpinned<H: Http + ?Sized>(
     discord: &Discord,
     http: &H,
     announcement: &Announcement,
     entry: &Entry,
-) -> Result<Sent, HttpError> {
+) -> Result<Sent, Unread> {
     if discord.credential.bot().is_none() {
         return Ok(Sent::Refused(webhook_cannot("unpin").to_string()));
     }
@@ -197,7 +198,7 @@ pub(crate) async fn unpinned<H: Http>(
             Ok(unpinning) => unpinning,
             Err(declined) => return Ok(Sent::Refused(declined.to_string())),
         };
-        let response = http.send(unpinning).await?;
+        let response = http.answer(unpinning).await?;
         if response.status == GONE {
             continue;
         }

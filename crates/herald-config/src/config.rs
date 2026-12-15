@@ -605,7 +605,7 @@ pub struct Log {
     /// How it writes each line.
     pub format: LogFormat,
     /// The fewest characters a secret's value holds to be written as
-    /// `«secret:NAME»`.
+    /// `[REDACTED:NAME]`.
     pub scrub_from: NonZeroUsize,
     /// How many secret values the scrubber holds before the log says it
     /// holds more: each is still held and scrubbed.

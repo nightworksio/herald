@@ -1,6 +1,7 @@
 use herald_core::{Facts, Sent, Step, Waits};
-use herald_ports::{Credential, Response};
+use herald_ports::{Answered as _, Credential};
 use jiff::SignedDuration;
+use lunarlight_http::Response;
 use serde_json::Value;
 
 use crate::acts::{Act, lacked};
@@ -21,7 +22,7 @@ pub(crate) fn owned(value: &Value, field: &str) -> Option<String> {
 
 /// The JSON `response` holds, or null where it holds none.
 pub(crate) fn json(response: &Response) -> Value {
-    serde_json::from_slice(&response.body).unwrap_or(Value::Null)
+    serde_json::from_slice(response.whole()).unwrap_or(Value::Null)
 }
 
 /// The wait a `429`'s body names, in seconds.

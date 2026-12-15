@@ -338,7 +338,7 @@ fn an_approval_noted_within_the_skew_after_the_latest_push_proves_nothing() {
 
 #[test]
 fn a_label_removed_by_a_deleted_account_takes_it_out_and_other_actions_are_no_mark() {
-    let read = |events: Value, answers: Vec<herald_ports::Response>| {
+    let read = |events: Value, answers: Vec<lunarlight_http::Response>| {
         let mut all = vec![
             ok(&merge("h1")),
             ok(&events),
@@ -386,7 +386,7 @@ fn one_gitlab_names_no_id_for_holds_no_role() {
     };
     let role = pollster::block_on(role(
         &super::super::tests::reader(Forge::GitLab),
-        &Erased(&http),
+        &http,
         &nameless,
     ));
     assert_eq!(role.unwrap(), herald_kinds::Holds::Unsaid);
@@ -498,7 +498,7 @@ fn a_chat_gesture_s_maker_is_found_by_their_username_and_their_role_read_by_thei
     let urls: Vec<String> = http
         .requests()
         .iter()
-        .map(|request| request.url.expose().clone())
+        .map(|request| request.url.expose().to_string())
         .collect();
     assert!(urls[1].ends_with("/users?username=Dev"), "{urls:?}");
     assert!(urls[2].ends_with("/members/all/2"), "{urls:?}");

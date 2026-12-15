@@ -7,7 +7,11 @@ use herald_core::{
     Visibility,
 };
 use herald_kinds::Replying;
-use herald_ports::{Clock, Cursors, Http, Signer, Store, Verifier};
+use herald_ports::{Cursors, Store};
+use lunarlight_clock::Clock;
+use lunarlight_crypto::{Sealer, Signer, Verifier};
+use lunarlight_http::Http;
+use lunarlight_rand::Random;
 
 use super::Serving;
 use super::replies::{Answered, busy, unreleased};
@@ -406,7 +410,7 @@ pub async fn unplaced<S: Store, C, G, V, H, P, K>(
 /// `job` done, under the run name `run`: a delivery whose work stopped or
 /// failed is released, so its sender's next delivery of it is admitted
 /// (ADR-0013).
-pub async fn work<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P, K>(
+pub async fn work<S: Store, C: Clock, G: Signer + Sealer + Random, V: Verifier, H: Http, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     job: Job,
     run: &str,
@@ -428,7 +432,7 @@ pub async fn work<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P, K>(
 }
 
 /// What `job` did, under the run name `run`.
-async fn done<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P, K>(
+async fn done<S: Store, C: Clock, G: Signer + Sealer + Random, V: Verifier, H: Http, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     job: Job,
     run: &str,
@@ -532,7 +536,7 @@ async fn done<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P, K>(
 
 /// What each route did with what a peer pushed into `source`: its event
 /// announced, or the identity its tombstone withdraws withdrawn.
-async fn pushed<S: Store, C: Clock, G: Signer, V, H: Http, P, K>(
+async fn pushed<S: Store, C: Clock, G: Signer + Random, V, H: Http, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     source: &SourceName,
     (event, withdrawn): (Option<Event>, Option<(Identity, Option<String>)>),
@@ -571,7 +575,7 @@ async fn pushed<S: Store, C: Clock, G: Signer, V, H: Http, P, K>(
 /// `event`, from `source`, announced under the run name `run` to every
 /// route that takes it, or to the routes `within` names alone where it
 /// names any.
-async fn announced<S: Store, C: Clock, G: Signer, V, H: Http, P, K>(
+async fn announced<S: Store, C: Clock, G: Signer + Random, V, H: Http, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     source: &SourceName,
     event: &Event,
@@ -596,7 +600,7 @@ async fn announced<S: Store, C: Clock, G: Signer, V, H: Http, P, K>(
 /// the run name `run` where the owner's last membership record holds the
 /// member, and only to the `private` routes where it is not public and
 /// doctor refuses (ADR-0030).
-async fn membered<S: Store, C: Clock, G: Signer, V, H: Http, P, K>(
+async fn membered<S: Store, C: Clock, G: Signer + Random, V, H: Http, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     source: &SourceName,
     (event, member): (&Event, &Member),
@@ -684,7 +688,7 @@ async fn interacted<S: Store, C: Clock, G, V, H: Http, P, K>(
 }
 
 /// What `pressed` is answered, sent where `replying` says.
-async fn pressed_job<S: Store, C: Clock, G: Signer, V, H: Http, P, K>(
+async fn pressed_job<S: Store, C: Clock, G: Signer + Sealer + Random, V, H: Http, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     pressed: Pressed,
     replying: &Replying,

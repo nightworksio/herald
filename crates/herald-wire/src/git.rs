@@ -3,7 +3,8 @@
 //! removed, a commit of it, and the branch moved to that commit only where
 //! its head is still the commit's parent (ADR-0060).
 
-use herald_ports::{Method, Request, Secret};
+use lunarlight_http::{Method, Request};
+use lunarlight_secret::Secret;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -25,7 +26,7 @@ pub struct Branch<'a> {
     /// The branch's name.
     pub branch: &'a str,
     /// The token.
-    pub token: &'a Secret,
+    pub token: &'a Secret<String>,
 }
 
 /// One entry of a tree being made: a file written with its text, or
@@ -157,7 +158,7 @@ mod tests {
 
     #[test]
     fn each_request_reaches_the_branch_s_git_data() {
-        let token = Secret::new("GITHUB_TOKEN", "t");
+        let token = Secret::named("GITHUB_TOKEN", "t");
         let branch = Branch {
             api: "https://api.example",
             repository: "owner/site",
@@ -167,11 +168,11 @@ mod tests {
         let head = branch.head();
         assert_eq!(head.method, Method::Get);
         assert_eq!(
-            head.url.expose(),
+            head.url.expose().as_str(),
             "https://api.example/repos/owner/site/git/ref/heads/herald-pages"
         );
         assert_eq!(
-            branch.commit_of("c1").url.expose(),
+            branch.commit_of("c1").url.expose().as_str(),
             "https://api.example/repos/owner/site/git/commits/c1"
         );
         let tree = branch.tree(
@@ -189,7 +190,7 @@ mod tests {
         );
         assert_eq!(tree.method, Method::Post);
         assert_eq!(
-            tree.url.expose(),
+            tree.url.expose().as_str(),
             "https://api.example/repos/owner/site/git/trees"
         );
         assert_eq!(
@@ -205,7 +206,7 @@ mod tests {
         assert_eq!(body(&branch.tree(None, &[])), json!({ "tree": [] }));
         let commit = branch.commit("herald: log 2", "t1", Some("c1"));
         assert_eq!(
-            commit.url.expose(),
+            commit.url.expose().as_str(),
             "https://api.example/repos/owner/site/git/commits"
         );
         assert_eq!(
@@ -216,13 +217,13 @@ mod tests {
         let moved = branch.moved("c2");
         assert_eq!(moved.method, Method::Patch);
         assert_eq!(
-            moved.url.expose(),
+            moved.url.expose().as_str(),
             "https://api.example/repos/owner/site/git/refs/heads/herald-pages"
         );
         assert_eq!(body(&moved), json!({ "sha": "c2", "force": false }));
         let made = branch.made("c2");
         assert_eq!(
-            made.url.expose(),
+            made.url.expose().as_str(),
             "https://api.example/repos/owner/site/git/refs"
         );
         assert_eq!(

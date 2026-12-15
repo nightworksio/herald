@@ -1,7 +1,9 @@
 use herald_aws::{Endpoint, REGION, region_refused};
-use herald_lunarlight::{Herald, Lunarlight, secret_to_lunarlight};
-use herald_ports::{Clock, Http, RecordOptions, Secret, Secrets};
+use herald_ports::RecordOptions;
 use herald_records::{KvRecords, KvStore};
+use lunarlight_clock::Clock;
+use lunarlight_http::Http;
+use lunarlight_secret::{Secret, Secrets};
 use lunarlight_store_dynamodb::{DynamoDb, Table, Undrawn};
 
 use crate::options::StoreOptions;
@@ -13,11 +15,11 @@ const SERVICE: &str = "dynamodb";
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Credentials {
     /// The access key's id.
-    pub access_key_id: Secret,
+    pub access_key_id: Secret<String>,
     /// The secret access key.
-    pub secret_access_key: Secret,
+    pub secret_access_key: Secret<String>,
     /// A session token, where the credentials are temporary.
-    pub session_token: Option<Secret>,
+    pub session_token: Option<Secret<String>>,
 }
 
 /// Where the records are kept: a DynamoDB table in a region, reached with
@@ -58,7 +60,7 @@ impl Dynamodb {
         let region = match &options.region {
             Some(region) => region.clone(),
             None => secrets
-                .secret(REGION)
+                .get(REGION)
                 .await
                 .map(|region| region.expose().to_owned())
                 .map_err(|_| format!("{REGION} is not set; give the dynamodb store a region"))?,
@@ -69,7 +71,7 @@ impl Dynamodb {
         let required = |name: &str| {
             let name = name.to_owned();
             async move {
-                secrets.secret(&name).await.map_err(|_| {
+                secrets.get(&name).await.map_err(|_| {
                     format!("{name} is not set; the dynamodb store signs its requests with it")
                 })
             }
@@ -77,7 +79,7 @@ impl Dynamodb {
         let credentials = Credentials {
             access_key_id: required(options.access_key_id()).await?,
             secret_access_key: required(options.secret_access_key()).await?,
-            session_token: secrets.secret(options.session_token()).await.ok(),
+            session_token: secrets.get(options.session_token()).await.ok(),
         };
         Ok(Self::new(
             options.table(),
@@ -111,8 +113,7 @@ impl Dynamodb {
     ///
     /// # Errors
     ///
-    /// When a credential cannot be held as Lunarlight holds one, or the
-    /// endpoint cannot be signed for.
+    /// When the endpoint cannot be signed for.
     pub fn store<H: Http, C: Clock>(
         self,
         http: H,
@@ -120,36 +121,24 @@ impl Dynamodb {
         nonce: String,
         options: RecordOptions,
     ) -> Result<DynamodbStore<H, C>, String> {
-        let held = |secret: &Secret| secret_to_lunarlight(secret).map_err(|why| why.to_string());
         let credentials = lunarlight_store_dynamodb::Credentials {
-            access_key_id: held(&self.credentials.access_key_id)?,
-            secret_access_key: held(&self.credentials.secret_access_key)?,
-            session_token: self
-                .credentials
-                .session_token
-                .as_ref()
-                .map(held)
-                .transpose()?,
+            access_key_id: self.credentials.access_key_id,
+            secret_access_key: self.credentials.secret_access_key,
+            session_token: self.credentials.session_token,
         };
         let table = Table {
             name: self.table,
             region: self.region,
             endpoint: Some(self.endpoint.url().to_owned()),
         };
-        let kept = DynamoDb::with_nonce(
-            table,
-            credentials,
-            Lunarlight(http),
-            Lunarlight(clock),
-            nonce,
-        )
-        .map_err(|refused| refused.reason().to_owned())?;
-        Ok(KvRecords::kept(Herald(kept), None, options))
+        let kept = DynamoDb::with_nonce(table, credentials, http, clock, nonce)
+            .map_err(|refused| refused.reason().to_owned())?;
+        Ok(KvRecords::kept(kept, None, options))
     }
 }
 
 /// The table a [`DynamodbStore`] keeps its records in.
-pub type DynamodbTable<H, C> = Herald<DynamoDb<Lunarlight<H>, Lunarlight<C>, Undrawn>>;
+pub type DynamodbTable<H, C> = DynamoDb<H, C, Undrawn>;
 
 /// The store a [`Dynamodb`] table keeps.
 pub type DynamodbStore<H, C> = KvStore<DynamodbTable<H, C>>;

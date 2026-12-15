@@ -355,7 +355,7 @@ projects = ["php-mutation-gate"]
 /// What the route did with `event`, announced by the app `ci` it shares
 /// with the peer's source.
 fn shared(config: &herald_config::Config, store: &Failing, event: &herald_core::Event) -> Outcome {
-    let secrets = FakeSecrets::default().with("HERALD_KEY", "federation-key-of-32-bytes!!!!!!");
+    let secrets = FakeSecrets::default().with("HERALD_KEY", &herald_testing::ed25519_pem(0x66));
     let prepared =
         pollster::block_on(prepare(config, &secrets, &FakeSigner, Uses::Announces)).unwrap();
     let connected = prepared
@@ -474,7 +474,7 @@ fn a_withdrawal_as_a_project_s_actor_is_skipped_where_the_project_names_no_actor
 [destinations.fedi]
 kind = "activitypub"
 domain = "herald.self"
-key = {{ secret = "HERALD_KEY" }}
+key = {{ secret = "HERALD_ACTIVITYPUB_KEY" }}
 [[routes]]
 id = "actors"
 sources = ["up"]
@@ -532,7 +532,7 @@ fn a_route_announcing_each_project_as_its_own_actor_withdraws_as_the_project_s_a
 [destinations.fedi]
 kind = "activitypub"
 domain = "herald.self"
-key = {{ secret = "HERALD_KEY" }}
+key = {{ secret = "HERALD_ACTIVITYPUB_KEY" }}
 [[routes]]
 id = "actors"
 sources = ["up"]
@@ -584,7 +584,7 @@ fn a_route_announcing_each_project_as_its_own_actor_keeps_a_post_whose_project_i
 [destinations.fedi]
 kind = "activitypub"
 domain = "herald.self"
-key = {{ secret = "HERALD_KEY" }}
+key = {{ secret = "HERALD_ACTIVITYPUB_KEY" }}
 [[routes]]
 id = "actors"
 sources = ["up"]

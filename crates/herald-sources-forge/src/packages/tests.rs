@@ -2,27 +2,23 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use herald_core::{Attribute, Cursor, Identity, Kind, Polled, PrereleaseRule, Signal, Validators};
 use herald_kinds::{Poll as _, Unpolled};
-use herald_ports::Response;
+use herald_testing::ScriptedHttp;
+use lunarlight_http::{Headers, Response};
 use serde_json::{Value, json};
 
+use super::Packaging;
 use crate::polled::Releases;
 use crate::{Forge, Origin, Signals, SourceOptions};
-use herald_testing::ScriptedHttp;
-
-use super::Packaging;
 
 /// The round each poll here is made in.
 const ROUND: jiff::Timestamp = jiff::Timestamp::UNIX_EPOCH;
 
 fn answer(body: &Value, headers: &[(&str, &str)]) -> Response {
-    Response {
-        status: 200,
-        headers: headers
-            .iter()
-            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
-            .collect(),
-        body: body.to_string().into_bytes(),
-    }
+    Response::new(
+        200,
+        Headers::received(headers.iter().copied()),
+        body.to_string().into_bytes(),
+    )
 }
 
 fn ok(body: &Value) -> Response {
@@ -30,11 +26,7 @@ fn ok(body: &Value) -> Response {
 }
 
 fn unchanged() -> Response {
-    Response {
-        status: 304,
-        headers: Vec::new(),
-        body: Vec::new(),
-    }
+    Response::new(304, Headers::new(), Vec::new())
 }
 
 fn options(forge: Forge, chosen: SourceOptions) -> SourceOptions {
@@ -971,11 +963,7 @@ fn a_version_whose_page_is_no_web_address_polls_nothing() {
 fn a_rate_limited_package_listing_stops_the_poll_as_one() {
     let http = ScriptedHttp::new(vec![
         github_repository("Organization"),
-        Response {
-            status: 429,
-            headers: Vec::new(),
-            body: Vec::new(),
-        },
+        Response::new(429, Headers::new(), Vec::new()),
     ]);
     let chosen = SourceOptions {
         package_types: Some(vec!["container".to_owned()]),

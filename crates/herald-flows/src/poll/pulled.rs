@@ -7,10 +7,12 @@ use herald_core::{Cursor, PeerKeys, SourceName};
 use herald_kinds::{Origin, Peering, PublicKey, Pull, Pulling, Trust, Unpulled};
 use herald_peers::keys::KeySet;
 use herald_peers::multibase::{ed25519_key, ed25519_public};
-use herald_ports::{
-    Clock, DynVerifier, Erased, Http, Published, Signer, Store, Versioned, Written,
-};
+use herald_ports::{Published, Store, Versioned, Written};
 use jiff::Timestamp;
+use lunarlight_clock::Clock;
+use lunarlight_crypto::{DynVerifier, Signer};
+use lunarlight_http::Http;
+use lunarlight_rand::Random;
 
 use super::{Found, Remembered, Sweep, announced_found, stored};
 use crate::announce::{Outcome, Ports, Stop, Within};
@@ -26,7 +28,7 @@ use crate::withdraw::tombstoned;
 /// is signed by a key not trusted and the peer's rotation is signed, the
 /// peer's key set is read again and the feed asked once more. The cursor
 /// stays where a withdrawal stopped.
-pub(crate) async fn found<S: Store, C: Clock, G: Signer, H: Http>(
+pub(crate) async fn found<S: Store, C: Clock, G: Signer + Random, H: Http>(
     (config, connected, ports): (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     (source, within): (&SourceName, Within<'_>),
     (pull, verifier, http): (&dyn Pull, &dyn DynVerifier, &H),
@@ -327,7 +329,7 @@ impl<S: Store, H: Http> Reach<'_, S, H> {
             most: peer.most,
             bounds: bounds(self.config, self.now),
         };
-        let taken = match handed_over(self.http, &Erased(self.verifier), reading, &held).await {
+        let taken = match handed_over(self.http, self.verifier, reading, &held).await {
             Ok(Some(set))
                 if !set
                     .keys

@@ -17,8 +17,12 @@ use herald_peers::keys::method;
 use herald_peers::message::{Covered, Message};
 use herald_peers::request::demanded;
 use herald_ports::{
-    Algorithm, Clock, Http, Ledger, Method, Request, Secret, SecretText, Signer, Store, Versioned,
+    Answered as _, Answering as _, Asking as _, Ledger, Store, Versioned, signature,
 };
+use lunarlight_clock::Clock;
+use lunarlight_crypto::{Algorithm, Signer};
+use lunarlight_http::{Http, Method, Request};
+use lunarlight_secret::{Secret, SecretText};
 
 use super::feeding::unprovable;
 use super::{Outcome, Run, Stop, stopped, stored};
@@ -160,16 +164,16 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Run<'_, S, C, G, H> {
                     return Err(unmeant(audience));
                 }
                 let body = envelope.to_string().into_bytes();
-                let request = Request::new(Method::Post, SecretText::plain(pushed.inbox))
+                let request = herald_ports::request(Method::Post, SecretText::plain(pushed.inbox))
                     .header(CONTENT_TYPE, SecretText::plain(JSON))
-                    .bearer(token.clone());
+                    .bearing(token.clone());
                 spent = read.map(|read| (read, token));
                 (body, request)
             }
         };
         let response = self
             .http
-            .send(Request {
+            .answer(Request {
                 body,
                 most: Audited::NAMED_MOST,
                 ..request
@@ -181,7 +185,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Run<'_, S, C, G, H> {
                 }
                 Stop::Unreachable(error.to_string())
             })?;
-        let said = || Audited::named(&String::from_utf8_lossy(&response.body));
+        let said = || Audited::named(&String::from_utf8_lossy(response.whole()));
         match response.failure(pushed.waits, None, INBOX, said) {
             None | Some(Sent::Landed(_)) => Ok(()),
             Some(Sent::RetryAfter(after)) => Err(Stop::RetryAfter(after)),
@@ -204,7 +208,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Run<'_, S, C, G, H> {
         &self,
         tokens: IdTokens<'t>,
         audience: &str,
-    ) -> Result<(Secret, Option<&'t Presented>), Stop> {
+    ) -> Result<(Secret<String>, Option<&'t Presented>), Stop> {
         let (url, token) = match tokens {
             IdTokens::Requested { url, token } => (url, token),
             IdTokens::Read { tokens, presented } => {
@@ -220,16 +224,16 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Run<'_, S, C, G, H> {
         if !IdToken::askable(url.expose()) {
             return Err(Stop::Refused(format!(
                 "{} is neither https nor http to this machine, so the run's ID token is not asked of it",
-                url.name()
+                url.name().unwrap_or_default()
             )));
         }
-        let asked = SecretText::secret(url.clone()).then(IdToken::asking(url.expose(), audience));
+        let asked = SecretText::secret(url.clone()).and(IdToken::asking(url.expose(), audience));
         let response = self
             .http
-            .send(
-                Request::new(Method::Get, asked)
+            .answer(
+                herald_ports::request(Method::Get, asked)
                     .header("Accept", SecretText::plain(JSON))
-                    .bearer(token.clone())
+                    .bearing(token.clone())
                     .at_most(IdToken::MOST.saturating_mul(2)),
             )
             .await
@@ -240,8 +244,8 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Run<'_, S, C, G, H> {
                 response.status
             )));
         }
-        IdToken::answered(&response.body)
-            .map(|value| (Secret::new(ASKED, value), None))
+        IdToken::answered(response.whole())
+            .map(|value| (Secret::named(ASKED, value), None))
             .ok_or_else(|| {
                 Stop::Refused("the CI answered no ID token when asked for one".to_owned())
             })
@@ -252,7 +256,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Run<'_, S, C, G, H> {
     /// that key signs under a nonce no other request takes.
     async fn signed(
         &self,
-        (inbox, secret): (&str, &Secret),
+        (inbox, secret): (&str, &Secret<String>),
         (instance, key): (&Instance<'_>, &Key),
         envelope: &Envelope,
     ) -> Result<(Vec<u8>, Request), Stop> {
@@ -282,15 +286,12 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Run<'_, S, C, G, H> {
             fields: &fields,
         };
         let base = covered.base(&message).map_err(unprovable)?;
-        let signature = self
-            .ports
-            .signer
-            .sign(Algorithm::Ed25519, secret, &base)
+        let signature = signature(self.ports.signer, Algorithm::Ed25519, secret, &base)
             .await
             .map_err(unprovable)?;
         fields.extend(covered.fields(&signature));
         let request = fields.into_iter().fold(
-            Request::new(Method::Post, SecretText::plain(inbox)),
+            herald_ports::request(Method::Post, SecretText::plain(inbox)),
             |request, (name, value)| request.header(name, SecretText::plain(&value)),
         );
         Ok((body, request))
@@ -298,7 +299,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Run<'_, S, C, G, H> {
 }
 
 /// Whether `token` is an ID token meant for `audience`.
-fn meant_for(token: &Secret, audience: &str) -> bool {
+fn meant_for(token: &Secret<String>, audience: &str) -> bool {
     IdToken::read(token.expose()).is_ok_and(|read| read.meant_for(audience))
 }
 

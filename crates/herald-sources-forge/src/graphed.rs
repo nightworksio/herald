@@ -3,7 +3,8 @@
 //! (ADR-0128).
 
 use herald_kinds::Unpolled;
-use herald_ports::{DynHttp, Erased, Http as _};
+use herald_ports::{Answered as _, Answering as _};
+use lunarlight_http::DynHttp;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -96,7 +97,7 @@ impl Graphed<'_> {
     /// with no listing.
     pub(crate) async fn names(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         (read, seen): (bool, &(dyn Fn(&str) -> bool + Sync)),
     ) -> Result<(Vec<String>, bool), Unpolled> {
         let (owner, name) = self.path.split_once('/').unwrap_or((self.path, ""));
@@ -119,9 +120,9 @@ impl Graphed<'_> {
                 queried(self.endpoint, &body, self.parse),
                 self.token,
             );
-            let answer = http.send(request).await.map_err(Unpolled::unreachable)?;
+            let answer = http.answer(request).await.map_err(Unpolled::unreachable)?;
             crate::limited::checked(Forge::GitHub, WHAT, &answer)?;
-            let refs = match herald_wire::read::<Envelope>(WHAT, self.parse, &answer.body)
+            let refs = match herald_wire::read::<Envelope>(WHAT, self.parse, answer.whole())
                 .map_err(Unpolled::unreadable)?
             {
                 Envelope {

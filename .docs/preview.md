@@ -125,15 +125,15 @@ releases to discord, sample release (plain):
   post:
     POST https://discord.com/api/v10/channels/1566200000000000100/messages
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
-    Authorization: Bot «secret:HERALD_DISCORD_TOKEN»
+    Authorization: Bot [REDACTED:HERALD_DISCORD_TOKEN]
     Content-Type: application/json
 
     {"allowed_mentions":{"parse":[],"roles":[]},…}
 ```
 
 - Every secret is a placeholder that holds no value and shows as
-  `«secret:NAME»`: a bot's token in its header, a webhook's whole URL
-  (`POST «secret:HERALD_SLACK_WEBHOOK»`). A sealed body shows its length
+  `[REDACTED:NAME]`: a bot's token in its header, a webhook's whole URL
+  (`POST [REDACTED:HERALD_SLACK_WEBHOOK]`). A sealed body shows its length
   alone.
 - An id a platform gives an earlier step (the post's, its thread's) is
   `0`, as `herald announce --dry-run` reads every answer.
@@ -146,7 +146,7 @@ releases to discord, sample release (plain):
   follower's inbox receives it, a feed's envelope, or the envelope a push
   carries to the peer. Its proof and the signature of the requests that
   carry it are never shown, only the key that makes them, by name
-  (`«secret:NAME»`), or the run's ID token a peer proves. A feed takes no
+  (`[REDACTED:NAME]`), or the run's ID token a peer proves. A feed takes no
   event that is not public, and a push one only where the peer takes
   private events; each says so in place of a document.
 

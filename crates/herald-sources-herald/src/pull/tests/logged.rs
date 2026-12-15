@@ -3,6 +3,7 @@
 use herald_core::{Feed, FeedItem};
 use herald_peers::discovery::Instance;
 use herald_peers::pages::{Log, Logged, Written, statement};
+use lunarlight_http::Headers;
 
 use super::*;
 
@@ -29,11 +30,7 @@ fn now() -> Timestamp {
 }
 
 fn plain(body: impl Into<Vec<u8>>) -> Response {
-    Response {
-        status: 200,
-        headers: Vec::new(),
-        body: body.into(),
-    }
+    Response::new(200, Headers::new(), body.into())
 }
 
 /// The feed listing `items`, one page for each, newest first.
@@ -297,11 +294,7 @@ fn a_log_signed_by_a_stranger_or_whose_signature_or_page_does_not_hold_is_refuse
 
 #[test]
 fn a_log_whose_file_is_not_answered_is_not_read() {
-    let missing = Response {
-        status: 404,
-        headers: Vec::new(),
-        body: Vec::new(),
-    };
+    let missing = Response::new(404, Headers::new(), Vec::new());
     assert_eq!(
         pulled(&statically(), vec![missing], None).0,
         Err(Unpulled::Answered {

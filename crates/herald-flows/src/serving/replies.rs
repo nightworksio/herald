@@ -3,7 +3,8 @@
 //! leaves.
 
 use herald_core::{media, status};
-use herald_ports::{Clock, Store, StoreError};
+use herald_ports::{Store, StoreError};
+use lunarlight_clock::Clock;
 
 use super::Serving;
 use super::jobs::Job;

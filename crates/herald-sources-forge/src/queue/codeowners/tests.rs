@@ -1,16 +1,13 @@
 use herald_core::{CodeOwner, CodeownersRef};
-use herald_ports::{Response, Secret};
 use herald_testing::ScriptedHttp;
+use lunarlight_http::{Headers, HttpError, Response};
+use lunarlight_secret::Secret;
 
 use super::*;
 use crate::SourceOptions;
 
 fn text(status: u16, body: &str) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.as_bytes().to_vec(),
-    }
+    Response::new(status, Headers::new(), body.as_bytes().to_vec())
 }
 
 fn origin(forge: Forge) -> Origin {
@@ -51,9 +48,9 @@ fn read_kept(
     codeowning: &Codeowning,
     kept: Option<&KeptCodeowners>,
 ) -> Result<Option<Found>, Unpolled> {
-    let token = Token::Named(Secret::new("TOKEN", "t"));
+    let token = Token::Named(Secret::named("TOKEN", "t"));
     pollster::block_on(found(
-        &Erased(http),
+        http,
         (&origin(forge), Some(&token)),
         reference,
         (codeowning, kept),
@@ -62,7 +59,7 @@ fn read_kept(
 
 fn tagged(status: u16, body: &str, etag: &str) -> Response {
     Response {
-        headers: vec![("etag".to_owned(), etag.to_owned())],
+        headers: Headers::received(vec![("etag".to_owned(), etag.to_owned())]),
         ..text(status, body)
     }
 }
@@ -203,7 +200,7 @@ fn a_file_longer_than_the_source_reads_is_found_and_refused_in_its_forge_s_diale
 }
 
 fn looked_up(http: &ScriptedHttp, forge: Forge, name: &str) -> Result<AreaKind, Unpolled> {
-    pollster::block_on(named(&Erased(http), (&origin(forge), None), name))
+    pollster::block_on(named(http, (&origin(forge), None), name))
 }
 
 #[test]
@@ -278,17 +275,10 @@ fn a_gitlab_name_is_a_person_a_group_or_a_name_by_at_most_two_lookups() {
 /// its request reads.
 struct Capped(ScriptedHttp);
 
-impl herald_ports::Http for Capped {
-    async fn send(&self, request: herald_ports::Request) -> Result<Response, HttpError> {
+impl lunarlight_http::Http for Capped {
+    async fn send(&self, request: lunarlight_http::Request) -> Result<Response, HttpError> {
         let most = request.most;
-        let answer = self.0.send(request).await?;
-        if answer.body.len() > most {
-            return Err(HttpError::Larger {
-                most,
-                status: answer.status,
-            });
-        }
-        Ok(answer)
+        Ok(self.0.send(request).await?.within(most))
     }
 }
 
@@ -296,11 +286,11 @@ impl herald_ports::Http for Capped {
 fn no_more_of_a_file_than_the_source_reads_is_downloaded_and_a_longer_one_is_refused_unread() {
     let most = herald_core::MOST_CODEOWNERS_READ + 16;
     let body = format!("*.md @docs\n#{}\n", "x".repeat(most - 12));
-    let token = Token::Named(Secret::new("TOKEN", "t"));
+    let token = Token::Named(Secret::named("TOKEN", "t"));
     let asked = |places: &Codeowning, answers: Vec<Response>| {
         let http = Capped(ScriptedHttp::new(answers));
         let read = pollster::block_on(found(
-            &Erased(&http),
+            &http,
             (&origin(Forge::GitHub), Some(&token)),
             None,
             (places, None),

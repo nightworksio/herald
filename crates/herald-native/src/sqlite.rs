@@ -1,15 +1,12 @@
 use std::fs::OpenOptions;
-use std::future::Future;
 use std::io::ErrorKind;
 use std::path::Path;
 
-use herald_lunarlight::statement_to_lunarlight;
-use herald_ports::{Changed, Sql, SqlError, Statement};
 use jiff::SignedDuration;
-use lunarlight_store::{Said, Sql as _, StoreError};
+use lunarlight_store::{Answer, Dialect, Said, Sql, Statement, StoreError};
 use lunarlight_store_sqlite::Sqlite;
 
-use crate::sql::{UNREAD_COLUMN, answered};
+use crate::sql::{answered, reworded};
 
 /// A SQLite database in one file, or in memory, through which the `sqlite`
 /// store keeps its records (ADR-0005), kept by Lunarlight's SQLite store.
@@ -44,15 +41,13 @@ fn said(said: &Said) -> String {
     }
 }
 
-/// `error` as herald's: a column herald does not read where the store
-/// would not read one, what SQLite said where it said something else, and
-/// the store's own reason otherwise.
-fn worded(error: &StoreError) -> SqlError {
-    let told = error.said();
-    if told.is_some_and(|told| told.column().is_some()) {
-        return SqlError::unavailable(UNREAD_COLUMN);
-    }
-    SqlError::unavailable(told.map_or_else(|| error.reason().to_owned(), said))
+/// `error` as herald words it: a column herald does not read where the
+/// store would not read one, what SQLite said where it said something
+/// else, and the store's own reason otherwise.
+fn worded(error: &StoreError) -> StoreError {
+    reworded(error, |error| {
+        error.said().map_or_else(|| error.reason().to_owned(), said)
+    })
 }
 
 impl NativeSqlite {
@@ -63,9 +58,9 @@ impl NativeSqlite {
     /// # Errors
     ///
     /// When the file cannot be made or opened as a SQLite database.
-    pub fn open(path: &Path, busy: SignedDuration) -> Result<Self, SqlError> {
+    pub fn open(path: &Path, busy: SignedDuration) -> Result<Self, StoreError> {
         made(path).map_err(|error| {
-            SqlError::unavailable(format_args!(
+            StoreError::unavailable(format_args!(
                 "{} could not be made: {error}",
                 path.display()
             ))
@@ -78,11 +73,11 @@ impl NativeSqlite {
     /// # Errors
     ///
     /// When SQLite cannot open one.
-    pub fn in_memory() -> Result<Self, SqlError> {
+    pub fn in_memory() -> Result<Self, StoreError> {
         Self::kept(Sqlite::in_memory())
     }
 
-    fn kept(opened: Result<Sqlite, StoreError>) -> Result<Self, SqlError> {
+    fn kept(opened: Result<Sqlite, StoreError>) -> Result<Self, StoreError> {
         opened
             .map(|sqlite| Self { sqlite })
             .map_err(|error| worded(&error))
@@ -90,22 +85,17 @@ impl NativeSqlite {
 }
 
 impl Sql for NativeSqlite {
-    fn transaction(
-        &self,
-        statements: Vec<Statement>,
-    ) -> impl Future<Output = Result<Vec<Changed>, SqlError>> + Send {
-        let bridged: Vec<_> = statements
-            .into_iter()
-            .map(statement_to_lunarlight)
-            .collect();
-        async move {
-            let answers = self
-                .sqlite
-                .transaction(bridged)
-                .await
-                .map_err(|error| worded(&error))?;
-            answered(answers)
-        }
+    fn dialect(&self) -> Dialect {
+        self.sqlite.dialect()
+    }
+
+    async fn transaction(&self, statements: Vec<Statement>) -> Result<Vec<Answer>, StoreError> {
+        let answers = self
+            .sqlite
+            .transaction(statements)
+            .await
+            .map_err(|error| worded(&error))?;
+        answered(answers)
     }
 }
 
@@ -114,6 +104,7 @@ mod tests {
     use lunarlight_store::{Column, Unreadable};
 
     use super::*;
+    use crate::sql::UNREAD_COLUMN;
 
     #[test]
     fn what_sqlite_said_reads_as_rusqlite_wrote_it() {
@@ -134,24 +125,26 @@ mod tests {
             name: "1.5".to_owned(),
             held: Unreadable::Fraction,
         };
+        let fraction = StoreError::refused("statement 1: a column holds a fraction")
+            .with_said(Said::new("a column holds a fraction").with_column(column));
         assert_eq!(
-            worded(
-                &StoreError::refused("statement 1: a column holds a fraction")
-                    .with_said(Said::new("a column holds a fraction").with_column(column))
-            ),
-            SqlError::unavailable(UNREAD_COLUMN)
+            worded(&fraction),
+            fraction.clone().with_reason(UNREAD_COLUMN)
+        );
+        assert_eq!(
+            worded(&fraction).to_string(),
+            "the store refused: a column holds neither an integer nor text"
         );
         assert_eq!(
             worded(&StoreError::unavailable("the task stopped")),
-            SqlError::unavailable("the task stopped")
+            StoreError::unavailable("the task stopped")
         );
+        let unread = StoreError::refused("statement 1 could not be read")
+            .with_said(Said::new("near \"NOT\": syntax error").with_statement("NOT SQL", Some(0)));
         assert_eq!(
-            worded(
-                &StoreError::refused("statement 1 could not be read").with_said(
-                    Said::new("near \"NOT\": syntax error").with_statement("NOT SQL", Some(0))
-                )
-            ),
-            SqlError::unavailable("near \"NOT\": syntax error in NOT SQL at offset 0")
+            worded(&unread).to_string(),
+            "the store refused: near \"NOT\": syntax error in NOT SQL at offset 0"
         );
+        assert_eq!(worded(&unread).said(), unread.said());
     }
 }

@@ -1,10 +1,13 @@
+use herald_core::itself::USER_AGENT;
 use herald_core::{
     ActLine, Acts, Announcement, Declined, Duration, Entry, Sent, Step, Waits, convert, digest,
     safe_url,
 };
 use herald_core::{media, status};
 use herald_kinds::Telling;
-use herald_ports::{Method, Request, Response, SecretText};
+use herald_ports::Asking as _;
+use lunarlight_http::{Method, Request, Response};
+use lunarlight_secret::SecretText;
 use serde_json::{Map, Value, json};
 
 use crate::matrix::{MATRIX, Matrix};
@@ -44,19 +47,25 @@ pub(crate) const fn cannot(what: &'static str) -> Declined {
 }
 
 fn authorised(request: Request, matrix: &Matrix) -> Request {
-    request.identified().bearer(matrix.token.clone())
+    request.identified(USER_AGENT).bearing(matrix.token.clone())
 }
 
 pub(crate) fn get(matrix: &Matrix, path: &str) -> Request {
     let url = format!("{}{CLIENT}{path}", matrix.homeserver);
-    authorised(Request::new(Method::Get, SecretText::plain(url)), matrix)
+    authorised(
+        herald_ports::request(Method::Get, SecretText::plain(url)),
+        matrix,
+    )
 }
 
 pub(crate) fn put(matrix: &Matrix, path: &str, body: &Value) -> Request {
     let url = format!("{}{CLIENT}{path}", matrix.homeserver);
-    authorised(Request::new(Method::Put, SecretText::plain(url)), matrix)
-        .header("Content-Type", SecretText::plain(media::JSON))
-        .body(body.to_string())
+    authorised(
+        herald_ports::request(Method::Put, SecretText::plain(url)),
+        matrix,
+    )
+    .header("Content-Type", SecretText::plain(media::JSON))
+    .body(body.to_string())
 }
 
 /// The path of the route's room, its id checked as one path segment:

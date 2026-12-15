@@ -5,7 +5,7 @@
         "method": "POST",
         "url": "https://discord.com/api/v10/channels/1566184281406177531/messages",
         "headers": {
-          "Authorization": "Bot «secret:HERALD_DISCORD_TOKEN»",
+          "Authorization": "Bot [REDACTED:HERALD_DISCORD_TOKEN]",
           "Content-Type": "application/json",
           "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, «version»)"
         },

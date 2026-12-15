@@ -1,9 +1,12 @@
 use herald_config::GithubApp;
 use herald_core::SecretRef;
 use herald_flows::Connected;
-use herald_ports::{Algorithm, CryptoError, Secret, Signer, Tokens as _};
+use herald_ports::Tokens as _;
+use lunarlight_crypto::{Sealer, Sealing, Signer};
+use lunarlight_rand::Random;
 
 use super::*;
+use crate::serving::{Broken, Signing};
 
 const LOOKUP: &str = "/orgs/nightworksio/installation";
 const AS_USER: &str = "/users/nightworksio/installation";
@@ -36,24 +39,6 @@ fn installed_keeping(key: &str, store_token: bool) -> Config {
     config
 }
 
-/// A signer that signs as [`FakeSigner`] does and seals nothing.
-struct Unsealing;
-
-impl Signer for Unsealing {
-    async fn sign(
-        &self,
-        algorithm: Algorithm,
-        key: &Secret,
-        message: &[u8],
-    ) -> Result<Vec<u8>, CryptoError> {
-        FakeSigner.sign(algorithm, key, message).await
-    }
-
-    async fn public(&self, algorithm: Algorithm, key: &Secret) -> Result<Vec<u8>, CryptoError> {
-        FakeSigner.public(algorithm, key).await
-    }
-}
-
 fn token(expires: Timestamp) -> String {
     json!({ "token": "ghs_minted", "expires_at": expires.to_string() }).to_string()
 }
@@ -75,7 +60,7 @@ fn round(
 }
 
 /// [`round`], signing with `signer`.
-fn round_signed<G: Signer>(
+fn round_signed<G: Signer + Sealer + Random>(
     config: &Config,
     connected: &Connected<Script>,
     (store, signer): (&Failing, &G),
@@ -197,7 +182,7 @@ fn an_owner_whose_app_mints_no_token_is_not_polled_that_round_and_says_why() {
         [(
             None,
             Sweep::Stopped(Stop::Source(
-                "the GitHub App herald's private key signs nothing: the secret BAD is not a key for this signature; give a private key as PEM, PKCS#8 or an RSA key's PKCS#1".to_owned()
+                "the GitHub App herald's private key signs nothing: the key BAD is not a key RS256 signs or verifies with; give an RSA key".to_owned()
             ))
         )]
     );
@@ -301,7 +286,11 @@ fn an_app_keeping_its_tokens_mints_none_while_the_kept_one_is_good_and_again_onc
     let sealed = kept.value.sealed_bytes().unwrap();
     assert_eq!(
         sealed,
-        format!("sealed|the App's key|herald github-app installation token v1|{name}|{expires}|ghs_minted").as_bytes()
+        format!(
+            "sealed|{}|herald github-app installation token v1|{name}|{expires}|ghs_minted",
+            herald_testing::rsa_pem(2)
+        )
+        .as_bytes()
     );
     let later = NOON + SignedDuration::from_mins(10);
     assert_eq!(
@@ -325,12 +314,13 @@ fn an_app_keeping_its_tokens_mints_none_while_the_kept_one_is_good_and_again_onc
         pollster::block_on(store.inner.put_token(&value, version)).unwrap();
     };
     let elsewhere = format!("github_apps.herald/owner/other|{expires}");
-    let moved = pollster::block_on(FakeSigner.seal(
-        &Secret::new("HERALD_APP_KEY", "the App's key"),
-        herald_ports::Sealing {
-            purpose: "herald github-app installation token v1",
-            bound: elsewhere.as_bytes(),
-        },
+    let moved = pollster::block_on(herald_ports::sealed_with(
+        &FakeSigner,
+        &herald_testing::rsa_key("HERALD_APP_KEY", 2),
+        Sealing::new(
+            "herald github-app installation token v1",
+            elsewhere.as_bytes(),
+        ),
         b"ghs_other",
     ))
     .unwrap();
@@ -446,12 +436,12 @@ fn a_token_that_cannot_be_sealed_is_noted_and_read_with_unkept() {
         ],
     );
     assert_eq!(
-        round_signed(&config, &connected, (&store, &Unsealing), NOON),
+        round_signed(&config, &connected, (&store, &Signing(false, Broken::Seal)), NOON),
         [
             (
                 None,
                 Sweep::Unkept(
-                    "it could not be sealed: nothing can be sealed under the secret HERALD_APP_KEY on this host"
+                    "it could not be sealed: nothing can be sealed under the key HERALD_APP_KEY here"
                         .to_owned()
                 )
             ),

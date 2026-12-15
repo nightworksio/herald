@@ -2,12 +2,12 @@
 
 use herald_core::{Entry, Step};
 use herald_dest_discord::{Credential, Discord, RouteOptions};
-use herald_ports::Secret;
 use herald_testing::sample::{self, announcement};
+use lunarlight_secret::Secret;
 
 fn bot() -> Discord {
     Discord::new(
-        Credential::Bot(Secret::new("HERALD_DISCORD_TOKEN", "test-token")),
+        Credential::Bot(Secret::named("HERALD_DISCORD_TOKEN", "test-token")),
         RouteOptions {
             channel: Some("1566184281406177531".to_owned()),
             forum: false,

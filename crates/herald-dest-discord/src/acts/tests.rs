@@ -1,5 +1,6 @@
 use herald_core::{Facts, Identity, Key, RouteId};
-use herald_ports::{Credential, Secret};
+use herald_ports::Credential;
+use lunarlight_secret::Secret;
 use serde_json::json;
 
 use super::*;
@@ -19,7 +20,7 @@ fn discord(credential: Credential, forum: bool) -> Discord {
 
 fn bot(forum: bool) -> Discord {
     discord(
-        Credential::Bot(Secret::new("HERALD_DISCORD_TOKEN", "test-token")),
+        Credential::Bot(Secret::named("HERALD_DISCORD_TOKEN", "test-token")),
         forum,
     )
 }
@@ -70,7 +71,7 @@ fn each_step_the_bot_takes_is_the_act_its_channel_or_thread_binds() {
         );
     }
     let webhook = discord(
-        Credential::Webhook(Secret::new(
+        Credential::Webhook(Secret::named(
             "HERALD_DISCORD_WEBHOOK",
             "https://discord.com/api/webhooks/1/hook",
         )),

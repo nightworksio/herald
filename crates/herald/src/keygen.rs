@@ -8,7 +8,8 @@ use std::path::{Path, PathBuf};
 
 use herald_core::public_pem;
 use herald_crypto::keygen::{Bits, rsa_key};
-use herald_ports::{Scrubber, Secret};
+use herald_ports::Scrubber;
+use lunarlight_secret::Secret;
 
 use crate::output::{Scrubbing, say};
 use crate::{DONE, STOPPED};
@@ -106,7 +107,7 @@ pub(crate) fn keygen(
             return STOPPED;
         }
     };
-    scrubber.keep(&Secret::new(KEPT, made.private.as_str()));
+    scrubber.keep(&Secret::named(KEPT, made.private.as_str()));
     if let Err(why) = written(file, &made.private, force, &nonce) {
         say(err, &why);
         return STOPPED;

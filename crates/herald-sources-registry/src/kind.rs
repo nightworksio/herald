@@ -6,9 +6,11 @@ use herald_kinds::{
     Bound, Credential, Fault, Host, Permit, Poll, Polling, Probed, Remembers, Source, SourceConfig,
     SourceKind, Unpolled,
 };
-use herald_ports::{Boxed, DynHttp, Erased, Http as _, HttpError, Response, Secret};
+use herald_ports::{Answered as _, Answering as _, Boxed, Unread};
 use herald_wire::back::{Back, Before, Held, Next, Page, Reach, read};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_http::{DynHttp, Response};
+use lunarlight_secret::Secret;
 
 use crate::namespace::Namespaced;
 use crate::{Lister, Package, Registry, RegistryOptions, docker_hub};
@@ -240,7 +242,7 @@ impl SourceConfig for RegistrySource {
 #[derive(Debug)]
 pub(crate) struct Versions {
     pub(crate) package: Package,
-    pub(crate) token: Option<Secret>,
+    pub(crate) token: Option<Secret<String>>,
     pub(crate) waits: Option<SignedDuration>,
 }
 
@@ -284,11 +286,11 @@ impl Poll for Versions {
                 Ok(package.next(page, bearer.as_ref()))
             };
             let held = |page: &Response| {
-                stamp.and_then(|stamp| Held::dated((stamp, reading.parse), &page.body))
+                stamp.and_then(|stamp| Held::dated((stamp, reading.parse), page.whole()))
             };
-            let answered = |sent: Result<Response, HttpError>| sent.map_err(Unpolled::unreachable);
+            let answered = |sent: Result<Response, Unread>| sent.map_err(Unpolled::unreachable);
             let first = ((answer, url), reach);
-            let pages = read(&Erased(http), first, &next, &held, &answered).await?;
+            let pages = read(http, first, &next, &held, &answered).await?;
             package
                 .versions(&pages, since)
                 .map(Some)
@@ -316,14 +318,11 @@ impl Versions {
         &self,
         http: &dyn DynHttp,
         cursor: Option<&Cursor>,
-    ) -> Result<((Response, String), Option<Secret>), Unpolled> {
+    ) -> Result<((Response, String), Option<Secret<String>>), Unpolled> {
         let bearer = bearer(&self.package, http, self.token.as_ref()).await?;
         let request = self.package.versions_request(cursor, bearer.as_ref());
-        let url = request.url.expose();
-        let answer = Erased(http)
-            .send(request)
-            .await
-            .map_err(Unpolled::unreachable)?;
+        let url = request.url.expose().to_string();
+        let answer = http.answer(request).await.map_err(Unpolled::unreachable)?;
         Ok(((answer, url), bearer))
     }
 
@@ -391,17 +390,14 @@ impl Versions {
 pub(crate) async fn bearer(
     package: &Package,
     http: &dyn DynHttp,
-    token: Option<&Secret>,
-) -> Result<Option<Secret>, Unpolled> {
+    token: Option<&Secret<String>>,
+) -> Result<Option<Secret<String>>, Unpolled> {
     let Some((token, request)) =
         token.and_then(|token| package.token_request(token).map(|request| (token, request)))
     else {
         return Ok(token.cloned());
     };
-    let answer = Erased(http)
-        .send(request)
-        .await
-        .map_err(Unpolled::unreachable)?;
+    let answer = http.answer(request).await.map_err(Unpolled::unreachable)?;
     package
         .exchanged(token, &answer)
         .map(Some)

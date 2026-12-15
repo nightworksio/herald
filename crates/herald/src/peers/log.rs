@@ -9,10 +9,11 @@ use herald_compose::{Host, Hosting, ServingOn, Through};
 use herald_config::{Config, Uses};
 use herald_core::{AuditDay, Audited, Duration, utc_day};
 use herald_environment::SystemClock;
-use herald_ports::{Clock as _, Keyring, Published as _, Store};
+use herald_ports::{Keyring, Published as _, Store};
 use jiff::Timestamp;
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
+use lunarlight_clock::Clock as _;
 
 use super::super::cli::Shown;
 use super::super::output::say;

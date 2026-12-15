@@ -11,9 +11,10 @@ use herald_core::{
     RESOLUTION, RULE, SEVERITY, SIGNAL, Signal, TOOL, Validators,
 };
 use herald_kinds::Unpolled;
-use herald_ports::{DynHttp, Erased, Http as _, Request, Response};
+use herald_ports::{Answered as _, Answering as _};
 use herald_wire::SourceError;
 use jiff::Timestamp;
+use lunarlight_http::{DynHttp, Request, Response};
 
 use crate::forge::{Repository, validators};
 use crate::options::{AlertAction, AlertChoice, Severity, Tool};
@@ -310,14 +311,14 @@ impl Asking<'_> {
     /// each read back as far as `cursor` says, with its pages (ADR-0128).
     pub(crate) async fn asked(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         cursor: Option<&Cursor>,
     ) -> Result<Asked, Unpolled> {
         let reading = self.origin.reading();
         let mut answers = Vec::new();
         for (listed, kept, request) in self.listings(cursor)? {
-            let url = request.url.expose();
-            let answer = http.send(request).await.map_err(Unpolled::unreachable)?;
+            let url = request.url.expose().to_string();
+            let answer = http.answer(request).await.map_err(Unpolled::unreachable)?;
             let since = cursor.and_then(|cursor| cursor.reached.get(&listed.reached_as()).copied());
             let read = match listed {
                 Listed::GitHub(scanner) => {
@@ -327,7 +328,7 @@ impl Asking<'_> {
                             .get(&format!("{path}&page={number}"), self.token)
                     };
                     let held = |page: &Response| {
-                        Held::dated((Stamp::listed(UPDATED_AT), reading.parse), &page.body)
+                        Held::dated((Stamp::listed(UPDATED_AT), reading.parse), page.whole())
                     };
                     let further = Further::of(self.origin, self.token, listed.what());
                     let first = (answer, url);
@@ -352,14 +353,14 @@ impl Asking<'_> {
     /// detected, where it was read before (ADR-0128).
     async fn gitlab_back(
         &self,
-        http: &Erased<'_, dyn DynHttp + '_>,
+        http: &(dyn DynHttp + '_),
         first: (Response, String),
         since: Option<Timestamp>,
     ) -> Result<Back, Unpolled> {
         let reading = self.origin.reading();
         let endpoint = crate::gitlab::graphql(self.origin.api());
         let next = |(page, _): Page<'_>, _: &Held, _: usize| -> Result<Next, Unpolled> {
-            Ok(match gitlab::after(reading.parse, &page.body) {
+            Ok(match gitlab::after(reading.parse, page.whole()) {
                 Some(after) => Next::Asked(gitlab::listing(
                     &endpoint,
                     (self.origin.path(), self.token),
@@ -368,7 +369,7 @@ impl Asking<'_> {
                 None => Next::Ended,
             })
         };
-        let held = |page: &Response| Held::dated((gitlab::STAMP, reading.parse), &page.body);
+        let held = |page: &Response| Held::dated((gitlab::STAMP, reading.parse), page.whole());
         let reach = Reach {
             before: Before::Dated(since),
             pages: reading.pages,
@@ -388,8 +389,8 @@ impl Asking<'_> {
         let parse = self.origin.reading().parse;
         crate::limited::answered(self.origin.forge(), listed.what(), answer)?;
         match listed {
-            Listed::GitHub(scanner) => github::listed(scanner, parse, &answer.body),
-            Listed::GitLab => gitlab::listed(parse, &answer.body),
+            Listed::GitHub(scanner) => github::listed(scanner, parse, answer.whole()),
+            Listed::GitLab => gitlab::listed(parse, answer.whole()),
         }
     }
 

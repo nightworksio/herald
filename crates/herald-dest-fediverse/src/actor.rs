@@ -1,11 +1,13 @@
 use std::fmt;
 
 use herald_core::ACTIVITY_JSON;
-use herald_ports::{Method, Request, SecretText};
-
-use crate::activitypub::STREAMS;
+use herald_core::itself::USER_AGENT;
+use lunarlight_http::{Method, Request};
+use lunarlight_secret::SecretText;
 use serde_json::Value;
 use url::{Host, Url};
+
+use crate::activitypub::STREAMS;
 
 /// The types of the actors whose documents list their keys.
 const ACTORS: [&str; 5] = ["Person", "Service", "Application", "Group", "Organization"];
@@ -80,9 +82,9 @@ pub fn document(key_id: &str) -> &str {
 pub fn key_request(key_id: &str, most: usize) -> Option<Request> {
     origin(key_id)?;
     Some(
-        Request::new(Method::Get, SecretText::plain(document(key_id)))
+        herald_ports::request(Method::Get, SecretText::plain(document(key_id)))
             .accepting(ACTIVITY_JSON)
-            .identified()
+            .identified(USER_AGENT)
             .at_most(most),
     )
 }

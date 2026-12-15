@@ -3,14 +3,21 @@ use base64::engine::general_purpose::STANDARD;
 use herald_compose::{Host as _, KvAt, SqlAt};
 use herald_config::{Files as _, Reach, UNCONTAINED, Unread, Within};
 use herald_ports::{
-    Algorithm, Base, Binding, Changed, Clock as _, CryptoError, Frame, Http as _, HttpError,
-    InferError, Inference, Kv as _, Method, Opening, Outbound, Request, Sealing, Secret,
-    SecretError, SecretText, Secrets as _, Signer as _, Socket as _, Sockets as _, Sql as _,
-    SqlError, Statement, Streams as _, Timer as _, UNSTREAMED, Value, Verifier as _, Versionstamp,
+    Answered as _, Answering as _, Base, Binding, InferError, Inference, Outbound, opened_with,
+    out_of_reach, public_half, sealed_with, signature, verified,
 };
 use herald_records::KvRecords;
 use herald_testing::{kv_conformance, store_conformance};
 use js_sys::{Array, Uint8Array};
+use lunarlight_clock::{Clock as _, Timer as _};
+use lunarlight_crypto::{
+    Algorithm, Cipher, CryptoError, NONCE_LENGTH, PrivateKey, PublicKey, Sealing, SharedKey,
+    Signer as _, SigningKey, TAG_LENGTH, Verifier as _, VerifyingKey,
+};
+use lunarlight_http::{Http as _, HttpError, Method, Request, UnansweredKind};
+use lunarlight_rand::Random as _;
+use lunarlight_secret::{Secret, SecretError, SecretText, Secrets as _};
+use lunarlight_store::{Answer, Dialect, Kv as _, Sql as _, Statement, Value, Versionstamp};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
 use wasm_bindgen_test::wasm_bindgen_test;
@@ -19,10 +26,10 @@ use super::bindings::{HostObject, SocketsObject};
 use super::crypto::{WebSigner, WebVerifier};
 use super::herald::{Given, Herald, Hosted};
 use super::host::{JsHost, sql_at};
-use super::sessions::{JsSockets, JsTaker, JsTimer};
-use super::streams::JsStreams;
+use super::sessions::{JsTaker, JsTimer};
 use super::{bytes, member, object, pair_array, pairs, strings, strings_of};
 
+mod connections;
 mod stores;
 
 #[wasm_bindgen(inline_js = r#"
@@ -250,136 +257,175 @@ fn the_host_waits_between_sendings_on_its_own_timer() {
 #[wasm_bindgen_test]
 async fn an_hmac_is_rfc_4231_s_and_verifies_only_for_its_message() {
     let message = b"what do ya want for nothing?";
-    let mac = WebSigner
-        .sign(Algorithm::HmacSha256, &Secret::new("K", "Jefe"), message)
+    let key = Secret::named("K", "Jefe");
+    let mac = signature(&WebSigner, Algorithm::HmacSha256, &key, message)
         .await
         .unwrap();
     assert_eq!(
         herald_core::hex(&mac),
         "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"
     );
-    assert!(
-        WebVerifier
-            .verify(Algorithm::HmacSha256, b"Jefe", message, &mac)
-            .await
-    );
-    assert!(
-        !WebVerifier
-            .verify(Algorithm::HmacSha256, b"Jefe", b"else", &mac)
-            .await
-    );
+    assert!(verified(&WebVerifier, Algorithm::HmacSha256, b"Jefe", message, &mac).await);
+    assert!(!verified(&WebVerifier, Algorithm::HmacSha256, b"Jefe", b"else", &mac).await);
     assert_eq!(
-        WebSigner
-            .public(Algorithm::HmacSha256, &Secret::new("K", "Jefe"))
+        public_half(&WebSigner, Algorithm::HmacSha256, &key).await,
+        Err(CryptoError::WrongKey {
+            algorithm: Algorithm::HmacSha256,
+            name: Some("K".to_owned())
+        })
+    );
+    let shared = SharedKey::from_text(&key).unwrap();
+    assert_eq!(
+        WebVerifier
+            .verify(
+                Algorithm::HmacSha512,
+                VerifyingKey::Shared(&shared),
+                message,
+                &mac
+            )
             .await,
-        Err(CryptoError::BadKey {
-            name: "K".to_owned()
+        Err(CryptoError::Unsupported {
+            algorithm: Algorithm::HmacSha512
         })
     );
 }
 
 #[wasm_bindgen_test]
 async fn an_ed25519_key_publishes_rfc_8410_s_public_key_and_verifies_its_own_signature() {
-    let key = Secret::new("ED", pem(&unhex(ED25519)));
-    let public = WebSigner.public(Algorithm::Ed25519, &key).await.unwrap();
+    let key = Secret::named("ED", pem(&unhex(ED25519)));
+    let public = public_half(&WebSigner, Algorithm::Ed25519, &key)
+        .await
+        .unwrap();
     assert_eq!(public, STANDARD.decode(ED25519_SPKI).unwrap());
-    let signature = WebSigner
-        .sign(Algorithm::Ed25519, &key, b"note")
+    let signed = signature(&WebSigner, Algorithm::Ed25519, &key, b"note")
         .await
         .unwrap();
     let raw = &public[12..];
-    assert!(
-        WebVerifier
-            .verify(Algorithm::Ed25519, raw, b"note", &signature)
-            .await
+    assert!(verified(&WebVerifier, Algorithm::Ed25519, raw, b"note", &signed).await);
+    assert!(!verified(&WebVerifier, Algorithm::Ed25519, raw, b"other", &signed).await);
+    assert!(!verified(&WebVerifier, Algorithm::Ed25519, b"short", b"note", &signed).await);
+    assert_eq!(
+        signature(
+            &WebSigner,
+            Algorithm::Ed25519,
+            &Secret::named("BAD", "not a key!"),
+            b"note"
+        )
+        .await,
+        Err(CryptoError::WrongKey {
+            algorithm: Algorithm::Ed25519,
+            name: Some("BAD".to_owned())
+        })
     );
-    assert!(
-        !WebVerifier
-            .verify(Algorithm::Ed25519, raw, b"other", &signature)
-            .await
-    );
-    assert!(
-        !WebVerifier
-            .verify(Algorithm::Ed25519, b"short", b"note", &signature)
-            .await
-    );
+    let private = PrivateKey::from_pem(&key).unwrap();
     assert_eq!(
         WebSigner
             .sign(
-                Algorithm::Ed25519,
-                &Secret::new("BAD", "not a key!"),
+                Algorithm::RsaPkcs1Sha256,
+                SigningKey::Private(&private),
                 b"note"
             )
             .await,
-        Err(CryptoError::BadKey {
-            name: "BAD".to_owned()
+        Err(CryptoError::WrongKey {
+            algorithm: Algorithm::RsaPkcs1Sha256,
+            name: Some("ED".to_owned())
         })
     );
 }
 
 #[wasm_bindgen_test]
-async fn a_sealed_value_opens_only_under_its_key_purpose_and_bound_data_as_ring_opens_it() {
-    let key = Secret::new("APP", "the App's key");
-    let token = Sealing {
-        purpose: "token",
-        bound: b"bound",
-    };
-    let sealed = WebSigner.seal(&key, token, b"ghs_minted").await.unwrap();
-    assert_eq!(sealed.len(), 12 + 10 + 16);
+async fn a_key_web_crypto_signs_nothing_with_is_refused_and_still_gives_its_public_half() {
+    let fake = herald_testing::rsa_key("FAKE", 4);
+    let name = Some("FAKE".to_owned());
     assert_eq!(
-        WebSigner.open(&key, token, &sealed).await,
-        Ok(b"ghs_minted".to_vec())
+        signature(&WebSigner, Algorithm::RsaPkcs1Sha256, &fake, b"note").await,
+        Err(CryptoError::Refused { name })
     );
-    let refused = Err(CryptoError::Unsealed {
-        name: "APP".to_owned(),
-    });
-    let other = Sealing {
-        purpose: "other",
-        ..token
-    };
-    let moved = Sealing {
-        bound: b"other",
-        ..token
-    };
-    assert_eq!(WebSigner.open(&key, other, &sealed).await, refused);
-    assert_eq!(WebSigner.open(&key, moved, &sealed).await, refused);
-    assert_eq!(WebSigner.open(&key, token, &sealed[..8]).await, refused);
+    let public = PublicKey::rsa(&[4, 4, 4, 4, 4, 4, 4, 1], &[1, 0, 1]).unwrap();
     assert_eq!(
-        WebSigner
-            .open(
-                &key,
-                token,
-                &unhex(
-                    "000102030405060708090a0b47ec349fd84f0dda1c482d086372fa4ec7df8ddeac7f830d93c1"
-                )
-            )
-            .await,
-        Ok(b"ghs_minted".to_vec())
+        public_half(&WebSigner, Algorithm::RsaPkcs1Sha256, &fake).await,
+        Ok(public.to_spki())
     );
 }
 
 #[wasm_bindgen_test]
-async fn an_rsa_key_publishes_its_spki_and_verifies_through_its_pkcs1() {
-    let key = Secret::new("RSA", pem(&unhex(RSA)));
-    let public = WebSigner.public(Algorithm::RsaSha256, &key).await.unwrap();
-    assert_eq!(
-        public,
-        herald_keys::pem(RSA_SPKI, herald_keys::PUBLIC_KEY).unwrap()
-    );
-    let signature = WebSigner
-        .sign(Algorithm::RsaSha256, &key, b"(request-target): post /inbox")
+async fn a_sealed_value_opens_only_under_its_key_purpose_and_bound_data_as_ring_opens_it() {
+    let key = Secret::named("APP", "the App's key");
+    let token = Sealing::new("token", b"bound");
+    let opened = |sealing, sealed: Vec<u8>| {
+        let key = key.clone();
+        async move {
+            opened_with(&WebSigner, &key, sealing, &sealed)
+                .await
+                .map(|opened| opened.expose().clone())
+        }
+    };
+    let sealed = sealed_with(&WebSigner, &key, token, b"ghs_minted")
         .await
         .unwrap();
+    assert_eq!(sealed.len(), NONCE_LENGTH + 10 + TAG_LENGTH);
+    assert_eq!(
+        opened(token, sealed.clone()).await,
+        Ok(b"ghs_minted".to_vec())
+    );
+    let refused = Err(CryptoError::Unsealed {
+        name: Some("APP".to_owned()),
+    });
+    let other = Sealing::new("other", b"bound");
+    let moved = Sealing::new("token", b"other");
+    assert_eq!(opened(other, sealed.clone()).await, refused);
+    assert_eq!(opened(moved, sealed.clone()).await, refused);
+    assert_eq!(opened(token, sealed[..8].to_vec()).await, refused);
+    assert_eq!(
+        opened(
+            token,
+            unhex("000102030405060708090a0b47ec349fd84f0dda1c482d086372fa4ec7df8ddeac7f830d93c1")
+        )
+        .await,
+        Ok(b"ghs_minted".to_vec())
+    );
+    let chacha = token.with_cipher(Cipher::ChaCha20Poly1305);
+    assert_eq!(
+        sealed_with(&WebSigner, &key, chacha, b"ghs_minted").await,
+        Err(CryptoError::Unsealable {
+            name: Some("APP".to_owned())
+        })
+    );
+    assert_eq!(opened(chacha, sealed).await, refused);
+}
+
+#[wasm_bindgen_test]
+fn the_host_draws_as_many_random_bytes_as_asked_and_each_draw_anew() {
+    let first = WebSigner.bytes(32).unwrap();
+    assert_eq!(first.len(), 32);
+    assert_ne!(WebSigner.bytes(32).unwrap(), first);
+}
+
+#[wasm_bindgen_test]
+async fn an_rsa_key_publishes_its_spki_and_verifies_through_its_pkcs1() {
+    let key = Secret::named("RSA", pem(&unhex(RSA)));
+    let public = public_half(&WebSigner, Algorithm::RsaPkcs1Sha256, &key)
+        .await
+        .unwrap();
+    assert_eq!(public, PublicKey::from_pem(RSA_SPKI).unwrap().to_spki());
+    let signed = signature(
+        &WebSigner,
+        Algorithm::RsaPkcs1Sha256,
+        &key,
+        b"(request-target): post /inbox",
+    )
+    .await
+    .unwrap();
     let pkcs1 = &public[24..];
     assert!(
-        WebVerifier
-            .verify(
-                Algorithm::RsaSha256,
-                pkcs1,
-                b"(request-target): post /inbox",
-                &signature
-            )
-            .await
+        verified(
+            &WebVerifier,
+            Algorithm::RsaPkcs1Sha256,
+            pkcs1,
+            b"(request-target): post /inbox",
+            &signed
+        )
+        .await
     );
 }
 
@@ -390,10 +436,10 @@ async fn the_host_gives_its_variables_secrets_and_time() {
     assert_eq!(hosted.var("EMPTY").as_deref(), None);
     assert_eq!(hosted.var("UNSET").as_deref(), None);
     let secrets = hosted.secrets();
-    assert_eq!(secrets.secret("NOW").await.unwrap().expose(), "now");
-    assert_eq!(secrets.secret("LATER").await.unwrap().expose(), "later");
+    assert_eq!(secrets.get("NOW").await.unwrap().expose(), "now");
+    assert_eq!(secrets.get("LATER").await.unwrap().expose(), "later");
     assert_eq!(
-        secrets.secret("UNSET").await,
+        secrets.get("UNSET").await,
         Err(SecretError::Missing {
             name: "UNSET".to_owned()
         })
@@ -412,32 +458,28 @@ async fn a_connection_fetches_through_the_host_only_what_it_may_reach() {
         .body(b"hi".to_vec());
     let response = http.send(request).await.unwrap();
     assert_eq!(response.status, 200);
-    assert_eq!(response.body, b"POST https://api.example/v1/x 1 2");
-    assert_eq!(response.header("x-public"), Some("false"));
+    assert_eq!(response.whole(), b"POST https://api.example/v1/x 1 2");
     assert_eq!(
-        http.send(Request::new(
-            Method::Get,
-            SecretText::plain("https://other.example/")
-        ))
-        .await,
-        Err(HttpError::Refused {
-            url: "https://other.example/".to_owned()
-        })
+        response
+            .headers
+            .get("x-public")
+            .map(|value| value.expose().to_string()),
+        Some("false".to_owned())
     );
+    let other = SecretText::plain("https://other.example/");
     assert_eq!(
-        http.send(Request::new(
-            Method::Get,
-            SecretText::plain("https://api.example/down")
-        ))
-        .await,
-        Err(HttpError::Unreachable {
-            reason: "down".to_owned()
-        })
+        http.send(Request::new(Method::Get, other.clone())).await,
+        Err(out_of_reach(&other))
+    );
+    let down = SecretText::plain("https://api.example/down");
+    assert_eq!(
+        http.send(Request::new(Method::Get, down.clone())).await,
+        Err(HttpError::new(UnansweredKind::Broken, &down, "down"))
     );
     let small = Request::new(Method::Get, SecretText::plain("https://api.example/v1")).at_most(3);
     assert_eq!(
-        http.send(small).await,
-        Err(HttpError::Larger {
+        http.answer(small).await,
+        Err(herald_ports::Unread::Larger {
             most: 3,
             status: 200
         })
@@ -445,8 +487,8 @@ async fn a_connection_fetches_through_the_host_only_what_it_may_reach() {
     let larger =
         Request::new(Method::Get, SecretText::plain("https://api.example/larger")).at_most(9);
     assert_eq!(
-        http.send(larger).await,
-        Err(HttpError::Larger {
+        http.answer(larger).await,
+        Err(herald_ports::Unread::Larger {
             most: 9,
             status: 200
         })
@@ -459,7 +501,13 @@ async fn a_connection_fetches_through_the_host_only_what_it_may_reach() {
         ))
         .await
         .unwrap();
-    assert_eq!(fetched.header("x-public"), Some("true"));
+    assert_eq!(
+        fetched
+            .headers
+            .get("x-public")
+            .map(|value| value.expose().to_string()),
+        Some("true".to_owned())
+    );
     assert!(
         hosted
             .connect(Base::At("http://api.example"), &Outbound::default())
@@ -676,32 +724,6 @@ async fn a_config_with_mistakes_or_an_unkept_store_is_not_composed() {
 }
 
 #[wasm_bindgen_test]
-async fn a_session_s_socket_carries_text_both_ways_and_says_how_it_closed() {
-    let opened = JsSockets {
-        opener: send_wrapper::SendWrapper::new(sockets()),
-        reach: herald_compose::SocketReach::under(["discord.gg", "slack.com"]),
-    };
-    assert!(matches!(
-        opened.open("wss://evil.example/?ticket=1").await,
-        Err(HttpError::Refused { .. })
-    ));
-    assert!(matches!(
-        opened.open("wss://down.discord.gg").await,
-        Err(HttpError::Unreachable { .. })
-    ));
-    let mut socket = opened.open("wss://gateway.discord.gg/?v=10").await.unwrap();
-    assert_eq!(
-        socket.receive().await,
-        Frame::Text("opened wss://gateway.discord.gg/?v=10".to_owned())
-    );
-    socket.send(SecretText::plain("hello")).await.unwrap();
-    assert!(socket.send(SecretText::plain("refused")).await.is_err());
-    assert_eq!(socket.receive().await, Frame::Text("echo hello".to_owned()));
-    assert_eq!(socket.receive().await, Frame::Closed(Some(4000)));
-    assert_eq!(socket.receive().await, Frame::Closed(None));
-}
-
-#[wasm_bindgen_test]
 async fn work_is_taken_up_to_the_most_at_once_and_done_on_the_event_loop() {
     use herald_flows::Taker as _;
 
@@ -846,103 +868,4 @@ fn the_files_a_host_gives_a_config_are_read_and_resolved_by_their_reader() {
         host: &host,
     };
     assert_eq!(files.resolved("/srv/link"), Some("/etc".to_owned()));
-}
-
-#[wasm_bindgen(inline_js = r#"
-export function streams(log) {
-  return {
-    async open(host, port, tls, timeout) {
-      if (host.includes("down")) throw new Error("down");
-      log.push(`open ${host}:${port} ${tls} ${timeout}`);
-      const reads = [new TextEncoder().encode("220 ready"), undefined, null];
-      return {
-        async write(bytes) {
-          log.push(`write ${new TextDecoder().decode(bytes)}`);
-        },
-        async read() {
-          if (!reads.length) throw new Error("gone");
-          return reads.shift();
-        },
-        async startTls() {
-          log.push("tls");
-        },
-        close() {
-          log.push("closed");
-        },
-      };
-    },
-  };
-}
-"#)]
-extern "C" {
-    #[wasm_bindgen(js_name = streams)]
-    fn streams_of(log: &Array) -> super::bindings::StreamsObject;
-}
-
-#[wasm_bindgen_test]
-async fn a_connection_is_opened_as_its_opening_names_it_carries_bytes_and_closes_once_dropped() {
-    let log = Array::new();
-    let opened = JsStreams {
-        opener: send_wrapper::SendWrapper::new(streams_of(&log)),
-        timeout: 1_500.0,
-    };
-    assert_eq!(format!("{opened:?}"), "JsStreams");
-    assert!(matches!(
-        opened.open("down.example.org", 465, Opening::Tls).await,
-        Err(HttpError::Unconnected { .. })
-    ));
-    for opening in [Opening::Tls, Opening::Plain] {
-        drop(opened.open("smtp.example.org", 25, opening).await.unwrap());
-    }
-    let mut stream = opened
-        .open("smtp.example.org", 587, Opening::StartTls)
-        .await
-        .unwrap();
-    assert_eq!(stream.read().await, Ok(b"220 ready".to_vec()));
-    stream
-        .write(SecretText::plain("AUTH ").then_secret(Secret::new("SMTP_PASSWORD", "value")))
-        .await
-        .unwrap();
-    stream.start_tls().await.unwrap();
-    assert_eq!(stream.read().await, Ok(Vec::new()));
-    assert_eq!(stream.read().await, Ok(Vec::new()));
-    assert!(matches!(
-        stream.read().await,
-        Err(HttpError::Unreachable { .. })
-    ));
-    drop(stream);
-    assert_eq!(
-        strings_of(&log),
-        [
-            "open smtp.example.org:25 tls 1500",
-            "closed",
-            "open smtp.example.org:25 plain 1500",
-            "closed",
-            "open smtp.example.org:587 starttls 1500",
-            "write AUTH value",
-            "tls",
-            "closed"
-        ]
-    );
-}
-
-#[wasm_bindgen_test]
-async fn a_host_offering_no_streams_or_null_ones_opens_no_connection() {
-    let unstreamed = |vars: &JsValue| {
-        let offered = host(vars);
-        js_sys::Reflect::set(&offered, &"streams".into(), &JsValue::NULL).unwrap();
-        offered
-    };
-    for hosted in [hosted(), JsHost::new(unstreamed(&object(&[])))] {
-        let opened = hosted.streams(&Outbound::default()).unwrap();
-        assert_eq!(
-            opened
-                .open("smtp.example.org", 465, Opening::Tls)
-                .await
-                .err(),
-            Some(HttpError::Unconnected {
-                reason: UNSTREAMED.to_owned()
-            })
-        );
-    }
 }

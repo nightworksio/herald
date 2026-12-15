@@ -6,7 +6,9 @@ use herald_compose::{EGRESS_GUARDED, Host, KvAt, Reaching, SqlAt, UNOFFERED, Uno
 use herald_crypto::{RingSigner, RingVerifier};
 use herald_environment::{EnvSecrets, SystemClock};
 
-use herald_ports::{Base, DynTimer, Outbound, Secret, SecretError, Secrets, Timer};
+use herald_ports::{Base, Outbound};
+use lunarlight_clock::{DynTimer, Timer};
+use lunarlight_secret::{Secret, SecretError, Secrets};
 use send_wrapper::SendWrapper;
 
 use super::http::WasiHttp;
@@ -66,7 +68,7 @@ pub(super) struct WasiSecrets {
 }
 
 impl Secrets for WasiSecrets {
-    fn secret(&self, name: &str) -> impl Future<Output = Result<Secret, SecretError>> + Send {
+    fn get(&self, name: &str) -> impl Future<Output = Result<Secret<String>, SecretError>> + Send {
         let holding = match held(self.held.variables, name) {
             Ok(Some(value)) if !value.is_empty() => Ok(Some(value)),
             Ok(_) => held(self.held.pieces, name),
@@ -75,8 +77,8 @@ impl Secrets for WasiSecrets {
         let name = name.to_owned();
         async move {
             match holding {
-                Ok(Some(value)) if !value.is_empty() => Ok(Secret::new(name, value)),
-                Ok(_) => self.environment.secret(&name).await,
+                Ok(Some(value)) if !value.is_empty() => Ok(Secret::named(name, value)),
+                Ok(_) => self.environment.get(&name).await,
                 Err(reason) => Err(SecretError::Unavailable { name, reason }),
             }
         }
@@ -183,7 +185,7 @@ impl Host for WasiHost {
                 connect,
                 statement,
                 ..
-            } => Ok(Database::Postgres(herald_ports::Secret::new(
+            } => Ok(Database::Postgres(lunarlight_secret::Secret::named_if(
                 url.name(),
                 herald_store_postgres::within(url.expose(), connect, statement),
             ))),

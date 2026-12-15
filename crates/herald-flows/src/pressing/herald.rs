@@ -7,7 +7,12 @@
 
 use herald_core::{Offer, Permission, Phrase, PressAnswer, Said, SourceName, Stage};
 use herald_kinds::{Approval, BotApprover};
-use herald_ports::{Actions, Clock, DynHttp, Http, Secret, Signer, Store, Version};
+use herald_ports::{Actions, Store, Version};
+use lunarlight_clock::Clock;
+use lunarlight_crypto::{Sealer, Signer};
+use lunarlight_http::{DynHttp, Http};
+use lunarlight_rand::Random;
+use lunarlight_secret::Secret;
 
 use super::signing::{SOURCELESS, written};
 use super::stored::standing;
@@ -32,7 +37,7 @@ const BOT_LEAST: Permission = Permission::Write;
 /// The press's offer, as read, and the version it was read at.
 type Pressing<'a, A> = (&'a A, Offer, Version);
 
-impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
+impl<S: Store, C: Clock, G: Signer + Sealer + Random, H: Http> Press<'_, '_, S, C, G, H> {
     /// The Review press of the presser known on the forge as `login` on the
     /// source `name`, whose `approver` approves as herald.
     pub(super) async fn as_herald<A: Actions>(
@@ -70,7 +75,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
         if let Err(why) = presser_holds(approver, &api, &offer, &login).await {
             return self.refused(why, kept);
         }
-        let token = match pressing.secrets.secret_boxed(&secret.secret).await {
+        let token = match pressing.secrets.get_boxed(&secret.secret).await {
             Ok(token) => token,
             Err(error) => {
                 return self.unavailable(format!("the bot token could not be read: {error}"), kept);
@@ -166,7 +171,7 @@ async fn presser_holds(
 /// Why not, in plain words.
 async fn bot_holds(
     approver: &dyn BotApprover,
-    (api, token): (&dyn DynHttp, &Secret),
+    (api, token): (&dyn DynHttp, &Secret<String>),
     offer: &Offer,
 ) -> Result<String, String> {
     let repository = &offer.target.repository;

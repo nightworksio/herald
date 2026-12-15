@@ -7,9 +7,9 @@ use herald_peers::answer::{CONTENT_TYPE, ETAG, demanded, demanded_unchanged};
 use herald_peers::digest::{CONTENT_DIGEST, content_digest};
 use herald_peers::keys::method;
 use herald_peers::message::{Component, Covered, Message};
-use herald_ports::Response;
 use herald_testing::{FakeVerifier, ScriptedHttp, fake_ed25519, undeclared, unwritten};
 use jiff::Timestamp;
+use lunarlight_http::{Headers, Response};
 use serde_json::{Value, json};
 
 use super::*;
@@ -18,8 +18,9 @@ use crate::HeraldKind;
 mod logged;
 mod proofs;
 mod pushes;
-use crate::options::HeraldFile;
 use herald_kinds::SourceKind as _;
+
+use crate::options::HeraldFile;
 
 const DOMAIN: &str = "peer.example";
 const URL: &str = "https://peer.example";
@@ -127,11 +128,7 @@ fn answered(
     };
     let base = covered.base(&message).unwrap();
     headers.extend(covered.fields(&fake_ed25519(by, &base)));
-    Response {
-        status,
-        headers,
-        body,
-    }
+    Response::new(status, Headers::received(headers), body)
 }
 
 fn listed(url: &str, items: &[(u64, Value)], more: bool) -> Vec<u8> {
@@ -358,8 +355,8 @@ fn an_unchanged_feed_reads_nothing_once_its_answer_is_signed_over_the_tag_held()
     );
     let unsigned = Response {
         status: 304,
-        headers: vec![(ETAG.to_owned(), "\"9.0.20\"".to_owned())],
-        body: Vec::new(),
+        headers: Headers::received(vec![(ETAG.to_owned(), "\"9.0.20\"".to_owned())]),
+        body: Some(Vec::new()),
     };
     assert_eq!(
         read(unsigned, &cursor),
@@ -484,20 +481,12 @@ fn an_answer_is_read_only_once_a_trusted_key_signed_it() {
             "the feed's answer's signature does not hold".to_owned()
         ))
     );
-    let unsigned = Response {
-        status: 200,
-        headers: Vec::new(),
-        body,
-    };
+    let unsigned = Response::new(200, Headers::new(), body);
     assert!(matches!(
         pulled(&source, vec![unsigned], None).0,
         Err(Unpulled::Unreadable(_))
     ));
-    let failed = Response {
-        status: 500,
-        headers: Vec::new(),
-        body: Vec::new(),
-    };
+    let failed = Response::new(500, Headers::new(), Vec::new());
     assert_eq!(
         pulled(&source, vec![failed], None).0,
         Err(Unpulled::Answered {
@@ -508,7 +497,8 @@ fn an_answer_is_read_only_once_a_trusted_key_signed_it() {
     assert_eq!(
         pulled(&source, Vec::new(), None).0,
         Err(Unpulled::Unreachable(
-            "the host did not answer in time".to_owned()
+            "https://peer.example/v1/feeds/releases did not answer in time: no answer is scripted"
+                .to_owned()
         ))
     );
     let elsewhere = signed(

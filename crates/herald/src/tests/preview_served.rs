@@ -61,8 +61,8 @@ fn preview_wire_shows_the_envelope_a_feed_serves_or_a_push_carries_its_proof_by_
     );
     let wire = previewed(&served(), &["--sample", "plain", "--format", "wire"]);
     for said in [
-        "  served, not sent: herald's feed lists this envelope, proved by «secret:HERALD_FED_KEY»:",
-        "  served, not sent: herald pushes this envelope to the peer org's inbox, proved by «secret:HERALD_FED_KEY»:",
+        "  served, not sent: herald's feed lists this envelope, proved by [REDACTED:HERALD_FED_KEY]:",
+        "  served, not sent: herald pushes this envelope to the peer org's inbox, proved by [REDACTED:HERALD_FED_KEY]:",
         "  served, not sent: herald pushes this envelope to the peer org's inbox, proved by the run's ID token:",
         "      \"type\": \"herald:Event\",",
     ] {
@@ -88,7 +88,7 @@ fn preview_wire_shows_the_envelope_a_feed_serves_or_a_push_carries_its_proof_by_
             &serde_json::Value::Null,
             &serde_json::json!("feed"),
             &serde_json::Value::Null,
-            &serde_json::json!("«secret:HERALD_FED_KEY»"),
+            &serde_json::json!("[REDACTED:HERALD_FED_KEY]"),
             &serde_json::json!("herald:Event"),
             &serde_json::json!("org"),
         )

@@ -1,8 +1,10 @@
 use std::sync::Arc;
 
 use herald_core::Sent;
-use herald_ports::{Boxed, CryptoError, DynHttp, DynSigner, HttpError};
+use herald_ports::{Boxed, Unread};
 use jiff::Timestamp;
+use lunarlight_crypto::{CryptoError, DynSigner};
+use lunarlight_http::DynHttp;
 
 use crate::Reached;
 
@@ -123,5 +125,5 @@ pub trait Federates: Send + Sync {
         now: Timestamp,
         inbox: &'a str,
         answer: &'a str,
-    ) -> Boxed<'a, Result<Sent, HttpError>>;
+    ) -> Boxed<'a, Result<Sent, Unread>>;
 }

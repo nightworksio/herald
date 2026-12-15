@@ -5,8 +5,8 @@
 use std::collections::BTreeMap;
 use std::sync::atomic::Ordering;
 
-use herald_ports::Response;
 use jiff::SignedDuration;
+use lunarlight_http::Response;
 
 use crate::advisories::{
     ALERT_PAGE, DEPENDABOT, GRAPHQL, WITHHELD, alerts, page, posted, reported, routed,

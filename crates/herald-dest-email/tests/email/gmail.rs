@@ -7,9 +7,11 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use herald_core::{Facts, Sent, Step};
 use herald_dest_email::{Email, GMAIL_BYTES, Gmail, Grant, SEND_SCOPE};
 use herald_kinds::{Probe, Reach};
-use herald_ports::{Base, Method, Secret};
+use herald_ports::Base;
 use herald_testing::ScriptedHttp;
 use jiff::SignedDuration;
+use lunarlight_http::Method;
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 use crate::common::{
@@ -23,8 +25,8 @@ fn refreshed(client_secret: bool) -> Email {
     email_named(Gmail::new(Grant::Refresh {
         client_id: "client.apps.googleusercontent.com".to_owned(),
         client_secret: client_secret
-            .then(|| Secret::new("GMAIL_CLIENT_SECRET", ["cl1", "3nt"].concat())),
-        refresh_token: Secret::new("GMAIL_REFRESH_TOKEN", ["r3f", "r3sh"].concat()),
+            .then(|| Secret::named("GMAIL_CLIENT_SECRET", ["cl1", "3nt"].concat())),
+        refresh_token: Secret::named("GMAIL_REFRESH_TOKEN", ["r3f", "r3sh"].concat()),
     }))
 }
 
@@ -32,7 +34,7 @@ fn delegated(key: &str) -> Email {
     email_named(Gmail::new(Grant::Delegated {
         service_account: "herald@project.iam.gserviceaccount.com".to_owned(),
         user: "releases@example.org".to_owned(),
-        private_key: Secret::new(key, ["pe", "m"].concat()),
+        private_key: herald_testing::rsa_key(key, 5),
     }))
 }
 
@@ -87,7 +89,7 @@ fn a_refresh_token_is_exchanged_once_and_its_token_carries_each_part_whole() {
         );
         assert_eq!(
             header(upload, "Authorization").as_deref(),
-            Some("Bearer «secret:the Gmail sender's token»")
+            Some("Bearer [REDACTED:the Gmail sender's token]")
         );
         let message = body(upload);
         assert!(
@@ -125,7 +127,12 @@ fn a_service_account_signs_an_assertion_for_its_user_with_its_key_and_exchanges_
     assert_eq!(said["iat"], now().as_second());
     assert_eq!(
         decoded(signature),
-        format!("RsaSha256|pem|{head}.{claims}").into_bytes()
+        [
+            b"RsaPkcs1Sha256|".as_slice(),
+            &herald_testing::rsa_der(5),
+            format!("|{head}.{claims}").as_bytes()
+        ]
+        .concat()
     );
 }
 

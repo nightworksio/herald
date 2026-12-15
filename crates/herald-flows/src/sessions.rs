@@ -15,8 +15,11 @@ use futures_util::stream::{FuturesUnordered, StreamExt};
 use herald_config::HeldSessions;
 use herald_core::{Asked, DestinationName, Place, Pressed};
 use herald_kinds::{Connect, Effect, Interacted, Replying, Session};
-use herald_ports::{Clock, Frame, Http, Positions, Response, Socket, Sockets, Store, Timer};
+use herald_ports::{Answered as _, Answering as _, Positions, Store};
 use jiff::Timestamp;
+use lunarlight_clock::{Clock, Timer};
+use lunarlight_http::{Http, HttpError, Response};
+use lunarlight_socket::{Handshake, Received, WebSocket, WebSockets};
 
 use crate::command_answers::{
     completed, deferral, press_deferral, replied, unanswerable, unlisted,
@@ -32,10 +35,21 @@ pub(crate) use greeting::greeted;
 const SHORTEST_BEAT: Duration = Duration::from_secs(1);
 /// The nanoseconds in a second, which a jittered wait's seed counts.
 const NANOS: u32 = 1_000_000_000;
+/// The most bytes of one message a session's socket reads.
+const SESSION_MESSAGE_MOST: usize = 64 << 20;
+
+/// The handshake that opens a session's socket at `url`, reading messages
+/// of up to [`SESSION_MESSAGE_MOST`] bytes.
+fn handshake(url: String) -> Handshake {
+    Handshake::new(url).at_most(SESSION_MESSAGE_MOST)
+}
 
 /// What a session does as it takes commands up: deferring each and handing
 /// on its work, and sending completions.
 type Taking<'a> = FuturesUnordered<Pin<Box<dyn Future<Output = ()> + 'a>>>;
+
+/// A beat falling due.
+type Due<'a> = Pin<Box<dyn Future<Output = ()> + Send + 'a>>;
 
 /// Where a session hands the work of the commands it takes up, and where it
 /// says what it came to.
@@ -124,7 +138,7 @@ struct Hearing<'a, 's, H> {
 
 /// What a socket session heard first.
 enum Heard {
-    Frame(Frame),
+    Received(Result<Received, HttpError>),
     Beat,
 }
 
@@ -269,7 +283,7 @@ where
 
     /// Every session the destinations hold, opened through `sockets`, until
     /// each stops.
-    pub async fn held<So: Sockets>(&self, sockets: &So) {
+    pub async fn held<So: WebSockets>(&self, sockets: &So) {
         let mut sessions: FuturesUnordered<Pin<Box<dyn Future<Output = ()> + '_>>> =
             FuturesUnordered::new();
         for (name, interacting, http, opening) in self.serving.connected.interactions() {
@@ -289,7 +303,7 @@ where
 
     /// Holds `session` of the destination `name` until it stops,
     /// connecting again after each connection it loses.
-    async fn hold<So: Sockets>(
+    async fn hold<So: WebSockets>(
         &self,
         sockets: &So,
         name: &DestinationName,
@@ -304,7 +318,7 @@ where
         loop {
             let url = match session.connect() {
                 Connect::Poll(request) => {
-                    let polled = match meanwhile(&mut taking, http.send(request)).await {
+                    let polled = match meanwhile(&mut taking, http.answer(request)).await {
                         Ok(response) if response.refuses_credential() => {
                             let reason = refused(&*session, &response);
                             return self.stop(name, reason, &mut taking).await;
@@ -333,7 +347,7 @@ where
                 }
                 Connect::Socket(url) => Ok(url),
                 Connect::Opening(request) => {
-                    match meanwhile(&mut taking, opening.unwrap_or(http).send(request)).await {
+                    match meanwhile(&mut taking, opening.unwrap_or(http).answer(request)).await {
                         Ok(response) if response.refuses_credential() => {
                             let reason = refused(&*session, &response);
                             return self.stop(name, reason, &mut taking).await;
@@ -345,7 +359,7 @@ where
                 }
             };
             let socket = match url {
-                Ok(url) => meanwhile(&mut taking, sockets.open(&url))
+                Ok(url) => meanwhile(&mut taking, sockets.open(handshake(url)))
                     .await
                     .map_err(|error| error.to_string()),
                 Err(trouble) => Err(trouble),
@@ -473,7 +487,7 @@ where
 
     /// Hears an open socket until it is left: `None` to connect again, or
     /// why the session stops.
-    async fn heard<So: Socket>(
+    async fn heard<So: WebSocket>(
         &self,
         hearing: &Hearing<'_, 's, H>,
         socket: &mut So,
@@ -482,27 +496,14 @@ where
         taking: &mut Taking<'s>,
     ) -> Option<String> {
         let mut every: Option<Duration> = None;
-        let mut beat: Option<Pin<Box<dyn Future<Output = ()> + Send + 's>>> = None;
+        let mut beat: Option<Due<'s>> = None;
         loop {
-            let heard = {
-                let mut receiving = pin!(socket.receive());
-                poll_fn(|context| {
-                    if let Poll::Ready(frame) = receiving.as_mut().poll(context) {
-                        return Poll::Ready(Heard::Frame(frame));
-                    }
-                    if let Some(due) = beat.as_mut()
-                        && due.as_mut().poll(context).is_ready()
-                    {
-                        return Poll::Ready(Heard::Beat);
-                    }
-                    while let Poll::Ready(Some(())) = taking.poll_next_unpin(context) {}
-                    Poll::Pending
-                })
-                .await
-            };
-            let effects = match heard {
-                Heard::Frame(Frame::Text(text)) => session.heard(hearing.name, &text),
-                Heard::Frame(Frame::Closed(code)) => session.closed(code),
+            let effects = match heard_next(socket, &mut beat, taking).await {
+                Heard::Received(received) => match received.unwrap_or(Received::Closed(None)) {
+                    Received::Text(text) => session.heard(hearing.name, &text),
+                    Received::Closed(code) => session.closed(code),
+                    _ => continue,
+                },
                 Heard::Beat => {
                     beat = every.map(|every| Box::pin(self.timer.sleep(every)) as _);
                     session.beat()
@@ -577,7 +578,7 @@ where
                 };
             if let Some(request) = interacting.complete(&replying, &projects)
                 && let Err(trouble) = http
-                    .send(request)
+                    .answer(request)
                     .await
                     .map_err(|error| error.to_string())
                     .and_then(|response| interacting.accepted(&response))
@@ -586,6 +587,29 @@ where
             }
         }));
     }
+}
+
+/// What `socket` hears next, or that `beat` fell due, while what `taking`
+/// holds goes on.
+async fn heard_next<So: WebSocket>(
+    socket: &mut So,
+    beat: &mut Option<Due<'_>>,
+    taking: &mut Taking<'_>,
+) -> Heard {
+    let mut receiving = pin!(socket.receive());
+    poll_fn(|context| {
+        if let Poll::Ready(received) = receiving.as_mut().poll(context) {
+            return Poll::Ready(Heard::Received(received));
+        }
+        if let Some(due) = beat.as_mut()
+            && due.as_mut().poll(context).is_ready()
+        {
+            return Poll::Ready(Heard::Beat);
+        }
+        while let Poll::Ready(Some(())) = taking.poll_next_unpin(context) {}
+        Poll::Pending
+    })
+    .await
 }
 
 /// Why `session` stops where its destination's `response` refuses its

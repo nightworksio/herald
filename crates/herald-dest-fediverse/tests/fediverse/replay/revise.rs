@@ -3,9 +3,9 @@
 
 use herald_core::{Entry, Facts, Sent, Step};
 use herald_dest_fediverse::{Mastodon, RouteOptions};
-use herald_ports::Secret;
 use herald_testing::sample::announcement;
 use herald_testing::{Answer, Exchange, Fixture, Recorded, Replay};
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 const SERVER: &str = "https://mastodon.example";
@@ -15,7 +15,7 @@ const REPLY: &str = "113420000000000002";
 fn mastodon() -> Mastodon {
     Mastodon::new(
         &format!("{SERVER}/"),
-        Secret::new("HERALD_MASTODON_TOKEN", "test-token"),
+        Secret::named("HERALD_MASTODON_TOKEN", "test-token"),
         RouteOptions {
             language: Some("en".to_owned()),
             content_warning: Some("Release notes".to_owned()),

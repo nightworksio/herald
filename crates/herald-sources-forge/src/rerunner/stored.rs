@@ -6,9 +6,11 @@
 use herald_kinds::{
     Approval, HandOver, Lifetime, OpenPull, SignsIn as _, TokenApprover, TokenApproving, Unpolled,
 };
-use herald_ports::{Boxed, DynHttp, Method, Secret};
+use herald_ports::Boxed;
 use jiff::Timestamp;
 use jiff::civil::Date;
+use lunarlight_http::{DynHttp, Method};
+use lunarlight_secret::Secret;
 use serde::Deserialize;
 
 use super::{ForgeRerunner, GitlabAuthor, succeeded};
@@ -76,7 +78,7 @@ impl TokenApprover for StoredApprover {
     fn approved_by<'a>(
         &'a self,
         api: &'a dyn DynHttp,
-        token: &'a Secret,
+        token: &'a Secret<String>,
         approval: Approval<'a>,
     ) -> Boxed<'a, Result<Vec<String>, Unpolled>> {
         Box::pin(self.reads.approved_with(api, token, approval))
@@ -85,7 +87,7 @@ impl TokenApprover for StoredApprover {
     fn lifetime<'a>(
         &'a self,
         api: &'a dyn DynHttp,
-        token: &'a Secret,
+        token: &'a Secret<String>,
     ) -> Boxed<'a, Result<Lifetime, Unpolled>> {
         Box::pin(async move {
             let reads = &self.reads;
@@ -108,7 +110,7 @@ impl TokenApprover for StoredApprover {
     fn user<'a>(
         &'a self,
         api: &'a dyn DynHttp,
-        token: &'a Secret,
+        token: &'a Secret<String>,
     ) -> Boxed<'a, Result<(u64, String), Unpolled>> {
         Box::pin(self.reads.user_of(api, token))
     }
@@ -175,7 +177,7 @@ impl ForgeRerunner {
     pub(super) async fn approved_with(
         &self,
         api: &dyn DynHttp,
-        token: &Secret,
+        token: &Secret<String>,
         approval: Approval<'_>,
     ) -> Result<Vec<String>, Unpolled> {
         let base = self.base(approval.repository)?;
@@ -200,7 +202,7 @@ impl ForgeRerunner {
     pub(super) async fn user_of(
         &self,
         api: &dyn DynHttp,
-        token: &Secret,
+        token: &Secret<String>,
     ) -> Result<(u64, String), Unpolled> {
         let url = format!("{}/user", self.api);
         let request = self.request(Method::Get, url, Some(&Token::Named(token.clone())));

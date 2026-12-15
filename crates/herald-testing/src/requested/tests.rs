@@ -11,7 +11,7 @@ fn every_request_a_fixture_records_is_found_with_its_path() {
     std::fs::create_dir_all(&nested).unwrap();
     std::fs::write(
         dir.join("a.reference.json"),
-        r#"{"exchanges": [{"request": {"method": "POST", "url": "https://discord.com/api/v10/channels/1/messages?wait=true"}}, {"request": {"method": "POST", "url": "«secret:WEBHOOK»"}}, {"request": {"url": "https://x.example/"}}]}"#,
+        r#"{"exchanges": [{"request": {"method": "POST", "url": "https://discord.com/api/v10/channels/1/messages?wait=true"}}, {"request": {"method": "POST", "url": "[REDACTED:WEBHOOK]"}}, {"request": {"url": "https://x.example/"}}]}"#,
     )
     .unwrap();
     std::fs::write(
@@ -30,7 +30,7 @@ fn every_request_a_fixture_records_is_found_with_its_path() {
         said,
         [
             "a.reference.json POST /api/v10/channels/1/messages",
-            "a.reference.json POST «secret:WEBHOOK»",
+            "a.reference.json POST [REDACTED:WEBHOOK]",
             "nested/b.json GET /",
         ]
     );
@@ -87,7 +87,7 @@ fn a_path_is_unwritten_where_a_literal_segment_is_in_no_code_file() {
             "/channels/crosspost",
             "/channels/archived",
             "/channels/inline",
-            "«secret:WEBHOOK»",
+            "[REDACTED:WEBHOOK]",
             "/",
             "/declared/{}",
             "/only",
@@ -125,7 +125,7 @@ fn a_path_is_unwritten_where_a_literal_segment_is_in_no_code_file() {
 fn a_path_is_read_without_its_origin_or_query() {
     assert_eq!(path_of("https://x.example/a/b?c=d"), "/a/b");
     assert_eq!(path_of("https://x.example"), "/");
-    assert_eq!(path_of("«secret:W»"), "«secret:W»");
+    assert_eq!(path_of("[REDACTED:W]"), "[REDACTED:W]");
 }
 
 #[test]

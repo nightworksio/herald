@@ -10,7 +10,9 @@
 use std::collections::BTreeMap;
 
 use herald_core::{Answer, Question};
-use herald_ports::{Binding, Inference, Method, Request, Response, Secret, SecretText};
+use herald_ports::{Answered as _, Binding, Inference};
+use lunarlight_http::{Method, Request, Response};
+use lunarlight_secret::{Secret, SecretText};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
@@ -82,7 +84,7 @@ pub struct Model {
     /// The model's id, pinned, such as `jev-1.14.0`.
     pub model: String,
     /// Its key, where it takes one.
-    pub key: Option<Secret>,
+    pub key: Option<Secret<String>>,
     /// The header the key is sent in.
     pub header: KeyHeader,
     /// The most bytes of its answer read.
@@ -200,9 +202,10 @@ impl Model {
     /// to sign where it is signed.
     fn request(&self, path: &str, body: &Value) -> Request {
         let base = self.base.trim_end_matches('/');
-        let request = Request::new(Method::Post, SecretText::plain(format!("{base}{path}")))
-            .body(body.to_string())
-            .at_most(self.most);
+        let request =
+            herald_ports::request(Method::Post, SecretText::plain(format!("{base}{path}")))
+                .body(body.to_string())
+                .at_most(self.most);
         if self.signed_by().is_some() {
             return request;
         }
@@ -219,7 +222,7 @@ impl Model {
             (None, _) => request,
             (Some(key), KeyHeader::Bearer) => request.header(
                 "Authorization",
-                SecretText::plain("Bearer ").then_secret(key.clone()),
+                SecretText::plain("Bearer ").and_secret(key.clone()),
             ),
             (Some(key), KeyHeader::Named(name)) => {
                 request.header(name.clone(), SecretText::secret(key.clone()))
@@ -243,7 +246,7 @@ impl Model {
         if !(200..300).contains(&response.status) {
             return Err(Unanswered::Refused(response.status));
         }
-        self.answered(&response.body, questions)
+        self.answered(response.whole(), questions)
     }
 
     /// The answer `body`, all it answered, holds to each of `questions`, by

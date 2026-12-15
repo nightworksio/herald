@@ -2,8 +2,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError};
 
 use herald_kinds::Unpolled;
-use herald_ports::{Clock, Http, HttpError, Request, Response};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_clock::Clock;
+use lunarlight_http::{Http, HttpError, Request, Response, UnansweredKind};
 
 use crate::announce::Stop;
 
@@ -231,7 +232,7 @@ impl<H: Http, C: Clock> Http for Budgeted<'_, H, C> {
         if let Err(stop) = self.budget.allows(self.clock.now(), 1) {
             let reason = format!("{stop:?}");
             *self.refused.lock().unwrap_or_else(PoisonError::into_inner) = Some(stop);
-            return Err(HttpError::Unreachable { reason });
+            return Err(HttpError::new(UnansweredKind::Broken, &request.url, reason));
         }
         self.http.send(request).await
     }
@@ -339,8 +340,8 @@ mod tests {
         };
         let refusing = Budgeted::new(&http, ended, &clock);
         let request = Request::new(
-            herald_ports::Method::Get,
-            herald_ports::SecretText::plain("https://forge.example/x"),
+            lunarlight_http::Method::Get,
+            lunarlight_secret::SecretText::plain("https://forge.example/x"),
         );
         assert!(pollster::block_on(refusing.send(request)).is_err());
         assert_eq!(

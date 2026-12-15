@@ -66,7 +66,6 @@ impl Inbound<'_> {
 }
 
 /// What a request is answered through.
-#[derive(Debug)]
 pub struct Serving<'a, S, C, G, V, H, P, K> {
     /// The config.
     pub config: &'a Config,

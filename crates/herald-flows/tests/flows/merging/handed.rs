@@ -13,8 +13,10 @@ use herald_flows::{
     Budget, Cancels, Connected, Found, GONE, Handing, MergeQueueRead, Next, Ports, RACED, SERVED,
     Took, UNNAMED, UNSEPARATED, merge_apply, merge_queues, prepare,
 };
-use herald_ports::{Actions as _, Base, Http, HttpError, Request, Response, Timer};
+use herald_ports::{Actions as _, Base};
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
+use lunarlight_clock::Timer;
+use lunarlight_http::{Headers, Http, HttpError, Request, Response};
 use serde_json::{Value, json};
 
 use crate::harness::{Failing, Fault, NOON, config, healthy, secrets};
@@ -56,11 +58,7 @@ struct Forge {
 }
 
 fn answer(status: u16, body: &Value) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }
+    Response::new(status, Headers::new(), body.to_string().into_bytes())
 }
 
 impl Forge {
@@ -122,7 +120,11 @@ impl Timer for Forge {
 
 impl Http for Forge {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
-        let mut line = format!("{} {}", request.method.as_str(), request.url.expose());
+        let mut line = format!(
+            "{} {}",
+            request.method.as_str(),
+            request.url.expose().as_str()
+        );
         let body: Value = serde_json::from_slice(&request.body).unwrap_or(Value::Null);
         if body["query"]
             .as_str()
@@ -138,7 +140,7 @@ impl Http for Forge {
         let headers = request
             .headers
             .iter()
-            .map(|(_, value)| value.expose())
+            .map(|(_, value)| value.expose().to_string())
             .collect();
         self.made.fetch_add(1, Ordering::Relaxed);
         self.sent
@@ -152,7 +154,7 @@ impl Http for Forge {
         if queued.len() > 1 {
             return Ok(queued.pop_front().unwrap());
         }
-        queued.front().cloned().ok_or(HttpError::TimedOut)
+        queued.front().cloned().ok_or(herald_testing::late())
     }
 }
 
@@ -192,11 +194,7 @@ fn queued(is: bool) -> Response {
 }
 
 fn enqueued() -> Response {
-    Response {
-        status: 200,
-        headers: Vec::new(),
-        body: ENQUEUED.as_bytes().to_vec(),
-    }
+    Response::new(200, Headers::new(), ENQUEUED.as_bytes().to_vec())
 }
 
 /// The forge with pull request 7, head `h7`, queued by `w`'s label after
@@ -907,7 +905,7 @@ fn a_call_that_cannot_be_made_or_an_app_token_never_minted_is_recorded_unsent() 
     );
     let store = healthy();
     let forge = scripted();
-    let held = the_secrets().with("HERALD_MERGER_KEY", "the App's key");
+    let held = the_secrets().with("HERALD_MERGER_KEY", &herald_testing::rsa_pem(2));
     let unminted = run_config(&as_app, (&store, &forge, &held), (true, Budget::UNBOUNDED));
     assert!(
         matches!(&unminted[..], [Next::Took(Took::Refused(why))] if why.starts_with("the write App's token could not be minted")),

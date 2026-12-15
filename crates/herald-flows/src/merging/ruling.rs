@@ -12,8 +12,10 @@ use herald_core::merging::{
     ChatKey, Enter, EnteredBy, Facts, MOST_ENTERED, Needs, Rule, RuleMark, RuleMarks, Runs, green,
 };
 use herald_kinds::{Candidate, Entered, MergeReader, RuleAsked, Unpolled};
-use herald_ports::{Actions, DynHttp, Signer, Written};
+use herald_ports::{Actions, Written};
 use jiff::Timestamp;
+use lunarlight_http::DynHttp;
+use lunarlight_rand::Random;
 
 use super::Due;
 use super::chatting::chat_key;
@@ -253,7 +255,7 @@ pub(super) async fn kept<A: Actions>(
 /// `ruled`, each mark recorded in `store` for the repository of `queue`
 /// as of `now` with an id `signer` draws, all in one write by
 /// compare-and-set.
-pub(super) async fn recorded<A: Actions, G: Signer>(
+pub(super) async fn recorded<A: Actions, G: Random>(
     (store, signer): (&A, &G),
     queue: &MergeQueue,
     ruled: Vec<(Ruled, String)>,
@@ -263,7 +265,7 @@ pub(super) async fn recorded<A: Actions, G: Signer>(
         return Vec::new();
     }
     let key = chat_key(queue);
-    let outcome = match drawn(signer, &ruled, now).await {
+    let outcome = match drawn(signer, &ruled, now) {
         Some(marks) => written(store, &key, &marks).await,
         None => Err(UNDRAWN.to_owned()),
     };
@@ -278,7 +280,7 @@ pub(super) async fn recorded<A: Actions, G: Signer>(
 
 /// Each of `ruled` as a mark made at `now`, its id drawn by `signer`;
 /// none where the host drew no random bytes.
-async fn drawn<G: Signer>(
+fn drawn<G: Random>(
     signer: &G,
     ruled: &[(Ruled, String)],
     now: Timestamp,
@@ -286,8 +288,8 @@ async fn drawn<G: Signer>(
     let mut marks = Vec::with_capacity(ruled.len());
     for (ruled, head) in ruled {
         let id = signer
-            .random(MARK_BYTES)
-            .await
+            .bytes(MARK_BYTES)
+            .ok()
             .and_then(|bytes| <[u8; MARK_BYTES]>::try_from(bytes).ok())
             .map(u64::from_be_bytes)?;
         let mark = RuleMark {
@@ -353,7 +355,7 @@ fn unread(error: &impl fmt::Display) -> Unpolled {
 ///
 /// Where the pull requests or herald's record of the rule entries could
 /// not be read.
-pub(super) async fn queue_ruled<A: Actions, G: Signer>(
+pub(super) async fn queue_ruled<A: Actions, G: Random>(
     reader: (&dyn MergeReader, &dyn DynHttp),
     queue: &MergeQueue,
     (store, signer, applying): (Option<&A>, &G, bool),

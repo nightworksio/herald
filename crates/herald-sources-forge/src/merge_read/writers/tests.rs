@@ -1,6 +1,6 @@
 use herald_kinds::{MergeReader, WRITERS_UNSAID, Writers, WritingApp};
-use herald_ports::Response;
 use herald_testing::ScriptedHttp;
+use lunarlight_http::{Headers, Response};
 use serde_json::{Value, json};
 
 use super::super::tests::{ok, reader, refused};
@@ -8,11 +8,7 @@ use super::{MOST_BYTES, MOST_INSTALLATIONS, MOST_WORKFLOWS, WORKFLOWS, Writes, w
 use crate::Forge;
 
 fn raw(text: &str) -> Response {
-    Response {
-        status: 200,
-        headers: Vec::new(),
-        body: text.as_bytes().to_vec(),
-    }
+    Response::new(200, Headers::new(), text.as_bytes().to_vec())
 }
 
 const JOB_WRITES: &str =
@@ -98,7 +94,7 @@ fn each_workflow_whose_jobs_may_write_contents_and_each_app_installed_with_conte
     let urls: Vec<String> = http
         .requests()
         .iter()
-        .map(|request| request.url.expose().clone())
+        .map(|request| request.url.expose().to_string())
         .collect();
     assert_eq!(
         urls,
@@ -338,13 +334,9 @@ fn a_workflow_file_the_forge_does_not_answer_or_that_is_not_utf_8_is_named_unrea
     let (_, unanswered) = read(Forge::GitHub, vec![defaults("read"), one()]);
     assert_eq!(
         unanswered.unread[0],
-        ".github/workflows/bump.yml could not be read: the host did not answer in time"
+        ".github/workflows/bump.yml could not be read: https://api.github.com/repos/o/r/contents/.github/workflows/bump.yml?[REDACTED] did not answer in time: no answer is scripted"
     );
-    let garbled = Response {
-        status: 200,
-        headers: Vec::new(),
-        body: vec![0xff, 0xfe],
-    };
+    let garbled = Response::new(200, Headers::new(), vec![0xff, 0xfe]);
     let (_, unreadable) = read(
         Forge::GitHub,
         vec![defaults("read"), one(), garbled, installations()],

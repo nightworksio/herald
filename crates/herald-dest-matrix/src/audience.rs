@@ -4,7 +4,8 @@
 //! take one, and its history is not world-readable (ADR-0067).
 
 use herald_kinds::Audience;
-use herald_ports::Http;
+use herald_ports::{Answered as _, Answering as _};
+use lunarlight_http::Http;
 use serde::Deserialize;
 
 use crate::matrix::Matrix;
@@ -56,14 +57,14 @@ struct History {
 
 /// The state event `event` of the room `roomed`, asked of `matrix`'s
 /// homeserver through `http`; or why it could not be read.
-async fn state<T: for<'de> Deserialize<'de>, H: Http>(
+async fn state<T: for<'de> Deserialize<'de>, H: Http + ?Sized>(
     (matrix, http): (&Matrix, &H),
     roomed: &str,
     event: &str,
 ) -> Result<T, String> {
     let room = segment(roomed).map_err(|declined| declined.to_string())?;
     let path = format!("/rooms/{room}/state/{event}/");
-    let answer = http.send(get(matrix, &path)).await.map_err(|error| {
+    let answer = http.answer(get(matrix, &path)).await.map_err(|error| {
         format!("the homeserver could not be asked for {roomed}'s {event}: {error}")
     })?;
     if !answer.succeeded() {
@@ -72,14 +73,14 @@ async fn state<T: for<'de> Deserialize<'de>, H: Http>(
             answer.status
         ));
     }
-    serde_json::from_slice(&answer.body)
+    serde_json::from_slice(answer.whole())
         .map_err(|_| format!("the homeserver's {event} of {roomed} could not be read"))
 }
 
 /// Why `rules` of the room `roomed` let more join than those invited or
 /// let in, each room a restricted one names asked through `asking`; none
 /// where they do not, or the reason it is unread.
-async fn opened<H: Http>(
+async fn opened<H: Http + ?Sized>(
     asking: (&Matrix, &H),
     roomed: &str,
     rules: JoinRules,
@@ -121,7 +122,7 @@ async fn opened<H: Http>(
 }
 
 /// Who may read the room of `matrix`'s route, asked through `http`.
-pub(crate) async fn audience<H: Http>(matrix: &Matrix, http: &H) -> Audience {
+pub(crate) async fn audience<H: Http + ?Sized>(matrix: &Matrix, http: &H) -> Audience {
     let roomed = &matrix.route.room;
     let joining: JoinRules = match state((matrix, http), roomed, JOIN_RULES).await {
         Ok(joining) => joining,

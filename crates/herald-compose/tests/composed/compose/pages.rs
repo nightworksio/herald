@@ -17,7 +17,7 @@ fn a_composed_herald_writes_its_static_log() {
     .unwrap();
     let composed = pollster::block_on(Composed::dry(
         Hosting {
-            secrets: FakeSecrets::default().with("HERALD_KEY", "new-federation-key-of-32-bytes!!"),
+            secrets: FakeSecrets::default().with("HERALD_KEY", &herald_testing::ed25519_pem(0x4e)),
             ..Hosting::default()
         },
         config,

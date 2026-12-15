@@ -3,9 +3,10 @@
 use herald_core::PrereleaseRule;
 use herald_core::itself::unversioned;
 use herald_core::{Cursor, Kind, Polled, Problem, prerelease_version};
-use herald_ports::{Response, Secret};
 use herald_sources_forge::{Forge, Hooked, Origin, Repository, Signals, SourceOptions, Token};
 use herald_wire::SourceError;
+use lunarlight_http::{Headers, Response};
+use lunarlight_secret::Secret;
 use proptest::prelude::*;
 use serde_json::{Value, json};
 
@@ -22,14 +23,14 @@ fn edited(edit: impl FnOnce(&mut Value)) -> Vec<u8> {
 fn answer(status: u16, body: &str) -> Response {
     Response {
         status,
-        headers: vec![
+        headers: Headers::received(vec![
             ("ETag".to_owned(), "W/\"abc\"".to_owned()),
             (
                 "Last-Modified".to_owned(),
                 "Sat, 31 Oct 2026 05:17:30 GMT".to_owned(),
             ),
-        ],
-        body: body.as_bytes().to_vec(),
+        ]),
+        body: Some(body.as_bytes().to_vec()),
     }
 }
 
@@ -586,7 +587,7 @@ fn a_poll_with_nothing_new_or_a_refusal_says_so() {
 
 #[test]
 fn the_requests_ask_conditionally_with_herald_s_user_agent() {
-    let token = Token::Run(Secret::new("GITHUB_TOKEN", "hunter2"));
+    let token = Token::Run(Secret::named("GITHUB_TOKEN", "hunter2"));
     let cursor = Cursor {
         seen: Vec::new(),
         etag: Some("W/\"abc\"".to_owned()),
@@ -604,7 +605,7 @@ fn the_requests_ask_conditionally_with_herald_s_user_agent() {
             "Accept: application/vnd.github+json",
             "X-GitHub-Api-Version: 2022-11-28",
             "User-Agent: herald/«version» (+https://github.com/nightworksio/herald)",
-            "Authorization: Bearer «secret:GITHUB_TOKEN»",
+            "Authorization: Bearer [REDACTED:GITHUB_TOKEN]",
             "If-None-Match: W/\"abc\"",
             "If-Modified-Since: Sat, 31 Oct 2026 05:17:30 GMT",
         ]
@@ -619,7 +620,7 @@ fn the_requests_ask_conditionally_with_herald_s_user_agent() {
         plain.url.redacted(),
         "https://ghe.example/api/v3/repos/neovim/neovim/releases?per_page=30"
     );
-    assert_eq!(plain.headers.len(), 3);
+    assert_eq!(plain.headers.iter().len(), 3);
     assert_eq!(
         source(Some("https://api.acme.ghe.com"))
             .releases_request(None, None)
@@ -652,8 +653,8 @@ proptest! {
     #[test]
     fn any_bytes_are_an_event_nothing_or_an_error(bytes in proptest::collection::vec(any::<u8>(), 0..512)) {
         let _ = Forge::GitHub.event(&bytes, PrereleaseRule::default());
-        let _ = Forge::GitHub.releases(&neovim(), &Response { status: 200, headers: Vec::new(), body: bytes.clone() }, (herald_wire::PARSE_LIMIT, PrereleaseRule::default()));
-        let _ = Forge::GitHub.repository(&Response { status: 200, headers: Vec::new(), body: bytes });
+        let _ = Forge::GitHub.releases(&neovim(), &Response::new(200, Headers::new(), bytes.clone()), (herald_wire::PARSE_LIMIT, PrereleaseRule::default()));
+        let _ = Forge::GitHub.repository(&Response::new(200, Headers::new(), bytes));
     }
 
     #[test]

@@ -7,7 +7,8 @@
 use herald_core::Permission;
 use herald_core::status::NOT_FOUND;
 use herald_kinds::{Authorizing, Exchanging, Granted, Unpolled, Viewer};
-use herald_ports::{Boxed, DynHttp, Erased, Http as _, OperatorToken};
+use herald_ports::{Answered as _, Answering as _, Boxed, OperatorToken};
+use lunarlight_http::DynHttp;
 
 use super::{ForgeRerunner, TokenAnswer, form};
 use crate::Forge;
@@ -80,13 +81,10 @@ impl Viewer for ForgeRerunner {
                 ("grant_type", CODE_GRANT),
             ]);
             let request = Self::posted(sign_in, self.endpoints().1, body, true);
-            let mut answer = Erased(web)
-                .send(request)
-                .await
-                .map_err(Unpolled::unreachable)?;
+            let mut answer = web.answer(request).await.map_err(Unpolled::unreachable)?;
             crate::limited::checked(self.forge, "a viewer's token", &answer)?;
             let read =
-                herald_wire::read::<TokenAnswer>("a viewer's token", self.parse, &answer.body);
+                herald_wire::read::<TokenAnswer>("a viewer's token", self.parse, answer.whole());
             answer.wipe();
             let answer = read.map_err(Unpolled::unreadable)?;
             match (answer.access_token, answer.error) {

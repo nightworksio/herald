@@ -4,8 +4,9 @@
 //! App installed on the repository's owner with Contents write.
 
 use herald_kinds::{Unpolled, Writers, WritingApp};
-use herald_ports::{DynHttp, Erased, Http as _};
+use herald_ports::{Answered as _, Answering as _};
 use herald_wire::yaml::{MOST_BYTES, Yaml, get};
+use lunarlight_http::DynHttp;
 use serde::Deserialize;
 
 use super::ForgeMergeReader;
@@ -101,7 +102,7 @@ enum Writes {
 /// workflow files read on `branch`.
 pub(super) async fn writers(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     branch: &str,
 ) -> Writers {
     let mut writers = Writers::default();
@@ -149,7 +150,7 @@ fn said(what: &str, error: Unpolled) -> String {
 /// write the repository's contents, or why it was not read.
 async fn workflows(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     branch: &str,
 ) -> Result<Vec<(String, Result<Writes, String>)>, Unpolled> {
     let listing = reader.get(&format!(
@@ -190,7 +191,7 @@ async fn workflows(
 /// The text of the file at `path` on `branch`, or why it was not read.
 async fn text(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     (path, branch): (&str, &str),
 ) -> Result<String, String> {
     let request = reader
@@ -198,14 +199,14 @@ async fn text(
         .file_request((path, Some(branch)), reader.token.as_ref(), None)
         .map_err(Unpolled::into_reason)?;
     let answer = http
-        .send(request)
+        .answer(request)
         .await
         .map_err(|error| Unpolled::unreachable(error).into_reason())?;
     checked(Forge::GitHub, WORKFLOW, &answer).map_err(Unpolled::into_reason)?;
-    if u64::try_from(answer.body.len()).unwrap_or(u64::MAX) > MOST_BYTES {
+    if u64::try_from(answer.whole().len()).unwrap_or(u64::MAX) > MOST_BYTES {
         return Err(format!("it is larger than {MOST_BYTES} bytes"));
     }
-    String::from_utf8(answer.body).map_err(|_| "it is not UTF-8".to_owned())
+    String::from_utf8(answer.body.unwrap_or_default()).map_err(|_| "it is not UTF-8".to_owned())
 }
 
 /// Whether the jobs of the workflow `text` may write the repository's
@@ -247,7 +248,7 @@ fn grants(permissions: &Yaml) -> bool {
 /// why they could not be read.
 async fn apps(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
 ) -> Result<Vec<WritingApp>, String> {
     let fail = |error: Unpolled| said(INSTALLATIONS, error);
     let owner = reader

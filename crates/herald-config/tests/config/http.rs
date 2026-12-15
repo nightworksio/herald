@@ -1,9 +1,14 @@
 //! `[http]`: how herald's own requests reach the services a config names,
 //! read with its defaults, and every value it cannot keep named by key.
 
+use std::time::Duration;
+
 use herald_config::load;
-use herald_ports::{Outbound, Proxy, Retry, Roots};
+use herald_ports::Outbound;
 use jiff::SignedDuration;
+use lunarlight_egress::{Proxy, Roots};
+use lunarlight_pace::Retry;
+use lunarlight_secret::SecretText;
 
 const EXAMPLE: &str = r#"version = 1
 
@@ -59,9 +64,11 @@ fn a_config_without_an_http_table_keeps_the_standard_bounds() {
     assert_eq!(
         config.http.retry,
         Retry {
-            times: 2,
-            wait: SignedDuration::from_secs(1),
-            after: SignedDuration::from_mins(1),
+            attempts: 3,
+            wait: Duration::from_secs(1),
+            longest: Duration::from_mins(1),
+            timed_out: true,
+            reset: false,
         }
     );
 }
@@ -79,20 +86,22 @@ fn every_http_setting_is_read() {
         Outbound {
             connect: SignedDuration::from_secs(3),
             total: SignedDuration::from_mins(1),
-            proxy: Proxy::At("https://proxy.example:3128".to_owned()),
+            proxy: Proxy::At(SecretText::plain("https://proxy.example:3128")),
             roots: Some(Roots {
-                file: "ca.pem".to_owned(),
+                origin: "ca.pem".to_owned(),
                 pem: CA.to_owned(),
             }),
             body: 64 << 20,
             retry: Retry {
-                times: 5,
-                wait: SignedDuration::from_secs(2),
-                after: SignedDuration::from_mins(3),
+                attempts: 6,
+                wait: Duration::from_secs(2),
+                longest: Duration::from_mins(3),
+                timed_out: true,
+                reset: false,
             },
         }
     );
-    for (written, proxy) in [("environment", Proxy::Environment), ("none", Proxy::None)] {
+    for (written, proxy) in [("environment", Proxy::Environment), ("none", Proxy::Direct)] {
         let config = load(
             "herald.toml",
             &format!("{EXAMPLE}\n[http]\nproxy = \"{written}\"\n"),
@@ -159,7 +168,7 @@ fn a_value_herald_cannot_keep_is_named_by_its_key() {
         &crate::common::kinds(),
     )
     .unwrap();
-    assert_eq!(none.http.retry.times, 0);
+    assert_eq!(none.http.retry.attempts, 1);
     let unknown = errors(&format!("{EXAMPLE}\n[http]\nredirects = 3\n"));
     assert!(unknown.contains("redirects"), "{unknown}");
 }

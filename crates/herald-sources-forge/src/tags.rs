@@ -2,14 +2,14 @@
 //! read in full where its listing leaves its time or message out
 //! (ADR-0031).
 
-use herald_ports::Response;
+use herald_ports::Answered as _;
 use herald_wire::SourceError;
-
-use crate::limited::answered;
 use jiff::Timestamp;
+use lunarlight_http::Response;
 use serde::Deserialize;
 
 use crate::Forge;
+use crate::limited::answered;
 use crate::wire::ForgeTag;
 
 /// A tag as a forge's listing names it: read in full, or what reading it
@@ -159,11 +159,11 @@ impl Forge {
             Self::GitHub => Ok(Listed::Referenced(name.to_owned())),
             Self::GitLab => {
                 answered(self, what, response)?;
-                crate::wire::read::<GitLabTag>(what, &response.body).map(Listed::from)
+                crate::wire::read::<GitLabTag>(what, response.whole()).map(Listed::from)
             }
             Self::Forgejo => {
                 answered(self, what, response)?;
-                crate::wire::read::<ForgejoTag>(what, &response.body).map(Listed::from)
+                crate::wire::read::<ForgejoTag>(what, response.whole()).map(Listed::from)
             }
         }
     }
@@ -178,7 +178,7 @@ impl Forge {
     ) -> Result<Vec<Listed>, SourceError> {
         let what = self.api().tags;
         answered(self, what, response)?;
-        let body = &response.body;
+        let body = response.whole();
         Ok(match self {
             Self::GitHub => herald_wire::read::<Vec<GitHubTag>>(what, limit, body)?
                 .into_iter()
@@ -200,7 +200,7 @@ impl Forge {
     pub(crate) fn pointed(self, response: &Response) -> Result<Pointed, SourceError> {
         let what = self.api().tag;
         answered(self, what, response)?;
-        let reference: Reference = crate::wire::read(what, &response.body)?;
+        let reference: Reference = crate::wire::read(what, response.whole())?;
         match reference.object.kind.as_str() {
             "tag" => Ok(Pointed::Tag(reference.object.sha)),
             "commit" => Ok(Pointed::Commit(reference.object.sha)),
@@ -221,7 +221,7 @@ impl Forge {
     ) -> Result<ForgeTag, SourceError> {
         let what = self.api().tag;
         answered(self, what, response)?;
-        let object: TagObject = crate::wire::read(what, &response.body)?;
+        let object: TagObject = crate::wire::read(what, response.whole())?;
         Ok(ForgeTag {
             name: object.tag,
             message: worded(object.message).or(message),
@@ -238,7 +238,7 @@ impl Forge {
     ) -> Result<ForgeTag, SourceError> {
         let what = self.api().tag;
         answered(self, what, response)?;
-        let commit: Commit = crate::wire::read(what, &response.body)?;
+        let commit: Commit = crate::wire::read(what, response.whole())?;
         Ok(ForgeTag {
             name: name.to_owned(),
             message: None,

@@ -7,9 +7,10 @@ use herald_core::{
     Glob, Headed, Header, HeaderRead, MOST_HEADER_MILESTONES, OpenMilestone, Unread,
 };
 use herald_kinds::Unpolled;
-use herald_ports::{DynHttp, Erased, Http as _, Request};
+use herald_ports::{Answered as _, Answering as _};
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
+use lunarlight_http::{DynHttp, Request};
 
 use super::{LISTED, Milestone, gitlab, read_listed};
 use crate::limited::{checked, limited};
@@ -71,7 +72,7 @@ impl Holder<'_> {
 /// Where a request could not be asked, the forge's rate limit was reached,
 /// or it answered what is no listing.
 pub(crate) async fn header(
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     (origin, token): (&Origin, Option<&Token>),
     (named, glob): (&Headed, &Glob),
     (heading, now): (HeaderRead, Timestamp),
@@ -97,7 +98,7 @@ pub(crate) async fn header(
         reason,
     };
     let answer = http
-        .send(holder.get(&path)?)
+        .answer(holder.get(&path)?)
         .await
         .map_err(Unpolled::unreachable)?;
     if let Some(limited) = limited(forge, what, &answer) {
@@ -120,7 +121,7 @@ pub(crate) async fn header(
     }
     checked(forge, what, &answer)?;
     let listed =
-        read_listed(forge, what, reading.parse, &answer.body).map_err(Unpolled::unreadable)?;
+        read_listed(forge, what, reading.parse, answer.whole()).map_err(Unpolled::unreadable)?;
     if listed.len() >= size {
         header.unread.push(unread(format!(
             "its listing held more than {size} open milestones; only those {size} are matched"
@@ -150,11 +151,11 @@ pub(crate) async fn header(
         let counts = if forge == Forge::GitLab {
             let path = gitlab::statistics_path(&milestone.title);
             let answer = http
-                .send(holder.get(&path)?)
+                .answer(holder.get(&path)?)
                 .await
                 .map_err(Unpolled::unreachable)?;
             checked(forge, gitlab::STATISTICS, &answer)?;
-            Some(gitlab::counted(reading.parse, &answer.body).map_err(Unpolled::unreadable)?)
+            Some(gitlab::counted(reading.parse, answer.whole()).map_err(Unpolled::unreadable)?)
         } else {
             milestone.counts
         };

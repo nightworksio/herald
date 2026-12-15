@@ -8,7 +8,8 @@
 use std::collections::BTreeSet;
 
 use herald_kinds::Audience;
-use herald_ports::Http;
+use herald_ports::{Answered as _, Answering as _};
+use lunarlight_http::Http;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
@@ -91,14 +92,14 @@ struct Choice {
 
 /// What Discord answers at `path` through `http`, read as a `T`; or why
 /// it could not be.
-async fn read<T: DeserializeOwned, H: Http>(
+async fn read<T: DeserializeOwned, H: Http + ?Sized>(
     discord: &Discord,
     http: &H,
     path: &[&str],
 ) -> Result<T, String> {
     let path = self::path(path).map_err(|declined| declined.to_string())?;
     let answer = http
-        .send(get(discord, &path))
+        .answer(get(discord, &path))
         .await
         .map_err(|error| format!("Discord could not be asked who may view the channel: {error}"))?;
     if !answer.succeeded() {
@@ -107,7 +108,7 @@ async fn read<T: DeserializeOwned, H: Http>(
             answer.status
         ));
     }
-    serde_json::from_slice(&answer.body)
+    serde_json::from_slice(answer.whole())
         .map_err(|_| "Discord's answer did not say who may view the channel".to_owned())
 }
 
@@ -172,7 +173,7 @@ fn viewing<'a>(
 }
 
 /// Who may view the channel of `discord`'s route, asked through `http`.
-pub(crate) async fn audience<H: Http>(discord: &Discord, http: &H) -> Audience {
+pub(crate) async fn audience<H: Http + ?Sized>(discord: &Discord, http: &H) -> Audience {
     if discord.credential.bot().is_none() {
         return Audience::Unread(UNCHECKED.to_owned());
     }
@@ -191,7 +192,7 @@ pub(crate) async fn audience<H: Http>(discord: &Discord, http: &H) -> Audience {
 /// Who may view `channel`, as Discord's answer for it, `found`, and the
 /// further answers asked through `http` say: what the probe, which has
 /// read the channel already, asks no second time.
-pub(crate) async fn seen<H: Http>(
+pub(crate) async fn seen<H: Http + ?Sized>(
     discord: &Discord,
     http: &H,
     (channel, found): (&str, Result<Channel, String>),
@@ -206,7 +207,7 @@ pub(crate) async fn seen<H: Http>(
 
 /// The id of the server `found` is in, and the server as read through
 /// `http`; or why it is not read.
-pub(crate) async fn server<H: Http>(
+pub(crate) async fn server<H: Http + ?Sized>(
     discord: &Discord,
     http: &H,
     found: &Channel,
@@ -225,7 +226,7 @@ pub(crate) async fn server<H: Http>(
 
 /// Who may view `channel`, as Discord's answer for it, `found`, the server
 /// it is in, `placed`, and the further answers asked through `http` say.
-pub(crate) async fn within<H: Http>(
+pub(crate) async fn within<H: Http + ?Sized>(
     discord: &Discord,
     http: &H,
     (channel, found): (&str, &Channel),

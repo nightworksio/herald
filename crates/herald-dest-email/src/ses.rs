@@ -1,8 +1,11 @@
 use herald_aws::{Endpoint, Signing, Unsigned, signed};
+use herald_core::itself::USER_AGENT;
 use herald_core::{Sent, Waits, base64_of, media};
 use herald_kinds::Probe;
-use herald_ports::{DynHttp, HttpError, Method, Request, Response, Secret, SecretText};
+use herald_ports::{Answered as _, Unread};
 use jiff::Timestamp;
+use lunarlight_http::{DynHttp, Method, Request, Response};
+use lunarlight_secret::{Secret, SecretText};
 use serde_json::{Map, Value, json};
 
 use crate::email::{landed, repeatable};
@@ -120,11 +123,11 @@ pub fn regional(
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Credentials {
     /// The access key's id.
-    pub access_key_id: Secret,
+    pub access_key_id: Secret<String>,
     /// The secret access key, which leaves only as the signature it makes.
-    pub secret_access_key: Secret,
+    pub secret_access_key: Secret<String>,
     /// The session token of temporary credentials.
-    pub session_token: Option<Secret>,
+    pub session_token: Option<Secret<String>>,
 }
 
 /// Amazon SES in one region, reached with one set of credentials.
@@ -229,9 +232,10 @@ impl Ses {
         if let (Some(set), Some(fields)) = (&self.configuration_set, body.as_object_mut()) {
             fields.insert("ConfigurationSetName".to_owned(), json!(set));
         }
-        let request = Request::new(Method::Post, SecretText::plain(self.endpoint.at(SEND)))
-            .identified()
-            .body(body.to_string());
+        let request =
+            herald_ports::request(Method::Post, SecretText::plain(self.endpoint.at(SEND)))
+                .identified(USER_AGENT)
+                .body(body.to_string());
         self.signed(request, SEND, Some(media::JSON), now)
     }
 
@@ -246,7 +250,7 @@ impl Ses {
         (written, recipients): (&Written, &Recipients),
         now: Timestamp,
         waits: Waits,
-    ) -> Result<Sent, HttpError> {
+    ) -> Result<Sent, Unread> {
         let request = match self.request(written, recipients, now) {
             Ok(request) => request,
             Err(unsigned) => {
@@ -264,7 +268,8 @@ impl Ses {
     /// and sends beyond the addresses it verified.
     pub async fn probe(&self, http: &dyn DynHttp, now: Timestamp) -> Vec<Probe> {
         let request =
-            Request::new(Method::Get, SecretText::plain(self.endpoint.at(ACCOUNT))).identified();
+            herald_ports::request(Method::Get, SecretText::plain(self.endpoint.at(ACCOUNT)))
+                .identified(USER_AGENT);
         let request = match self.signed(request, ACCOUNT, None, now) {
             Ok(request) => request,
             Err(unsigned) => {
@@ -298,7 +303,7 @@ impl Ses {
                 answer.status
             ))];
         }
-        let account = serde_json::from_slice::<Value>(&answer.body).unwrap_or_default();
+        let account = serde_json::from_slice::<Value>(answer.whole()).unwrap_or_default();
         let flag = |name| account.get(name).and_then(Value::as_bool);
         let mut probes = vec![Probe::Taken];
         if flag("SendingEnabled") == Some(false) {
@@ -328,12 +333,17 @@ impl Ses {
 /// (<https://smithy.io/2.0/aws/protocols/aws-restjson1-protocol.html>,
 /// "Operation error serialization").
 pub(crate) fn error(answer: &Response) -> Option<String> {
-    let body = serde_json::from_slice::<Value>(&answer.body).unwrap_or_default();
-    let named = answer.header("x-amzn-errortype").or_else(|| {
-        ["__type", "code"]
-            .iter()
-            .find_map(|field| body.get(field).and_then(Value::as_str))
-    })?;
+    let body = serde_json::from_slice::<Value>(answer.whole()).unwrap_or_default();
+    let named = answer
+        .headers
+        .get("x-amzn-errortype")
+        .map(|value| value.expose().to_string())
+        .or_else(|| {
+            ["__type", "code"]
+                .iter()
+                .find_map(|field| body.get(field).and_then(Value::as_str))
+                .map(ToOwned::to_owned)
+        })?;
     let named = named.split(':').next().unwrap_or_default();
     let named = named.split_once('#').map_or(named, |(_, shape)| shape);
     repeatable(named).then(|| named.to_owned())

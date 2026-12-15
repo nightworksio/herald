@@ -24,9 +24,12 @@ use herald_config::{Config, Uses};
 use herald_core::media;
 use herald_environment::{EnvSecrets, SystemClock};
 use herald_flows::{Admission, Inbound, Reply};
-use herald_ports::{Clock as _, Http, Method, Request, Secret, SecretText, Secrets as _};
+use herald_ports::{Answered as _, Answering as _};
 use herald_server::Heard;
 use jiff::Timestamp;
+use lunarlight_clock::Clock as _;
+use lunarlight_http::{Method, Request};
+use lunarlight_secret::{Secret, SecretText, Secrets as _};
 use serde_json::{Value, json};
 
 use super::output::Logged;
@@ -76,9 +79,9 @@ enum Unread {
 /// The function's region and its role's credentials, as Lambda sets them.
 struct Role {
     region: String,
-    access_key_id: Secret,
-    secret_access_key: Secret,
-    session_token: Option<Secret>,
+    access_key_id: Secret<String>,
+    secret_access_key: Secret<String>,
+    session_token: Option<Secret<String>>,
 }
 
 impl Role {
@@ -97,9 +100,9 @@ impl Role {
         }
         Ok(Self {
             region,
-            access_key_id: secrets.secret(id).await.map_err(|_| Unread::Unset(id))?,
-            secret_access_key: secrets.secret(key).await.map_err(|_| Unread::Unset(key))?,
-            session_token: secrets.secret(token).await.ok(),
+            access_key_id: secrets.get(id).await.map_err(|_| Unread::Unset(id))?,
+            secret_access_key: secrets.get(key).await.map_err(|_| Unread::Unset(key))?,
+            session_token: secrets.get(token).await.ok(),
         })
     }
 
@@ -199,7 +202,8 @@ impl Handing {
     fn invocation(&self, event: Vec<u8>, now: Timestamp) -> Result<Request, Unsigned> {
         let path = format!("/2015-03-31/functions/{}/invocations", self.function);
         let request =
-            Request::new(Method::Post, SecretText::plain(self.endpoint.at(&path))).body(event);
+            herald_ports::request(Method::Post, SecretText::plain(self.endpoint.at(&path)))
+                .body(event);
         self.role.signed(
             request,
             (&self.endpoint, &path),
@@ -233,7 +237,8 @@ pub(crate) async fn managed(
         .map_err(|why| format!("{SECRETS_ARN} names a secret, and {why}"))?;
     let http = connect.reach(endpoint.url())?;
     let body = json!({ "SecretId": arn }).to_string().into_bytes();
-    let request = Request::new(Method::Post, SecretText::plain(endpoint.at("/"))).body(body);
+    let request =
+        herald_ports::request(Method::Post, SecretText::plain(endpoint.at("/"))).body(body);
     let request = role.signed(
         request,
         (&endpoint, "/"),
@@ -244,17 +249,17 @@ pub(crate) async fn managed(
     let unread = |why: String| format!("the secret {arn} could not be read: {why}");
     let request = request.map_err(|unsigned| unread(unsigned.to_string()))?;
     let response = http
-        .send(request)
+        .answer(request)
         .await
         .map_err(|error| unread(error.to_string()))?;
     if !response.succeeded() {
         return Err(unread(format!(
             "Secrets Manager answered {}{}",
             response.status,
-            refusal(&response.body)
+            refusal(response.whole())
         )));
     }
-    held(arn, &response.body)
+    held(arn, response.whole())
 }
 
 /// The kind of error Secrets Manager's answer `body` names, after a colon,
@@ -413,11 +418,11 @@ impl Function<'_, '_> {
     /// runtime API cannot be reached.
     async fn run(self) -> u8 {
         loop {
-            let next = Request::new(
+            let next = herald_ports::request(
                 Method::Get,
                 SecretText::plain(format!("{}/{VERSION}/runtime/invocation/next", self.api)),
             );
-            let invoked = match self.runtime.send(next).await {
+            let invoked = match self.runtime.answer(next).await {
                 Ok(invoked) if invoked.succeeded() => invoked,
                 Ok(invoked) => {
                     self.log(&Told::error(format!(
@@ -434,10 +439,11 @@ impl Function<'_, '_> {
                 }
             };
             let id = invoked
-                .header("Lambda-Runtime-Aws-Request-Id")
-                .unwrap_or_default()
-                .to_owned();
-            let event: Value = serde_json::from_slice(&invoked.body).unwrap_or(Value::Null);
+                .headers
+                .get("Lambda-Runtime-Aws-Request-Id")
+                .map(|value| value.expose().to_string())
+                .unwrap_or_default();
+            let event: Value = serde_json::from_slice(invoked.whole()).unwrap_or(Value::Null);
             let (path, body) = match Box::pin(self.invoked(&event)).await {
                 Ok(answer) => ("response", answer),
                 Err(why) => {
@@ -448,7 +454,7 @@ impl Function<'_, '_> {
                     )
                 }
             };
-            let done = Request::new(
+            let done = herald_ports::request(
                 Method::Post,
                 SecretText::plain(format!(
                     "{}/{VERSION}/runtime/invocation/{id}/{path}",
@@ -457,7 +463,7 @@ impl Function<'_, '_> {
             )
             .header("Content-Type", SecretText::plain(media::JSON))
             .body(body.to_string().into_bytes());
-            if let Err(error) = self.runtime.send(done).await {
+            if let Err(error) = self.runtime.answer(done).await {
                 self.log(&Told::error(format!(
                     "the answer to {id} could not be given: {error}"
                 )));
@@ -521,7 +527,10 @@ impl Function<'_, '_> {
                 )));
             } else {
                 let sent = match handing.invocation(event, now) {
-                    Ok(request) => http.send(request).await.map_err(|error| error.to_string()),
+                    Ok(request) => http
+                        .answer(request)
+                        .await
+                        .map_err(|error| error.to_string()),
                     Err(unsigned) => Err(unsigned.to_string()),
                 };
                 match sent {

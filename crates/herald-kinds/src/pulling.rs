@@ -1,8 +1,10 @@
 use std::fmt;
 
 use herald_core::{Cursor, Grant, KindSpecs, Polled};
-use herald_ports::{Boxed, DynHttp, DynVerifier};
+use herald_ports::Boxed;
 use jiff::Timestamp;
+use lunarlight_crypto::DynVerifier;
+use lunarlight_http::DynHttp;
 
 /// One Ed25519 public key.
 pub type PublicKey = [u8; 32];

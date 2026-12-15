@@ -3,9 +3,9 @@
 
 use herald_core::{Delivery, Entry, Facts, Sent, Step};
 use herald_dest_discord::{Credential, Discord, RouteOptions};
-use herald_ports::Secret;
 use herald_testing::sample::{self, announcement};
 use herald_testing::{Answer, Exchange, Fixture, Recorded, Replay};
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 const CHANNEL: &str = "1566184281406177531";
@@ -13,11 +13,11 @@ const POST: &str = "1566200000000000001";
 const CHUNK: &str = "1566200000000000002";
 const THREAD: &str = "1566200000000000009";
 const API: &str = "https://discord.com/api/v10";
-const HOOK: &str = "«secret:HERALD_DISCORD_WEBHOOK»";
+const HOOK: &str = "[REDACTED:HERALD_DISCORD_WEBHOOK]";
 
 fn bot(forum: bool) -> Discord {
     Discord::new(
-        Credential::Bot(Secret::new("HERALD_DISCORD_TOKEN", "test-token")),
+        Credential::Bot(Secret::named("HERALD_DISCORD_TOKEN", "test-token")),
         RouteOptions {
             channel: Some(CHANNEL.to_owned()),
             forum,
@@ -30,7 +30,7 @@ fn bot(forum: bool) -> Discord {
 
 fn webhook() -> Discord {
     Discord::new(
-        Credential::Webhook(Secret::new(
+        Credential::Webhook(Secret::named(
             "HERALD_DISCORD_WEBHOOK",
             "https://discord.com/api/webhooks/1/hook",
         )),

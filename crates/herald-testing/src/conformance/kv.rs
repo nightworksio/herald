@@ -1,11 +1,10 @@
-use herald_ports::{Kv, KvError, Pair, Stamped};
+use lunarlight_store::{Kv, Pair, Stamped, StoreError};
 
 use super::{Checks, Failure};
 
-impl From<KvError> for Failure {
-    fn from(error: KvError) -> Self {
-        Self(format!("the key-value store failed: {error}"))
-    }
+/// What the key-value store `answered`, or the suite's failure for its error.
+fn answered<T>(answered: Result<T, StoreError>) -> Result<T, Failure> {
+    answered.map_err(|error| Failure(format!("the key-value store failed: {error}")))
 }
 
 /// The first part of every key the suite writes, so it shares a store with
@@ -33,12 +32,15 @@ const VALUE: [u8; 4] = [0, 0xff, b'\n', 0x80];
 pub async fn kv_conformance<K: Kv>(kv: &K) -> Result<(), Failure> {
     let mut checks = Checks::default();
     let kept = key(&["kept", "one"]);
-    checks.ensure(kv.get(&kept).await?.is_none(), "a key never set was found");
-    let Some(first) = kv.set_if(&kept, VALUE.to_vec(), None).await? else {
+    checks.ensure(
+        answered(kv.get(&kept).await)?.is_none(),
+        "a key never set was found",
+    );
+    let Some(first) = answered(kv.set_if(&kept, VALUE.to_vec(), None).await)? else {
         return Err(Failure("a key was not set where it was absent".to_owned()));
     };
     checks.ensure(
-        kv.get(&kept).await?
+        answered(kv.get(&kept).await)?
             == Some(Stamped {
                 value: VALUE.to_vec(),
                 versionstamp: first.clone(),
@@ -46,12 +48,13 @@ pub async fn kv_conformance<K: Kv>(kv: &K) -> Result<(), Failure> {
         "a value set was not read back as set, at its versionstamp",
     );
     checks.ensure(
-        kv.set_if(&kept, b"again".to_vec(), None).await?.is_none(),
+        answered(kv.set_if(&kept, b"again".to_vec(), None).await)?.is_none(),
         "a key was set as absent where it holds a value",
     );
-    let Some(second) = kv
-        .set_if(&kept, b"second".to_vec(), Some(first.clone()))
-        .await?
+    let Some(second) = answered(
+        kv.set_if(&kept, b"second".to_vec(), Some(first.clone()))
+            .await,
+    )?
     else {
         return Err(Failure(
             "a value was not set against its versionstamp".to_owned(),
@@ -59,45 +62,47 @@ pub async fn kv_conformance<K: Kv>(kv: &K) -> Result<(), Failure> {
     };
     checks.ensure(second != first, "a value set again kept its versionstamp");
     checks.ensure(
-        kv.set_if(&kept, b"stale".to_vec(), Some(first.clone()))
-            .await?
-            .is_none(),
+        answered(
+            kv.set_if(&kept, b"stale".to_vec(), Some(first.clone()))
+                .await,
+        )?
+        .is_none(),
         "a value was set against a versionstamp it no longer has",
     );
     checks.ensure(
-        !kv.delete_if(&kept, first).await?,
+        !answered(kv.delete_if(&kept, first).await)?,
         "a key was deleted against a versionstamp it no longer has",
     );
     checks.ensure(
-        kv.get(&kept).await?.map(|stamped| stamped.value) == Some(b"second".to_vec()),
+        answered(kv.get(&kept).await)?.map(|stamped| stamped.value) == Some(b"second".to_vec()),
         "a refused write or delete changed the value",
     );
     checks.ensure(
-        kv.delete_if(&kept, second.clone()).await?,
+        answered(kv.delete_if(&kept, second.clone()).await)?,
         "a key was not deleted against its versionstamp",
     );
     checks.ensure(
-        kv.get(&kept).await?.is_none(),
+        answered(kv.get(&kept).await)?.is_none(),
         "a deleted key was still found",
     );
     checks.ensure(
-        kv.list(&key(&["kept"])).await?.is_empty(),
+        answered(kv.list(&key(&["kept"])).await)?.is_empty(),
         "a deleted key was still listed",
     );
     checks.ensure(
-        !kv.delete_if(&kept, second.clone()).await?,
+        !answered(kv.delete_if(&kept, second.clone()).await)?,
         "a deleted key was deleted again",
     );
-    let again = kv.set_if(&kept, b"again".to_vec(), None).await?;
+    let again = answered(kv.set_if(&kept, b"again".to_vec(), None).await)?;
     checks.ensure(
         again.is_some_and(|again| again != second),
         "a deleted key was not set again where it was absent, at a new versionstamp",
     );
-    listed(kv, &mut checks).await?;
+    answered(listed(kv, &mut checks).await)?;
     checks.done()
 }
 
-async fn listed<K: Kv>(kv: &K, checks: &mut Checks) -> Result<(), KvError> {
+async fn listed<K: Kv>(kv: &K, checks: &mut Checks) -> Result<(), StoreError> {
     let under = [
         (key(&["listed", "a"]), b"a".to_vec()),
         (key(&["listed", "b", "c"]), b"c".to_vec()),

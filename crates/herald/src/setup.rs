@@ -10,7 +10,9 @@ use herald_config::Config;
 use herald_core::DestinationName;
 use herald_environment::EnvSecrets;
 use herald_kinds::{Made, Served, Setup, SetupStep, SetupTask};
-use herald_ports::{Http, Request, Response, Secrets};
+use herald_ports::Answering as _;
+use lunarlight_http::{Request, Response};
+use lunarlight_secret::Secrets;
 
 use super::cli::{Discording, Matrixing, Setting, Slacking};
 use super::output::say;
@@ -58,7 +60,9 @@ fn chosen<'a>(
 
 async fn sent(connect: Connect<'_>, base: &str, request: Request) -> Result<Response, String> {
     let http = connect.reach(base)?;
-    http.send(request).await.map_err(|error| error.to_string())
+    http.answer(request)
+        .await
+        .map_err(|error| error.to_string())
 }
 
 /// The destination `setting` names set up as it asks, its secrets read from
@@ -116,7 +120,7 @@ pub(crate) async fn set_up(
     for named in needs.secrets {
         read.push(
             secrets
-                .secret(&named.secret)
+                .get(&named.secret)
                 .await
                 .map_err(|error| error.to_string())?,
         );

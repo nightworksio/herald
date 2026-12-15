@@ -216,23 +216,6 @@ impl LinkKeys for Raced {
     }
 }
 
-/// A host that signs nothing.
-struct Unsigning;
-
-impl Signer for Unsigning {
-    async fn sign(&self, _: Algorithm, key: &Secret, _: &[u8]) -> Result<Vec<u8>, CryptoError> {
-        Err(CryptoError::Unsealable {
-            name: key.name().to_owned(),
-        })
-    }
-
-    async fn public(&self, _: Algorithm, key: &Secret) -> Result<Vec<u8>, CryptoError> {
-        Err(CryptoError::Unsealable {
-            name: key.name().to_owned(),
-        })
-    }
-}
-
 #[test]
 fn a_key_another_run_kept_first_is_the_one_read() {
     let raced = Raced(AtomicBool::new(false));
@@ -288,7 +271,7 @@ fn a_link_is_not_made_past_the_last_time_or_by_a_host_that_cannot_sign() {
             .starts_with("a link made now cannot end: ")
     );
     assert_eq!(
-        pollster::block_on(signed_link(&Unsigning, &kept, at())),
-        Err("the status page's link could not be signed: nothing can be sealed under the secret the status page's link key on this host".to_owned())
+        pollster::block_on(signed_link(&Signing(false, Broken::Key), &kept, at())),
+        Err("the status page's link could not be signed: the key the status page's link key is refused here: its size, or a number in it, is not one this implementation signs, verifies, agrees or seals with".to_owned())
     );
 }

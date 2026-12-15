@@ -4,8 +4,8 @@
 //! what it is told to and passes on what Discord sends.
 
 use herald_core::{DestinationName, socket_under};
-use herald_ports::{Secret, SecretText};
 use jiff::SignedDuration;
+use lunarlight_secret::{Secret, SecretText};
 use serde_json::{Value, json};
 
 use crate::interact::{Interacting, Received};
@@ -65,7 +65,7 @@ pub enum Effect {
 /// One session with Discord's gateway.
 #[derive(Debug, Clone)]
 pub struct Gateway {
-    token: Secret,
+    token: Secret<String>,
     domains: Vec<String>,
     os: String,
     sequence: Option<u64>,
@@ -79,7 +79,7 @@ impl Gateway {
     /// A session for the bot whose token is `token`, resuming only under
     /// `domains`.
     #[must_use]
-    pub fn new(token: Secret, domains: &[&str]) -> Self {
+    pub fn new(token: Secret<String>, domains: &[&str]) -> Self {
         Self {
             token,
             domains: domains.iter().map(|domain| (*domain).to_owned()).collect(),
@@ -244,13 +244,13 @@ impl Gateway {
 /// that no frame shown in a log carries it.
 const TOKEN: &str = "\u{0}herald-token\u{0}";
 
-fn framed(value: &Value, token: &Secret) -> SecretText {
+fn framed(value: &Value, token: &Secret<String>) -> SecretText {
     let written = value.to_string();
     let placeholder = serde_json::to_string(TOKEN).unwrap_or_default();
     match written.split_once(&placeholder) {
         Some((before, after)) => SecretText::plain(format!("{before}\""))
-            .then_secret(token.clone())
-            .then(format!("\"{after}")),
+            .and_secret(token.clone())
+            .and(format!("\"{after}")),
         None => SecretText::plain(written),
     }
 }

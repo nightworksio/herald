@@ -6,11 +6,12 @@
 
 use std::future::{Future, ready};
 
-use herald_ports::{Answers, Changed, Secret, Sql, SqlError, Statement, Value};
 #[cfg(feature = "spin")]
 use herald_ports::{Infer, InferError, Inference};
 #[cfg(feature = "spin")]
 use jiff::SignedDuration;
+use lunarlight_secret::Secret;
+use lunarlight_store::{Answer, Answers, Dialect, Sql, Statement, StoreError, Value};
 
 use herald_pieces::{STORE, joined, spin_name};
 #[cfg(feature = "spin")]
@@ -28,16 +29,17 @@ fn lite(value: Value) -> sqlite::Value {
         Value::Null => sqlite::Value::Null,
         Value::Integer(number) => sqlite::Value::Integer(number),
         Value::Text(text) => sqlite::Value::Text(text),
+        Value::Bytes(bytes) => sqlite::Value::Blob(bytes),
     }
 }
 
 #[cfg(feature = "spin")]
-fn from_lite(value: sqlite::Value) -> Result<Value, SqlError> {
+fn from_lite(value: sqlite::Value) -> Result<Value, StoreError> {
     match value {
         sqlite::Value::Null => Ok(Value::Null),
         sqlite::Value::Integer(number) => Ok(Value::Integer(number)),
         sqlite::Value::Text(text) => Ok(Value::Text(text)),
-        sqlite::Value::Real(_) | sqlite::Value::Blob(_) => Err(SqlError::unavailable(UNKEPT)),
+        sqlite::Value::Real(_) | sqlite::Value::Blob(_) => Err(StoreError::refused(UNKEPT)),
     }
 }
 
@@ -46,10 +48,11 @@ fn parameter(value: Value) -> pg::ParameterValue {
         Value::Null => pg::ParameterValue::DbNull,
         Value::Integer(number) => pg::ParameterValue::Int64(number),
         Value::Text(text) => pg::ParameterValue::Str(text),
+        Value::Bytes(bytes) => pg::ParameterValue::Binary(bytes),
     }
 }
 
-fn from_pg(value: pg::DbValue) -> Result<Value, SqlError> {
+fn from_pg(value: pg::DbValue) -> Result<Value, StoreError> {
     Ok(match value {
         pg::DbValue::DbNull => Value::Null,
         pg::DbValue::Boolean(flag) => Value::Integer(i64::from(flag)),
@@ -58,7 +61,7 @@ fn from_pg(value: pg::DbValue) -> Result<Value, SqlError> {
         pg::DbValue::Int32(number) => Value::Integer(i64::from(number)),
         pg::DbValue::Int64(number) | pg::DbValue::Timestamp(number) => Value::Integer(number),
         pg::DbValue::Str(text) => Value::Text(text),
-        _ => return Err(SqlError::unavailable(UNKEPT)),
+        _ => return Err(StoreError::refused(UNKEPT)),
     })
 }
 
@@ -66,25 +69,30 @@ fn from_pg(value: pg::DbValue) -> Result<Value, SqlError> {
 /// where they all ran, rolled back where one failed, its error kept and
 /// the rollback's added where that failed too.
 fn finished(
-    done: Result<Vec<Changed>, SqlError>,
-    simple: impl Fn(&str) -> Result<(), SqlError>,
-) -> Result<Vec<Changed>, SqlError> {
+    done: Result<Vec<Answer>, StoreError>,
+    simple: impl Fn(&str) -> Result<(), StoreError>,
+) -> Result<Vec<Answer>, StoreError> {
     match done {
         Ok(answers) => simple("COMMIT").map(|()| answers),
-        Err(SqlError::Unavailable { reason }) => Err(match simple("ROLLBACK") {
-            Ok(()) => SqlError::Unavailable { reason },
-            Err(SqlError::Unavailable { reason: rollback }) => SqlError::unavailable(format_args!(
-                "{reason}; the rollback failed too: {rollback}"
-            )),
+        Err(error) => Err(match simple("ROLLBACK") {
+            Ok(()) => error,
+            Err(rollback) => {
+                let reason = format!(
+                    "{}; the rollback failed too: {}",
+                    error.reason(),
+                    rollback.reason()
+                );
+                error.with_reason(reason)
+            }
         }),
     }
 }
 
 #[cfg(feature = "spin")]
-fn counted(connection: &sqlite::Connection, sql: &str) -> Result<u64, SqlError> {
+fn counted(connection: &sqlite::Connection, sql: &str) -> Result<u64, StoreError> {
     let counted = connection
         .execute(sql, &[])
-        .map_err(|error| SqlError::unavailable(format_args!("{error:?}")))?;
+        .map_err(|error| StoreError::unavailable(format_args!("{error:?}")))?;
     Ok(
         match counted.rows.first().and_then(|row| row.values.first()) {
             Some(sqlite::Value::Integer(count)) => u64::try_from(*count).unwrap_or(0),
@@ -94,14 +102,14 @@ fn counted(connection: &sqlite::Connection, sql: &str) -> Result<u64, SqlError> 
 }
 
 #[cfg(feature = "spin")]
-fn sqlite_ran(connection: &sqlite::Connection, statement: Statement) -> Result<Changed, SqlError> {
+fn sqlite_ran(connection: &sqlite::Connection, statement: Statement) -> Result<Answer, StoreError> {
     let parameters = statement.params.into_iter().map(lite).collect::<Vec<_>>();
     let before = counted(connection, "SELECT total_changes()")?;
     let answered = connection
         .execute(&statement.sql, &parameters)
-        .map_err(|error| SqlError::unavailable(format_args!("{error:?}")))?;
+        .map_err(|error| StoreError::unavailable(format_args!("{error:?}")))?;
     if statement.answers == Answers::Rows {
-        return Ok(Changed {
+        return Ok(Answer {
             rows: answered
                 .rows
                 .into_iter()
@@ -115,13 +123,13 @@ fn sqlite_ran(connection: &sqlite::Connection, statement: Statement) -> Result<C
     } else {
         counted(connection, "SELECT changes()")?
     };
-    Ok(Changed {
+    Ok(Answer {
         rows: Vec::new(),
         changed,
     })
 }
 
-fn postgres_ran(connection: &pg::Connection, statement: Statement) -> Result<Changed, SqlError> {
+fn postgres_ran(connection: &pg::Connection, statement: Statement) -> Result<Answer, StoreError> {
     let parameters = statement
         .params
         .into_iter()
@@ -130,18 +138,18 @@ fn postgres_ran(connection: &pg::Connection, statement: Statement) -> Result<Cha
     if statement.answers == Answers::Rows {
         let answered = connection
             .query(&statement.sql, &parameters)
-            .map_err(|error| SqlError::unavailable(format_args!("{error:?}")))?;
+            .map_err(|error| StoreError::unavailable(format_args!("{error:?}")))?;
         let rows = answered
             .rows
             .into_iter()
             .map(|row| row.into_iter().map(from_pg).collect())
             .collect::<Result<_, _>>()?;
-        return Ok(Changed { rows, changed: 0 });
+        return Ok(Answer { rows, changed: 0 });
     }
     let changed = connection
         .execute(&statement.sql, &parameters)
-        .map_err(|error| SqlError::unavailable(format_args!("{error:?}")))?;
-    Ok(Changed {
+        .map_err(|error| StoreError::unavailable(format_args!("{error:?}")))?;
+    Ok(Answer {
         rows: Vec::new(),
         changed,
     })
@@ -155,21 +163,21 @@ pub(super) enum SpinSql {
         label: String,
         busy: SignedDuration,
     },
-    Postgres(Secret),
+    Postgres(Secret<String>),
 }
 
 impl SpinSql {
-    fn ran(&self, statements: Vec<Statement>) -> Result<Vec<Changed>, SqlError> {
+    fn ran(&self, statements: Vec<Statement>) -> Result<Vec<Answer>, StoreError> {
         match self {
             #[cfg(feature = "spin")]
             Self::Sqlite { label, busy } => {
                 let connection = sqlite::Connection::open(label)
-                    .map_err(|error| SqlError::unavailable(format_args!("{error:?}")))?;
+                    .map_err(|error| StoreError::unavailable(format_args!("{error:?}")))?;
                 let simple = |sql: &str| {
                     connection
                         .execute(sql, &[])
                         .map(|_| ())
-                        .map_err(|error| SqlError::unavailable(format_args!("{error:?}")))
+                        .map_err(|error| StoreError::unavailable(format_args!("{error:?}")))
                 };
                 simple(&format!(
                     "PRAGMA busy_timeout = {}",
@@ -184,12 +192,12 @@ impl SpinSql {
             }
             Self::Postgres(address) => {
                 let connection = pg::Connection::open(address.expose())
-                    .map_err(|error| SqlError::unavailable(format_args!("{error:?}")))?;
+                    .map_err(|error| StoreError::unavailable(format_args!("{error:?}")))?;
                 let simple = |sql: &str| {
                     connection
                         .execute(sql, &[])
                         .map(|_| ())
-                        .map_err(|error| SqlError::unavailable(format_args!("{error:?}")))
+                        .map_err(|error| StoreError::unavailable(format_args!("{error:?}")))
                 };
                 simple("BEGIN")?;
                 let done = statements
@@ -203,10 +211,18 @@ impl SpinSql {
 }
 
 impl Sql for SpinSql {
+    fn dialect(&self) -> Dialect {
+        match self {
+            #[cfg(feature = "spin")]
+            Self::Sqlite { .. } => Dialect::Sqlite,
+            Self::Postgres(_) => Dialect::Postgres,
+        }
+    }
+
     fn transaction(
         &self,
         statements: Vec<Statement>,
-    ) -> impl Future<Output = Result<Vec<Changed>, SqlError>> + Send {
+    ) -> impl Future<Output = Result<Vec<Answer>, StoreError>> + Send {
         ready(self.ran(statements))
     }
 }

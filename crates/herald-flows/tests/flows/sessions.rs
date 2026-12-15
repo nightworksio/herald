@@ -14,9 +14,12 @@ use herald_core::{DestinationName, Kind, Latest, RouteId, Shown};
 use herald_flows::{
     Connected, Did, Job, Ports, Serving, Sessions, Taker, Webhooks, Worked, prepare, work,
 };
-use herald_ports::{Announcements, Frame, Http, HttpError, Positions, Request, Response, Timer};
+use herald_ports::{Announcements, Positions};
 use herald_records::MemoryKeyring;
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner, FakeVerifier, ScriptedSockets};
+use lunarlight_clock::Timer;
+use lunarlight_http::{Headers, Http, HttpError, Request, Response, UnansweredKind};
+use lunarlight_socket::Received;
 use serde_json::{Value, json};
 use tokio::sync::Notify;
 
@@ -26,7 +29,7 @@ const APPLICATION: &str = "123456789012345678";
 const CHANNEL: &str = "323456789012345678";
 const GUILD: &str = "223456789012345678";
 const ROLE: &str = "523456789012345678";
-const TOKEN: &str = "«secret:the interaction's token»";
+const TOKEN: &str = "[REDACTED:the interaction's token]";
 const KEY: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
 /// A config whose one destination, `kind`, holds a session: `discord on
@@ -206,18 +209,16 @@ impl Http for Answers {
             found.and_then(|index| script.remove(index))
         };
         let Some((_, answer)) = next else {
-            return Err(HttpError::Unreachable {
-                reason: format!("nothing scripted for {line}"),
-            });
+            return Err(HttpError::new(
+                UnansweredKind::Broken,
+                &request.url,
+                herald_testing::UNSCRIPTED,
+            ));
         };
         let Some((status, body)) = answer else {
             return std::future::pending().await;
         };
-        Ok(Response {
-            status,
-            headers: Vec::new(),
-            body: body.into_bytes(),
-        })
+        Ok(Response::new(status, Headers::new(), body.into_bytes()))
     }
 }
 
@@ -397,11 +398,11 @@ const ENDED: &str = "every session stopped";
 /// The harness's clock.
 const NOW: &str = "2027-01-15T08:00:00Z";
 
-fn text(value: &Value) -> Frame {
-    Frame::Text(value.to_string())
+fn text(value: &Value) -> Received {
+    Received::Text(value.to_string())
 }
 
-fn interaction(kind: u64, data: &Value) -> Frame {
+fn interaction(kind: u64, data: &Value) -> Received {
     text(&json!({ "op": 0, "s": 2, "t": "INTERACTION_CREATE", "d": {
         "id": "900",
         "token": "tok",
@@ -413,7 +414,7 @@ fn interaction(kind: u64, data: &Value) -> Frame {
     }}))
 }
 
-fn in_guild(kind: u64, data: &Value) -> Frame {
+fn in_guild(kind: u64, data: &Value) -> Received {
     text(&json!({ "op": 0, "s": 2, "t": "INTERACTION_CREATE", "d": {
         "id": "900",
         "token": "tok",
@@ -426,11 +427,11 @@ fn in_guild(kind: u64, data: &Value) -> Frame {
     }}))
 }
 
-fn hello(every: u64) -> Frame {
+fn hello(every: u64) -> Received {
     text(&json!({ "op": 10, "d": { "heartbeat_interval": every } }))
 }
 
-fn ready() -> Frame {
+fn ready() -> Received {
     text(&json!({ "op": 0, "s": 1, "t": "READY", "d": {
         "session_id": "session",
         "resume_gateway_url": "wss://resume.discord.gg",
@@ -491,7 +492,12 @@ async fn the_gateway_identifies_answers_a_command_and_its_completions_then_stops
 async fn a_gateway_told_to_reconnect_resumes_and_stops_on_a_close_reconnecting_cannot_help() {
     let sockets = ScriptedSockets::opening(vec![
         Ok(vec![hello(60_000), ready(), text(&json!({ "op": 7 }))]),
-        Ok(vec![hello(60_000), Frame::Closed(Some(4014))]),
+        Ok(vec![
+            hello(60_000),
+            Received::Heard,
+            Received::Binary(vec![1]),
+            Received::Closed(Some(4014)),
+        ]),
     ]);
     let world = World::new("discord", Answers::default(), sockets.clone()).await;
     let heard = world.served(4, |line| line.contains("4014")).await;
@@ -502,6 +508,9 @@ async fn a_gateway_told_to_reconnect_resumes_and_stops_on_a_close_reconnecting_c
             "wss://resume.discord.gg/?v=10&encoding=json"
         ]
     );
+    for handshake in sockets.handshakes() {
+        assert_eq!((handshake.most, handshake.cleartext), (64 << 20, false));
+    }
     assert_eq!(sent(&sockets), [2, 6]);
     assert!(
         heard
@@ -515,15 +524,18 @@ async fn a_gateway_told_to_reconnect_resumes_and_stops_on_a_close_reconnecting_c
 #[tokio::test(start_paused = true)]
 async fn a_gateway_that_cannot_be_reached_or_leaves_a_beat_unacknowledged_reconnects() {
     let sockets = ScriptedSockets::opening(vec![
-        Err(HttpError::TimedOut),
+        Err(herald_testing::late()),
         Ok(vec![hello(1_000)]),
-        Ok(vec![Frame::Closed(Some(4004))]),
+        Ok(vec![Received::Closed(Some(4004))]),
     ]);
     let world = World::new("discord", Answers::default(), sockets.clone()).await;
     let heard = world.served(4, |line| line.contains("4004")).await;
     assert!(
-        heard.iter().any(|line| line
-            == "discord: Discord's gateway could not be reached: the host did not answer in time"),
+        heard.iter().any(|line| *line
+            == format!(
+                "discord: Discord's gateway could not be reached: {}",
+                herald_testing::late()
+            )),
         "{heard:?}"
     );
     assert_eq!(sockets.opened().len(), 3);
@@ -564,7 +576,7 @@ async fn completions_that_cannot_be_sent_are_said_and_a_ping_passes() {
         .await;
     assert!(
         heard.iter().any(|line| line
-            .starts_with("discord: completions could not be sent: the host could not be reached")),
+            .starts_with("discord: completions could not be sent: https://discord.com/api/v10/interactions/900/[REDACTED]/callback broke off before it answered")),
         "{heard:?}"
     );
 }
@@ -593,7 +605,7 @@ async fn a_gateway_that_stops_finishes_the_answers_it_was_giving() {
     let sockets = ScriptedSockets::opening(vec![Ok(vec![
         hello(60_000),
         interaction(2, &json!({ "name": "latest" })),
-        Frame::Closed(Some(4004)),
+        Received::Closed(Some(4004)),
     ])]);
     let answers = Answers::of(vec![
         answer(&format!("/interactions/900/{TOKEN}/callback"), 204, ""),
@@ -667,9 +679,9 @@ async fn a_command_taken_up_just_before_the_gateway_is_lost_is_deferred_while_it
         Ok(vec![
             hello(60_000),
             interaction(2, &json!({ "name": "latest" })),
-            Frame::Closed(None),
+            Received::Closed(None),
         ]),
-        Err(HttpError::TimedOut),
+        Err(herald_testing::late()),
     ]);
     let answers = Answers::of(vec![
         answer(&format!("/interactions/900/{TOKEN}/callback"), 204, ""),
@@ -696,8 +708,8 @@ async fn a_command_taken_up_just_before_the_gateway_is_lost_is_deferred_while_it
     assert!(answered < unreached, "{heard:?}");
 }
 
-fn envelope(text: &str) -> Frame {
-    Frame::Text(
+fn envelope(text: &str) -> Received {
+    Received::Text(
         json!({ "envelope_id": "e1", "type": "slash_commands", "payload": {
             "command": "/herald",
             "text": text,
@@ -713,7 +725,7 @@ fn envelope(text: &str) -> Frame {
 async fn socket_mode_acknowledges_answers_and_reopens_when_slack_disconnects() {
     let sockets = ScriptedSockets::opening(vec![Ok(vec![
         envelope("latest"),
-        Frame::Text(r#"{"type": "disconnect"}"#.to_owned()),
+        Received::Text(r#"{"type": "disconnect"}"#.to_owned()),
     ])]);
     let answers = Answers::of(vec![
         answer(
@@ -721,7 +733,7 @@ async fn socket_mode_acknowledges_answers_and_reopens_when_slack_disconnects() {
             200,
             r#"{"ok": true, "url": "wss://wss-primary.slack.com/link"}"#,
         ),
-        answer("«secret:the command's response URL»", 200, "ok"),
+        answer("[REDACTED:the command's response URL]", 200, "ok"),
         answer(
             "/apps.connections.open",
             200,
@@ -737,9 +749,11 @@ async fn socket_mode_acknowledges_answers_and_reopens_when_slack_disconnects() {
 
 #[tokio::test(start_paused = true)]
 async fn socket_mode_that_refuses_an_acknowledgement_or_cannot_be_opened_reopens() {
-    let sockets =
-        ScriptedSockets::opening(vec![Ok(vec![envelope("latest")]), Err(HttpError::TimedOut)])
-            .refusing_after(0);
+    let sockets = ScriptedSockets::opening(vec![
+        Ok(vec![envelope("latest")]),
+        Err(herald_testing::late()),
+    ])
+    .refusing_after(0);
     let opening = || {
         answer(
             "/apps.connections.open",
@@ -750,7 +764,7 @@ async fn socket_mode_that_refuses_an_acknowledgement_or_cannot_be_opened_reopens
     let answers = Answers::of(vec![opening(), opening()]);
     let world = World::new("slack", answers, sockets.clone()).await;
     let heard = world
-        .served(4, |line| line.contains("nothing scripted"))
+        .served(4, |line| line.contains("broke off before it answered"))
         .await;
     assert_eq!(sockets.opened().len(), 2, "{heard:?}");
     assert!(sockets.sent().is_empty(), "{heard:?}");
@@ -761,8 +775,11 @@ async fn socket_mode_that_refuses_an_acknowledgement_or_cannot_be_opened_reopens
     assert_eq!(
         opened,
         [
-            "the host did not answer in time",
-            "the host could not be reached: nothing scripted for POST https://slack.com/api/apps.connections.open",
+            herald_testing::late().to_string(),
+            format!(
+                "https://slack.com/api/apps.connections.open broke off before it answered: {}",
+                herald_testing::UNSCRIPTED
+            ),
         ],
         "{heard:?}"
     );
@@ -790,15 +807,15 @@ async fn a_sync_the_homeserver_answers_unreadably_or_not_at_all_is_tried_again()
         .filter(|line| line.starts_with("matrix: the homeserver could not be synced: "))
         .collect();
     assert_eq!(failed.len(), 2, "{heard:?}");
-    assert!(failed[1].contains("nothing scripted"), "{heard:?}");
+    assert!(failed[1].contains(herald_testing::UNSCRIPTED), "{heard:?}");
 }
 
 #[tokio::test(start_paused = true)]
 async fn socket_mode_waits_longer_after_each_connection_slack_does_not_greet() {
-    let closed = || Ok(vec![Frame::Closed(None)]);
+    let closed = || Ok(vec![Received::Closed(None)]);
     let greeted = Ok(vec![
-        Frame::Text(r#"{"type": "hello"}"#.to_owned()),
-        Frame::Closed(None),
+        Received::Text(r#"{"type": "hello"}"#.to_owned()),
+        Received::Closed(None),
     ]);
     let sockets = ScriptedSockets::opening(vec![closed(), closed(), greeted, closed()]);
     let opening = || {
@@ -837,9 +854,9 @@ async fn a_command_beyond_what_the_server_answers_at_once_is_said_and_left() {
             200,
             r#"{"ok": true, "url": "wss://wss-primary.slack.com/link"}"#,
         ),
-        answer("«secret:the command's response URL»", 200, "ok"),
-        answer("«secret:the command's response URL»", 200, "ok"),
-        answer("«secret:the command's response URL»", 200, "ok"),
+        answer("[REDACTED:the command's response URL]", 200, "ok"),
+        answer("[REDACTED:the command's response URL]", 200, "ok"),
+        answer("[REDACTED:the command's response URL]", 200, "ok"),
     ]);
     let world = World::new("slack", answers, sockets).await;
     let refused = Cell::new(0);

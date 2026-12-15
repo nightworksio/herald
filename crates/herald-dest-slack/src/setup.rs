@@ -2,7 +2,7 @@
 //! (ADR-0016).
 
 use herald_kinds::{Made, Served, Setup, SetupNeeds, SetupStep, SetupTask};
-use herald_ports::Response;
+use lunarlight_http::Response;
 
 use crate::config::KIND;
 use crate::interact::Interacting;
@@ -92,6 +92,7 @@ fn served(task: SetupTask<'_>) -> Result<Option<Served<'_>>, String> {
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_http::Headers;
     use serde_json::json;
 
     use super::*;
@@ -181,11 +182,7 @@ mod tests {
                 .err(),
             Some("a slack destination is not set up with commands".to_owned())
         );
-        let response = Response {
-            status: 200,
-            headers: Vec::new(),
-            body: Vec::new(),
-        };
+        let response = Response::new(200, Headers::new(), Vec::new());
         assert_eq!(setup.reported(task, &response), Err(UNASKED.to_owned()));
     }
 }

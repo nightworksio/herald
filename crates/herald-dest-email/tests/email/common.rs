@@ -7,9 +7,11 @@ use herald_dest_email::{Addressing, Carrier, Email, EmailKind, Mailbox, Recipien
 use herald_kinds::{
     DestinationKind, Permit, Probe, Probing, Reach, Recorded, Setting, Signing, declares,
 };
-use herald_ports::{Dial, Opening, Request, Response};
+use herald_ports::Opening;
 use herald_testing::{FakeSigner, ScriptedHttp, path_of, sample, undeclared};
 use jiff::Timestamp;
+use lunarlight_http::{Headers, Request, Response};
+use lunarlight_socket::Dial;
 use serde_json::Value;
 
 pub const NOW: &str = "2026-11-28T12:00:00Z";
@@ -69,14 +71,11 @@ pub fn email_named(carrier: impl Into<Carrier>) -> Email {
 }
 
 pub fn answer(status: u16, headers: &[(&str, &str)], body: &str) -> Response {
-    Response {
+    Response::new(
         status,
-        headers: headers
-            .iter()
-            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
-            .collect(),
-        body: body.as_bytes().to_vec(),
-    }
+        Headers::received(headers.iter().copied()),
+        body.as_bytes().to_vec(),
+    )
 }
 
 pub fn json(status: u16, body: &Value) -> Response {
@@ -193,10 +192,6 @@ pub fn field(form: &str, name: &str) -> Option<String> {
     })
 }
 
-pub(crate) const fn dial(host: &str, port: u16, opening: Opening) -> Dial<'_> {
-    Dial {
-        host,
-        port,
-        opening,
-    }
+pub(crate) fn dial(host: &str, port: u16, opening: Opening) -> Dial {
+    opening.dial(host, port).unwrap()
 }

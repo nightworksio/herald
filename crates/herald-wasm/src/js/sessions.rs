@@ -1,12 +1,15 @@
-use std::future::Future;
+use std::future::{Future, ready};
 use std::rc::Rc;
 use std::time::Duration;
 
-use herald_compose::{Composed, Left, SocketReach, Told, told};
+use herald_compose::{Composed, Left, SocketReach, Told, told, unqueried};
 use herald_core::DestinationName;
 use herald_flows::{Job, Place, Taker};
-use herald_ports::{Frame, HttpError, SecretText, Socket, Sockets, Timer};
 use js_sys::Promise;
+use lunarlight_clock::Timer;
+use lunarlight_http::{HttpError, UnansweredKind};
+use lunarlight_secret::SecretText;
+use lunarlight_socket::{DynWebSocket, Guarded, Handshake, Received, WebSocket, WebSockets};
 use send_wrapper::SendWrapper;
 use wasm_bindgen::JsCast as _;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
@@ -16,60 +19,89 @@ use super::host::JsHost;
 use super::{member, settled};
 use crate::numbers::count;
 
-/// The WebSocket connections the host opens, to what sessions may reach.
+/// The WebSocket connections the host opens, to what sessions may reach,
+/// each writing no secret over a `ws` connection unless its handshake
+/// allows cleartext. The host's sockets read messages as long as the host
+/// takes, whatever a handshake's most.
 pub(crate) struct JsSockets {
     pub(crate) opener: SendWrapper<SocketsObject>,
     pub(crate) reach: SocketReach,
 }
 
-/// One connection the host opened.
-pub(crate) struct JsSocket(SendWrapper<SocketObject>);
+/// One connection the host opened, carrying text, with where it goes, as
+/// an error names it. The host's sockets have no pings to send, carry no
+/// binary message and offer no close, so closing one does nothing.
+pub(crate) struct JsSocket(SendWrapper<SocketObject>, SecretText);
 
-impl Sockets for JsSockets {
-    type Socket = JsSocket;
+/// Why a binary message is refused.
+pub(crate) const TEXT_ALONE: &str = "this host's sockets carry text alone";
 
-    fn open(&self, url: &str) -> impl Future<Output = Result<JsSocket, HttpError>> + Send {
-        let admitted = self.reach.admitted(url);
+impl WebSockets for JsSockets {
+    fn open(
+        &self,
+        handshake: Handshake,
+    ) -> impl Future<Output = Result<Box<dyn DynWebSocket>, HttpError>> + Send {
+        let (admitted, place) = (
+            self.reach.admitted(&handshake),
+            unqueried(&handshake.url.expose()),
+        );
         let opener = self.opener.clone();
         SendWrapper::new(async move {
             let url = admitted?;
             let socket = settled(opener.open(url.as_str()))
                 .await
-                .map_err(|reason| HttpError::Unreachable { reason })?;
-            Ok(JsSocket(SendWrapper::new(socket.unchecked_into())))
+                .map_err(|reason| HttpError::new(UnansweredKind::Broken, &place, reason))?;
+            let socket = JsSocket(SendWrapper::new(socket.unchecked_into()), place);
+            Ok(Box::new(Guarded::socket(socket, &handshake)) as Box<dyn DynWebSocket>)
         })
     }
 }
 
-impl Socket for JsSocket {
-    fn send(&mut self, frame: SecretText) -> impl Future<Output = Result<(), HttpError>> + Send {
-        let socket = self.0.clone();
+impl WebSocket for JsSocket {
+    fn send(&mut self, text: SecretText) -> impl Future<Output = Result<(), HttpError>> + Send {
+        let (socket, place) = (self.0.clone(), self.1.clone());
         SendWrapper::new(async move {
-            settled(socket.send(&frame.expose()))
+            settled(socket.send(&text.expose()))
                 .await
                 .map(|_| ())
-                .map_err(|reason| HttpError::Unreachable { reason })
+                .map_err(|reason| HttpError::new(UnansweredKind::Broken, &place, reason))
         })
     }
 
-    fn receive(&mut self) -> impl Future<Output = Frame> + Send {
-        let socket = self.0.clone();
+    fn send_binary(&mut self, _: Vec<u8>) -> impl Future<Output = Result<(), HttpError>> + Send {
+        ready(Err(HttpError::new(
+            UnansweredKind::Unsendable,
+            &self.1,
+            TEXT_ALONE,
+        )))
+    }
+
+    fn receive(&mut self) -> impl Future<Output = Result<Received, HttpError>> + Send {
+        let (socket, place) = (self.0.clone(), self.1.clone());
         SendWrapper::new(async move {
-            let Ok(received) = settled(socket.receive()).await else {
-                return Frame::Closed(None);
-            };
-            member(&received, "text").as_string().map_or_else(
+            let received = settled(socket.receive())
+                .await
+                .map_err(|reason| HttpError::new(UnansweredKind::Broken, &place, reason))?;
+            Ok(member(&received, "text").as_string().map_or_else(
                 || {
-                    Frame::Closed(
+                    Received::Closed(
                         member(&received, "closed")
                             .as_f64()
                             .and_then(count)
                             .and_then(|code| u16::try_from(code).ok()),
                     )
                 },
-                Frame::Text,
-            )
+                Received::Text,
+            ))
         })
+    }
+
+    fn ping(&mut self) -> impl Future<Output = Result<bool, HttpError>> + Send {
+        ready(Ok(false))
+    }
+
+    fn close(&mut self, _: u16) -> impl Future<Output = ()> + Send {
+        ready(())
     }
 }
 

@@ -3,10 +3,10 @@ use std::num::NonZeroUsize;
 
 use herald_config::{Level, LogFormat};
 use herald_core::{FilterKey, RouteId, SourceName};
-use herald_ports::{
-    Http, HttpError, Method, Passed, Request, Response, Scrubber, Secret, SecretText,
-};
+use herald_ports::{Passed, Scrubber};
 use herald_testing::FakeClock;
+use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response};
+use lunarlight_secret::{Secret, SecretText};
 
 use super::*;
 
@@ -81,7 +81,7 @@ fn a_log_writes_each_line_at_least_as_grave_as_its_level() {
 fn a_json_log_writes_an_object_a_line_with_its_level_and_its_scrubbed_message() {
     let scrubber = scrubber();
     let token = format!("ghs_{}", "q7Rt".repeat(9));
-    scrubber.keep(&Secret::new("github_apps.release", token.as_str()));
+    scrubber.keep(&Secret::named("github_apps.release", token.as_str()));
     let log = Log::of(
         &configured(Level::Info, LogFormat::Json),
         |_| None,
@@ -97,7 +97,7 @@ fn a_json_log_writes_an_object_a_line_with_its_level_and_its_scrubbed_message() 
     assert_eq!(
         written,
         Ok(vec![
-            r#"{"time":"2026-11-27T15:00:00Z","level":"error","message":"the forge said \"«secret:github_apps.release»\" is unknown"}"#
+            r#"{"time":"2026-11-27T15:00:00Z","level":"error","message":"the forge said \"[REDACTED:github_apps.release]\" is unknown"}"#
                 .to_owned(),
             r#"{"time":"2026-11-27T15:00:00Z","level":"info","message":"done"}"#.to_owned(),
         ])
@@ -184,10 +184,10 @@ fn the_scrubber_a_log_holds_is_the_one_it_was_given() {
         given.clone(),
         clock(),
     );
-    given.keep(&Secret::new("ONE", "x"));
+    given.keep(&Secret::named("ONE", "x"));
     assert_eq!(
         log.map(|log| log.scrubber().scrubbed("x")),
-        Ok("«secret:ONE»".to_owned())
+        Ok("[REDACTED:ONE]".to_owned())
     );
 }
 
@@ -210,7 +210,7 @@ fn a_log_before_any_config_takes_the_level_and_format_the_variables_name_and_els
 fn a_log_says_once_where_its_scrubber_holds_more_values_than_many() {
     let scrubber = scrubber();
     for index in 0..=Scrubber::CROWDED.get() {
-        scrubber.keep(&Secret::new("MANY", format!("value-{index:08}")));
+        scrubber.keep(&Secret::named("MANY", format!("value-{index:08}")));
     }
     let log = Log::of(&herald_config::Log::default(), |_| None, scrubber, clock());
     let Ok(log) = log else {
@@ -239,7 +239,7 @@ fn a_log_whose_config_lowers_many_says_so_past_it() {
     };
     let scrubber = config.scrubber();
     for name in ["FIRST", "SECOND"] {
-        scrubber.keep(&Secret::new(name, format!("{name}-value-held")));
+        scrubber.keep(&Secret::named(name, format!("{name}-value-held")));
     }
     let Ok(log) = Log::of(&config, |_| None, scrubber, clock()) else {
         panic!("a log of a config lowering many");
@@ -271,12 +271,8 @@ impl Http for Taking {
         self.0.advance(jiff::SignedDuration::from_millis(7));
         std::future::ready(
             self.1
-                .map(|status| Response {
-                    status,
-                    headers: Vec::new(),
-                    body: Vec::new(),
-                })
-                .ok_or(HttpError::TimedOut),
+                .map(|status| Response::new(status, Headers::new(), Vec::new()))
+                .ok_or(herald_testing::late()),
         )
     }
 }

@@ -7,8 +7,10 @@ use herald_core::{
     AnswerButton, Answering, Asked, DestinationName, Markup, Place, Pressed, Room, Scheme,
     SecretRef, Text,
 };
-use herald_ports::{Base, Boxed, DynHttp, DynSecrets, Request, Response, Secret, SecretError};
+use herald_ports::{Base, Boxed};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_http::{DynHttp, Request, Response};
+use lunarlight_secret::{DynSecrets, Secret, SecretError};
 
 use crate::{Itself, Session};
 
@@ -335,9 +337,9 @@ pub enum Read {
 pub async fn optional(
     secrets: &dyn DynSecrets,
     named: Option<&SecretRef>,
-) -> Result<Option<Secret>, SecretError> {
+) -> Result<Option<Secret<String>>, SecretError> {
     match named {
-        Some(named) => secrets.secret_boxed(&named.secret).await.map(Some),
+        Some(named) => secrets.get_boxed(&named.secret).await.map(Some),
         None => Ok(None),
     }
 }

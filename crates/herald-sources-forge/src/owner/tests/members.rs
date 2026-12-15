@@ -1,5 +1,7 @@
 //! An owner's member file, project templates and GraphQL batches.
 
+use lunarlight_http::Headers;
+
 use super::*;
 
 /// The round each poll here is made in.
@@ -8,8 +10,8 @@ const ROUND: jiff::Timestamp = jiff::Timestamp::UNIX_EPOCH;
 fn raw(body: &str, etag: &str) -> Response {
     Response {
         status: 200,
-        headers: vec![("ETag".to_owned(), etag.to_owned())],
-        body: body.as_bytes().to_vec(),
+        headers: Headers::received(vec![("ETag".to_owned(), etag.to_owned())]),
+        body: Some(body.as_bytes().to_vec()),
     }
 }
 
@@ -217,11 +219,7 @@ fn a_member_file_unchanged_is_read_again_only_where_the_listing_changed() {
 #[test]
 fn a_member_file_the_forge_does_not_serve_or_that_cannot_be_read_fails_the_listing() {
     for answer in [
-        Response {
-            status: 404,
-            headers: Vec::new(),
-            body: b"{}".to_vec(),
-        },
+        Response::new(404, Headers::new(), b"{}".to_vec()),
         raw("not = [toml", "\"f\""),
     ] {
         let http = ScriptedHttp::new(vec![answer]);
@@ -242,11 +240,7 @@ fn a_member_file_the_forge_does_not_serve_or_that_cannot_be_read_fails_the_listi
         listed(&filed(Forge::GitHub, None), &silent, None),
         Err(Unlisted::Failed(Unpolled::Unreachable(_)))
     ));
-    let limited = ScriptedHttp::new(vec![Response {
-        status: 429,
-        headers: Vec::new(),
-        body: Vec::new(),
-    }]);
+    let limited = ScriptedHttp::new(vec![Response::new(429, Headers::new(), Vec::new())]);
     assert!(matches!(
         listed(&filed(Forge::GitHub, None), &limited, None),
         Err(Unlisted::Failed(Unpolled::RateLimited(_)))
@@ -281,16 +275,16 @@ fn templated(project: &str) -> Owned {
 
 fn released() -> ScriptedHttp {
     ScriptedHttp::new(vec![
-        Response {
-            status: 200,
-            headers: Vec::new(),
-            body: include_bytes!("../../../fixtures/github/releases.json").to_vec(),
-        },
-        Response {
-            status: 200,
-            headers: Vec::new(),
-            body: include_bytes!("../../../fixtures/github/repository.json").to_vec(),
-        },
+        Response::new(
+            200,
+            Headers::new(),
+            include_bytes!("../../../fixtures/github/releases.json").to_vec(),
+        ),
+        Response::new(
+            200,
+            Headers::new(),
+            include_bytes!("../../../fixtures/github/repository.json").to_vec(),
+        ),
     ])
 }
 

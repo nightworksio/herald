@@ -9,7 +9,10 @@ use herald_config::MergeQueue;
 use herald_core::merging::{ChatKey, ChatMark, ChatMarks};
 use herald_core::{Offer, Permission, Verb};
 use herald_kinds::OpenPull;
-use herald_ports::{Actions, Clock, Http, Signer, Store, Written};
+use herald_ports::{Actions, Store, Written};
+use lunarlight_clock::Clock;
+use lunarlight_http::Http;
+use lunarlight_rand::Random;
 
 use super::Press;
 use super::signing::Reading;
@@ -56,7 +59,7 @@ pub(super) fn unmoved(offer: &Offer, open: &OpenPull) -> Result<(), String> {
     }
 }
 
-impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
+impl<S: Store, C: Clock, G: Random, H: Http> Press<'_, '_, S, C, G, H> {
     /// The merge queues of `offer`'s repository, read through its source,
     /// whose gesture is a chat gesture.
     pub(super) fn chat_queues(&self, offer: &Offer) -> Vec<&MergeQueue> {
@@ -113,8 +116,8 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
         let id = self
             .ports
             .signer
-            .random(MARK_BYTES)
-            .await
+            .bytes(MARK_BYTES)
+            .ok()
             .and_then(|bytes| <[u8; MARK_BYTES]>::try_from(bytes).ok())
             .map(u64::from_be_bytes)
             .ok_or("the host drew no random bytes for the chat gesture's id")?;

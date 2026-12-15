@@ -2,13 +2,13 @@
 //! service account's signed assertion acting for a user of its Workspace
 //! domain.
 
-use herald_lunarlight::secret_to_lunarlight;
-use herald_ports::{Request, Secret};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_crypto::{Algorithm, encode_base64url};
+use lunarlight_http::Request;
 use lunarlight_oauth::{Client, Grant};
+use lunarlight_secret::Secret;
 
-use crate::{presenting, unbridged};
+use crate::presenting;
 
 /// Google's sign-in service, as a refusal names it.
 pub const SIGN_IN: &str = "Google's sign-in service";
@@ -31,16 +31,15 @@ const CLAIMS: [&str; 6] = ["aud", "exp", "iat", "iss", "scope", "sub"];
 /// Why Lunarlight writes no such request.
 pub fn refreshing(
     client_id: &str,
-    client_secret: Option<&Secret>,
-    refresh_token: &Secret,
+    client_secret: Option<&Secret<String>>,
+    refresh_token: &Secret<String>,
 ) -> Result<Request, String> {
-    let held = |secret: &Secret| secret_to_lunarlight(secret).map_err(unbridged);
     let client = match client_secret {
-        Some(secret) => Client::post(client_id, held(secret)?),
+        Some(secret) => Client::post(client_id, secret.clone()),
         None => Client::public(client_id),
     };
     presenting(
-        Grant::refresh(held(refresh_token)?),
+        Grant::refresh(refresh_token.clone()),
         &["grant_type", "client_id", "refresh_token", "client_secret"],
         TOKEN_URL,
         &client,

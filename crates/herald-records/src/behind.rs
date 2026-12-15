@@ -6,13 +6,13 @@
 use std::fmt;
 
 use herald_core::{media, status};
-use herald_ports::{
-    Answers, Changed, DynSql, Http, Method, Request, Secret, SecretText, Sql, SqlError, Statement,
-    Value,
-};
+use herald_ports::{Answered as _, Answering as _, Asking as _, BYTES};
+use lunarlight_http::{Http, Method};
+use lunarlight_secret::{Secret, SecretText};
+use lunarlight_store::{Answer, Answers, Dialect, DynSql, Sql, Statement, StoreError, Value};
 use serde::{Deserialize, Serialize};
 
-use crate::sql::Dialect;
+use crate::sql::Statements as _;
 
 /// Where a herald server serves the database of the store it keeps, under
 /// `[server] base`.
@@ -65,25 +65,33 @@ enum Param {
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Answered {
-    answers: Vec<Answer>,
+    answers: Vec<WiredAnswer>,
 }
 
 /// What one statement answered, as a response's body carries it.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Answer {
+struct WiredAnswer {
     rows: Vec<Vec<Param>>,
     changed: u64,
 }
 
-impl From<Value> for Param {
-    fn from(value: Value) -> Self {
+impl TryFrom<Value> for Param {
+    type Error = StoreError;
+
+    fn try_from(value: Value) -> Result<Self, StoreError> {
         match value {
-            Value::Null => Self::Null(()),
-            Value::Integer(integer) => Self::Integer(integer),
-            Value::Text(text) => Self::Text(text),
+            Value::Null => Ok(Self::Null(())),
+            Value::Integer(integer) => Ok(Self::Integer(integer)),
+            Value::Text(text) => Ok(Self::Text(text)),
+            Value::Bytes(_) => Err(StoreError::refused(BYTES)),
         }
     }
+}
+
+/// `values`, as a request's or a response's body carries them.
+fn params(values: Vec<Value>) -> Result<Vec<Param>, StoreError> {
+    values.into_iter().map(Param::try_from).collect()
 }
 
 impl From<Param> for Value {
@@ -96,16 +104,18 @@ impl From<Param> for Value {
     }
 }
 
-impl From<Statement> for Wired {
-    fn from(statement: Statement) -> Self {
-        Self {
+impl TryFrom<Statement> for Wired {
+    type Error = StoreError;
+
+    fn try_from(statement: Statement) -> Result<Self, StoreError> {
+        Ok(Self {
             sql: statement.sql,
-            params: statement.params.into_iter().map(Param::from).collect(),
+            params: params(statement.params)?,
             answers: match statement.answers {
                 Answers::Rows => Answering::Rows,
                 Answers::Changes => Answering::Changes,
             },
-        }
+        })
     }
 }
 
@@ -122,21 +132,23 @@ impl From<Wired> for Statement {
     }
 }
 
-impl From<Changed> for Answer {
-    fn from(changed: Changed) -> Self {
-        Self {
-            rows: changed
+impl TryFrom<Answer> for WiredAnswer {
+    type Error = StoreError;
+
+    fn try_from(answer: Answer) -> Result<Self, StoreError> {
+        Ok(Self {
+            rows: answer
                 .rows
                 .into_iter()
-                .map(|row| row.into_iter().map(Param::from).collect())
-                .collect(),
-            changed: changed.changed,
-        }
+                .map(params)
+                .collect::<Result<_, _>>()?,
+            changed: answer.changed,
+        })
     }
 }
 
-impl From<Answer> for Changed {
-    fn from(answer: Answer) -> Self {
+impl From<WiredAnswer> for Answer {
+    fn from(answer: WiredAnswer) -> Self {
         Self {
             rows: answer
                 .rows
@@ -156,7 +168,7 @@ pub enum Unserved {
     /// A statement is not one herald keeps its records with.
     Foreign,
     /// The database refused the transaction.
-    Refused(SqlError),
+    Refused(StoreError),
 }
 
 impl Unserved {
@@ -187,14 +199,12 @@ impl fmt::Display for Unserved {
 pub struct Served<'a> {
     /// The database.
     pub sql: &'a dyn DynSql,
-    /// The SQL it speaks.
-    pub dialect: Dialect,
 }
 
 impl fmt::Debug for Served<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Served")
-            .field("dialect", &self.dialect)
+            .field("dialect", &self.sql.dialect())
             .finish_non_exhaustive()
     }
 }
@@ -211,7 +221,7 @@ impl Served<'_> {
     pub async fn answer(&self, body: &[u8]) -> Result<Vec<u8>, Unserved> {
         let asked: Transaction =
             serde_json::from_slice(body).map_err(|error| Unserved::Unread(error.to_string()))?;
-        let kept = self.dialect.statements();
+        let kept = self.sql.dialect().statements();
         if asked
             .statements
             .iter()
@@ -226,10 +236,14 @@ impl Served<'_> {
             .await
             .map_err(Unserved::Refused)?;
         let answered = Answered {
-            answers: answers.into_iter().map(Answer::from).collect(),
+            answers: answers
+                .into_iter()
+                .map(WiredAnswer::try_from)
+                .collect::<Result<_, _>>()
+                .map_err(Unserved::Refused)?,
         };
         serde_json::to_vec(&answered)
-            .map_err(SqlError::unavailable)
+            .map_err(StoreError::unavailable)
             .map_err(Unserved::Refused)
     }
 }
@@ -239,7 +253,7 @@ impl Served<'_> {
 pub struct Behind<H> {
     http: H,
     url: String,
-    token: Secret,
+    token: Secret<String>,
 }
 
 impl<H> fmt::Debug for Behind<H> {
@@ -253,7 +267,7 @@ impl<H> fmt::Debug for Behind<H> {
 impl<H> Behind<H> {
     /// The database served at `url`, reached through `http` with `token`.
     #[must_use]
-    pub fn new(http: H, url: impl Into<String>, token: Secret) -> Self {
+    pub fn new(http: H, url: impl Into<String>, token: Secret<String>) -> Self {
         Self {
             http,
             url: url.into(),
@@ -261,30 +275,39 @@ impl<H> Behind<H> {
         }
     }
 
-    fn unavailable(&self, why: impl fmt::Display) -> SqlError {
-        SqlError::unavailable(format!("the store endpoint {} {why}", self.url))
+    fn unavailable(&self, why: impl fmt::Display) -> StoreError {
+        StoreError::unavailable(format!("the store endpoint {} {why}", self.url))
     }
 }
 
 impl<H: Http> Sql for Behind<H> {
-    async fn transaction(&self, statements: Vec<Statement>) -> Result<Vec<Changed>, SqlError> {
+    /// SQLite's: a store endpoint serves a D1 database or a Durable
+    /// Object's storage, both speaking it (ADR-0119).
+    fn dialect(&self) -> Dialect {
+        Dialect::Sqlite
+    }
+
+    async fn transaction(&self, statements: Vec<Statement>) -> Result<Vec<Answer>, StoreError> {
         let count = statements.len();
         let asked = Transaction {
-            statements: statements.into_iter().map(Wired::from).collect(),
+            statements: statements
+                .into_iter()
+                .map(Wired::try_from)
+                .collect::<Result<_, _>>()?,
         };
-        let body = serde_json::to_vec(&asked).map_err(SqlError::unavailable)?;
-        let request = Request::new(Method::Post, SecretText::plain(&self.url))
-            .bearer(self.token.clone())
+        let body = serde_json::to_vec(&asked).map_err(StoreError::unavailable)?;
+        let request = herald_ports::request(Method::Post, SecretText::plain(&self.url))
+            .bearing(self.token.clone())
             .header("Content-Type", SecretText::plain(media::JSON))
             .accepting(media::JSON)
             .sealed_body(body);
         let response = self
             .http
-            .send(request)
+            .answer(request)
             .await
             .map_err(|error| self.unavailable(format_args!("could not be reached: {error}")))?;
         if response.status != status::OK {
-            let said: String = String::from_utf8_lossy(&response.body)
+            let said: String = String::from_utf8_lossy(response.whole())
                 .chars()
                 .take(SHOWN)
                 .collect();
@@ -301,7 +324,7 @@ impl<H: Http> Sql for Behind<H> {
                 self.unavailable(format_args!("answered {}{said}{remedy}", response.status))
             );
         }
-        let answered: Answered = serde_json::from_slice(&response.body)
+        let answered: Answered = serde_json::from_slice(response.whole())
             .map_err(|error| self.unavailable(format_args!("answered no transaction: {error}")))?;
         if answered.answers.len() != count {
             return Err(self.unavailable(format_args!(
@@ -309,7 +332,7 @@ impl<H: Http> Sql for Behind<H> {
                 answered.answers.len()
             )));
         }
-        Ok(answered.answers.into_iter().map(Changed::from).collect())
+        Ok(answered.answers.into_iter().map(Answer::from).collect())
     }
 }
 

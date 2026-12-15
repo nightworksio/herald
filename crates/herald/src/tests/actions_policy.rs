@@ -204,7 +204,7 @@ fn doctor_says_settings_github_does_not_answer_could_not_be_read() {
         .push(PERMISSIONS.to_owned());
     let run = herald(&setup, &world, &["doctor", "--online"]);
     assert!(
-        run.out.contains("Whether cli/cli's Actions settings let a workflow run nightworksio/herald is unknown: they could not be read, as GitHub could not be asked: the host did not answer in time"),
+        run.out.contains("Whether cli/cli's Actions settings let a workflow run nightworksio/herald is unknown: they could not be read, as GitHub could not be asked: https://elsewhere.example did not answer in time: no answer is scripted"),
         "{}",
         run.out
     );

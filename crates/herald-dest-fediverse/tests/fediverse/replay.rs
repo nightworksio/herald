@@ -9,10 +9,11 @@ use herald_core::{
 use herald_dest_fediverse::{
     LIMIT, Mastodon, MastodonMarkers, RouteOptions, Visibility, profile, shortest,
 };
-use herald_ports::{Markers, MarkersError, Secret};
+use herald_ports::{Markers, MarkersError};
 use herald_testing::sample::{announcement, marker, route_marker};
 use herald_testing::{Fixture, Replay};
 use jiff::SignedDuration;
+use lunarlight_secret::Secret;
 
 const SERVER: &str = "https://mastodon.example";
 const POST: &str = "113420000000000001";
@@ -34,7 +35,7 @@ macro_rules! fixture {
 fn mastodon(route: RouteOptions) -> Mastodon {
     Mastodon::new(
         &format!("{SERVER}/"),
-        Secret::new("HERALD_MASTODON_TOKEN", "test-token"),
+        Secret::named("HERALD_MASTODON_TOKEN", "test-token"),
         route,
     )
 }
@@ -328,7 +329,7 @@ fn an_account_that_cannot_be_read_says_why() {
     replay.finish().unwrap();
     let limited = Replay::of(
             Fixture::from_json(
-                r#"{"exchanges":[{"request":{"method":"GET","url":"https://mastodon.example/api/v1/accounts/verify_credentials","headers":{"Authorization":"Bearer «secret:HERALD_MASTODON_TOKEN»","User-Agent":"herald/«version» (+https://github.com/nightworksio/herald)"}},"response":{"status":429}}]}"#,
+                r#"{"exchanges":[{"request":{"method":"GET","url":"https://mastodon.example/api/v1/accounts/verify_credentials","headers":{"Authorization":"Bearer [REDACTED:HERALD_MASTODON_TOKEN]","User-Agent":"herald/«version» (+https://github.com/nightworksio/herald)"}},"response":{"status":429}}]}"#,
             )
             .unwrap(),
         );
@@ -349,7 +350,7 @@ fn an_account_that_cannot_be_reached_says_why() {
         pollster::block_on(markers.entry(&announcement().key, &marker())),
         Err(MarkersError::Unreadable {
             reason: format!(
-                "{SERVER}/api/v1/accounts/verify_credentials is not a host this destination may reach"
+                "{SERVER}/api/v1/accounts/verify_credentials may not be reached: the fixture expects another request next"
             )
         })
     );

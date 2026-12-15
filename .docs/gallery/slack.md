@@ -18,7 +18,7 @@ release to slack, sample release (plain):
 ```text
 release to slack, sample release (plain):
   post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
@@ -41,7 +41,7 @@ release to slack, sample release (pre-release):
 ```text
 release to slack, sample release (pre-release):
   post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
@@ -99,43 +99,43 @@ release to slack, sample release (long):
 ```text
 release to slack, sample release (long):
   post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"emoji":true,"text":"sample-project v1.2.0","type":"plain_text"},"type":"header"},{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• …
   chunk 1:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
   chunk 2:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
   chunk 3:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
   chunk 4:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
   chunk 5:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
   chunk 6:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
 … cut here; `herald preview --destination slack --kind release --sample long --format wire` prints it all
 ```
@@ -153,7 +153,7 @@ release to slack, sample release (no-body):
 ```text
 release to slack, sample release (no-body):
   post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
@@ -178,7 +178,7 @@ package-version to slack, sample package-version (plain):
 ```text
 package-version to slack, sample package-version (plain):
   post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
@@ -201,7 +201,7 @@ package-version to slack, sample package-version (pre-release):
 ```text
 package-version to slack, sample package-version (pre-release):
   post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
@@ -259,43 +259,43 @@ package-version to slack, sample package-version (long):
 ```text
 package-version to slack, sample package-version (long):
   post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"emoji":true,"text":"sample-project sample package v1.2.0","type":"plain_text"},"type":"header"},{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a …
   chunk 1:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
   chunk 2:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
   chunk 3:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
   chunk 4:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
   chunk 5:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
   chunk 6:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
 … cut here; `herald preview --destination slack --kind package-version --sample long --format wire` prints it all
 ```
@@ -313,7 +313,7 @@ package-version to slack, sample package-version (no-body):
 ```text
 package-version to slack, sample package-version (no-body):
   post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
@@ -336,7 +336,7 @@ feed-entry to slack, sample feed-entry (plain):
 ```text
 feed-entry to slack, sample feed-entry (plain):
   post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
@@ -394,43 +394,43 @@ feed-entry to slack, sample feed-entry (long):
 ```text
 feed-entry to slack, sample feed-entry (long):
   post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"emoji":true,"text":"sample-project: A sample entry","type":"plain_text"},"type":"header"},{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
   chunk 1:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
   chunk 2:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
   chunk 3:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
   chunk 4:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
   chunk 5:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
   chunk 6:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
 … cut here; `herald preview --destination slack --kind feed-entry --sample long --format wire` prints it all
 ```
@@ -451,7 +451,7 @@ message to slack, sample message (plain):
 ```text
 message to slack, sample message (plain):
   post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
@@ -509,43 +509,43 @@ message to slack, sample message (long):
 ```text
 message to slack, sample message (long):
   post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"emoji":true,"text":"sample-project: A sample message","type":"plain_text"},"type":"header"},{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a …
   chunk 1:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
   chunk 2:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
   chunk 3:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
   chunk 4:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
   chunk 5:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
   chunk 6:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
 … cut here; `herald preview --destination slack --kind message --sample long --format wire` prints it all
 ```
@@ -566,7 +566,7 @@ run to slack, sample run (plain):
 ```text
 run to slack, sample run (plain):
   post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
@@ -624,43 +624,43 @@ run to slack, sample run (long):
 ```text
 run to slack, sample run (long):
   post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"emoji":true,"text":"sample-project: CI failed on main","type":"plain_text"},"type":"header"},{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a …
   chunk 1:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
   chunk 2:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
   chunk 3:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
   chunk 4:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
   chunk 5:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
   chunk 6:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
 … cut here; `herald preview --destination slack --kind run --sample long --format wire` prints it all
 ```
@@ -678,7 +678,7 @@ run to slack, sample run (no-body):
 ```text
 run to slack, sample run (no-body):
   post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
@@ -701,7 +701,7 @@ alert to slack, sample alert (plain):
 ```text
 alert to slack, sample alert (plain):
   post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
@@ -722,7 +722,7 @@ alert to slack, sample alert (long):
 ```text
 alert to slack, sample alert (long):
   post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
@@ -747,7 +747,7 @@ pull-request to slack, sample pull-request (plain):
 ```text
 pull-request to slack, sample pull-request (plain):
   post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
@@ -770,7 +770,7 @@ pull-request to slack, sample pull-request (long):
 ```text
 pull-request to slack, sample pull-request (long):
   post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
@@ -794,7 +794,7 @@ issue to slack, sample issue (plain):
 ```text
 issue to slack, sample issue (plain):
   post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
@@ -816,7 +816,7 @@ issue to slack, sample issue (long):
 ```text
 issue to slack, sample issue (long):
   post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
@@ -839,7 +839,7 @@ milestone to slack, sample milestone (plain):
 ```text
 milestone to slack, sample milestone (plain):
   post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
@@ -860,7 +860,7 @@ milestone to slack, sample milestone (pre-release):
 ```text
 milestone to slack, sample milestone (pre-release):
   post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
@@ -918,43 +918,43 @@ milestone to slack, sample milestone (long):
 ```text
 milestone to slack, sample milestone (long):
   post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"emoji":true,"text":"sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01","type":"plain_text"},"type":"header"},{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a …
   chunk 1:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
   chunk 2:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
   chunk 3:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
   chunk 4:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
   chunk 5:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
   chunk 6:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
 … cut here; `herald preview --destination slack --kind milestone --sample long --format wire` prints it all
 ```
@@ -972,7 +972,7 @@ milestone to slack, sample milestone (no-body):
 ```text
 milestone to slack, sample milestone (no-body):
   post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
@@ -998,7 +998,7 @@ deployment to slack, sample deployment (plain):
 ```text
 deployment to slack, sample deployment (plain):
   post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
@@ -1057,43 +1057,43 @@ deployment to slack, sample deployment (long):
 ```text
 deployment to slack, sample deployment (long):
   post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"emoji":true,"text":"sample-project: Deployment of v1.2.0 to production succeeded","type":"plain_text"},"type":"header"},{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n•…
   chunk 1:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
   chunk 2:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
   chunk 3:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
   chunk 4:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
   chunk 5:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
   chunk 6:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
 … cut here; `herald preview --destination slack --kind deployment --sample long --format wire` prints it all
 ```
@@ -1113,7 +1113,7 @@ deployment to slack, sample deployment (no-body):
 ```text
 deployment to slack, sample deployment (no-body):
   post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
@@ -1155,7 +1155,7 @@ report to slack, report daily (sample view):
 ```text
 report to slack, report daily (sample view):
   post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
@@ -1179,7 +1179,7 @@ nudge to slack, sample nudge (plain):
 ```text
 nudge to slack, sample nudge (plain):
   post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
@@ -1200,7 +1200,7 @@ nudge to slack, sample nudge (long):
 ```text
 nudge to slack, sample nudge (long):
   post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
@@ -1223,7 +1223,7 @@ rerun to slack, sample rerun (plain):
 ```text
 rerun to slack, sample rerun (plain):
   post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
@@ -1245,7 +1245,7 @@ rerun to slack, sample rerun (long):
 ```text
 rerun to slack, sample rerun (long):
   post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
@@ -1269,7 +1269,7 @@ dequeued to slack, sample dequeued (plain):
 ```text
 dequeued to slack, sample dequeued (plain):
   post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
@@ -1290,7 +1290,7 @@ dequeued to slack, sample dequeued (long):
 ```text
 dequeued to slack, sample dequeued (long):
   post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
@@ -1313,7 +1313,7 @@ readiness to slack, sample readiness (plain):
 ```text
 readiness to slack, sample readiness (plain):
   post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
@@ -1334,7 +1334,7 @@ readiness to slack, sample readiness (long):
 ```text
 readiness to slack, sample readiness (long):
   post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
+    POST [REDACTED:HERALD_SLACK_WEBHOOK]
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     

@@ -157,7 +157,7 @@ fn a_key_is_fetched_from_its_document_as_activity_json_on_https_alone() {
     }
     let request = key_request(KEY, 262_144).unwrap();
     assert_eq!(request.url.redacted(), ANA);
-    assert_eq!(request.method, herald_ports::Method::Get);
+    assert_eq!(request.method, lunarlight_http::Method::Get);
     let accept = request
         .headers
         .iter()

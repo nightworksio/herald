@@ -1,0 +1,192 @@
+# ADR-0146: herald takes Lunarlight's ports and components as its own, and keeps only its product logic
+
+**Status:** Accepted; supersedes [ADR-0143](0143-herald-takes-lunarlight-components-behind-its-own-apis.md) decisions 1, 3 and 8 and its `public` row, and [ADR-0027](0027-the-layer-rules-place-every-crate-and-ship-no-fakes.md) decision 6 (the bridges layer); amends [ADR-0005](0005-an-announcement-is-sent-once-and-finished-if-interrupted.md), [ADR-0090](0090-a-forgejo-repository-keeps-herald-s-records-on-a-branch-as-a-github-one-does.md) and [ADR-0103](0103-a-gitlab-project-keeps-herald-s-records-on-a-branch-as-numbered-versions-each-written-by-one-commit.md) on how a branch holds herald's records
+**Date:** 2026-12-14
+
+## Context
+
+ADR-0143 took Lunarlight's components behind herald's own APIs: herald kept
+its types, its ports and its errors, and converted to and from Lunarlight's
+in `herald-lunarlight`. Lunarlight's ports were lifted from herald's, so
+most conversions carried a value across unchanged, and each kept two
+definitions of the same thing in step.
+
+Lunarlight now holds a component for most of what herald does that is not
+herald's own product: its HTTP, key-value, SQL, secret, clock, timer,
+crypto, socket and retry ports; their adapters for each host; the forge
+APIs, registries, chat services, mail, models, feeds, webhooks,
+ActivityPub, signatures, CI output, YAML, TOML editing, git config, JSON
+Schema and the test fakes. Each answers the same in Rust, TypeScript and
+PHP, held to shared test vectors.
+
+Read at Lunarlight `88f21c6e1`:
+
+- A `lunarlight_secret::Secret` shows as `[REDACTED:NAME]`, where herald's
+  showed as `«secret:NAME»`.
+- `lunarlight-store-forge`'s `BranchKv` keeps each value in a file on a
+  branch with a write stamp on its first line, and refuses a file without
+  one. The records herald keeps on a branch hold no stamp.
+- `lunarlight-egress`'s `outward::internal` judges an IPv4-compatible
+  address in `::/96` by the IPv4 address it carries.
+
+## Decision
+
+1. **herald uses Lunarlight's ports and types directly.** Where a
+   Lunarlight component does a piece of work, herald calls it and names its
+   types: `Secret`, `SecretText`, `Request`, `Response`, `HttpError`,
+   `Http`, `Kv`, `Sql`, `Clock`, `Timer`, the crypto, socket and retry
+   ports, and every component's own. `herald-ports` keeps herald's product
+   ports alone: the record store and its parts, markers, the keyring,
+   inference, the operator token. `herald-lunarlight` and the bridges
+   layer are removed. ADR-0143 decision 1 and ADR-0027 decision 6 are
+   superseded.
+2. **herald's product logic stays herald's.** Events, routes and the
+   ledger, merge queues and their views, templates and announcement
+   wording, the record store and its catalog, the config's schema and
+   presets, the flows and the CLI's wizards, the peer federation protocol,
+   the Actions-cache and repository-variables stores, the status page and
+   the composition of all of it are herald's code.
+3. **A swap is one concern per commit, and herald's tests keep their
+   answers.** A test whose only change is a type, a constructor or an
+   import moves with the swap. A test whose answer would change stops the
+   swap until this ADR lists the difference, as ADR-0143's list does.
+   ADR-0143 decision 3 is superseded.
+4. **A secret shows as Lunarlight shows it, `[REDACTED:NAME]`**, in logs,
+   previews, `herald doctor` and every page of the documentation.
+5. **A branch keeps herald's records as `BranchKv` keeps a value**, with
+   its write stamp on the first line, on GitHub, GitLab and Forgejo. A
+   branch written before this decision is rewritten once, as the
+   `## Migration` section of the change that makes it says.
+6. **An address is public where Lunarlight's `outward::internal` says it
+   is.** herald's own refusal of `::/96` is removed; an IPv4-compatible
+   address is judged by the IPv4 address it carries.
+7. **What is listed.** ADR-0143's table of facades (decision 8) is
+   superseded: a crate's `Cargo.toml` names the Lunarlight crates it uses.
+   Where a swap answers otherwise than herald's former code, the
+   difference is listed below, with the owner's decision.
+
+## Differences
+
+Where a swap answers otherwise than herald's former code, beyond what
+the decisions above say:
+
+- A secret Lunarlight hands over with no name is shown as `[REDACTED]`,
+  and an error that names the secret it could not use names it as empty.
+  herald names every secret it reads or mints.
+- Where the scrubber cannot match the values it holds against a text, the
+  whole text is written as `[REDACTED:unscrubbed]`.
+- A token minted for a GitHub App's installation, or opened from the
+  store, is known to the scrubber from when it is minted or opened, until
+  `Scrubber::MARGIN` past its expiry, sent or not: the expiry is kept
+  beside the token, as a Lunarlight secret holds none.
+- A secret given more than one way is named as given "among NAME,
+  NAME_FILE, the secrets directory and the secret store".
+- A request that comes to no answer says so as Lunarlight's `HttpError`
+  does: where it was going, the URL or `host:port`, what came of it, and
+  why, as in `https://example.org/ may not be reached: it is not a host
+  this destination may reach`. A response longer than its request reads
+  is still refused as "the response is larger than N bytes".
+- The URL such an error names shows each secret in it as `[REDACTED]`,
+  not by its name, and withholds its query and anything else in it that
+  reads as a credential, as Lunarlight's `HttpError` does. Why it went
+  unanswered is the client's own account, a time-out included.
+- A request refused for a header names no secret: it says what is wrong
+  with the header and at which byte, as Lunarlight's header error says.
+  This supersedes ADR-0143's 2026-12-12 decision for that wording until
+  Lunarlight's header error names the secret it refused.
+- Where `[http] body` is lower than what a request reads, a longer
+  response is refused with the number the request asked for, not the
+  config's.
+- `Retry-After` is read as Lunarlight reads it: a number of seconds in
+  decimal digits alone, or an HTTP date; `1e2` or `+5` asks for no wait.
+- A `Date` or a `Retry-After` date whose weekday does not match its day
+  is still read.
+- A response's `Debug` shows its body by its length alone, and the value
+  of each header not known to carry no credential as redacted.
+- A preview holds each secret it names as a fixed stand-in, which it
+  shows by the secret's name alone, so that each header is written as a
+  real request writes it; a sealed body in a preview counts the
+  stand-in's length.
+- AWS credentials that are all empty are refused as unsigned
+  (`AWS_ACCESS_KEY_ID` empty) where they were read as a preview's; a
+  preview is told by the stand-in, and a run never holds an empty secret,
+  as the environment reads one as missing.
+- The native client sends `HEAD`, which herald's former client refused.
+- A request the Worker's `fetch` failed on says it "broke off before it
+  answered", as Lunarlight's fetch client says it: `fetch` does not say
+  whether it connected, so the request may have been taken, as herald's
+  former client already read it, though it worded it "could not be
+  reached".
+- A key-value store or a database that fails says so as Lunarlight's
+  `StoreError` does, by what came of it: "the store could not be
+  reached: R", "the store refused: R" or "the store's address could not
+  be read: R", where herald said "the key-value store could not be
+  reached: R" and "the database refused the statements: R" for every
+  failure. A database that refuses a statement, a login or a file, and a
+  DynamoDB table that answers 400 or holds an item not the store's, is
+  said to have refused.
+- A record store over such a store says "the store could not be
+  reached: R" with the reason alone where the store could not be
+  reached, and with all Lunarlight's error says where it refused or its
+  address could not be read.
+- The reason a store's error gives withholds what reads as a
+  credential, as Lunarlight's `StoreError` does.
+- A Postgres connection URL that cannot be read is said as "the store's
+  address could not be read: the secret NAME is not a Postgres
+  connection URL".
+- A column Spin's database answers in a type herald keeps no records in
+  is said as refused, as a column the native database answers so is.
+- A key that cannot sign, give its public key, seal or open says so as
+  Lunarlight's `CryptoError` does. A secret that is not a key of the kind
+  the algorithm takes, or cannot be read as a key at all, is "the key
+  NAME is not a key RS256 signs or verifies with; give an RSA key", where
+  herald said "the secret NAME is not a key for this signature; give a
+  private key as PEM, PKCS#8 or an RSA key's PKCS#1". A key ring or Web
+  Crypto does not take is "the key NAME is refused here", and sealing
+  says "nothing can be sealed under the key NAME here" and "what was
+  sealed under the key NAME cannot be opened", where herald named the
+  secret and the host.
+- An empty secret is no key: an HMAC or a seal under it is refused, as
+  Lunarlight's `SharedKey` refuses it. A run never holds an empty
+  secret, as the environment reads one as missing.
+- A secret written over a connection not yet secured is refused as
+  Lunarlight's guarded stream refuses it: "`host:port` may not be
+  reached: the connection is not secured yet, so no secret is written over
+  it", where herald said the connection "could not be reached: the
+  connection is not yet upgraded to TLS, so herald sends no secret over
+  it". Both are refused before anything is sent.
+- A connection to an IPv6 address is named as Lunarlight's `Dial` names
+  it, `[2001:db8::1]:587`, where herald wrote `2001:db8::1:587`.
+- An SMTP host that herald's config takes as a host name and Lunarlight's
+  `Dial` does not, such as one whose last label is all digits, fails at
+  each send as "`host:port` could not be reached: the host is neither an
+  address nor a host name: R", and `herald doctor` names no SMTP
+  connection for it.
+- On the Worker, a read of a connection hands out what fits the buffer
+  it is read into and keeps the rest for the next read. Where an SMTP
+  server's answer to `STARTTLS` ends where a read of 8 KiB ends and more
+  was received with it, the send fails as broken off, "more was received
+  than was read before TLS began", where herald refused it as bytes sent
+  ahead of TLS.
+
+## Alternatives
+
+- **Keep herald's surface (ADR-0143).** Every port and value is defined
+  twice and converted at each crossing, and every Lunarlight change is
+  followed by a bridge change. Rejected by the owner on 2026-12-14.
+- **Keep `«secret:NAME»`**, with Lunarlight letting a consumer choose its
+  marker. herald would differ from every other Lunarlight consumer in the
+  one place a reader looks for a leak. Rejected by the owner on 2026-12-14.
+- **Keep herald's branch stores, or have `BranchKv` read a file without a
+  stamp.** The first keeps a second branch store; the second makes
+  Lunarlight read a format no Lunarlight store writes. The owner chose a
+  one-time rewrite on 2026-12-14.
+- **Keep refusing all of `::/96`.** Decided against by the owner on
+  2026-12-14: herald follows Lunarlight's shared rule.
+
+## Consequences
+
+- herald's crates name Lunarlight's types, and a Lunarlight change to one
+  reaches herald's code at the next revision.
+- A deployment that keeps its records on a branch rewrites them once.
+- The logs and previews show secrets as `[REDACTED:NAME]`.

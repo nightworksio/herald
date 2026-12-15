@@ -1,14 +1,11 @@
+use lunarlight_http::Headers;
 use proptest::prelude::*;
 use serde_json::json;
 
 use super::*;
 
 fn answer(status: u16, body: &serde_json::Value) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }
+    Response::new(status, Headers::new(), body.to_string().into_bytes())
 }
 
 fn at(text: &str) -> Timestamp {
@@ -249,7 +246,7 @@ fn a_tag_s_page_is_where_its_release_will_be_or_gitlab_s_tag_page() {
 proptest! {
     #[test]
     fn whatever_a_forge_answers_its_tag_parsers_never_panic(bytes in proptest::collection::vec(any::<u8>(), 0..512)) {
-        let response = Response { status: 200, headers: Vec::new(), body: bytes };
+        let response = Response::new(200, Headers::new(), bytes);
         for forge in Forge::ALL {
             let _ = forge.tags(&response, 1 << 20);
             let _ = forge.pointed(&response);

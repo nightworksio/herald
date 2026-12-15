@@ -2,8 +2,9 @@ use herald_core::{Announcement, Pinning, RouteId, Step};
 use herald_flows::{
     DRY_ID, Proof, Publisher, UNENVELOPED, UNREACHED, UPGRADED, Wire, preview, wired,
 };
-use herald_ports::Opening;
-use herald_ports::{Http as _, Method, Request, SecretText};
+use herald_ports::{Answered as _, Asking, Opening};
+use lunarlight_http::{Http as _, Method, Request};
+use lunarlight_secret::SecretText;
 
 use crate::harness::*;
 
@@ -24,10 +25,7 @@ fn wired_with(config: &herald_config::Config, route: &str, event: &herald_core::
 }
 
 fn shown(requests: &[Request]) -> Vec<String> {
-    requests
-        .iter()
-        .map(|request| request.with_body().to_string())
-        .collect()
+    requests.iter().map(Asking::shown).collect()
 }
 
 #[test]
@@ -53,12 +51,12 @@ fn a_first_post_sends_each_step_its_destination_writes_with_each_secret_by_its_n
         .headers
         .iter()
         .find(|(name, _)| name == "Authorization")
-        .map(|(_, value)| (value.redacted(), value.expose()));
+        .map(|(_, value)| (value.redacted(), value.expose().to_string()));
     assert_eq!(
         authorised,
         Some((
-            "Bot «secret:HERALD_DISCORD_TOKEN»".to_owned(),
-            "Bot ".to_owned()
+            "Bot [REDACTED:HERALD_DISCORD_TOKEN]".to_owned(),
+            format!("Bot {}", herald_core::STAND_IN)
         ))
     );
     assert!(
@@ -76,7 +74,7 @@ fn a_first_post_sends_each_step_its_destination_writes_with_each_secret_by_its_n
     assert_eq!(
         shown(&steps[3].requests),
         [format!(
-            "PUT {channel}/pins/{DRY_ID}\nUser-Agent: DiscordBot (https://github.com/nightworksio/herald, {})\nAuthorization: Bot «secret:HERALD_DISCORD_TOKEN»",
+            "PUT {channel}/pins/{DRY_ID}\nUser-Agent: DiscordBot (https://github.com/nightworksio/herald, {})\nAuthorization: Bot [REDACTED:HERALD_DISCORD_TOKEN]",
             herald_core::itself::VERSION
         )]
     );
@@ -134,7 +132,7 @@ fn a_route_herald_serves_or_pushes_shows_the_document_it_publishes_its_proof_by_
     let (by, proof, envelope) = served(sent(&crate::feeds::config("HERALD_KEY", ""), "fed"));
     assert_eq!(
         (by, proof.named()),
-        (Publisher::Feed, "«secret:HERALD_KEY»".to_owned())
+        (Publisher::Feed, "[REDACTED:HERALD_KEY]".to_owned())
     );
     assert_eq!(
         (
@@ -207,11 +205,11 @@ fn a_recording_keeps_each_request_until_taken_and_answers_each_with_the_dry_id_a
     let request = Request::new(Method::Get, SecretText::plain("https://example.org"));
     let answer = pollster::block_on(recording.send(request.clone())).unwrap();
     assert_eq!(
-        (answer.status, answer.body),
+        (answer.status, answer.whole()),
         (
             200,
             format!(r#"{{"id":"{DRY_ID}","access_token":"{DRY_ID}","expires_in":3600}}"#)
-                .into_bytes()
+                .as_bytes()
         )
     );
     assert_eq!(recording.taken(), [request]);
@@ -241,7 +239,7 @@ fn a_route_by_smtp_shows_each_line_of_its_session_its_password_by_name() {
             "STARTTLS",
             UPGRADED,
             "EHLO example.org",
-            "AUTH PLAIN «secret:SMTP_PASSWORD»",
+            "AUTH PLAIN [REDACTED:SMTP_PASSWORD]",
             "MAIL FROM:<releases@example.org>",
             "RCPT TO:<team@example.org>",
             "DATA"
@@ -270,7 +268,7 @@ fn a_route_by_smtp_signing_in_by_login_shows_its_user_name_and_its_password_by_n
     let lines = &steps[0].conversations[0].lines;
     assert_eq!(
         lines[1..4],
-        ["AUTH LOGIN", "aGVyYWxk", "«secret:SMTP_PASSWORD»"]
+        ["AUTH LOGIN", "aGVyYWxk", "[REDACTED:SMTP_PASSWORD]"]
     );
     assert_eq!(lines[4], "MAIL FROM:<releases@example.org>");
 }

@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use herald_core::{Answer, Question};
-use herald_ports::Secret;
+use lunarlight_secret::Secret;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -27,11 +27,11 @@ pub struct Keys {
     /// The region, such as `eu-west-1`.
     pub region: String,
     /// The access key's id.
-    pub access_key_id: Secret,
+    pub access_key_id: Secret<String>,
     /// The secret access key.
-    pub secret_access_key: Secret,
+    pub secret_access_key: Secret<String>,
     /// A session token, where the credentials are temporary.
-    pub session_token: Option<Secret>,
+    pub session_token: Option<Secret<String>>,
 }
 
 /// Whether `region` is written as AWS writes a region's name: lowercase

@@ -121,7 +121,7 @@ fn a_withdrawal_that_stops_or_a_plan_that_cannot_be_read_says_so() {
         "{}",
         stopped.out
     );
-    world.state.lock().unwrap().failing = Some(herald_ports::Method::Get);
+    world.state.lock().unwrap().failing = Some(lunarlight_http::Method::Get);
     let unread = herald(
         &setup,
         &world,

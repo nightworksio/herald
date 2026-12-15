@@ -11,8 +11,9 @@ use std::ops::RangeInclusive;
 use herald_compose::{Log, Told};
 use herald_config::{Config, LogFormat};
 use herald_flows::{Gap, ROUND_SECRET};
-use herald_ports::{Scrubber, Secret};
+use herald_ports::Scrubber;
 use herald_store_actions_cache::RUNTIME_TOKEN;
+use lunarlight_secret::Secret;
 
 use super::doctoring::gapped;
 use super::lambda::CREDENTIALS;
@@ -20,11 +21,11 @@ use super::{GITHUB_TOKEN, JOB_TOKEN};
 
 /// Every secret the run may resolve, by its name, and each line of a value
 /// that spans lines on its own as well.
-pub(crate) fn hidden(config: &Config, vars: &BTreeMap<String, String>) -> Vec<Secret> {
+pub(crate) fn hidden(config: &Config, vars: &BTreeMap<String, String>) -> Vec<Secret<String>> {
     let mut names = config.secrets();
     names.extend([GITHUB_TOKEN, RUNTIME_TOKEN, JOB_TOKEN, ROUND_SECRET]);
     names.extend(CREDENTIALS);
-    let mut hidden = Vec::new();
+    let mut hidden: Vec<Secret<String>> = Vec::new();
     for (name, value) in names
         .iter()
         .filter_map(|name| vars.get(*name).map(|value| (*name, value)))
@@ -32,7 +33,7 @@ pub(crate) fn hidden(config: &Config, vars: &BTreeMap<String, String>) -> Vec<Se
         let lines = value.lines().filter(|line| *line != value.as_str());
         for part in std::iter::once(value.as_str()).chain(lines) {
             if !part.trim().is_empty() {
-                hidden.push(Secret::new(name, part));
+                hidden.push(Secret::named(name, part));
             }
         }
     }
@@ -41,7 +42,7 @@ pub(crate) fn hidden(config: &Config, vars: &BTreeMap<String, String>) -> Vec<Se
 }
 
 /// A writer that writes each line with every secret its scrubber knows
-/// shown as `«secret:NAME»`, whatever handed the line to it: an answer a
+/// shown as `[REDACTED:NAME]`, whatever handed the line to it: an answer a
 /// server echoed back, and a token minted as the run went, included
 /// (ADR-0007, ADR-0089).
 pub(crate) struct Scrubbing<'a> {
@@ -171,7 +172,11 @@ pub(crate) fn on_actions(vars: &BTreeMap<String, String>) -> bool {
 /// [`escaped`] escapes it and kept from [`say`], which would drop a
 /// control or format character the value holds and so mask another value
 /// (ADR-0007).
-pub(crate) fn masked(hidden: &[Secret], vars: &BTreeMap<String, String>, out: &mut dyn Write) {
+pub(crate) fn masked(
+    hidden: &[Secret<String>],
+    vars: &BTreeMap<String, String>,
+    out: &mut dyn Write,
+) {
     if !on_actions(vars) {
         return;
     }

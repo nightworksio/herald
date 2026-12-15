@@ -42,7 +42,7 @@ withdraw = "delete"
 fn announced(store: &Failing, event: &Event) -> Outcome {
     let config = config();
     let secrets = FakeSecrets::default()
-        .with("HERALD_KEY", "new-federation-key-of-32-bytes!!")
+        .with("HERALD_KEY", &herald_testing::ed25519_pem(0x4e))
         .with("HERALD_MARKER", "marker-key");
     let prepared =
         pollster::block_on(prepare(&config, &secrets, &FakeSigner, Uses::Announces)).unwrap();

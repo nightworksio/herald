@@ -10,9 +10,10 @@ use herald_core::{Changed, Checks, Flip, KeptPull, Printed, PullKey, Reconciled,
 use herald_flows::{
     Budget, Connected, Ports, RerunPlans, UNPLANNED_WITHHELD, prepare, rerun_plans,
 };
-use herald_ports::{Pulls as _, Response};
+use herald_ports::Pulls as _;
 use herald_testing::{FakeClock, FakeSigner};
 use jiff::SignedDuration;
+use lunarlight_http::{Headers, Response};
 use serde_json::json;
 
 use super::{
@@ -233,17 +234,14 @@ fn secret_runs() -> Script {
             .collect();
         Response {
             status: 200,
-            headers: Vec::new(),
-            body: json!({ "workflow_runs": runs }).to_string().into_bytes(),
+            headers: Headers::new(),
+            body: Some(json!({ "workflow_runs": runs }).to_string().into_bytes()),
         }
     };
     let full: Vec<(u64, &str)> = (1..=100).map(|id| (id, "c0ffee7041")).collect();
     let api = format!("https://api.github.com/repos/{SECRET}/actions/runs");
-    let answer = |body: serde_json::Value| Response {
-        status: 200,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    };
+    let answer =
+        |body: serde_json::Value| Response::new(200, Headers::new(), body.to_string().into_bytes());
     Script::keyed(BTreeMap::from([
         (format!("{api}?status=queued&per_page=100"), runs(&full)),
         (
@@ -362,7 +360,7 @@ fn a_read_or_a_plan_that_fails_is_said_in_full_only_where_the_output_is_said_pri
         )))
     );
     let full = format!("{:?}", said(&unreconciled, &[], Printed::Asked));
-    assert!(full.contains("nothing scripted"), "{full}");
+    assert!(full.contains(herald_testing::UNSCRIPTED), "{full}");
 }
 
 #[test]

@@ -6,8 +6,9 @@ use herald_core::PeerKeys;
 use herald_flows::{Stop, Sweep};
 use herald_peers::keys::{KeySet, method};
 use herald_peers::multibase::ed25519_public;
-use herald_ports::Published;
+use herald_ports::{Answered as _, Published};
 use jiff::SignedDuration;
+use lunarlight_http::Headers;
 
 use super::*;
 use crate::harness::{Fault, NOON, healthy};
@@ -130,11 +131,7 @@ fn a_set_unproved_or_naming_a_revoked_key_is_not_taken() {
         ),
         (
             config(SIGNED, FROM_PEER),
-            Response {
-                status: 500,
-                headers: Vec::new(),
-                body: Vec::new(),
-            },
+            Response::new(500, Headers::new(), Vec::new()),
         ),
     ] {
         let store = healthy();
@@ -157,7 +154,7 @@ fn a_forged_proof_on_a_handed_over_set_is_refused() {
     let config = config(SIGNED, FROM_PEER);
     let store = healthy();
     let mut handed = discovered(&set(2, &[NEW, OLD]), Some(&OLD), &OLD);
-    let forged: serde_json::Value = serde_json::from_slice(&handed.body).unwrap();
+    let forged: serde_json::Value = serde_json::from_slice(handed.whole()).unwrap();
     let mut forged = forged;
     forged["keys"]["refresh"] = serde_json::json!(60);
     handed = signed(DISCOVERY, &forged.to_string(), &OLD);

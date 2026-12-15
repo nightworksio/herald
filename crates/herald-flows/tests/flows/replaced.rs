@@ -7,9 +7,9 @@ use std::collections::BTreeMap;
 
 use herald_config::{Config, Uses, load};
 use herald_flows::{Budget, Connected, Ports, Requests, Swept, prepare, report};
-use herald_ports::Response;
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_http::{Headers, Response};
 
 use crate::advisories::{CODE, DEPENDABOT, GRAPHQL, SECRETS, alerts, page};
 use crate::harness::{Failing, Fault, NOON, Script, healthy};
@@ -68,11 +68,7 @@ private = {private}
 }
 
 pub(crate) fn answer(body: &str) -> Response {
-    Response {
-        status: 200,
-        headers: Vec::new(),
-        body: body.as_bytes().to_vec(),
-    }
+    Response::new(200, Headers::new(), body.as_bytes().to_vec())
 }
 
 /// The forge and the room as one round reads them, the room joined by

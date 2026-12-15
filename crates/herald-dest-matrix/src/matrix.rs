@@ -4,7 +4,9 @@ use herald_core::{
     Limits, Links, Marker, Markup, Measure, MentionRoom, MentionStyle, PinLookups, Pins, Profile,
     ReadBack, Sent, Step, Threads, Waits, Wording,
 };
-use herald_ports::{Http, HttpError, Learned, Request, Secret};
+use herald_ports::{Answering as _, Learned, Unread};
+use lunarlight_http::{Http, Request};
+use lunarlight_secret::Secret;
 use serde_json::Value;
 
 use crate::options::RouteOptions;
@@ -34,7 +36,7 @@ pub const MARKUP: Markup = Markup {
 };
 
 /// An answer read, a reason to stop with, or no answer at all.
-pub(crate) type ApiAnswer<T> = Result<Result<T, Sent>, HttpError>;
+pub(crate) type ApiAnswer<T> = Result<Result<T, Sent>, Unread>;
 
 /// The longest title and thread name, in bytes.
 const TITLE: usize = 256;
@@ -62,7 +64,7 @@ const MENTION_ROOM: MentionRoom = MentionRoom {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Matrix {
     pub(crate) homeserver: String,
-    pub(crate) token: Secret,
+    pub(crate) token: Secret<String>,
     pub(crate) route: RouteOptions,
     pub(crate) read_back: ReadBack,
     pub(crate) pin_lookups: PinLookups,
@@ -83,7 +85,7 @@ impl Matrix {
     /// The bot account whose access token is `token`, on the homeserver at
     /// `homeserver`, for a route whose Matrix options are `route`.
     #[must_use]
-    pub fn new(homeserver: &str, token: Secret, route: RouteOptions) -> Self {
+    pub fn new(homeserver: &str, token: Secret<String>, route: RouteOptions) -> Self {
         Self {
             homeserver: homeserver.trim_end_matches('/').to_owned(),
             token,
@@ -168,13 +170,13 @@ impl Matrix {
     /// # Errors
     ///
     /// When a request got no response at all.
-    pub async fn send<H: Http>(
+    pub async fn send<H: Http + ?Sized>(
         &self,
         http: &H,
         step_to_take: &Step,
         announcement: &Announcement,
         entry: &Entry,
-    ) -> Result<Sent, HttpError> {
+    ) -> Result<Sent, Unread> {
         if matches!(step_to_take, Step::Pin | Step::Unpin) {
             return self.repin(http, step_to_take, announcement, entry).await;
         }
@@ -187,7 +189,7 @@ impl Matrix {
         }
         match self.request(step_to_take, announcement, entry) {
             Ok(request) => {
-                let response = http.send(request).await?;
+                let response = http.answer(request).await?;
                 if herald_core::already_deleted(step_to_take, response.status) {
                     return Ok(Sent::Landed(herald_core::Facts::default()));
                 }
@@ -197,13 +199,13 @@ impl Matrix {
         }
     }
 
-    async fn repin<H: Http>(
+    async fn repin<H: Http + ?Sized>(
         &self,
         http: &H,
         step_to_take: &Step,
         announcement: &Announcement,
         entry: &Entry,
-    ) -> Result<Sent, HttpError> {
+    ) -> Result<Sent, Unread> {
         let target = match pin_target(step_to_take, announcement, entry) {
             Ok(target) => target,
             Err(refusal) => return Ok(Sent::Refused(refusal.to_string())),
@@ -212,7 +214,7 @@ impl Matrix {
             Ok(room) => room,
             Err(declined) => return Ok(Sent::Refused(declined.to_string())),
         };
-        let held = match pins(&http.send(pinned(self, &room)).await?, self.waits) {
+        let held = match pins(&http.answer(pinned(self, &room)).await?, self.waits) {
             Ok(held) => held,
             Err(sent) => return Ok(sent),
         };
@@ -237,19 +239,23 @@ impl Matrix {
         if wanted == held {
             return Ok(landed);
         }
-        let answer = http.send(repinned(self, &room, &wanted)).await?;
+        let answer = http.answer(repinned(self, &room, &wanted)).await?;
         Ok(failure(&answer, self.waits).unwrap_or(landed))
     }
 
     /// The room's pins without `post`, the post a withdrawal redacts
     /// (ADR-0048): nothing where it is not pinned or the pins were written,
     /// and otherwise what the homeserver's trouble means.
-    async fn unpinned<H: Http>(&self, http: &H, post: &str) -> Result<Option<Sent>, HttpError> {
+    async fn unpinned<H: Http + ?Sized>(
+        &self,
+        http: &H,
+        post: &str,
+    ) -> Result<Option<Sent>, Unread> {
         let room = match room(self) {
             Ok(room) => room,
             Err(declined) => return Ok(Some(Sent::Refused(declined.to_string()))),
         };
-        let held = match pins(&http.send(pinned(self, &room)).await?, self.waits) {
+        let held = match pins(&http.answer(pinned(self, &room)).await?, self.waits) {
             Ok(held) => held,
             Err(sent) => return Ok(Some(sent)),
         };
@@ -257,14 +263,14 @@ impl Matrix {
             return Ok(None);
         }
         let left: Vec<String> = held.into_iter().filter(|pin| pin != post).collect();
-        let answer = http.send(repinned(self, &room, &left)).await?;
+        let answer = http.answer(repinned(self, &room, &left)).await?;
         Ok(failure(&answer, self.waits))
     }
 
     /// The pins in `held`, other than `post`, of the room at `room`, that
     /// herald's own account sent and that carry the route's marker `route`.
     /// A pin whose event is gone is not counted.
-    async fn routed<H: Http>(
+    async fn routed<H: Http + ?Sized>(
         &self,
         (http, room): (&H, &Room),
         held: &[String],
@@ -285,7 +291,7 @@ impl Matrix {
                 Ok(asked) => asked,
                 Err(declined) => return Ok(Err(Sent::Refused(declined.to_string()))),
             };
-            let response = http.send(asked).await?;
+            let response = http.answer(asked).await?;
             if response.status == status::NOT_FOUND {
                 continue;
             }
@@ -304,11 +310,11 @@ impl Matrix {
     }
 
     /// The account the token is, as the homeserver names it, asked once.
-    pub(crate) async fn account<H: Http>(&self, http: &H) -> ApiAnswer<String> {
+    pub(crate) async fn account<H: Http + ?Sized>(&self, http: &H) -> ApiAnswer<String> {
         if let Some(account) = self.account.get() {
             return Ok(Ok(account.clone()));
         }
-        let answer = http.send(get(self, "/account/whoami")).await?;
+        let answer = http.answer(get(self, "/account/whoami")).await?;
         if let Some(sent) = failure(&answer, self.waits) {
             return Ok(Err(sent));
         }

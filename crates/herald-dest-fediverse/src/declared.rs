@@ -2,7 +2,7 @@
 //! (ADR-0100).
 
 use herald_kinds::{Call, Host, Job, Permit, UNDOCUMENTED, When};
-use herald_ports::Method;
+use lunarlight_http::Method;
 
 const STATUS: &str = "/api/v1/statuses/{}";
 const VERIFY_CREDENTIALS: Call = Call {

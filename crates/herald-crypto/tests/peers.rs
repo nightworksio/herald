@@ -4,14 +4,14 @@
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use herald_core::Algorithm;
 use herald_crypto::{RingSigner, RingVerifier};
 use herald_peers::digest::{CONTENT_DIGEST, content_digest};
 use herald_peers::keys::{KeySet, method, rotation};
 use herald_peers::message::{Component, Covered, Demands, FIELD_MOST, Message, presented};
 use herald_peers::multibase::ed25519_public;
 use herald_peers::proof::{shown, unproved};
-use herald_ports::{Secret, Signer as _, Verifier as _};
+use lunarlight_crypto::Algorithm;
+use lunarlight_secret::Secret;
 use serde_json::json;
 
 /// The PKCS#8 prefix of an Ed25519 private key, before its 32-byte seed.
@@ -35,24 +35,39 @@ fn pem(der: &[u8]) -> String {
     )
 }
 
-fn seeded(name: &str, seed: &[u8]) -> Secret {
-    Secret::new(name, pem(&[&PKCS8_ED25519[..], seed].concat()))
+fn seeded(name: &str, seed: &[u8]) -> Secret<String> {
+    Secret::named(name, pem(&[&PKCS8_ED25519[..], seed].concat()))
 }
 
-fn sign(key: &Secret, message: &[u8]) -> Vec<u8> {
-    pollster::block_on(RingSigner::default().sign(Algorithm::Ed25519, key, message))
-        .unwrap_or_default()
+fn sign(key: &Secret<String>, message: &[u8]) -> Vec<u8> {
+    pollster::block_on(herald_ports::signature(
+        &RingSigner::default(),
+        Algorithm::Ed25519,
+        key,
+        message,
+    ))
+    .unwrap_or_default()
 }
 
-fn public(key: &Secret) -> [u8; 32] {
-    pollster::block_on(RingSigner::default().public(Algorithm::Ed25519, key))
-        .ok()
-        .and_then(|spki| spki.get(spki.len().saturating_sub(32)..)?.try_into().ok())
-        .unwrap_or_default()
+fn public(key: &Secret<String>) -> [u8; 32] {
+    pollster::block_on(herald_ports::public_half(
+        &RingSigner::default(),
+        Algorithm::Ed25519,
+        key,
+    ))
+    .ok()
+    .and_then(|spki| spki.get(spki.len().saturating_sub(32)..)?.try_into().ok())
+    .unwrap_or_default()
 }
 
 fn verify(key: &[u8], message: &[u8], signature: &[u8]) -> bool {
-    pollster::block_on(RingVerifier.verify(Algorithm::Ed25519, key, message, signature))
+    pollster::block_on(herald_ports::verified(
+        &RingVerifier,
+        Algorithm::Ed25519,
+        key,
+        message,
+        signature,
+    ))
 }
 
 #[test]

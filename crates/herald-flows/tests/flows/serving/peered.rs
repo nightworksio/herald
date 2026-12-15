@@ -4,16 +4,16 @@
 use herald_flows::peering::{Discovered, Reading, Undiscovered, bounds, discovered};
 use herald_peers::answer::Unanswered;
 use herald_peers::keys::{Key, Unkeyed, method};
-use herald_ports::{HttpError, Response};
 use herald_testing::ScriptedHttp;
+use lunarlight_http::{Headers, Response};
 
 use super::*;
 
 const URL: &str = "https://herald.example/.well-known/herald";
 const MOST: usize = 4096;
 
-fn key(text: &str) -> Key {
-    text.as_bytes().try_into().unwrap()
+fn key(raw: [u8; 32]) -> Key {
+    raw.as_slice().try_into().unwrap()
 }
 
 fn served() -> (Config, Response) {
@@ -32,11 +32,11 @@ fn served() -> (Config, Response) {
         World::with(config.clone(), Script::default()).answer(&get("/.well-known/herald"));
     let mut headers = vec![("content-type".to_owned(), answered.reply.kind.to_owned())];
     headers.extend(answered.reply.headers.iter().cloned());
-    let response = Response {
-        status: answered.reply.status,
-        headers,
-        body: answered.reply.body.clone(),
-    };
+    let response = Response::new(
+        answered.reply.status,
+        Headers::received(headers),
+        answered.reply.body.clone(),
+    );
     (config, response)
 }
 
@@ -105,7 +105,7 @@ fn a_document_changed_on_the_way_or_answering_another_url_is_refused() {
     let (config, response) = served();
     let pinned = [key(NEW_KEY)];
     let mut changed = response.clone();
-    changed.body.push(b' ');
+    changed.body.get_or_insert_default().push(b' ');
     let (read, _) = fetched(&config, vec![changed], URL, Some(&pinned));
     assert_eq!(
         read.unwrap_err(),
@@ -128,7 +128,9 @@ fn a_document_not_answered_200_or_not_reached_is_not_read() {
     let (read, _) = fetched(&config, Vec::new(), URL, None);
     assert_eq!(
         read.unwrap_err(),
-        Undiscovered::Unreached(HttpError::TimedOut.to_string())
+        Undiscovered::Unreached(
+            herald_testing::unscripted("https://herald.example/.well-known/herald").to_string()
+        )
     );
 }
 
@@ -137,8 +139,8 @@ fn a_document_listing_no_key_set_is_refused_before_its_signature_is_trusted() {
     let (config, _) = served();
     let page = Response {
         status: 200,
-        headers: vec![("content-type".to_owned(), "text/html".to_owned())],
-        body: b"<html>".to_vec(),
+        headers: Headers::received(vec![("content-type".to_owned(), "text/html".to_owned())]),
+        body: Some(b"<html>".to_vec()),
     };
     let (read, _) = read_listed(&config, page);
     assert_eq!(

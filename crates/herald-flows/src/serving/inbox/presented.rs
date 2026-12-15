@@ -14,8 +14,10 @@ use herald_peers::discovery::Instance;
 use herald_peers::feed::{Envelope, identity, made_at};
 use herald_peers::keys::method;
 use herald_peers::proof::unproved;
-use herald_ports::{Algorithm, DynVerifier, Http, Signer, Store, Verifier};
+use herald_ports::{Store, signature};
 use jiff::Timestamp;
+use lunarlight_crypto::{Algorithm, DynVerifier, Signer, Verifier};
+use lunarlight_http::Http;
 
 use super::super::discovery::publics;
 use super::super::{Inbound, Serving};
@@ -139,12 +141,14 @@ async fn proved<S, C, G: Signer, V, H, P, K>(
         .copied()
         .ok_or(unproven(NO_KEY))?;
     let ready = unproved(&envelope, &method(here.domain, &public), created).map_err(unread)?;
-    let signature = serving
-        .ports
-        .signer
-        .sign(Algorithm::Ed25519, key, ready.message())
-        .await
-        .map_err(unproven)?;
+    let signature = signature(
+        serving.ports.signer,
+        Algorithm::Ed25519,
+        key,
+        ready.message(),
+    )
+    .await
+    .map_err(unproven)?;
     Ok((ready.proved(&signature).to_string().into_bytes(), public))
 }
 

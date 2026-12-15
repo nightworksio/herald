@@ -6,7 +6,10 @@
 
 use herald_core::{Offer, OfferId, allowed, digest, media, same, status};
 use herald_pages::escaped;
-use herald_ports::{Actions, Clock, Http, Keyring, Signer, Store, Verifier, Version, Written};
+use herald_ports::{Actions, Keyring, Store, Version, Written};
+use lunarlight_clock::Clock;
+use lunarlight_crypto::{Sealer, Verifier};
+use lunarlight_http::Http;
 
 use super::replies::{Answered, headed, missing, refusal, replied, unmethodical};
 use super::{Inbound, Serving};
@@ -108,7 +111,7 @@ pub(super) async fn handed<S, C, G, V, H, P, K>(
 where
     S: Store,
     C: Clock,
-    G: Signer,
+    G: Sealer,
     V: Verifier,
     H: Http,
     P: Http,
@@ -127,7 +130,7 @@ async fn handing<S, C, G, V, H, P, K>(
 where
     S: Store,
     C: Clock,
-    G: Signer,
+    G: Sealer,
     V: Verifier,
     H: Http,
     P: Http,
@@ -179,7 +182,7 @@ async fn posted<S, C, G, V, H, P, K>(
 where
     S: Store,
     C: Clock,
-    G: Signer,
+    G: Sealer,
     H: Http,
 {
     let own = serving.config.server.url.as_deref().and_then(origin_of);

@@ -7,9 +7,6 @@ pub enum Layer {
     Ports,
     /// The fakes, the replaying `Http` and the conformance suites.
     Testing,
-    /// herald's ports and values as Lunarlight's, and back, for every crate
-    /// after it that hands a value to Lunarlight.
-    Bridges,
     /// What siblings of a later layer share: records kept one per path and
     /// the SQL the SQL stores run, the kinds' registry, keys' encodings,
     /// AWS signing, OAuth sign-ins, the status page, what every source reads
@@ -46,7 +43,6 @@ impl Layer {
             "herald-core" => Some(Self::Core),
             "herald-ports" => Some(Self::Ports),
             "herald-testing" => Some(Self::Testing),
-            "herald-lunarlight" => Some(Self::Bridges),
             "herald-aws" | "herald-keys" | "herald-kinds" | "herald-models" | "herald-oauth"
             | "herald-pages" | "herald-peers" | "herald-pieces" | "herald-records"
             | "herald-wire" => Some(Self::Kits),
@@ -86,98 +82,179 @@ impl Layer {
 
 fn outside_allowed(layer: Layer) -> &'static [&'static str] {
     match layer {
-        Layer::Core => &[
-            "base64",
-            "jiff",
-            "lunarlight-clock",
-            "lunarlight-crypto",
-            "lunarlight-glob",
-            "lunarlight-http",
-            "lunarlight-token",
-            "lunarlight-version",
-            "lunarlight-webhook",
-            "minijinja",
-            "pulldown-cmark",
-            "regex",
-            "schemars",
-            "serde",
-            "serde_json",
-            "sha2",
-            "toml_datetime",
-            "unicode-segmentation",
-            "url",
-        ],
-        Layer::Ports => &[
-            "aho-corasick",
-            "jiff",
-            "lunarlight-http",
-            "lunarlight-pace",
-            "zeroize",
-        ],
-        Layer::Flows => &["futures-util", "jiff"],
-        Layer::Composition => &[
-            "async-lock",
-            "base64",
-            "jiff",
-            "lunarlight-egress",
-            "lunarlight-http",
-            "lunarlight-pace",
-            "pulldown-cmark",
-            "serde_json",
-            "url",
-        ],
-        Layer::Testing => &["futures-util", "jiff", "serde", "serde_json"],
-        Layer::Bridges => &[
-            "jiff",
-            "lunarlight-clock",
-            "lunarlight-crypto",
-            "lunarlight-http",
-            "lunarlight-secret",
-            "lunarlight-store",
-        ],
-        Layer::Kits => &[
-            "base64",
-            "hmac",
-            "jiff",
-            "lunarlight-aws",
-            "lunarlight-crypto",
-            "lunarlight-http",
-            "lunarlight-oauth",
-            "lunarlight-oci",
-            "lunarlight-secret",
-            "lunarlight-version",
-            "serde",
-            "serde_json",
-            "sha2",
-            "yaml-rust2",
-        ],
-        Layer::Sources => &[
-            "jiff",
-            "lunarlight-codeowners",
-            "lunarlight-feed",
-            "lunarlight-http",
-            "lunarlight-markdown",
-            "lunarlight-redact",
-            "lunarlight-secret",
-            "quick-xml",
-            "schemars",
-            "serde",
-            "serde_json",
-            "toml",
-        ],
-        Layer::Destinations => &["jiff", "schemars", "serde", "serde_json", "url"],
-        Layer::Stores => &[
-            "base64",
-            "jiff",
-            "lunarlight-store-dynamodb",
-            "schemars",
-            "serde",
-            "serde_json",
-        ],
-        Layer::Config => &["jiff", "schemars", "serde", "serde_json", "toml"],
+        Layer::Core => CORE,
+        Layer::Ports => PORTS,
+        Layer::Flows => FLOWS,
+        Layer::Composition => COMPOSITION,
+        Layer::Testing => TESTING,
+        Layer::Kits => KITS,
+        Layer::Sources => SOURCES,
+        Layer::Destinations => DESTINATIONS,
+        Layer::Stores => STORES,
+        Layer::Config => CONFIG,
         _ => &[],
     }
 }
+
+/// The outside crates the core layer may name.
+const CORE: &[&str] = &[
+    "base64",
+    "jiff",
+    "lunarlight-clock",
+    "lunarlight-crypto",
+    "lunarlight-glob",
+    "lunarlight-http",
+    "lunarlight-token",
+    "lunarlight-version",
+    "lunarlight-webhook",
+    "minijinja",
+    "pulldown-cmark",
+    "regex",
+    "schemars",
+    "serde",
+    "serde_json",
+    "sha2",
+    "toml_datetime",
+    "unicode-segmentation",
+    "url",
+];
+
+/// The outside crates the ports layer may name.
+const PORTS: &[&str] = &[
+    "aho-corasick",
+    "jiff",
+    "lunarlight-clock",
+    "lunarlight-crypto",
+    "lunarlight-egress",
+    "lunarlight-http",
+    "lunarlight-pace",
+    "lunarlight-secret",
+    "lunarlight-socket",
+    "lunarlight-store",
+    "zeroize",
+];
+
+/// The outside crates the flows layer may name.
+const FLOWS: &[&str] = &[
+    "futures-util",
+    "jiff",
+    "lunarlight-clock",
+    "lunarlight-crypto",
+    "lunarlight-http",
+    "lunarlight-rand",
+    "lunarlight-secret",
+    "lunarlight-socket",
+];
+
+/// The outside crates the composition layer may name.
+const COMPOSITION: &[&str] = &[
+    "async-lock",
+    "base64",
+    "jiff",
+    "lunarlight-clock",
+    "lunarlight-crypto",
+    "lunarlight-egress",
+    "lunarlight-http",
+    "lunarlight-pace",
+    "lunarlight-rand",
+    "lunarlight-secret",
+    "lunarlight-socket",
+    "lunarlight-store",
+    "pulldown-cmark",
+    "serde_json",
+    "url",
+];
+
+/// The outside crates the testing layer may name.
+const TESTING: &[&str] = &[
+    "futures-util",
+    "jiff",
+    "lunarlight-clock",
+    "lunarlight-crypto",
+    "lunarlight-http",
+    "lunarlight-rand",
+    "lunarlight-secret",
+    "lunarlight-socket",
+    "lunarlight-store",
+    "serde",
+    "serde_json",
+];
+
+/// The outside crates the kits layer may name.
+const KITS: &[&str] = &[
+    "base64",
+    "hmac",
+    "jiff",
+    "lunarlight-aws",
+    "lunarlight-clock",
+    "lunarlight-crypto",
+    "lunarlight-http",
+    "lunarlight-oauth",
+    "lunarlight-oci",
+    "lunarlight-secret",
+    "lunarlight-socket",
+    "lunarlight-store",
+    "lunarlight-version",
+    "serde",
+    "serde_json",
+    "sha2",
+    "yaml-rust2",
+];
+
+/// The outside crates the sources layer may name.
+const SOURCES: &[&str] = &[
+    "jiff",
+    "lunarlight-codeowners",
+    "lunarlight-crypto",
+    "lunarlight-feed",
+    "lunarlight-http",
+    "lunarlight-markdown",
+    "lunarlight-redact",
+    "lunarlight-secret",
+    "quick-xml",
+    "schemars",
+    "serde",
+    "serde_json",
+    "toml",
+];
+
+/// The outside crates the destinations layer may name.
+const DESTINATIONS: &[&str] = &[
+    "jiff",
+    "lunarlight-crypto",
+    "lunarlight-http",
+    "lunarlight-secret",
+    "lunarlight-socket",
+    "schemars",
+    "serde",
+    "serde_json",
+    "url",
+];
+
+/// The outside crates the stores layer may name.
+const STORES: &[&str] = &[
+    "base64",
+    "jiff",
+    "lunarlight-clock",
+    "lunarlight-crypto",
+    "lunarlight-http",
+    "lunarlight-secret",
+    "lunarlight-store-dynamodb",
+    "schemars",
+    "serde",
+    "serde_json",
+];
+
+/// The outside crates the config layer may name.
+const CONFIG: &[&str] = &[
+    "jiff",
+    "lunarlight-egress",
+    "lunarlight-secret",
+    "schemars",
+    "serde",
+    "serde_json",
+    "toml",
+];
 
 #[cfg(test)]
 mod tests {
@@ -209,7 +286,6 @@ mod tests {
             ("herald-oauth", Layer::Kits),
             ("herald-pages", Layer::Kits),
             ("herald-kinds", Layer::Kits),
-            ("herald-lunarlight", Layer::Bridges),
             ("herald-environment", Layer::Native),
             ("herald-spin", Layer::Native),
             ("herald-fastly", Layer::Drivers),
@@ -248,7 +324,6 @@ mod tests {
             Layer::Core,
             Layer::Ports,
             Layer::Testing,
-            Layer::Bridges,
             Layer::Kits,
             Layer::Sources,
             Layer::Destinations,
@@ -301,9 +376,6 @@ mod tests {
         assert!(Layer::Kits.allows_outside("base64"));
         assert!(!Layer::Kits.allows_outside("url"));
         assert!(Layer::Testing < Layer::Kits && Layer::Kits < Layer::Sources);
-        assert!(Layer::Bridges.allows_outside("lunarlight-store"));
-        assert!(!Layer::Bridges.allows_outside("serde_json"));
-        assert!(Layer::Testing < Layer::Bridges && Layer::Bridges < Layer::Kits);
     }
 
     #[test]

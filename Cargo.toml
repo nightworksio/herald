@@ -33,7 +33,6 @@ herald-crypto = { path = "crates/herald-crypto" }
 herald-environment = { path = "crates/herald-environment" }
 herald-keys = { path = "crates/herald-keys" }
 herald-kinds = { path = "crates/herald-kinds" }
-herald-lunarlight = { path = "crates/herald-lunarlight" }
 herald-models = { path = "crates/herald-models" }
 herald-spin = { path = "crates/herald-spin" }
 herald-native = { path = "crates/herald-native" }
@@ -79,8 +78,10 @@ lunarlight-markdown = { git = "https://github.com/nightworksio/lunarlight", rev 
 lunarlight-oauth = { git = "https://github.com/nightworksio/lunarlight", rev = "6bc9ef7b19eaf1629119244ae4eb4fa1e1450531", features = ["vendors"] }
 lunarlight-oci = { git = "https://github.com/nightworksio/lunarlight", rev = "6bc9ef7b19eaf1629119244ae4eb4fa1e1450531" }
 lunarlight-pace = { git = "https://github.com/nightworksio/lunarlight", rev = "6bc9ef7b19eaf1629119244ae4eb4fa1e1450531" }
+lunarlight-rand = { git = "https://github.com/nightworksio/lunarlight", rev = "6bc9ef7b19eaf1629119244ae4eb4fa1e1450531" }
 lunarlight-redact = { git = "https://github.com/nightworksio/lunarlight", rev = "6bc9ef7b19eaf1629119244ae4eb4fa1e1450531" }
 lunarlight-secret = { git = "https://github.com/nightworksio/lunarlight", rev = "6bc9ef7b19eaf1629119244ae4eb4fa1e1450531" }
+lunarlight-socket = { git = "https://github.com/nightworksio/lunarlight", rev = "6bc9ef7b19eaf1629119244ae4eb4fa1e1450531" }
 lunarlight-store = { git = "https://github.com/nightworksio/lunarlight", rev = "6bc9ef7b19eaf1629119244ae4eb4fa1e1450531" }
 lunarlight-store-d1 = { git = "https://github.com/nightworksio/lunarlight", rev = "6bc9ef7b19eaf1629119244ae4eb4fa1e1450531" }
 lunarlight-store-deno-kv = { git = "https://github.com/nightworksio/lunarlight", rev = "6bc9ef7b19eaf1629119244ae4eb4fa1e1450531" }

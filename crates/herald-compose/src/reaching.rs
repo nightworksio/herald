@@ -3,7 +3,9 @@
 
 use crate::public::{public, reachable};
 use crate::reach::Reach;
-use herald_ports::{Base, HttpError, Request, Response, SecretText};
+use herald_ports::{Base, out_of_reach};
+use lunarlight_http::HttpError;
+use lunarlight_secret::SecretText;
 use url::Url;
 
 pub use herald_flows::EGRESS_GUARDED;
@@ -73,9 +75,7 @@ impl Reaching {
                 Self::Public => reachable(parsed, "https", public),
                 Self::Nothing => false,
             })
-            .ok_or_else(|| HttpError::Refused {
-                url: url.redacted(),
-            })
+            .ok_or_else(|| out_of_reach(url))
     }
 }
 
@@ -86,22 +86,6 @@ pub fn public_address(text: &str) -> bool {
     text.parse().is_ok_and(public)
 }
 
-/// The response the host answered `request` with, where its body is no
-/// larger than the request reads.
-///
-/// # Errors
-///
-/// Where the body is larger.
-pub fn received(request: &Request, response: Response) -> Result<Response, HttpError> {
-    if response.body.len() > request.most {
-        return Err(HttpError::Larger {
-            most: request.most,
-            status: response.status,
-        });
-    }
-    Ok(response)
-}
-
 /// The query a request asked with, where it asked with one.
 #[must_use]
 pub fn asked_query(query: Option<String>) -> Option<String> {
@@ -110,7 +94,6 @@ pub fn asked_query(query: Option<String>) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use herald_ports::Method;
 
     use super::*;
 
@@ -135,10 +118,7 @@ mod tests {
             let reaching = Reaching::unresolved(Base::Public, unguarded).unwrap();
             assert_eq!(reaching, Reaching::Nothing);
             assert!(!reaching.public());
-            assert!(matches!(
-                reaching.admitted(&name),
-                Err(HttpError::Refused { .. })
-            ));
+            assert_eq!(reaching.admitted(&name), Err(out_of_reach(&name)));
         }
         let guarded = Reaching::unresolved(Base::Public, Some("true")).unwrap();
         assert_eq!(guarded, Reaching::Public);
@@ -163,10 +143,10 @@ mod tests {
             Ok("https://discord.com/api/v10/users/@me".to_owned())
         );
         assert_eq!(
-            reaching.admitted(&plain("https://example.org/")),
-            Err(HttpError::Refused {
-                url: "https://example.org/".to_owned()
-            })
+            reaching
+                .admitted(&plain("https://example.org/"))
+                .map_err(|error| error.to_string()),
+            Err("https://example.org/ may not be reached: it is not a host this destination may reach".to_owned())
         );
         assert_eq!(
             Reaching::of(Base::At("http://discord.com")),
@@ -228,23 +208,5 @@ mod tests {
         assert!(!public_address("10.0.0.1"));
         assert!(!public_address("::1"));
         assert!(!public_address("social.example"));
-    }
-
-    #[test]
-    fn a_body_larger_than_the_request_reads_is_refused() {
-        let request = Request::new(Method::Get, plain("https://x.example/")).at_most(2);
-        let response = |body: &[u8]| Response {
-            status: 200,
-            headers: Vec::new(),
-            body: body.to_vec(),
-        };
-        assert_eq!(received(&request, response(b"ok")), Ok(response(b"ok")));
-        assert_eq!(
-            received(&request, response(b"big")),
-            Err(HttpError::Larger {
-                most: 2,
-                status: 200
-            })
-        );
     }
 }

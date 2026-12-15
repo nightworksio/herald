@@ -5,7 +5,9 @@ use std::fmt;
 
 use herald_core::{DestinationName, Sent, Subscription};
 use herald_kinds::{Activity, Federates};
-use herald_ports::{Http, HttpError, Signer, Store, StoreError, Subscriptions};
+use herald_ports::{Store, StoreError, Subscriptions, Unread};
+use lunarlight_crypto::Signer;
+use lunarlight_http::Http;
 
 use crate::acting::{Acting, Found, Standing, Wanted, found};
 use crate::prepare::Connected;
@@ -94,7 +96,7 @@ fn ignored(reason: &str) -> Followed {
 
 /// What a follower's inbox did with an answer `posted` to it: refused,
 /// where it could not be reached.
-pub(crate) fn answered(posted: Result<Sent, HttpError>) -> Sent {
+pub(crate) fn answered(posted: Result<Sent, Unread>) -> Sent {
     posted.unwrap_or_else(|error| Sent::Refused(error.to_string()))
 }
 

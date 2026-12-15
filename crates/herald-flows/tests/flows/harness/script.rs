@@ -3,7 +3,8 @@
 use std::collections::VecDeque;
 use std::sync::Mutex;
 
-use herald_ports::{Http, HttpError, Request, Response};
+use herald_ports::Answered as _;
+use lunarlight_http::{Headers, Http, HttpError, Request, Response, UnansweredKind};
 
 /// The status a script answers with where no connection is made for the
 /// request, its body the transport's reason.
@@ -49,12 +50,12 @@ impl Script {
     pub(crate) fn answered(answers: Vec<(String, Response)>) -> Self {
         let script = Self::default();
         for (line, response) in answers {
+            script.heads.lock().unwrap().push_back(response.fields());
             script.answers.lock().unwrap().push_back((
                 line,
                 response.status,
-                String::from_utf8(response.body).unwrap(),
+                String::from_utf8(response.whole().to_vec()).unwrap(),
             ));
-            script.heads.lock().unwrap().push_back(response.headers);
         }
         script
     }
@@ -112,7 +113,7 @@ impl Http for Script {
             request
                 .headers
                 .iter()
-                .map(|(name, value)| (name.clone(), value.expose()))
+                .map(|(name, value)| (name.clone(), value.expose().to_string()))
                 .collect(),
         );
         if let Some(keyed) = self.keyed.get(&request.url.redacted()) {
@@ -123,26 +124,22 @@ impl Http for Script {
                 .keyed
                 .get(&request.url.redacted())
                 .cloned()
-                .unwrap_or(Response {
-                    status: 404,
-                    headers: Vec::new(),
-                    body: b"{}".to_vec(),
-                }));
+                .unwrap_or(Response::new(404, Headers::new(), b"{}")));
         }
         let Some((expected, status, body)) = self.answers.lock().unwrap().pop_front() else {
-            return Err(HttpError::Unreachable {
-                reason: format!("nothing scripted for {line}"),
-            });
+            return Err(HttpError::new(
+                UnansweredKind::Broken,
+                &request.url,
+                herald_testing::UNSCRIPTED,
+            ));
         };
         assert!(line.ends_with(&expected), "{line} is not {expected}");
         if status == UNCONNECTED {
-            return Err(HttpError::Unconnected { reason: body });
-        }
-        if body.len() > request.most {
-            return Err(HttpError::Larger {
-                most: request.most,
-                status,
-            });
+            return Err(HttpError::new(
+                UnansweredKind::Unconnected,
+                &request.url,
+                body,
+            ));
         }
         let headers = self
             .heads
@@ -150,10 +147,6 @@ impl Http for Script {
             .unwrap()
             .pop_front()
             .unwrap_or_else(|| self.headers.clone());
-        Ok(Response {
-            status,
-            headers,
-            body: body.into_bytes(),
-        })
+        Ok(Response::new(status, Headers::received(headers), body).within(request.most))
     }
 }

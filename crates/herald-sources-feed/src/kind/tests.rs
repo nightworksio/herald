@@ -1,6 +1,7 @@
 use herald_kinds::{Fault, SourceConfig, SourceKind, declares};
-use herald_ports::Response;
 use herald_testing::{ScriptedHttp, undeclared, unwritten};
+use lunarlight_http::{Headers, Response};
+use lunarlight_secret::Secret;
 
 use super::*;
 
@@ -42,11 +43,7 @@ fn every_request_a_poll_makes_is_declared_and_every_declared_path_is_in_its_code
     let herald_kinds::Polling::One(poll) = feed.poller(None, false) else {
         panic!("a source of one is polled as one");
     };
-    let http = ScriptedHttp::new(vec![Response {
-        status: 304,
-        headers: Vec::new(),
-        body: Vec::new(),
-    }]);
+    let http = ScriptedHttp::new(vec![Response::new(304, Headers::new(), Vec::new())]);
     pollster::block_on(poll.polled(&http, None, jiff::Timestamp::UNIX_EPOCH)).unwrap();
     assert_eq!(http.called().len(), 1);
     assert_eq!(
@@ -109,7 +106,7 @@ fn a_feed_s_url_is_written_or_named_by_the_secret_holding_it() {
 #[test]
 fn a_feed_read_from_a_secret_is_asked_as_a_secret_at_its_origin_and_shown_by_the_secret_s_name() {
     let held = secret_options();
-    let url = herald_ports::Secret::new(
+    let url = Secret::named(
         "PRIVATE_FEED",
         " https://me:pw@forge.example:8443/me.private.atom?token=hunter2 ",
     );
@@ -123,20 +120,12 @@ fn a_feed_read_from_a_secret_is_asked_as_a_secret_at_its_origin_and_shown_by_the
         !shown.contains("hunter2") && !shown.contains("me.private"),
         "{shown}"
     );
-    assert!(shown.contains("«secret:PRIVATE_FEED»"), "{shown}");
+    assert!(shown.contains("[REDACTED:PRIVATE_FEED]"), "{shown}");
     let feed = "<feed xmlns=\"http://www.w3.org/2005/Atom\"><entry><id>1</id><title>One</title>\
         <updated>2026-10-30T12:00:00Z</updated></entry></feed>";
     let http = ScriptedHttp::new(vec![
-        Response {
-            status: 304,
-            headers: Vec::new(),
-            body: Vec::new(),
-        },
-        Response {
-            status: 200,
-            headers: Vec::new(),
-            body: feed.as_bytes().to_vec(),
-        },
+        Response::new(304, Headers::new(), Vec::new()),
+        Response::new(200, Headers::new(), feed.as_bytes()),
     ]);
     let polled = || pollster::block_on(poll.polled(&http, None, jiff::Timestamp::UNIX_EPOCH));
     assert_eq!(polled().unwrap(), None);
@@ -146,7 +135,7 @@ fn a_feed_read_from_a_secret_is_asked_as_a_secret_at_its_origin_and_shown_by_the
     assert!(!identity.contains("hunter2"), "{identity}");
     let asked = http.requests();
     let request = asked.first().unwrap();
-    assert_eq!(request.url.redacted(), "«secret:PRIVATE_FEED»");
+    assert_eq!(request.url.redacted(), "[REDACTED:PRIVATE_FEED]");
     assert!(!request.to_string().contains("hunter2"));
 }
 
@@ -165,7 +154,7 @@ fn a_feed_whose_secret_is_unread_or_no_web_address_fails_its_poll_naming_the_sec
         failed.contains("the secret PRIVATE_FEED, which was not read"),
         "{failed}"
     );
-    let wrong = herald_ports::Secret::new("PRIVATE_FEED", "ftp://feed.example/?token=hunter2");
+    let wrong = Secret::named("PRIVATE_FEED", "ftp://feed.example/?token=hunter2");
     let herald_kinds::Polling::One(poll) =
         held.poller(Some(herald_kinds::Credential::Named(wrong)), false)
     else {
@@ -216,7 +205,7 @@ fn the_doctor_notes_a_written_url_carrying_a_credential() {
 #[test]
 fn the_online_doctor_notes_a_secret_feed_whose_query_holds_a_credential_and_leaves_guard_path_unset()
  {
-    let url = herald_ports::Secret::new(
+    let url = Secret::named(
         "PRIVATE_FEED",
         "https://forge.example/o/r.atom?token=hunter2hunter2",
     );

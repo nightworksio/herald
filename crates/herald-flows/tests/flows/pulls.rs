@@ -14,8 +14,9 @@ use herald_peers::keys::{KeySet, method};
 use herald_peers::message::{Component, Covered, Message};
 use herald_peers::multibase::ed25519_public;
 use herald_peers::proof;
-use herald_ports::{Cursors, Response};
+use herald_ports::Cursors;
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner, FakeVerifier, fake_ed25519};
+use lunarlight_http::{Headers, Response};
 use serde_json::{Value, json};
 
 use crate::harness::{Failing, NOON, Script, healthy};
@@ -28,7 +29,8 @@ pub(crate) const PEER: &str = "https://peer.example";
 pub(crate) const DOMAIN: &str = "peer.example";
 pub(crate) const FEED: &str = "https://peer.example/v1/feeds/releases";
 pub(crate) const DISCOVERY: &str = "https://peer.example/.well-known/herald";
-pub(crate) const OLD: [u8; 32] = [7; 32];
+pub(crate) const OLD_SEED: u8 = 7;
+pub(crate) const OLD: [u8; 32] = [OLD_SEED; 32];
 pub(crate) const NEW: [u8; 32] = [8; 32];
 pub(crate) const ORIGIN: [u8; 32] = [9; 32];
 
@@ -124,7 +126,9 @@ pub(crate) fn swept(config: &Config, store: &Failing, peer: &Peer) -> Vec<Sweep>
 /// Everything one round pulling `config`'s source did, its answers coming
 /// from `peer`.
 pub(crate) fn rounded(config: &Config, store: &Failing, peer: &Peer) -> Vec<Swept> {
-    let secrets = FakeSecrets::default().with("HERALD_KEY", "federation-key-of-32-bytes!!!!!!");
+    let secrets = FakeSecrets::default()
+        .with("HERALD_KEY", &herald_testing::ed25519_pem(0x66))
+        .with("HERALD_ACTIVITYPUB_KEY", &herald_testing::rsa_pem(1));
     let prepared = pollster::block_on(prepare(config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(peer.0.clone())).unwrap();
     let clock = FakeClock::at(NOON);
@@ -178,11 +182,7 @@ pub(crate) fn answered(
     };
     let base = covered.base(&message).unwrap();
     headers.extend(covered.fields(&fake_ed25519(key, &base)));
-    Response {
-        status,
-        headers,
-        body,
-    }
+    Response::new(status, Headers::received(headers), body)
 }
 
 /// `envelope` proved by `key` of the instance on `domain`.
@@ -356,7 +356,8 @@ fn a_pull_that_reads_nothing_stops_saying_why() {
     assert_eq!(
         pulled(&config, &healthy(), &Peer::default()),
         Sweep::Stopped(Stop::Unreachable(format!(
-            "the host could not be reached: nothing scripted for GET {FEED}"
+            "{FEED} broke off before it answered: {}",
+            herald_testing::UNSCRIPTED
         )))
     );
     let stranger = Peer::answering(vec![page(&[(1, release("a/1", &NEW))], &NEW)]);
@@ -367,13 +368,8 @@ fn a_pull_that_reads_nothing_stops_saying_why() {
             method(DOMAIN, &NEW)
         )))
     );
-    let refusing = |status| {
-        Peer::answering(vec![Response {
-            status,
-            headers: Vec::new(),
-            body: Vec::new(),
-        }])
-    };
+    let refusing =
+        |status| Peer::answering(vec![Response::new(status, Headers::new(), Vec::new())]);
     assert_eq!(
         pulled(&config, &healthy(), &refusing(404)),
         Sweep::Stopped(Stop::Denied(404, "the feed was answered 404".to_owned()))

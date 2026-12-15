@@ -583,7 +583,8 @@ body = "{{ event.body }}"
 }
 
 fn tried(configured: &Config, script: &Script) -> Vec<herald_flows::Tried> {
-    let given = crate::harness::secrets().with("HERALD_ACTIVITYPUB_KEY", "the-key");
+    let given =
+        crate::harness::secrets().with("HERALD_ACTIVITYPUB_KEY", &herald_testing::rsa_pem(1));
     let prepared =
         pollster::block_on(prepare(configured, &given, &FakeSigner, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();

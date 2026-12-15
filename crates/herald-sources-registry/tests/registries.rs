@@ -5,10 +5,11 @@
 mod registries {
     use herald_core::itself::unversioned;
     use herald_core::{Cursor, Kind, Problem};
-    use herald_ports::{Response, Secret};
     use herald_sources_registry::{Declared, Package, Registry, RegistryOptions};
     use herald_wire::SourceError;
     use herald_wire::back::Back;
+    use lunarlight_http::{Headers, Response};
+    use lunarlight_secret::Secret;
     use proptest::prelude::*;
     use serde_json::json;
 
@@ -39,14 +40,14 @@ mod registries {
     fn answer(status: u16, body: &str) -> Response {
         Response {
             status,
-            headers: vec![
+            headers: Headers::received(vec![
                 ("ETag".to_owned(), "\"6abc0fc9-14ab6\"".to_owned()),
                 (
                     "Last-Modified".to_owned(),
                     "Tue, 29 Sep 2026 19:21:45 GMT".to_owned(),
                 ),
-            ],
-            body: body.as_bytes().to_vec(),
+            ]),
+            body: Some(body.as_bytes().to_vec()),
         }
     }
 
@@ -274,7 +275,7 @@ mod registries {
             project: None,
             ..Cursor::default()
         };
-        let token = Secret::new("NPM_TOKEN", "hunter2");
+        let token = Secret::named("NPM_TOKEN", "hunter2");
         let asked = |registry, name: &str| {
             unversioned(
                 &package(registry, name, None)
@@ -291,7 +292,7 @@ mod registries {
         assert_eq!(
             asked(Registry::Packagist, "monolog/monolog"),
             format!(
-                "{}\nAuthorization: Basic «secret:NPM_TOKEN»\n{tail}",
+                "{}\nAuthorization: Basic [REDACTED:NPM_TOKEN]\n{tail}",
                 head("https://repo.packagist.org/p2/monolog/monolog.json")
             )
         );
@@ -302,7 +303,7 @@ mod registries {
                 .headers
                 .iter()
                 .find(|(name, _)| name == "Authorization")
-                .map(|(_, value)| value.expose()),
+                .map(|(_, value)| value.expose().to_string()),
             Some("Basic dG9rZW46aHVudGVyMg==".to_owned())
         );
         assert_eq!(
@@ -315,14 +316,14 @@ mod registries {
         assert_eq!(
             asked(Registry::Npm, "@types/node"),
             format!(
-                "{}\nAuthorization: Bearer «secret:NPM_TOKEN»\n{tail}",
+                "{}\nAuthorization: Bearer [REDACTED:NPM_TOKEN]\n{tail}",
                 head("https://registry.npmjs.org/@types%2Fnode")
             )
         );
         assert_eq!(
             asked(Registry::DockerHub, "caddy"),
             format!(
-                "{}\nAuthorization: Bearer «secret:NPM_TOKEN»\n{tail}",
+                "{}\nAuthorization: Bearer [REDACTED:NPM_TOKEN]\n{tail}",
                 head(
                     "https://hub.docker.com/v2/namespaces/library/repositories/caddy/tags?page_size=30&ordering=last_updated"
                 )
@@ -356,7 +357,7 @@ mod registries {
 
     #[test]
     fn a_docker_hub_token_is_exchanged_with_its_username_in_a_sealed_body() {
-        let token = Secret::new("HERALD_DOCKER_HUB_TOKEN", "dckr_pat_1");
+        let token = Secret::named("HERALD_DOCKER_HUB_TOKEN", "dckr_pat_1");
         let hub = Package::new(
             Registry::DockerHub,
             "nightworksio/herald",
@@ -371,7 +372,7 @@ mod registries {
         let exchange = hub.token_request(&token).unwrap();
         assert!(exchange.sealed);
         assert_eq!(
-            exchange.url.expose(),
+            exchange.url.expose().as_str(),
             "https://hub.docker.com/v2/auth/token"
         );
         assert_eq!(
@@ -383,8 +384,8 @@ mod registries {
             .exchanged(&token, &answer(200, r#"{"access_token":"jwt-1"}"#))
             .unwrap();
         assert_eq!(
-            (bearer.name(), bearer.expose()),
-            ("HERALD_DOCKER_HUB_TOKEN", "jwt-1")
+            (bearer.name(), bearer.expose().as_str()),
+            (Some("HERALD_DOCKER_HUB_TOKEN"), "jwt-1")
         );
         for refused in [
             answer(401, r#"{"detail":"no"}"#),
@@ -445,7 +446,8 @@ mod registries {
             )
             .versions_request(None, None)
             .url
-            .expose(),
+            .expose()
+            .as_str(),
             "https://hub.docker.com/v2/namespaces/nightworksio/repositories/herald/tags?page_size=30&ordering=name"
         );
         assert_eq!(
@@ -668,7 +670,7 @@ mod registries {
                 ..RegistryOptions::default()
             },
         );
-        let asked = private.versions_request(None, Some(&Secret::new("PYPI_TOKEN", "t0k")));
+        let asked = private.versions_request(None, Some(&Secret::named("PYPI_TOKEN", "t0k")));
         assert_eq!(
             asked.url.redacted(),
             "https://pypi.example/simple/dateutil/"
@@ -678,7 +680,7 @@ mod registries {
                 .headers
                 .iter()
                 .any(|(name, value)| name == "Authorization"
-                    && value.redacted() == "Basic «secret:PYPI_TOKEN»")
+                    && value.redacted() == "Basic [REDACTED:PYPI_TOKEN]")
         );
         let polled = private
             .versions(&Back::alone(answer(200, &simple(&files))), None)
@@ -689,7 +691,7 @@ mod registries {
     proptest! {
         #[test]
         fn any_bytes_are_versions_or_an_error(bytes in proptest::collection::vec(any::<u8>(), 0..512)) {
-            let response = Response { status: 200, headers: Vec::new(), body: bytes };
+            let response = Response::new(200, Headers::new(), bytes);
             for registry in REGISTRIES {
                 let _ = package(registry, "a/b", None).versions(&Back::alone(response.clone()), None);
             }

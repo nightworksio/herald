@@ -13,10 +13,16 @@ use herald_core::{
 };
 use herald_kinds::Signing;
 use herald_ports::{
-    Clock, Fenced, Http, Ledger, Markers, MarkersError, Notes, Pins, Schedules, Secret, Signer,
-    Store, Streams, Subscriptions, Version, Written, marker,
+    Fenced, Ledger, Markers, MarkersError, Notes, Pins, Schedules, Store, Subscriptions, Version,
+    Written, marker,
 };
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_clock::Clock;
+use lunarlight_crypto::Signer;
+use lunarlight_http::Http;
+use lunarlight_rand::Random;
+use lunarlight_secret::Secret;
+use lunarlight_socket::DynDialer;
 
 mod deliveries;
 mod feeding;
@@ -48,7 +54,6 @@ pub use within::announce_within;
 pub(crate) use within::{Later, announced_within};
 
 /// The ports an announcement goes through, beside each route's `Http`.
-#[derive(Debug)]
 pub struct Ports<'a, S, C, G> {
     /// Where the ledger and the rest are kept.
     pub store: &'a S,
@@ -57,7 +62,7 @@ pub struct Ports<'a, S, C, G> {
     /// What computes each post's markers.
     pub signer: &'a G,
     /// What opens the connections a destination names (ADR-0094).
-    pub streams: &'a dyn Streams,
+    pub streams: &'a dyn DynDialer,
     /// What the run may still spend before its host stops it.
     pub budget: Budget<'a>,
     /// The run its activity entries are kept as, where it keeps any.
@@ -230,7 +235,7 @@ struct Progress {
     landed: Vec<Step>,
 }
 
-async fn mac<G: Signer>(signer: &G, key: &Secret, message: &[u8]) -> Result<Marker, Stop> {
+async fn mac<G: Signer>(signer: &G, key: &Secret<String>, message: &[u8]) -> Result<Marker, Stop> {
     marker(signer, key, message)
         .await
         .map_err(|error| Stop::Marker(error.to_string()))
@@ -240,7 +245,7 @@ pub(crate) fn stored(error: impl std::fmt::Display) -> Stop {
     Stop::Store(error.to_string())
 }
 
-impl<'a, S: Store, C: Clock, G: Signer, H: Http> Run<'a, S, C, G, H> {
+impl<'a, S: Store, C: Clock, G: Signer + Random, H: Http> Run<'a, S, C, G, H> {
     async fn marks(&self, key: &Key) -> Result<Marks, Stop> {
         let secret = &self.route.marker_key;
         let route = &self.route.config.route.id;
@@ -493,7 +498,7 @@ impl<'a, S: Store, C: Clock, G: Signer, H: Http> Run<'a, S, C, G, H> {
         } else {
             announcement.mentioned = mentioned;
         }
-        announcement.acts = self.acts(event).await?;
+        announcement.acts = self.acts(event)?;
         Ok(announcement)
     }
 
@@ -847,7 +852,7 @@ pub(crate) fn stopped(reason: Stop) -> Outcome {
 
 /// `event`, from `source`, sent to every route of `connected` that takes it,
 /// each step once (ADR-0005). `run` names this run in the leases it takes.
-pub async fn announce<S: Store, C: Clock, G: Signer, H: Http>(
+pub async fn announce<S: Store, C: Clock, G: Signer + Random, H: Http>(
     config: &Config,
     connected: &Connected<H>,
     ports: &Ports<'_, S, C, G>,

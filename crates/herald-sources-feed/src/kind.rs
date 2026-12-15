@@ -4,7 +4,8 @@ use herald_core::{Cursor, Kind, Polled, SecretRef};
 use herald_kinds::{
     Call, Fault, Host, Job, Permit, Poll, Polling, Probed, SourceConfig, SourceKind, Unpolled, When,
 };
-use herald_ports::{Boxed, DynHttp, Erased, Http as _, Method};
+use herald_ports::{Answering as _, Boxed};
+use lunarlight_http::{DynHttp, Method};
 
 use crate::feed::untitled;
 use crate::options::{CREDENTIAL_NOTE, FeedUrl};
@@ -112,10 +113,7 @@ impl Poll for Entries {
     ) -> Boxed<'a, Result<Option<Polled>, Unpolled>> {
         Box::pin(async move {
             let request = self.0.request(cursor).map_err(Unpolled::unread)?;
-            let answer = Erased(http)
-                .send(request)
-                .await
-                .map_err(Unpolled::unreachable)?;
+            let answer = http.answer(request).await.map_err(Unpolled::unreachable)?;
             if Feed::unchanged(&answer) {
                 return Ok(None);
             }

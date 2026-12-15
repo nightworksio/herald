@@ -1,6 +1,9 @@
+use herald_core::itself::USER_AGENT;
 use herald_core::{Facts, Sent, Waits};
 use herald_kinds::Probe;
-use herald_ports::{DynHttp, HttpError, Method, Request, Response, Secret, SecretText};
+use herald_ports::{Answered as _, Asking as _, Unread};
+use lunarlight_http::{DynHttp, Method, Request, Response};
+use lunarlight_secret::{Secret, SecretText};
 use serde_json::{Value, json};
 
 use crate::email::{kept, repeatable};
@@ -36,13 +39,13 @@ const TRACKING: [(&str, &str); 2] = [("open_tracking", "opens"), ("click_trackin
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Resend {
     url: String,
-    key: Secret,
+    key: Secret<String>,
 }
 
 impl Resend {
     /// Resend at the base URL `url`, sending with the API key `key`.
     #[must_use]
-    pub fn new(url: &str, key: Secret) -> Self {
+    pub fn new(url: &str, key: Secret<String>) -> Self {
         Self {
             url: url.to_owned(),
             key,
@@ -57,10 +60,10 @@ impl Resend {
 
     /// A request to `path`, carrying its key.
     fn authorised(&self, method: Method, path: &str) -> Request {
-        Request::new(method, SecretText::plain(format!("{}{path}", self.url)))
-            .identified()
+        herald_ports::request(method, SecretText::plain(format!("{}{path}", self.url)))
+            .identified(USER_AGENT)
             .accepting("application/json")
-            .bearer(self.key.clone())
+            .bearing(self.key.clone())
     }
 
     /// The `POST /emails` request carrying `parts`, which Resend sends once
@@ -112,7 +115,7 @@ impl Resend {
         http: &dyn DynHttp,
         (parts, key): (&Parts, &str),
         waits: Waits,
-    ) -> Result<Sent, HttpError> {
+    ) -> Result<Sent, Unread> {
         let answer = http.send_boxed(self.request(parts, key)).await?;
         if let Some(failed) = answer.failure(waits, None, RESEND, || named(&answer)) {
             return Ok(failed);
@@ -144,7 +147,7 @@ impl Resend {
             .await
             .ok()
             .filter(Response::succeeded)?;
-        serde_json::from_slice::<Value>(&answer.body)
+        serde_json::from_slice::<Value>(answer.whole())
             .ok()?
             .get("message_id")?
             .as_str()
@@ -172,7 +175,7 @@ impl Resend {
 
 /// The name of the error a Resend answer carries, where herald repeats it.
 fn named(answer: &Response) -> String {
-    serde_json::from_slice::<Value>(&answer.body)
+    serde_json::from_slice::<Value>(answer.whole())
         .ok()
         .and_then(|said| said.get("name")?.as_str().map(str::to_owned))
         .filter(|name| repeatable(&name.replace('_', "")))
@@ -200,7 +203,7 @@ fn domains(answer: &Response, domain: &str) -> Vec<Probe> {
             answer.status
         ))];
     }
-    let said = serde_json::from_slice::<Value>(&answer.body).unwrap_or_default();
+    let said = serde_json::from_slice::<Value>(answer.whole()).unwrap_or_default();
     let listed = said
         .get("data")
         .and_then(Value::as_array)
@@ -233,6 +236,6 @@ fn domains(answer: &Response, domain: &str) -> Vec<Probe> {
 /// carrying the error's `name`.
 pub(crate) fn declines(answer: &Response) -> bool {
     answer.is_json()
-        && serde_json::from_slice::<Value>(&answer.body)
+        && serde_json::from_slice::<Value>(answer.whole())
             .is_ok_and(|said| said.get("name").is_some_and(Value::is_string))
 }

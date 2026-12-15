@@ -39,7 +39,7 @@ fn held(holding: Holding) -> Vec<Held> {
 fn app(key: &str) -> Credential {
     Credential::App {
         issuer: "12".to_owned(),
-        key: Secret::new("APP_KEY", key),
+        key: Secret::named("APP_KEY", key),
     }
 }
 
@@ -302,11 +302,11 @@ fn an_app_that_mints_nothing_or_a_key_that_signs_nothing_stores_nothing() {
 }
 
 fn token() -> Credential {
-    Credential::Token(Secret::new("WRITE", "write-value"))
+    Credential::Token(Secret::named("WRITE", "write-value"))
 }
 
 fn url() -> Vec<Held> {
-    held(Holding::Url(Secret::new("webhook", CANARY)))
+    held(Holding::Url(Secret::named("webhook", CANARY)))
 }
 
 /// GitLab with a write token as the import asks, the variable as `exists`.

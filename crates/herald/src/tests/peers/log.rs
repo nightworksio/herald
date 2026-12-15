@@ -173,7 +173,7 @@ fn each_peer_s_requests_are_shown_newest_first_and_the_busy_days_counted() {
             .unwrap_err()
             .starts_with("--since soon is no day")
     );
-    world.state.lock().unwrap().failing = Some(herald_ports::Method::Get);
+    world.state.lock().unwrap().failing = Some(lunarlight_http::Method::Get);
     let unread = logged(&setup, &world, &[]).unwrap_err();
     assert!(unread.contains("500"), "{unread}");
 }

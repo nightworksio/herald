@@ -1,3 +1,5 @@
+use lunarlight_http::Headers;
+
 use super::*;
 
 const WHAT: &str = "team listing";
@@ -8,14 +10,11 @@ const SECONDARY: &str = r#"{"message":"You have exceeded a secondary rate limit.
 const DENIED: &str = r#"{"message":"Resource not accessible by integration"}"#;
 
 fn answer(status: u16, headers: &[(&str, &str)], body: &str) -> Response {
-    Response {
+    Response::new(
         status,
-        headers: headers
-            .iter()
-            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
-            .collect(),
-        body: body.as_bytes().to_vec(),
-    }
+        Headers::received(headers.iter().copied()),
+        body.as_bytes().to_vec(),
+    )
 }
 
 fn said(forge: Forge, answer: &Response) -> Option<String> {

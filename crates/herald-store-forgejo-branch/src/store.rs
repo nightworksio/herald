@@ -1,5 +1,6 @@
-use herald_ports::{Http, Secret};
 use herald_records::RecordStore;
+use lunarlight_http::Http;
+use lunarlight_secret::Secret;
 
 /// The branch the records are kept on.
 const BRANCH: &str = "herald-state";
@@ -11,14 +12,14 @@ pub struct ForgejoBranch {
     pub(crate) api: String,
     pub(crate) repository: String,
     pub(crate) branch: String,
-    pub(crate) token: Secret,
+    pub(crate) token: Secret<String>,
 }
 
 impl ForgejoBranch {
     /// The branch `branch` of `repository` (`owner/name`), or
     /// `herald-state`, reached at the API `api` with `token`.
     #[must_use]
-    pub fn new(repository: &str, token: Secret, branch: Option<&str>, api: &str) -> Self {
+    pub fn new(repository: &str, token: Secret<String>, branch: Option<&str>, api: &str) -> Self {
         Self {
             api: api.trim_end_matches('/').to_owned(),
             repository: repository.to_owned(),

@@ -10,7 +10,10 @@ use herald_peers::digest::{CONTENT_DIGEST, content_digest};
 use herald_peers::feed::{BEFORE, FEEDS, Listed, Page, tag};
 use herald_peers::keys::method;
 use herald_peers::message::{Component, Covered, Message};
-use herald_ports::{Algorithm, Clock, Http, Published, Signer, Store, Verifier};
+use herald_ports::{Published, Store};
+use lunarlight_clock::Clock;
+use lunarlight_crypto::{Algorithm, Signer, Verifier};
+use lunarlight_http::Http;
 
 use super::discovery::{instance, public_keys};
 use super::inbox::{INBOX, pushed};
@@ -187,8 +190,7 @@ async fn signature<S, C: Clock, G: Signer, V, H, P, K>(
             fields: &fields,
         };
         let base = covered.base(&message).map_err(said)?;
-        let signature = signer
-            .sign(Algorithm::Ed25519, key, &base)
+        let signature = herald_ports::signature(signer, Algorithm::Ed25519, key, &base)
             .await
             .map_err(said)?;
         carried = Ok(covered.fields(&signature));

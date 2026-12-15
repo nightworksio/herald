@@ -21,7 +21,7 @@ pub use error::SourceError;
 use std::num::NonZeroUsize;
 
 use herald_core::Size;
-use herald_ports::Response;
+use lunarlight_http::Response;
 use serde::de::DeserializeOwned;
 
 /// The newest releases or versions one poll reads (ADR-0003).
@@ -240,12 +240,7 @@ pub fn answered(what: &'static str, response: &Response) -> Result<(), SourceErr
 /// an `ETag` past ASCII, which no client sends, is not kept.
 #[must_use]
 pub fn validators(response: &Response) -> herald_core::Validators {
-    let answer = lunarlight_http::Response {
-        status: response.status,
-        headers: lunarlight_http::Headers::received(response.headers.clone()),
-        body: None,
-    };
-    held(&lunarlight_http::Validators::of(&answer))
+    held(&lunarlight_http::Validators::of(response))
 }
 
 /// `validators` as herald keeps them.
@@ -258,27 +253,25 @@ fn held(validators: &lunarlight_http::Validators) -> herald_core::Validators {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use herald_core::Problem;
+    use lunarlight_http::Headers;
+
+    use super::*;
 
     fn answer(status: u16) -> Response {
-        Response {
-            status,
-            headers: Vec::new(),
-            body: Vec::new(),
-        }
+        Response::new(status, Headers::new(), Vec::new())
     }
 
     #[test]
     fn an_answer_s_validators_are_kept_where_a_request_can_carry_them_back() {
         let answered = |etag: &str| Response {
-            headers: vec![
+            headers: Headers::received(vec![
                 ("ETag".to_owned(), etag.to_owned()),
                 (
                     "Last-Modified".to_owned(),
                     "Wed, 18 Nov 2026 08:00:00 GMT".to_owned(),
                 ),
-            ],
+            ]),
             ..answer(200)
         };
         assert_eq!(

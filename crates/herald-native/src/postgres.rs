@@ -1,15 +1,13 @@
 use std::error::Error as _;
-use std::future::Future;
 
 use herald_core::Duration;
-use herald_lunarlight::statement_to_lunarlight;
-use herald_ports::{Changed, Secret, Sql, SqlError, Statement};
 use jiff::SignedDuration;
-use lunarlight_store::{Closing, FailedKind, Said, Sql as _, StoreError};
+use lunarlight_secret::Secret;
+use lunarlight_store::{Answer, Closing, Dialect, FailedKind, Said, Sql, Statement, StoreError};
 use lunarlight_store_postgres::{Columns, Options, Postgres, Timeout};
 
 use crate::http::chain;
-use crate::sql::{UNREAD_COLUMN, answered};
+use crate::sql::{answered, reworded};
 
 /// A Postgres database, through which the `postgres` store keeps its records
 /// (ADR-0005), kept by Lunarlight's Postgres store. The connection is TLS
@@ -86,25 +84,26 @@ fn silent(waited: std::time::Duration) -> String {
     )
 }
 
-/// `error` as herald's: a column herald does not read where the store would
-/// not read one; a connection made again in vain, which the driver or the
-/// database told of, with why the one before closed, what the database said
-/// or for how long it said nothing; and what was said otherwise, which for a
-/// question left unanswered is that it was.
-fn worded(error: &StoreError) -> SqlError {
-    if error.said().and_then(Said::column).is_some() {
-        return SqlError::unavailable(UNREAD_COLUMN);
-    }
+/// Why `error` came, as herald words it: a connection made again in vain,
+/// which the driver or the database told of, with why the one before
+/// closed, what the database said or for how long it said nothing; and
+/// what was said otherwise, which for a question left unanswered is that
+/// it was.
+fn reason(error: &StoreError) -> String {
     let told = told(error);
     let remade = error.source().is_some() || error.said().is_some();
     let closed = match error.closing() {
         Some(Closing::Said(said)) if remade => closing(said),
         Some(Closing::Silent { waited }) if remade => silent(*waited),
-        _ => return SqlError::unavailable(told),
+        _ => return told,
     };
-    SqlError::unavailable(format_args!(
-        "the connection closed ({closed}) and could not be made again: {told}"
-    ))
+    format!("the connection closed ({closed}) and could not be made again: {told}")
+}
+
+/// `error` as herald words it: a column herald does not read where the
+/// store would not read one, and as [`reason`] says otherwise.
+fn worded(error: &StoreError) -> StoreError {
+    reworded(error, reason)
 }
 
 /// `timeout`, the `key` timeout, as Lunarlight's Postgres store holds one.
@@ -112,9 +111,9 @@ fn worded(error: &StoreError) -> SqlError {
 /// # Errors
 ///
 /// Where it is no time, or longer than Postgres holds.
-fn timed(key: &str, timeout: SignedDuration) -> Result<Timeout, SqlError> {
+fn timed(key: &str, timeout: SignedDuration) -> Result<Timeout, StoreError> {
     Timeout::new(timeout.unsigned_abs()).map_err(|refused| {
-        SqlError::unavailable(format_args!(
+        StoreError::unavailable(format_args!(
             "the {key} timeout of {} is refused: {refused}",
             Duration(timeout).written()
         ))
@@ -129,7 +128,7 @@ impl NativePostgres {
     /// # Errors
     ///
     /// When the URL cannot be read, or the database cannot be reached.
-    pub async fn connect(url: &Secret, timeouts: Timeouts) -> Result<Self, SqlError> {
+    pub async fn connect(url: &Secret<String>, timeouts: Timeouts) -> Result<Self, StoreError> {
         let options = Options {
             connect: timed("connect", timeouts.connect)?,
             statement: timed("statement", timeouts.statement)?,
@@ -137,35 +136,30 @@ impl NativePostgres {
             columns: Columns::IntegersAndText,
             ..Options::default()
         };
-        let address = lunarlight_secret::Secret::named(url.name(), url.expose());
-        let postgres = Box::pin(Postgres::connect(&address, &options))
-            .await
-            .map_err(|error| match error.failed() {
-                FailedKind::Unaddressed => SqlError::unavailable(format_args!(
-                    "the secret {} is not a Postgres connection URL",
-                    url.name()
-                )),
-                _ => worded(&error),
-            })?;
+        let postgres =
+            Box::pin(Postgres::connect(url, &options))
+                .await
+                .map_err(|error| match error.failed() {
+                    FailedKind::Unaddressed => error.clone().with_reason(format_args!(
+                        "the secret {} is not a Postgres connection URL",
+                        url.name().unwrap_or_default()
+                    )),
+                    _ => worded(&error),
+                })?;
         Ok(Self { postgres })
     }
 }
 
 impl Sql for NativePostgres {
-    fn transaction(
-        &self,
-        statements: Vec<Statement>,
-    ) -> impl Future<Output = Result<Vec<Changed>, SqlError>> + Send {
-        let bridged: Vec<_> = statements
-            .into_iter()
-            .map(statement_to_lunarlight)
-            .collect();
-        async move {
-            let answers = Box::pin(self.postgres.transaction(bridged))
-                .await
-                .map_err(|error| worded(&error))?;
-            answered(answers)
-        }
+    fn dialect(&self) -> Dialect {
+        self.postgres.dialect()
+    }
+
+    async fn transaction(&self, statements: Vec<Statement>) -> Result<Vec<Answer>, StoreError> {
+        let answers = Box::pin(self.postgres.transaction(statements))
+            .await
+            .map_err(|error| worded(&error))?;
+        answered(answers)
     }
 }
 
@@ -222,7 +216,7 @@ mod tests {
                 most.saturating_add(SignedDuration::from_millis(1))
             )
             .err(),
-            Some(SqlError::unavailable(
+            Some(StoreError::unavailable(
                 "the answer timeout of 2147483648ms is refused: a timeout is more than no time and at most 2147483647 ms"
             ))
         );
@@ -237,15 +231,16 @@ mod tests {
             answer: SignedDuration::from_secs(2),
         };
         let unread = NativePostgres::connect(
-            &Secret::new("DATABASE_URL", "postgres://herald:pw@db:notaport/herald"),
+            &Secret::named("DATABASE_URL", "postgres://herald:pw@db:notaport/herald"),
             timeouts,
         )
         .await;
         assert_eq!(
-            unread.err(),
-            Some(SqlError::unavailable(
-                "the secret DATABASE_URL is not a Postgres connection URL"
-            ))
+            unread.err().map(|error| error.to_string()),
+            Some(
+                "the store's address could not be read: the secret DATABASE_URL is not a Postgres connection URL"
+                    .to_owned()
+            )
         );
     }
 
@@ -259,7 +254,7 @@ mod tests {
             answer: SignedDuration::from_secs(2),
         };
         let unanswered = NativePostgres::connect(
-            &Secret::new(
+            &Secret::named(
                 "DATABASE_URL",
                 format!("postgres://herald@127.0.0.1:{port}/herald?sslmode=disable"),
             ),
@@ -267,10 +262,11 @@ mod tests {
         )
         .await;
         assert_eq!(
-            unanswered.err(),
-            Some(SqlError::unavailable(
-                "the database did not answer within 300 ms"
-            ))
+            unanswered.err().map(|error| error.to_string()),
+            Some(
+                "the store could not be reached: the database did not answer within 300 ms"
+                    .to_owned()
+            )
         );
     }
 
@@ -285,28 +281,28 @@ mod tests {
             worded(
                 &StoreError::refused("statement 1: a column is of the type float8")
                     .with_said(Said::new("a column is of the type float8").with_column(column))
-            ),
-            SqlError::unavailable(UNREAD_COLUMN)
+            )
+            .to_string(),
+            "the store refused: a column holds neither an integer nor text"
         );
         assert_eq!(
             worded(&StoreError::unavailable(
                 "the database did not answer within 5 ms"
-            )),
-            SqlError::unavailable("the database did not answer within 5 ms")
+            ))
+            .to_string(),
+            "the store could not be reached: the database did not answer within 5 ms"
         );
         let source = std::io::Error::other("the socket broke");
         assert_eq!(
-            worded(&StoreError::unavailable("error connecting").with_source(source)),
-            SqlError::unavailable("the socket broke")
+            worded(&StoreError::unavailable("error connecting").with_source(source)).to_string(),
+            "the store could not be reached: the socket broke"
         );
         let refused = StoreError::unavailable("error 28000")
             .with_said(Said::new("role \"x\" is not permitted to log in").with_severity("FATAL"))
             .with_closing(Said::new("connection closed"));
         assert_eq!(
-            worded(&refused),
-            SqlError::unavailable(
-                "the connection closed (connection closed) and could not be made again: role \"x\" is not permitted to log in"
-            )
+            worded(&refused).to_string(),
+            "the store could not be reached: the connection closed (connection closed) and could not be made again: role \"x\" is not permitted to log in"
         );
     }
 
@@ -318,22 +314,19 @@ mod tests {
                     .with_source(std::io::Error::other("the socket broke"))
                     .with_closing(closing),
             )
+            .to_string()
         };
         assert_eq!(
             unmade(Closing::Silent {
                 waited: std::time::Duration::from_secs(300)
             }),
-            SqlError::unavailable(
-                "the connection closed (the database said nothing for 5m) and could not be made again: the socket broke"
-            )
+            "the store could not be reached: the connection closed (the database said nothing for 5m) and could not be made again: the socket broke"
         );
         assert_eq!(
             unmade(Closing::Silent {
                 waited: std::time::Duration::from_millis(1500)
             }),
-            SqlError::unavailable(
-                "the connection closed (the database said nothing for 1500ms) and could not be made again: the socket broke"
-            )
+            "the store could not be reached: the connection closed (the database said nothing for 1500ms) and could not be made again: the socket broke"
         );
     }
 
@@ -344,16 +337,16 @@ mod tests {
                 waited: std::time::Duration::from_millis(300),
             });
         assert_eq!(
-            worded(&unanswered),
-            SqlError::unavailable("the database did not answer within 300 ms")
+            worded(&unanswered).to_string(),
+            "the store could not be reached: the database did not answer within 300 ms"
         );
         let said = StoreError::unavailable("the database did not answer within 300 ms")
             .with_closing(Said::new(
                 "terminating connection due to administrator command",
             ));
         assert_eq!(
-            worded(&said),
-            SqlError::unavailable("the database did not answer within 300 ms")
+            worded(&said).to_string(),
+            "the store could not be reached: the database did not answer within 300 ms"
         );
     }
 }

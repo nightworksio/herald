@@ -3,10 +3,16 @@ use std::future::{Future, ready};
 use std::sync::Arc;
 
 use herald_kinds::{KvAt, SqlAt};
-use herald_ports::{
-    Base, Binding, Changed, Clock, DynInfer, DynTimer, Heard, Http, Kv, KvError, Outbound, Pair,
-    Proxy, Scrubber, Secrets, Signer, Sql, SqlError, Stamped, Statement, Streams, Unstreamed,
-    Verifier, Versionstamp,
+use herald_ports::{Base, Binding, DynInfer, Heard, Outbound, Scrubber, Unstreamed};
+use lunarlight_clock::{Clock, DynTimer};
+use lunarlight_crypto::{Sealer, Signer, Verifier};
+use lunarlight_egress::Proxy;
+use lunarlight_http::Http;
+use lunarlight_rand::Random;
+use lunarlight_secret::Secrets;
+use lunarlight_socket::DynDialer;
+use lunarlight_store::{
+    Answer, Dialect, Kv, Pair, Sql, Stamped, Statement, StoreError, Versionstamp,
 };
 
 /// What a platform gives herald: its ports, its variables, and the
@@ -18,8 +24,8 @@ pub trait Host: Sync {
     type Secrets: Secrets;
     /// The time.
     type Clock: Clock + Clone;
-    /// What signs.
-    type Signer: Signer + Clone;
+    /// What signs, seals and draws random bytes.
+    type Signer: Signer + Sealer + Random + Clone;
     /// What verifies.
     type Verifier: Verifier;
     /// A database the platform offers.
@@ -58,7 +64,7 @@ pub trait Host: Sync {
     /// # Errors
     ///
     /// Where this host cannot trust `outbound`'s roots, saying why.
-    fn streams(&self, _outbound: &Outbound) -> Result<Box<dyn Streams + Send>, String> {
+    fn streams(&self, _outbound: &Outbound) -> Result<Box<dyn DynDialer + Send>, String> {
         Ok(Box::new(Unstreamed))
     }
 
@@ -143,21 +149,29 @@ pub struct Unoffered(());
 pub const UNOFFERED: &str =
     "this host offers no such store; herald doctor names the stores it keeps records in";
 
-fn unreached<T: Send>() -> impl Future<Output = Result<T, KvError>> + Send {
-    ready(Err(KvError::unavailable(UNOFFERED)))
+fn unreached<T: Send>() -> impl Future<Output = Result<T, StoreError>> + Send {
+    ready(Err(StoreError::unavailable(UNOFFERED)))
 }
 
 impl Sql for Unoffered {
+    /// SQLite's, though no statement is run in it.
+    fn dialect(&self) -> Dialect {
+        Dialect::Sqlite
+    }
+
     fn transaction(
         &self,
         _: Vec<Statement>,
-    ) -> impl Future<Output = Result<Vec<Changed>, SqlError>> + Send {
-        ready(Err(SqlError::unavailable(UNOFFERED)))
+    ) -> impl Future<Output = Result<Vec<Answer>, StoreError>> + Send {
+        unreached()
     }
 }
 
 impl Kv for Unoffered {
-    fn get(&self, _: &[String]) -> impl Future<Output = Result<Option<Stamped>, KvError>> + Send {
+    fn get(
+        &self,
+        _: &[String],
+    ) -> impl Future<Output = Result<Option<Stamped>, StoreError>> + Send {
         unreached()
     }
 
@@ -166,7 +180,7 @@ impl Kv for Unoffered {
         _: &[String],
         _: Vec<u8>,
         _: Option<Versionstamp>,
-    ) -> impl Future<Output = Result<Option<Versionstamp>, KvError>> + Send {
+    ) -> impl Future<Output = Result<Option<Versionstamp>, StoreError>> + Send {
         unreached()
     }
 
@@ -174,11 +188,11 @@ impl Kv for Unoffered {
         &self,
         _: &[String],
         _: Versionstamp,
-    ) -> impl Future<Output = Result<bool, KvError>> + Send {
+    ) -> impl Future<Output = Result<bool, StoreError>> + Send {
         unreached()
     }
 
-    fn list(&self, _: &[String]) -> impl Future<Output = Result<Vec<Pair>, KvError>> + Send {
+    fn list(&self, _: &[String]) -> impl Future<Output = Result<Vec<Pair>, StoreError>> + Send {
         unreached()
     }
 }
@@ -199,7 +213,7 @@ pub fn plain(outbound: &Outbound, host: &str) -> Result<(), String> {
     if let Some(roots) = &outbound.roots {
         return Err(format!(
             "{host} cannot trust the certificate authorities in {}; remove [http] ca_file",
-            roots.file
+            roots.origin
         ));
     }
     Ok(())
@@ -207,21 +221,23 @@ pub fn plain(outbound: &Outbound, host: &str) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_secret::SecretText;
+
     use super::*;
 
     #[test]
     fn a_proxy_or_roots_a_host_cannot_use_are_refused_without_the_proxy_s_url() {
         assert_eq!(plain(&Outbound::default(), "this host"), Ok(()));
         let proxied = Outbound {
-            proxy: Proxy::At("https://user:secret@proxy.example".to_owned()),
+            proxy: Proxy::At(SecretText::plain("https://user:secret@proxy.example")),
             ..Outbound::default()
         };
         let refused = plain(&proxied, "this host").unwrap_err();
         assert!(refused.starts_with("this host cannot send"), "{refused}");
         assert!(!refused.contains("secret"), "{refused}");
         let rooted = Outbound {
-            roots: Some(herald_ports::Roots {
-                file: "ca.pem".to_owned(),
+            roots: Some(lunarlight_egress::Roots {
+                origin: "ca.pem".to_owned(),
                 pem: String::new(),
             }),
             ..Outbound::default()
@@ -231,7 +247,7 @@ mod tests {
             Err("this host cannot trust the certificate authorities in ca.pem; remove [http] ca_file".to_owned())
         );
         let unproxied = Outbound {
-            proxy: Proxy::None,
+            proxy: Proxy::Direct,
             ..Outbound::default()
         };
         assert_eq!(plain(&unproxied, "this host"), Ok(()));
@@ -242,16 +258,10 @@ mod tests {
         let none = Unoffered(());
         let key = ["k".to_owned()];
         let stamp = Versionstamp("1".to_owned());
+        let kv = StoreError::unavailable(UNOFFERED);
         let sql = pollster::block_on(none.transaction(Vec::new()));
-        assert_eq!(
-            sql,
-            Err(SqlError::Unavailable {
-                reason: UNOFFERED.to_owned()
-            })
-        );
-        let kv = KvError::Unavailable {
-            reason: UNOFFERED.to_owned(),
-        };
+        assert_eq!(sql, Err(kv.clone()));
+        assert_eq!(none.dialect(), Dialect::Sqlite);
         assert_eq!(pollster::block_on(none.get(&key)), Err(kv.clone()));
         assert_eq!(
             pollster::block_on(none.set_if(&key, Vec::new(), None)),

@@ -2,7 +2,8 @@
 //! longer needed deleted, and the thread opened from it renamed (ADR-0034).
 
 use herald_core::{Announcement, Declined, Delivery, Entry, NO_PART};
-use herald_ports::{Method, Request, Secret, SecretText};
+use lunarlight_http::{Method, Request};
+use lunarlight_secret::{Secret, SecretText};
 use serde_json::json;
 
 use crate::discord::Discord;
@@ -35,7 +36,7 @@ fn body(discord: &Discord, part: u32, announcement: &Announcement, delivery: &De
 /// The webhook's address of the message `message`, in the thread `entry`
 /// records where it records one.
 fn webhook_message(
-    url: &Secret,
+    url: &Secret<String>,
     message: &str,
     entry: &Entry,
     components: bool,
@@ -50,13 +51,13 @@ fn webhook_message(
     } else {
         format!("?{}", query.join("&"))
     };
-    Ok(SecretText::secret(url.clone()).then(format!("{}{query}", path(&["messages", message])?)))
+    Ok(SecretText::secret(url.clone()).and(format!("{}{query}", path(&["messages", message])?)))
 }
 
 /// The webhook's edit of `part` of `announcement`.
 pub(crate) fn webhook_edit(
     discord: &Discord,
-    url: &Secret,
+    url: &Secret<String>,
     edited: u32,
     announcement: &Announcement,
     delivery: &Delivery,
@@ -73,7 +74,7 @@ pub(crate) fn webhook_edit(
 
 /// The webhook's deletion of the overflow chunk `deleted`.
 pub(crate) fn webhook_delete(
-    url: &Secret,
+    url: &Secret<String>,
     deleted: u32,
     entry: &Entry,
 ) -> Result<Request, Declined> {

@@ -10,12 +10,12 @@ use herald_core::Visibility;
 use herald_peers::answer::{Answer, Bounds, CONTENT_TYPE, checked};
 use herald_peers::digest::CONTENT_DIGEST;
 use herald_peers::discovery::{handed_over, key_set};
-use herald_peers::reading::{carried, page};
 use herald_peers::jcs::canonical;
 use herald_peers::keys::{KeySet, rotation};
 use herald_peers::message::{FIELD_MOST, Message, SIGNATURE, SIGNATURE_INPUT, presented};
 use herald_peers::pages::{Log, listing, signed};
 use herald_peers::proof::shown;
+use herald_peers::reading::{carried, page};
 use herald_peers::structured::{Item, Member, dictionary, written};
 use libfuzzer_sys::fuzz_target;
 
@@ -42,12 +42,15 @@ fuzz_target!(|bytes: &[u8]| {
         (SIGNATURE_INPUT.to_owned(), text.to_string()),
         (SIGNATURE.to_owned(), text.to_string()),
     ];
-    let _ = presented(&Message {
-        method: "POST",
-        url: "https://herald.example/herald/v1/inbox",
-        status: Some(200),
-        fields: &fields,
-    }, FIELD_MOST);
+    let _ = presented(
+        &Message {
+            method: "POST",
+            url: "https://herald.example/herald/v1/inbox",
+            status: Some(200),
+            fields: &fields,
+        },
+        FIELD_MOST,
+    );
     let answered = vec![
         (CONTENT_TYPE.to_owned(), text.to_string()),
         (CONTENT_DIGEST.to_owned(), text.to_string()),
@@ -61,17 +64,35 @@ fuzz_target!(|bytes: &[u8]| {
         fields: &answered,
         body: bytes,
     };
-    let bounds = Bounds { fields: FIELD_MOST, now: 1_800_000_000, skew: 300, longest: 1200 };
+    let bounds = Bounds {
+        fields: FIELD_MOST,
+        now: 1_800_000_000,
+        skew: 300,
+        longest: 1200,
+    };
     let _ = checked(&answer, DOMAIN, &[[0; 32]], bounds);
     let _ = key_set(bytes, DOMAIN);
-    let held = KeySet { sequence: 0, refresh: 0, keys: vec![[0; 32]] };
+    let held = KeySet {
+        sequence: 0,
+        refresh: 0,
+        keys: vec![[0; 32]],
+    };
     let _ = handed_over(bytes, &held, DOMAIN);
     let feed = "https://herald.example/herald/v1/feeds/releases";
     let _ = signed(bytes, "https://herald.example/.well-known/herald", b"{}");
-    if let Ok(log) = signed(bytes, "https://herald.example/.well-known/herald", bytes).map(|read| read.log) {
+    if let Ok(log) =
+        signed(bytes, "https://herald.example/.well-known/herald", bytes).map(|read| read.log)
+    {
         let _ = listing(bytes, log, feed);
     }
-    let _ = listing(bytes, Log { sequence: 1, published: jiff::Timestamp::UNIX_EPOCH }, feed);
+    let _ = listing(
+        bytes,
+        Log {
+            sequence: 1,
+            published: jiff::Timestamp::UNIX_EPOCH,
+        },
+        feed,
+    );
     if let Ok(read) = page(bytes, "https://herald.example/herald/v1/feeds/releases") {
         for (_, envelope) in &read.items {
             let _ = carried(envelope, Visibility::Public);

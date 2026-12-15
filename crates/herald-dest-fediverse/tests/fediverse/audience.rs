@@ -5,15 +5,17 @@
 use herald_core::{Entry, Facts, Step};
 use herald_dest_fediverse::{Mastodon, MastodonMarkers, RouteOptions, Visibility};
 use herald_kinds::{Audience, DestinationConfig as _, Reach};
-use herald_ports::{Markers, MarkersError, Response, Secret};
+use herald_ports::{Markers, MarkersError};
 use herald_testing::ScriptedHttp;
 use herald_testing::sample::{announcement, marker};
+use lunarlight_http::{Headers, Response};
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 fn mastodon(visibility: Visibility) -> Mastodon {
     Mastodon::new(
         "https://mastodon.example",
-        Secret::new("HERALD_MASTODON_TOKEN", "test-token"),
+        Secret::named("HERALD_MASTODON_TOKEN", "test-token"),
         RouteOptions {
             visibility,
             ..RouteOptions::default()
@@ -22,11 +24,7 @@ fn mastodon(visibility: Visibility) -> Mastodon {
 }
 
 fn answer(status: u16, body: &Value) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }
+    Response::new(status, Headers::new(), body.to_string().into_bytes())
 }
 
 #[test]
@@ -166,7 +164,7 @@ fn the_actor_declines_nothing_and_is_never_shown_a_section_and_mastodon_declines
     let actor = herald_dest_fediverse::ActivityPub::new(
         "herald.example",
         "",
-        Secret::new("HERALD_ACTIVITYPUB_KEY", "the-key"),
+        herald_testing::rsa_key("HERALD_ACTIVITYPUB_KEY", 1),
         herald_dest_fediverse::ActorRouteOptions {
             actor: "gate".to_owned(),
             content_warning: None,
@@ -204,7 +202,7 @@ fn a_status_id_of_letters_digits_dashes_and_underscores_is_edited() {
         .request(&edit, &announcement(), &entry)
         .unwrap();
     assert_eq!(
-        request.url.expose(),
+        request.url.expose().as_str(),
         "https://mastodon.example/api/v1/statuses/a-B_9"
     );
 }

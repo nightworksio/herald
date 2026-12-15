@@ -3,9 +3,9 @@
 
 use herald_core::{Entry, Facts, Sent, Step};
 use herald_dest_slack::{Credential, RouteOptions, Slack};
-use herald_ports::Secret;
 use herald_testing::sample::announcement;
 use herald_testing::{Answer, Exchange, Fixture, Recorded, Replay};
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 const CHANNEL: &str = "C0123456789";
@@ -14,7 +14,7 @@ const REPLY: &str = "1793448000.000200";
 
 fn bot() -> Slack {
     Slack::new(
-        Credential::Bot(Secret::new("HERALD_SLACK_TOKEN", "xoxb-test")),
+        Credential::Bot(Secret::named("HERALD_SLACK_TOKEN", "xoxb-test")),
         RouteOptions {
             channel: Some(CHANNEL.to_owned()),
             subscribe: None,
@@ -25,7 +25,7 @@ fn bot() -> Slack {
 
 fn hook() -> Slack {
     Slack::new(
-        Credential::Webhook(Secret::new(
+        Credential::Webhook(Secret::named(
             "HERALD_SLACK_WEBHOOK",
             "https://hooks.slack.com/services/T0/B0/xyz",
         )),

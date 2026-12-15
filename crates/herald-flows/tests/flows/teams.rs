@@ -9,6 +9,7 @@
 
 use std::cell::Cell;
 use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -16,12 +17,12 @@ use herald_config::{Config, Uses, load};
 use herald_flows::{
     Answered, Connected, Did, Inbound, Job, Ports, Serving, Webhooks, answer, prepare, work,
 };
-use herald_ports::{Deliveries as _, Response};
+use herald_ports::Deliveries as _;
 use herald_records::MemoryKeyring;
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner, FakeVerifier};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_http::{Headers, Response};
 use serde_json::{Value, json};
-use std::sync::{Arc, Mutex};
 
 use crate::harness::{Failing, Script, healthy, keys_in};
 use crate::inbound::at;
@@ -86,11 +87,7 @@ fn metadata(issuer: &str, jwks: &str, algorithms: &[&str]) -> String {
 }
 
 fn answered(status: u16, body: &str) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.as_bytes().to_vec(),
-    }
+    Response::new(status, Headers::new(), body.as_bytes().to_vec())
 }
 
 /// The Bot Framework's two documents as `metadata` and `keys` answer them.
@@ -135,7 +132,7 @@ fn token(header: &Value, claims: &Value, pair: &Pair) -> String {
         encoded(&serde_json::to_vec(claims).unwrap())
     );
     let key = herald_keys::rsa_public(&pair.modulus, &pair.exponent);
-    let signature = [b"RsaSha256".as_slice(), &key, signed.as_bytes()].join(&b'|');
+    let signature = [b"RsaPkcs1Sha256".as_slice(), &key, signed.as_bytes()].join(&b'|');
     format!("{signed}.{}", encoded(&signature))
 }
 
@@ -846,11 +843,11 @@ fn a_reply_answered_by_a_redirect_is_not_followed_and_its_token_goes_nowhere_els
     let token = ["made", "-", "at", "-", "run", "-", "time"].concat();
     let redirect = Response {
         status: 307,
-        headers: vec![(
+        headers: Headers::received(vec![(
             "Location".to_owned(),
             "https://attacker.example/v3/conversations/a/activities/1".to_owned(),
-        )],
-        body: Vec::new(),
+        )]),
+        body: Some(Vec::new()),
     };
     let bot = Bot::new(answering(&teams, &token, "7", redirect));
     let signed = token_of(&teams);

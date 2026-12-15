@@ -4,13 +4,13 @@ use herald_core::{
     Address, Duration, Glob, KEEP_MEMBERS, MOST_LISTED, MOST_MEMBERS, MOST_MEMBERS_ALLOWED,
     SecretRef, Selection, Size, Visibility, web_url,
 };
-use herald_ports::Secret;
 use herald_wire::Reading;
 use herald_wire::oci::{
     DOCKER_HUB_AUTH, GHCR, GHCR_BLOBS, LISTED_PAGE, MOST_TAGS, MOST_TAGS_ALLOWED, MOVING, Reach,
     Reached, names_repository, origin_of,
 };
 use jiff::SignedDuration;
+use lunarlight_secret::Secret;
 
 use crate::Declared;
 use crate::docker_hub;
@@ -329,7 +329,7 @@ impl OciOptions {
     }
 
     /// The registry it reaches, asked with `token` beside `username`.
-    pub(crate) fn reached(&self, token: Option<Secret>) -> Reached {
+    pub(crate) fn reached(&self, token: Option<Secret<String>>) -> Reached {
         Reached::new(
             Reach {
                 registry: self.registry(),

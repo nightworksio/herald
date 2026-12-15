@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use herald_core::{Attribute, Identity, Validators};
-use herald_ports::Response;
 use herald_testing::ScriptedHttp;
+use lunarlight_http::{Headers, Response};
 use serde_json::{Value, json};
 
 use super::*;
@@ -14,10 +14,11 @@ const PAGE: &str = "https://github.com/o/r";
 fn answer(status: u16, body: &Value, etag: Option<&str>) -> Response {
     Response {
         status,
-        headers: etag
-            .map(|etag| vec![("ETag".to_owned(), etag.to_owned())])
-            .unwrap_or_default(),
-        body: body.to_string().into_bytes(),
+        headers: Headers::received(
+            etag.map(|etag| vec![("ETag".to_owned(), etag.to_owned())])
+                .unwrap_or_default(),
+        ),
+        body: Some(body.to_string().into_bytes()),
     }
 }
 

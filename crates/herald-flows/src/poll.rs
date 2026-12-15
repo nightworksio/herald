@@ -1,17 +1,18 @@
 //! Each source asked for what it has not seen, and each event it finds
 //! announced (ADR-0003).
 
-use futures_util::stream::{self, StreamExt};
-use herald_config::Config;
 use std::collections::{BTreeMap, BTreeSet};
 use std::iter::once;
 
+use futures_util::stream::{self, StreamExt};
+use herald_config::Config;
 use herald_core::{Cursor, Event, Identity, Polled, Signal, SourceName, fresh_since};
 use herald_kinds::{Expand, Poll, Polling, Pull, Unpolled};
-use herald_ports::{
-    Clock, Cursors, DynVerifier, Http, Signer, Store, StoreError, Versioned, Waiting, Written,
-};
+use herald_ports::{Cursors, Store, StoreError, Versioned, Waiting, Written};
 use jiff::Timestamp;
+use lunarlight_clock::Clock;
+use lunarlight_crypto::{DynVerifier, Sealer, Signer};
+use lunarlight_http::Http;
 
 use crate::announce::{
     Announced, Later, Outcome, Ports, Stop, Within, announced_within, at_once, later_kept,
@@ -283,7 +284,7 @@ fn oldest(config: &Config, now: Timestamp) -> Option<Timestamp> {
 /// where it says nothing changed. Where `since` is given and there is no
 /// cursor, every event from then on is fresh; otherwise only the newest
 /// `backfill`.
-async fn found<S: Store, C: Clock, G: Signer, H: Http>(
+async fn found<S: Store, C: Clock, G: Signer + Random, H: Http>(
     (config, connected, ports): (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     (source, within): (&SourceName, Within<'_>),
     (poll, polled): (&dyn Poll, Option<Polled>),
@@ -321,7 +322,7 @@ async fn found<S: Store, C: Clock, G: Signer, H: Http>(
 /// each project last announced is kept once for every event, before the
 /// cursor; where the run's time or requests run out, no further event is
 /// taken and the cursor stays, so the next poll offers the rest (ADR-0133).
-pub(crate) async fn announced_found<S: Store, C: Clock, G: Signer, H: Http>(
+pub(crate) async fn announced_found<S: Store, C: Clock, G: Signer + Random, H: Http>(
     (config, connected, ports): (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     (source, within, holding): (&SourceName, Within<'_>, Option<Holding<'_>>),
     (polled, remembered): (Option<Polled>, usize),
@@ -442,7 +443,7 @@ enum Reader<'a> {
     Pull(&'a dyn Pull, &'a dyn DynVerifier),
 }
 
-async fn sweep<S: Store, C: Clock, G: Signer, H: Http>(
+async fn sweep<S: Store, C: Clock, G: Signer + Random, H: Http>(
     flow: (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     (source, record): (
         &PreparedSource,
@@ -561,7 +562,7 @@ enum Round<'a> {
 /// A source pulling another herald's feed checks its answers through
 /// `verifier` (ADR-0049). Then each report whose window began is announced
 /// once (ADR-0055).
-pub async fn poll<S: Store, C: Clock, G: Signer, H: Http>(
+pub async fn poll<S: Store, C: Clock, G: Signer + Sealer + Random, H: Http>(
     config: &Config,
     connected: &Connected<H>,
     ports: &Ports<'_, S, C, G>,
@@ -573,7 +574,7 @@ pub async fn poll<S: Store, C: Clock, G: Signer, H: Http>(
 
 /// [`poll`], each sweep heard by `heard` as soon as it is done, so a run
 /// stopped part-way has told what it did (ADR-0133).
-pub async fn poll_heard<S: Store, C: Clock, G: Signer, H: Http, F: Fn(&Swept)>(
+pub async fn poll_heard<S: Store, C: Clock, G: Signer + Sealer + Random, H: Http, F: Fn(&Swept)>(
     (config, connected, ports): (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     verifier: &dyn DynVerifier,
     run: &str,
@@ -599,7 +600,7 @@ fn swept(source: &SourceName, outcome: Sweep) -> Swept {
 /// sources reading one that could not be minted are not polled, and the
 /// sweeps of those `polling` sweeps, with a note for each source whose
 /// token the store did not keep.
-pub(crate) async fn minting<S: Store, C: Clock, G: Signer, H: Http>(
+pub(crate) async fn minting<S: Store, C: Clock, G: Signer + Sealer, H: Http>(
     (config, connected, ports): (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     polling: impl Fn(&SourceName) -> bool,
 ) -> (BTreeMap<SourceName, Stop>, Vec<Swept>) {
@@ -624,7 +625,7 @@ pub(crate) async fn minting<S: Store, C: Clock, G: Signer, H: Http>(
 
 /// Every held record due now released, as a host that sleeps to the
 /// earliest due does when it wakes (ADR-0096 decision 8).
-pub async fn release_due<S: Store, C: Clock, G: Signer, H: Http>(
+pub async fn release_due<S: Store, C: Clock, G: Signer + Random, H: Http>(
     config: &Config,
     connected: &Connected<H>,
     ports: &Ports<'_, S, C, G>,
@@ -653,7 +654,7 @@ pub async fn next_due<S: Store, C: Clock, G>(ports: &Ports<'_, S, C, G>) -> Opti
 
 /// Every held event whose window passed, released; where the held events
 /// cannot be read, each source that holds them stopped.
-async fn released_held<S: Store, C: Clock, G: Signer, H: Http>(
+async fn released_held<S: Store, C: Clock, G: Signer + Random, H: Http>(
     (config, connected, ports): (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     run: &str,
 ) -> Vec<Swept> {
@@ -671,7 +672,13 @@ async fn released_held<S: Store, C: Clock, G: Signer, H: Http>(
 /// [`poll`], sweeping the source `only` alone where it names one, as a
 /// webhook of a tag asks (ADR-0032); every owner is still listed, so each
 /// member's project is checked against every other's.
-pub(crate) async fn polled<S: Store, C: Clock, G: Signer, H: Http, F: Fn(&Swept)>(
+pub(crate) async fn polled<
+    S: Store,
+    C: Clock,
+    G: Signer + Sealer + Random,
+    H: Http,
+    F: Fn(&Swept),
+>(
     config: &Config,
     connected: &Connected<H>,
     ports: &Ports<'_, S, C, G>,
@@ -785,6 +792,7 @@ pub(crate) mod pulled;
 
 use claims::Claims;
 use held::{Holding, held};
+use lunarlight_rand::Random;
 
 pub use held::{announce_held, held_or_announced};
 

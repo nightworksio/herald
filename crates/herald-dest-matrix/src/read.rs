@@ -1,6 +1,7 @@
 use herald_core::{Facts, Sent, Waits, unreserved};
-use herald_ports::Response;
+use herald_ports::Answered as _;
 use jiff::SignedDuration;
+use lunarlight_http::Response;
 use serde_json::Value;
 
 use crate::matrix::{MATRIX, Matrix};
@@ -11,7 +12,7 @@ pub(crate) const UNNAMED: &str = "the homeserver did not say which account the t
 
 /// The JSON `response` holds, or null where it holds none.
 pub(crate) fn json(response: &Response) -> Value {
-    serde_json::from_slice(&response.body).unwrap_or(Value::Null)
+    serde_json::from_slice(response.whole()).unwrap_or(Value::Null)
 }
 
 pub(crate) fn text<'a>(value: &'a Value, field: &str) -> Option<&'a str> {

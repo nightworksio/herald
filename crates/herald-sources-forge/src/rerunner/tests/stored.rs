@@ -25,8 +25,8 @@ fn bound(expiry: bool, hand_over: HandOver, whose: bool) -> StoredApprover {
     }
 }
 
-fn token() -> Secret {
-    Secret::new("the person's Approve token", "approve-value")
+fn token() -> Secret<String> {
+    Secret::named("the person's Approve token", "approve-value")
 }
 
 const APPROVAL: Approval<'static> = Approval {
@@ -48,7 +48,7 @@ fn a_stored_token_approves_once_at_the_offer_s_head_and_reads_who_gitlab_names_a
     assert_eq!(requests.len(), 1);
     assert_eq!(requests[0].method, Method::Post);
     assert_eq!(
-        requests[0].url.expose(),
+        requests[0].url.expose().as_str(),
         "https://gitlab.example/api/v4/projects/group%2Fproject/merge_requests/7/approve"
     );
     let body: Value = serde_json::from_slice(&requests[0].body).unwrap();
@@ -57,7 +57,7 @@ fn a_stored_token_approves_once_at_the_offer_s_head_and_reads_who_gitlab_names_a
         .headers
         .iter()
         .find(|(name, _)| name.eq_ignore_ascii_case("authorization"))
-        .map(|(_, value)| value.expose().clone());
+        .map(|(_, value)| value.expose().to_string());
     assert_eq!(authorization.as_deref(), Some("Bearer approve-value"));
     let none = ScriptedHttp::new(vec![ok(&json!({ "approved": false }))]);
     assert_eq!(
@@ -93,7 +93,7 @@ fn a_stored_token_s_end_is_the_start_of_its_expiry_day_and_whether_it_works_is_g
         }
     );
     assert_eq!(
-        http.requests()[0].url.expose(),
+        http.requests()[0].url.expose().as_str(),
         "https://gitlab.example/api/v4/personal_access_tokens/self"
     );
 }
@@ -130,14 +130,14 @@ fn a_stored_token_names_its_own_user_read_with_the_token_itself() {
     assert!(pollster::block_on(approver.user(&http, &token())).is_err());
     let requests = http.requests();
     assert_eq!(
-        requests[0].url.expose(),
+        requests[0].url.expose().as_str(),
         "https://gitlab.example/api/v4/user"
     );
     let authorization = requests[0]
         .headers
         .iter()
         .find(|(name, _)| name.eq_ignore_ascii_case("authorization"))
-        .map(|(_, value)| value.expose().clone());
+        .map(|(_, value)| value.expose().to_string());
     assert_eq!(authorization.as_deref(), Some("Bearer approve-value"));
 }
 
@@ -189,7 +189,7 @@ fn a_stored_token_s_owner_is_named_by_gitlab_s_user_record_read_with_the_source_
         "ada"
     );
     assert_eq!(
-        http.requests()[0].url.expose(),
+        http.requests()[0].url.expose().as_str(),
         "https://gitlab.example/api/v4/users/42"
     );
     assert_eq!(approver.host(), "gitlab.example");

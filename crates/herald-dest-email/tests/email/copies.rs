@@ -8,9 +8,11 @@ use herald_core::{Sent, Step};
 use herald_dest_email::{
     Copying, Email, Gmail, Grant, List, Mailgun, Position, Recipients, hosted,
 };
-use herald_ports::{HttpError, Request, Secret};
+use herald_ports::Unread;
 use herald_testing::ScriptedHttp;
 use jiff::SignedDuration;
+use lunarlight_http::{Request, UnansweredKind};
+use lunarlight_secret::Secret;
 use serde_json::json;
 
 use crate::common::{
@@ -21,7 +23,7 @@ fn mailgun() -> Mailgun {
     Mailgun::new(
         hosted("eu").unwrap(),
         "mg.example.org",
-        Secret::new("MAILGUN_API_KEY", ["key-", &"m".repeat(32)].concat()),
+        Secret::named("MAILGUN_API_KEY", ["key-", &"m".repeat(32)].concat()),
     )
 }
 
@@ -29,7 +31,7 @@ fn gmail() -> Gmail {
     Gmail::new(Grant::Refresh {
         client_id: "client".to_owned(),
         client_secret: None,
-        refresh_token: Secret::new("GMAIL_REFRESH_TOKEN", ["re", "fresh"].concat()),
+        refresh_token: Secret::named("GMAIL_REFRESH_TOKEN", ["re", "fresh"].concat()),
     })
 }
 
@@ -45,7 +47,7 @@ fn reaches(email: &Email) -> Vec<(Vec<Position>, bool)> {
         .collect()
 }
 
-fn landed() -> herald_ports::Response {
+fn landed() -> lunarlight_http::Response {
     json(200, &json!({ "id": "1" }))
 }
 
@@ -230,7 +232,9 @@ fn a_step_failing_after_its_first_message_sends_no_more_and_names_who_missed_it_
         panic!("not refused");
     };
     assert!(
-        why.ends_with("bcc[0] missed it; the host did not answer in time"),
+        why.ends_with(
+            "bcc[0] missed it; https://api.eu.mailgun.net/v3/mg.example.org/messages.mime did not answer in time: no answer is scripted"
+        ),
         "{why}"
     );
 }
@@ -260,7 +264,10 @@ fn a_step_failing_at_its_first_message_is_answered_as_one_message_is() {
         &herald_core::Delivery::default(),
         &entry,
     ));
-    assert!(matches!(failed, Err(HttpError::TimedOut)), "{failed:?}");
+    assert!(
+        matches!(&failed, Err(Unread::Unanswered(error)) if error.unanswered() == UnansweredKind::TimedOut),
+        "{failed:?}"
+    );
 }
 
 #[test]

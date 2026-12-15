@@ -5,9 +5,10 @@
 use std::collections::BTreeMap;
 
 use herald_kinds::{Call, Host, Job, Permit, UNDOCUMENTED, When};
-use herald_ports::{Method, Outbound};
+use herald_ports::Outbound;
 use herald_wire::{SourceError, read};
 use jiff::Timestamp;
+use lunarlight_http::Method;
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 

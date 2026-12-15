@@ -5,9 +5,10 @@
 use herald_core::{ActLine, Sent, Text};
 use herald_dest_teams::Teams;
 use herald_kinds::Telling;
-use herald_ports::{Response, Secret};
 use herald_testing::ScriptedHttp;
 use jiff::Timestamp;
+use lunarlight_http::{Headers, Response};
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 use super::bot::reached;
@@ -16,11 +17,7 @@ const CONVERSATION: &str = "https://smba.example/teams/v3/conversations/19%3Aabc
 const LINE: &str = "o/r#7 was re-run by ada";
 
 fn answered(status: u16, body: &Value) -> Response {
-    Response {
-        status,
-        headers: Vec::new(),
-        body: body.to_string().into_bytes(),
-    }
+    Response::new(status, Headers::new(), body.to_string().into_bytes())
 }
 
 fn signed_in() -> Response {
@@ -105,7 +102,7 @@ fn a_line_teams_refuses_is_said_and_one_it_cannot_post_is_not_tried() {
         matches!(&sent, Sent::Refused(why) if why.contains("post's id")),
         "{sent:?}"
     );
-    let hook = Teams::new(Secret::new(
+    let hook = Teams::new(Secret::named(
         "HERALD_TEAMS_WEBHOOK",
         "https://contoso.webhook.office.com/hook",
     ));

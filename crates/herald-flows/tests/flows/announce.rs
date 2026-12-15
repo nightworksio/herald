@@ -1,15 +1,14 @@
-use herald_config::{Config, Uses, load};
-use herald_core::{Chore, Entry, Identity, Key, RouteId, SourceName, Step};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use herald_config::{Config, Uses, load};
+use herald_core::{Chore, Entry, Identity, Key, RouteId, SourceName, Step};
 use herald_flows::{
     Announced, Budget, Outcome, Ports, PrepareError, Requests, Stop, announce, prepare,
 };
-use herald_ports::{
-    Announcements, Base, Http, HttpError, Ledger, Pins, Request, Response, Schedules,
-};
+use herald_ports::{Announcements, Base, Ledger, Pins, Schedules};
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
 use jiff::SignedDuration;
+use lunarlight_http::{Http, HttpError, Request, Response};
 
 use crate::harness::*;
 
@@ -265,7 +264,7 @@ fn a_refusal_or_an_unreachable_destination_stops_the_run() {
     let second = pollster::block_on(run(&config, &store, &clock, &silent, "v2", "r1"));
     assert!(matches!(
         outcome(&second),
-        Outcome::Stopped { reason: Stop::Unreachable(reason), .. } if reason.contains("nothing scripted")
+        Outcome::Stopped { reason: Stop::Unreachable(reason), .. } if reason.contains(herald_testing::UNSCRIPTED)
     ));
 }
 
@@ -561,7 +560,7 @@ fn hooked(config: &Config, store: &Failing) -> (Vec<Announced>, Script) {
     ))
     .unwrap();
     let script = Script::answering(&[(
-        "«secret:HOOK»?wait=true&with_components=true",
+        "[REDACTED:HOOK]?wait=true&with_components=true",
         200,
         r#"{"id":"5","channel_id":"6"}"#,
     )]);

@@ -1,131 +1,37 @@
-use std::fmt;
-use std::future::Future;
+use lunarlight_store::{Answer, FailedKind, StoreError, Value};
 
-/// The largest integer every host carries exactly, JavaScript's included:
-/// 2^53 - 1.
-pub const EXACT_INTEGER: i64 = 9_007_199_254_740_991;
+/// Why a value of bytes is refused: herald binds and reads integers, text
+/// and `NULL` alone.
+pub const BYTES: &str = "a value is bytes, which herald binds and reads none of";
 
-/// A value bound to, or read from, a statement.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Value {
-    /// `NULL`.
-    Null,
-    /// An integer.
-    Integer(i64),
-    /// Text.
-    Text(String),
+/// `answers`, refused for `why` where a row holds bytes, which herald reads
+/// none of.
+///
+/// # Errors
+///
+/// Where a row holds bytes.
+pub fn unbytes(answers: Vec<Answer>, why: &str) -> Result<Vec<Answer>, StoreError> {
+    let bytes = answers
+        .iter()
+        .flat_map(|answer| &answer.rows)
+        .flatten()
+        .any(|value| matches!(value, Value::Bytes(_)));
+    if bytes {
+        return Err(StoreError::refused(why));
+    }
+    Ok(answers)
 }
 
-/// What a statement answers with.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Answers {
-    /// The rows it returns.
-    Rows,
-    /// How many rows it changed.
-    Changes,
-}
-
-/// One statement, the values bound to its parameters, in order, and what it
-/// answers with.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Statement {
-    /// The SQL, with numbered parameters.
-    pub sql: String,
-    /// The values bound to them.
-    pub params: Vec<Value>,
-    /// What it answers with.
-    pub answers: Answers,
-}
-
-impl Statement {
-    /// A statement that returns rows.
-    #[must_use]
-    pub fn query(sql: impl Into<String>, params: Vec<Value>) -> Self {
-        Self {
-            sql: sql.into(),
-            params,
-            answers: Answers::Rows,
+/// A key-value store or a database that did not do what it was asked, as
+/// a store that could not be reached: for its reason where it could not be
+/// reached, and for all it said where it failed otherwise.
+impl From<StoreError> for crate::StoreError {
+    fn from(error: StoreError) -> Self {
+        match error.failed() {
+            FailedKind::Unavailable => Self::unavailable(error.reason()),
+            _ => Self::unavailable(error),
         }
     }
-
-    /// A statement that changes rows and returns none.
-    #[must_use]
-    pub fn change(sql: impl Into<String>, params: Vec<Value>) -> Self {
-        Self {
-            sql: sql.into(),
-            params,
-            answers: Answers::Changes,
-        }
-    }
-}
-
-/// How a database's statements name their parameters.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Parameters {
-    /// `?1`, `?2`, as SQLite and Cloudflare D1 write them.
-    Question,
-    /// `$1`, `$2`, as Postgres writes them.
-    Dollar,
-}
-
-impl Parameters {
-    /// How a statement names its parameter at `place`, counted from 1.
-    #[must_use]
-    pub fn at(self, place: u8) -> String {
-        match self {
-            Self::Question => format!("?{place}"),
-            Self::Dollar => format!("${place}"),
-        }
-    }
-}
-
-/// What one statement of a transaction answered.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct Changed {
-    /// The rows it returned.
-    pub rows: Vec<Vec<Value>>,
-    /// How many rows it changed.
-    pub changed: u64,
-}
-
-/// Why a transaction did not run.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum SqlError {
-    /// The database could not be reached or refused the statements.
-    Unavailable {
-        /// What it said.
-        reason: String,
-    },
-}
-
-impl fmt::Display for SqlError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Unavailable { reason } => {
-                write!(f, "the database refused the statements: {reason}")
-            }
-        }
-    }
-}
-
-impl SqlError {
-    /// The database could not be reached or refused the statements, for
-    /// `reason`.
-    #[must_use]
-    pub fn unavailable(reason: impl fmt::Display) -> Self {
-        Self::Unavailable {
-            reason: reason.to_string(),
-        }
-    }
-}
-
-/// A database that runs statements in one transaction: SQLite, Postgres or D1.
-pub trait Sql: Sync {
-    /// Runs `statements` in one transaction, all or none, and answers each.
-    fn transaction(
-        &self,
-        statements: Vec<Statement>,
-    ) -> impl Future<Output = Result<Vec<Changed>, SqlError>> + Send;
 }
 
 #[cfg(test)]
@@ -133,16 +39,38 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_parameter_is_named_as_its_database_writes_it() {
-        assert_eq!(Parameters::Question.at(12), "?12");
-        assert_eq!(Parameters::Dollar.at(3), "$3");
+    fn answers_holding_no_bytes_are_kept_and_any_holding_some_are_refused() {
+        let kept = vec![
+            Answer::changed(2),
+            Answer::rows(vec![vec![
+                Value::Null,
+                Value::Integer(1),
+                Value::Text("t".to_owned()),
+            ]]),
+        ];
+        assert_eq!(unbytes(kept.clone(), BYTES), Ok(kept));
+        let bytes = vec![Answer::rows(vec![
+            vec![Value::Null],
+            vec![Value::Bytes(b"b".to_vec())],
+        ])];
+        assert_eq!(
+            unbytes(bytes, BYTES).map_err(|error| error.to_string()),
+            Err(
+                "the store refused: a value is bytes, which herald binds and reads none of"
+                    .to_owned()
+            )
+        );
     }
 
     #[test]
-    fn the_error_reads_as_a_sentence() {
+    fn a_key_value_store_or_database_that_failed_is_one_that_could_not_be_reached() {
         assert_eq!(
-            SqlError::unavailable("locked").to_string(),
-            "the database refused the statements: locked"
+            crate::StoreError::from(StoreError::unavailable("down")),
+            crate::StoreError::unavailable("down")
+        );
+        assert_eq!(
+            crate::StoreError::from(StoreError::refused("no such table: t")).to_string(),
+            "the store could not be reached: the store refused: no such table: t"
         );
     }
 }

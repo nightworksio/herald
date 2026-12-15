@@ -6,14 +6,17 @@ use std::fmt;
 use std::future::ready;
 use std::sync::Arc;
 
+use herald_core::itself::USER_AGENT;
 use herald_core::{
     ActLine, Announcement, Declined, Entry, Facts, Phrase, Sent, Step, Waits, Wording, status,
 };
 use herald_kinds::{Probe, Telling};
 use herald_oauth::microsoft::{App, LIFETIME, SIGN_IN};
 use herald_oauth::{Held, Service};
-use herald_ports::{DynHttp, HttpError, Method, Request, Response, Secret, SecretText};
+use herald_ports::{Answered as _, Answering as _, Asking as _, Unread};
 use jiff::Timestamp;
+use lunarlight_http::{DynHttp, Method, Request, Response};
+use lunarlight_secret::{Secret, SecretText};
 use serde_json::Value;
 use url::Url;
 
@@ -52,7 +55,7 @@ const fn cannot(what: &'static str) -> Declined {
 #[derive(Clone)]
 pub struct Bot {
     app_id: String,
-    password: Secret,
+    password: Secret<String>,
     login: String,
     tenant: String,
     scope: String,
@@ -101,7 +104,12 @@ impl Bot {
     /// The bot `app_id`, its client secret `password`, signing in and
     /// posting through `hosts`, to the conversation `route` names.
     #[must_use]
-    pub fn new(app_id: &str, password: Secret, hosts: Hosts<'_>, route: &RouteOptions) -> Self {
+    pub fn new(
+        app_id: &str,
+        password: Secret<String>,
+        hosts: Hosts<'_>,
+        route: &RouteOptions,
+    ) -> Self {
         let login = hosts.login.trim_end_matches('/').to_owned();
         let service = hosts.service.trim_end_matches('/').to_owned();
         let bases = [&login, &service]
@@ -177,7 +185,7 @@ impl Bot {
         http: &dyn DynHttp,
         now: Timestamp,
         waits: Waits,
-    ) -> Result<Secret, String> {
+    ) -> Result<Secret<String>, String> {
         match self.token(http, now, waits).await {
             Ok(token) => token.map_err(|sent| SERVICE.unsigned(sent)),
             Err(error) => Err(error.to_string()),
@@ -191,7 +199,7 @@ impl Bot {
         http: &dyn DynHttp,
         now: Timestamp,
         waits: Waits,
-    ) -> Result<Result<Secret, Sent>, HttpError> {
+    ) -> Result<Result<Secret<String>, Sent>, Unread> {
         SERVICE
             .token(&self.held, (http, now, waits), || {
                 ready(self.signing_in().map_err(|declined| declined.to_string()))
@@ -216,7 +224,7 @@ impl Bot {
     }
 
     fn sent(method: Method, url: String, card: Option<&Value>) -> Result<Request, String> {
-        let request = Request::new(method, SecretText::plain(url)).identified();
+        let request = herald_ports::request(method, SecretText::plain(url)).identified(USER_AGENT);
         match card {
             Some(card) => {
                 let body = Measured::Utf16(BOT_MESSAGE).fitted(card.to_string())?;
@@ -305,7 +313,7 @@ impl Bot {
         (step, announcement, entry): (&Step, &Announcement, &Entry),
         now: Timestamp,
         waits: Waits,
-    ) -> Result<Sent, HttpError> {
+    ) -> Result<Sent, Unread> {
         self.posted(http, self.request(step, announcement, entry), (now, waits))
             .await
     }
@@ -321,7 +329,7 @@ impl Bot {
         http: &dyn DynHttp,
         request: Result<Request, String>,
         (now, waits): (Timestamp, Waits),
-    ) -> Result<Sent, HttpError> {
+    ) -> Result<Sent, Unread> {
         let request = match request {
             Ok(request) => request,
             Err(refusal) => return Ok(Sent::Refused(refusal)),
@@ -330,7 +338,7 @@ impl Bot {
             Ok(token) => token,
             Err(unsigned) => return Ok(unsigned),
         };
-        Ok(read(&http.send_boxed(request.bearer(token)).await?, waits))
+        Ok(read(&http.send_boxed(request.bearing(token)).await?, waits))
     }
 
     /// What its sign-in says of its app id and client secret, with
@@ -341,7 +349,7 @@ impl Bot {
             Ok(request) => request,
             Err(declined) => return vec![Probe::Credential(declined.to_string())],
         };
-        let taken = match http.send_boxed(request).await {
+        let taken = match http.answer(request).await {
             Ok(answer) => SERVICE
                 .probed(answer)
                 .map_or_else(Probe::Credential, |()| Probe::Taken),
@@ -361,12 +369,12 @@ impl Bot {
 /// (<https://learn.microsoft.com/en-us/microsoftteams/platform/bots/how-to/rate-limit>).
 fn read(response: &Response, waits: Waits) -> Sent {
     if response.status == status::PRECONDITION_FAILED {
-        return Sent::RetryAfter(response.retry_after().unwrap_or(waits.outage));
+        return Sent::RetryAfter(response.waited().unwrap_or(waits.outage));
     }
     if let Some(failed) = response.failure(waits, None, TEAMS, || said(response)) {
         return failed;
     }
-    let message = serde_json::from_slice::<Value>(&response.body)
+    let message = serde_json::from_slice::<Value>(response.whole())
         .ok()
         .as_ref()
         .and_then(|body| body.get("id"))
@@ -384,7 +392,7 @@ fn read(response: &Response, waits: Waits) -> Sent {
 /// (<https://learn.microsoft.com/en-us/azure/bot-service/rest-api/bot-framework-rest-connector-api-reference?view=azure-bot-service-4.0>,
 /// "Errors").
 pub(crate) fn declines(answer: &Response) -> bool {
-    serde_json::from_slice::<Value>(&answer.body)
+    serde_json::from_slice::<Value>(answer.whole())
         .ok()
         .as_ref()
         .and_then(|body| body.get("error"))

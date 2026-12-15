@@ -14,11 +14,13 @@ use herald_core::merging::{
 use herald_kinds::{
     Branched, EnterAsked, Entered, Marked, MergeReader, Methods, TakenBack, Unpolled,
 };
-use herald_ports::{
-    Actions, Base, Boxed, Clock, DynHttp, DynSecrets, DynTimer, Http, Signer, Store, Version,
-    Versioned, Written,
-};
+use herald_ports::{Actions, Base, Boxed, Store, Version, Versioned, Written};
 use jiff::Timestamp;
+use lunarlight_clock::{Clock, DynTimer};
+use lunarlight_crypto::{Sealer, Signer};
+use lunarlight_http::{DynHttp, Http};
+use lunarlight_rand::Random;
+use lunarlight_secret::DynSecrets;
 
 use crate::{Connected, Ports, Stop};
 
@@ -534,7 +536,7 @@ async fn judged<A: Actions>(
 /// # Errors
 ///
 /// Where no merge queue has the name.
-pub async fn merge_queues<S: Store, C: Clock, G: Signer, H: Http>(
+pub async fn merge_queues<S: Store, C: Clock, G: Signer + Sealer + Random, H: Http>(
     flow: (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     (name, printed): (Option<&str>, Printed),
 ) -> Result<Vec<MergeQueueRead>, Stop> {
@@ -551,7 +553,7 @@ pub async fn merge_queues<S: Store, C: Clock, G: Signer, H: Http>(
 /// # Errors
 ///
 /// Where no merge queue has the name.
-pub async fn merge_apply<S: Store, C: Clock, G: Signer, H: Http>(
+pub async fn merge_apply<S: Store, C: Clock, G: Signer + Sealer + Random, H: Http>(
     flow: (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     handing: &Handing<'_, H>,
     (name, printed): (Option<&str>, Printed),
@@ -568,7 +570,7 @@ pub async fn merge_apply<S: Store, C: Clock, G: Signer, H: Http>(
 /// alone; a private or internal repository's entries are stepped and
 /// withheld from what is said (ADR-0087). None where no such queue is
 /// configured, or the run holds no write side to step with.
-pub async fn merge_served<S: Store, C: Clock, G: Signer, H: Http>(
+pub async fn merge_served<S: Store, C: Clock, G: Signer + Sealer + Random, H: Http>(
     flow: (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     handing: Option<&Handing<'_, H>>,
     source: Option<&SourceName>,
@@ -589,7 +591,7 @@ pub async fn merge_served<S: Store, C: Clock, G: Signer, H: Http>(
 /// host serving herald's endpoint, where `serving` holds, each with
 /// `"server"`; none where no such queue is configured, or the run holds
 /// no write side to step with.
-pub async fn merge_round<S: Store, C: Clock, G: Signer, H: Http>(
+pub async fn merge_round<S: Store, C: Clock, G: Signer + Sealer + Random, H: Http>(
     flow: (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     handing: Option<&Handing<'_, H>>,
     serving: bool,
@@ -630,7 +632,7 @@ pub fn applied(config: &Config, applier: Applier) -> Vec<&str> {
 
 /// The queues `names` names read, and stepped through `handing` where it
 /// is some, as a run of `by`.
-async fn read_queues<S: Store, C: Clock, G: Signer, H: Http>(
+async fn read_queues<S: Store, C: Clock, G: Signer + Sealer + Random, H: Http>(
     flow: (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     (handing, by): (Option<&Handing<'_, H>>, Applier),
     (names, printed): (&[&str], Printed),
@@ -689,7 +691,7 @@ async fn read_queues<S: Store, C: Clock, G: Signer, H: Http>(
 /// The queue `queued` read through `reader` as `printed` prints it, and
 /// stepped through `handing` where it is some and the queue takes steps;
 /// with why it takes none, and its cancels.
-async fn queue_read<S: Store, C: Clock, G: Signer, H: Http>(
+async fn queue_read<S: Store, C: Clock, G: Signer + Random, H: Http>(
     (flow, (handing, by)): (Flow<'_, '_, S, C, G, H>, Stepping<'_, '_, H>),
     reader: (&dyn MergeReader, &dyn DynHttp),
     queued: (&str, &MergeQueue),

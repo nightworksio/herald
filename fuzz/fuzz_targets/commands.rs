@@ -16,8 +16,8 @@ use herald_dest_matrix::{Heard, Interacting as Matrix, Interactions as MatrixInt
 use herald_dest_slack::{Interacting as Slack, Interactions as SlackInteractions, Received};
 use herald_dest_teams::{CHANNEL, Cloud, Interacting as Teams, Reply, SUBSCRIBE};
 use herald_kinds::{Interacts as _, Post, Read, Vouched};
-use herald_ports::Secret;
 use libfuzzer_sys::fuzz_target;
+use lunarlight_secret::Secret;
 
 const TEAMS_APP: &str = "0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9";
 const TEAMS_SERVICE: &str = "https://smba.trafficmanager.net/emea/";
@@ -63,7 +63,7 @@ fuzz_target!(|bytes: &[u8]| {
             {
                 placed(&asked);
             }
-            let mut gateway = Gateway::new(Secret::new("T", "token"), &[SESSION_DOMAIN]);
+            let mut gateway = Gateway::new(Secret::named("T", "token"), &[SESSION_DOMAIN]);
             for frame in String::from_utf8_lossy(body).split('\n') {
                 for effect in gateway.received(&discord, &destination, frame) {
                     if let Effect::Received(received) = effect
@@ -99,7 +99,8 @@ fuzz_target!(|bytes: &[u8]| {
             }
         }
         3 => {
-            let teams = Teams::new(TEAMS_APP, Secret::new("fuzz", ""), Cloud::Public.hosts()).unwrap();
+            let teams =
+                Teams::new(TEAMS_APP, Secret::named("fuzz", ""), Cloud::Public.hosts()).unwrap();
             let vouched = Vouched {
                 claims: vec![("serviceUrl", TEAMS_SERVICE.to_owned())],
             };
@@ -150,7 +151,7 @@ fuzz_target!(|bytes: &[u8]| {
             let matrix = Matrix::new(
                 "https://matrix.example",
                 interactions,
-                Secret::new("T", "token"),
+                Secret::named("T", "token"),
             );
             for given in matrix.transaction(&destination, body).unwrap_or_default() {
                 heard(&given);

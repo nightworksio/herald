@@ -4,6 +4,7 @@ use std::num::NonZeroUsize;
 use herald_core::{Draft, Kind};
 use herald_testing::ScriptedHttp;
 use jiff::Timestamp;
+use lunarlight_http::Headers;
 use serde_json::{Value, json};
 
 use super::*;
@@ -36,10 +37,11 @@ fn listed(status: u16, times: &[&str], link: Option<&str>) -> Response {
         .collect();
     Response {
         status,
-        headers: link
-            .map(|link| vec![("Link".to_owned(), link.to_owned())])
-            .unwrap_or_default(),
-        body: Value::Array(items).to_string().into_bytes(),
+        headers: Headers::received(
+            link.map(|link| vec![("Link".to_owned(), link.to_owned())])
+                .unwrap_or_default(),
+        ),
+        body: Some(Value::Array(items).to_string().into_bytes()),
     }
 }
 
@@ -52,10 +54,10 @@ fn read(
     origin: &Origin,
     (first, since): (Response, Option<Timestamp>),
 ) -> Result<Back, Unpolled> {
-    let erased = Erased(http as &dyn DynHttp);
+    let erased = http as &dyn DynHttp;
     let further = Further::of(origin, None, "runs");
     let numbered = |number: usize| origin.get(&format!("/items?per_page=2&page={number}"), None);
-    let held = |page: &Response| Held::dated((STAMP, origin.reading().parse), &page.body);
+    let held = |page: &Response| Held::dated((STAMP, origin.reading().parse), page.whole());
     pollster::block_on(back(
         &erased,
         further,

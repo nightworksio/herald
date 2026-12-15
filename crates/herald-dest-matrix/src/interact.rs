@@ -4,13 +4,16 @@
 
 use std::fmt;
 
+use herald_core::itself::USER_AGENT;
 use herald_core::media;
 use herald_core::{
     AnswerButton, Answering, Asked, DestinationName, Duration, OfferButton, OfferId, Place,
     Pressed, Stage, Text, Verb, Worded, convert, digest, status, unreserved, worded,
 };
-use herald_ports::{Method, Request, Response, Secret, SecretText};
+use herald_ports::{Answered as _, Asking as _};
 use jiff::Timestamp;
+use lunarlight_http::{Method, Request, Response};
+use lunarlight_secret::{Secret, SecretText};
 use serde_json::{Map, Value, json};
 
 use crate::interactions::{Interactions, Via};
@@ -23,8 +26,8 @@ use crate::request::{BUTTON, CLIENT, HTML, MESSAGE, THREAD, segment};
 pub struct Interacting {
     homeserver: String,
     interactions: Interactions,
-    token: Secret,
-    homeserver_token: Option<Secret>,
+    token: Secret<String>,
+    homeserver_token: Option<Secret<String>>,
 }
 
 /// Where herald's answer to a command goes: the room it was given in,
@@ -233,7 +236,7 @@ impl Interacting {
     /// commands, acting with `token`: the application service's own where
     /// the homeserver pushes to herald, and the bot's where herald syncs.
     #[must_use]
-    pub fn new(homeserver: &str, interactions: Interactions, token: Secret) -> Self {
+    pub fn new(homeserver: &str, interactions: Interactions, token: Secret<String>) -> Self {
         Self {
             homeserver: homeserver.trim_end_matches('/').to_owned(),
             interactions,
@@ -245,7 +248,7 @@ impl Interacting {
     /// How it takes commands, checking each transaction the homeserver
     /// pushes against `token`.
     #[must_use]
-    pub fn presented(self, token: Option<Secret>) -> Self {
+    pub fn presented(self, token: Option<Secret<String>>) -> Self {
         Self {
             homeserver_token: token,
             ..self
@@ -255,7 +258,7 @@ impl Interacting {
     /// The token the homeserver presents with each transaction, where it
     /// is set.
     #[must_use]
-    pub fn homeserver_token(&self) -> Option<&Secret> {
+    pub fn homeserver_token(&self) -> Option<&Secret<String>> {
         self.homeserver_token.as_ref()
     }
 
@@ -399,7 +402,7 @@ impl Interacting {
             return Vec::new();
         };
         let get = |path: String| {
-            self.authorised(Request::new(
+            self.authorised(herald_ports::request(
                 Method::Get,
                 SecretText::plain(format!("{}{CLIENT}{path}", self.homeserver)),
             ))
@@ -467,7 +470,7 @@ impl Interacting {
     }
 
     fn authorised(&self, request: Request) -> Request {
-        request.identified().bearer(self.token.clone())
+        request.identified(USER_AGENT).bearing(self.token.clone())
     }
 
     /// The request for the messages given since `since`, or for where the
@@ -484,7 +487,7 @@ impl Interacting {
             url.push_str("&since=");
             url.push_str(&unreserved(since));
         }
-        self.authorised(Request::new(Method::Get, SecretText::plain(url)))
+        self.authorised(herald_ports::request(Method::Get, SecretText::plain(url)))
     }
 
     /// How long a sync waits for a message, in milliseconds.
@@ -591,7 +594,7 @@ impl Interacting {
                     "{}{CLIENT}/rooms/{room}/send/{MESSAGE}/herald.{drawn}.{index}",
                     self.homeserver
                 );
-                self.authorised(Request::new(Method::Put, SecretText::plain(url)))
+                self.authorised(herald_ports::request(Method::Put, SecretText::plain(url)))
                     .header("Content-Type", SecretText::plain(media::JSON))
                     .body(Value::Object(content).to_string())
             })

@@ -227,7 +227,8 @@ fn a_route_whose_deliveries_outrun_the_limit_stops_the_poll_s_other_events_too()
         }),
         ..Budget::UNBOUNDED
     };
-    let secrets = FakeSecrets::default().with("HERALD_ACTIVITYPUB_KEY", "the-key");
+    let secrets =
+        FakeSecrets::default().with("HERALD_ACTIVITYPUB_KEY", &herald_testing::rsa_pem(1));
     let swept = polled_with(&backfilled(config, 2), (&store, &secrets), &script, budget);
     assert!(
         matches!(

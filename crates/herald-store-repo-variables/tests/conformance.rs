@@ -12,15 +12,14 @@ mod conformance {
     use std::sync::Mutex;
 
     use herald_core::{DestinationName, Entry, Identity, Key, RouteId, Subscription};
-    use herald_ports::{
-        Boxed, Http, HttpError, Ledger, Method, Pins, Request, Response, Schedules, Secret,
-        StoreError, Subscriptions, Written,
-    };
+    use herald_ports::{Boxed, Ledger, Pins, Schedules, StoreError, Subscriptions, Written};
     use herald_records::{RecordBackend, Wrote};
     use herald_store_repo_variables::{
         LockLease, LockPatience, RepoVariables, RepoVariablesStore, Writer,
     };
     use herald_testing::store_conformance;
+    use lunarlight_http::{Http, HttpError, Method, Request, Response};
+    use lunarlight_secret::Secret;
     use serde_json::{Value, json};
 
     const PREFIX: &str = "https://api.github.com/repos/o/r/actions/variables";
@@ -71,14 +70,14 @@ mod conformance {
         Response {
             status,
             headers: if dated {
-                vec![("Date".to_owned(), NOW.to_owned())]
+                lunarlight_http::Headers::received([("Date", NOW)])
             } else {
-                Vec::new()
+                lunarlight_http::Headers::new()
             },
             body: if body.is_null() {
-                Vec::new()
+                Some(Vec::new())
             } else {
-                body.to_string().into_bytes()
+                Some(body.to_string().into_bytes())
             },
         }
     }
@@ -133,7 +132,7 @@ mod conformance {
                     };
                     answer(status, &Value::Null, dated)
                 }
-                Method::Put => answer(400, &Value::Null, dated),
+                Method::Put | Method::Head => answer(400, &Value::Null, dated),
             }
         }
 
@@ -209,9 +208,9 @@ mod conformance {
                     .iter()
                     .find(|(name, _)| name == "Authorization")
                     .map(|(_, value)| value.redacted()),
-                Some("Bearer «secret:HERALD_STATE_TOKEN»".to_owned())
+                Some("Bearer [REDACTED:HERALD_STATE_TOKEN]".to_owned())
             );
-            let url = request.url.expose();
+            let url = request.url.expose().to_string();
             let path = url.strip_prefix(PREFIX).unwrap_or(&url).to_owned();
             let body: Value = serde_json::from_slice(&request.body).unwrap_or(Value::Null);
             Ok(self
@@ -231,7 +230,7 @@ mod conformance {
     }
 
     fn writer() -> Writer<'static> {
-        Writer::Token(Secret::new("HERALD_STATE_TOKEN", "t"))
+        Writer::Token(Secret::named("HERALD_STATE_TOKEN", "t"))
     }
 
     fn store(model: Model) -> RepoVariablesStore<'static, GitHub> {
@@ -592,7 +591,7 @@ mod conformance {
 
     impl Http for Unreachable {
         async fn send(&self, _: Request) -> Result<Response, HttpError> {
-            Err(HttpError::TimedOut)
+            Err(herald_testing::late())
         }
     }
 
@@ -607,7 +606,8 @@ mod conformance {
                     .entry(&key())
             ),
             Err(StoreError::Unavailable {
-                reason: "the host did not answer in time".to_owned()
+                reason: "https://elsewhere.example did not answer in time: no answer is scripted"
+                    .to_owned()
             })
         );
     }
@@ -620,9 +620,9 @@ mod conformance {
         let asked = Arc::new(AtomicUsize::new(0));
         let counted = Arc::clone(&asked);
         let minted = Writer::Minted(Arc::new(
-            move || -> Boxed<'static, Result<Secret, String>> {
+            move || -> Boxed<'static, Result<Secret<String>, String>> {
                 counted.fetch_add(1, Ordering::SeqCst);
-                Box::pin(std::future::ready(Ok(Secret::new(
+                Box::pin(std::future::ready(Ok(Secret::named(
                     "HERALD_STATE_TOKEN",
                     "minted",
                 ))))
@@ -633,11 +633,13 @@ mod conformance {
         let store = RepoVariables::new("o/r", None).store(GitHub::default(), THIS_RUN, minted);
         assert!(pollster::block_on(store.entry(&key())).is_ok());
         assert!(asked.load(Ordering::SeqCst) >= 1);
-        let refused = Writer::Minted(Arc::new(|| -> Boxed<'static, Result<Secret, String>> {
-            Box::pin(std::future::ready(Err(
-                "the GitHub App variables minted no token".to_owned(),
-            )))
-        }));
+        let refused = Writer::Minted(Arc::new(
+            || -> Boxed<'static, Result<Secret<String>, String>> {
+                Box::pin(std::future::ready(Err(
+                    "the GitHub App variables minted no token".to_owned(),
+                )))
+            },
+        ));
         let store = RepoVariables::new("o/r", None).store(GitHub::default(), THIS_RUN, refused);
         assert_eq!(
             pollster::block_on(store.entry(&key())),

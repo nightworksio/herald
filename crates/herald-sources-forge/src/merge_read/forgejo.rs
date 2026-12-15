@@ -3,8 +3,8 @@
 use herald_core::Glob;
 use herald_core::merging::{Check, CheckState};
 use herald_kinds::{Branched, Holds, Proved, Queued, Unpolled};
-use herald_ports::{DynHttp, Erased};
 use jiff::Timestamp;
+use lunarlight_http::DynHttp;
 use serde::Deserialize;
 
 use super::{
@@ -185,7 +185,7 @@ struct Combined {
 /// read.
 pub(super) async fn opened(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     branch: &str,
 ) -> Result<Vec<Opened>, Unpolled> {
     let ask = |query: &str| reader.get(&format!("/pulls?state=open&{query}"));
@@ -200,7 +200,7 @@ pub(super) async fn opened(
 /// The pull request `number`, where it is open into `branch`.
 pub(super) async fn one(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     (branch, number): (&str, u64),
 ) -> Result<Option<Opened>, Unpolled> {
     let pull: Option<Pull> = reader
@@ -214,7 +214,7 @@ pub(super) async fn one(
 /// The timeline of pull request `number`, and whether it is whole.
 async fn timeline(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     number: u64,
 ) -> Result<(Vec<Entry>, bool), Unpolled> {
     let ask = |query: &str| reader.get(&format!("/issues/{number}/timeline?{query}"));
@@ -227,7 +227,7 @@ async fn timeline(
 /// by the user Forgejo records, with whether its timeline was read whole.
 pub(super) async fn labelled(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     number: u64,
     label: &str,
 ) -> Result<(Vec<Mark>, bool), Unpolled> {
@@ -254,7 +254,7 @@ pub(super) async fn labelled(
 /// read whole.
 pub(super) async fn commented(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     number: u64,
 ) -> Result<(Vec<Said>, bool), Unpolled> {
     let (entries, whole) = timeline(reader, http, number).await?;
@@ -280,7 +280,7 @@ pub(super) async fn commented(
 /// such person.
 pub(super) async fn role(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     actor: &Actor,
 ) -> Result<Holds, Unpolled> {
     let login = whole(&actor.login, "login")?;
@@ -296,7 +296,7 @@ pub(super) async fn role(
 /// lists oldest first and a cut drops the newest.
 pub(super) async fn pushes(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     number: u64,
 ) -> Result<Pushes, Unpolled> {
     let (entries, whole) = timeline(reader, http, number).await?;
@@ -328,7 +328,7 @@ fn timeline_pushes(entries: Vec<Entry>) -> Vec<Push> {
 /// have no merge queue.
 pub(super) async fn branch(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     branch: &str,
 ) -> Result<Branched, Unpolled> {
     let flags: Flags = reader.needed(http, reader.get("")?, "repository").await?;
@@ -355,7 +355,7 @@ pub(super) async fn branch(
 /// says it merges, and its head's statuses.
 pub(super) async fn proved(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     (number, head): (u64, &str),
     branched: &Branched,
 ) -> Result<Proved, Unpolled> {
@@ -440,7 +440,7 @@ struct Reviewed {
 /// for changes.
 pub(super) async fn reviews(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     number: u64,
 ) -> Result<Reviews, Unpolled> {
     let ask = |query: &str| reader.get(&format!("/pulls/{number}/reviews?{query}"));

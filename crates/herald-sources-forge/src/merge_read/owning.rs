@@ -4,7 +4,7 @@
 
 use herald_core::merging::Method;
 use herald_kinds::{Methods, Unpolled};
-use herald_ports::{DynHttp, Erased};
+use lunarlight_http::DynHttp;
 use serde::Deserialize;
 
 use super::{ForgeMergeReader, PULL};
@@ -88,7 +88,7 @@ struct GitLabSettings {
 /// Whether the pull request `number` is merged.
 pub(super) async fn merged(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     number: u64,
 ) -> Result<bool, Unpolled> {
     let path = match reader.forge() {
@@ -113,7 +113,7 @@ fn signing<'s>(reader: &ForgeMergeReader, signer: Option<&'s str>) -> Option<&'s
 /// its own API for the committer [`signing`] names; none elsewhere.
 pub(super) async fn forge_made(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
     (sha, signer): (&str, Option<&str>),
 ) -> Result<Option<Vec<String>>, Unpolled> {
     let Some(signer) = signing(reader, signer) else {
@@ -171,7 +171,7 @@ fn gitlab_methods(settings: &GitLabSettings) -> Methods {
 /// The methods the repository allows a merge by.
 pub(super) async fn methods(
     reader: &ForgeMergeReader,
-    http: &Erased<'_, dyn DynHttp + '_>,
+    http: &(dyn DynHttp + '_),
 ) -> Result<Methods, Unpolled> {
     let request = reader.get("")?;
     Ok(match reader.forge() {

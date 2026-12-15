@@ -6,9 +6,10 @@ use herald_core::{Publication, status};
 use herald_kinds::GITHUB_REPOSITORY;
 use herald_peers::digest::content_digest;
 use herald_peers::pages::Log;
-use herald_ports::{Http, Request, Response};
+use herald_ports::{Answered as _, Answering as _};
 use herald_wire::git::{self, Branch, Entry};
 use herald_wire::github::GITHUB;
+use lunarlight_http::{Http, Request, Response};
 
 use crate::announce::Stop;
 use crate::prepare::PreparedPages;
@@ -100,7 +101,7 @@ pub(super) async fn committed<H: Http>(
 
 /// The answer to `request`.
 async fn sent<H: Http>(http: &H, request: Request) -> Result<Response, Stop> {
-    http.send(request)
+    http.answer(request)
         .await
         .map_err(|error| Stop::Unreachable(error.to_string()))
 }
@@ -114,7 +115,7 @@ fn read(
     if !response.succeeded() {
         return Err(refused(response, what));
     }
-    reader(&response.body)
+    reader(response.whole())
         .ok_or_else(|| Stop::Refused(format!("{GITHUB}'s answer for {what} could not be read")))
 }
 

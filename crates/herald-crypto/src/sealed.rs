@@ -7,7 +7,7 @@ use std::fmt;
 
 use crypto_box::PublicKey;
 use crypto_box::aead::OsRng;
-use herald_ports::Secret;
+use lunarlight_secret::Secret;
 
 /// The bytes of a Curve25519 public key.
 pub const PUBLIC_KEY_LENGTH: usize = crypto_box::KEY_SIZE;
@@ -39,7 +39,7 @@ impl fmt::Display for Unsealed {
 /// # Errors
 ///
 /// Where `public` is not a Curve25519 public key's 32 bytes.
-pub fn sealed_box(public: &[u8], value: &Secret) -> Result<Vec<u8>, Unsealed> {
+pub fn sealed_box(public: &[u8], value: &Secret<String>) -> Result<Vec<u8>, Unsealed> {
     let key: [u8; PUBLIC_KEY_LENGTH] = public
         .try_into()
         .map_err(|_| Unsealed::KeyLength(public.len()))?;

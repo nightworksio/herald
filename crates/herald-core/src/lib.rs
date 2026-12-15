@@ -108,7 +108,7 @@ pub use bump::{
 pub use chosen::{Chosen, Matches};
 pub use chunk::{Room, chunk, size};
 pub use claim_pattern::ClaimPattern;
-pub use credentials::{base64_of, basic, bot_or_webhook};
+pub use credentials::{STAND_IN, base64_of, basic, bot_or_webhook};
 pub use cursor::{Cursor, Polled, Proof, Tombstone, Unheld, fresh, fresh_since};
 pub use decide::{
     Answer, Decided, LONGEST_OPTION, MOST_OPTIONS, Options, Question, Slot, decided, state,
@@ -126,12 +126,12 @@ pub use group::{
 };
 pub use housekeep::{Chore, Schedule, due, schedules};
 pub use id_token::{
-    IdToken, KeptKeys, KeySet, RsaKey, Signatures, TokenAlgorithm, TokenRules, Untaken,
-    discovery_of, jwks_uri, jwks_uri_on, same_origin, signs_with,
+    IdToken, KeptKeys, KeySet, RsaKey, TokenAlgorithm, TokenRules, Untaken, discovery_of, jwks_uri,
+    jwks_uri_on, same_origin, signs_with,
 };
 pub use inbound::{
-    Addressed, Algorithm, Claim, KeyForm, Refusal, Scheme, Signature, Signed, activity_claim,
-    bearer, claim, key, same,
+    Addressed, Claim, KeyForm, Refusal, Scheme, Signature, Signed, activity_claim, bearer, claim,
+    key, same,
 };
 pub use installation::Installation;
 pub use interact::{
