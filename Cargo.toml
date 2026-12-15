@@ -68,6 +68,7 @@ lunarlight-backoff = { git = "https://github.com/nightworksio/lunarlight", rev =
 lunarlight-ci = { git = "https://github.com/nightworksio/lunarlight", rev = "8de88045580881dc0854e105c879b9f2c65c4351" }
 lunarlight-clock = { git = "https://github.com/nightworksio/lunarlight", rev = "8de88045580881dc0854e105c879b9f2c65c4351" }
 lunarlight-codeowners = { git = "https://github.com/nightworksio/lunarlight", rev = "8de88045580881dc0854e105c879b9f2c65c4351" }
+lunarlight-config = { git = "https://github.com/nightworksio/lunarlight", rev = "8de88045580881dc0854e105c879b9f2c65c4351" }
 lunarlight-crypto = { git = "https://github.com/nightworksio/lunarlight", rev = "8de88045580881dc0854e105c879b9f2c65c4351" }
 lunarlight-crypto-webcrypto = { git = "https://github.com/nightworksio/lunarlight", rev = "8de88045580881dc0854e105c879b9f2c65c4351" }
 lunarlight-csv = { git = "https://github.com/nightworksio/lunarlight", rev = "8de88045580881dc0854e105c879b9f2c65c4351" }

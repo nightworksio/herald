@@ -1157,6 +1157,7 @@ dependencies = [
  "lunarlight-aws-lambda",
  "lunarlight-ci",
  "lunarlight-clock",
+ "lunarlight-config",
  "lunarlight-crypto",
  "lunarlight-gitconfig",
  "lunarlight-http",
@@ -2830,6 +2831,16 @@ dependencies = [
  "lunarlight-gitconfig",
  "lunarlight-glob",
  "regex",
+]
+
+[[package]]
+name = "lunarlight-config"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=8de88045580881dc0854e105c879b9f2c65c4351#8de88045580881dc0854e105c879b9f2c65c4351"
+dependencies = [
+ "lunarlight-crypto",
+ "lunarlight-lines",
+ "lunarlight-yaml",
 ]
 
 [[package]]

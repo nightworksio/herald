@@ -2,9 +2,8 @@
 //! revoked keys added to `[federation] revoked`, every other line kept as
 //! it was.
 
-use toml_edit::{Array, DocumentMut, Item, Table, value};
-
-use crate::edited::{document, table_of};
+use lunarlight_config::toml::Value;
+use lunarlight_config::{Limits, Toml};
 
 /// The table every peer sits under.
 const PEERS: &str = "peers";
@@ -17,42 +16,72 @@ const KEYS: &str = "keys";
 /// The key naming the keys never trusted again.
 const REVOKED: &str = "revoked";
 
+/// `text` read as a TOML file.
+fn read(text: &str) -> Result<Toml, String> {
+    Toml::read(text, Limits::default()).map_err(|error| error.to_string())
+}
+
+/// Whether `file` holds a value at `path` that is no table.
+fn untabled(file: &Toml, path: &[&str]) -> bool {
+    file.get(path)
+        .is_some_and(|value| !matches!(value, Value::Table(_)))
+}
+
+/// Where `path` names a value that is no table, why it is not edited.
+fn tabled(file: &Toml, path: &[&str]) -> Result<(), String> {
+    if untabled(file, path) {
+        return Err(format!(
+            "{} is not written as a table; edit it by hand",
+            path.join(".")
+        ));
+    }
+    Ok(())
+}
+
+/// `value` set at `path` of `file`, with the tables on its way added.
+fn put(file: &mut Toml, path: &[&str], value: &Value) -> Result<(), String> {
+    file.put(path, value).map_err(|error| error.to_string())
+}
+
 /// `keys` as a TOML array.
-fn array(keys: &[String]) -> Array {
-    keys.iter().map(String::as_str).collect()
+fn array(keys: &[String]) -> Value {
+    Value::List(keys.iter().cloned().map(Value::Text).collect())
+}
+
+/// The texts of the array at `path`, where `file` holds one.
+fn texts(file: &Toml, path: &[&str]) -> Vec<String> {
+    match file.get(path) {
+        Some(Value::List(items)) => items
+            .into_iter()
+            .filter_map(|item| match item {
+                Value::Text(text) => Some(text),
+                _ => None,
+            })
+            .collect(),
+        _ => Vec::new(),
+    }
 }
 
 /// `[peers.<name>]` as herald writes it, pinning `keys` at `url`.
 pub(crate) fn table(name: &str, url: &str, keys: &[String]) -> String {
-    let mut document = DocumentMut::new();
-    let _ = pin(&mut document, name, url, keys);
-    document.to_string()
+    pinned("", name, url, keys).unwrap_or_default()
 }
 
-/// `document` with `[peers.<name>]` at `url` pinning `keys`: a new table,
-/// or the one already there with its `url` and `keys` replaced and every
+/// `text` with `[peers.<name>]` at `url` pinning `keys`: a new table, or
+/// the one already there with its `url` and `keys` replaced and every
 /// other setting kept.
-fn pin(document: &mut DocumentMut, name: &str, url: &str, keys: &[String]) -> Result<(), String> {
-    let peers = table_of(document.as_table_mut(), PEERS, true)?;
-    let peer = peers.entry(name).or_insert(Item::Table(Table::new()));
-    let peer = peer
-        .as_table_like_mut()
-        .ok_or_else(|| format!("{PEERS}.{name} is not written as a table; edit it by hand"))?;
-    peer.insert(URL, value(url));
-    peer.insert(KEYS, value(array(keys)));
-    Ok(())
-}
-
-/// `text` with `[peers.<name>]` at `url` pinning `keys`.
 ///
 /// # Errors
 ///
 /// `text` is no TOML, or writes `peers` or the peer as something other than
 /// a table.
 pub(crate) fn pinned(text: &str, name: &str, url: &str, keys: &[String]) -> Result<String, String> {
-    let mut document = document(text)?;
-    pin(&mut document, name, url, keys)?;
-    Ok(document.to_string())
+    let mut file = read(text)?;
+    tabled(&file, &[PEERS])?;
+    tabled(&file, &[PEERS, name])?;
+    put(&mut file, &[PEERS, name, URL], &Value::Text(url.to_owned()))?;
+    put(&mut file, &[PEERS, name, KEYS], &array(keys))?;
+    Ok(file.text().to_owned())
 }
 
 /// `text` with `keys` taken from `[peers.<name>]`, the table removed where
@@ -63,41 +92,37 @@ pub(crate) fn pinned(text: &str, name: &str, url: &str, keys: &[String]) -> Resu
 /// `text` is no TOML, writes `federation`, `peers`, the peer or a list as
 /// something else, or names no such peer.
 pub(crate) fn revoked(text: &str, name: &str, keys: &[String]) -> Result<String, String> {
-    let mut document = document(text)?;
-    let peers = table_of(document.as_table_mut(), PEERS, true)?;
-    let peer = peers
-        .get_mut(name)
-        .and_then(Item::as_table_like_mut)
-        .ok_or_else(|| format!("herald.toml names no peer {name}"))?;
-    let kept: Vec<String> = peer
-        .get(KEYS)
-        .and_then(Item::as_array)
+    let mut file = read(text)?;
+    tabled(&file, &[PEERS])?;
+    tabled(&file, &[FEDERATION])?;
+    let kept: Vec<String> = texts(&file, &[PEERS, name, KEYS])
         .into_iter()
-        .flatten()
-        .filter_map(|key| key.as_str())
-        .filter(|key| !keys.iter().any(|revoked| revoked == key))
-        .map(str::to_owned)
+        .filter(|key| !keys.contains(key))
         .collect();
-    if kept.is_empty() {
-        peers.remove(name);
-    } else {
-        peer.insert(KEYS, value(array(&kept)));
+    let peer = [PEERS, name];
+    let unnamed = || format!("herald.toml names no peer {name}");
+    if untabled(&file, &peer) {
+        return Err(unnamed());
     }
-    let federation = table_of(document.as_table_mut(), FEDERATION, false)?;
-    let mut listed: Vec<String> = federation
-        .get(REVOKED)
-        .and_then(Item::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|key| key.as_str().map(str::to_owned))
-        .collect();
+    let removed = kept.is_empty();
+    if removed {
+        file.remove(&peer).map_err(|_| unnamed())?;
+    } else {
+        put(&mut file, &[PEERS, name, KEYS], &array(&kept))?;
+    }
+    let mut listed = texts(&file, &[FEDERATION, REVOKED]);
     for key in keys {
         if !listed.contains(key) {
             listed.push(key.clone());
         }
     }
-    federation.insert(REVOKED, value(array(&listed)));
-    Ok(document.to_string())
+    put(&mut file, &[FEDERATION, REVOKED], &array(&listed))?;
+    let text = file.text();
+    Ok(if removed && text.ends_with("\n\n") {
+        format!("{}\n", text.trim_end_matches('\n'))
+    } else {
+        text.to_owned()
+    })
 }
 
 #[cfg(test)]

@@ -512,6 +512,11 @@ the decisions above say:
   keeps them, with the statement timeout put before them, where herald
   left such an address without a statement timeout.
 
+- `herald peers` edits `herald.toml` through `lunarlight-config`'s
+  `Toml`: a file it cannot read is refused as `line L, column C: the
+  TOML reader refuses the file`, where herald quoted `toml_edit`'s
+  message.
+
 ## Alternatives
 
 - **Keep herald's surface (ADR-0143).** Every port and value is defined
