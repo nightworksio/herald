@@ -7,6 +7,7 @@ use herald_compose::{
 use herald_config::{Files, Reach, Server, UNCONTAINED, Unread, Uses, Within, load_with};
 use herald_flows::{Admission, Inbound};
 use js_sys::{Array, Function, Promise, Uint8Array};
+use lunarlight_store_durable_object::DurableObject;
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::future_to_promise;
@@ -22,6 +23,14 @@ use crate::numbers::millis;
 #[wasm_bindgen(js_name = publicAddress)]
 pub fn public(address: &str) -> bool {
     public_address(address)
+}
+
+/// What the Durable Object answers a Worker's transaction with: the
+/// statements `asked` run in `storage`, the object's `ctx.storage`, all or
+/// none, as Lunarlight's Durable Object store runs them.
+#[wasm_bindgen]
+pub fn answer(storage: JsValue, asked: &JsValue) -> JsValue {
+    DurableObject::new(storage).answer(asked)
 }
 
 use herald_config::CONFIG;

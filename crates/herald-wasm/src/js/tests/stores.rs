@@ -1,7 +1,8 @@
 use super::*;
 
 #[wasm_bindgen_test]
-async fn a_database_the_host_offers_runs_statements_and_one_it_does_not_is_refused() {
+async fn a_durable_object_is_reached_from_the_worker_through_lunarlight_s_store_and_another_database_is_refused()
+ {
     let hosted = hosted();
     let sql = hosted
         .sql(SqlAt::DurableObject {
@@ -11,30 +12,36 @@ async fn a_database_the_host_offers_runs_statements_and_one_it_does_not_is_refus
         .await
         .unwrap();
     assert_eq!(sql.dialect(), Dialect::Sqlite);
-    let big = 1_i64 << 60;
     let answered = sql
-        .transaction(vec![Statement::query(
-            "SELECT ?1, ?2, ?3, ?4",
-            vec![
-                Value::Null,
-                Value::Integer(-5),
-                Value::Integer(big),
-                Value::Text("t".to_owned()),
-            ],
-        )])
+        .transaction(vec![
+            Statement::query(
+                "SELECT ?1, ?2, ?3",
+                vec![Value::Null, Value::Integer(-5), Value::Text("t".to_owned())],
+            ),
+            Statement::change("UPDATE t SET a = 1", vec![]),
+        ])
         .await
         .unwrap();
     assert_eq!(
-        answered[0].rows,
-        [[
-            Value::Null,
-            Value::Integer(-5),
-            Value::Integer(big),
-            Value::Text("t".to_owned()),
-            Value::Null,
-        ]]
+        answered,
+        [
+            Answer::rows(vec![vec![
+                Value::Null,
+                Value::Integer(-5),
+                Value::Text("t".to_owned()),
+            ]]),
+            Answer::changed(1),
+        ]
     );
-    assert_eq!(answered[0].changed, 0);
+    assert_eq!(
+        sql.transaction(vec![Statement::query(
+            "SELECT ?1",
+            vec![Value::Integer(1_i64 << 60)]
+        )])
+        .await
+        .map_err(|error| error.failed()),
+        Err(lunarlight_store::FailedKind::Refused)
+    );
     let refused = hosted
         .sql(SqlAt::Sqlite {
             file: std::path::Path::new("herald.sqlite"),
@@ -50,6 +57,58 @@ async fn a_database_the_host_offers_runs_statements_and_one_it_does_not_is_refus
             })
             .await
             .is_err()
+    );
+}
+
+#[wasm_bindgen_test]
+async fn a_durable_object_s_own_storage_runs_statements_through_lunarlight_s_store_and_refuses_bytes()
+ {
+    let inside = hosted()
+        .sql(SqlAt::DurableObject {
+            binding: "KEPT",
+            object: "inside",
+        })
+        .await
+        .unwrap();
+    assert_eq!(inside.dialect(), Dialect::Sqlite);
+    assert_eq!(
+        inside
+            .transaction(vec![Statement::query(
+                "SELECT ?1, ?2",
+                vec![Value::Integer(7), Value::Text("t".to_owned())],
+            )])
+            .await
+            .unwrap(),
+        [Answer::rows(vec![vec![
+            Value::Integer(7),
+            Value::Text("t".to_owned()),
+        ]])]
+    );
+    assert_eq!(
+        inside
+            .transaction(vec![Statement::query(
+                "SELECT ?1",
+                vec![Value::Bytes(vec![1])]
+            )])
+            .await
+            .map_err(|error| error.to_string()),
+        Err("the store refused: a value is bytes, which herald binds and reads none of".to_owned())
+    );
+}
+
+#[wasm_bindgen_test]
+fn the_object_answers_a_worker_s_statements_in_lunarlight_s_wire_and_refuses_what_is_none() {
+    let asked =
+        js_sys::JSON::parse(r#"[{"sql":"SELECT ?1","params":[7],"answers":"rows"}]"#).unwrap();
+    let answered = super::super::herald::answer(storage(), &asked);
+    assert_eq!(
+        js_sys::JSON::stringify(&answered).unwrap(),
+        r#"{"answers":[{"rows":[[7]],"changed":0}]}"#
+    );
+    let refused = super::super::herald::answer(storage(), &JsValue::from_str("none"));
+    assert_eq!(
+        member(&refused, "failed").as_string().as_deref(),
+        Some("refused")
     );
 }
 

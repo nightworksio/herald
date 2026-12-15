@@ -10,6 +10,7 @@ use lunarlight_secret::{Secret, SecretError, Secrets};
 use lunarlight_store::{Answer, Dialect, Sql, Statement, StoreError, Value};
 use lunarlight_store_d1::D1;
 use lunarlight_store_deno_kv::DenoKv;
+use lunarlight_store_durable_object::{DurableObject, Reached};
 use send_wrapper::SendWrapper;
 use wasm_bindgen::{JsCast as _, JsValue};
 
@@ -218,25 +219,40 @@ impl Sql for JsSql {
 }
 
 /// A database the host offers: a D1 binding through Lunarlight's D1 store,
-/// any other through its own `transaction(statements)`.
+/// a Durable Object's storage through Lunarlight's Durable Object store,
+/// and any other through its own `transaction(statements)`.
 pub(crate) enum JsDatabase {
     /// A database offering `transaction(statements)`.
     Host(JsSql),
     /// A D1 binding, offering `prepare` and `batch`.
     D1(D1),
+    /// A Durable Object's own SQLite storage, in the object.
+    Object(DurableObject),
+    /// A Durable Object's SQLite storage, from the Worker, through a stub
+    /// of the object.
+    Reached(Reached),
 }
 
 impl JsDatabase {
     /// The database `opened`, as the host handed it for `at`: a D1 binding
-    /// where `at` is one, and else one speaking `at`'s dialect.
+    /// where `at` is one; for a Durable Object, `{ storage }` in the object
+    /// and `{ namespace }`, its binding, in the Worker; and else one
+    /// speaking `at`'s dialect.
     pub(crate) fn opened(opened: JsValue, at: SqlAt<'_>) -> Self {
-        if matches!(at, SqlAt::D1(_)) {
-            Self::D1(D1::new(opened))
-        } else {
-            Self::Host(JsSql {
+        match at {
+            SqlAt::D1(_) => Self::D1(D1::new(opened)),
+            SqlAt::DurableObject { object, .. } => {
+                let storage = member(&opened, "storage");
+                if storage.is_undefined() {
+                    Self::Reached(Reached::new(member(&opened, "namespace"), object))
+                } else {
+                    Self::Object(DurableObject::new(storage))
+                }
+            }
+            SqlAt::Sqlite { .. } | SqlAt::Postgres { .. } => Self::Host(JsSql {
                 sql: SendWrapper::new(opened.unchecked_into()),
                 dialect: at.dialect(),
-            })
+            }),
         }
     }
 }
@@ -246,14 +262,19 @@ impl Sql for JsDatabase {
         match self {
             Self::Host(sql) => sql.dialect(),
             Self::D1(d1) => d1.dialect(),
+            Self::Object(object) => object.dialect(),
+            Self::Reached(reached) => reached.dialect(),
         }
     }
 
     async fn transaction(&self, statements: Vec<Statement>) -> Result<Vec<Answer>, StoreError> {
-        match self {
-            Self::Host(sql) => sql.transaction(statements).await,
-            Self::D1(d1) => unbytes(d1.transaction(statements).await?, BYTES),
-        }
+        let answers = match self {
+            Self::Host(sql) => return sql.transaction(statements).await,
+            Self::D1(d1) => d1.transaction(statements).await?,
+            Self::Object(object) => object.transaction(statements).await?,
+            Self::Reached(reached) => reached.transaction(statements).await?,
+        };
+        unbytes(answers, BYTES)
     }
 }
 

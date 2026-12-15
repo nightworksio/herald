@@ -208,7 +208,10 @@ deploy it [from the Action](#from-the-action).
 - `[store] kind = "d1"` reads the `HERALD_DB` binding: create the database
   with `wrangler d1 create herald` and set its id in `wrangler.toml`.
 - `[store] kind = "durable-object"` keeps records in the `HeraldObject`
-  Durable Object's SQLite storage, through the `HERALD` binding.
+  Durable Object's SQLite storage, through the `HERALD` binding. The
+  Worker reaches the object through its `transaction` method, which
+  `worker.mjs` answers with the wasm module's `answer`, so `worker/`,
+  `host.mjs` and `pkg/` are deployed from one release together.
 - Where `[store] tokens` holds a token, as `herald token store` prints it,
   the Worker serves either store's database at `/store`, running only
   the statements herald keeps its records with; with none, it serves no

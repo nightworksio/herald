@@ -1,9 +1,8 @@
 import { connect } from "cloudflare:sockets";
 import { DurableObject } from "cloudflare:workers";
 import module from "../pkg/herald_wasm_bg.wasm";
-import { Herald, answered, composeOnce, envHost, fetching, load, rounds, said, webStream } from "../host.mjs";
+import { Herald, answer, answered, composeOnce, envHost, fetching, load, rounds, said, webStream } from "../host.mjs";
 import files from "./files.mjs";
-import { transacted } from "./sql.mjs";
 import config from "./herald.toml";
 
 function socket(webSocket) {
@@ -48,10 +47,6 @@ function bound(env, at) {
   return binding;
 }
 
-function reached(objects, name) {
-  return { transaction: (statements) => objects.get(objects.idFromName(name)).transaction(statements) };
-}
-
 function host(env, storage) {
   return envHost(env, {
     by: "a Worker",
@@ -60,7 +55,7 @@ function host(env, storage) {
     ai: (binding) => bound(env, { binding }),
     sql: {
       d1: (at) => bound(env, at),
-      "durable-object": (at) => storage ?? reached(bound(env, at), at.object),
+      "durable-object": (at) => (storage ? { storage } : { namespace: bound(env, at) }),
     },
   });
 }
@@ -109,7 +104,7 @@ export default {
 
 export class HeraldObject extends DurableObject {
   hold() {
-    this.holding ??= compose(this.env, this)
+    this.holding ??= compose(this.env, this.ctx.storage)
       .then((herald) => herald.hold(sockets))
       .catch(console.error)
       .finally(() => {
@@ -137,7 +132,8 @@ export class HeraldObject extends DurableObject {
     sql.exec(`DELETE FROM ${WOKEN} WHERE id = ?`, woke);
   }
 
-  transaction(statements) {
-    return transacted(this.ctx.storage, statements);
+  async transaction(asked) {
+    await load(module);
+    return answer(this.ctx.storage, asked);
   }
 }

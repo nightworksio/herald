@@ -33,6 +33,15 @@ mod connections;
 mod stores;
 
 #[wasm_bindgen(inline_js = r#"
+export function storage() {
+  const exec = (sql, ...values) => {
+    let rows = [values];
+    if (sql.startsWith("SELECT total_changes()")) rows = [[3, 3]];
+    else if (sql.includes("pragma_foreign_key_check")) rows = [];
+    return { raw: () => ({ toArray: () => rows }), columnNames: values.map((_, index) => `c${index}`) };
+  };
+  return { sql: { exec }, transactionSync: (run) => run() };
+}
 export function host(vars) {
   const kept = new Map();
   let stamp = 0;
@@ -75,12 +84,18 @@ export function host(vars) {
         };
       }
       if (at.kind !== "durable-object") throw new Error(`no ${at.kind} here`);
+      if (at.object === "inside") return { storage: storage() };
+      const stub = {
+        async transaction(asked) {
+          return {
+            answers: asked.map((statement, index) => ({ rows: [statement.params], changed: index })),
+          };
+        },
+      };
       return {
-        async transaction(statements) {
-          return statements.map((statement, index) => ({
-            rows: [[...statement.params, 1.5]],
-            changed: index,
-          }));
+        namespace: {
+          idFromName: (name) => (name === at.object ? name : undefined),
+          get: (id) => (id === "herald" ? stub : undefined),
         },
       };
     },
@@ -161,6 +176,7 @@ export function host(vars) {
 "#)]
 extern "C" {
     fn host(vars: &JsValue) -> HostObject;
+    fn storage() -> JsValue;
 }
 
 #[wasm_bindgen(inline_js = r#"

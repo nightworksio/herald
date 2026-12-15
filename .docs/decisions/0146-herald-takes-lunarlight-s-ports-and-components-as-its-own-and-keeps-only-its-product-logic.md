@@ -293,6 +293,22 @@ the decisions above say:
   `spin:sqlite/sqlite@3.1.0`, where it imported `@3.0.0` of each, so it
   runs on Spin 4.0 or newer.
 
+- The Worker's Durable Object store is Lunarlight's. In the object, the
+  statements run in its own storage; from the Worker, they cross to the
+  object's `transaction` method in Lunarlight's form, and the object
+  answers with the wasm module's `answer`, where it ran herald's
+  `worker/sql.mjs` and threw its error across. An error says what
+  Lunarlight's store says, and keeps across the call whether the store
+  refused or could not be reached, where herald said the store could not
+  be reached with what the object threw. A transaction that changes
+  anything checks the foreign keys deferred to its end. An integer past
+  2^53 - 1 is refused, "an integer is past 2^53 - 1, which JavaScript
+  rounds; cast it to text in the statement", where herald bound it as a
+  `BigInt`; a column holding a fraction is refused, "statement 1: a column
+  holds a fraction; cast it to text in the statement", and one holding
+  bytes, "a value is bytes, which herald binds and reads none of", where
+  herald read either as null.
+
 ## Alternatives
 
 - **Keep herald's surface (ADR-0143).** Every port and value is defined

@@ -1,6 +1,6 @@
 import init from "./pkg/herald_wasm.js";
 
-export { Herald, publicAddress } from "./pkg/herald_wasm.js";
+export { Herald, answer, publicAddress } from "./pkg/herald_wasm.js";
 
 let loading;
 

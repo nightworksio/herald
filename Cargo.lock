@@ -2126,6 +2126,7 @@ dependencies = [
  "lunarlight-store",
  "lunarlight-store-d1",
  "lunarlight-store-deno-kv",
+ "lunarlight-store-durable-object",
  "send_wrapper",
  "wasm-bindgen",
  "wasm-bindgen-futures",
@@ -3074,6 +3075,19 @@ dependencies = [
 
 [[package]]
 name = "lunarlight-store-deno-kv"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+dependencies = [
+ "js-sys",
+ "lunarlight-store",
+ "lunarlight-store-js",
+ "send_wrapper",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+]
+
+[[package]]
+name = "lunarlight-store-durable-object"
 version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
 dependencies = [

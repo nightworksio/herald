@@ -45,6 +45,9 @@ export interface HeraldD1 {
   batch(statements: unknown[]): Promise<unknown[]>;
 }
 
+/** A Durable Object's SQLite storage: in the object, its `ctx.storage`; in the Worker, the binding of the object's namespace, whose `transaction` method answers with `answer`. */
+export type HeraldObjectSql = { storage: unknown } | { namespace: unknown };
+
 /** A Deno KV store, as `Deno.openKv` or the `@deno/kv` package's `openKv` answers it. */
 export interface HeraldKv {
   get(key: string[]): Promise<{ key: string[]; value: unknown; versionstamp: string | null }>;
@@ -103,8 +106,8 @@ export interface HeraldHost {
   secret(name: string): string | undefined | Promise<string | undefined>;
   /** The response to one request. */
   fetch(request: HeraldRequest): Promise<HeraldResponse>;
-  /** The database at `at`, the D1 binding itself where `at` is D1; rejects where the host offers none. */
-  sql?(at: SqlAt): Promise<HeraldSql | HeraldD1>;
+  /** The database at `at`: the D1 binding itself where `at` is D1, and a Durable Object's storage where it is one; rejects where the host offers none. */
+  sql?(at: SqlAt): Promise<HeraldSql | HeraldD1 | HeraldObjectSql>;
   /** The key-value store at `at`; rejects where the host offers none. */
   kv?(at: KvAt): Promise<HeraldKv>;
   /** The models the binding `binding` runs; throws where the host has no such binding. */

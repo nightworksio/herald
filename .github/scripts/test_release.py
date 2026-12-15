@@ -302,7 +302,7 @@ class CheckPrinted(unittest.TestCase):
 SHIM = {
     "worker/wrangler.toml": "",
     "worker/worker.mjs": 'import { DurableObject } from "cloudflare:workers";\nimport { a } from "../host.mjs";\nimport config from "./herald.toml";',
-    "worker/sql.mjs": 'import { b } from "../databases.mjs";',
+    "worker/files.mjs": 'import { b } from "../databases.mjs";',
     "host.mjs": 'import init from "./pkg/herald_wasm.js";\nexport { Herald } from "./pkg/herald_wasm.js";',
     "databases.mjs": 'const { Database } = await import("bun:sqlite");\nawait import("./host.mjs");',
     "files.mjs": 'import { Herald } from "./host.mjs";',
@@ -315,7 +315,7 @@ class WasmArchives(unittest.TestCase):
     def test_an_archive_holds_the_platform_the_bindings_and_what_they_import(self):
         self.assertEqual(
             release.archived("worker", SHIM),
-            ["databases.mjs", "host.mjs", "pkg/herald_wasm.js", "pkg/herald_wasm_bg.wasm", "worker/sql.mjs", "worker/worker.mjs", "worker/wrangler.toml"],
+            ["databases.mjs", "host.mjs", "pkg/herald_wasm.js", "pkg/herald_wasm_bg.wasm", "worker/files.mjs", "worker/worker.mjs", "worker/wrangler.toml"],
         )
 
     def test_a_missing_import_is_refused(self):

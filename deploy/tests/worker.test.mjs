@@ -33,7 +33,6 @@ function shipped(config, { bindings = {}, durableObjects = { HERALD: { className
     modules: [
       { type: "ESModule", path: `${DEPLOY}worker/worker.mjs` },
       { type: "ESModule", path: `${DEPLOY}worker/files.mjs` },
-      { type: "ESModule", path: `${DEPLOY}worker/sql.mjs` },
       { type: "Text", path: `${DEPLOY}worker/herald.toml`, contents: config },
       { type: "ESModule", path: `${DEPLOY}host.mjs` },
       { type: "ESModule", path: `${DEPLOY}pkg/herald_wasm.js` },
@@ -91,7 +90,7 @@ test("a Durable Object's own SQLite storage keeps every record a store keeps, an
     const answered = await worker.dispatchFetch("http://localhost/");
     assert.equal(await answered.text(), "conforms");
     assert.equal(answered.status, 200);
-    for (const database of ["sql", "d1"]) {
+    for (const database of ["reached", "d1"]) {
       const suite = await worker.dispatchFetch(`http://localhost/${database}`);
       assert.equal(await suite.text(), "conforms", database);
       assert.equal(suite.status, 200, database);
