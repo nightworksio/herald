@@ -187,7 +187,10 @@ async fn a_socket_closed_with_a_code_sends_that_close_and_one_broken_off_says_wh
         .await
         .unwrap();
     socket.close(4000).await;
-    let Message::Close(Some(close)) = server.await.unwrap() else {
+    let closed = timeout(LOST_BY, server)
+        .await
+        .expect("the close within the bound");
+    let Message::Close(Some(close)) = closed.unwrap() else {
         panic!("no close with a code");
     };
     assert_eq!(u16::from(close.code), 4000);
