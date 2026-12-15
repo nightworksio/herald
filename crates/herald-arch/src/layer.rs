@@ -91,7 +91,6 @@ fn outside_allowed(layer: Layer) -> &'static [&'static str] {
         Layer::Flows => FLOWS,
         Layer::Composition => COMPOSITION,
         Layer::Testing => TESTING,
-        Layer::Bridges => BRIDGES,
         Layer::Kits => KITS,
         Layer::Sources => SOURCES,
         Layer::Destinations => DESTINATIONS,
@@ -180,9 +179,6 @@ const TESTING: &[&str] = &[
     "serde",
     "serde_json",
 ];
-
-/// The outside crates the bridges layer may name: none.
-const BRIDGES: &[&str] = &[];
 
 /// The outside crates the kits layer may name.
 const KITS: &[&str] = &[

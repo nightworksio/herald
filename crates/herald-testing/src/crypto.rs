@@ -366,7 +366,10 @@ mod tests {
         let rsa = private(&rsa_key("RSA", 4));
         assert_eq!(rsa.kind(), KeyKind::Rsa);
         assert_eq!(rsa.pkcs8_der().expose(), &rsa_der(4));
-        assert!(sign(Algorithm::RsaPkcs1Sha256, SigningKey::Private(&rsa)).is_ok());
+        assert_eq!(
+            sign(Algorithm::RsaPkcs1Sha256, SigningKey::Private(&rsa)),
+            Ok([b"RsaPkcs1Sha256|".as_slice(), &rsa_der(4), b"|m"].concat())
+        );
         assert_ne!(rsa_der(2), rsa_der(3));
     }
 

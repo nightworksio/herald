@@ -23,6 +23,11 @@ fn installation_token(seed: &str) -> String {
 }
 
 #[test]
+fn every_redaction_opens_with_lunarlight_s_marker_short_of_its_bracket() {
+    assert_eq!(REDACTION, "[REDACTED");
+}
+
+#[test]
 fn a_kept_secret_and_each_of_its_lines_are_scrubbed() {
     let scrubber = Scrubber::new(shortest(8));
     let first = installation_token("aB3");
