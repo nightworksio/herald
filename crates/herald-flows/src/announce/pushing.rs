@@ -175,7 +175,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Run<'_, S, C, G, H> {
             .http
             .answer(Request {
                 body,
-                most: Audited::NAMED_MOST,
+                most: Some(Audited::NAMED_MOST),
                 ..request
             })
             .await

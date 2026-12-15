@@ -345,6 +345,7 @@ fn a_listing_held_to_what_changed_since_the_mark_is_read_whole_and_a_first_poll_
 #[test]
 fn a_listing_by_name_is_read_back_where_it_was_read_before_to_a_page_holding_a_name_seen() {
     let names = |names: &[&str]| Response {
+        most: usize::MAX,
         status: 200,
         headers: Headers::new(),
         body: Some(

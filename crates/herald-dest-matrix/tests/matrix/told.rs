@@ -35,6 +35,7 @@ fn telling<'a>(text: &'a Text, post: &'a str, line: ActLine) -> Telling<'a> {
 #[test]
 fn a_step_is_told_as_a_notice_in_the_post_s_thread_its_html_beside_its_text() {
     let http = ScriptedHttp::new(vec![Response {
+        most: usize::MAX,
         status: 200,
         headers: lunarlight_http::Headers::new(),
         body: Some(json!({ "event_id": "$told" }).to_string().into_bytes()),

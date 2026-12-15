@@ -24,6 +24,7 @@ fn repository() -> Repository {
 
 fn answer(status: u16, body: &Value, etag: Option<&str>) -> Response {
     Response {
+        most: usize::MAX,
         status,
         headers: Headers::received(
             etag.map(|etag| vec![("etag".to_owned(), etag.to_owned())])

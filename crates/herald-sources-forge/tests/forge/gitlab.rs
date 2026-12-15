@@ -22,6 +22,7 @@ fn edited(edit: impl FnOnce(&mut Value)) -> Vec<u8> {
 
 fn answer(status: u16, body: &str) -> Response {
     Response {
+        most: usize::MAX,
         status,
         headers: Headers::received(vec![(
             "ETag".to_owned(),

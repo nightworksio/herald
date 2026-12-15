@@ -322,7 +322,7 @@ pub trait Answering: Http {
 
 impl<H: Http + ?Sized> Answering for H {
     fn answer(&self, request: Request) -> impl Future<Output = Result<Response, Unread>> + Send {
-        let most = request.most;
+        let most = request.reads();
         let sent = self.send(request);
         async move { whole(sent.await?, most) }
     }

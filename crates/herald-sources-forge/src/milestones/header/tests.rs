@@ -170,6 +170,7 @@ fn a_refused_or_unseen_listing_names_the_repository_unread_with_why() {
 #[test]
 fn a_rate_limit_or_a_failed_answer_stops_the_read() {
     let limited = Response {
+        most: usize::MAX,
         status: 403,
         headers: Headers::received([("x-ratelimit-remaining", "0")]),
         body: Some(b"{\"message\":\"no\"}".to_vec()),

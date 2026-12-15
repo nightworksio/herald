@@ -71,6 +71,7 @@ fn a_poll_reads_github_s_alerts_back_by_their_link_until_a_page_holds_one_it_had
     let second = format!("{first}&page=2");
     let http = ScriptedHttp::new(vec![
         Response {
+            most: usize::MAX,
             headers: Headers::received(vec![(
                 "Link".to_owned(),
                 format!("<{second}>; rel=\"next\""),

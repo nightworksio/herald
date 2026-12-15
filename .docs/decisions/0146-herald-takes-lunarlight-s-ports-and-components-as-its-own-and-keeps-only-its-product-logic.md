@@ -91,10 +91,9 @@ the decisions above say:
   not by its name, and withholds its query and anything else in it that
   reads as a credential, as Lunarlight's `HttpError` does. Why it went
   unanswered is the client's own account, a time-out included.
-- A request refused for a header names no secret: it says what is wrong
-  with the header and at which byte, as Lunarlight's header error says.
-  This supersedes ADR-0143's 2026-12-12 decision for that wording until
-  Lunarlight's header error names the secret it refused.
+- A request refused for a header says what is wrong with the header, at
+  which byte, and the secret the fault is in, as Lunarlight's header error
+  says: `..., at byte 12, in the secret FORGE_TOKEN`.
 - Where `[http] body` is lower than what a request reads, a longer
   response is refused with the number the request asked for, not the
   config's.
@@ -325,6 +324,11 @@ the decisions above say:
   carry text alone"; a message longer than the handshake allows closes the
   socket with `1009` and is received as that close, where herald's took
   any length.
+- A feed item's HTML is read with each carriage return a character
+  reference gives (`&#13;`, `&#xd`) as a space and each NUL left out,
+  before Lunarlight's reader chooses how preformatted text is written, so
+  such text can be a fence where herald wrote code spans and then replaced
+  each carriage return in them.
 
 ## Alternatives
 

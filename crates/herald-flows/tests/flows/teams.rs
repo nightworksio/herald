@@ -842,6 +842,7 @@ fn a_reply_answered_by_a_redirect_is_not_followed_and_its_token_goes_nowhere_els
     let teams = pair(1);
     let token = ["made", "-", "at", "-", "run", "-", "time"].concat();
     let redirect = Response {
+        most: usize::MAX,
         status: 307,
         headers: Headers::received(vec![(
             "Location".to_owned(),

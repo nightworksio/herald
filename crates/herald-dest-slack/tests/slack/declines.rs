@@ -10,6 +10,7 @@ use lunarlight_secret::Secret;
 
 fn answered(body: &str) -> Response {
     Response {
+        most: usize::MAX,
         status: 403,
         headers: Headers::received([("Content-Type", JSON)]),
         body: Some(body.as_bytes().to_vec()),

@@ -17,6 +17,7 @@ fn ok(body: &Value) -> Response {
 
 fn scoped(scopes: &str, body: &Value) -> Response {
     Response {
+        most: usize::MAX,
         headers: Headers::received(vec![("x-oauth-scopes".to_owned(), scopes.to_owned())]),
         ..ok(body)
     }

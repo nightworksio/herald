@@ -37,6 +37,7 @@ struct Platform {
 
 fn answer(status: u16, body: &Value) -> Response {
     Response {
+        most: usize::MAX,
         status,
         headers: Headers::new(),
         body: if body.is_null() {

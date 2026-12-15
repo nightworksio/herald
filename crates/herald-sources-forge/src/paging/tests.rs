@@ -36,6 +36,7 @@ fn listed(status: u16, times: &[&str], link: Option<&str>) -> Response {
         .map(|time| json!({ "updated_at": time }))
         .collect();
     Response {
+        most: usize::MAX,
         status,
         headers: Headers::received(
             link.map(|link| vec![("Link".to_owned(), link.to_owned())])

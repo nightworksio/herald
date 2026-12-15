@@ -165,7 +165,7 @@ fn a_key_is_fetched_from_its_document_as_activity_json_on_https_alone() {
         .map(|(_, value)| value.redacted());
     assert_eq!(accept.as_deref(), Some("application/activity+json"));
     assert!(request.headers.iter().any(|(name, _)| name == "User-Agent"));
-    assert_eq!(request.most, 262_144);
+    assert_eq!(request.most, Some(262_144));
 }
 
 #[test]

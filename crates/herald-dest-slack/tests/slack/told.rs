@@ -44,6 +44,7 @@ fn telling(text: &Text, line: ActLine) -> Telling<'_> {
 
 fn told(line: ActLine) -> serde_json::Value {
     let http = ScriptedHttp::new(vec![Response {
+        most: usize::MAX,
         status: 200,
         headers: Headers::new(),
         body: Some(

@@ -134,7 +134,7 @@ fn a_static_log_is_read_page_by_page_once_its_signature_and_each_digest_hold() {
     assert!(
         http.requests()
             .iter()
-            .all(|request| request.most == trust().most)
+            .all(|request| request.most == Some(trust().most))
     );
     let first = pulled(
         &statically(),

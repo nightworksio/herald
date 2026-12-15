@@ -35,7 +35,7 @@ fn a_sign_in_asks_its_tenant_for_its_scope_s_default_with_its_body_sealed() {
         "https://login.microsoftonline.com/botframework.com/oauth2/v2.0/token"
     );
     assert!(request.sealed);
-    assert_eq!(request.most, herald_oauth::TOKEN_ANSWER);
+    assert_eq!(request.most, Some(herald_oauth::TOKEN_ANSWER));
     assert_eq!(
         String::from_utf8(request.body).unwrap(),
         [

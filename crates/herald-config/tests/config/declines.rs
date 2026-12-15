@@ -35,6 +35,7 @@ const ENVELOPES: [(&str, Option<&str>); 9] = [
 /// A `403` answered as JSON with `body`.
 fn forbidden(body: &str) -> Response {
     Response {
+        most: usize::MAX,
         status: 403,
         headers: lunarlight_http::Headers::received(vec![(
             "Content-Type".to_owned(),

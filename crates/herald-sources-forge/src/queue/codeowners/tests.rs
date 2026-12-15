@@ -59,6 +59,7 @@ fn read_kept(
 
 fn tagged(status: u16, body: &str, etag: &str) -> Response {
     Response {
+        most: usize::MAX,
         headers: Headers::received(vec![("etag".to_owned(), etag.to_owned())]),
         ..text(status, body)
     }
@@ -277,7 +278,7 @@ struct Capped(ScriptedHttp);
 
 impl lunarlight_http::Http for Capped {
     async fn send(&self, request: lunarlight_http::Request) -> Result<Response, HttpError> {
-        let most = request.most;
+        let most = request.reads();
         Ok(self.0.send(request).await?.within(most))
     }
 }
@@ -299,7 +300,7 @@ fn no_more_of_a_file_than_the_source_reads_is_downloaded_and_a_longer_one_is_ref
             .0
             .requests()
             .iter()
-            .map(|request| request.most)
+            .map(lunarlight_http::Request::reads)
             .collect();
         (read.unwrap().unwrap(), most)
     };

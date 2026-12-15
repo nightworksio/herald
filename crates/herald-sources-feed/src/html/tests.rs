@@ -54,7 +54,7 @@ fn backticks_in_code_never_end_it_early() {
 #[test]
 fn a_carriage_return_a_reference_writes_is_a_space_and_ends_no_line() {
     let converted = markdown("<pre>=\n=&#xd><noembed>\n=\r<H>");
-    assert_eq!(converted, "`=`\\\n`= >`\\\n`=`\\\n`<H>`");
+    assert_eq!(converted, "```\n=\n= >\n=\n<H>\n```");
     assert_eq!(tags(&converted), Vec::<String>::new());
     assert_eq!(markdown("<code>a&#13;b</code>"), "`a b`");
 }

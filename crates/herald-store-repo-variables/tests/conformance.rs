@@ -65,6 +65,7 @@ mod conformance {
 
     fn answer(status: u16, body: &Value, dated: bool) -> Response {
         Response {
+            most: usize::MAX,
             status,
             headers: if dated {
                 lunarlight_http::Headers::received([("Date", NOW)])

@@ -74,6 +74,7 @@ mod tests {
             let status = self.0.lock().unwrap().pop_front();
             status.map_or(Err(herald_testing::late()), |status| {
                 Ok(Response {
+                    most: usize::MAX,
                     status,
                     headers: lunarlight_http::Headers::received(vec![(
                         "Content-Type".to_owned(),

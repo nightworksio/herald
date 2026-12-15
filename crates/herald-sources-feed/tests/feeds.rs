@@ -411,7 +411,7 @@ mod feeds {
             .join("\n")
         );
         assert_eq!(notes.request(None).headers.iter().len(), 2);
-        assert_eq!(notes.request(None).most, herald_wire::PARSE_LIMIT);
+        assert_eq!(notes.request(None).most, Some(herald_wire::PARSE_LIMIT));
     }
 
     #[test]

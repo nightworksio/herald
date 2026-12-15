@@ -76,6 +76,7 @@ fn an_unchanged_answer_is_read_only_once_signed_over_the_tag_the_pull_holds() {
         Sweep::Unchanged
     );
     let unsigned = Response {
+        most: usize::MAX,
         status: 304,
         headers: lunarlight_http::Headers::received([("etag", TAG)]),
         body: Some(Vec::new()),

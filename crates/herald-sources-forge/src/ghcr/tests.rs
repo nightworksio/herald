@@ -34,6 +34,7 @@ fn options() -> GhcrOptions {
 
 fn answer(status: u16, body: &Value) -> Response {
     Response {
+        most: usize::MAX,
         status,
         headers: Headers::received(vec![("ETag".to_owned(), "\"e\"".to_owned())]),
         body: Some(body.to_string().into_bytes()),
@@ -227,6 +228,7 @@ fn an_owner_s_images_are_listed_page_by_page_an_organization_first_then_a_user()
     let http = ScriptedHttp::new(vec![
         answer(404, &json!({})),
         Response {
+            most: usize::MAX,
             headers: Headers::received(vec![(
                 "Link".to_owned(),
                 "<https://api.github.com/x?page=2>; rel=\"next\"".to_owned(),
@@ -659,6 +661,7 @@ fn a_ghcr_source_s_settings_and_answers_reach_what_it_announces() {
         Some(["core".to_owned()].as_slice())
     );
     let http = ScriptedHttp::new(vec![Response {
+        most: usize::MAX,
         headers: Headers::received(vec![
             ("ETag".to_owned(), "\"e\"".to_owned()),
             (
@@ -689,6 +692,7 @@ fn an_image_s_newest_tags_within_its_page_are_read_whatever_order_github_answers
         .members();
     let poll = source.member(&taken[0]);
     let http = ScriptedHttp::new(vec![Response {
+        most: usize::MAX,
         headers: Headers::received(vec![
             ("ETag".to_owned(), "\"v\"".to_owned()),
             (
@@ -781,6 +785,7 @@ fn an_image_s_versions_are_read_back_by_their_link_until_a_page_holds_one_read_b
         "https://api.github.com/orgs/nightworksio/packages/container/a/versions?per_page=30";
     let second = format!("{first}&page=2");
     let linked = Response {
+        most: usize::MAX,
         headers: Headers::received(vec![(
             "Link".to_owned(),
             format!("<{second}>; rel=\"next\""),

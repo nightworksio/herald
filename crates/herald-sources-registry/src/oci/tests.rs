@@ -18,6 +18,7 @@ pub(super) const DATE: &str = "Tue, 17 Nov 2026 12:00:00 GMT";
 /// An answer of `status` with `body`, dated [`DATE`].
 pub(super) fn answer(status: u16, body: &str) -> Response {
     Response {
+        most: usize::MAX,
         status,
         headers: Headers::received([("Date", DATE)]),
         body: Some(body.as_bytes().to_vec()),

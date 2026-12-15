@@ -48,7 +48,7 @@ impl Http for JsHttp {
                     )
                 })
                 .collect();
-            let most = u32::try_from(request.most).map_or(f64::from(u32::MAX), f64::from);
+            let most = u32::try_from(request.reads()).map_or(f64::from(u32::MAX), f64::from);
             let asked = object(&[
                 ("method", request.method.as_str().into()),
                 ("url", url.as_str().into()),
@@ -71,10 +71,11 @@ impl Http for JsHttp {
                     status,
                     headers,
                     body: None,
+                    most: request.reads(),
                 });
             }
             let body = bytes(&member(&answered, "body"));
-            Ok(Response::new(status, headers, body).within(request.most))
+            Ok(Response::new(status, headers, body).within(request.reads()))
         })
     }
 }

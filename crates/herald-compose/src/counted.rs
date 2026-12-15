@@ -390,7 +390,7 @@ mod tests {
         let answer = pollster::block_on(counted.send(request("token\n")));
         assert_eq!(
             answer.map_err(|error| error.to_string()),
-            Err("https://forge.example/x cannot be sent as it is written: a header's value is ASCII, with no control byte but a tab and no white space at either end, at byte 12".to_owned())
+            Err("https://forge.example/x cannot be sent as it is written: a header's value is ASCII, with no control byte but a tab and no white space at either end, at byte 12, in the secret FORGE_TOKEN".to_owned())
         );
         assert_eq!(made.load(Ordering::Relaxed), 0);
         assert_eq!(heard.noted().len(), 0);
@@ -600,6 +600,7 @@ mod tests {
     fn an_answer_longer_than_its_request_reads_is_not_sent_again() {
         let busy = |body: Option<Vec<u8>>| {
             Ok(Response {
+                most: usize::MAX,
                 status: 503,
                 headers: Headers::new(),
                 body,

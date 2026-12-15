@@ -268,7 +268,7 @@ fn a_first_pull_reads_one_page_and_takes_each_event_under_the_peer() {
     assert_eq!(text("version"), "v1");
     assert_eq!(event.attribute("colour"), None);
     let request = &http.requests()[0];
-    assert_eq!(request.most, 2 * Size::MIB);
+    assert_eq!(request.most, Some(2 * Size::MIB));
 }
 
 #[test]
@@ -354,6 +354,7 @@ fn an_unchanged_feed_reads_nothing_once_its_answer_is_signed_over_the_tag_held()
         ))
     );
     let unsigned = Response {
+        most: usize::MAX,
         status: 304,
         headers: Headers::received(vec![(ETAG.to_owned(), "\"9.0.20\"".to_owned())]),
         body: Some(Vec::new()),

@@ -87,7 +87,7 @@ impl FastlyHttp {
         let headers = Headers::received(answer.get_headers().filter_map(|(name, value)| {
             Some((name.as_str().to_owned(), value.to_str().ok()?.to_owned()))
         }));
-        let limit = u64::try_from(request.most)
+        let limit = u64::try_from(request.reads())
             .unwrap_or(u64::MAX)
             .saturating_add(1);
         let mut body = Vec::new();
@@ -96,7 +96,7 @@ impl FastlyHttp {
             .take(limit)
             .read_to_end(&mut body)
             .map_err(|error| broken(&error))?;
-        Ok(Response::new(status, headers, body).within(request.most))
+        Ok(Response::new(status, headers, body).within(request.reads()))
     }
 }
 

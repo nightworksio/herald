@@ -16,9 +16,9 @@ fn a_wiped_answer_holds_nothing_of_its_body() {
 #[test]
 fn a_request_reads_as_much_as_herald_lets_any_request_read() {
     let request = || request(Method::Get, SecretText::plain("https://example.org"));
-    assert_eq!(request().most, Outbound::BODY_MOST);
-    assert_eq!(request().within(Outbound::BODY).most, Outbound::BODY);
-    assert_eq!(request().at_most(10).within(20).most, 10);
+    assert_eq!(request().reads(), Outbound::BODY_MOST);
+    assert_eq!(request().within(Outbound::BODY).reads(), Outbound::BODY);
+    assert_eq!(request().at_most(10).within(20).reads(), 10);
 }
 
 fn answered(headers: &[(&str, &str)]) -> Response {
@@ -49,6 +49,7 @@ fn an_answer_s_fields_are_its_headers_in_the_order_and_case_received_each_value_
 fn only_401_and_403_refuse_a_credential() {
     let refuses = |status| {
         Response {
+            most: usize::MAX,
             status,
             ..answered(&[])
         }
@@ -80,6 +81,7 @@ fn a_retry_after_waits_as_herald_measures_a_wait() {
 
 fn status(status: u16, headers: &[(&str, &str)]) -> Response {
     Response {
+        most: usize::MAX,
         status,
         ..answered(headers)
     }
@@ -277,6 +279,7 @@ impl Http for Whole {
             status: 200,
             headers: Headers::new(),
             body: self.0.clone(),
+            most: usize::MAX,
         }))
     }
 }

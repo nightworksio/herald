@@ -20,6 +20,7 @@ fn run_at(id: u64, updated: &str) -> Value {
 
 fn linked(status: u16, body: &Value, next: &str) -> Response {
     Response {
+        most: usize::MAX,
         headers: Headers::received(vec![("Link".to_owned(), format!("<{next}>; rel=\"next\""))]),
         ..answer(status, body, None)
     }

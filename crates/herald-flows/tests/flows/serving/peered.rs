@@ -67,7 +67,7 @@ fn a_document_signed_by_a_pinned_key_is_read_with_the_keys_it_lists() {
     assert_eq!(read.set.keys, [key(NEW_KEY), key(OLD_KEY)]);
     assert_eq!(read.set.sequence, 1);
     let asked = http.requests();
-    assert_eq!(asked[0].most, MOST);
+    assert_eq!(asked[0].most, Some(MOST));
     assert_eq!(asked[0].url.redacted(), URL);
     assert!(
         asked[0]
@@ -120,6 +120,7 @@ fn a_document_changed_on_the_way_or_answering_another_url_is_refused() {
 fn a_document_not_answered_200_or_not_reached_is_not_read() {
     let (config, response) = served();
     let missing = Response {
+        most: usize::MAX,
         status: 404,
         ..response
     };
@@ -138,6 +139,7 @@ fn a_document_not_answered_200_or_not_reached_is_not_read() {
 fn a_document_listing_no_key_set_is_refused_before_its_signature_is_trusted() {
     let (config, _) = served();
     let page = Response {
+        most: usize::MAX,
         status: 200,
         headers: Headers::received(vec![("content-type".to_owned(), "text/html".to_owned())]),
         body: Some(b"<html>".to_vec()),

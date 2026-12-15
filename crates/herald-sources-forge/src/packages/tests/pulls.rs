@@ -11,6 +11,7 @@ const CHALLENGE: &str =
 
 fn challenged() -> Response {
     Response {
+        most: usize::MAX,
         status: 401,
         headers: Headers::received([("WWW-Authenticate", CHALLENGE)]),
         body: Some(Vec::new()),
@@ -258,6 +259,7 @@ fn a_registry_other_than_ghcr_is_asked_with_no_credential_though_the_source_has_
     let http = ScriptedHttp::new(vec![
         github_repository("Organization"),
         Response {
+            most: usize::MAX,
             status: 401,
             headers: Headers::received(vec![(
                 "WWW-Authenticate".to_owned(),

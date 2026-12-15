@@ -69,7 +69,7 @@ fn a_request_to_sign_names_no_header() {
     let options = options();
     let request = bedrock(None, true).sent(HOSTILE, &questions(&options));
     assert_eq!(headers(&request), Vec::new());
-    assert_eq!(request.most, 1_000);
+    assert_eq!(request.most, Some(1_000));
 }
 
 #[test]

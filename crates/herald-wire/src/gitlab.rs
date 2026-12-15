@@ -93,6 +93,7 @@ mod tests {
 
     fn linked(link: &str) -> Response {
         Response {
+            most: usize::MAX,
             status: 200,
             headers: Headers::received(vec![("Link".to_owned(), link.to_owned())]),
             body: Some(Vec::new()),
