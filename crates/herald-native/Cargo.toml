@@ -28,7 +28,6 @@ ring.workspace = true
 reqwest.workspace = true
 rustls.workspace = true
 tokio = { workspace = true, features = ["io-util", "net", "rt", "sync", "time"] }
-tokio-rustls.workspace = true
 url.workspace = true
 webpki-roots.workspace = true
 
@@ -46,6 +45,7 @@ rusqlite.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "test-util", "time"] }
+tokio-rustls.workspace = true
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 
 [lints]

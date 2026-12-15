@@ -194,6 +194,22 @@ the decisions above say:
   open within `[server] silence` "did not answer in time: it did not open
   in time", where herald said each broke off.
 
+- The native binary's SMTP streams are dialled through Lunarlight's tokio
+  egress, herald keeping each write within `[http] total` and every read
+  within it of the last write. A connection secured from its first byte
+  is opened, TLS and all, within `[http] connect`, "did not answer in
+  time: it did not open in time", where herald gave TLS a wait of its own;
+  an upgrade in place begins within the shorter of the two. A TLS failure
+  says rustls' own reason, without herald's "TLS with HOST failed", and
+  one in an upgrade says the connection broke off, where herald said it
+  could not be reached. A second upgrade is refused, "it is secured
+  already", and leaves the connection as it was, where herald's broke it
+  off. An upgrade with bytes waiting unread in the socket breaks off, "more
+  was received than was read before TLS began". Roots that cannot be read say "the certificate authorities in FILE
+  could not be read: R". A dial held to no address is refused, "its host
+  stands for no address it may connect to", where herald's could not be
+  reached.
+
 ## Alternatives
 
 - **Keep herald's surface (ADR-0143).** Every port and value is defined
