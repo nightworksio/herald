@@ -534,7 +534,7 @@ pub(crate) async fn doctored(
     let Some(remote) = crate::init::remote::of(directory) else {
         return Findings::default();
     };
-    let Some(api) = api_of(config, &remote.host) else {
+    let Some(api) = api_of(config, remote.host()) else {
         return Findings::default();
     };
     let token = crate::var(vars, GITHUB_TOKEN).map(|token| Secret::named(GITHUB_TOKEN, token));
@@ -552,7 +552,7 @@ pub(crate) async fn doctored(
             })
             .collect()
     };
-    judged(connect, (&api, &remote.path), token, &runs).await
+    judged(connect, (&api, remote.path()), token, &runs).await
 }
 
 #[cfg(test)]

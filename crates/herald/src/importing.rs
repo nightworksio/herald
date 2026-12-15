@@ -461,7 +461,7 @@ async fn flowed(flowing: &Flowing, asking: &mut Asking<'_>) -> Result<Read, Stri
                 asked: &format!("The repository the workflows are in, as {}", forge.shape()),
                 flag: "repo",
                 given: flowing.repo.as_deref(),
-                default: remote.map(|remote| remote.path),
+                default: remote.map(|remote| remote.path().to_owned()),
             },
             shaped,
         )

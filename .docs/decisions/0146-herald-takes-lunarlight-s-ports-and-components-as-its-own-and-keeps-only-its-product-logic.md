@@ -446,6 +446,14 @@ the decisions above say:
   format characters a line drops are `lunarlight-shown`'s, which hold
   U+2065 as well.
 
+- The repository's `origin` is read from its git config as
+  `lunarlight-gitconfig` reads it, as git does: the older
+  `[remote.origin]` header, a comment after a value, escapes and a `\`
+  that continues a line are read, a `[url]` `insteadOf` is put in, and an
+  IPv6 host keeps its brackets; a config git refuses, or one past 1 MiB,
+  names no remote; and a `.git` file is read only as `gitdir:` and one
+  space, where herald's line scan took any of them otherwise.
+
 ## Alternatives
 
 - **Keep herald's surface (ADR-0143).** Every port and value is defined

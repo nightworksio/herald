@@ -1241,6 +1241,7 @@ dependencies = [
  "lunarlight-ci",
  "lunarlight-clock",
  "lunarlight-crypto",
+ "lunarlight-gitconfig",
  "lunarlight-http",
  "lunarlight-secret",
  "lunarlight-shown",

@@ -48,6 +48,7 @@ lunarlight-aws-lambda.workspace = true
 lunarlight-ci.workspace = true
 lunarlight-clock.workspace = true
 lunarlight-crypto.workspace = true
+lunarlight-gitconfig.workspace = true
 lunarlight-http.workspace = true
 lunarlight-secret.workspace = true
 lunarlight-shown.workspace = true

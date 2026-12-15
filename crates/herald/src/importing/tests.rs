@@ -738,6 +738,35 @@ fn subscriptions_pasted_from_slack_or_teams_are_written_for_the_channel_asked() 
 }
 
 #[test]
+fn the_repository_asked_defaults_to_the_origin_of_the_repository_holding_the_workflows() {
+    let directory = tempfile::tempdir().unwrap();
+    let git = directory.path().join(".git");
+    std::fs::create_dir(&git).unwrap();
+    std::fs::write(
+        git.join("config"),
+        "[remote \"origin\"]\n\turl = https://github.com/o/r.git\n",
+    )
+    .unwrap();
+    let flows = directory.path().join("flows");
+    std::fs::create_dir(&flows).unwrap();
+    std::fs::write(
+        flows.join("release.yml"),
+        "on: release\njobs:\n  a:\n    steps:\n      - uses: sarisia/actions-status-discord@v1\n        with:\n          webhook: ${{ secrets.DISCORD }}\n",
+    )
+    .unwrap();
+    let dir = flows.display().to_string();
+    let ran = import(
+        (directory.path(), "herald.toml"),
+        &Fake::default(),
+        (&["workflows", "--dir", &dir, "--yes"], &[]),
+        "",
+    );
+    assert_eq!(ran.result, Ok(DONE), "{}", ran.out);
+    let written = std::fs::read_to_string(directory.path().join("herald.toml")).unwrap();
+    assert!(written.contains("repository = \"o/r\""), "{written}");
+}
+
+#[test]
 fn workflow_files_are_read_from_the_directory_for_the_repository_asked() {
     let directory = tempfile::tempdir().unwrap();
     let flows = directory.path().join("flows");

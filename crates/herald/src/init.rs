@@ -13,10 +13,10 @@ use herald_compose::{GITHUB_TOKEN, Hosting};
 use herald_config::{Config, Granted, Preset, SHIPPED};
 use herald_kinds::{Answer, FirstRun, Variant, Written};
 use herald_sources_forge::Forge;
+use lunarlight_gitconfig::Remote;
 use tokio::io::AsyncBufRead;
 
 use self::allowed::allowed;
-use self::remote::Remote;
 pub(crate) use self::tested::Trying;
 use self::trigger::Trigger;
 use self::workflow::{Ci, GITLAB_CI, RELEASED, Released, UNIMAGED, Workflow, labelled, pinnable};
@@ -292,11 +292,12 @@ async fn sourced(
     if let Some(remote) = remote {
         asking.say(&format!(
             "The repository's origin is {} on {}.",
-            remote.path, remote.host
+            remote.path(),
+            remote.host()
         ));
     }
     let offered = Forge::ALL.map(|forge| (forge.kind(), described(forge), forge));
-    let known = remote.and_then(|remote| Forge::at(&remote.host));
+    let known = remote.and_then(|remote| Forge::at(remote.host()));
     let forge = picked(
         asking,
         Question {
@@ -314,7 +315,7 @@ async fn sourced(
                 asked: &format!("The repository, as {}", forge.shape()),
                 flag: "repository",
                 given: asked.repository.as_deref(),
-                default: remote.map(|remote| remote.path.clone()),
+                default: remote.map(|remote| remote.path().to_owned()),
             },
             |answer| {
                 let names = answer.split('/').collect::<Vec<_>>();
@@ -325,7 +326,7 @@ async fn sourced(
         )
         .await?;
     let host = remote
-        .map(|remote| remote.host.as_str())
+        .map(Remote::host)
         .filter(|host| *host != forge.public_host());
     let public = forge.public_host();
     let api = asking
