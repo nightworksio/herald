@@ -17,25 +17,21 @@ fn a_path_of_names_lies_beside_the_config_and_an_absolute_one_in_the_allowed_dir
             resolved: "/private/tmp/herald".to_owned(),
         },
     ];
-    for beside in ["body.md", "./body.md", "templates/body.md", "a/./b.md"] {
-        assert_eq!(
-            Within::of(beside, &allowed),
-            Some(Within::Beside),
-            "{beside}"
-        );
+    for beside in [".", "body.md", "./body.md", "templates/body.md", "a/./b.md"] {
+        assert_eq!(Within::of(beside, &allowed), Ok(Within::Beside), "{beside}");
     }
     assert_eq!(
         Within::of("/srv/herald/body.md", &allowed),
-        Some(Within::Allowed("/srv/herald"))
+        Ok(Within::Allowed("/srv/herald"))
     );
     assert_eq!(
         Within::of("/etc/herald/lists/blocks.csv", &allowed),
-        Some(Within::Allowed("/etc/herald/"))
+        Ok(Within::Allowed("/etc/herald/"))
     );
     for linked in ["/tmp/herald/body.md", "/private/tmp/herald/body.md"] {
         assert_eq!(
             Within::of(linked, &allowed),
-            Some(Within::Allowed("/private/tmp/herald")),
+            Ok(Within::Allowed("/private/tmp/herald")),
             "{linked}"
         );
     }
@@ -47,9 +43,61 @@ fn a_path_of_names_lies_beside_the_config_and_an_absolute_one_in_the_allowed_dir
         "/srv/heraldic/body.md",
         "/proc/self/environ",
     ] {
-        assert_eq!(Within::of(refused, &allowed), None, "{refused}");
+        assert_eq!(
+            Within::of(refused, &allowed),
+            Err(Astray::Outside),
+            "{refused}"
+        );
     }
-    assert_eq!(Within::of("/srv/herald/body.md", &[]), None);
+    assert_eq!(Within::of("/srv/herald/body.md", &[]), Err(Astray::Outside));
+}
+
+fn astray(path: &str, separators: Separators) -> Option<&'static str> {
+    match Within::parted(path, &[], separators) {
+        Err(Astray::Unread(why)) => Some(why.kind()),
+        _ => None,
+    }
+}
+
+#[test]
+fn a_relative_path_parted_by_a_backslash_or_led_by_a_drive_is_refused_saying_which() {
+    for (path, why) in [
+        (r"templates\body.md", "backslash"),
+        (r"body.md\", "backslash"),
+        ("C:body.md", "absolute"),
+        ("c:templates/body.md", "absolute"),
+        ("body\0.md", "nul"),
+    ] {
+        assert_eq!(astray(path, Separators::Slash), Some(why), "{path}");
+    }
+    assert_eq!(
+        Within::parted("templates/body.md", &[], Separators::Slash),
+        Ok(Within::Beside)
+    );
+}
+
+#[test]
+fn a_path_written_on_windows_is_read_below_the_config_where_a_backslash_parts_it() {
+    for beside in [r"templates\body.md", r".\body.md", r".\", r"a\.\b.md"] {
+        assert_eq!(
+            Within::parted(beside, &[], Separators::Both),
+            Ok(Within::Beside),
+            "{beside}"
+        );
+    }
+    for (path, why) in [
+        ("C:body.md", "absolute"),
+        (r"C:\herald\body.md", "absolute"),
+        (r"\body.md", "absolute"),
+        ("CON", "unportable"),
+        ("body.md.", "unportable"),
+    ] {
+        assert_eq!(astray(path, Separators::Both), Some(why), "{path}");
+    }
+    assert_eq!(
+        Within::parted(r"templates\..\..\body.md", &[], Separators::Both),
+        Err(Astray::Outside)
+    );
 }
 
 #[test]

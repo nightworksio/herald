@@ -286,6 +286,7 @@ dependencies = [
  "herald-wire",
  "jiff",
  "lunarlight-egress",
+ "lunarlight-files",
  "lunarlight-secret",
  "schemars",
  "serde",
@@ -1215,6 +1216,16 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-xml",
  "url",
+]
+
+[[package]]
+name = "lunarlight-files"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=10723394f23b151bb3e5185a0d8a266916533fb4#10723394f23b151bb3e5185a0d8a266916533fb4"
+dependencies = [
+ "lunarlight-glob",
+ "lunarlight-port",
+ "lunarlight-secret",
 ]
 
 [[package]]

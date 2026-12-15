@@ -5,6 +5,8 @@
 use std::cell::Cell;
 use std::path::{Component, Path};
 
+use lunarlight_files::{Below, Separators};
+
 /// The variable listing the directories, each absolute and joined as the
 /// host's `PATH` joins its own, that a config's `[files] allowed` may name
 /// on this host.
@@ -94,28 +96,58 @@ pub enum Within<'a> {
 
 impl Within<'_> {
     /// Where `path`, as the config names it, may be read from: beside the
-    /// config where it is a path of names, or the directory of `allowed`,
-    /// as written or as resolved, that holds it where it is absolute; none
-    /// where it steps up with `..` or lies in no such directory.
-    #[must_use]
-    pub fn of<'a>(path: &str, allowed: &'a [Allowed]) -> Option<Within<'a>> {
-        let named = Path::new(path);
-        if named.components().any(|step| step == Component::ParentDir) {
-            return None;
-        }
-        if named.is_absolute() {
-            return allowed
-                .iter()
-                .find(|directory| {
-                    named.starts_with(&directory.written) || named.starts_with(&directory.resolved)
-                })
-                .map(|directory| Within::Allowed(directory.resolved.as_str()));
-        }
-        let mut steps = named.components().peekable();
-        (steps.peek().is_some()
-            && steps.all(|step| matches!(step, Component::Normal(_) | Component::CurDir)))
-        .then_some(Within::Beside)
+    /// config where it is a relative path Lunarlight's [`Below`] reads as
+    /// one below the config's directory, or that directory itself, parted
+    /// as this platform parts a path ([`Separators::PLATFORM`]); or the
+    /// directory of `allowed`, as written or as resolved, that holds it
+    /// where it is absolute.
+    ///
+    /// # Errors
+    ///
+    /// [`Astray::Outside`] where it steps up with `..`, is empty or lies in
+    /// no such directory, and [`Astray::Unread`] where [`Below`] refuses it
+    /// for another reason: a `\` where only `/` parts a path, or a drive
+    /// such as `C:` that starts a path at a root.
+    pub fn of<'a>(path: &str, allowed: &'a [Allowed]) -> Result<Within<'a>, Astray> {
+        Self::parted(path, allowed, Separators::PLATFORM)
     }
+
+    /// [`Within::of`], with a relative path parted by `separators`.
+    fn parted<'a>(
+        path: &str,
+        allowed: &'a [Allowed],
+        separators: Separators,
+    ) -> Result<Within<'a>, Astray> {
+        let named = Path::new(path);
+        if !named.is_absolute() {
+            return match Below::or_root(path, separators) {
+                Ok(_) => Ok(Within::Beside),
+                Err(why) if matches!(why.kind(), "parent" | "empty") => Err(Astray::Outside),
+                Err(why) => Err(Astray::Unread(why)),
+            };
+        }
+        if named.components().any(|step| step == Component::ParentDir) {
+            return Err(Astray::Outside);
+        }
+        allowed
+            .iter()
+            .find(|directory| {
+                named.starts_with(&directory.written) || named.starts_with(&directory.resolved)
+            })
+            .map(|directory| Within::Allowed(directory.resolved.as_str()))
+            .ok_or(Astray::Outside)
+    }
+}
+
+/// Why a path the config names is read from nowhere.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Astray {
+    /// It lies outside the config's directory and every directory
+    /// `[files] allowed` names.
+    Outside,
+    /// It is relative and names no file below the config's directory, as
+    /// Lunarlight's error says why.
+    Unread(lunarlight_files::Error),
 }
 
 /// Why a host read no file.
@@ -188,7 +220,10 @@ pub(crate) fn contained<'a>(
                 "it lies outside the directory of {config} and every directory [files] allowed names; move it beside {config}, or name its directory in [files] allowed"
             )
         };
-        let within = Within::of(path, &allowed).ok_or_else(outside)?;
+        let within = Within::of(path, &allowed).map_err(|astray| match astray {
+            Astray::Outside => outside(),
+            Astray::Unread(why) => why.to_string(),
+        })?;
         files.read(path, within).map_err(|unread| match unread {
             Unread::Outside => outside(),
             Unread::Failed(why) => why,

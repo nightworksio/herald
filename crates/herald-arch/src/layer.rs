@@ -250,6 +250,7 @@ const STORES: &[&str] = &[
 const CONFIG: &[&str] = &[
     "jiff",
     "lunarlight-egress",
+    "lunarlight-files",
     "lunarlight-secret",
     "schemars",
     "serde",

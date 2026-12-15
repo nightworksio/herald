@@ -351,6 +351,15 @@ the decisions above say:
   `preview`, so a body that carries a secret, shown by its length alone,
   is a byte longer for each such secret: `«sealed: 151 bytes»` where it
   was 150.
+- A file a config names beside `herald.toml` is read with Lunarlight's
+  files reading, parted as the platform parts a path: on Linux and macOS a
+  relative path that holds a `\`, such as `templates\body.md`, or starts
+  with a drive, such as `C:body.md`, is refused at load, saying "the path
+  leaves its directory: it holds a `\`, ..." or "... it starts at the root
+  of a file system, not below it", where herald read the `\` and the `:`
+  as part of a name. A path holding a NUL is refused there too. On
+  Windows a `\` parts the path, as before, and a name Windows gives a
+  device, such as `CON`, is refused.
 
 ## Alternatives
 

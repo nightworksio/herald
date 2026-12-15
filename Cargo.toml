@@ -77,6 +77,7 @@ lunarlight-egress-spin = { git = "https://github.com/nightworksio/lunarlight", r
 lunarlight-egress-tokio = { git = "https://github.com/nightworksio/lunarlight", rev = "10723394f23b151bb3e5185a0d8a266916533fb4" }
 lunarlight-egress-workers = { git = "https://github.com/nightworksio/lunarlight", rev = "10723394f23b151bb3e5185a0d8a266916533fb4" }
 lunarlight-feed = { git = "https://github.com/nightworksio/lunarlight", rev = "10723394f23b151bb3e5185a0d8a266916533fb4" }
+lunarlight-files = { git = "https://github.com/nightworksio/lunarlight", rev = "10723394f23b151bb3e5185a0d8a266916533fb4" }
 lunarlight-glob = { git = "https://github.com/nightworksio/lunarlight", rev = "10723394f23b151bb3e5185a0d8a266916533fb4" }
 lunarlight-http = { git = "https://github.com/nightworksio/lunarlight", rev = "10723394f23b151bb3e5185a0d8a266916533fb4" }
 lunarlight-markdown = { git = "https://github.com/nightworksio/lunarlight", rev = "10723394f23b151bb3e5185a0d8a266916533fb4", default-features = false }
