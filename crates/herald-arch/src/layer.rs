@@ -250,6 +250,7 @@ const STORES: &[&str] = &[
     "lunarlight-crypto",
     "lunarlight-http",
     "lunarlight-secret",
+    "lunarlight-store",
     "lunarlight-store-dynamodb",
     "schemars",
     "serde",

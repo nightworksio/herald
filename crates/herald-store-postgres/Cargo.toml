@@ -15,6 +15,7 @@ herald-kinds.workspace = true
 herald-ports.workspace = true
 herald-records.workspace = true
 jiff.workspace = true
+lunarlight-store.workspace = true
 schemars.workspace = true
 serde.workspace = true
 

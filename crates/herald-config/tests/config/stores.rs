@@ -125,7 +125,7 @@ fn a_postgres_store_takes_no_timeout_longer_than_postgres_holds() {
     };
     assert_eq!(
         most.statement_timeout(),
-        herald_store_postgres::MOST_TIMEOUT
+        lunarlight_store::postgres::MOST_TIMEOUT_SIGNED
     );
     for key in ["connect_timeout", "statement_timeout", "answer_timeout"] {
         let refused = kind("postgres", &format!("{url}{key} = \"25d\"\n")).unwrap_err();

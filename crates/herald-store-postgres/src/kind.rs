@@ -118,9 +118,10 @@ mod tests {
 
     #[test]
     fn its_options_are_refused_where_a_timeout_is_longer_than_postgres_holds() {
-        let most = herald_core::Duration(crate::MOST_TIMEOUT);
+        let most = herald_core::Duration(lunarlight_store::postgres::MOST_TIMEOUT_SIGNED);
         let over = herald_core::Duration(
-            crate::MOST_TIMEOUT.saturating_add(jiff::SignedDuration::from_millis(1)),
+            lunarlight_store::postgres::MOST_TIMEOUT_SIGNED
+                .saturating_add(jiff::SignedDuration::from_millis(1)),
         );
         let options = StoreOptions {
             url: secret("URL"),
