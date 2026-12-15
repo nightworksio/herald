@@ -5,32 +5,6 @@ import { Herald, answer, answered, composeOnce, envHost, fetching, load, rounds,
 import files from "./files.mjs";
 import config from "./herald.toml";
 
-function socket(webSocket) {
-  const frames = [];
-  const waiting = [];
-  const heard = (frame) => (waiting.length ? waiting.shift()(frame) : frames.push(frame));
-  webSocket.addEventListener("message", (event) => heard({ text: String(event.data) }));
-  webSocket.addEventListener("close", (event) => heard({ closed: event.code || null }));
-  webSocket.addEventListener("error", () => heard({ closed: null }));
-  webSocket.accept();
-  return {
-    async send(text) {
-      webSocket.send(text);
-    },
-    receive() {
-      return frames.length ? Promise.resolve(frames.shift()) : new Promise((resolve) => waiting.push(resolve));
-    },
-  };
-}
-
-const sockets = {
-  async open(url) {
-    const answer = await fetch(url.replace(/^wss:/, "https:"), { headers: { Upgrade: "websocket" } });
-    if (!answer.webSocket) throw new Error(`${new URL(url).host} answered ${answer.status}, not a WebSocket`);
-    return socket(answer.webSocket);
-  },
-};
-
 const TRANSPORTS = { tls: "on", starttls: "starttls", plain: "off" };
 
 const streams = {
@@ -105,7 +79,7 @@ export default {
 export class HeraldObject extends DurableObject {
   hold() {
     this.holding ??= compose(this.env, this.ctx.storage)
-      .then((herald) => herald.hold(sockets))
+      .then((herald) => herald.hold(connect))
       .catch(console.error)
       .finally(() => {
         this.holding = undefined;

@@ -11469,7 +11469,7 @@
           "$ref": "#/$defs/Sessions"
         },
         "silence": {
-          "description": "How long a session a destination holds hears nothing before it\nchecks the connection is alive, and then as long again before it\nopens another; \"30s\" where absent.",
+          "description": "How long a session a destination holds may take to open its\nconnection, and, in the native binary, how long it hears nothing\nbefore it checks the connection is alive, and then as long again\nbefore it opens another; \"30s\" where absent.",
           "$ref": "#/$defs/Duration"
         },
         "url": {

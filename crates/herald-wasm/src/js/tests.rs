@@ -22,7 +22,7 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
 use wasm_bindgen_test::wasm_bindgen_test;
 
-use super::bindings::{HostObject, SocketsObject};
+use super::bindings::HostObject;
 use super::crypto::{WebSigner, WebVerifier};
 use super::herald::{Given, Herald, Hosted};
 use super::host::{JsHost, sql_at};
@@ -195,31 +195,6 @@ export function heard() {
 extern "C" {
     fn hear();
     fn heard() -> JsValue;
-}
-
-#[wasm_bindgen(inline_js = r#"
-export function sockets() {
-  return {
-    async open(url) {
-      if (url.includes("down")) throw new Error("down");
-      const frames = [{ text: `opened ${url}` }, { closed: 4000 }];
-      return {
-        async send(text) {
-          if (text === "refused") throw new Error("refused");
-          frames.unshift({ text: `echo ${text}` });
-        },
-        async receive() {
-          const frame = frames.shift();
-          if (!frame) throw new Error("gone");
-          return frame;
-        },
-      };
-    },
-  };
-}
-"#)]
-extern "C" {
-    fn sockets() -> SocketsObject;
 }
 
 const RSA: &str = include_str!("../../../herald-crypto/fixtures/rsa-2048-pkcs8.test.hex");
@@ -772,7 +747,8 @@ async fn work_is_taken_up_to_the_most_at_once_and_done_on_the_event_loop() {
     assert_eq!(strings_of(&said), ["chat: heard"]);
     JsTimer.sleep(std::time::Duration::from_millis(5)).await;
     assert!(taker.place().is_some());
-    let held = JsFuture::from(composed.hold(sockets())).await.unwrap();
+    let connect = js_sys::Function::new_no_args("throw new Error('no stream here')");
+    let held = JsFuture::from(composed.hold(connect)).await.unwrap();
     assert!(held.is_undefined());
 }
 

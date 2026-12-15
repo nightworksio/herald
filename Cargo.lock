@@ -2119,6 +2119,8 @@ dependencies = [
  "js-sys",
  "lunarlight-clock",
  "lunarlight-crypto",
+ "lunarlight-egress",
+ "lunarlight-egress-workers",
  "lunarlight-http",
  "lunarlight-rand",
  "lunarlight-secret",
@@ -2854,6 +2856,23 @@ dependencies = [
  "sha1",
  "tokio",
  "tokio-rustls",
+ "zeroize",
+]
+
+[[package]]
+name = "lunarlight-egress-workers"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+dependencies = [
+ "js-sys",
+ "lunarlight-egress",
+ "lunarlight-http",
+ "lunarlight-port",
+ "lunarlight-secret",
+ "lunarlight-socket",
+ "send_wrapper",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
  "zeroize",
 ]
 

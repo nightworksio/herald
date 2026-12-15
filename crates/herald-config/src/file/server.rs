@@ -58,9 +58,10 @@ pub(crate) struct ServerFile {
     /// How many autocompletions a session answers at once; one arriving
     /// while as many are answered is dropped. 4 where absent.
     pub(crate) completions: Option<NonZeroUsize>,
-    /// How long a session a destination holds hears nothing before it
-    /// checks the connection is alive, and then as long again before it
-    /// opens another; "30s" where absent.
+    /// How long a session a destination holds may take to open its
+    /// connection, and, in the native binary, how long it hears nothing
+    /// before it checks the connection is alive, and then as long again
+    /// before it opens another; "30s" where absent.
     pub(crate) silence: Option<Duration>,
     /// The keys inbound activities are checked with.
     #[serde(default)]

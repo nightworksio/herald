@@ -309,6 +309,23 @@ the decisions above say:
   bytes, "a value is bytes, which herald binds and reads none of", where
   herald read either as null.
 
+- The Worker's WebSockets are opened through Lunarlight's Workers egress,
+  which asks the Worker's `fetch` for the upgrade itself, where
+  `worker.mjs` opened them and handed their text across. A handshake that
+  does not open within `[server] silence` "did not answer in time: it did
+  not open in time", where herald's waited as long as the Worker did; one
+  answered with any status but `101` is refused, "`URL` may not be
+  reached: it answered the handshake with 403", where herald's broke off,
+  "HOST answered 403, not a WebSocket". A close the other side sends is
+  answered with its code, and closing a socket closes it, where herald's
+  did nothing; a close that carries no code, or a connection that ends
+  without one, is a close with none, where herald's passed on `1005` or
+  `1006`; a binary message is received as bytes, and one is sent, where
+  herald's read one as text and refused to send one, "this host's sockets
+  carry text alone"; a message longer than the handshake allows closes the
+  socket with `1009` and is received as that close, where herald's took
+  any length.
+
 ## Alternatives
 
 - **Keep herald's surface (ADR-0143).** Every port and value is defined

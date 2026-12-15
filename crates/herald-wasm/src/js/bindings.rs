@@ -63,18 +63,6 @@ export interface HeraldKvAtomic {
   commit(): Promise<{ ok: true; versionstamp: string } | { ok: false }>;
 }
 
-/** One WebSocket connection herald holds, carrying text frames. */
-export interface HeraldSocket {
-  send(text: string): Promise<void>;
-  /** The next text frame, or how the connection closed: its code, or null where it was lost with none. */
-  receive(): Promise<{ text: string } | { closed: number | null }>;
-}
-
-/** What opens the WebSocket connections herald's sessions hold. */
-export interface HeraldSockets {
-  open(url: string): Promise<HeraldSocket>;
-}
-
 /** One TCP connection herald opens to send email by SMTP. */
 export interface HeraldStream {
   /** Writes `bytes`. */
@@ -184,22 +172,6 @@ extern "C" {
 
     #[wasm_bindgen(method, catch)]
     pub(crate) fn transaction(this: &SqlObject, statements: &Array) -> Result<Promise, JsValue>;
-
-    #[wasm_bindgen(typescript_type = "HeraldSockets")]
-    #[derive(Clone)]
-    pub type SocketsObject;
-
-    #[wasm_bindgen(method, catch)]
-    pub(crate) fn open(this: &SocketsObject, url: &str) -> Result<Promise, JsValue>;
-
-    #[derive(Clone)]
-    pub(crate) type SocketObject;
-
-    #[wasm_bindgen(method, catch)]
-    pub(crate) fn send(this: &SocketObject, text: &str) -> Result<Promise, JsValue>;
-
-    #[wasm_bindgen(method, catch)]
-    pub(crate) fn receive(this: &SocketObject) -> Result<Promise, JsValue>;
 
     #[wasm_bindgen(js_name = setTimeout)]
     pub(crate) fn set_timeout(handler: &js_sys::Function, milliseconds: f64) -> JsValue;

@@ -35,6 +35,8 @@ models = ["herald-compose/models"]
 herald-records = { workspace = true, optional = true }
 herald-testing = { workspace = true, optional = true }
 js-sys = "0.3"
+lunarlight-egress.workspace = true
+lunarlight-egress-workers.workspace = true
 lunarlight-rand.workspace = true
 lunarlight-store-d1.workspace = true
 lunarlight-store-deno-kv.workspace = true
