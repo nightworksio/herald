@@ -1194,7 +1194,6 @@ dependencies = [
  "herald-dest-teams",
  "herald-flows",
  "herald-kinds",
- "herald-lunarlight",
  "herald-models",
  "herald-ports",
  "herald-records",
@@ -1595,10 +1594,6 @@ dependencies = [
  "url",
  "webpki-roots",
 ]
-
-[[package]]
-name = "herald-lunarlight"
-version = "0.3.1"
 
 [[package]]
 name = "herald-models"

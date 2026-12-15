@@ -1,6 +1,6 @@
 # ADR-0146: herald takes Lunarlight's ports and components as its own, and keeps only its product logic
 
-**Status:** Accepted; supersedes [ADR-0143](0143-herald-takes-lunarlight-components-behind-its-own-apis.md) decisions 1, 3 and 8 and its `public` row; amends [ADR-0005](0005-an-announcement-is-sent-once-and-finished-if-interrupted.md), [ADR-0090](0090-a-forgejo-repository-keeps-herald-s-records-on-a-branch-as-a-github-one-does.md) and [ADR-0103](0103-a-gitlab-project-keeps-herald-s-records-on-a-branch-as-numbered-versions-each-written-by-one-commit.md) on how a branch holds herald's records
+**Status:** Accepted; supersedes [ADR-0143](0143-herald-takes-lunarlight-components-behind-its-own-apis.md) decisions 1, 3 and 8 and its `public` row, and [ADR-0027](0027-the-layer-rules-place-every-crate-and-ship-no-fakes.md) decision 6 (the bridges layer); amends [ADR-0005](0005-an-announcement-is-sent-once-and-finished-if-interrupted.md), [ADR-0090](0090-a-forgejo-repository-keeps-herald-s-records-on-a-branch-as-a-github-one-does.md) and [ADR-0103](0103-a-gitlab-project-keeps-herald-s-records-on-a-branch-as-numbered-versions-each-written-by-one-commit.md) on how a branch holds herald's records
 **Date:** 2026-12-14
 
 ## Context
@@ -37,8 +37,9 @@ Read at Lunarlight `88f21c6e1`:
    `Http`, `Kv`, `Sql`, `Clock`, `Timer`, the crypto, socket and retry
    ports, and every component's own. `herald-ports` keeps herald's product
    ports alone: the record store and its parts, markers, the keyring,
-   inference, the operator token. `herald-lunarlight`'s bridges are
-   removed. ADR-0143 decision 1 is superseded.
+   inference, the operator token. `herald-lunarlight` and the bridges
+   layer are removed. ADR-0143 decision 1 and ADR-0027 decision 6 are
+   superseded.
 2. **herald's product logic stays herald's.** Events, routes and the
    ledger, merge queues and their views, templates and announcement
    wording, the record store and its catalog, the config's schema and
