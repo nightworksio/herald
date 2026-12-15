@@ -329,6 +329,12 @@ the decisions above say:
   before Lunarlight's reader chooses how preformatted text is written, so
   such text can be a fence where herald wrote code spans and then replaced
   each carriage return in them.
+- A key herald cannot read from its secret, to sign with or to publish
+  the public half of, is refused as Lunarlight's key error says why: "the
+  key NAME cannot be read: it is not one PEM block of a key, with nothing
+  around it but whitespace", where herald said it "is not a key ALG signs
+  or verifies with". A key read whole that is of another kind is still
+  refused so.
 
 ## Alternatives
 

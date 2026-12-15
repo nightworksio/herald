@@ -3,7 +3,7 @@
     reason = "a fake answers at once, and is written as the async trait it fakes"
 )]
 
-use lunarlight_crypto::encode_base64;
+use lunarlight_crypto::{PrivateKey, SigningKey, encode_base64};
 
 use super::*;
 
@@ -116,7 +116,9 @@ fn a_shared_secret_signs_as_its_text_and_an_empty_one_is_no_key() {
             &Secret::named("E", ""),
             b"m"
         )),
-        Err(wrong(Algorithm::HmacSha256, "E"))
+        Err(CryptoError::Unread(
+            SharedKey::from_text(&Secret::named("E", "")).unwrap_err()
+        ))
     );
 }
 
@@ -134,7 +136,9 @@ fn a_private_key_signs_as_the_pkcs8_its_pem_holds_and_text_is_no_key() {
             &Secret::named("TEXT", "k"),
             b"m"
         )),
-        Err(wrong(Algorithm::Ed25519, "TEXT"))
+        Err(CryptoError::Unread(
+            PrivateKey::from_pem(&Secret::named("TEXT", "k")).unwrap_err()
+        ))
     );
 }
 

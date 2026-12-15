@@ -45,6 +45,11 @@ pub(crate) fn allowed(answered: &Answered) -> Option<&str> {
 
 pub(crate) const NOON: Timestamp = Timestamp::constant(1_793_448_000, 0);
 
+pub(crate) const BAD_UNREAD: &str = "the key BAD cannot be read: it is not one PEM block of a key, with nothing around it but whitespace";
+
+pub(crate) const RSA_NO_ED25519: &str =
+    "the key HERALD_KEY_RSA is not a key EdDSA signs or verifies with; give an Ed25519 key";
+
 pub(crate) fn written(extra: &str) -> String {
     format!(
         r#"version = 1

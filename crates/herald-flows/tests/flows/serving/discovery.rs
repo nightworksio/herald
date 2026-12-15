@@ -6,6 +6,7 @@ use herald_peers::multibase::ed25519_public;
 use herald_ports::Published as _;
 
 use super::*;
+use crate::harness::{BAD_UNREAD, RSA_NO_ED25519};
 
 fn federated(keys: &[&str]) -> Config {
     let keys: Vec<String> = keys
@@ -120,15 +121,13 @@ fn a_key_set_the_store_cannot_read_or_write_is_not_served() {
 
 #[test]
 fn a_federation_key_that_is_no_ed25519_key_or_cannot_be_read_is_not_served() {
-    for key in ["HERALD_KEY_RSA", "BAD"] {
+    for (key, why) in [("HERALD_KEY_RSA", RSA_NO_ED25519), ("BAD", BAD_UNREAD)] {
         let world = World::with(federated(&[key]), Script::default());
         let answered = world.answer(&get("/.well-known/herald"));
         assert_eq!(answered.reply.status, 500, "{key}");
         assert_eq!(
             answered.refused,
-            Some(format!(
-                "the federation key cannot be read: the key {key} is not a key EdDSA signs or verifies with; give an Ed25519 key"
-            ))
+            Some(format!("the federation key cannot be read: {why}"))
         );
     }
     let mut world = World::with(federated(&["HERALD_KEY_NEW"]), Script::default());

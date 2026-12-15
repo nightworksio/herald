@@ -304,10 +304,9 @@ async fn an_ed25519_key_publishes_rfc_8410_s_public_key_and_verifies_its_own_sig
             b"note"
         )
         .await,
-        Err(CryptoError::WrongKey {
-            algorithm: Algorithm::Ed25519,
-            name: Some("BAD".to_owned())
-        })
+        Err(CryptoError::Unread(
+            PrivateKey::from_pem(&Secret::named("BAD", "not a key!")).unwrap_err()
+        ))
     );
     let private = PrivateKey::from_pem(&key).unwrap();
     assert_eq!(
