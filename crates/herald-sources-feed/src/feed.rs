@@ -12,6 +12,7 @@ use lunarlight_feed::{Entry, Limits, Markup, Options, Text};
 use lunarlight_http::{Method, Request, Response, percent};
 use lunarlight_redact::Gate;
 use lunarlight_secret::{Secret, SecretText};
+use lunarlight_xml::HtmlEscape;
 
 use crate::html::{plain, within};
 use crate::options::{FeedOptions, FeedUrl};
@@ -244,7 +245,7 @@ fn read(bytes: &[u8], parse: usize) -> Result<(String, Vec<Entry>), SourceError>
 /// where it is plain text.
 fn html(text: &Text) -> String {
     match text.markup() {
-        Markup::Plain => escaped_text(text.as_str()),
+        Markup::Plain => HtmlEscape::new().text(text.as_str()).into_owned(),
         _ => text.as_str().to_owned(),
     }
 }
@@ -259,11 +260,6 @@ fn titled(text: &Text) -> String {
             .join(" "),
         _ => plain(text.as_str()),
     }
-}
-
-/// Plain text as HTML that shows it as it is.
-fn escaped_text(text: &str) -> String {
-    text.replace('&', "&amp;").replace('<', "&lt;")
 }
 
 impl Feed {

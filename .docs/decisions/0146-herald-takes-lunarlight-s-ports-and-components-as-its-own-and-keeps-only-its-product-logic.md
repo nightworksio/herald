@@ -522,6 +522,12 @@ the decisions above say:
   The seal of every record is the same; a store key that is empty seals
   nothing, as `SharedKey` refuses it.
 
+- The gallery's drawings write the text of an element as Lunarlight's
+  `HtmlEscape::text` does, `&` and `<` alone escaped, where herald also
+  escaped `>` and `"`; and a message's colour in its `fill` attribute as
+  `HtmlEscape::escape` does, a `'` as `&#39;`, where herald wrote it as it
+  is.
+
 ## Alternatives
 
 - **Keep herald's surface (ADR-0143).** Every port and value is defined

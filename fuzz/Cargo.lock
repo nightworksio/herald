@@ -250,6 +250,7 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-socket",
  "lunarlight-store",
+ "lunarlight-xml",
  "pulldown-cmark",
  "serde_json",
  "url",
@@ -617,6 +618,7 @@ dependencies = [
  "lunarlight-markdown",
  "lunarlight-redact",
  "lunarlight-secret",
+ "lunarlight-xml",
  "schemars",
  "serde",
 ]

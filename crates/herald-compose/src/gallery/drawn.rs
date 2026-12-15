@@ -5,6 +5,7 @@
 use std::fmt::Write as _;
 
 use base64::Engine as _;
+use lunarlight_xml::HtmlEscape;
 use serde_json::Value;
 
 /// The drawing's width, in pixels.
@@ -27,6 +28,10 @@ const SHOWN_MESSAGES: usize = 4;
 
 /// The colour of a message's edge where its destination gives none.
 const ACCENT: &str = "#57606a";
+
+/// How the drawing writes text: an element's text with its `&` and `<`
+/// escaped, and an attribute's value with both quotes escaped too.
+const ESCAPE: HtmlEscape = HtmlEscape::new();
 
 /// One message as the drawing shows it.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -343,14 +348,6 @@ fn unmarked(html: &str) -> String {
     .fold(out, |text, (entity, char)| text.replace(entity, char))
 }
 
-/// `text` as XML text.
-fn escaped(text: &str) -> String {
-    text.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
-}
-
 /// `line` wrapped at [`WRAP`] characters, at a space where one is.
 fn wrapped(line: &str) -> Vec<String> {
     let mut out = Vec::new();
@@ -393,7 +390,7 @@ fn svg(destination: &str, looks: &[Look]) -> String {
     let _ = writeln!(
         body,
         r#"  <text x="{GAP}" y="{y}" class="destination">{}</text>"#,
-        escaped(destination)
+        ESCAPE.text(destination)
     );
     y += GAP / 2;
     for look in looks.iter().take(SHOWN_MESSAGES) {
@@ -436,7 +433,7 @@ fn message(look: &Look, top: usize, body: &mut String) -> usize {
         body,
         r##"  <rect x="{GAP}" y="{top}" width="{width}" height="{height}" rx="6" fill="#ffffff" stroke="#d0d7de"/>
   <rect x="{GAP}" y="{top}" width="4" height="{height}" fill="{}"/>"##,
-        escaped(accent)
+        ESCAPE.escape(accent)
     );
     let left = GAP * 2;
     let mut y = top + GAP;
@@ -445,7 +442,7 @@ fn message(look: &Look, top: usize, body: &mut String) -> usize {
         let _ = writeln!(
             body,
             r#"  <text x="{left}" y="{y}" class="title">{}</text>"#,
-            escaped(title)
+            ESCAPE.text(title)
         );
     }
     for line in &lines {
@@ -456,7 +453,7 @@ fn message(look: &Look, top: usize, body: &mut String) -> usize {
         let _ = writeln!(
             body,
             r#"  <text x="{left}" y="{y}" xml:space="preserve">{}</text>"#,
-            escaped(line)
+            ESCAPE.text(line)
         );
     }
     if buttoned == 1 {
@@ -470,7 +467,7 @@ fn message(look: &Look, top: usize, body: &mut String) -> usize {
   <text x="{}" y="{}" class="button" text-anchor="middle">{}</text>"##,
                 x + wide / 2,
                 y + LINE - 5,
-                escaped(label)
+                ESCAPE.text(label)
             );
             x += wide + GAP / 2;
         }

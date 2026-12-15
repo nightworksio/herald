@@ -1,8 +1,8 @@
 use serde_json::{Value, json};
 
 use super::{
-    Look, SHOWN_LINES, SHOWN_MESSAGES, WRAP, drawn, drawn_lines, escaped, looks, unescaped,
-    unlinked, unmarked, unquoted, wrapped,
+    Look, SHOWN_LINES, SHOWN_MESSAGES, WRAP, drawn, drawn_lines, looks, unescaped, unlinked,
+    unmarked, unquoted, wrapped,
 };
 
 fn sent(bodies: &[Value]) -> Value {
@@ -178,7 +178,6 @@ fn text_helpers_undo_each_format_s_markup() {
     assert_eq!(unquoted("a=\r\nb\r\nc"), "ab\nc");
     assert_eq!(unmarked("a</h2>b"), "a\nb");
     assert_eq!(unmarked("&amp;lt;"), "&lt;");
-    assert_eq!(escaped("<a & \"b\">"), "&lt;a &amp; &quot;b&quot;&gt;");
 }
 
 #[test]
@@ -236,7 +235,7 @@ fn a_drawing_holds_no_script_no_remote_resource_and_escapes_what_it_shows() {
     let drawing = drawn("slack", &sent(&[body]));
     assert!(drawing.starts_with("<svg xmlns=\"http://www.w3.org/2000/svg\""));
     assert!(drawing.contains("class=\"destination\">slack</text>"));
-    assert!(drawing.contains("class=\"title\">&lt;script&gt;</text>"));
+    assert!(drawing.contains("class=\"title\">&lt;script></text>"));
     assert!(drawing.contains("text-anchor=\"middle\">a &amp; b</text>"));
     assert!(!drawing.contains("<script"));
     assert!(!drawing.contains("href"));
