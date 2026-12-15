@@ -6,15 +6,15 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::io::Write;
-use std::ops::RangeInclusive;
 
 use herald_compose::{Log, Told};
 use herald_config::{Config, LogFormat};
 use herald_flows::{Gap, ROUND_SECRET};
 use herald_ports::Scrubber;
 use herald_store_actions_cache::RUNTIME_TOKEN;
-use lunarlight_ci::{Annotation, Level, Variables, masks};
+use lunarlight_ci::{Annotation, Level, Variables, inert, masks};
 use lunarlight_secret::Secret;
+use lunarlight_shown::is_format;
 
 use super::doctoring::gapped;
 use super::lambda::CREDENTIALS;
@@ -214,42 +214,15 @@ pub(crate) fn warning(
     }
 }
 
-/// The Unicode format characters (general category Cf, Unicode 16) a line
-/// drops: each can make a line read otherwise than it is, as a bidi
-/// override, an isolate, a zero-width character, a tag or a soft hyphen
-/// does.
-const FORMATTING: [RangeInclusive<char>; 20] = [
-    '\u{ad}'..='\u{ad}',
-    '\u{600}'..='\u{605}',
-    '\u{61c}'..='\u{61c}',
-    '\u{6dd}'..='\u{6dd}',
-    '\u{70f}'..='\u{70f}',
-    '\u{890}'..='\u{891}',
-    '\u{8e2}'..='\u{8e2}',
-    '\u{180e}'..='\u{180e}',
-    '\u{200b}'..='\u{200f}',
-    '\u{202a}'..='\u{202e}',
-    '\u{2060}'..='\u{2064}',
-    '\u{2066}'..='\u{206f}',
-    '\u{feff}'..='\u{feff}',
-    '\u{fff9}'..='\u{fffb}',
-    '\u{110bd}'..='\u{110bd}',
-    '\u{110cd}'..='\u{110cd}',
-    '\u{13430}'..='\u{1343f}',
-    '\u{1bca0}'..='\u{1bca3}',
-    '\u{1d173}'..='\u{1d17a}',
-    '\u{e0000}'..='\u{e007f}',
-];
-
 /// The line and paragraph breaks a line said holds as a space.
 const BREAKS: [char; 4] = ['\r', '\n', '\u{2028}', '\u{2029}'];
 
 /// Whether `char` is kept off a line as it is: a control character, a
-/// line or paragraph break, or one of [`FORMATTING`].
+/// line or paragraph break, or a Unicode format character, as a bidi
+/// override, an isolate, a zero-width character, a tag or a soft hyphen
+/// is, each of which can make a line read otherwise than it is.
 fn unshown(char: char) -> bool {
-    char.is_control()
-        || BREAKS.contains(&char)
-        || FORMATTING.iter().any(|range| range.contains(&char))
+    char.is_control() || BREAKS.contains(&char) || is_format(char)
 }
 
 /// `line` as one line, every control and format character it holds from
@@ -265,9 +238,11 @@ fn shown(line: &str) -> String {
         .collect()
 }
 
-/// Writes `line` as [`shown`] shows it.
+/// Writes `line` as [`shown`] shows it, and as no workflow command: a
+/// line that starts with `::`, or holds `##[`, `##vso[` or `##teamcity[`,
+/// is written as [`inert`] writes it.
 pub(crate) fn say(to: &mut dyn Write, line: &str) {
-    let _ = writeln!(to, "{}", shown(line));
+    let _ = writeln!(to, "{}", inert(&shown(line)));
 }
 
 /// Writes `json`, serialised JSON, as one line: the line breaks between its

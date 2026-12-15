@@ -439,6 +439,13 @@ the decisions above say:
   annotation is Lunarlight's `Annotation`, its title escaped as a
   property is; herald's two titles hold nothing that is escaped.
 
+- A line the CLI says starts no workflow command, as Lunarlight's `inert`
+  writes it: one that starts with `::`, after any white space, has a `\`
+  before the `::`, and `##[`, `##vso[` and `##teamcity[` anywhere in it
+  have a space before the `[`, where herald wrote them as they were. The
+  format characters a line drops are `lunarlight-shown`'s, which hold
+  U+2065 as well.
+
 ## Alternatives
 
 - **Keep herald's surface (ADR-0143).** Every port and value is defined
