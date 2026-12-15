@@ -9,13 +9,13 @@ use herald_core::Attempts;
 use herald_flows::{Connected, MINTED_AHEAD, unserved, variables_token};
 use herald_kinds::{KvAt, Local, Opened, Opening, SqlAt};
 use herald_ports::{
-    Base, Boxed, DynKv, DynSql, DynStore, Erased, Heard, Keyring, Outbound, Owned, RecordOptions,
-    Scrubber, Signer, Store,
+    Base, Boxed, DynStore, Erased, Heard, Keyring, Outbound, RecordOptions, Scrubber, Signer, Store,
 };
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
 use lunarlight_http::{DynHttp, Http};
 use lunarlight_secret::{DynSecrets, Secret, SecretError, Secrets};
+use lunarlight_store::{DynKv, DynSql};
 
 use crate::counted::{Counted, Deadlines, Retrying};
 use crate::host::Host;
@@ -222,23 +222,23 @@ where
         self.host.nonce()
     }
 
-    fn sql<'a>(&'a self, at: SqlAt<'a>) -> Local<'a, Result<Owned<dyn DynSql>, String>> {
+    fn sql<'a>(&'a self, at: SqlAt<'a>) -> Local<'a, Result<Box<dyn DynSql>, String>> {
         Box::pin(async move {
             if let (Some(front), SqlAt::D1(_) | SqlAt::DurableObject { .. }) = (&self.front, at) {
                 let http = self.connect(&front.url)?;
                 let token = self.secret(&front.token, PRESENTED).await?;
                 let behind = herald_records::Behind::new(http, front.url.clone(), token);
-                return Ok(Owned::new(Box::new(behind) as Box<dyn DynSql>));
+                return Ok(Box::new(behind) as Box<dyn DynSql>);
             }
             let sql = self.host.sql(at).await?;
-            Ok(Owned::new(Box::new(sql) as Box<dyn DynSql>))
+            Ok(Box::new(sql) as Box<dyn DynSql>)
         })
     }
 
-    fn kv<'a>(&'a self, at: KvAt<'a>) -> Local<'a, Result<Owned<dyn DynKv>, String>> {
+    fn kv<'a>(&'a self, at: KvAt<'a>) -> Local<'a, Result<Box<dyn DynKv>, String>> {
         Box::pin(async move {
             let kv = self.host.kv(at).await?;
-            Ok(Owned::new(Box::new(kv) as Box<dyn DynKv>))
+            Ok(Box::new(kv) as Box<dyn DynKv>)
         })
     }
 

@@ -4,7 +4,7 @@ use std::sync::Arc;
 use herald_core::SecretRef;
 use herald_kinds::{Host, Local, Offer, Opened, Opening, Permit, SqlAt, StoreConfig, StoreKind};
 use herald_ports::RecordOptions;
-use herald_records::{Dialect, SqlRecords};
+use herald_records::SqlRecords;
 
 use crate::StoreOptions;
 
@@ -57,7 +57,7 @@ impl StoreConfig for StoreOptions {
                 busy: self.busy(),
             };
             let sql = opening.sql(at).await.map_err(filed)?;
-            let store = SqlRecords::kept(sql, Dialect::Sqlite, options)
+            let store = SqlRecords::kept(sql, options)
                 .await
                 .map_err(|error| filed(error.to_string()))?;
             Ok(Opened::Kept(Box::new(store)))

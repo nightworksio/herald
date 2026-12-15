@@ -3,10 +3,9 @@ use base64::engine::general_purpose::STANDARD;
 use herald_compose::{Host as _, KvAt, SqlAt};
 use herald_config::{Files as _, Reach, UNCONTAINED, Unread, Within};
 use herald_ports::{
-    Algorithm, Answered as _, Answering as _, Base, Binding, Changed, CryptoError, Frame,
-    InferError, Inference, Kv as _, Opening, Outbound, Sealing, Signer as _, Socket as _,
-    Sockets as _, Sql as _, SqlError, Statement, Streams as _, UNSTREAMED, Value, Verifier as _,
-    Versionstamp, dialled, out_of_reach,
+    Algorithm, Answered as _, Answering as _, Base, Binding, CryptoError, Frame, InferError,
+    Inference, Opening, Outbound, Sealing, Signer as _, Socket as _, Sockets as _, Streams as _,
+    UNSTREAMED, Verifier as _, dialled, out_of_reach,
 };
 use herald_records::KvRecords;
 use herald_testing::{kv_conformance, store_conformance};
@@ -14,6 +13,7 @@ use js_sys::{Array, Uint8Array};
 use lunarlight_clock::{Clock as _, Timer as _};
 use lunarlight_http::{Http as _, HttpError, Method, Request, UnansweredKind};
 use lunarlight_secret::{Secret, SecretError, SecretText, Secrets as _};
+use lunarlight_store::{Answer, Dialect, Kv as _, Sql as _, Statement, Value, Versionstamp};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
 use wasm_bindgen_test::wasm_bindgen_test;

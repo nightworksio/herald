@@ -13,7 +13,6 @@ publish.workspace = true
 futures-util = { workspace = true, features = ["sink"] }
 herald-core.workspace = true
 herald-compose.workspace = true
-herald-lunarlight.workspace = true
 herald-ports.workspace = true
 jiff.workspace = true
 lunarlight-clock.workspace = true

@@ -1,7 +1,6 @@
 use std::time::Duration;
 
 use fastly::kv_store::KVStore;
-use herald_lunarlight::Herald;
 use jiff::SignedDuration;
 use lunarlight_store_fastly_kv::{Fastly, Layout, Names, Stamps, Undrawn};
 
@@ -13,7 +12,7 @@ const GONE: &str = "herald:gone";
 /// A Fastly KV Store, kept by Lunarlight's Fastly KV store in herald's
 /// layout: keys joined with `/`, the generation as the versionstamp, and a
 /// deleted record's mark as herald writes it.
-pub(super) type FastlyKv = Herald<lunarlight_store_fastly_kv::FastlyKv<Fastly, Undrawn>>;
+pub(super) type FastlyKv = lunarlight_store_fastly_kv::FastlyKv<Fastly, Undrawn>;
 
 /// herald's layout of a KV Store.
 fn layout() -> Layout {
@@ -38,10 +37,9 @@ pub(super) fn opened(name: &str, tombstone: SignedDuration) -> Result<FastlyKv, 
         Err(error) => return Err(error.to_string()),
     }
     let items = Fastly::open(name).map_err(|error| error.reason().to_owned())?;
-    lunarlight_store_fastly_kv::FastlyKv::generations_overwrite_protection_unproven(items)
+    FastlyKv::generations_overwrite_protection_unproven(items)
         .remembering(tombstone)
         .laid_out(layout())
-        .map(Herald)
         .map_err(|error| error.reason().to_owned())
 }
 

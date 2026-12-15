@@ -328,7 +328,8 @@ mod conformance {
         assert_eq!(
             pollster::block_on(records.read("ledger/a.json")),
             Err(StoreError::Unavailable {
-                reason: "the key-value store could not be reached: DynamoDB answered 400 ResourceNotFoundException".to_owned()
+                reason: "the store refused: DynamoDB answered 400 ResourceNotFoundException"
+                    .to_owned()
             })
         );
         model.model.lock().unwrap().fail =
@@ -336,7 +337,7 @@ mod conformance {
         assert_eq!(
             pollster::block_on(records.write("ledger/a.json", b"{}", None)),
             Err(StoreError::Unavailable {
-                reason: "the key-value store could not be reached: DynamoDB answered 500 InternalServerError".to_owned()
+                reason: "DynamoDB answered 500 InternalServerError".to_owned()
             })
         );
         model.model.lock().unwrap().fail = None;
@@ -347,7 +348,8 @@ mod conformance {
         assert_eq!(
             pollster::block_on(records.read("ledger/x.json")),
             Err(StoreError::Unavailable {
-                reason: "the key-value store could not be reached: the table holds an item that is not this store's".to_owned()
+                reason: "the store refused: the table holds an item that is not this store's"
+                    .to_owned()
             })
         );
     }

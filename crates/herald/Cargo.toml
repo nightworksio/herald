@@ -67,6 +67,7 @@ herald-store-git-branch.workspace = true
 herald-store-postgres.workspace = true
 herald-testing.workspace = true
 jsonschema.workspace = true
+lunarlight-store.workspace = true
 pollster.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true

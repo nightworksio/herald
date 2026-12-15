@@ -296,6 +296,7 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-pace",
  "lunarlight-secret",
+ "lunarlight-store",
  "pulldown-cmark",
  "serde_json",
  "url",
@@ -532,6 +533,7 @@ dependencies = [
  "lunarlight-clock",
  "lunarlight-http",
  "lunarlight-secret",
+ "lunarlight-store",
 ]
 
 [[package]]
@@ -540,7 +542,6 @@ version = "0.3.1"
 dependencies = [
  "herald-ports",
  "lunarlight-crypto",
- "lunarlight-store",
 ]
 
 [[package]]
@@ -604,6 +605,7 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-pace",
  "lunarlight-secret",
+ "lunarlight-store",
  "zeroize",
 ]
 
@@ -618,6 +620,7 @@ dependencies = [
  "jiff",
  "lunarlight-http",
  "lunarlight-secret",
+ "lunarlight-store",
  "serde",
  "serde_json",
  "sha2",
@@ -761,7 +764,6 @@ dependencies = [
  "herald-aws",
  "herald-core",
  "herald-kinds",
- "herald-lunarlight",
  "herald-ports",
  "herald-records",
  "lunarlight-clock",

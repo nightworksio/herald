@@ -23,6 +23,7 @@ jiff.workspace = true
 lunarlight-clock.workspace = true
 lunarlight-http.workspace = true
 lunarlight-secret.workspace = true
+lunarlight-store.workspace = true
 zeroize.workspace = true
 
 [features]
@@ -30,7 +31,6 @@ conformance = ["dep:herald-records", "dep:herald-testing"]
 models = ["herald-compose/models"]
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-herald-lunarlight.workspace = true
 herald-records = { workspace = true, optional = true }
 herald-testing = { workspace = true, optional = true }
 js-sys = "0.3"

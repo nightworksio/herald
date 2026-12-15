@@ -1,6 +1,6 @@
 //! Numbers as they cross between Rust and JavaScript, exactly or not at all.
 
-use herald_ports::EXACT_INTEGER;
+use lunarlight_store::EXACT_INTEGER;
 
 /// The largest whole number JavaScript counts exactly, as a JavaScript
 /// number.

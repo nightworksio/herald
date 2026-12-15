@@ -1,4 +1,5 @@
-use herald_ports::{Changed, Parameters, RecordOptions, Sql, Statement, StoreError, Value};
+use herald_ports::{RecordOptions, StoreError};
+use lunarlight_store::{Answer, Dialect, Sql, Statement, Value};
 
 use crate::record_store::RecordStore;
 use crate::records::{Blob, RecordBackend, Wrote};
@@ -12,34 +13,45 @@ const META: &str = "CREATE TABLE IF NOT EXISTS herald_meta (id INTEGER PRIMARY K
 /// The statement that reads the layout.
 const LAID_OUT: &str = "SELECT layout FROM herald_meta";
 
-/// The SQL a database speaks: SQLite's, as Cloudflare D1 speaks it too, or
-/// Postgres's.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Dialect {
-    /// SQLite's.
-    Sqlite,
-    /// Postgres's.
-    Postgres,
-}
-
-impl Dialect {
-    /// How its statements name their parameters.
-    #[must_use]
-    pub const fn parameters(self) -> Parameters {
-        match self {
-            Self::Sqlite => Parameters::Question,
-            Self::Postgres => Parameters::Dollar,
-        }
-    }
-
-    /// How a statement names its parameter at `place`, counted from 1.
-    fn at(self, place: u8) -> String {
-        self.parameters().at(place)
-    }
-
+/// The statements herald keeps its records with, as a database's dialect
+/// writes each.
+pub(crate) trait Statements: Copy {
     /// The table records are kept in, its paths ordered byte by byte so a
     /// directory is one range of them.
-    pub(crate) const fn records(self) -> &'static str {
+    fn records(self) -> &'static str;
+
+    /// An expression the database evaluates to a new random epoch, 32 hex
+    /// digits.
+    fn epoch(self) -> &'static str;
+
+    /// The statement that names the layout where nothing names one yet.
+    fn laid(self) -> String;
+
+    /// The statement that reads the record at a path.
+    fn read(self) -> String;
+
+    /// The statement that lists the paths within a range.
+    fn listed(self) -> String;
+
+    /// The statement that writes a record where its path holds none.
+    fn made(self) -> String;
+
+    /// The statement that replaces a record where it is still the one read.
+    fn replaced(self) -> String;
+
+    /// The statement that removes a record where it is still the one read.
+    fn removed(self) -> String;
+
+    /// The statement that reads the version a path holds.
+    fn versioned(self) -> String;
+
+    /// Every statement [`SqlRecords`] runs in it: the only ones a store
+    /// endpoint takes (ADR-0119).
+    fn statements(self) -> Vec<String>;
+}
+
+impl Statements for Dialect {
+    fn records(self) -> &'static str {
         match self {
             Self::Sqlite => {
                 "CREATE TABLE IF NOT EXISTS herald_records (path TEXT PRIMARY KEY, body TEXT NOT NULL, epoch TEXT NOT NULL, version BIGINT NOT NULL)"
@@ -50,33 +62,28 @@ impl Dialect {
         }
     }
 
-    /// An expression the database evaluates to a new random epoch, 32 hex
-    /// digits.
-    const fn epoch(self) -> &'static str {
+    fn epoch(self) -> &'static str {
         match self {
             Self::Sqlite => "lower(hex(randomblob(16)))",
             Self::Postgres => "replace(gen_random_uuid()::text, '-', '')",
         }
     }
 
-    /// The statement that names the layout where nothing names one yet.
-    pub(crate) fn laid(self) -> String {
+    fn laid(self) -> String {
         format!(
             "INSERT INTO herald_meta (id, layout) SELECT 1, {} WHERE NOT EXISTS (SELECT 1 FROM herald_meta) ON CONFLICT (id) DO NOTHING",
             self.at(1)
         )
     }
 
-    /// The statement that reads the record at a path.
-    pub(crate) fn read(self) -> String {
+    fn read(self) -> String {
         format!(
             "SELECT body, epoch, version FROM herald_records WHERE path = {}",
             self.at(1)
         )
     }
 
-    /// The statement that lists the paths within a range.
-    pub(crate) fn listed(self) -> String {
+    fn listed(self) -> String {
         format!(
             "SELECT path FROM herald_records WHERE path >= {} AND path < {} ORDER BY path",
             self.at(1),
@@ -84,8 +91,7 @@ impl Dialect {
         )
     }
 
-    /// The statement that writes a record where its path holds none.
-    pub(crate) fn made(self) -> String {
+    fn made(self) -> String {
         format!(
             "INSERT INTO herald_records (path, body, epoch, version) VALUES ({}, {}, {}, 1) ON CONFLICT (path) DO NOTHING",
             self.at(1),
@@ -94,8 +100,7 @@ impl Dialect {
         )
     }
 
-    /// The statement that replaces a record where it is still the one read.
-    pub(crate) fn replaced(self) -> String {
+    fn replaced(self) -> String {
         format!(
             "UPDATE herald_records SET body = {}, version = version + 1 WHERE path = {} AND epoch = {} AND version = {}",
             self.at(2),
@@ -105,8 +110,7 @@ impl Dialect {
         )
     }
 
-    /// The statement that removes a record where it is still the one read.
-    pub(crate) fn removed(self) -> String {
+    fn removed(self) -> String {
         format!(
             "DELETE FROM herald_records WHERE path = {} AND epoch = {} AND version = {}",
             self.at(1),
@@ -115,18 +119,14 @@ impl Dialect {
         )
     }
 
-    /// The statement that reads the version a path holds.
-    pub(crate) fn versioned(self) -> String {
+    fn versioned(self) -> String {
         format!(
             "SELECT version FROM herald_records WHERE path = {}",
             self.at(1)
         )
     }
 
-    /// Every statement [`SqlRecords`] runs in it: the only ones a store
-    /// endpoint takes (ADR-0119).
-    #[must_use]
-    pub fn statements(self) -> Vec<String> {
+    fn statements(self) -> Vec<String> {
         vec![
             META.to_owned(),
             self.laid(),
@@ -160,18 +160,17 @@ fn parsed(token: &str) -> Option<(String, i64)> {
 #[derive(Debug)]
 pub struct SqlRecords<S> {
     sql: S,
-    dialect: Dialect,
 }
 
 fn text(value: &str) -> Value {
     Value::Text(value.to_owned())
 }
 
-fn changed(answers: &[Changed], index: usize) -> u64 {
+fn changed(answers: &[Answer], index: usize) -> u64 {
     answers.get(index).map_or(0, |answer| answer.changed)
 }
 
-fn rows(answers: Vec<Changed>, index: usize) -> Vec<Vec<Value>> {
+fn rows(answers: Vec<Answer>, index: usize) -> Vec<Vec<Value>> {
     answers
         .into_iter()
         .nth(index)
@@ -191,32 +190,30 @@ fn written(wrote: bool) -> Wrote {
 pub type SqlStore<S> = RecordStore<SqlRecords<S>>;
 
 impl<S: Sql> SqlRecords<S> {
-    /// The store kept in `sql`, in `dialect`, with its tables made where
-    /// they are missing, keeping its records as `options` say (ADR-0005).
+    /// The store kept in `sql`, in the dialect it speaks, with its tables
+    /// made where they are missing, keeping its records as `options` say
+    /// (ADR-0005).
     ///
     /// # Errors
     ///
     /// When the database cannot be reached, or a newer herald laid its
     /// tables out.
-    pub async fn kept(
-        sql: S,
-        dialect: Dialect,
-        options: RecordOptions,
-    ) -> Result<SqlStore<S>, StoreError> {
-        Self::open(sql, dialect)
+    pub async fn kept(sql: S, options: RecordOptions) -> Result<SqlStore<S>, StoreError> {
+        Self::open(sql)
             .await
             .map(|records| RecordStore::new(records).with(options))
     }
 
-    /// The records `sql` keeps, in `dialect`, with their tables made where
-    /// they are missing.
+    /// The records `sql` keeps, in the dialect it speaks, with their tables
+    /// made where they are missing.
     ///
     /// # Errors
     ///
     /// When the database cannot be reached, or a newer herald laid its
     /// tables out.
-    pub async fn open(sql: S, dialect: Dialect) -> Result<Self, StoreError> {
-        let records = Self { sql, dialect };
+    pub async fn open(sql: S) -> Result<Self, StoreError> {
+        let dialect = sql.dialect();
+        let records = Self { sql };
         let answers = records
             .run(vec![
                 Statement::change(META, vec![]),
@@ -243,11 +240,11 @@ impl<S: Sql> SqlRecords<S> {
         }
     }
 
-    async fn run(&self, statements: Vec<Statement>) -> Result<Vec<Changed>, StoreError> {
+    async fn run(&self, statements: Vec<Statement>) -> Result<Vec<Answer>, StoreError> {
         self.sql
             .transaction(statements)
             .await
-            .map_err(StoreError::unavailable)
+            .map_err(StoreError::from)
     }
 }
 
@@ -255,7 +252,7 @@ impl<S: Sql> RecordBackend for SqlRecords<S> {
     async fn read(&self, path: &str) -> Result<Option<Blob>, StoreError> {
         let answers = self
             .run(vec![Statement::query(
-                self.dialect.read(),
+                self.sql.dialect().read(),
                 vec![text(path)],
             )])
             .await?;
@@ -281,7 +278,7 @@ impl<S: Sql> RecordBackend for SqlRecords<S> {
     async fn list(&self, directory: &str) -> Result<Vec<String>, StoreError> {
         let answers = self
             .run(vec![Statement::query(
-                self.dialect.listed(),
+                self.sql.dialect().listed(),
                 vec![
                     text(&format!("{directory}/")),
                     text(&format!("{directory}0")),
@@ -306,13 +303,13 @@ impl<S: Sql> RecordBackend for SqlRecords<S> {
         let body = std::str::from_utf8(bytes)
             .map_err(|_| StoreError::corrupt("a record is not UTF-8 text"))?;
         let statement = match replacing {
-            None => Statement::change(self.dialect.made(), vec![text(path), text(body)]),
+            None => Statement::change(self.sql.dialect().made(), vec![text(path), text(body)]),
             Some(replaced) => {
                 let Some((epoch, version)) = parsed(replaced) else {
                     return Ok(Wrote::Conflict);
                 };
                 Statement::change(
-                    self.dialect.replaced(),
+                    self.sql.dialect().replaced(),
                     vec![
                         text(path),
                         text(body),
@@ -333,10 +330,10 @@ impl<S: Sql> RecordBackend for SqlRecords<S> {
         let answers = self
             .run(vec![
                 Statement::change(
-                    self.dialect.removed(),
+                    self.sql.dialect().removed(),
                     vec![text(path), text(&epoch), Value::Integer(version)],
                 ),
-                Statement::query(self.dialect.versioned(), vec![text(path)]),
+                Statement::query(self.sql.dialect().versioned(), vec![text(path)]),
             ])
             .await?;
         Ok(written(
@@ -347,40 +344,30 @@ impl<S: Sql> RecordBackend for SqlRecords<S> {
 
 #[cfg(test)]
 mod tests {
-    use herald_ports::{Held, Keeper as _, SqlError};
+    use herald_ports::{Held, Keeper as _};
     use herald_testing::ScriptedSql;
 
     use super::*;
 
-    fn opened() -> ScriptedSql {
-        ScriptedSql::default().answering(Ok(vec![
-            Changed::default(),
-            Changed::default(),
-            Changed::default(),
-            Changed {
-                rows: vec![vec![Value::Integer(LAYOUT)]],
-                changed: 0,
-            },
+    fn opened(dialect: Dialect) -> ScriptedSql {
+        ScriptedSql::speaking(dialect).answering(Ok(vec![
+            Answer::default(),
+            Answer::default(),
+            Answer::default(),
+            Answer::rows(vec![vec![Value::Integer(LAYOUT)]]),
         ]))
     }
 
     #[test]
     fn a_database_that_cannot_be_reached_keeps_no_store_and_one_that_can_does() {
-        let unreachable = ScriptedSql::default().answering(Err(SqlError::unavailable("down")));
+        let unreachable = ScriptedSql::default()
+            .answering(Err(lunarlight_store::StoreError::unavailable("down")));
         assert_eq!(
-            pollster::block_on(SqlRecords::kept(
-                unreachable,
-                Dialect::Sqlite,
-                RecordOptions::default()
-            ))
-            .err(),
-            Some(StoreError::unavailable(
-                "the database refused the statements: down"
-            ))
+            pollster::block_on(SqlRecords::kept(unreachable, RecordOptions::default())).err(),
+            Some(StoreError::unavailable("down"))
         );
         let kept = pollster::block_on(SqlRecords::kept(
-            opened(),
-            Dialect::Postgres,
+            opened(Dialect::Postgres),
             RecordOptions::default(),
         ))
         .unwrap();
@@ -391,8 +378,7 @@ mod tests {
     #[test]
     fn a_store_kept_with_a_key_seals_its_records() {
         let sealed = pollster::block_on(SqlRecords::kept(
-            opened(),
-            Dialect::Sqlite,
+            opened(Dialect::Sqlite),
             RecordOptions {
                 seal: Some(lunarlight_secret::Secret::named("HERALD_STORE_KEY", "k")),
                 ..RecordOptions::default()
@@ -400,13 +386,120 @@ mod tests {
         ))
         .unwrap();
         let unsealed = pollster::block_on(SqlRecords::kept(
-            opened(),
-            Dialect::Sqlite,
+            opened(Dialect::Sqlite),
             RecordOptions::default(),
         ))
         .unwrap();
         assert!(format!("{sealed:?}").contains("seal: Some("));
         assert!(format!("{unsealed:?}").contains("seal: None"));
+    }
+
+    fn written(dialect: Dialect) -> Vec<Vec<Statement>> {
+        let sql = opened(dialect)
+            .answering(Ok(vec![Answer::rows(Vec::new())]))
+            .answering(Ok(vec![Answer::rows(Vec::new())]))
+            .answering(Ok(vec![Answer::changed(1)]))
+            .answering(Ok(vec![Answer::changed(1)]))
+            .answering(Ok(vec![Answer::changed(1), Answer::rows(Vec::new())]));
+        let records = pollster::block_on(SqlRecords::open(sql)).unwrap();
+        pollster::block_on(async {
+            records.read("ledger/a").await.unwrap();
+            records.list("ledger").await.unwrap();
+            records.write("ledger/a", b"{\"a\":1}", None).await.unwrap();
+            records
+                .write("ledger/a", b"{}", Some("0f3a.4"))
+                .await
+                .unwrap();
+            records.remove("ledger/a", "0f3a.5").await.unwrap();
+        });
+        records.sql.sent()
+    }
+
+    #[test]
+    fn each_statement_and_value_a_database_is_sent_is_as_herald_has_always_written_it() {
+        let text = |value: &str| Value::Text(value.to_owned());
+        for (dialect, at, path, epoch) in [
+            (
+                Dialect::Sqlite,
+                ["?1", "?2", "?3", "?4"],
+                "path TEXT PRIMARY KEY",
+                "lower(hex(randomblob(16)))",
+            ),
+            (
+                Dialect::Postgres,
+                ["$1", "$2", "$3", "$4"],
+                "path TEXT COLLATE \"C\" PRIMARY KEY",
+                "replace(gen_random_uuid()::text, '-', '')",
+            ),
+        ] {
+            let [one, two, three, four] = at;
+            assert_eq!(
+                written(dialect),
+                [
+                    vec![
+                        Statement::change(
+                            "CREATE TABLE IF NOT EXISTS herald_meta (id INTEGER PRIMARY KEY CHECK (id = 1), layout BIGINT NOT NULL)",
+                            vec![]
+                        ),
+                        Statement::change(
+                            format!(
+                                "INSERT INTO herald_meta (id, layout) SELECT 1, {one} WHERE NOT EXISTS (SELECT 1 FROM herald_meta) ON CONFLICT (id) DO NOTHING"
+                            ),
+                            vec![Value::Integer(2)]
+                        ),
+                        Statement::change(
+                            format!(
+                                "CREATE TABLE IF NOT EXISTS herald_records ({path}, body TEXT NOT NULL, epoch TEXT NOT NULL, version BIGINT NOT NULL)"
+                            ),
+                            vec![]
+                        ),
+                        Statement::query("SELECT layout FROM herald_meta", vec![]),
+                    ],
+                    vec![Statement::query(
+                        format!(
+                            "SELECT body, epoch, version FROM herald_records WHERE path = {one}"
+                        ),
+                        vec![text("ledger/a")]
+                    )],
+                    vec![Statement::query(
+                        format!(
+                            "SELECT path FROM herald_records WHERE path >= {one} AND path < {two} ORDER BY path"
+                        ),
+                        vec![text("ledger/"), text("ledger0")]
+                    )],
+                    vec![Statement::change(
+                        format!(
+                            "INSERT INTO herald_records (path, body, epoch, version) VALUES ({one}, {two}, {epoch}, 1) ON CONFLICT (path) DO NOTHING"
+                        ),
+                        vec![text("ledger/a"), text("{\"a\":1}")]
+                    )],
+                    vec![Statement::change(
+                        format!(
+                            "UPDATE herald_records SET body = {two}, version = version + 1 WHERE path = {one} AND epoch = {three} AND version = {four}"
+                        ),
+                        vec![
+                            text("ledger/a"),
+                            text("{}"),
+                            text("0f3a"),
+                            Value::Integer(4)
+                        ]
+                    )],
+                    vec![
+                        Statement::change(
+                            format!(
+                                "DELETE FROM herald_records WHERE path = {one} AND epoch = {two} AND version = {three}"
+                            ),
+                            vec![text("ledger/a"), text("0f3a"), Value::Integer(5)]
+                        ),
+                        Statement::query(
+                            format!("SELECT version FROM herald_records WHERE path = {one}"),
+                            vec![text("ledger/a")]
+                        ),
+                    ],
+                ],
+                "{dialect:?}"
+            );
+        }
     }
 
     #[test]

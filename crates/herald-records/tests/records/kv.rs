@@ -6,9 +6,10 @@
     reason = "the fakes answer at once, and are written as the async trait they fake"
 )]
 
-use herald_ports::{Kv, KvError, Pair, Stamped, StoreError, Versionstamp};
+use herald_ports::StoreError;
 use herald_records::{KvRecords, RecordBackend, RecordStore, Wrote};
 use herald_testing::{FakeKv, keyring_conformance, store_conformance};
+use lunarlight_store::{Kv, Pair, Stamped, Versionstamp};
 
 #[test]
 fn a_directory_lists_what_it_holds_and_not_a_record_of_its_own_name() {
@@ -77,17 +78,48 @@ fn records_are_kept_under_the_prefix_and_listed_below_their_directory() {
     assert_eq!(pollster::block_on(records.read("ledger/a")), Ok(None));
 }
 
+#[test]
+fn each_key_value_and_versionstamp_a_store_is_sent_is_as_herald_has_always_written_it() {
+    let kv = FakeKv::default();
+    let records = KvRecords::new(&kv, "/apps/herald/");
+    assert_eq!(
+        pollster::block_on(records.write("ledger/a/b.json", b"{\"a\":1}", None)),
+        Ok(Wrote::Written)
+    );
+    let key = ["apps", "herald", "ledger", "a", "b.json"].map(str::to_owned);
+    assert_eq!(
+        pollster::block_on(kv.list(&[])),
+        Ok(vec![Pair {
+            key: key.to_vec(),
+            value: b"{\"a\":1}".to_vec(),
+        }])
+    );
+    let stamped = pollster::block_on(kv.get(&key)).unwrap().unwrap();
+    let read = pollster::block_on(records.read("ledger/a/b.json"))
+        .unwrap()
+        .unwrap();
+    assert_eq!(read.token, stamped.versionstamp.0);
+    assert_eq!(
+        pollster::block_on(records.write("ledger/a/b.json", b"[]", Some(&read.token))),
+        Ok(Wrote::Written)
+    );
+    assert_eq!(
+        pollster::block_on(kv.get(&key))
+            .unwrap()
+            .map(|stamped| stamped.value),
+        Some(b"[]".to_vec())
+    );
+}
+
 #[derive(Debug)]
 struct Down;
 
-fn down() -> KvError {
-    KvError::Unavailable {
-        reason: "down".to_owned(),
-    }
+fn down() -> lunarlight_store::StoreError {
+    lunarlight_store::StoreError::unavailable("down")
 }
 
 impl Kv for Down {
-    async fn get(&self, _: &[String]) -> Result<Option<Stamped>, KvError> {
+    async fn get(&self, _: &[String]) -> Result<Option<Stamped>, lunarlight_store::StoreError> {
         Err(down())
     }
 
@@ -96,15 +128,19 @@ impl Kv for Down {
         _: &[String],
         _: Vec<u8>,
         _: Option<Versionstamp>,
-    ) -> Result<Option<Versionstamp>, KvError> {
+    ) -> Result<Option<Versionstamp>, lunarlight_store::StoreError> {
         Err(down())
     }
 
-    async fn delete_if(&self, _: &[String], _: Versionstamp) -> Result<bool, KvError> {
+    async fn delete_if(
+        &self,
+        _: &[String],
+        _: Versionstamp,
+    ) -> Result<bool, lunarlight_store::StoreError> {
         Ok(false)
     }
 
-    async fn list(&self, _: &[String]) -> Result<Vec<Pair>, KvError> {
+    async fn list(&self, _: &[String]) -> Result<Vec<Pair>, lunarlight_store::StoreError> {
         Err(down())
     }
 }
@@ -113,7 +149,7 @@ impl Kv for Down {
 struct Refusing;
 
 impl Kv for Refusing {
-    async fn get(&self, _: &[String]) -> Result<Option<Stamped>, KvError> {
+    async fn get(&self, _: &[String]) -> Result<Option<Stamped>, lunarlight_store::StoreError> {
         Ok(None)
     }
 
@@ -122,15 +158,19 @@ impl Kv for Refusing {
         _: &[String],
         _: Vec<u8>,
         _: Option<Versionstamp>,
-    ) -> Result<Option<Versionstamp>, KvError> {
+    ) -> Result<Option<Versionstamp>, lunarlight_store::StoreError> {
         Ok(None)
     }
 
-    async fn delete_if(&self, _: &[String], _: Versionstamp) -> Result<bool, KvError> {
+    async fn delete_if(
+        &self,
+        _: &[String],
+        _: Versionstamp,
+    ) -> Result<bool, lunarlight_store::StoreError> {
         Err(down())
     }
 
-    async fn list(&self, _: &[String]) -> Result<Vec<Pair>, KvError> {
+    async fn list(&self, _: &[String]) -> Result<Vec<Pair>, lunarlight_store::StoreError> {
         Ok(vec![Pair {
             key: Vec::new(),
             value: Vec::new(),
@@ -140,7 +180,7 @@ impl Kv for Refusing {
 
 fn unavailable<T>() -> Result<T, StoreError> {
     Err(StoreError::Unavailable {
-        reason: "the key-value store could not be reached: down".to_owned(),
+        reason: "down".to_owned(),
     })
 }
 

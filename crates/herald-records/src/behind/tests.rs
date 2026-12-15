@@ -1,7 +1,8 @@
-use herald_ports::SqlError;
 use herald_testing::{ScriptedHttp, ScriptedSql};
 use lunarlight_http::{Headers, Response};
 use lunarlight_secret::Secret;
+
+use lunarlight_store::FailedKind;
 
 use super::*;
 
@@ -32,7 +33,7 @@ fn a_transaction_is_one_request_carrying_its_statements_and_reads_back_each_answ
     let answers = pollster::block_on(sent.transaction(vec![read("ledger/a.json")])).unwrap();
     assert_eq!(
         answers,
-        [Changed {
+        [Answer {
             rows: vec![
                 vec![
                     Value::Text("{}".to_owned()),
@@ -76,25 +77,27 @@ fn a_refusal_a_body_that_is_no_answer_or_a_short_answer_is_the_database_unavaila
     };
     assert_eq!(
         refused(answered(401, "herald does not take this request\n")),
-        SqlError::unavailable(format!(
+        StoreError::unavailable(format!(
             "the store endpoint {URL} answered 401: herald does not take this request; {UNTOKENED}"
         ))
     );
     assert_eq!(
         refused(answered(404, "herald has no such path")),
-        SqlError::unavailable(format!(
+        StoreError::unavailable(format!(
             "the store endpoint {URL} answered 404: herald has no such path; {UNFRONTED}"
         ))
     );
     let long = "x".repeat(SHOWN * 2);
     assert_eq!(
         refused(answered(503, &long)),
-        SqlError::unavailable(format!(
+        StoreError::unavailable(format!(
             "the store endpoint {URL} answered 503: {}",
             "x".repeat(SHOWN)
         ))
     );
-    let SqlError::Unavailable { reason } = refused(answered(200, "<html>"));
+    let unread = refused(answered(200, "<html>"));
+    let reason = unread.reason();
+    assert_eq!(unread.failed(), FailedKind::Unavailable);
     assert!(
         reason.starts_with(&format!(
             "the store endpoint {URL} answered no transaction: "
@@ -103,12 +106,14 @@ fn a_refusal_a_body_that_is_no_answer_or_a_short_answer_is_the_database_unavaila
     );
     assert_eq!(
         refused(answered(200, r#"{"answers":[]}"#)),
-        SqlError::unavailable(format!(
+        StoreError::unavailable(format!(
             "the store endpoint {URL} answered 0 statements of 1"
         ))
     );
-    let SqlError::Unavailable { reason } =
+    let unreached =
         pollster::block_on(behind(Vec::new()).transaction(vec![read("a")])).unwrap_err();
+    let reason = unreached.reason();
+    assert_eq!(unreached.failed(), FailedKind::Unavailable);
     assert!(
         reason.starts_with(&format!("the store endpoint {URL} could not be reached: ")),
         "{reason}"
@@ -118,7 +123,7 @@ fn a_refusal_a_body_that_is_no_answer_or_a_short_answer_is_the_database_unavaila
 #[test]
 fn the_endpoint_runs_herald_s_statements_in_one_transaction_and_answers_each() {
     let sql = ScriptedSql::default().answering(Ok(vec![
-        Changed {
+        Answer {
             rows: vec![vec![
                 Value::Text("{}".to_owned()),
                 Value::Null,
@@ -126,21 +131,21 @@ fn the_endpoint_runs_herald_s_statements_in_one_transaction_and_answers_each() {
             ]],
             changed: 0,
         },
-        Changed {
+        Answer {
             rows: Vec::new(),
             changed: 1,
         },
     ]));
-    let served = Served {
-        sql: &sql,
-        dialect: Dialect::Sqlite,
-    };
+    let served = Served { sql: &sql };
     let written = Statement::change(
         Dialect::Sqlite.made(),
         vec![Value::Text("a".to_owned()), Value::Text("{}".to_owned())],
     );
     let asked = serde_json::to_vec(&Transaction {
-        statements: vec![Wired::from(read("a")), Wired::from(written.clone())],
+        statements: vec![
+            Wired::try_from(read("a")).unwrap(),
+            Wired::try_from(written.clone()).unwrap(),
+        ],
     })
     .unwrap();
     let answer = pollster::block_on(served.answer(&asked)).unwrap();
@@ -157,10 +162,7 @@ fn the_endpoint_runs_herald_s_statements_in_one_transaction_and_answers_each() {
 #[test]
 fn the_endpoint_runs_nothing_for_a_statement_not_herald_s_or_a_body_that_is_no_transaction() {
     let sql = ScriptedSql::default();
-    let served = Served {
-        sql: &sql,
-        dialect: Dialect::Sqlite,
-    };
+    let served = Served { sql: &sql };
     let foreign = serde_json::json!({"statements": [
         {"sql": "SELECT body, epoch, version FROM herald_records WHERE path = ?1", "params": ["a"], "answers": "rows"},
         {"sql": "DROP TABLE herald_records", "params": [], "answers": "changes"},
@@ -172,12 +174,10 @@ fn the_endpoint_runs_nothing_for_a_statement_not_herald_s_or_a_body_that_is_no_t
         Unserved::Foreign.to_string(),
         "a statement is not one herald keeps its records with"
     );
-    let postgres = Served {
-        sql: &sql,
-        dialect: Dialect::Postgres,
-    };
+    let postgres_sql = ScriptedSql::speaking(Dialect::Postgres);
+    let postgres = Served { sql: &postgres_sql };
     let sqlite = serde_json::to_vec(&Transaction {
-        statements: vec![Wired::from(read("a"))],
+        statements: vec![Wired::try_from(read("a")).unwrap()],
     })
     .unwrap();
     assert_eq!(
@@ -205,21 +205,42 @@ fn the_endpoint_runs_nothing_for_a_statement_not_herald_s_or_a_body_that_is_no_t
 
 #[test]
 fn a_database_the_endpoint_cannot_reach_is_answered_unavailable() {
-    let sql = ScriptedSql::default().answering(Err(SqlError::unavailable("locked")));
-    let served = Served {
-        sql: &sql,
-        dialect: Dialect::Sqlite,
-    };
+    let sql = ScriptedSql::default().answering(Err(StoreError::unavailable("locked")));
+    let served = Served { sql: &sql };
     let asked = serde_json::to_vec(&Transaction {
-        statements: vec![Wired::from(read("a"))],
+        statements: vec![Wired::try_from(read("a")).unwrap()],
     })
     .unwrap();
     let refused = pollster::block_on(served.answer(&asked)).unwrap_err();
     assert_eq!(refused.status(), status::UNAVAILABLE);
     assert_eq!(
         refused.to_string(),
-        "the database refused the statements: locked"
+        "the store could not be reached: locked"
     );
+}
+
+#[test]
+fn bytes_are_neither_sent_to_the_endpoint_nor_answered_by_it() {
+    let bytes = Statement::query(Dialect::Sqlite.read(), vec![Value::Bytes(b"a".to_vec())]);
+    let unsent = pollster::block_on(behind(Vec::new()).transaction(vec![bytes])).unwrap_err();
+    assert_eq!(unsent, StoreError::refused(BYTES));
+    let sql = ScriptedSql::default().answering(Ok(vec![Answer::rows(vec![vec![Value::Bytes(
+        b"{}".to_vec(),
+    )]])]));
+    let served = Served { sql: &sql };
+    let asked = serde_json::to_vec(&Transaction {
+        statements: vec![Wired::try_from(read("a")).unwrap()],
+    })
+    .unwrap();
+    assert_eq!(
+        pollster::block_on(served.answer(&asked)),
+        Err(Unserved::Refused(StoreError::refused(BYTES)))
+    );
+}
+
+#[test]
+fn a_store_endpoint_s_database_speaks_sqlite() {
+    assert_eq!(behind(Vec::new()).dialect(), Dialect::Sqlite);
 }
 
 #[test]
@@ -249,9 +270,6 @@ fn a_store_behind_or_served_shows_where_and_how_and_never_its_token_or_database(
         format!("Behind {{ url: {URL:?}, .. }}")
     );
     let sql = ScriptedSql::default();
-    let served = Served {
-        sql: &sql,
-        dialect: Dialect::Sqlite,
-    };
+    let served = Served { sql: &sql };
     assert_eq!(format!("{served:?}"), "Served { dialect: Sqlite, .. }");
 }

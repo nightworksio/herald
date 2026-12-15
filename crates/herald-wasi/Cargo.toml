@@ -50,6 +50,7 @@ herald-compose = { workspace = true, features = ["conformance"] }
 lunarlight-clock.workspace = true
 lunarlight-http.workspace = true
 lunarlight-secret.workspace = true
+lunarlight-store.workspace = true
 
 [lints]
 workspace = true

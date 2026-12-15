@@ -17,7 +17,6 @@ herald-flows.workspace = true
 herald-config.workspace = true
 herald-crypto.workspace = true
 herald-environment.workspace = true
-herald-lunarlight.workspace = true
 herald-ports.workspace = true
 jiff.workspace = true
 lunarlight-store-fastly-kv.workspace = true
@@ -28,6 +27,7 @@ herald-compose = { workspace = true, features = ["conformance"] }
 herald-records.workspace = true
 herald-store-fastly-kv.workspace = true
 herald-testing.workspace = true
+lunarlight-store.workspace = true
 
 [dependencies]
 lunarlight-http.workspace = true

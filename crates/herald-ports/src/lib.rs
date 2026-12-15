@@ -13,7 +13,6 @@ mod heard;
 mod http;
 mod infer;
 mod keyring;
-mod kv;
 mod learned;
 mod markers;
 mod operator;
@@ -29,7 +28,7 @@ mod stream;
 pub use credential::Credential;
 pub use crypto::{CryptoError, Sealing, Signer, Verifier};
 pub use dyn_store::{DynActions, DynActivity, DynLinkKeys, DynPulls, DynRecalls, DynStore};
-pub use erased::{Boxed, DynKv, DynMarkers, DynSigner, DynSql, DynVerifier, Erased, Owned};
+pub use erased::{Boxed, DynMarkers, DynSigner, DynVerifier, Erased};
 pub use heard::{Heard, Noted, Passed, Requested, Stored, Touched};
 pub use herald_core::Algorithm;
 pub use http::{
@@ -38,7 +37,6 @@ pub use http::{
 };
 pub use infer::{Binding, DynInfer, Infer, InferError, Inference};
 pub use keyring::{Keyring, KnownKey};
-pub use kv::{Kv, KvError, Pair, Stamped, Versionstamp};
 pub use learned::Learned;
 pub use markers::{MarkedThread, Markers, MarkersError, marker};
 pub use operator::{OPERATOR_TOKEN, OperatorToken};
@@ -47,7 +45,7 @@ pub use record_options::RecordOptions;
 pub use retry::Retry;
 pub use scrub::{Kept, REDACTION, Scrubber};
 pub use socket::{Frame, Socket, Sockets};
-pub use sql::{Answers, Changed, EXACT_INTEGER, Parameters, Sql, SqlError, Statement, Value};
+pub use sql::{BYTES, unbytes};
 pub use store::{
     Actions, Activity, Admitted, Announcements, Cursors, Decisions, Deliveries, Held, Inboxes,
     Keeper, Keeping, Ledger, LinkKeys, Notes, Outboxed, Pins, Positions, Published, Pulls, Recalls,

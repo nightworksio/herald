@@ -2,10 +2,10 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::future::ready;
 
-use herald_ports::{DynSql, Kv as _, Sql as _};
 use herald_testing::{FakeClock, FakeKv, FakeSecrets, ScriptedSql};
 use jiff::Timestamp;
 use lunarlight_secret::Secrets as _;
+use lunarlight_store::{DynSql, Kv as _, Sql as _};
 
 use super::*;
 
@@ -38,16 +38,14 @@ impl Opening for Bare {
         "nonce".to_owned()
     }
 
-    fn sql<'a>(&'a self, _: SqlAt<'a>) -> Local<'a, Result<Owned<dyn DynSql>, String>> {
-        Box::pin(ready(Ok(Owned::new(
+    fn sql<'a>(&'a self, _: SqlAt<'a>) -> Local<'a, Result<Box<dyn DynSql>, String>> {
+        Box::pin(ready(Ok(
             Box::new(ScriptedSql::default()) as Box<dyn DynSql>
-        ))))
+        )))
     }
 
-    fn kv<'a>(&'a self, _: KvAt<'a>) -> Local<'a, Result<Owned<dyn DynKv>, String>> {
-        Box::pin(ready(Ok(Owned::new(
-            Box::new(FakeKv::default()) as Box<dyn DynKv>
-        ))))
+    fn kv<'a>(&'a self, _: KvAt<'a>) -> Local<'a, Result<Box<dyn DynKv>, String>> {
+        Box::pin(ready(Ok(Box::new(FakeKv::default()) as Box<dyn DynKv>)))
     }
 }
 
@@ -136,4 +134,33 @@ fn a_store_that_cannot_be_opened_says_which() {
         unopened("d1", "refused"),
         "the d1 store could not be opened: refused"
     );
+}
+
+#[test]
+fn a_database_speaks_postgres_s_sql_where_it_is_postgres_and_sqlite_s_elsewhere() {
+    let url = Secret::named("DATABASE_URL", "postgres://db/herald");
+    let wait = SignedDuration::from_secs(1);
+    assert_eq!(
+        SqlAt::Postgres {
+            url: &url,
+            connect: wait,
+            statement: wait,
+            answer: wait,
+        }
+        .dialect(),
+        Dialect::Postgres
+    );
+    for at in [
+        SqlAt::Sqlite {
+            file: Path::new("herald.sqlite"),
+            busy: wait,
+        },
+        SqlAt::D1("DB"),
+        SqlAt::DurableObject {
+            binding: "STORE",
+            object: "herald",
+        },
+    ] {
+        assert_eq!(at.dialect(), Dialect::Sqlite, "{at:?}");
+    }
 }

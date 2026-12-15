@@ -1,10 +1,11 @@
 use fastly::Backend;
 use herald_compose::{Host as _, KvAt};
-use herald_ports::{Answered as _, Base, Kv as _, Outbound, Versionstamp};
+use herald_ports::{Answered as _, Base, Outbound};
 use herald_records::KvRecords;
 use herald_testing::{kv_conformance, store_conformance};
 use lunarlight_http::{Http as _, Method, Request, UnansweredKind};
 use lunarlight_secret::{SecretError, SecretText, Secrets as _};
+use lunarlight_store::{Kv as _, Versionstamp};
 
 use super::host::{FastlyHost, StoreSecrets};
 use super::http::backend_name;

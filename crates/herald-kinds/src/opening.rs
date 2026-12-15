@@ -5,11 +5,12 @@ use std::path::Path;
 use std::pin::Pin;
 
 use herald_core::SecretRef;
-use herald_ports::{Boxed, DynKv, DynSql, DynStore, Owned};
+use herald_ports::{Boxed, DynStore};
 use jiff::SignedDuration;
 use lunarlight_clock::Clock;
 use lunarlight_http::DynHttp;
 use lunarlight_secret::{DynSecrets, Secret};
+use lunarlight_store::{Dialect, DynKv, DynSql};
 
 /// The token a store reaching GitHub falls back on, as GitHub Actions sets it.
 pub const GITHUB_TOKEN: &str = "GITHUB_TOKEN";
@@ -57,10 +58,10 @@ pub trait Opening: Send + Sync {
     fn nonce(&self) -> String;
 
     /// The database at `at`.
-    fn sql<'a>(&'a self, at: SqlAt<'a>) -> Local<'a, Result<Owned<dyn DynSql>, String>>;
+    fn sql<'a>(&'a self, at: SqlAt<'a>) -> Local<'a, Result<Box<dyn DynSql>, String>>;
 
     /// The key-value store at `at`.
-    fn kv<'a>(&'a self, at: KvAt<'a>) -> Local<'a, Result<Owned<dyn DynKv>, String>>;
+    fn kv<'a>(&'a self, at: KvAt<'a>) -> Local<'a, Result<Box<dyn DynKv>, String>>;
 
     /// The secret `name`, which the store needs as `why` says.
     fn secret<'a>(
@@ -156,6 +157,19 @@ pub enum SqlAt<'a> {
         /// The object's name.
         object: &'a str,
     },
+}
+
+impl SqlAt<'_> {
+    /// The SQL the database speaks: Postgres's for a Postgres database,
+    /// and SQLite's for every other, D1 and a Durable Object's storage
+    /// among them.
+    #[must_use]
+    pub const fn dialect(self) -> Dialect {
+        match self {
+            Self::Postgres { .. } => Dialect::Postgres,
+            Self::Sqlite { .. } | Self::D1(_) | Self::DurableObject { .. } => Dialect::Sqlite,
+        }
+    }
 }
 
 /// Where a store's key-value store is.

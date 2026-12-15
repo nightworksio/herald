@@ -250,7 +250,7 @@ fn a_sqlite_file_that_cannot_be_opened_stops_the_run() {
     let file = setup.directory.path().join("missing/herald.sqlite");
     assert!(
         stopped.err.starts_with(&format!(
-            "the sqlite store {} could not be opened: the database refused the statements: {} could not be made:",
+            "the sqlite store {} could not be opened: the store could not be reached: {} could not be made:",
             file.display(),
             file.display()
         )),
@@ -277,7 +277,7 @@ fn a_sqlite_file_that_cannot_be_opened_stops_the_run() {
     assert_eq!(
         foreign.err,
         format!(
-            "the sqlite store {} could not be opened: the database refused the statements: file is not a database
+            "the sqlite store {} could not be opened: the store refused: file is not a database
 ",
             setup.directory.path().join("other.sqlite").display()
         )
@@ -286,11 +286,11 @@ fn a_sqlite_file_that_cannot_be_opened_stops_the_run() {
 
 #[test]
 fn a_sqlite_file_a_newer_herald_laid_out_stops_the_run() {
-    use herald_ports::Sql as _;
+    use lunarlight_store::Sql as _;
     let setup = setup(&CONFIG.replace("kind = \"git-branch\"", "kind = \"sqlite\""));
     let file = setup.directory.path().join("herald.sqlite");
     let newer = herald_native::NativeSqlite::open(&file, herald_store_sqlite::BUSY).unwrap();
-    let statement = |sql: &str| herald_ports::Statement::change(sql, vec![]);
+    let statement = |sql: &str| lunarlight_store::Statement::change(sql, vec![]);
     tokio::runtime::Builder::new_current_thread()
         .build()
         .unwrap()
@@ -316,7 +316,7 @@ fn a_sqlite_file_a_newer_herald_laid_out_stops_the_run() {
 /// The URL of CI's Postgres service, scoped to a schema of `name`'s own,
 /// made empty; none where no Postgres is handed in, which CI refuses.
 fn postgres(name: &str) -> Option<String> {
-    use herald_ports::Sql as _;
+    use lunarlight_store::Sql as _;
     let url = std::env::var("HERALD_TEST_POSTGRES")
         .ok()
         .filter(|url| !url.is_empty());
@@ -343,7 +343,7 @@ fn postgres(name: &str) -> Option<String> {
                 format!("CREATE SCHEMA {schema}"),
             ]
             .into_iter()
-            .map(|sql| herald_ports::Statement::change(sql, vec![]))
+            .map(|sql| lunarlight_store::Statement::change(sql, vec![]))
             .collect(),
         )
         .await
@@ -407,7 +407,7 @@ fn a_postgres_store_that_cannot_be_reached_or_read_stops_the_run() {
     assert_eq!(unreachable.code, STOPPED);
     assert!(
         unreachable.err.starts_with(
-            "the postgres store could not be opened: the database refused the statements: "
+            "the postgres store could not be opened: the store could not be reached: "
         ),
         "{}",
         unreachable.err
@@ -416,7 +416,7 @@ fn a_postgres_store_that_cannot_be_reached_or_read_stops_the_run() {
         return;
     };
     on_tokio(async {
-        use herald_ports::Sql as _;
+        use lunarlight_store::Sql as _;
         let sql = herald_native::NativePostgres::connect(
             &lunarlight_secret::Secret::named("URL", url.as_str()),
             herald_native::Timeouts {
@@ -433,7 +433,7 @@ fn a_postgres_store_that_cannot_be_reached_or_read_stops_the_run() {
                 "INSERT INTO herald_meta VALUES (1, 3, 0)",
             ]
             .into_iter()
-            .map(|sql| herald_ports::Statement::change(sql, vec![]))
+            .map(|sql| lunarlight_store::Statement::change(sql, vec![]))
             .collect(),
         )
         .await

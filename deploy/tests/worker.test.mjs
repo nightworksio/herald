@@ -97,7 +97,7 @@ test("a Durable Object's own SQLite storage keeps every record a store keeps, an
       assert.equal(suite.status, 200, database);
     }
     const refused = await worker.dispatchFetch("http://localhost/refusing");
-    assert.equal(await refused.text(), "the store could not be reached: the database refused the statements: the database refused");
+    assert.equal(await refused.text(), "the store could not be reached: the database refused");
     assert.equal(refused.status, 500);
   });
 });

@@ -1,4 +1,4 @@
-use herald_ports::Versionstamp;
+use lunarlight_store::Versionstamp;
 
 use super::*;
 use crate::FakeKv;
@@ -38,18 +38,16 @@ fn faulty(fault: Fault) -> Faulty {
 }
 
 impl Faulty {
-    fn down(&self) -> Result<(), KvError> {
+    fn down(&self) -> Result<(), StoreError> {
         match self.fault {
-            Fault::Down => Err(KvError::Unavailable {
-                reason: "down".to_owned(),
-            }),
+            Fault::Down => Err(StoreError::unavailable("down")),
             _ => Ok(()),
         }
     }
 }
 
 impl Kv for Faulty {
-    async fn get(&self, key: &[String]) -> Result<Option<Stamped>, KvError> {
+    async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
         self.down()?;
         let found = self.inner.get(key).await?;
         Ok(match self.fault {
@@ -70,7 +68,7 @@ impl Kv for Faulty {
         key: &[String],
         value: Vec<u8>,
         expected: Option<Versionstamp>,
-    ) -> Result<Option<Versionstamp>, KvError> {
+    ) -> Result<Option<Versionstamp>, StoreError> {
         let current = self.inner.get(key).await?.map(|found| found.versionstamp);
         match self.fault {
             Fault::SetsNothing => Ok(None),
@@ -91,7 +89,7 @@ impl Kv for Faulty {
         }
     }
 
-    async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, KvError> {
+    async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
         let current = self.inner.get(key).await?.map(|found| found.versionstamp);
         let held = current.as_ref() == Some(&expected);
         match self.fault {
@@ -107,7 +105,7 @@ impl Kv for Faulty {
         }
     }
 
-    async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, KvError> {
+    async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
         let every = self.inner.list(&[]).await?;
         let under: Vec<Pair> = every
             .iter()
@@ -206,7 +204,7 @@ fn a_key_value_store_that_breaks_its_promises_is_refused() {
         ),
         (
             Fault::Down,
-            "the key-value store failed: the key-value store could not be reached: down",
+            "the key-value store failed: the store could not be reached: down",
         ),
     ];
     for (fault, failure) in cases {

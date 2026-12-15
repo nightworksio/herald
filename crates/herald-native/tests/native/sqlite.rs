@@ -2,10 +2,11 @@
 //! conformance suite every store passes.
 
 use herald_native::{NativeSql, NativeSqlite};
-use herald_ports::{Sql as _, SqlError, Statement, StoreError, Value};
-use herald_records::{Dialect, RecordBackend as _, RecordStore, SqlRecords, Wrote};
+use herald_ports::StoreError;
+use herald_records::{RecordBackend as _, RecordStore, SqlRecords, Wrote};
 use herald_testing::{keyring_conformance, sql_conformance, store_conformance};
 use jiff::SignedDuration;
+use lunarlight_store::{Dialect, Sql as _, Statement, Value};
 
 const BUSY: SignedDuration = SignedDuration::from_secs(5);
 
@@ -18,7 +19,7 @@ fn run<F: std::future::Future>(future: F) -> F::Output {
 }
 
 fn opened(sql: NativeSqlite) -> SqlRecords<NativeSqlite> {
-    run(SqlRecords::open(sql, Dialect::Sqlite)).unwrap()
+    run(SqlRecords::open(sql)).unwrap()
 }
 
 #[test]
@@ -31,17 +32,13 @@ fn a_sqlite_database_keeps_every_record_a_store_keeps() {
 
 #[test]
 fn a_sqlite_database_and_the_native_database_over_one_pass_the_database_suite() {
-    let parameters = Dialect::Sqlite.parameters();
     let file = tempfile::tempdir().unwrap();
     let opened = NativeSqlite::open(&file.path().join("herald.sqlite"), BUSY).unwrap();
-    run(sql_conformance(&opened, parameters)).unwrap();
-    run(sql_conformance(
-        &NativeSqlite::in_memory().unwrap(),
-        parameters,
-    ))
-    .unwrap();
+    run(sql_conformance(&opened)).unwrap();
+    run(sql_conformance(&NativeSqlite::in_memory().unwrap())).unwrap();
     let native = NativeSql::Sqlite(NativeSqlite::in_memory().unwrap());
-    run(sql_conformance(&native, parameters)).unwrap();
+    assert_eq!(native.dialect(), Dialect::Sqlite);
+    run(sql_conformance(&native)).unwrap();
 }
 
 #[test]
@@ -49,7 +46,6 @@ fn the_native_database_keeps_a_sqlite_file_s_records() {
     let sql = NativeSql::Sqlite(NativeSqlite::in_memory().unwrap());
     let store = run(SqlRecords::kept(
         sql,
-        Dialect::Sqlite,
         herald_ports::RecordOptions::default(),
     ))
     .unwrap();
@@ -182,7 +178,7 @@ fn a_database_another_herald_laid_out_is_refused() {
     ]))
     .unwrap();
     assert_eq!(
-        run(SqlRecords::open(newer, Dialect::Sqlite)).err(),
+        run(SqlRecords::open(newer)).err(),
         Some(StoreError::Corrupt {
             reason: "a newer herald laid the database out; run that herald or a later one"
                 .to_owned()
@@ -195,7 +191,7 @@ fn a_database_another_herald_laid_out_is_refused() {
     ]))
     .unwrap();
     assert_eq!(
-        run(SqlRecords::open(foreign, Dialect::Sqlite)).err(),
+        run(SqlRecords::open(foreign)).err(),
         Some(StoreError::Corrupt {
             reason: "the database's herald_meta table is not herald's".to_owned()
         })
@@ -236,18 +232,14 @@ fn each_statement_answers_its_rows_and_the_rows_it_changed() {
         statement("SELECT 1.5", vec![]),
     ]));
     assert_eq!(
-        refused,
-        Err(SqlError::Unavailable {
-            reason: "a column holds neither an integer nor text".to_owned()
-        })
+        refused.map_err(|error| error.to_string()),
+        Err("the store refused: a column holds neither an integer nor text".to_owned())
     );
     let count = run(sql.transaction(vec![statement("SELECT count(*) FROM t", vec![])])).unwrap();
     assert_eq!(count[0].rows, [[Value::Integer(2)]]);
     assert_eq!(
-        run(sql.transaction(vec![statement("NOT SQL", vec![])])),
-        Err(SqlError::Unavailable {
-            reason: "near \"NOT\": syntax error in NOT SQL at offset 0".to_owned()
-        })
+        run(sql.transaction(vec![statement("NOT SQL", vec![])])).map_err(|error| error.to_string()),
+        Err("the store refused: near \"NOT\": syntax error in NOT SQL at offset 0".to_owned())
     );
 }
 
@@ -255,14 +247,16 @@ fn each_statement_answers_its_rows_and_the_rows_it_changed() {
 fn a_statement_sqlite_cannot_read_is_refused_in_sqlite_s_words_with_where() {
     let sql = NativeSqlite::in_memory().unwrap();
     assert_eq!(
-        run(sql.transaction(vec![Statement::change("NOT SQL", vec![])])).err(),
-        Some(SqlError::unavailable(
-            "near \"NOT\": syntax error in NOT SQL at offset 0"
-        ))
+        run(sql.transaction(vec![Statement::change("NOT SQL", vec![])]))
+            .err()
+            .map(|error| error.to_string()),
+        Some("the store refused: near \"NOT\": syntax error in NOT SQL at offset 0".to_owned())
     );
     assert_eq!(
-        run(sql.transaction(vec![Statement::change("SELECT", vec![])])).err(),
-        Some(SqlError::unavailable("incomplete input"))
+        run(sql.transaction(vec![Statement::change("SELECT", vec![])]))
+            .err()
+            .map(|error| error.to_string()),
+        Some("the store refused: incomplete input".to_owned())
     );
 }
 
@@ -270,9 +264,9 @@ fn a_statement_sqlite_cannot_read_is_refused_in_sqlite_s_words_with_where() {
 fn a_column_of_bytes_is_one_herald_does_not_read() {
     let sql = NativeSqlite::in_memory().unwrap();
     assert_eq!(
-        run(sql.transaction(vec![Statement::query("SELECT x'00'", vec![])])).err(),
-        Some(SqlError::unavailable(
-            "a column holds neither an integer nor text"
-        ))
+        run(sql.transaction(vec![Statement::query("SELECT x'00'", vec![])]))
+            .err()
+            .map(|error| error.to_string()),
+        Some("the store refused: a column holds neither an integer nor text".to_owned())
     );
 }

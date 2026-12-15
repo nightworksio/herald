@@ -14,7 +14,7 @@ use herald_flows::{
 };
 use herald_kinds::{GITHUB_REPOSITORY, Opened};
 use herald_ports::{Base, Heard, Kept, Keyring, Outbound, Scrubber, Sockets, Store, Streams};
-use herald_records::{Dialect, Memory, MemoryKeyring, RecordStore};
+use herald_records::{Memory, MemoryKeyring, RecordStore};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::{Clock as _, Timer};
 
@@ -43,7 +43,7 @@ pub struct Composed<'o, H: Host + 'o> {
     host: Arc<H>,
     config: Config,
     records: OpenedRecords<'o>,
-    served: Option<(H::Sql, Dialect)>,
+    served: Option<H::Sql>,
     connected: Connected<Counted<H::Http>>,
     public: Capped<Counted<H::Http>>,
     streams: Box<dyn Streams + Send>,
@@ -758,10 +758,7 @@ impl<H: Host, W: Through<H>> Keying<'_, '_, H, W> {
             served: composed
                 .served
                 .as_ref()
-                .map(|(sql, dialect)| herald_records::Served {
-                    sql,
-                    dialect: *dialect,
-                }),
+                .map(|sql| herald_records::Served { sql }),
         };
         let run = format!("{}/{}", composed.run, host.nonce());
         let done = self.work.through(&serving, &run).await;

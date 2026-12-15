@@ -3,7 +3,7 @@
 //! passes, its compare-and-set as the database's own (ADR-0119).
 
 use herald_native::NativeSqlite;
-use herald_records::{Behind, Dialect, RecordStore, Served, SqlRecords};
+use herald_records::{Behind, RecordStore, Served, SqlRecords};
 use herald_testing::{keyring_conformance, store_conformance};
 use lunarlight_http::{Headers, Http, HttpError, Request, Response};
 use lunarlight_secret::Secret;
@@ -34,10 +34,7 @@ impl Http for Endpoint {
         if !presented {
             return Ok(Response::new(401, Headers::new(), Vec::new()));
         }
-        let served = Served {
-            sql: &self.sql,
-            dialect: Dialect::Sqlite,
-        };
+        let served = Served { sql: &self.sql };
         Ok(match served.answer(&request.body).await {
             Ok(body) => Response::new(200, Headers::new(), body),
             Err(unserved) => Response::new(
@@ -61,9 +58,9 @@ fn behind(token: &str) -> Behind<Endpoint> {
 
 #[test]
 fn records_kept_behind_a_store_endpoint_pass_the_suite_every_store_passes() {
-    let records = run(SqlRecords::open(behind(TOKEN), Dialect::Sqlite)).unwrap();
+    let records = run(SqlRecords::open(behind(TOKEN))).unwrap();
     run(store_conformance(&RecordStore::new(records))).unwrap();
-    let keys = run(SqlRecords::open(behind(TOKEN), Dialect::Sqlite)).unwrap();
+    let keys = run(SqlRecords::open(behind(TOKEN))).unwrap();
     run(keyring_conformance(&RecordStore::new(keys))).unwrap();
 }
 
@@ -71,7 +68,6 @@ fn records_kept_behind_a_store_endpoint_pass_the_suite_every_store_passes() {
 fn records_behind_a_store_endpoint_are_sealed_as_the_server_s_own_are() {
     let sealed = run(SqlRecords::kept(
         behind(TOKEN),
-        Dialect::Sqlite,
         herald_ports::RecordOptions {
             seal: Some(Secret::named("HERALD_STORE_KEY", "a key")),
             ..herald_ports::RecordOptions::default()
@@ -83,7 +79,7 @@ fn records_behind_a_store_endpoint_are_sealed_as_the_server_s_own_are() {
 
 #[test]
 fn a_token_the_endpoint_refuses_opens_no_records() {
-    let refused = run(SqlRecords::open(behind("someone-else"), Dialect::Sqlite))
+    let refused = run(SqlRecords::open(behind("someone-else")))
         .unwrap_err()
         .to_string();
     assert!(

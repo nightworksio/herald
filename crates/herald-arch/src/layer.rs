@@ -133,6 +133,7 @@ const PORTS: &[&str] = &[
     "lunarlight-http",
     "lunarlight-pace",
     "lunarlight-secret",
+    "lunarlight-store",
     "zeroize",
 ];
 
@@ -155,6 +156,7 @@ const COMPOSITION: &[&str] = &[
     "lunarlight-http",
     "lunarlight-pace",
     "lunarlight-secret",
+    "lunarlight-store",
     "pulldown-cmark",
     "serde_json",
     "url",
@@ -167,12 +169,13 @@ const TESTING: &[&str] = &[
     "lunarlight-clock",
     "lunarlight-http",
     "lunarlight-secret",
+    "lunarlight-store",
     "serde",
     "serde_json",
 ];
 
 /// The outside crates the bridges layer may name.
-const BRIDGES: &[&str] = &["lunarlight-crypto", "lunarlight-store"];
+const BRIDGES: &[&str] = &["lunarlight-crypto"];
 
 /// The outside crates the kits layer may name.
 const KITS: &[&str] = &[
@@ -186,6 +189,7 @@ const KITS: &[&str] = &[
     "lunarlight-oauth",
     "lunarlight-oci",
     "lunarlight-secret",
+    "lunarlight-store",
     "lunarlight-version",
     "serde",
     "serde_json",
@@ -365,7 +369,8 @@ mod tests {
         assert!(Layer::Kits.allows_outside("base64"));
         assert!(!Layer::Kits.allows_outside("url"));
         assert!(Layer::Testing < Layer::Kits && Layer::Kits < Layer::Sources);
-        assert!(Layer::Bridges.allows_outside("lunarlight-store"));
+        assert!(Layer::Bridges.allows_outside("lunarlight-crypto"));
+        assert!(!Layer::Bridges.allows_outside("lunarlight-store"));
         assert!(!Layer::Bridges.allows_outside("serde_json"));
         assert!(Layer::Testing < Layer::Bridges && Layer::Bridges < Layer::Kits);
     }

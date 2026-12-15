@@ -1,21 +1,19 @@
 use super::*;
 use crate::ScriptedSql;
 
-fn refused() -> SqlError {
-    SqlError::Unavailable {
-        reason: "UNIQUE constraint failed".to_owned(),
-    }
+fn refused() -> StoreError {
+    StoreError::refused("UNIQUE constraint failed")
 }
 
 /// What a database that keeps every promise answers each transaction with.
-fn kept() -> [Result<Vec<Changed>, SqlError>; 5] {
+fn kept() -> [Result<Vec<Answer>, StoreError>; 5] {
     [
         Ok(vec![
-            changed(0),
-            changed(0),
-            changed(2),
-            changed(0),
-            rows(vec![
+            Answer::changed(0),
+            Answer::changed(0),
+            Answer::changed(2),
+            Answer::changed(0),
+            Answer::rows(vec![
                 vec![
                     Value::Integer(1),
                     Value::Integer(9_007_199_254_740_991),
@@ -29,38 +27,35 @@ fn kept() -> [Result<Vec<Changed>, SqlError>; 5] {
             ]),
         ]),
         Err(refused()),
-        Ok(vec![rows(vec![vec![Value::Integer(2)]])]),
+        Ok(vec![Answer::rows(vec![vec![Value::Integer(2)]])]),
         Ok(vec![
-            changed(1),
-            changed(0),
-            changed(1),
-            rows(vec![vec![
+            Answer::changed(1),
+            Answer::changed(0),
+            Answer::changed(1),
+            Answer::rows(vec![vec![
                 Value::Integer(2),
                 Value::Text("updated".to_owned()),
             ]]),
-            rows(Vec::new()),
+            Answer::rows(Vec::new()),
         ]),
-        Ok(vec![changed(0)]),
+        Ok(vec![Answer::changed(0)]),
     ]
 }
 
-fn scripted(answers: [Result<Vec<Changed>, SqlError>; 5]) -> ScriptedSql {
+fn scripted(dialect: Dialect, answers: [Result<Vec<Answer>, StoreError>; 5]) -> ScriptedSql {
     answers
         .into_iter()
-        .fold(ScriptedSql::default(), ScriptedSql::answering)
+        .fold(ScriptedSql::speaking(dialect), ScriptedSql::answering)
 }
 
-fn run(answers: [Result<Vec<Changed>, SqlError>; 5]) -> Result<(), Failure> {
-    pollster::block_on(sql_conformance(&scripted(answers), Parameters::Question))
+fn run(answers: [Result<Vec<Answer>, StoreError>; 5]) -> Result<(), Failure> {
+    pollster::block_on(sql_conformance(&scripted(Dialect::Sqlite, answers)))
 }
 
 #[test]
 fn the_scripted_database_passes_sending_each_statement_as_its_database_writes_it() {
-    let sql = scripted(kept());
-    assert_eq!(
-        pollster::block_on(sql_conformance(&sql, Parameters::Dollar)),
-        Ok(())
-    );
+    let sql = scripted(Dialect::Postgres, kept());
+    assert_eq!(pollster::block_on(sql_conformance(&sql)), Ok(()));
     let sent = sql.sent();
     assert_eq!(sent.len(), 5);
     assert_eq!(
@@ -93,11 +88,11 @@ fn the_scripted_database_passes_sending_each_statement_as_its_database_writes_it
 fn a_database_that_breaks_its_promises_is_refused() {
     let mut stale = kept();
     stale[0] = Ok(vec![
-        changed(0),
-        changed(0),
-        changed(2),
-        changed(2),
-        rows(Vec::new()),
+        Answer::changed(0),
+        Answer::changed(0),
+        Answer::changed(2),
+        Answer::changed(2),
+        Answer::rows(Vec::new()),
     ]);
     let mut misread = kept();
     if let Ok(answers) = &mut misread[0] {
@@ -105,15 +100,15 @@ fn a_database_that_breaks_its_promises_is_refused() {
     }
     let mut unanswered = kept();
     if let Ok(answers) = &mut unanswered[0] {
-        answers.push(changed(0));
+        answers.push(Answer::changed(0));
     }
     let mut taken = kept();
-    taken[1] = Ok(vec![changed(1), changed(1)]);
+    taken[1] = Ok(vec![Answer::changed(1), Answer::changed(1)]);
     let mut kept_half = kept();
-    kept_half[2] = Ok(vec![rows(vec![vec![Value::Integer(3)]])]);
+    kept_half[2] = Ok(vec![Answer::rows(vec![vec![Value::Integer(3)]])]);
     let mut uncounted = kept();
     if let Ok(answers) = &mut uncounted[3] {
-        answers[1] = changed(1);
+        answers[1] = Answer::changed(1);
     }
     let mut unready = kept();
     unready[0] = Err(refused());
@@ -144,7 +139,7 @@ fn a_database_that_breaks_its_promises_is_refused() {
         ),
         (
             unready,
-            "the database failed: the database refused the statements: UNIQUE constraint failed",
+            "the database failed: the store refused: UNIQUE constraint failed",
         ),
     ];
     for (answers, failure) in cases {
@@ -155,8 +150,7 @@ fn a_database_that_breaks_its_promises_is_refused() {
     assert_eq!(
         run(undropped),
         Err(Failure(
-            "the database failed: the database refused the statements: UNIQUE constraint failed"
-                .to_owned()
+            "the database failed: the store refused: UNIQUE constraint failed".to_owned()
         ))
     );
 }

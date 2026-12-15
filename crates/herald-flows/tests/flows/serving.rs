@@ -230,10 +230,7 @@ impl World {
             admission,
             merging: self.stepping.then_some(&handing),
             pressing: self.pressing.then_some(&presses),
-            served: self.kept.as_ref().map(|sql| herald_records::Served {
-                sql,
-                dialect: herald_records::Dialect::Sqlite,
-            }),
+            served: self.kept.as_ref().map(|sql| herald_records::Served { sql }),
         });
         pollster::block_on(herald_flows::entries_kept(&self.config, &ports));
         done

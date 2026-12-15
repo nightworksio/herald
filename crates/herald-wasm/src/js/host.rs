@@ -152,9 +152,8 @@ impl Host for JsHost {
     }
 
     async fn sql(&self, at: SqlAt<'_>) -> Result<JsDatabase, String> {
-        let d1 = matches!(at, SqlAt::D1(_));
         let opened = settled(self.host.sql(&sql_at(at))).await?;
-        Ok(JsDatabase::opened(opened, d1))
+        Ok(JsDatabase::opened(opened, at))
     }
 
     async fn kv(&self, at: KvAt<'_>) -> Result<DenoStore, String> {

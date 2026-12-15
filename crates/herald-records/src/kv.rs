@@ -1,4 +1,5 @@
-use herald_ports::{Kv, RecordOptions, StoreError, Versionstamp};
+use herald_ports::{RecordOptions, StoreError};
+use lunarlight_store::{Kv, Versionstamp};
 
 use crate::record_store::RecordStore;
 use crate::records::{Blob, RecordBackend, Wrote};
@@ -50,11 +51,7 @@ impl<K: Kv> KvRecords<K> {
 
 impl<K: Kv> RecordBackend for KvRecords<K> {
     async fn read(&self, path: &str) -> Result<Option<Blob>, StoreError> {
-        let stamped = self
-            .kv
-            .get(&self.key(path))
-            .await
-            .map_err(StoreError::unavailable)?;
+        let stamped = self.kv.get(&self.key(path)).await?;
         Ok(stamped.map(|stamped| Blob {
             token: stamped.versionstamp.0,
             bytes: stamped.value,
@@ -62,11 +59,7 @@ impl<K: Kv> RecordBackend for KvRecords<K> {
     }
 
     async fn list(&self, directory: &str) -> Result<Vec<String>, StoreError> {
-        let pairs = self
-            .kv
-            .list(&self.key(directory))
-            .await
-            .map_err(StoreError::unavailable)?;
+        let pairs = self.kv.list(&self.key(directory)).await?;
         let mut paths: Vec<String> = pairs
             .into_iter()
             .filter_map(|pair| {
@@ -88,8 +81,7 @@ impl<K: Kv> RecordBackend for KvRecords<K> {
         let written = self
             .kv
             .set_if(&self.key(path), bytes.to_vec(), expected)
-            .await
-            .map_err(StoreError::unavailable)?;
+            .await?;
         Ok(if written.is_some() {
             Wrote::Written
         } else {
@@ -102,12 +94,11 @@ impl<K: Kv> RecordBackend for KvRecords<K> {
         let deleted = self
             .kv
             .delete_if(&key, Versionstamp(replacing.to_owned()))
-            .await
-            .map_err(StoreError::unavailable)?;
+            .await?;
         if deleted {
             return Ok(Wrote::Written);
         }
-        let left = self.kv.get(&key).await.map_err(StoreError::unavailable)?;
+        let left = self.kv.get(&key).await?;
         Ok(if left.is_none() {
             Wrote::Written
         } else {

@@ -4,13 +4,15 @@ use std::sync::Arc;
 
 use herald_kinds::{KvAt, SqlAt};
 use herald_ports::{
-    Base, Binding, Changed, DynInfer, Heard, Kv, KvError, Outbound, Pair, Scrubber, Signer, Sql,
-    SqlError, Stamped, Statement, Streams, Unstreamed, Verifier, Versionstamp,
+    Base, Binding, DynInfer, Heard, Outbound, Scrubber, Signer, Streams, Unstreamed, Verifier,
 };
 use lunarlight_clock::{Clock, DynTimer};
 use lunarlight_egress::Proxy;
 use lunarlight_http::Http;
 use lunarlight_secret::Secrets;
+use lunarlight_store::{
+    Answer, Dialect, Kv, Pair, Sql, Stamped, Statement, StoreError, Versionstamp,
+};
 
 /// What a platform gives herald: its ports, its variables, and the
 /// databases it offers.
@@ -146,21 +148,29 @@ pub struct Unoffered(());
 pub const UNOFFERED: &str =
     "this host offers no such store; herald doctor names the stores it keeps records in";
 
-fn unreached<T: Send>() -> impl Future<Output = Result<T, KvError>> + Send {
-    ready(Err(KvError::unavailable(UNOFFERED)))
+fn unreached<T: Send>() -> impl Future<Output = Result<T, StoreError>> + Send {
+    ready(Err(StoreError::unavailable(UNOFFERED)))
 }
 
 impl Sql for Unoffered {
+    /// SQLite's, though no statement is run in it.
+    fn dialect(&self) -> Dialect {
+        Dialect::Sqlite
+    }
+
     fn transaction(
         &self,
         _: Vec<Statement>,
-    ) -> impl Future<Output = Result<Vec<Changed>, SqlError>> + Send {
-        ready(Err(SqlError::unavailable(UNOFFERED)))
+    ) -> impl Future<Output = Result<Vec<Answer>, StoreError>> + Send {
+        unreached()
     }
 }
 
 impl Kv for Unoffered {
-    fn get(&self, _: &[String]) -> impl Future<Output = Result<Option<Stamped>, KvError>> + Send {
+    fn get(
+        &self,
+        _: &[String],
+    ) -> impl Future<Output = Result<Option<Stamped>, StoreError>> + Send {
         unreached()
     }
 
@@ -169,7 +179,7 @@ impl Kv for Unoffered {
         _: &[String],
         _: Vec<u8>,
         _: Option<Versionstamp>,
-    ) -> impl Future<Output = Result<Option<Versionstamp>, KvError>> + Send {
+    ) -> impl Future<Output = Result<Option<Versionstamp>, StoreError>> + Send {
         unreached()
     }
 
@@ -177,11 +187,11 @@ impl Kv for Unoffered {
         &self,
         _: &[String],
         _: Versionstamp,
-    ) -> impl Future<Output = Result<bool, KvError>> + Send {
+    ) -> impl Future<Output = Result<bool, StoreError>> + Send {
         unreached()
     }
 
-    fn list(&self, _: &[String]) -> impl Future<Output = Result<Vec<Pair>, KvError>> + Send {
+    fn list(&self, _: &[String]) -> impl Future<Output = Result<Vec<Pair>, StoreError>> + Send {
         unreached()
     }
 }
@@ -247,16 +257,10 @@ mod tests {
         let none = Unoffered(());
         let key = ["k".to_owned()];
         let stamp = Versionstamp("1".to_owned());
+        let kv = StoreError::unavailable(UNOFFERED);
         let sql = pollster::block_on(none.transaction(Vec::new()));
-        assert_eq!(
-            sql,
-            Err(SqlError::Unavailable {
-                reason: UNOFFERED.to_owned()
-            })
-        );
-        let kv = KvError::Unavailable {
-            reason: UNOFFERED.to_owned(),
-        };
+        assert_eq!(sql, Err(kv.clone()));
+        assert_eq!(none.dialect(), Dialect::Sqlite);
         assert_eq!(pollster::block_on(none.get(&key)), Err(kv.clone()));
         assert_eq!(
             pollster::block_on(none.set_if(&key, Vec::new(), None)),

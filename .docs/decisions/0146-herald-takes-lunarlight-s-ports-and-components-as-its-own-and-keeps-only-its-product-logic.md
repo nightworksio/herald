@@ -116,6 +116,25 @@ the decisions above say:
   whether it connected, so the request may have been taken, as herald's
   former client already read it, though it worded it "could not be
   reached".
+- A key-value store or a database that fails says so as Lunarlight's
+  `StoreError` does, by what came of it: "the store could not be
+  reached: R", "the store refused: R" or "the store's address could not
+  be read: R", where herald said "the key-value store could not be
+  reached: R" and "the database refused the statements: R" for every
+  failure. A database that refuses a statement, a login or a file, and a
+  DynamoDB table that answers 400 or holds an item not the store's, is
+  said to have refused.
+- A record store over such a store says "the store could not be
+  reached: R" with the reason alone where the store could not be
+  reached, and with all Lunarlight's error says where it refused or its
+  address could not be read.
+- The reason a store's error gives withholds what reads as a
+  credential, as Lunarlight's `StoreError` does.
+- A Postgres connection URL that cannot be read is said as "the store's
+  address could not be read: the secret NAME is not a Postgres
+  connection URL".
+- A column Spin's database answers in a type herald keeps no records in
+  is said as refused, as a column the native database answers so is.
 
 ## Alternatives
 
