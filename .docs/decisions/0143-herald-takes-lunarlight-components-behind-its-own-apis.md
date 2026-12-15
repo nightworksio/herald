@@ -143,6 +143,7 @@ crate.
    | `herald-core`: `public_pem`; `herald-crypto`: `rsa_key` | `lunarlight-crypto`: `pem::armour`, `pem::armour_private` |
    | `herald-keys`: `subject`, `rsa_public` | `lunarlight-crypto`: `der::write`, `der::integer`, `der::Tag::from_byte` |
    | `herald-sources-feed`: `markdown`, an entry's HTML | `lunarlight-markdown` with `html`: `html::markdown` within `Limits` |
+   | `herald-sources-feed`: `Guard`, what keeps each part of a secret feed's URL out of what its entries show | `lunarlight-redact`: `Gate::new` over `lunarlight-secret`'s `Secret`, `Gate::finds`; `lunarlight-http`: `percent::decode` |
    | `herald-core`: `IdToken::{asking, askable}` | `lunarlight-http`: `percent::encode` keeping `Kept::UNRESERVED`, `Base::endpoint` with `Plain::Loopback`, as `lunarlight-ci`'s `Asking::github` writes its request |
    | `herald-native`: `NativeSqlite` | `lunarlight-store-sqlite`: `Sqlite`; `lunarlight-store`: `Said` |
    | `herald-native`: `NativePostgres` | `lunarlight-store-postgres`: `Postgres`, `Options` (`answer`, `Columns::IntegersAndText`); `lunarlight-store`: `Said`, `Said::hint`, `StoreError::closing`, `Closing`, `FailedKind::Unaddressed` |

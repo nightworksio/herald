@@ -154,6 +154,7 @@ fn only_members_holding_a_release_their_cursor_has_not_seen_are_asked_in_full() 
     assert_eq!(polled.events.len(), 1);
     assert_eq!(polled.events[0].identity().as_str(), "github.com/8/v1");
     assert_eq!(polled.events[0].project(), "web");
+    assert!(polled.events[0].fixed_time());
     assert_eq!(polled.etag, None);
     let bodies = http.bodies();
     assert_eq!(bodies.len(), 2);
@@ -604,6 +605,7 @@ fn a_gitlab_owner_s_members_are_asked_by_project_id_and_announce_releases_as_res
     assert_eq!(polled.events.len(), 1);
     assert_eq!(polled.events[0].identity().as_str(), "gitlab.com/7/v1");
     assert!(!polled.events[0].prerelease());
+    assert!(!polled.events[0].fixed_time());
     assert_eq!(answered[1], Ok(None));
     assert_eq!(
         answered[2],

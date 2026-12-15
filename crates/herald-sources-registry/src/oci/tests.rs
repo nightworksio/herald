@@ -148,6 +148,7 @@ fn an_oci_cursor_remembers_every_tag_each_as_long_as_its_identity_may_grow() {
             per: 1,
             beside: 0,
             besides: &[],
+            every: true,
         })
     );
     let hub = OciSource::new(OciOptions {
@@ -164,6 +165,7 @@ fn an_oci_cursor_remembers_every_tag_each_as_long_as_its_identity_may_grow() {
             per: 1,
             beside: 0,
             besides: &[],
+            every: true,
         })
     );
     let catalog = OciSource::new(catalogued("https://registry.example"));

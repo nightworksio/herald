@@ -153,6 +153,28 @@ fn a_registry_failing_to_list_an_image_fails_the_poll_with_its_answer() {
 }
 
 #[test]
+fn an_image_listing_more_tags_than_most_tags_fails_the_poll() {
+    let releases = releases(
+        Forge::GitHub,
+        SourceOptions {
+            most_tags: std::num::NonZeroUsize::new(2),
+            ..pulled()
+        },
+    );
+    let http = ScriptedHttp::new(vec![
+        github_repository("Organization"),
+        challenged(),
+        anonymous(),
+        tags(&["v1.0.0", "latest", "v1.1.0-rc.1"]),
+    ]);
+    let failed = format!("{:?}", polled(&releases, &http, None));
+    assert!(
+        failed.contains("lists more than 2 tags, most_tags"),
+        "{failed}"
+    );
+}
+
+#[test]
 fn a_source_pulling_images_from_a_forge_with_no_registry_named_finds_none_and_asks_no_registry() {
     let http = ScriptedHttp::new(vec![ok(&json!({
         "id": 7,

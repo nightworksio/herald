@@ -6,8 +6,8 @@ use herald_core::{
 };
 use herald_wire::Reading;
 use herald_wire::oci::{
-    DOCKER_HUB_AUTH, GHCR, GHCR_BLOBS, LISTED_PAGE, MOST_TAGS, MOVING, Reach, Reached,
-    names_repository, origin_of,
+    DOCKER_HUB_AUTH, GHCR, GHCR_BLOBS, LISTED_PAGE, MOST_TAGS, MOST_TAGS_ALLOWED, MOVING, Reach,
+    Reached, names_repository, origin_of,
 };
 use jiff::SignedDuration;
 use lunarlight_secret::Secret;
@@ -21,9 +21,6 @@ const REPOSITORY: Named = (
     "repository",
     "a catalog lists only pushed repositories; give repository",
 );
-
-/// The most `most_tags` may be.
-pub(crate) const MOST_TAGS_ALLOWED: usize = 100_000;
 
 /// The most `listed_page` may be.
 pub(crate) const LISTED_PAGE_ALLOWED: usize = 10_000;

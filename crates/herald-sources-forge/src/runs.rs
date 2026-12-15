@@ -25,6 +25,8 @@ mod forgejo;
 mod github;
 mod gitlab;
 
+pub(crate) use github::CHECKS_LISTINGS;
+
 /// What a run is on its forge, as its identity names it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Ran {

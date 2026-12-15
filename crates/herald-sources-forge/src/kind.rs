@@ -2,14 +2,15 @@ use std::sync::Arc;
 
 use herald_core::{Event, Kind, Scheme, SecretRef, Selection, Signal};
 use herald_kinds::{
-    Credential, Fault, Hooked, Host, Installed, Permit, Polling, Registering, SourceConfig,
-    SourceKind, StandIn,
+    Credential, Fault, Hooked, Host, Installed, Permit, Polling, Registering, Remembers, Source,
+    SourceConfig, SourceKind, StandIn,
 };
 
 use herald_wire::SourceError;
 
 use crate::alerts;
 use crate::forge::{UNSELECTED, api_of, host_of};
+use crate::graphed::tags_graph;
 use crate::owner::Owned;
 use crate::packages::{PackageList, Packaging};
 use crate::polled::Releases;
@@ -32,6 +33,9 @@ pub struct ForgeSource {
     pub options: SourceOptions,
     /// The names its member file beside the config lists, once read.
     pub names: Option<Vec<String>>,
+    /// The keys of its table the store lowered for its cursor to fit its
+    /// records, once fitted (ADR-0042).
+    pub fitted: Option<&'static [&'static str]>,
 }
 
 impl ForgeSource {
@@ -42,6 +46,7 @@ impl ForgeSource {
                 forge,
                 options,
                 names: None,
+                fitted: None,
             })
             .map_err(Fault::here)
     }
@@ -238,6 +243,14 @@ impl SourceConfig for ForgeSource {
 
     fn webhook(&self) -> Option<&SecretRef> {
         self.options.webhook.as_ref()
+    }
+
+    fn remembers(&self, _peers: usize) -> Option<Remembers> {
+        Some(self.remembering())
+    }
+
+    fn fitted(&self, most: usize, _peers: usize) -> Option<Source> {
+        self.fitted_to(most).map(Source::new)
     }
 
     fn kinds(&self) -> Vec<Kind> {
@@ -517,7 +530,7 @@ impl SourceConfig for ForgeSource {
         Ok(Arc::new(crate::rerunner::ForgeRerunner {
             forge: self.forge,
             api: crate::forge::api_of(self.forge, &self.options),
-            parse: self.options.reading().parse,
+            parse: self.options.reading(self.forge).parse,
             read: read.map(Token::of),
             credential,
             signing: self.options.signing(self.forge),
@@ -542,7 +555,7 @@ impl SourceConfig for ForgeSource {
         };
         Ok(Arc::new(crate::rerunner::ForgeRerunner {
             forge: self.forge,
-            parse: self.options.reading().parse,
+            parse: self.options.reading(self.forge).parse,
             read: None,
             credential: viewing.client_id.to_owned(),
             signing: Ok(herald_kinds::SignIn {
@@ -564,7 +577,7 @@ impl SourceConfig for ForgeSource {
         Some(Arc::new(crate::rerunner::ForgeRerunner {
             forge: self.forge,
             api: crate::forge::api_of(self.forge, &self.options),
-            parse: self.options.reading().parse,
+            parse: self.options.reading(self.forge).parse,
             read: read.map(Token::of),
             credential: signing.client_id.clone(),
             signing: Ok(signing),
@@ -581,7 +594,7 @@ impl SourceConfig for ForgeSource {
             reads: crate::rerunner::ForgeRerunner {
                 forge: self.forge,
                 api: crate::forge::api_of(self.forge, &self.options),
-                parse: self.options.reading().parse,
+                parse: self.options.reading(self.forge).parse,
                 read: read.map(Token::of),
                 credential: approving.key.secret.clone(),
                 signing: Err(herald_kinds::UNSIGNED),
@@ -597,7 +610,7 @@ impl SourceConfig for ForgeSource {
             reads: crate::rerunner::ForgeRerunner {
                 forge: self.forge,
                 api: crate::forge::api_of(self.forge, &self.options),
-                parse: self.options.reading().parse,
+                parse: self.options.reading(self.forge).parse,
                 read: read.map(Token::of),
                 credential: approving
                     .token
@@ -709,6 +722,7 @@ impl SourceConfig for ForgeSource {
                 let signals = self.options.signals_of(named(repository));
                 Polling::One(Arc::new(Releases {
                     origin: Origin::new(self.forge, &self.options, repository),
+                    graphql: tags_graph(self.forge, &self.options, token.as_ref()),
                     token,
                     project: None,
                     held: self.options.held_for(&signals),

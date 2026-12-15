@@ -147,8 +147,10 @@ pub struct RegistryOptions {
     /// `herald doctor` name the source (ADR-0128).
     #[schemars(with = "Option<NonZeroUsize>")]
     pub pages: Option<NonZeroUsize>,
-    /// How many identities the cursor remembers, newest first; 500 where
-    /// absent, and at least `page`.
+    /// How many identities the cursor remembers, newest first: where
+    /// absent, 500, or on Docker Hub every tag one poll may list, `pages`
+    /// times `page`, where that is more; and at least `page` and that many
+    /// (ADR-0128).
     #[schemars(with = "Option<NonZeroUsize>")]
     pub remembered: Option<NonZeroUsize>,
     /// The most of an answer parsed; "4MiB", "16MiB" on Packagist and
@@ -206,9 +208,14 @@ impl RegistryOptions {
         }
     }
 
-    /// How a poll of the package on `registry` reads.
+    /// How a poll of the package on `registry` reads, its cursor
+    /// remembering every tag one poll may list on Docker Hub, as a tag is
+    /// told by its identity alone (ADR-0128).
     #[must_use]
     pub fn reading(&self, registry: Registry) -> Reading {
-        Reading::of(self.page, self.remembered, self.parse, registry.api().limit).paging(self.pages)
+        let reading = Reading::of(self.page, self.remembered, self.parse, registry.api().limit)
+            .paging(self.pages);
+        let listings = usize::from(registry == Registry::DockerHub);
+        reading.listing(reading.reach(listings, 0), self.remembered)
     }
 }

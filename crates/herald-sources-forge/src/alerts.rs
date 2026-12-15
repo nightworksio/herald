@@ -148,7 +148,9 @@ impl ForgeAlert {
             attributes,
             occurred: self.occurred,
         };
-        Event::normalise(draft).map_err(|problem| SourceError::Invalid { what, problem })
+        Event::normalise(draft)
+            .map(Event::at_fixed_time)
+            .map_err(|problem| SourceError::Invalid { what, problem })
     }
 }
 

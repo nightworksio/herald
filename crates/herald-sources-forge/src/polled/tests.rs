@@ -78,6 +78,7 @@ fn releases(
         issues: crate::SourceOptions::default().issue_choice(),
         milestones: crate::SourceOptions::default().milestone_choice(),
         missing: Missing::Fail,
+        graphql: None,
     }
 }
 
@@ -232,10 +233,7 @@ fn a_tag_with_a_release_is_the_release_s_and_a_tag_without_one_is_read_in_full()
     assert_eq!(tag.occurred().to_string(), "2026-11-02T10:00:00Z");
     assert_eq!(
         found.signals.get(&Signal::Tag),
-        Some(&Validators {
-            etag: Some("t1".to_owned()),
-            last_modified: None
-        })
+        Some(&Validators::default())
     );
     let asked: Vec<String> = http.asked().into_iter().map(|(url, _)| url).collect();
     assert_eq!(
@@ -376,7 +374,7 @@ fn each_signal_is_asked_with_its_own_validators_and_keeps_them_when_unchanged() 
         ..Cursor::default()
     };
     let source = releases(
-        Forge::GitHub,
+        Forge::Forgejo,
         &[Signal::Release, Signal::Tag],
         (PrereleaseRule::Either, 0),
     );
@@ -397,7 +395,7 @@ fn each_signal_is_asked_with_its_own_validators_and_keeps_them_when_unchanged() 
             Some("r2"),
         ),
         unchanged(),
-        repository(Forge::GitHub),
+        repository(Forge::Forgejo),
     ]);
     let found = polled(&source, &released, Some(&cursor)).unwrap().unwrap();
     assert_eq!(found.etag.as_deref(), Some("r2"));
@@ -405,7 +403,7 @@ fn each_signal_is_asked_with_its_own_validators_and_keeps_them_when_unchanged() 
     let tagged = ScriptedHttp::new(vec![
         unchanged(),
         answer(200, &json!([]), Some("t2")),
-        repository(Forge::GitHub),
+        repository(Forge::Forgejo),
     ]);
     let found = polled(&source, &tagged, Some(&cursor)).unwrap().unwrap();
     assert_eq!(found.etag.as_deref(), Some("r1"));
@@ -741,6 +739,7 @@ fn a_repository_s_issues_are_polled_under_their_own_validators() {
 }
 
 mod limits;
+mod ordered;
 mod pages;
 
 #[test]

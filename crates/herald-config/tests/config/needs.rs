@@ -432,3 +432,27 @@ fn a_store_of_no_kind_herald_declares_needs_nothing() {
         assert_eq!(needs(&read, &crate::common::kinds()), Vec::new(), "{store}");
     }
 }
+
+#[test]
+fn a_feed_calls_the_url_it_writes_or_the_one_its_secret_holds() {
+    let called = |url: &str| {
+        let text = format!("version = 1\n[sources.blog]\nkind = \"feed\"\nurl = {url}\n");
+        let read = tables("herald.toml", &text, &nothing).unwrap();
+        let found = needs(&read, &crate::common::kinds());
+        let [blog] = found.as_slice() else {
+            panic!("{found:?}");
+        };
+        (blog.hosts.clone(), blog.credentials.clone())
+    };
+    assert_eq!(
+        called("\"https://blog.example/feed.xml\""),
+        (vec!["https://blog.example/feed.xml".to_owned()], Vec::new())
+    );
+    assert_eq!(
+        called("{ secret = \"PRIVATE_FEED\" }"),
+        (
+            vec!["the URL the secret PRIVATE_FEED holds".to_owned()],
+            vec!["url".to_owned()]
+        )
+    );
+}

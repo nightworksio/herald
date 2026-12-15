@@ -351,6 +351,7 @@ fn a_source_says_it_reads_its_forge_s_teams_and_doctor_s_note_only_where_it_says
             ..SourceOptions::default()
         },
         names: None,
+        fitted: None,
     };
     let forge = source(Some(crate::TeamsFrom::Forge));
     assert!(forge.forge_teams());

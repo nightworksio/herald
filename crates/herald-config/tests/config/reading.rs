@@ -52,7 +52,7 @@ fn a_source_reads_its_page_remembers_its_count_and_parses_its_most() {
     else {
         panic!("no forge source");
     };
-    let reading = forged.options.reading();
+    let reading = forged.options.reading(forged.forge);
     assert_eq!(
         (reading.page, reading.remembered, reading.parse),
         (50, 1000, 8 << 20)
@@ -93,4 +93,45 @@ fn a_reading_that_cannot_be_kept_is_named_by_its_source() {
         packagist.contains("make parse at most \"64MiB\""),
         "{packagist}"
     );
+}
+
+#[test]
+fn a_feed_read_from_a_secret_loads_and_its_secret_is_read_by_every_poll() {
+    let feed = |url: &str| {
+        let text = format!(
+            r#"version = 1
+
+[store]
+kind = "markers"
+
+[destinations.discord]
+kind = "discord"
+token = {{ secret = "HERALD_DISCORD_TOKEN" }}
+
+[sources.blog]
+kind = "feed"
+url = {url}
+
+[[routes]]
+id = "entries"
+sources = ["blog"]
+destination = "discord"
+channel = "1566200000000000100"
+"#
+        );
+        load(
+            "herald.toml",
+            &text,
+            &|name| Err(format!("{name}: no such file")),
+            &crate::common::kinds(),
+        )
+        .map_err(|errors| errors.to_string())
+    };
+    let held = feed("{ secret = \"PRIVATE_FEED\" }").unwrap();
+    for uses in [herald_config::Uses::Polls, herald_config::Uses::Serves] {
+        assert!(held.secrets_used(uses).contains("PRIVATE_FEED"), "{uses:?}");
+    }
+    let refused = feed("{ value = \"https://feed.example/?token=hunter2\" }").unwrap_err();
+    assert!(!refused.contains("hunter2"), "{refused}");
+    assert!(refused.contains("sources.blog"), "{refused}");
 }

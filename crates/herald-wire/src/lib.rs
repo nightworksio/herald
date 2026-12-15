@@ -47,6 +47,10 @@ pub struct Reading {
     pub pages: usize,
     /// How many identities the cursor remembers, newest first.
     pub remembered: usize,
+    /// The most identities one poll records of the listings that tell an
+    /// item by its identity alone, which the cursor remembers each of
+    /// (ADR-0128).
+    pub listed: usize,
     /// The most bytes of an answer it parses.
     pub parse: usize,
 }
@@ -69,7 +73,31 @@ impl Reading {
             page: page.map_or(PAGE, NonZeroUsize::get),
             pages: PAGES,
             remembered: remembered.map_or(Self::REMEMBERED, NonZeroUsize::get),
+            listed: 0,
             parse: parse.map_or(default_parse, |parse| parse.0),
+        }
+    }
+
+    /// The most identities one poll records of `listings` listings that
+    /// tell an item by its identity alone, each read to its last page,
+    /// and `beside` more (ADR-0128).
+    #[must_use]
+    pub const fn reach(&self, listings: usize, beside: usize) -> usize {
+        listings
+            .saturating_mul(self.pages)
+            .saturating_mul(self.page)
+            .saturating_add(beside)
+    }
+
+    /// It, recording at most `listed` identities a poll of listings that
+    /// tell an item by its identity alone, and remembering at least as many
+    /// where `remembered` names none (ADR-0128).
+    #[must_use]
+    pub fn listing(self, listed: usize, remembered: Option<NonZeroUsize>) -> Self {
+        Self {
+            listed,
+            remembered: remembered.map_or(self.remembered.max(listed), NonZeroUsize::get),
+            ..self
         }
     }
 
@@ -83,19 +111,64 @@ impl Reading {
         }
     }
 
+    /// It, its cursor fitted to at most `fitting` identities for
+    /// `listings` listings told by identity alone and `beside` more, by
+    /// lowering `pages` to 1 and then `page` where `unnamed` says each is
+    /// unnamed, and `remembered` to the most of [`Reading::REMEMBERED`]
+    /// that fits beside what a poll lists; with whether it lowered each,
+    /// or nothing where it cannot fit (ADR-0042, ADR-0128).
+    #[must_use]
+    pub fn fitted(
+        self,
+        fitting: usize,
+        (pages, page): (bool, bool),
+        (listings, beside): (usize, usize),
+    ) -> Option<(Self, [bool; 2])> {
+        let mut fitted = self;
+        let mut lowered = [false; 2];
+        if fitted.reach(listings, beside) > fitting && pages {
+            fitted.pages = 1;
+            lowered[0] = true;
+        }
+        if fitted.reach(listings, beside) > fitting && page {
+            fitted.page = fitting
+                .saturating_sub(beside)
+                .checked_div(listings.saturating_mul(fitted.pages))
+                .filter(|page| *page > 0)?;
+            lowered[1] = true;
+        }
+        let listed = fitted.reach(listings, beside);
+        let remembered = listed.max(fitted.page).max(Self::REMEMBERED.min(fitting));
+        (remembered <= fitting).then_some((
+            Self {
+                remembered,
+                listed,
+                ..fitted
+            },
+            lowered,
+        ))
+    }
+
     /// Whether the reading is sound for a source whose answers parse
     /// `default_parse` bytes by default.
     ///
     /// # Errors
     ///
-    /// When the cursor remembers fewer identities than a poll reads, so it
-    /// could forget one it just read, `pages` passes four times its
-    /// default, or `parse` passes four times its default.
+    /// When the cursor remembers fewer identities than a poll reads, or
+    /// than a poll records of listings that tell an item by its identity
+    /// alone, so it could forget one it just read, `pages` passes four
+    /// times its default, or `parse` passes four times its default.
     pub fn check(&self, default_parse: usize) -> Result<(), String> {
         if self.remembered < self.page {
             return Err(format!(
                 "the cursor remembers {} identities, fewer than the {} one poll reads; make remembered at least page",
                 self.remembered, self.page
+            ));
+        }
+        if self.remembered < self.listed {
+            return Err(format!(
+                "the cursor remembers {} identities, fewer than the {} one poll may list of items told by their identity alone, which it would announce again once forgotten; make remembered at least {}, or remove it",
+                self.remembered, self.listed, self.listed
             ));
         }
         let pages = PAGES.saturating_mul(4);
@@ -112,6 +185,18 @@ impl Reading {
             ));
         }
         Ok(())
+    }
+}
+
+/// The keys of a source's table that [`Reading::fitted`] lowered, or may
+/// lower, where `lowered` marks each: `pages`, then `page`.
+#[must_use]
+pub const fn lowered(lowered: [bool; 2]) -> &'static [&'static str] {
+    match lowered {
+        [true, true] => &["pages", "page"],
+        [true, false] => &["pages"],
+        [false, true] => &["page"],
+        [false, false] => &[],
     }
 }
 
@@ -208,6 +293,7 @@ mod tests {
                 page: 30,
                 pages: 4,
                 remembered: 500,
+                listed: 0,
                 parse: 4 << 20,
             }
         );
@@ -222,9 +308,89 @@ mod tests {
                 page: 5,
                 pages: 4,
                 remembered: 9,
+                listed: 0,
                 parse: 1 << 20,
             }
         );
+    }
+
+    #[test]
+    fn a_reading_remembers_every_identity_a_poll_lists_of_items_told_by_identity_alone() {
+        let reading = Reading::of(None, None, None, PARSE_LIMIT).paging(NonZeroUsize::new(16));
+        assert_eq!(reading.reach(2, 100), 2 * 16 * 30 + 100);
+        let derived = reading.listing(reading.reach(2, 100), None);
+        assert_eq!((derived.remembered, derived.listed), (1060, 1060));
+        assert_eq!(derived.check(PARSE_LIMIT), Ok(()));
+        assert_eq!(reading.listing(10, None).remembered, 500);
+        let named = reading.listing(1060, NonZeroUsize::new(1059));
+        assert_eq!(
+            named.check(PARSE_LIMIT),
+            Err("the cursor remembers 1059 identities, fewer than the 1060 one poll may list of items told by their identity alone, which it would announce again once forgotten; make remembered at least 1060, or remove it".to_owned())
+        );
+        assert_eq!(
+            reading
+                .listing(1060, NonZeroUsize::new(1060))
+                .check(PARSE_LIMIT),
+            Ok(())
+        );
+    }
+
+    #[test]
+    fn a_reading_is_fitted_by_lowering_pages_then_page_where_each_is_unnamed() {
+        let reading = Reading::of(None, None, None, PARSE_LIMIT).paging(NonZeroUsize::new(16));
+        let fitted = |fitting, unnamed| reading.fitted(fitting, unnamed, (1, 10));
+        let (roomy, lowered) = fitted(10_000, (true, true)).unwrap();
+        assert_eq!(
+            (roomy.pages, roomy.page, roomy.remembered, lowered),
+            (16, 30, 500, [false, false])
+        );
+        let (paged, lowered) = fitted(100, (true, true)).unwrap();
+        assert_eq!(
+            (
+                paged.pages,
+                paged.page,
+                paged.remembered,
+                paged.listed,
+                lowered
+            ),
+            (1, 30, 100, 40, [true, false])
+        );
+        let (small, lowered) = fitted(25, (true, true)).unwrap();
+        assert_eq!(
+            (
+                small.pages,
+                small.page,
+                small.remembered,
+                small.listed,
+                lowered
+            ),
+            (1, 15, 25, 25, [true, true])
+        );
+        assert_eq!(
+            fitted(100, (false, true)).map(|(fitted, _)| (fitted.pages, fitted.page)),
+            Some((16, 5))
+        );
+        assert_eq!(fitted(100, (false, false)), None);
+        assert_eq!(fitted(10, (true, true)), None);
+        let lowering = |fitting| {
+            fitted(fitting, (true, true))
+                .map(|(fitted, lowered)| (fitted.pages, fitted.page, lowered))
+        };
+        assert_eq!(lowering(490), Some((16, 30, [false, false])));
+        assert_eq!(lowering(40), Some((1, 30, [true, false])));
+        assert_eq!(
+            lowered_keys(),
+            [&["pages", "page"][..], &["pages"], &["page"], &[]]
+        );
+    }
+
+    fn lowered_keys() -> [&'static [&'static str]; 4] {
+        [
+            lowered([true, true]),
+            lowered([true, false]),
+            lowered([false, true]),
+            lowered([false, false]),
+        ]
     }
 
     #[test]
@@ -233,6 +399,7 @@ mod tests {
             page,
             pages: PAGES,
             remembered,
+            listed: 0,
             parse,
         };
         assert_eq!(reading(30, 30, 16 << 20).check(4 << 20), Ok(()));

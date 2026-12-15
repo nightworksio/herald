@@ -202,6 +202,7 @@ fn source_at(reference: Option<herald_core::CodeownersRef>) -> Source {
         forge: Forge::GitLab,
         options,
         names: None,
+        fitted: None,
     })
 }
 
@@ -296,6 +297,7 @@ fn a_file_at_no_place_names_no_area_and_the_default_branch_is_read_where_the_sou
             ..SourceOptions::default()
         },
         names: None,
+        fitted: None,
     });
     let mut unzoned = Codeowned::new(reading(&plain, None), keeping(UNKEPT));
     let none = pollster::block_on(unzoned.areas(("g/p", None, Some(&docs))));
@@ -313,6 +315,7 @@ fn a_table_names_areas_by_path_and_an_owner_of_known_kind_is_looked_up_never() {
             ..SourceOptions::default()
         },
         names: None,
+        fitted: None,
     });
     let docs = changed(&["a.md"]);
     let mut by_table = Codeowned::new(reading(&tabled, None), keeping(UNKEPT));

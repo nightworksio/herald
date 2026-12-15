@@ -12,7 +12,11 @@ fn namespaced(registry: Registry, options: RegistryOptions) -> Config {
     let mut config = config("");
     config.sources.insert(
         SourceName::new("gate"),
-        Source::new(RegistrySource { registry, options }),
+        Source::new(RegistrySource {
+            registry,
+            options,
+            fitted: None,
+        }),
     );
     config
 }
@@ -85,6 +89,7 @@ fn a_packagist_vendor_reaches_its_listing_api_beside_its_registry_through_one_co
                 vendor: Some("other".to_owned()),
                 ..RegistryOptions::default()
             },
+            fitted: None,
         }),
     );
     let prepared =
