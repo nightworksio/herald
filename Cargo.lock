@@ -1235,7 +1235,6 @@ dependencies = [
  "herald-testing",
  "herald-wire",
  "jiff",
- "jsonschema",
  "lunarlight-aws",
  "lunarlight-aws-lambda",
  "lunarlight-ci",
@@ -1243,6 +1242,7 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-gitconfig",
  "lunarlight-http",
+ "lunarlight-schema",
  "lunarlight-secret",
  "lunarlight-shown",
  "lunarlight-socket",
@@ -3300,6 +3300,17 @@ dependencies = [
  "regex",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "lunarlight-schema"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=4ce778cc5ff8d4d834f485b0ee28593375809c36#4ce778cc5ff8d4d834f485b0ee28593375809c36"
+dependencies = [
+ "lunarlight-calendar",
+ "lunarlight-http",
+ "lunarlight-ip",
+ "lunarlight-json",
 ]
 
 [[package]]
