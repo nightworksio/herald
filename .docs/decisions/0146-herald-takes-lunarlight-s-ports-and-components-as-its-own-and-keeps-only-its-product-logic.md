@@ -185,6 +185,15 @@ the decisions above say:
   character for each byte, as Fetch reads them, where herald read them as
   UTF-8.
 
+- The native binary's WebSockets are opened through Lunarlight's tokio
+  egress, which reads and writes their frames itself: a message longer
+  than the handshake allows closes the socket with `1009` and is received
+  as that close, where herald's failed the read as broken off. A
+  handshake answered with any status but `101` is refused, "`URL` may not
+  be reached: it answered the handshake with 403", and one that does not
+  open within `[server] silence` "did not answer in time: it did not open
+  in time", where herald said each broke off.
+
 ## Alternatives
 
 - **Keep herald's surface (ADR-0143).** Every port and value is defined

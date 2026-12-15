@@ -1036,9 +1036,11 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "300e883d756b2e4ec94e02791f39b04b522276138852cfc41d9fb7e904106099"
 dependencies = [
  "cfg-if",
+ "js-sys",
  "libc",
  "r-efi 6.0.0",
  "rand_core 0.10.1",
+ "wasm-bindgen",
 ]
 
 [[package]]
@@ -1592,6 +1594,7 @@ dependencies = [
  "lunarlight-clock",
  "lunarlight-egress",
  "lunarlight-egress-reqwest",
+ "lunarlight-egress-tokio",
  "lunarlight-http",
  "lunarlight-native",
  "lunarlight-secret",
@@ -2808,6 +2811,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-egress-tokio"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
+dependencies = [
+ "base64",
+ "lunarlight-egress",
+ "lunarlight-http",
+ "lunarlight-native",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "lunarlight-socket",
+ "sha1",
+ "tokio",
+ "tokio-rustls",
+ "zeroize",
+]
+
+[[package]]
 name = "lunarlight-feed"
 version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
@@ -2967,6 +2988,7 @@ name = "lunarlight-rand"
 version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?rev=6bc9ef7b19eaf1629119244ae4eb4fa1e1450531#6bc9ef7b19eaf1629119244ae4eb4fa1e1450531"
 dependencies = [
+ "getrandom 0.4.3",
  "lunarlight-port",
 ]
 
@@ -4551,10 +4573,7 @@ checksum = "17a073bfed563fa236697a068031408a93cd9522e08abf9933ead3e73411bd71"
 dependencies = [
  "futures-util",
  "log",
- "rustls",
- "rustls-pki-types",
  "tokio",
- "tokio-rustls",
  "tungstenite",
 ]
 
@@ -4706,8 +4725,6 @@ dependencies = [
  "httparse",
  "log",
  "rand",
- "rustls",
- "rustls-pki-types",
  "sha1",
  "thiserror 2.0.21",
 ]

@@ -6,13 +6,13 @@
 ## Context
 
 Every TLS connection the native binary makes goes through rustls:
-`herald-native`'s HTTP client (`reqwest`), its WebSockets
-(`tokio-tungstenite`), its SMTP streams (`tokio-rustls`) and its PostgreSQL
-store (`tokio-postgres-rustls`), each with a `ClientConfig` built from a
-`CryptoProvider` herald names itself
+`herald-native`'s HTTP client (`reqwest`), its SMTP streams
+(`tokio-rustls`) and its PostgreSQL store (`tokio-postgres-rustls`), each
+with a `ClientConfig` built from a `CryptoProvider` herald names itself
 ([ADR-0001](0001-a-sans-io-core-behind-ports.md)), and Lunarlight's
 reqwest egress, which reaches the hosts herald reaches on others' behalf,
-with one `lunarlight-native` builds from AWS-LC's provider
+and its tokio egress, which opens herald's WebSockets, each with one
+`lunarlight-native` builds from AWS-LC's provider
 ([ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md)). `herald-live`'s client,
 which reads each live check's outcome back, builds one the same way.
 
