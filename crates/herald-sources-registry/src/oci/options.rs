@@ -200,7 +200,7 @@ impl OciOptions {
             let defaults: &[&str] = if self.docker_hub() {
                 &DOCKER_HUB_BLOBS
             } else if self.host() == GHCR {
-                &GHCR_BLOBS
+                GHCR_BLOBS
             } else {
                 &[]
             };

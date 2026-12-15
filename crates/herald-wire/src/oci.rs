@@ -11,10 +11,7 @@ pub mod wire;
 pub use repository::{Dated, Listed, Pulled, Repository};
 pub use session::{Blob, Failure, Reach, Reached, Session, origin_of};
 
-pub use lunarlight_oci::{DOCKER_HUB_AUTH, GHCR};
-
-/// Where GitHub's container registry redirects a blob to.
-pub const GHCR_BLOBS: [&str; 1] = [lunarlight_oci::GHCR_BLOBS];
+pub use lunarlight_oci::{DOCKER_HUB_AUTH, GHCR, GHCR_BLOBS};
 
 /// The tags never announced where a source names none: `latest`, which
 /// moves from one image to the next, and the `sha256-<digest>` tags a

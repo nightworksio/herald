@@ -47,8 +47,8 @@ fn texts() -> (SecretText, lunarlight_secret::SecretText) {
     (
         SecretText::plain("Bot ").then_secret(token()).then("!"),
         lunarlight_secret::SecretText::plain("Bot ")
-            .then_secret(lunarlights_token())
-            .then("!"),
+            .and_secret(lunarlights_token())
+            .and("!"),
     )
 }
 
@@ -68,10 +68,10 @@ fn a_text_s_expiring_secret_crosses_without_its_expiry_and_an_unnamed_one_does_n
     assert_eq!(
         text_to_lunarlight(&SecretText::plain("Bearer ").then_secret(expiring())),
         lunarlight_secret::SecretText::plain("Bearer ")
-            .then_secret(lunarlight_secret::Secret::named("MINTED", "ghs_1"))
+            .and_secret(lunarlight_secret::Secret::named("MINTED", "ghs_1"))
     );
     assert_eq!(
-        text_to_herald(&lunarlight_secret::SecretText::plain("Bearer ").then_secret(unnamed())),
+        text_to_herald(&lunarlight_secret::SecretText::plain("Bearer ").and_secret(unnamed())),
         Err(Unbridged::Unnamed)
     );
 }
@@ -137,7 +137,7 @@ fn a_request_s_expiring_secret_crosses_to_lunarlight_without_its_expiry_and_back
     let minted = || SecretText::plain("Bearer ").then_secret(expiring());
     let lunarlights = || {
         lunarlight_secret::SecretText::plain("Bearer ")
-            .then_secret(lunarlight_secret::Secret::named("MINTED", "ghs_1"))
+            .and_secret(lunarlight_secret::Secret::named("MINTED", "ghs_1"))
     };
     let heralds = Request::new(Method::Get, SecretText::plain("https://example.org/a"));
     let headed = request_to_lunarlight(heralds.clone().header("Authorization", minted()));
@@ -382,7 +382,11 @@ fn a_sealing_crosses_either_way_whole() {
     };
     let lunarlights = lunarlight_crypto::Sealing::new("token", b"record");
     assert_eq!(sealing_to_lunarlight(heralds), lunarlights);
-    assert_eq!(sealing_to_herald(lunarlights), heralds);
+    assert_eq!(sealing_to_herald(lunarlights), Ok(heralds));
+    assert_eq!(
+        sealing_to_herald(lunarlights.with_cipher(lunarlight_crypto::Cipher::ChaCha20Poly1305)),
+        Err(Unbridged::Cipher)
+    );
 }
 
 struct Stopped;
@@ -481,6 +485,7 @@ fn each_refusal_reads_as_a_sentence() {
             Unbridged::Algorithm,
             "herald neither signs nor checks under the algorithm",
         ),
+        (Unbridged::Cipher, "herald seals nothing with the cipher"),
     ];
     for (refusal, sentence) in said {
         assert_eq!(refusal.to_string(), sentence);
