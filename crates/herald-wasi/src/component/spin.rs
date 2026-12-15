@@ -1,212 +1,54 @@
-//! The databases Spin offers, the models it runs, the application
-//! variables it holds and the secrets its key-value store keeps in pieces,
-//! through its own stable interfaces: Postgres, the variables and the
-//! key-value store in every Spin build, SQLite and the models in one with
-//! the `spin` feature.
+//! The databases Spin offers, through Lunarlight's Spin stores, and the
+//! models it runs, the application variables it holds and the secrets its
+//! key-value store keeps in pieces, through its own stable interfaces:
+//! Postgres, the variables and the key-value store in every Spin build,
+//! SQLite and the models in one with the `spin` feature.
 
+#[cfg(feature = "spin")]
 use std::future::{Future, ready};
 
+use herald_ports::{BYTES, quoting, unbytes};
 #[cfg(feature = "spin")]
 use herald_ports::{Infer, InferError, Inference};
 #[cfg(feature = "spin")]
 use jiff::SignedDuration;
 use lunarlight_secret::Secret;
-use lunarlight_store::{Answer, Answers, Dialect, Sql, Statement, StoreError, Value};
+use lunarlight_store::{Answer, Dialect, Sql, Statement, StoreError};
+#[cfg(feature = "spin")]
+use lunarlight_store_spin::SpinSqlite;
+use lunarlight_store_spin::{SpinPostgres, SpinPostgresSql};
 
 use herald_pieces::{STORE, joined, spin_name};
 #[cfg(feature = "spin")]
 use herald_spin::llm;
-use herald_spin::postgres as pg;
-#[cfg(feature = "spin")]
-use herald_spin::sqlite;
 use herald_spin::{key_value, variables};
 
-const UNKEPT: &str = "a column of a type herald keeps no records in";
-
-#[cfg(feature = "spin")]
-fn lite(value: Value) -> sqlite::Value {
-    match value {
-        Value::Null => sqlite::Value::Null,
-        Value::Integer(number) => sqlite::Value::Integer(number),
-        Value::Text(text) => sqlite::Value::Text(text),
-        Value::Bytes(bytes) => sqlite::Value::Blob(bytes),
-    }
-}
-
-#[cfg(feature = "spin")]
-fn from_lite(value: sqlite::Value) -> Result<Value, StoreError> {
-    match value {
-        sqlite::Value::Null => Ok(Value::Null),
-        sqlite::Value::Integer(number) => Ok(Value::Integer(number)),
-        sqlite::Value::Text(text) => Ok(Value::Text(text)),
-        sqlite::Value::Real(_) | sqlite::Value::Blob(_) => Err(StoreError::refused(UNKEPT)),
-    }
-}
-
-fn parameter(value: Value) -> pg::ParameterValue {
-    match value {
-        Value::Null => pg::ParameterValue::DbNull,
-        Value::Integer(number) => pg::ParameterValue::Int64(number),
-        Value::Text(text) => pg::ParameterValue::Str(text),
-        Value::Bytes(bytes) => pg::ParameterValue::Binary(bytes),
-    }
-}
-
-fn from_pg(value: pg::DbValue) -> Result<Value, StoreError> {
-    Ok(match value {
-        pg::DbValue::DbNull => Value::Null,
-        pg::DbValue::Boolean(flag) => Value::Integer(i64::from(flag)),
-        pg::DbValue::Int8(number) => Value::Integer(i64::from(number)),
-        pg::DbValue::Int16(number) => Value::Integer(i64::from(number)),
-        pg::DbValue::Int32(number) => Value::Integer(i64::from(number)),
-        pg::DbValue::Int64(number) | pg::DbValue::Timestamp(number) => Value::Integer(number),
-        pg::DbValue::Str(text) => Value::Text(text),
-        _ => return Err(StoreError::refused(UNKEPT)),
-    })
-}
-
-/// The answer to a transaction whose statements answered `done`: committed
-/// where they all ran, rolled back where one failed, its error kept and
-/// the rollback's added where that failed too.
-fn finished(
-    done: Result<Vec<Answer>, StoreError>,
-    simple: impl Fn(&str) -> Result<(), StoreError>,
-) -> Result<Vec<Answer>, StoreError> {
-    match done {
-        Ok(answers) => simple("COMMIT").map(|()| answers),
-        Err(error) => Err(match simple("ROLLBACK") {
-            Ok(()) => error,
-            Err(rollback) => {
-                let reason = format!(
-                    "{}; the rollback failed too: {}",
-                    error.reason(),
-                    rollback.reason()
-                );
-                error.with_reason(reason)
-            }
-        }),
-    }
-}
-
-#[cfg(feature = "spin")]
-fn counted(connection: &sqlite::Connection, sql: &str) -> Result<u64, StoreError> {
-    let counted = connection
-        .execute(sql, &[])
-        .map_err(|error| StoreError::unavailable(format_args!("{error:?}")))?;
-    Ok(
-        match counted.rows.first().and_then(|row| row.values.first()) {
-            Some(sqlite::Value::Integer(count)) => u64::try_from(*count).unwrap_or(0),
-            _ => 0,
-        },
-    )
-}
-
-#[cfg(feature = "spin")]
-fn sqlite_ran(connection: &sqlite::Connection, statement: Statement) -> Result<Answer, StoreError> {
-    let parameters = statement.params.into_iter().map(lite).collect::<Vec<_>>();
-    let before = counted(connection, "SELECT total_changes()")?;
-    let answered = connection
-        .execute(&statement.sql, &parameters)
-        .map_err(|error| StoreError::unavailable(format_args!("{error:?}")))?;
-    if statement.answers == Answers::Rows {
-        return Ok(Answer {
-            rows: answered
-                .rows
-                .into_iter()
-                .map(|row| row.values.into_iter().map(from_lite).collect())
-                .collect::<Result<_, _>>()?,
-            changed: 0,
-        });
-    }
-    let changed = if counted(connection, "SELECT total_changes()")? == before {
-        0
-    } else {
-        counted(connection, "SELECT changes()")?
-    };
-    Ok(Answer {
-        rows: Vec::new(),
-        changed,
-    })
-}
-
-fn postgres_ran(connection: &pg::Connection, statement: Statement) -> Result<Answer, StoreError> {
-    let parameters = statement
-        .params
-        .into_iter()
-        .map(parameter)
-        .collect::<Vec<_>>();
-    if statement.answers == Answers::Rows {
-        let answered = connection
-            .query(&statement.sql, &parameters)
-            .map_err(|error| StoreError::unavailable(format_args!("{error:?}")))?;
-        let rows = answered
-            .rows
-            .into_iter()
-            .map(|row| row.into_iter().map(from_pg).collect())
-            .collect::<Result<_, _>>()?;
-        return Ok(Answer { rows, changed: 0 });
-    }
-    let changed = connection
-        .execute(&statement.sql, &parameters)
-        .map_err(|error| StoreError::unavailable(format_args!("{error:?}")))?;
-    Ok(Answer {
-        rows: Vec::new(),
-        changed,
-    })
-}
-
-/// A database Spin offers. A connection lasts one transaction.
+/// A database Spin offers, kept by Lunarlight's Spin stores: an answer is
+/// refused where a row holds bytes, which herald reads none of, and a
+/// Postgres error quotes what the database said, as [`quoting`] does.
 #[derive(Debug)]
 pub(super) enum SpinSql {
     #[cfg(feature = "spin")]
-    Sqlite {
-        label: String,
-        busy: SignedDuration,
-    },
-    Postgres(Secret<String>),
+    Sqlite(lunarlight_store_spin::SpinSql<SpinSqlite>),
+    Postgres(SpinPostgresSql<SpinPostgres>),
 }
 
 impl SpinSql {
-    fn ran(&self, statements: Vec<Statement>) -> Result<Vec<Answer>, StoreError> {
-        match self {
-            #[cfg(feature = "spin")]
-            Self::Sqlite { label, busy } => {
-                let connection = sqlite::Connection::open(label)
-                    .map_err(|error| StoreError::unavailable(format_args!("{error:?}")))?;
-                let simple = |sql: &str| {
-                    connection
-                        .execute(sql, &[])
-                        .map(|_| ())
-                        .map_err(|error| StoreError::unavailable(format_args!("{error:?}")))
-                };
-                simple(&format!(
-                    "PRAGMA busy_timeout = {}",
-                    busy.unsigned_abs().as_millis()
-                ))?;
-                simple("BEGIN IMMEDIATE")?;
-                let done = statements
-                    .into_iter()
-                    .map(|statement| sqlite_ran(&connection, statement))
-                    .collect();
-                finished(done, simple)
-            }
-            Self::Postgres(address) => {
-                let connection = pg::Connection::open(address.expose())
-                    .map_err(|error| StoreError::unavailable(format_args!("{error:?}")))?;
-                let simple = |sql: &str| {
-                    connection
-                        .execute(sql, &[])
-                        .map(|_| ())
-                        .map_err(|error| StoreError::unavailable(format_args!("{error:?}")))
-                };
-                simple("BEGIN")?;
-                let done = statements
-                    .into_iter()
-                    .map(|statement| postgres_ran(&connection, statement))
-                    .collect();
-                finished(done, simple)
-            }
-        }
+    /// Spin's SQLite database `label`, whose transactions wait up to `busy`
+    /// for another to let go of it.
+    #[cfg(feature = "spin")]
+    pub(super) fn sqlite(label: impl Into<String>, busy: SignedDuration) -> Self {
+        let database = SpinSqlite::new(label);
+        Self::Sqlite(lunarlight_store_spin::SpinSql::new(
+            database,
+            busy.unsigned_abs(),
+        ))
+    }
+
+    /// The Postgres database at `address`, reached over TLS unless it sets
+    /// `sslmode=disable`.
+    pub(super) fn postgres(address: &Secret<String>) -> Self {
+        Self::Postgres(SpinPostgresSql::new(SpinPostgres::new(address)))
     }
 }
 
@@ -214,16 +56,18 @@ impl Sql for SpinSql {
     fn dialect(&self) -> Dialect {
         match self {
             #[cfg(feature = "spin")]
-            Self::Sqlite { .. } => Dialect::Sqlite,
-            Self::Postgres(_) => Dialect::Postgres,
+            Self::Sqlite(sql) => sql.dialect(),
+            Self::Postgres(sql) => sql.dialect(),
         }
     }
 
-    fn transaction(
-        &self,
-        statements: Vec<Statement>,
-    ) -> impl Future<Output = Result<Vec<Answer>, StoreError>> + Send {
-        ready(self.ran(statements))
+    async fn transaction(&self, statements: Vec<Statement>) -> Result<Vec<Answer>, StoreError> {
+        let answers = match self {
+            #[cfg(feature = "spin")]
+            Self::Sqlite(sql) => sql.transaction(statements).await?,
+            Self::Postgres(sql) => sql.transaction(statements).await.map_err(quoting)?,
+        };
+        unbytes(answers, BYTES)
     }
 }
 

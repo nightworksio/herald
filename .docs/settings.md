@@ -2991,7 +2991,7 @@ How `herald server` listens, and what it takes on at once.
 | `server.sessions.jitter` | boolean | Whether each wait is between half of it and all of it, so sessions that failed together do not all connect again at once; true where absent. |
 | `server.sessions.longest_wait` | [Duration](#duration) | The longest wait between attempts; "1m" where absent, and at least `first_wait`. |
 | `server.sessions.stale` | [Duration](#duration) | How long ago a command a session taken up again answers may have been given; one given earlier is skipped and logged; "10m" where absent. |
-| `server.silence` | [Duration](#duration) | How long a session a destination holds hears nothing before it checks the connection is alive, and then as long again before it opens another; "30s" where absent. |
+| `server.silence` | [Duration](#duration) | How long a session a destination holds may take to open its connection, and, in the native binary, how long it hears nothing before it checks the connection is alive, and then as long again before it opens another; "30s" where absent. |
 | `server.url` | string | herald's public address as forges and platforms reach it, such as `https://herald.example`, with `base` after it where one is given: what a webhook herald registers points at. A setup command's `--url` takes its place. |
 | `server.work` | table | How the work a request leaves keeps within its host's limits. |
 | `server.work.after` | [Duration](#duration) | How long the work may run after the answer; where absent, Cloudflare Workers' 30 seconds of `waitUntil` there, and unbounded on every other host. |

@@ -12,7 +12,7 @@ use herald_config::{Config, Uses};
 use herald_core::digest;
 use herald_crypto::{RingSigner, RingVerifier};
 use herald_environment::{EnvSecrets, SystemClock};
-use herald_native::{NativePostgres, NativeSql, NativeSqlite, NativeStreams, Timeouts};
+use herald_native::{NativeSql, NativeStreams, Timeouts};
 use herald_ports::{Base, Outbound};
 use lunarlight_socket::DynDialer;
 
@@ -112,22 +112,20 @@ impl Host for Native<'_> {
 
     async fn sql(&self, at: SqlAt<'_>) -> Result<NativeSql, String> {
         match at {
-            SqlAt::Sqlite { file, busy } => NativeSqlite::open(file, busy).map(NativeSql::Sqlite),
+            SqlAt::Sqlite { file, busy } => NativeSql::sqlite(file, busy),
             SqlAt::Postgres {
                 url,
                 connect,
                 statement,
                 answer,
-            } => NativePostgres::connect(
-                url,
-                Timeouts {
+            } => {
+                let timeouts = Timeouts {
                     connect,
                     statement,
                     answer,
-                },
-            )
-            .await
-            .map(|sql| NativeSql::Postgres(Box::new(sql))),
+                };
+                NativeSql::postgres(url, timeouts).await
+            }
             SqlAt::D1(_) | SqlAt::DurableObject { .. } => return Err(UNOFFERED.to_owned()),
         }
         .map_err(|error| error.to_string())

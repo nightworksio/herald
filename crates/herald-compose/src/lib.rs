@@ -6,7 +6,6 @@
 //! ports.
 
 mod answer;
-mod capped;
 mod composed;
 #[cfg(any(test, feature = "conformance"))]
 mod conformance;
@@ -20,13 +19,13 @@ mod log;
 pub mod preview;
 mod public;
 mod reach;
+mod reached;
 mod reaching;
 mod records;
 pub mod security;
 pub mod told;
 
 pub use answer::{Answer, Left};
-pub use capped::Capped;
 pub use composed::{Composed, ServingOn, Through};
 #[cfg(any(test, feature = "conformance"))]
 pub use conformance::{
@@ -47,5 +46,6 @@ pub use kinds::kinds;
 pub use log::{LOG_FORMAT, LOG_LEVEL, Log, Told, format as log_format, level as log_level};
 pub use public::{public, reachable};
 pub use reach::{Reach, ReachError, SocketReach, unqueried};
+pub use reached::Reached;
 pub use reaching::{EGRESS_GUARDED, Reaching, asked_query, public_address};
 pub use records::{GITHUB_REPOSITORY, GITHUB_TOKEN, OpenedRecords, Opener, Served, reached};

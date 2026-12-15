@@ -1,107 +1,63 @@
-use std::future::{Future, ready};
+use std::future::Future;
 use std::rc::Rc;
 use std::time::Duration;
 
-use herald_compose::{Composed, Left, SocketReach, Told, told, unqueried};
+use herald_compose::{Composed, Left, SocketReach, Told, told};
 use herald_core::DestinationName;
 use herald_flows::{Job, Place, Taker};
-use js_sys::Promise;
-use lunarlight_clock::Timer;
-use lunarlight_http::{HttpError, UnansweredKind};
-use lunarlight_secret::SecretText;
-use lunarlight_socket::{DynWebSocket, Guarded, Handshake, Received, WebSocket, WebSockets};
+use js_sys::{Function, Promise};
+use lunarlight_clock::{Timeout, Timer};
+use lunarlight_egress::{Egress, NoResolver, Policy, Unkept};
+use lunarlight_egress_workers::Workers;
+use lunarlight_http::HttpError;
+use lunarlight_socket::{DynWebSocket, Handshake, WebSockets};
 use send_wrapper::SendWrapper;
-use wasm_bindgen::JsCast as _;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 
-use super::bindings::{SocketObject, SocketsObject, log, set_timeout};
+use super::bindings::{log, set_timeout};
 use super::host::JsHost;
-use super::{member, settled};
-use crate::numbers::count;
 
-/// The WebSocket connections the host opens, to what sessions may reach,
-/// each writing no secret over a `ws` connection unless its handshake
-/// allows cleartext. The host's sockets read messages as long as the host
-/// takes, whatever a handshake's most.
+/// The WebSocket connections the Worker opens through Lunarlight's Workers
+/// egress, to what sessions may reach, each opened within its silence.
 pub(crate) struct JsSockets {
-    pub(crate) opener: SendWrapper<SocketsObject>,
-    pub(crate) reach: SocketReach,
+    reach: SocketReach,
+    sockets: Egress<Workers, NoResolver>,
 }
 
-/// One connection the host opened, carrying text, with where it goes, as
-/// an error names it. The host's sockets have no pings to send, carry no
-/// binary message and offer no close, so closing one does nothing.
-pub(crate) struct JsSocket(SendWrapper<SocketObject>, SecretText);
+impl JsSockets {
+    /// Sockets reaching only hosts under `domains`, each connection opened
+    /// within `silence`, made with `connect`, `cloudflare:sockets`' own.
+    ///
+    /// # Errors
+    ///
+    /// Where Lunarlight's Workers egress cannot keep the policy.
+    pub(crate) fn under<'a>(
+        domains: impl IntoIterator<Item = &'a str>,
+        silence: Duration,
+        connect: Function,
+    ) -> Result<Self, Unkept> {
+        Ok(Self {
+            reach: SocketReach::under(domains),
+            sockets: lunarlight_egress_workers::client(socket_policy(silence), connect)?,
+        })
+    }
+}
 
-/// Why a binary message is refused.
-pub(crate) const TEXT_ALONE: &str = "this host's sockets carry text alone";
+/// What a session's connection is held to: opened within `silence`, or
+/// Lunarlight's standard where `silence` is zero, anywhere
+/// [`SocketReach`] admits, as a native session's is.
+pub(crate) fn socket_policy(silence: Duration) -> Policy {
+    Policy {
+        connect: Timeout::new(silence).unwrap_or(Policy::STANDARD.connect),
+        ..Policy::STANDARD
+    }
+    .internal_allowed()
+}
 
 impl WebSockets for JsSockets {
-    fn open(
-        &self,
-        handshake: Handshake,
-    ) -> impl Future<Output = Result<Box<dyn DynWebSocket>, HttpError>> + Send {
-        let (admitted, place) = (
-            self.reach.admitted(&handshake),
-            unqueried(&handshake.url.expose()),
-        );
-        let opener = self.opener.clone();
-        SendWrapper::new(async move {
-            let url = admitted?;
-            let socket = settled(opener.open(url.as_str()))
-                .await
-                .map_err(|reason| HttpError::new(UnansweredKind::Broken, &place, reason))?;
-            let socket = JsSocket(SendWrapper::new(socket.unchecked_into()), place);
-            Ok(Box::new(Guarded::socket(socket, &handshake)) as Box<dyn DynWebSocket>)
-        })
-    }
-}
-
-impl WebSocket for JsSocket {
-    fn send(&mut self, text: SecretText) -> impl Future<Output = Result<(), HttpError>> + Send {
-        let (socket, place) = (self.0.clone(), self.1.clone());
-        SendWrapper::new(async move {
-            settled(socket.send(&text.expose()))
-                .await
-                .map(|_| ())
-                .map_err(|reason| HttpError::new(UnansweredKind::Broken, &place, reason))
-        })
-    }
-
-    fn send_binary(&mut self, _: Vec<u8>) -> impl Future<Output = Result<(), HttpError>> + Send {
-        ready(Err(HttpError::new(
-            UnansweredKind::Unsendable,
-            &self.1,
-            TEXT_ALONE,
-        )))
-    }
-
-    fn receive(&mut self) -> impl Future<Output = Result<Received, HttpError>> + Send {
-        let (socket, place) = (self.0.clone(), self.1.clone());
-        SendWrapper::new(async move {
-            let received = settled(socket.receive())
-                .await
-                .map_err(|reason| HttpError::new(UnansweredKind::Broken, &place, reason))?;
-            Ok(member(&received, "text").as_string().map_or_else(
-                || {
-                    Received::Closed(
-                        member(&received, "closed")
-                            .as_f64()
-                            .and_then(count)
-                            .and_then(|code| u16::try_from(code).ok()),
-                    )
-                },
-                Received::Text,
-            ))
-        })
-    }
-
-    fn ping(&mut self) -> impl Future<Output = Result<bool, HttpError>> + Send {
-        ready(Ok(false))
-    }
-
-    fn close(&mut self, _: u16) -> impl Future<Output = ()> + Send {
-        ready(())
+    async fn open(&self, handshake: Handshake) -> Result<Box<dyn DynWebSocket>, HttpError> {
+        self.reach.admitted(&handshake)?;
+        self.sockets.open(handshake).await
     }
 }
 

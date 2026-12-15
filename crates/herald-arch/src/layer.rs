@@ -148,7 +148,6 @@ const FLOWS: &[&str] = &[
 
 /// The outside crates the composition layer may name.
 const COMPOSITION: &[&str] = &[
-    "async-lock",
     "base64",
     "jiff",
     "lunarlight-clock",
@@ -365,7 +364,8 @@ mod tests {
         assert!(Layer::Ports.allows_outside("jiff"));
         assert!(Layer::Destinations.allows_outside("schemars"));
         assert!(Layer::Config.allows_outside("toml"));
-        assert!(Layer::Composition.allows_outside("async-lock"));
+        assert!(Layer::Composition.allows_outside("lunarlight-pace"));
+        assert!(!Layer::Composition.allows_outside("async-lock"));
         assert!(!Layer::Composition.allows_outside("tokio"));
         assert!(Layer::Stores.allows_outside("base64"));
         assert!(!Layer::Stores.allows_outside("rusqlite"));

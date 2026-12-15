@@ -10,7 +10,7 @@
 
 use std::collections::BTreeMap;
 
-use herald_aws::{Endpoint, Signing, signed};
+use herald_aws::{Signing, signed};
 use herald_config::{Config, Task, ViewConfig};
 use herald_core::{
     Answer, Decided, Key, Pull, Question, Row, Unread, Visibility, decided, pull_identity, rows,
@@ -223,23 +223,12 @@ fn sign(model: &Model, request: Request, now: Timestamp) -> Option<Request> {
     let Some(keys) = model.signed_by() else {
         return Some(request);
     };
-    let endpoint = Endpoint::new(bedrock::ENDPOINT, &keys.region, Some(&model.base));
     let signing = Signing {
         access_key_id: &keys.access_key_id,
         secret_access_key: &keys.secret_access_key,
         session_token: keys.session_token.as_ref(),
         region: &keys.region,
         service: bedrock::SERVICE,
-        host: endpoint.host(),
     };
-    let canonical = endpoint.canonical(&bedrock::canonical(&model.model));
-    signed(
-        request,
-        &canonical,
-        Some(herald_core::media::JSON),
-        &[],
-        &signing,
-        now,
-    )
-    .ok()
+    signed(request, Some(herald_core::media::JSON), &[], &signing, now).ok()
 }

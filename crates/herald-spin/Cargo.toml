@@ -1,6 +1,6 @@
 [package]
 name = "herald-spin"
-description = "Bindings to the databases Spin offers, generated from Spin's own interfaces"
+description = "Bindings to Spin's variables, key-value store and models, generated from Spin's own interfaces"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,8 +10,6 @@ authors.workspace = true
 publish.workspace = true
 
 [features]
-# Spin's SQLite interface.
-sqlite = []
 # Spin's interface to the models it runs.
 llm = []
 

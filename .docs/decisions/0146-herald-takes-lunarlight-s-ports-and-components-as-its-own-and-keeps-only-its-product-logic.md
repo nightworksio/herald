@@ -26,8 +26,9 @@ Read at Lunarlight `88f21c6e1`:
 - `lunarlight-store-forge`'s `BranchKv` keeps each value in a file on a
   branch with a write stamp on its first line, and refuses a file without
   one. The records herald keeps on a branch hold no stamp.
-- `lunarlight-egress`'s `outward::internal` judges an IPv4-compatible
-  address in `::/96` by the IPv4 address it carries.
+- `lunarlight-egress`'s `outward::internal` refuses every IPv4-compatible
+  address in `::/96`, whatever IPv4 address it carries, as herald's own
+  refusal beside it does.
 
 ## Decision
 
@@ -58,8 +59,8 @@ Read at Lunarlight `88f21c6e1`:
    branch written before this decision is rewritten once, as the
    `## Migration` section of the change that makes it says.
 6. **An address is public where Lunarlight's `outward::internal` says it
-   is.** herald's own refusal of `::/96` is removed; an IPv4-compatible
-   address is judged by the IPv4 address it carries.
+   is.** herald's own refusal of `::/96` is removed; Lunarlight's rule
+   refuses every IPv4-compatible address itself.
 7. **What is listed.** ADR-0143's table of facades (decision 8) is
    superseded: a crate's `Cargo.toml` names the Lunarlight crates it uses.
    Where a swap answers otherwise than herald's former code, the
@@ -131,11 +132,6 @@ the decisions above say:
   address could not be read.
 - The reason a store's error gives withholds what reads as a
   credential, as Lunarlight's `StoreError` does.
-- A Postgres connection URL that cannot be read is said as "the store's
-  address could not be read: the secret NAME is not a Postgres
-  connection URL".
-- A column Spin's database answers in a type herald keeps no records in
-  is said as refused, as a column the native database answers so is.
 - A key that cannot sign, give its public key, seal or open says so as
   Lunarlight's `CryptoError` does. A secret that is not a key of the kind
   the algorithm takes, or cannot be read as a key at all, is "the key
@@ -169,6 +165,167 @@ the decisions above say:
   than was read before TLS began", where herald refused it as bytes sent
   ahead of TLS.
 
+- A host reached on others' behalf, an ActivityPub actor's key or a
+  follower's inbox, is reached through Lunarlight's reqwest egress, which
+  looks its name up and refuses it before anything is sent where it
+  stands for an address that is not on the internet: "`URL` may not be
+  reached: its host stands for an address that is not on the internet",
+  where herald said it "could not be reached: HOST resolves to an address
+  that is not public". A name that cannot be looked up "could not be
+  reached: its name could not be looked up: R", and a connection to such
+  a host that took too long to open "could not be reached", where herald
+  said it "did not answer in time".
+- Such a request connects on a connection of its own to the addresses
+  its name was checked against, and the headers of its answer are read a
+  character for each byte, as Fetch reads them, where herald read them as
+  UTF-8.
+
+- The native binary's WebSockets are opened through Lunarlight's tokio
+  egress, which reads and writes their frames itself: a message longer
+  than the handshake allows closes the socket with `1009` and is received
+  as that close, where herald's failed the read as broken off. A
+  handshake answered with any status but `101` is refused, "`URL` may not
+  be reached: it answered the handshake with 403", and one that does not
+  open within `[server] silence` "did not answer in time: it did not open
+  in time", where herald said each broke off.
+
+- The native binary's SMTP streams are dialled through Lunarlight's tokio
+  egress, herald keeping each write within `[http] total` and every read
+  within it of the last write. A connection secured from its first byte
+  is opened, TLS and all, within `[http] connect`, "did not answer in
+  time: it did not open in time", where herald gave TLS a wait of its own;
+  an upgrade in place begins within the shorter of the two. A TLS failure
+  says rustls' own reason, without herald's "TLS with HOST failed", and
+  one in an upgrade says the connection broke off, where herald said it
+  could not be reached. A second upgrade is refused, "it is secured
+  already", and leaves the connection as it was, where herald's broke it
+  off. An upgrade with bytes waiting unread in the socket breaks off, "more
+  was received than was read before TLS began". Roots that cannot be read say "the certificate authorities in FILE
+  could not be read: R". A dial held to no address is refused, "its host
+  stands for no address it may connect to", where herald's could not be
+  reached.
+
+- The native binary's SQLite and Postgres stores are Lunarlight's, and an
+  error says what Lunarlight's store says, where herald worded it from
+  what SQLite, the driver or the database said: a statement SQLite cannot
+  read is "statement 1: near \"NOT\": syntax error", without the statement
+  and the offset; a column herald does not read names its place, its type
+  and to cast it to text, "statement 2: a column is of the type float8;
+  cast it to text in the statement", where herald said "a column holds
+  neither an integer nor text"; what the database said is its message
+  with its SQLSTATE beside it, "terminating connection due to
+  administrator command (error 57P01)", where herald gave the message
+  alone, and the severity, detail and hint too for a connection that
+  closed, but only for a SQLSTATE whose message names a role, a database
+  or the server's state and never a row's data: of the classes 08
+  (connection), 28 (authorization), 53 (resources) and 57 (operator), and
+  3D000 (no such database); any other is its SQLSTATE alone, "error
+  22P02", where herald quoted its message; a connection made again in
+  vain is "the connection ended
+  (terminating connection due to administrator command, error 57P01) and
+  could not be made again: role \"x\" is not permitted to log in (error
+  28000)", where herald said "the connection closed (db error: FATAL: …)
+  and could not be made again: …"; a URL that cannot be
+  read is "[REDACTED:NAME] is not the address of a database"; and a
+  SQLite file that cannot be made "cannot be made". A row holding bytes
+  is refused as "a value is bytes, which herald binds and reads none of",
+  as the D1 store refuses one.
+
+- `herald lambda` takes its invocations through Lunarlight's Lambda
+  runtime, `lunarlight-aws-lambda`, and reads and writes each HTTP
+  request as `lunarlight-aws`' payload 2.0, where herald read the runtime
+  API's answers and the payload itself. A request is read only as an event
+  of `version` `2.0`, its `cookies` joined into one `cookie` header, and
+  one that cannot be read, a body said to be base64 that is not say, fails
+  as `Runtime.UnreadableEvent` with why, where herald took it for no
+  request at all. An answer writes each header once, its values joined by
+  `,`, and each `Set-Cookie` into `cookies`. An event herald does not take
+  fails as `Runtime.UnhandledEvent`, where herald's `errorType` was
+  `Unanswered`, and every failure carries Lambda's
+  `Lambda-Runtime-Function-Error-Type` header. A wait for an invocation
+  that timed out is asked again; an invocation without an id stops the
+  function; one whose deadline is no moment, or whose event is longer than
+  6 MiB, fails as `Runtime.UnreadableInvocation`; an answer the runtime API
+  refuses is followed by a failure, `Runtime.RefusedAnswer`; and a `5xx`
+  to an answer or a failure stops the function, "the runtime API answered
+  500; the function stops", where herald took none of them for a stop. An
+  unset `AWS_LAMBDA_RUNTIME_API` says "AWS_LAMBDA_RUNTIME_API is not set,
+  so this is not running as a Lambda function's runtime", and one naming
+  no host and port is refused.
+
+- An AWS request, to Lambda, Secrets Manager, SES or Bedrock, is signed
+  by Lunarlight's signer over the request as it is sent: its path is read
+  from its URL and signed as every service but S3 reads it, where herald
+  signed a path it wrote out itself, and it signs the same headers herald
+  did. The time, the session token and `Authorization` come after the
+  request's own headers, in that order, where herald wrote the time before
+  the `x-amz-` headers and the session token last; and the signature is a
+  secret of `Authorization`, as the key's id is, so a request that is shown
+  shows neither.
+
+- The `wasi:http` component, on Spin and every other host of it, sends
+  through Lunarlight's Spin egress, which waits in the host for each
+  answer, so requests awaited together are sent one after the other,
+  where herald's client let them overlap. A request on others' behalf to
+  a special-use name, such as `localhost`, is refused before it is sent,
+  even where `HERALD_EGRESS_GUARDED` is `true`. A failed request says what
+  Lunarlight's egress says of the host's error, where herald said what
+  its client said. A connection opens within the whole of `[http] total`,
+  as herald's did.
+
+- Spin's SQLite and Postgres are Lunarlight's Spin stores, and an error
+  says what Lunarlight's store says, as the native binary's does, where
+  herald wrote the host's error as the host printed it; a Postgres error
+  quotes the database's message under the native binary's rule. A
+  Postgres URL that sets no `sslmode`, or `prefer`, is reached with
+  `sslmode=require`, where Spin's host fell back to plain text. A column
+  of a type herald keeps no records in is refused as "statement 1: a
+  column is of the type bool; cast it to text in the statement", where
+  herald read a `bool`, a `"char"` or a `timestamp` as an integer and
+  refused the rest as "a column of a type herald keeps no records in"; a
+  row holding bytes is refused as "a value is bytes, which herald binds
+  and reads none of". A SQLite connection keeps foreign keys; a Postgres
+  transaction begins by rolling back what its pooled connection was left
+  in; each statement is held to as many values as it has parameters
+  before any runs; and a rollback that fails after a failed statement is
+  not added to the error. A component built with `spin` or
+  `spin-postgres` imports `spin:postgres/postgres@4.1.0`, and with `spin`
+  `spin:sqlite/sqlite@3.1.0`, where it imported `@3.0.0` of each, so it
+  runs on Spin 4.0 or newer.
+
+- The Worker's Durable Object store is Lunarlight's. In the object, the
+  statements run in its own storage; from the Worker, they cross to the
+  object's `transaction` method in Lunarlight's form, and the object
+  answers with the wasm module's `answer`, where it ran herald's
+  `worker/sql.mjs` and threw its error across. An error says what
+  Lunarlight's store says, and keeps across the call whether the store
+  refused or could not be reached, where herald said the store could not
+  be reached with what the object threw. A transaction that changes
+  anything checks the foreign keys deferred to its end. An integer past
+  2^53 - 1 is refused, "an integer is past 2^53 - 1, which JavaScript
+  rounds; cast it to text in the statement", where herald bound it as a
+  `BigInt`; a column holding a fraction is refused, "statement 1: a column
+  holds a fraction; cast it to text in the statement", and one holding
+  bytes, "a value is bytes, which herald binds and reads none of", where
+  herald read either as null.
+
+- The Worker's WebSockets are opened through Lunarlight's Workers egress,
+  which asks the Worker's `fetch` for the upgrade itself, where
+  `worker.mjs` opened them and handed their text across. A handshake that
+  does not open within `[server] silence` "did not answer in time: it did
+  not open in time", where herald's waited as long as the Worker did; one
+  answered with any status but `101` is refused, "`URL` may not be
+  reached: it answered the handshake with 403", where herald's broke off,
+  "HOST answered 403, not a WebSocket". A close the other side sends is
+  answered with its code, and closing a socket closes it, where herald's
+  did nothing; a close that carries no code, or a connection that ends
+  without one, is a close with none, where herald's passed on `1005` or
+  `1006`; a binary message is received as bytes, and one is sent, where
+  herald's read one as text and refused to send one, "this host's sockets
+  carry text alone"; a message longer than the handshake allows closes the
+  socket with `1009` and is received as that close, where herald's took
+  any length.
+
 ## Alternatives
 
 - **Keep herald's surface (ADR-0143).** Every port and value is defined
@@ -181,8 +338,9 @@ the decisions above say:
   stamp.** The first keeps a second branch store; the second makes
   Lunarlight read a format no Lunarlight store writes. The owner chose a
   one-time rewrite on 2026-12-14.
-- **Keep refusing all of `::/96`.** Decided against by the owner on
-  2026-12-14: herald follows Lunarlight's shared rule.
+- **Keep herald's own refusal of `::/96` beside Lunarlight's.** It
+  refuses nothing Lunarlight's rule lets through. Decided against by the
+  owner on 2026-12-14: herald follows Lunarlight's shared rule.
 
 ## Consequences
 
@@ -190,3 +348,8 @@ the decisions above say:
   reaches herald's code at the next revision.
 - A deployment that keeps its records on a branch rewrites them once.
 - The logs and previews show secrets as `[REDACTED:NAME]`.
+- `herald-arch` judges what a crate reaches by the graph a build of that
+  crate alone holds, with its own features, as `cargo tree` resolves it. A
+  Lunarlight crate that turns a feature on for the whole workspace, as
+  `lunarlight-egress-tokio` turns on `lunarlight-rand`'s `system`, counts
+  against the crates whose own build holds it, and no other.

@@ -17,15 +17,13 @@ pub fn reachable(url: &Url, scheme: &str, admits: fn(IpAddr) -> bool) -> bool {
         }
 }
 
-/// Whether `address` is on the public internet: Lunarlight's egress rule
-/// holds it to be outside every private, shared, special-use and reserved
-/// range, judging an IPv6 address that carries an IPv4 one by the IPv4
-/// address, and it is no IPv6 address in `::/96` (ADR-0007, ADR-0143).
+/// Whether `address` is on the public internet, as Lunarlight's egress
+/// rule holds it: outside every private, shared, special-use and reserved
+/// range, an IPv6 address that carries an IPv4 one judged by the IPv4
+/// address, and no IPv4-compatible address in `::/96` (ADR-0007, ADR-0146).
 #[must_use]
 pub fn public(address: IpAddr) -> bool {
-    let compatible =
-        matches!(address, IpAddr::V6(address) if address.segments().starts_with(&[0; 6]));
-    !compatible && !lunarlight_egress::outward::internal(address)
+    !lunarlight_egress::outward::internal(address)
 }
 
 #[cfg(test)]
@@ -125,6 +123,7 @@ mod tests {
         ] {
             assert!(!reachable(&url(text), "https", public), "{text}");
         }
+        assert!(!reachable(&url("file:///etc/hosts"), "file", public));
     }
 
     #[test]

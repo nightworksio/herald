@@ -2,6 +2,9 @@ use herald_ports::Opening;
 use jiff::SignedDuration;
 use lunarlight_egress::Roots;
 use lunarlight_secret::Secret;
+use rustls::crypto::aws_lc_rs::default_provider as provider;
+use std::sync::Arc;
+use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpListener;
 
 use super::*;
@@ -74,7 +77,7 @@ async fn tls_with_a_server_that_speaks_none_is_no_connection() {
         .dial(dial("localhost", port, Opening::Tls))
         .await;
     assert!(
-        matches!(&opened, Err(error) if error.unanswered() == UnansweredKind::Unconnected && error.reason().starts_with("TLS with localhost failed")),
+        matches!(&opened, Err(error) if error.unanswered() == UnansweredKind::Unconnected && error.reason().starts_with("received corrupt message")),
         "{:?}",
         opened.err()
     );
@@ -109,7 +112,7 @@ async fn tls_that_a_server_never_begins_is_given_up_on_after_the_connect_bound()
     .unwrap();
     let opened = streams.dial(dial("localhost", port, Opening::Tls)).await;
     assert!(
-        matches!(&opened, Err(error) if error.unanswered() == UnansweredKind::TimedOut && error.reason() == "TLS did not begin in time"),
+        matches!(&opened, Err(error) if error.unanswered() == UnansweredKind::TimedOut && error.reason() == "it did not open in time"),
         "{:?}",
         opened.err()
     );
@@ -268,7 +271,7 @@ async fn tls_from_the_first_byte_agrees_a_hybrid_key_and_carries_bytes_under_the
 }
 
 #[tokio::test]
-async fn a_plain_connection_is_upgraded_in_place_once_and_is_no_connection_after_a_second_try() {
+async fn a_plain_connection_is_upgraded_in_place_once_and_a_second_try_is_refused() {
     let (roots, acceptor) = certified();
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
@@ -280,6 +283,9 @@ async fn a_plain_connection_is_upgraded_in_place_once_and_is_no_connection_after
         let read = secured.read(&mut heard).await.unwrap();
         secured.write_all(b"250 ok\r\n").await.unwrap();
         heard.truncate(read);
+        let mut quit = Vec::new();
+        secured.read_to_end(&mut quit).await.unwrap();
+        heard.extend(quit);
         heard
     });
     let mut stream = trusting(roots)
@@ -294,27 +300,25 @@ async fn a_plain_connection_is_upgraded_in_place_once_and_is_no_connection_after
         .write(SecretText::plain("EHLO example.org"))
         .await
         .unwrap();
-    assert_eq!(heard(server).await, b"EHLO example.org");
     assert_eq!(read(&mut stream).await.unwrap(), b"250 ok\r\n");
     assert_eq!(
         stream.start_tls().await,
         Err(HttpError::new(
-            UnansweredKind::Broken,
+            UnansweredKind::Refused,
             &dial("localhost", port, Opening::StartTls).place(),
-            "the connection is not plain, so it is not upgraded"
+            "it is secured already"
         ))
     );
-    assert!(
-        matches!(stream.write(SecretText::plain("QUIT")).await, Err(error) if error.unanswered() == UnansweredKind::Broken)
-    );
-    assert!(
-        matches!(read(&mut stream).await, Err(error) if error.unanswered() == UnansweredKind::Broken)
-    );
+    stream.write(SecretText::plain("QUIT")).await.unwrap();
+    stream.close().await;
+    assert_eq!(heard(server).await, b"EHLO example.orgQUIT");
 }
 
 #[tokio::test]
-async fn a_host_that_is_no_certificate_name_is_not_connected_to_and_unreadable_roots_build_nothing()
-{
+async fn a_host_that_is_no_certificate_name_is_not_secured_and_unreadable_roots_build_nothing() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let held = tokio::spawn(async move { listener.accept().await.unwrap() });
     let longest = format!(
         "{}.{}.{}.{}.",
         "a".repeat(63),
@@ -322,17 +326,15 @@ async fn a_host_that_is_no_certificate_name_is_not_connected_to_and_unreadable_r
         "c".repeat(63),
         "d".repeat(61)
     );
-    let opened = streams(Outbound::TOTAL)
-        .dial(dial(&longest, 25, Opening::Plain))
-        .await;
-    assert_eq!(
-        opened.err(),
-        Some(HttpError::new(
-            UnansweredKind::Unconnected,
-            &dial(&longest, 25, Opening::Plain).place(),
-            format!("{longest} is no name a certificate is verified against")
-        ))
+    let mut nameless = dial(&longest, port, Opening::Tls);
+    nameless.addresses = Some(vec![std::net::IpAddr::from([127, 0, 0, 1])]);
+    let opened = streams(Outbound::TOTAL).dial(nameless).await;
+    assert!(
+        matches!(&opened, Err(error) if error.unanswered() == UnansweredKind::Unconnected && error.reason() == "invalid dns name"),
+        "{:?}",
+        opened.err()
     );
+    drop(held.await.unwrap());
     let broken = NativeStreams::new(&Outbound {
         roots: Some(Roots {
             origin: "broken.pem".to_owned(),
@@ -342,7 +344,7 @@ async fn a_host_that_is_no_certificate_name_is_not_connected_to_and_unreadable_r
     });
     let why = broken.err().unwrap_or_default();
     assert!(
-        why.starts_with("TLS for outbound connections could not be set up: broken.pem: "),
+        why.starts_with("TLS for outbound connections could not be set up: the certificate authorities in broken.pem could not be read: "),
         "{why}"
     );
 }
@@ -364,7 +366,7 @@ async fn a_dial_held_to_addresses_connects_to_them_and_looks_no_name_up() {
     nowhere.addresses = Some(Vec::new());
     let opened = streams(Outbound::TOTAL).dial(nowhere).await;
     assert!(
-        matches!(&opened, Err(error) if error.unanswered() == UnansweredKind::Unconnected),
+        matches!(&opened, Err(error) if error.unanswered() == UnansweredKind::Refused && error.reason() == "its host stands for no address it may connect to"),
         "{:?}",
         opened.err()
     );

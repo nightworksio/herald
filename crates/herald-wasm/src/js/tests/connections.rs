@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use herald_ports::{Opening, UNSTREAMED};
 use lunarlight_socket::{
     Dial, Dialer as _, DynWebSocket, Handshake, Received, Stream as _, WebSocket as _,
@@ -5,104 +7,91 @@ use lunarlight_socket::{
 };
 
 use super::super::bindings::StreamsObject;
-use super::super::sessions::{JsSockets, TEXT_ALONE};
+use super::super::sessions::JsSockets;
 use super::super::streams::{AHEAD, HELD, JsStreams};
 use super::*;
+
+#[wasm_bindgen(inline_js = r#"
+export function upgrading() {
+  const listeners = {};
+  const socket = {
+    accept() {},
+    addEventListener(type, listener) {
+      listeners[type] = listener;
+    },
+    removeEventListener(type) {
+      delete listeners[type];
+    },
+    send(data) {
+      queueMicrotask(() => listeners.message?.({ data: `echo ${data}` }));
+    },
+    close(code) {
+      queueMicrotask(() => listeners.close?.({ code }));
+    },
+  };
+  const fetched = globalThis.fetch;
+  const asked = [];
+  globalThis.fetch = (request) => {
+    asked.push(request.url);
+    if (request.url.includes("slow")) return new Promise(() => {});
+    return Promise.resolve({ status: 101, headers: new Headers(), webSocket: socket });
+  };
+  return {
+    asked,
+    restore() {
+      globalThis.fetch = fetched;
+    },
+  };
+}
+"#)]
+extern "C" {
+    fn upgrading() -> JsValue;
+}
+
+fn restored(upgrade: &JsValue) {
+    let restore = member(upgrade, "restore").unchecked_into::<js_sys::Function>();
+    restore.call0(&JsValue::NULL).unwrap();
+}
+
+fn sockets(silence: Duration) -> JsSockets {
+    let connect = js_sys::Function::new_no_args("throw new Error('no stream here')");
+    JsSockets::under(["discord.gg", "slack.com"], silence, connect).unwrap()
+}
 
 async fn socket_at(sockets: &JsSockets, url: &str) -> Result<Box<dyn DynWebSocket>, HttpError> {
     sockets.open(Handshake::new(url)).await
 }
 
 #[wasm_bindgen_test]
-async fn a_plain_socket_writes_a_secret_only_where_its_handshake_allows_cleartext() {
-    let opened = JsSockets {
-        opener: send_wrapper::SendWrapper::new(sockets()),
-        reach: herald_compose::SocketReach::under(["discord.gg"]),
-    };
-    let token = || SecretText::plain("token ").and_secret(Secret::named("TOKEN", "value"));
-    let mut guarded = socket_at(&opened, "ws://127.0.0.1/").await.unwrap();
-    assert_eq!(
-        guarded.send(token()).await,
-        Err(HttpError::new(
-            UnansweredKind::Refused,
-            &SecretText::plain("ws://127.0.0.1/"),
-            "the connection is not secured yet, so no secret is written over it"
-        ))
-    );
-    let mut allowed = opened
-        .open(Handshake::new("ws://127.0.0.1/").cleartext_allowed())
-        .await
-        .unwrap();
-    allowed.send(token()).await.unwrap();
-    let mut secured = socket_at(&opened, "wss://gateway.discord.gg/")
-        .await
-        .unwrap();
-    secured.send(token()).await.unwrap();
-    for (socket, url) in [
-        (&mut allowed, "ws://127.0.0.1/"),
-        (&mut secured, "wss://gateway.discord.gg/"),
-    ] {
-        assert_eq!(
-            socket.receive().await,
-            Ok(Received::Text("echo token value".to_owned()))
-        );
-        assert_eq!(
-            socket.receive().await,
-            Ok(Received::Text(format!("opened {url}")))
-        );
-    }
-}
-
-#[wasm_bindgen_test]
-async fn a_session_s_socket_carries_text_both_ways_and_says_how_it_closed() {
-    let opened = JsSockets {
-        opener: send_wrapper::SendWrapper::new(sockets()),
-        reach: herald_compose::SocketReach::under(["discord.gg", "slack.com"]),
-    };
-    assert!(matches!(
-        socket_at(&opened, "wss://evil.example/?ticket=1").await,
-        Err(error) if error.unanswered() == UnansweredKind::Refused
-    ));
-    assert!(matches!(
-        opened
-            .open(Handshake::new("wss://gateway.discord.gg").protocol("v1"))
-            .await,
-        Err(error) if error.unanswered() == UnansweredKind::Unsendable
-    ));
-    assert!(matches!(
-        socket_at(&opened, "wss://down.discord.gg").await,
-        Err(error) if error.unanswered() == UnansweredKind::Broken
-    ));
+async fn a_session_s_socket_opens_under_its_domains_through_the_worker_s_fetch_and_carries_text() {
+    let upgrade = upgrading();
+    let opened = sockets(Duration::from_secs(5));
+    let refused = socket_at(&opened, "wss://evil.example/?ticket=1").await;
+    assert!(matches!(refused, Err(error) if error.unanswered() == UnansweredKind::Refused));
     let mut socket = socket_at(&opened, "wss://gateway.discord.gg/?v=10")
         .await
         .unwrap();
-    assert_eq!(
-        socket.receive().await,
-        Ok(Received::Text(
-            "opened wss://gateway.discord.gg/?v=10".to_owned()
-        ))
-    );
     socket.send(SecretText::plain("hello")).await.unwrap();
-    assert!(socket.send(SecretText::plain("refused")).await.is_err());
-    assert_eq!(
-        socket.send_binary(vec![1]).await,
-        Err(HttpError::new(
-            UnansweredKind::Unsendable,
-            &SecretText::plain("wss://gateway.discord.gg/"),
-            TEXT_ALONE
-        ))
-    );
-    assert_eq!(socket.ping().await, Ok(false));
     assert_eq!(
         socket.receive().await,
         Ok(Received::Text("echo hello".to_owned()))
     );
-    assert_eq!(socket.receive().await, Ok(Received::Closed(Some(4000))));
-    socket.close(1000).await;
-    assert!(matches!(
-        socket.receive().await,
-        Err(error) if error.unanswered() == UnansweredKind::Broken
-    ));
+    assert_eq!(socket.ping().await, Ok(false));
+    socket.close(4000).await;
+    assert_eq!(
+        strings_of(&member(&upgrade, "asked")),
+        ["https://gateway.discord.gg/?v=10"]
+    );
+    restored(&upgrade);
+}
+
+#[wasm_bindgen_test]
+async fn a_session_s_socket_that_does_not_open_within_its_silence_is_given_up_on() {
+    let upgrade = upgrading();
+    let opened = sockets(Duration::from_millis(20));
+    let slow = socket_at(&opened, "wss://slow.discord.gg/").await;
+    assert!(matches!(slow, Err(error) if error.unanswered() == UnansweredKind::TimedOut));
+    restored(&upgrade);
 }
 
 #[wasm_bindgen(inline_js = r#"

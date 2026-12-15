@@ -45,7 +45,7 @@ pub fn region(region: &str) -> bool {
 }
 
 /// `text` with every byte but an unreserved one percent-encoded, as a
-/// path segment and a signature's canonical URI write it.
+/// path segment writes it.
 fn encoded(text: &str) -> String {
     text.bytes().fold(String::new(), |mut written, byte| {
         if byte.is_ascii_alphanumeric() || b"-._~".contains(&byte) {
@@ -65,13 +65,6 @@ fn at(segment: &str) -> String {
 /// Where `model` is asked, below the base.
 pub(crate) fn path(model: &str) -> String {
     at(&encoded(model))
-}
-
-/// Where `model` is asked, below the base, as a signature's canonical URI
-/// writes it: each segment encoded once more.
-#[must_use]
-pub fn canonical(model: &str) -> String {
-    at(&encoded(&encoded(model)))
 }
 
 /// The body asking `questions` of `state`, answered within `tokens`.

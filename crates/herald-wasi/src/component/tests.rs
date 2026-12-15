@@ -3,7 +3,9 @@ use herald_ports::{Answered as _, Answering as _, Base, Outbound, Unread};
 use lunarlight_http::{Http as _, Method, Request, UnansweredKind};
 use lunarlight_secret::{SecretError, SecretText, Secrets as _};
 
-use super::host::{HELD, Held, WasiHost};
+use lunarlight_egress::{Policy, Proxy};
+
+use super::host::{HELD, Held, WasiHost, direct};
 
 fn hosted() -> WasiHost {
     WasiHost::new(
@@ -191,7 +193,8 @@ fn a_connection_refuses_what_it_may_not_reach() {
 }
 
 #[test]
-fn a_public_connection_refuses_a_name_until_the_host_is_said_to_be_guarded() {
+fn a_public_connection_refuses_a_name_until_the_host_is_said_to_be_guarded_and_a_special_use_name_always()
+ {
     let asked = || Request::new(Method::Get, SecretText::plain("https://localhost:9/"));
     let http = hosted()
         .connect(Base::Public, &Outbound::default())
@@ -205,8 +208,18 @@ fn a_public_connection_refuses_a_name_until_the_host_is_said_to_be_guarded() {
     }
     let guarded = WasiHost::new([(EGRESS_GUARDED.to_owned(), "true".to_owned())], HELD);
     let http = guarded.connect(Base::Public, &Outbound::default()).unwrap();
-    assert!(!matches!(
+    assert!(matches!(
         wstd::runtime::block_on(http.send(asked())),
+        Err(error) if error.unanswered() == UnansweredKind::Refused
+    ));
+    let soon = Outbound {
+        total: jiff::SignedDuration::from_secs(1),
+        ..Outbound::default()
+    };
+    let http = guarded.connect(Base::Public, &soon).unwrap();
+    let public = Request::new(Method::Get, SecretText::plain("https://1.1.1.1:9/"));
+    assert!(!matches!(
+        wstd::runtime::block_on(http.send(public)),
         Err(error) if error.unanswered() == UnansweredKind::Refused
     ));
 }
@@ -266,4 +279,21 @@ fn a_secret_no_variable_holds_is_joined_from_its_pieces_before_the_environment()
         Err(SecretError::Unavailable { reason, .. }) if reason == "the store did not answer"
     ));
     assert_eq!(host.var("APP_KEY"), None);
+}
+
+#[test]
+fn a_component_s_connection_opens_within_its_whole_total_and_goes_direct() {
+    let standard = Policy::STANDARD;
+    assert_ne!(standard.connect, standard.total);
+    let held = direct(standard.clone());
+    assert_eq!(held.connect, standard.total);
+    assert_eq!(held.proxy, Proxy::Direct);
+    assert_eq!(
+        Policy {
+            connect: standard.connect,
+            proxy: standard.proxy.clone(),
+            ..held
+        },
+        standard
+    );
 }

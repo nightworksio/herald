@@ -1,17 +1,15 @@
 use std::borrow::Cow;
 use std::rc::Rc;
 
-use herald_compose::{
-    Artefact, Composed, Host as _, Hosting, SocketReach, asked_query, public_address, told,
-};
+use herald_compose::{Artefact, Composed, Host as _, Hosting, asked_query, public_address, told};
 use herald_config::{Files, Reach, Server, UNCONTAINED, Unread, Uses, Within, load_with};
 use herald_flows::{Admission, Inbound};
 use js_sys::{Array, Function, Promise, Uint8Array};
-use send_wrapper::SendWrapper;
+use lunarlight_store_durable_object::DurableObject;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::future_to_promise;
 
-use super::bindings::{HostObject, SocketsObject};
+use super::bindings::HostObject;
 use super::host::JsHost;
 use super::sessions::{JsSockets, JsTaker, JsTimer};
 use super::{bytes, member, object, pair_array, pairs, strings, strings_of};
@@ -22,6 +20,14 @@ use crate::numbers::millis;
 #[wasm_bindgen(js_name = publicAddress)]
 pub fn public(address: &str) -> bool {
     public_address(address)
+}
+
+/// What the Durable Object answers a Worker's transaction with: the
+/// statements `asked` run in `storage`, the object's `ctx.storage`, all or
+/// none, as Lunarlight's Durable Object store runs them.
+#[wasm_bindgen]
+pub fn answer(storage: JsValue, asked: &JsValue) -> JsValue {
+    DurableObject::new(storage).answer(asked)
 }
 
 use herald_config::CONFIG;
@@ -279,16 +285,18 @@ impl Herald {
         ])
     }
 
-    /// Every session the config's destinations hold, opened through
-    /// `sockets`, each command's work done here; settles once every session
-    /// has stopped.
-    pub fn hold(&self, sockets: SocketsObject) -> Promise {
+    /// Every session the config's destinations hold, each WebSocket opened
+    /// through Lunarlight's Workers egress within `[server] silence`, with
+    /// `connect`, `cloudflare:sockets`' own, each command's work done here;
+    /// settles once every session has stopped, and rejects where the egress
+    /// cannot be made.
+    pub fn hold(&self, connect: Function) -> Promise {
         let composed = Rc::clone(&self.composed);
         future_to_promise(async move {
-            let sockets = JsSockets {
-                opener: SendWrapper::new(sockets),
-                reach: SocketReach::under(composed.config().session_domains()),
-            };
+            let config = composed.config();
+            let silence = std::time::Duration::try_from(config.server.silence).unwrap_or_default();
+            let sockets = JsSockets::under(config.session_domains(), silence, connect)
+                .map_err(|unkept| JsValue::from_str(&unkept.to_string()))?;
             let taker = JsTaker {
                 composed: Rc::clone(&composed),
             };

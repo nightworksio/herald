@@ -1,22 +1,21 @@
-use herald_ports::{Answered as _, Outbound, out_of_reach};
-use lunarlight_http::{Method, UnansweredKind};
+use herald_ports::out_of_reach;
+use lunarlight_http::{Http as _, Method, Request, UnansweredKind};
 use lunarlight_secret::SecretText;
 
 use super::*;
 use crate::serving::{answer, serve};
 
-fn admitting(scheme: &'static str, admits: fn(IpAddr) -> bool) -> PublicHttp {
-    let tls = tls(provider()).unwrap();
-    PublicHttp::built(admits, scheme, Some(tls), CONNECT, Some(TOTAL)).unwrap()
-}
-
 fn get(url: &str) -> Request {
     Request::new(Method::Get, SecretText::plain(url))
 }
 
+fn http() -> PublicHttp {
+    public_http(&Outbound::default()).unwrap()
+}
+
 #[tokio::test]
 async fn a_url_off_https_with_a_user_or_on_a_private_address_is_refused_unsent() {
-    let http = PublicHttp::new(&Outbound::default()).unwrap();
+    let http = http();
     for url in [
         "http://social.example/users/ana",
         "https://ana@social.example/users/ana",
@@ -25,8 +24,10 @@ async fn a_url_off_https_with_a_user_or_on_a_private_address_is_refused_unsent()
         "https://127.0.0.1/users/ana",
         "https://[::1]/users/ana",
         "https://[fd00::1]/users/ana",
+        "https://[::93.184.216.34]/users/ana",
         "https://10.0.0.1/users/ana",
         "file:///etc/passwd",
+        "data:text/plain,herald",
         "not a url",
     ] {
         assert_eq!(
@@ -38,36 +39,10 @@ async fn a_url_off_https_with_a_user_or_on_a_private_address_is_refused_unsent()
 }
 
 #[tokio::test]
-async fn a_request_hung_up_before_its_body_is_complete_is_kept_as_read() {
-    use tokio::io::AsyncWriteExt;
-    let (base, server) = serve(vec![answer("200 OK", "", b"")]).await;
-    let mut stream = tokio::net::TcpStream::connect(base.trim_start_matches("http://"))
-        .await
-        .unwrap();
-    stream.write_all(b"POST /inbox HTTP/1.1\r\n").await.unwrap();
-    stream.flush().await.unwrap();
-    tokio::time::sleep(Duration::from_millis(200)).await;
-    stream
-        .write_all(b"Content-Length: 10\r\n\r\nabc")
-        .await
-        .unwrap();
-    drop(stream);
-    let requests = server.await.unwrap();
-    assert!(
-        requests[0].starts_with("POST /inbox") && requests[0].ends_with("\r\n\r\nabc"),
-        "{}",
-        requests[0]
-    );
-}
-
-#[tokio::test]
 async fn a_request_that_cannot_be_sent_as_written_never_leaves() {
     let broken =
         get("https://social.example/users/ana").header("X-Note", SecretText::plain("a\nb"));
-    let refused = PublicHttp::new(&Outbound::default())
-        .unwrap()
-        .send(broken)
-        .await;
+    let refused = http().send(broken).await;
     assert!(
         matches!(&refused, Err(error) if error.unanswered() == UnansweredKind::Unsendable),
         "{refused:?}"
@@ -75,60 +50,51 @@ async fn a_request_that_cannot_be_sent_as_written_never_leaves() {
 }
 
 #[tokio::test]
-async fn a_url_without_a_host_is_refused_unsent() {
-    let url = "data:text/plain,herald";
+async fn a_name_that_stands_for_an_address_not_on_the_internet_is_refused_unsent() {
+    let (base, server) = serve(vec![answer("200 OK", "", b"{\"id\":\"ana\"}")]).await;
+    let port = base.rsplit(':').next().unwrap();
+    let named = format!("https://localhost:{port}/users/ana");
+    let refused = http().send(get(&named)).await.unwrap_err();
+    assert_eq!(refused.unanswered(), UnansweredKind::Refused);
     assert_eq!(
-        admitting("data", |_| true).send(get(url)).await,
-        Err(out_of_reach(&SecretText::plain(url)))
+        refused.to_string(),
+        format!(
+            "{named} may not be reached: its host stands for an address that is not on the internet"
+        )
     );
+    server.abort();
 }
 
 #[tokio::test]
-async fn a_host_is_reached_only_on_the_addresses_it_resolves_to_and_admits() {
-    let (base, server) = serve(vec![answer("200 OK", "", b"{\"id\":\"ana\"}")]).await;
-    let port = base.rsplit(':').next().unwrap();
-    let named = format!("http://localhost:{port}/users/ana");
-    let refused = admitting("http", public).send(get(&named)).await;
-    let Err(error) = refused else {
-        panic!("{refused:?}");
-    };
-    assert_eq!(error.unanswered(), UnansweredKind::Unconnected);
-    assert!(
-        error
-            .reason()
-            .contains("localhost resolves to an address that is not public"),
-        "{error}"
-    );
-    let response = admitting("http", |_| true).send(get(&named)).await.unwrap();
-    assert_eq!(response.status, 200);
-    assert_eq!(response.whole(), b"{\"id\":\"ana\"}");
-    let requests = server.await.unwrap();
-    assert!(
-        requests[0].starts_with("GET /users/ana HTTP/1.1"),
-        "{}",
-        requests[0]
-    );
-}
-
-#[test]
-fn a_host_that_resolves_to_nothing_is_refused() {
-    let Err(refusal) = vetted("herald.invalid".to_owned(), Vec::new(), |_| true) else {
-        panic!("resolved to nothing and was admitted");
-    };
+async fn a_special_use_name_is_looked_up_as_any_other_name_is() {
+    let invalid = "https://herald.invalid/users/ana";
+    let unfound = http().send(get(invalid)).await.unwrap_err();
     assert_eq!(
-        refusal.to_string(),
-        "herald.invalid resolves to an address that is not public"
+        unfound.unanswered(),
+        UnansweredKind::Unconnected,
+        "{unfound}"
     );
 }
 
 #[test]
-fn a_host_is_admitted_only_where_it_resolves_and_every_address_is_public() {
-    let at = |address: &str| SocketAddr::new(address.parse().unwrap(), 443);
-    assert!(admitted(
-        &[at("93.184.216.34"), at("2606:4700::1111")],
-        public
-    ));
-    assert!(!admitted(&[at("93.184.216.34"), at("10.0.0.1")], public));
-    assert!(!admitted(&[at("10.0.0.1"), at("93.184.216.34")], public));
-    assert!(!admitted(&[], public));
+fn a_public_client_takes_neither_the_proxy_nor_the_roots_a_config_names() {
+    let outbound = Outbound {
+        proxy: lunarlight_egress::Proxy::At(SecretText::plain("http://user:pw@proxy.example")),
+        roots: Some(lunarlight_egress::Roots {
+            origin: "broken.pem".to_owned(),
+            pem: "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n".to_owned(),
+        }),
+        ..Outbound::default()
+    };
+    assert!(public_http(&outbound).is_ok());
+}
+
+#[test]
+fn the_tls_of_lunarlight_s_native_adapters_offers_the_post_quantum_hybrid_first() {
+    let config = lunarlight_native::client(&lunarlight_native::Accepting::PUBLIC).unwrap();
+    let first = config.crypto_provider().kx_groups.first();
+    assert_eq!(
+        first.map(|group| group.name()),
+        Some(rustls::NamedGroup::X25519MLKEM768)
+    );
 }

@@ -4,7 +4,6 @@
 mod conformance;
 mod handler;
 mod host;
-mod http;
 mod served;
 #[cfg(feature = "spin-postgres")]
 mod spin;

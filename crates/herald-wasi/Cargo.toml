@@ -16,10 +16,15 @@ crate-type = ["cdylib", "rlib"]
 # Spin's PostgreSQL and its application variables alone. A component built
 # with it imports neither Spin's SQLite nor its models interface, for a Spin
 # host that offers neither, as Akamai Functions.
-spin-postgres = ["dep:herald-pieces", "dep:herald-spin", "dep:herald-store-postgres"]
+spin-postgres = [
+  "dep:herald-pieces",
+  "dep:herald-spin",
+  "dep:herald-store-postgres",
+  "dep:lunarlight-store-spin",
+]
 # The databases and models Spin offers. A component built with it runs on
 # Spin alone, since no other host gives it these imports.
-spin = ["spin-postgres", "herald-spin/sqlite", "herald-spin/llm", "dep:jiff"]
+spin = ["spin-postgres", "herald-spin/llm", "dep:jiff"]
 # The store conformance suite over Spin's databases on `/conformance/*`, for
 # testing on Spin; never in a released component.
 conformance = ["spin", "dep:herald-records", "dep:herald-testing"]
@@ -38,13 +43,16 @@ herald-records = { workspace = true, optional = true }
 herald-store-postgres = { workspace = true, optional = true }
 herald-testing = { workspace = true, optional = true }
 jiff = { workspace = true, optional = true }
+lunarlight-egress.workspace = true
+lunarlight-egress-spin.workspace = true
+lunarlight-store-spin = { workspace = true, optional = true }
 send_wrapper = { version = "0.6", features = ["futures"] }
-http-body-util = "0.1"
 wasip2 = "2"
 wstd = "0.6"
 
 [target.'cfg(all(target_arch = "wasm32", target_os = "wasi"))'.dev-dependencies]
 herald-compose = { workspace = true, features = ["conformance"] }
+jiff.workspace = true
 
 [dependencies]
 lunarlight-clock.workspace = true

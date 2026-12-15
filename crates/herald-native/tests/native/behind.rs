@@ -2,7 +2,7 @@
 //! records reached through it pass the conformance suite every store
 //! passes, its compare-and-set as the database's own (ADR-0119).
 
-use herald_native::NativeSqlite;
+use herald_native::NativeSql;
 use herald_records::{Behind, RecordStore, Served, SqlRecords};
 use herald_testing::{keyring_conformance, store_conformance};
 use lunarlight_http::{Headers, Http, HttpError, Request, Response};
@@ -21,7 +21,7 @@ fn run<F: std::future::Future>(future: F) -> F::Output {
 /// A store endpoint as an `Http`: each request carrying the token answered
 /// from the database it serves, and every other refused.
 struct Endpoint {
-    sql: NativeSqlite,
+    sql: NativeSql,
 }
 
 impl Http for Endpoint {
@@ -49,7 +49,7 @@ impl Http for Endpoint {
 fn behind(token: &str) -> Behind<Endpoint> {
     Behind::new(
         Endpoint {
-            sql: NativeSqlite::in_memory().unwrap(),
+            sql: NativeSql::in_memory().unwrap(),
         },
         "https://herald.example/store",
         Secret::named("HERALD_STORE_TOKEN", token),

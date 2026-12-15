@@ -65,15 +65,11 @@ fn bedrock_is_told_the_questions_and_sent_the_state_as_data() {
 }
 
 #[test]
-fn a_request_to_sign_names_no_header_and_its_canonical_path_is_encoded_twice() {
+fn a_request_to_sign_names_no_header() {
     let options = options();
     let request = bedrock(None, true).sent(HOSTILE, &questions(&options));
     assert_eq!(headers(&request), Vec::new());
     assert_eq!(request.most, 1_000);
-    assert_eq!(
-        bedrock::canonical("anthropic.claude-x-v1:0"),
-        "/model/anthropic.claude-x-v1%253A0/converse"
-    );
 }
 
 #[test]

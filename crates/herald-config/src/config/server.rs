@@ -34,9 +34,10 @@ pub struct Server {
     /// How many autocompletions a session answers at once; one arriving
     /// while as many are answered is dropped.
     pub completions: usize,
-    /// How long a session a destination holds hears nothing before it
-    /// checks the connection is alive, and then as long again before it
-    /// opens another.
+    /// How long a session a destination holds may take to open its
+    /// connection, and, in the native binary, how long it hears nothing
+    /// before it checks the connection is alive, and then as long again
+    /// before it opens another.
     pub silence: SignedDuration,
     /// Where the keys inbound activities are checked with are kept.
     pub keys: KeyCache,
@@ -197,8 +198,8 @@ impl Server {
     pub(crate) const KEYS_REREAD: SignedDuration = SignedDuration::from_mins(1);
     /// The most keys kept in memory where the config says nothing.
     pub(crate) const KEYS_MOST: usize = 1024;
-    /// How long a session hears nothing before it checks its connection
-    /// where the config says nothing.
+    /// How long a session's connection may take to open, and hears
+    /// nothing before it is checked, where the config says nothing.
     pub const SILENCE: SignedDuration = SignedDuration::from_secs(30);
     /// How long a connection may take to send a request's headers, and then
     /// its body.

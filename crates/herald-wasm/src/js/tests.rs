@@ -9,11 +9,12 @@ use herald_ports::{
 use herald_records::KvRecords;
 use herald_testing::{kv_conformance, store_conformance};
 use js_sys::{Array, Uint8Array};
-use lunarlight_clock::{Clock as _, Timer as _};
+use lunarlight_clock::{Clock as _, Timeout, Timer as _};
 use lunarlight_crypto::{
     Algorithm, Cipher, CryptoError, NONCE_LENGTH, PrivateKey, PublicKey, Sealing, SharedKey,
     Signer as _, SigningKey, TAG_LENGTH, Verifier as _, VerifyingKey,
 };
+use lunarlight_egress::{Outward, Policy};
 use lunarlight_http::{Http as _, HttpError, Method, Request, UnansweredKind};
 use lunarlight_rand::Random as _;
 use lunarlight_secret::{Secret, SecretError, SecretText, Secrets as _};
@@ -22,17 +23,26 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
 use wasm_bindgen_test::wasm_bindgen_test;
 
-use super::bindings::{HostObject, SocketsObject};
+use super::bindings::HostObject;
 use super::crypto::{WebSigner, WebVerifier};
 use super::herald::{Given, Herald, Hosted};
 use super::host::{JsHost, sql_at};
-use super::sessions::{JsTaker, JsTimer};
+use super::sessions::{JsTaker, JsTimer, socket_policy};
 use super::{bytes, member, object, pair_array, pairs, strings, strings_of};
 
 mod connections;
 mod stores;
 
 #[wasm_bindgen(inline_js = r#"
+export function storage() {
+  const exec = (sql, ...values) => {
+    let rows = [values];
+    if (sql.startsWith("SELECT total_changes()")) rows = [[3, 3]];
+    else if (sql.includes("pragma_foreign_key_check")) rows = [];
+    return { raw: () => ({ toArray: () => rows }), columnNames: values.map((_, index) => `c${index}`) };
+  };
+  return { sql: { exec }, transactionSync: (run) => run() };
+}
 export function host(vars) {
   const kept = new Map();
   let stamp = 0;
@@ -75,12 +85,18 @@ export function host(vars) {
         };
       }
       if (at.kind !== "durable-object") throw new Error(`no ${at.kind} here`);
+      if (at.object === "inside") return { storage: storage() };
+      const stub = {
+        async transaction(asked) {
+          return {
+            answers: asked.map((statement, index) => ({ rows: [statement.params], changed: index })),
+          };
+        },
+      };
       return {
-        async transaction(statements) {
-          return statements.map((statement, index) => ({
-            rows: [[...statement.params, 1.5]],
-            changed: index,
-          }));
+        namespace: {
+          idFromName: (name) => (name === at.object ? name : undefined),
+          get: (id) => (id === "herald" ? stub : undefined),
         },
       };
     },
@@ -161,6 +177,7 @@ export function host(vars) {
 "#)]
 extern "C" {
     fn host(vars: &JsValue) -> HostObject;
+    fn storage() -> JsValue;
 }
 
 #[wasm_bindgen(inline_js = r#"
@@ -179,31 +196,6 @@ export function heard() {
 extern "C" {
     fn hear();
     fn heard() -> JsValue;
-}
-
-#[wasm_bindgen(inline_js = r#"
-export function sockets() {
-  return {
-    async open(url) {
-      if (url.includes("down")) throw new Error("down");
-      const frames = [{ text: `opened ${url}` }, { closed: 4000 }];
-      return {
-        async send(text) {
-          if (text === "refused") throw new Error("refused");
-          frames.unshift({ text: `echo ${text}` });
-        },
-        async receive() {
-          const frame = frames.shift();
-          if (!frame) throw new Error("gone");
-          return frame;
-        },
-      };
-    },
-  };
-}
-"#)]
-extern "C" {
-    fn sockets() -> SocketsObject;
 }
 
 const RSA: &str = include_str!("../../../herald-crypto/fixtures/rsa-2048-pkcs8.test.hex");
@@ -756,7 +748,8 @@ async fn work_is_taken_up_to_the_most_at_once_and_done_on_the_event_loop() {
     assert_eq!(strings_of(&said), ["chat: heard"]);
     JsTimer.sleep(std::time::Duration::from_millis(5)).await;
     assert!(taker.place().is_some());
-    let held = JsFuture::from(composed.hold(sockets())).await.unwrap();
+    let connect = js_sys::Function::new_no_args("throw new Error('no stream here')");
+    let held = JsFuture::from(composed.hold(connect)).await.unwrap();
     assert!(held.is_undefined());
 }
 
@@ -868,4 +861,25 @@ fn the_files_a_host_gives_a_config_are_read_and_resolved_by_their_reader() {
         host: &host,
     };
     assert_eq!(files.resolved("/srv/link"), Some("/etc".to_owned()));
+}
+
+#[wasm_bindgen_test]
+fn a_session_s_connection_opens_within_its_silence_anywhere_its_reach_admits() {
+    let silence = std::time::Duration::from_secs(7);
+    let held = socket_policy(silence);
+    assert_eq!(held.connect, Timeout::new(silence).unwrap());
+    assert_ne!(held.connect, Policy::STANDARD.connect);
+    assert_eq!(held.outward, Outward::InternalAllowed);
+    assert_eq!(
+        Policy {
+            connect: Policy::STANDARD.connect,
+            outward: Policy::STANDARD.outward,
+            ..held
+        },
+        Policy::STANDARD
+    );
+    assert_eq!(
+        socket_policy(std::time::Duration::ZERO).connect,
+        Policy::STANDARD.connect
+    );
 }

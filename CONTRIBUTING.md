@@ -70,10 +70,11 @@ run.
   gives a decision, the alternatives and why they lost.
   [ADR-0001](.docs/decisions/0001-a-sans-io-core-behind-ports.md) lays out
   the crates and the order in which they may name each other.
-- **`crates/herald-arch` holds that order.** Its tests read `cargo metadata`
-  and refuse an edge to a later layer or a sibling, an outside crate a layer
-  does not allow, a runtime or I/O crate before the I/O layers, and a
-  `clippy.toml` that would lift the workspace's bans on ambient I/O.
+- **`crates/herald-arch` holds that order.** Its tests read `cargo metadata`,
+  and `cargo tree` for what a build of each crate alone reaches, and refuse
+  an edge to a later layer or a sibling, an outside crate a layer does not
+  allow, a runtime or I/O crate before the I/O layers, and a `clippy.toml`
+  that would lift the workspace's bans on ambient I/O.
 
 ## Maintainers and decisions
 
