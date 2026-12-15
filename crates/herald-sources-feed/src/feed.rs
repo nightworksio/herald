@@ -404,8 +404,7 @@ impl Feed {
     ///
     /// # Errors
     ///
-    /// When the server did not answer with RSS, Atom or JSON Feed, or an
-    /// entry makes no event.
+    /// When the server did not answer with RSS, Atom or JSON Feed.
     pub fn entries(&self, response: &Response) -> Result<Polled, SourceError> {
         self.entries_since(response, None)
     }
@@ -434,7 +433,7 @@ impl Feed {
         let mut renamed = BTreeMap::new();
         let mut events = Vec::new();
         for entry in &entries {
-            let Some((event, before)) = self.event(&reached, &project, entry, answered_at)? else {
+            let Some((event, before)) = self.event(&reached, &project, entry, answered_at) else {
                 continue;
             };
             if cursor.is_some_and(|cursor| cursor.seen.contains(&before)) {
@@ -456,18 +455,17 @@ impl Feed {
 
     /// The event `entry` makes, of the feed `reached` as `project`, and the
     /// identity it took before entries were named by a digest of the
-    /// feed's URL.
+    /// feed's URL, or none where neither the entry nor the answer gives a
+    /// time.
     fn event(
         &self,
         reached: &Reached<'_>,
         project: &str,
         entry: &Entry,
         answered_at: Option<Timestamp>,
-    ) -> Result<Option<(Event, Identity)>, SourceError> {
+    ) -> Option<(Event, Identity)> {
         let own = entry.time();
-        let Some(occurred) = own.or(answered_at) else {
-            return Ok(None);
-        };
+        let occurred = own.or(answered_at)?;
         let written = entry
             .written_link()
             .filter(|link| herald_core::web_url(link))
@@ -513,11 +511,10 @@ impl Feed {
         };
         let before = Identity::new(format!("{}#{named}", reached.url).trim());
         let fixed = entry.published().is_some();
-        let what = WHAT;
         Event::normalise(draft)
+            .ok()
             .map(|event| if fixed { event.at_fixed_time() } else { event })
-            .map(|event| Some((event, before)))
-            .map_err(|problem| SourceError::Invalid { what, problem })
+            .map(|event| (event, before))
     }
 }
 
