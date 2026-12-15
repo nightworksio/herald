@@ -3,7 +3,9 @@ use herald_ports::{Answered as _, Answering as _, Base, Outbound, Unread};
 use lunarlight_http::{Http as _, Method, Request, UnansweredKind};
 use lunarlight_secret::{SecretError, SecretText, Secrets as _};
 
-use super::host::{HELD, Held, WasiHost};
+use lunarlight_egress::{Policy, Proxy};
+
+use super::host::{HELD, Held, WasiHost, direct};
 
 fn hosted() -> WasiHost {
     WasiHost::new(
@@ -277,4 +279,21 @@ fn a_secret_no_variable_holds_is_joined_from_its_pieces_before_the_environment()
         Err(SecretError::Unavailable { reason, .. }) if reason == "the store did not answer"
     ));
     assert_eq!(host.var("APP_KEY"), None);
+}
+
+#[test]
+fn a_component_s_connection_opens_within_its_whole_total_and_goes_direct() {
+    let standard = Policy::STANDARD;
+    assert_ne!(standard.connect, standard.total);
+    let held = direct(standard.clone());
+    assert_eq!(held.connect, standard.total);
+    assert_eq!(held.proxy, Proxy::Direct);
+    assert_eq!(
+        Policy {
+            connect: standard.connect,
+            proxy: standard.proxy.clone(),
+            ..held
+        },
+        standard
+    );
 }

@@ -101,7 +101,7 @@ fn kind(kind: DependencyKind) -> Kind {
 }
 
 fn alone(manifest: &Path, package: &PackageId) -> io::Result<BTreeSet<String>> {
-    let output = Command::new(env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo")))
+    let output = Command::new(env::var_os("CARGO").unwrap_or(OsString::from("cargo")))
         .arg("tree")
         .arg("--manifest-path")
         .arg(manifest)
@@ -157,12 +157,18 @@ mod tests {
     }
 
     #[test]
-    fn a_package_cargo_cannot_resolve_is_an_error() {
+    fn a_package_reaches_what_cargo_lists_for_it_alone_and_one_cargo_cannot_resolve_is_an_error() {
         let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Cargo.toml");
         let missing = PackageId {
             repr: "no-such-package".to_owned(),
         };
         let error = alone(&manifest, &missing).unwrap_err();
         assert!(error.to_string().contains("no-such-package"), "{error}");
+        let core = PackageId {
+            repr: "herald-core".to_owned(),
+        };
+        let reaches = alone(&manifest, &core).unwrap();
+        assert!(reaches.contains("jiff"), "{reaches:?}");
+        assert!(!reaches.contains("herald-core"), "{reaches:?}");
     }
 }

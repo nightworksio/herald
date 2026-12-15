@@ -126,6 +126,16 @@ type Database = super::spin::SpinSql;
 #[cfg(not(feature = "spin-postgres"))]
 type Database = Unoffered;
 
+/// `policy` as a component's connection holds it: opened within the whole
+/// of its total, and sent direct.
+pub(super) fn direct(policy: Policy) -> Policy {
+    Policy {
+        connect: policy.total,
+        proxy: Proxy::Direct,
+        ..policy
+    }
+}
+
 impl Host for WasiHost {
     type Http = WasiHttp;
     type Secrets = WasiSecrets;
@@ -138,12 +148,7 @@ impl Host for WasiHost {
     fn connect(&self, base: Base<'_>, outbound: &Outbound) -> Result<WasiHttp, String> {
         plain(outbound, "a WASI component")?;
         let reaching = Reaching::unresolved(base, self.var(EGRESS_GUARDED).as_deref())?;
-        let policy = reaching.policy(outbound, Outward::NamesUnchecked);
-        let policy = Policy {
-            connect: policy.total,
-            proxy: Proxy::Direct,
-            ..policy
-        };
+        let policy = direct(reaching.policy(outbound, Outward::NamesUnchecked));
         lunarlight_egress_spin::client(policy)
             .map(|client| Reached::new(client, reaching))
             .map_err(|unkept| unkept.to_string())

@@ -123,6 +123,7 @@ mod tests {
         ] {
             assert!(!reachable(&url(text), "https", public), "{text}");
         }
+        assert!(!reachable(&url("file:///etc/hosts"), "file", public));
     }
 
     #[test]
