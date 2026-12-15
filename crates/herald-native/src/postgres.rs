@@ -2,7 +2,7 @@ use herald_core::Duration;
 use jiff::SignedDuration;
 use lunarlight_secret::Secret;
 use lunarlight_store::StoreError;
-use lunarlight_store_postgres::{Columns, Options, Postgres, Timeout};
+use lunarlight_store_postgres::{Columns, Options, Postgres, Quoting, Timeout};
 
 /// How long making a connection, running one statement and waiting for any
 /// answer may take.
@@ -48,6 +48,7 @@ pub(crate) async fn connected(
         statement: timed("statement", timeouts.statement)?,
         answer: Some(timed("answer", timeouts.answer)?),
         columns: Columns::IntegersAndText,
+        quoting: Quoting::Messages,
         ..Options::default()
     };
     Box::pin(Postgres::connect(url, &options)).await

@@ -289,7 +289,7 @@ the decisions above say:
   3D000 (no such database); any other is its SQLSTATE alone, "error
   22P02", where herald quoted its message; a connection made again in
   vain is "the connection ended
-  (terminating connection due to administrator command, error 57P01) and
+  (terminating connection due to administrator command (error 57P01)) and
   could not be made again: role \"x\" is not permitted to log in (error
   28000)", where herald said "the connection closed (db error: FATAL: …)
   and could not be made again: …"; a URL that cannot be
@@ -491,6 +491,10 @@ the decisions above say:
   a workflow in a shape the runner refuses, such as a permission that is
   not `read`, `write` or `none`, is not read, said as `it is a file that
   is not a workflow (line N: …)`, where herald took it to grant nothing.
+
+- A Postgres error names the server's message as Lunarlight's
+  `Quoting::Messages` words it, as the store's own `Quoting` option, the
+  message trimmed and left out where it is empty.
 
 ## Alternatives
 

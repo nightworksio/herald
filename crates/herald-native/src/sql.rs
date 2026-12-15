@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use herald_ports::{BYTES, quoting, unbytes};
+use herald_ports::{BYTES, unbytes};
 use jiff::SignedDuration;
 use lunarlight_secret::Secret;
 use lunarlight_store::{Answer, Dialect, Sql, Statement, StoreError};
@@ -46,14 +46,15 @@ impl NativeSql {
     /// Only `int4` and `int8` columns are read, as integers, and `text` and
     /// `varchar`, as text: a column of any other type is refused as its
     /// rows are read, so its transaction keeps nothing. An error quotes
-    /// what the database said, as [`quoting`] does.
+    /// the database's message where it names no row's data, as
+    /// Lunarlight's `Quoting::Messages` words it.
     ///
     /// # Errors
     ///
     /// When a timeout is longer than Postgres holds, the URL cannot be
     /// read, or the database cannot be reached.
     pub async fn postgres(url: &Secret<String>, timeouts: Timeouts) -> Result<Self, StoreError> {
-        let postgres = connected(url, timeouts).await.map_err(quoting)?;
+        let postgres = connected(url, timeouts).await?;
         Ok(Self::Postgres(Box::new(postgres)))
     }
 }
@@ -69,9 +70,7 @@ impl Sql for NativeSql {
     async fn transaction(&self, statements: Vec<Statement>) -> Result<Vec<Answer>, StoreError> {
         let answers = match self {
             Self::Sqlite(sql) => sql.transaction(statements).await?,
-            Self::Postgres(sql) => Box::pin(sql.transaction(statements))
-                .await
-                .map_err(quoting)?,
+            Self::Postgres(sql) => Box::pin(sql.transaction(statements)).await?,
         };
         unbytes(answers, BYTES)
     }
