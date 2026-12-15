@@ -1,6 +1,7 @@
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use herald_keys::{Public, subject};
+use lunarlight_crypto::Curve;
 
 use super::*;
 
@@ -240,7 +241,13 @@ fn a_key_ring_reads_no_pair_of_is_refused() {
     )
     .unwrap();
     let ec = PrivateKey::from_pkcs8(Secret::named("EC", ec.as_ref().to_vec())).unwrap();
-    assert_eq!(pollster::block_on(signer.public(&ec)).err(), refused("EC"));
+    assert_eq!(
+        pollster::block_on(signer.public(&ec)).err(),
+        Some(CryptoError::UnsupportedKey {
+            kind: KeyKind::Ec(Curve::P256),
+            name: Some("EC".to_owned())
+        })
+    );
 }
 
 #[test]

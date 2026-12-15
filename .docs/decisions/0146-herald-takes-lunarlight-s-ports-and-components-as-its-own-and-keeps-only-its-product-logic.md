@@ -335,6 +335,12 @@ the decisions above say:
   around it but whitespace", where herald said it "is not a key ALG signs
   or verifies with". A key read whole that is of another kind is still
   refused so.
+- The public half of a private key of a kind the native signer gives
+  none of, an EC key among them, is refused as Lunarlight's unsupported
+  key error says: "no public key of the key NAME, an EC key on P-256, is
+  given here", where herald said the key "is refused here: its size, or a
+  number in it, is not one this implementation signs, verifies, agrees or
+  seals with".
 
 ## Alternatives
 
