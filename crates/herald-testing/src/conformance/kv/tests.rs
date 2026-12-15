@@ -23,6 +23,8 @@ enum Fault {
     ListsWithoutTheValue,
     ListsEverythingUnderNothing,
     Down,
+    DownOnAStampedWrite,
+    DownOnAStaleWrite,
 }
 
 struct Faulty {
@@ -71,6 +73,12 @@ impl Kv for Faulty {
     ) -> Result<Option<Versionstamp>, StoreError> {
         let current = self.inner.get(key).await?.map(|found| found.versionstamp);
         match self.fault {
+            Fault::DownOnAStampedWrite if expected.is_some() => {
+                Err(StoreError::unavailable("down"))
+            }
+            Fault::DownOnAStaleWrite if expected.is_some() && expected != current => {
+                Err(StoreError::unavailable("down"))
+            }
             Fault::SetsNothing => Ok(None),
             Fault::RefusesItsOwnStamp if expected.is_some() => Ok(None),
             Fault::OverwritesAsAbsent if expected.is_none() && current.is_some() => Ok(current),
@@ -204,6 +212,14 @@ fn a_key_value_store_that_breaks_its_promises_is_refused() {
         ),
         (
             Fault::Down,
+            "the key-value store failed: the store could not be reached: down",
+        ),
+        (
+            Fault::DownOnAStampedWrite,
+            "the key-value store failed: the store could not be reached: down",
+        ),
+        (
+            Fault::DownOnAStaleWrite,
             "the key-value store failed: the store could not be reached: down",
         ),
     ];
