@@ -3,7 +3,7 @@
 
 use jiff::SignedDuration;
 use lunarlight_clock::Timeout;
-use lunarlight_egress::{Policy, Proxy, Roots};
+use lunarlight_egress::{Outward, Policy, Proxy, Roots};
 use lunarlight_pace::Retry;
 
 /// How herald's own requests reach the services a config names. None of it
@@ -134,7 +134,7 @@ impl Outbound {
             roots: self.roots.clone(),
             ..Policy::STANDARD
         }
-        .internal_allowed()
+        .outward(Outward::InternalAllowed)
     }
 }
 

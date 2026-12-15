@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use herald_compose::{SocketReach, unqueried};
 use lunarlight_clock::Timeout;
-use lunarlight_egress::{Egress, Policy};
+use lunarlight_egress::{Egress, Outward, Policy};
 use lunarlight_egress_tokio::{BuildError, Native, SystemResolver};
 use lunarlight_http::{HttpError, UnansweredKind};
 use lunarlight_secret::SecretText;
@@ -48,7 +48,7 @@ impl NativeSockets {
             connect: Timeout::new(silence).unwrap_or(Policy::STANDARD.connect),
             ..Policy::STANDARD
         }
-        .internal_allowed();
+        .outward(Outward::InternalAllowed);
         Ok(Self {
             reach: SocketReach::under(domains),
             sockets: lunarlight_egress_tokio::client(policy)?,
