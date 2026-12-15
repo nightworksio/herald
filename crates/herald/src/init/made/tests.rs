@@ -175,7 +175,7 @@ fn each_known_step_is_read_with_its_token_and_its_line() {
                 "release",
                 "      - run: >-\n          curl -X POST -H \"Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}\"\n          https://api.github.com/repos/o/r/releases -d '{}'\n",
             ),
-            Some(making("release", 10, "curl", Token::Own)),
+            Some(making("release", 9, "curl", Token::Own)),
         ),
         (
             one_job(

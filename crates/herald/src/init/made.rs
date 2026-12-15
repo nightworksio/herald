@@ -7,12 +7,10 @@
 
 use std::path::Path;
 
-use herald_wire::yaml::{Node, loaded};
-use lunarlight_lines::{Ends, Place};
-use lunarlight_yaml::{Style, Value};
+use lunarlight_ci::workflow::{Job, Step, Used, Values, Workflow};
 
 use super::workflow::Ci;
-use crate::importing::workflows::listed;
+use crate::importing::workflows::{Unread, listed, workflow};
 
 /// How an action reads the token it makes a release with.
 #[derive(Debug, Clone, Copy)]
@@ -293,50 +291,13 @@ fn judged(ci: Ci, dir: &str, files: &[(String, Result<String, String>)]) -> Dete
     }
 }
 
-/// The text of a workflow file read, which the line of a value is counted
-/// in.
-#[derive(Clone, Copy)]
-struct Read<'t> {
-    text: &'t str,
-}
-
-impl Read<'_> {
-    /// The line `node` begins on, from one.
-    fn line(&self, node: Node<'_>) -> usize {
-        Place::new(self.text, Ends::All, node.text_at(self.text)).line()
-    }
-
-    /// The line the `index`th line of the text `node` holds is on: where
-    /// it is a literal block, counted from the line after its mark; where
-    /// it is a folded block, which is one line, that line; else the line it
-    /// begins on.
-    fn line_of(&self, node: Node<'_>, index: usize) -> usize {
-        let line = self.line(node);
-        match node.style() {
-            Some(Style::Literal) => line + 1 + index,
-            Some(Style::Folded) => line + 1,
-            _ => line,
-        }
-    }
-}
-
-/// The members of `node`, where it is a mapping.
-fn members(node: Node<'_>) -> Vec<(&str, Node<'_>)> {
-    match node.value() {
-        Value::Mapping(mapping) => mapping
-            .members()
-            .map(|(key, value)| (key.name(), value))
-            .collect(),
-        _ => Vec::new(),
-    }
-}
-
-/// The items of `node`, where it is a sequence.
-fn items(node: Node<'_>) -> Vec<Node<'_>> {
-    match node.value() {
-        Value::Sequence(sequence) => sequence.items().collect(),
-        _ => Vec::new(),
-    }
+/// The `uses` of each step of `workflow`'s jobs.
+fn used(workflow: &Workflow) -> impl Iterator<Item = &Used> {
+    workflow
+        .jobs()
+        .iter()
+        .flat_map(Job::steps)
+        .filter_map(Step::uses)
 }
 
 /// The refs the workflows `ci` runs in `directory` name the action
@@ -354,26 +315,14 @@ fn pins(files: &[(String, Result<String, String>)], action: &str) -> Vec<String>
     let action = action.to_ascii_lowercase();
     let mut found = Vec::new();
     for text in files.iter().filter_map(|(_, read)| read.as_ref().ok()) {
-        let Ok(Some(document)) = loaded(text) else {
+        let Ok(Some(workflow)) = workflow(text) else {
             continue;
         };
-        let workflow = document.root();
-        for (_, job) in workflow.get("jobs").map(members).unwrap_or_default() {
-            for step in job.get("steps").map(items).unwrap_or_default() {
-                let Some((named, reference)) = step
-                    .get("uses")
-                    .and_then(Node::as_str)
-                    .and_then(|uses| uses.split_once('@'))
-                else {
-                    continue;
-                };
-                let reference = reference.trim().to_owned();
-                if action_named(named) == action
-                    && !reference.is_empty()
-                    && !found.contains(&reference)
-                {
-                    found.push(reference);
-                }
+        for (named, reference) in used(&workflow).filter_map(|used| used.text().split_once('@')) {
+            let reference = reference.trim().to_owned();
+            if action_named(named) == action && !reference.is_empty() && !found.contains(&reference)
+            {
+                found.push(reference);
             }
         }
     }
@@ -383,24 +332,24 @@ fn pins(files: &[(String, Result<String, String>)], action: &str) -> Vec<String>
 /// Each step of the workflow `name`, whose text is `text`, that makes a
 /// release, or why it is not read.
 fn made(name: &str, text: &str) -> Result<Vec<Making>, String> {
-    let Some(document) = loaded(text)? else {
-        return Ok(Vec::new());
+    let workflow = match workflow(text) {
+        Ok(Some(workflow)) => workflow,
+        Ok(None) | Err(Unread::Shape(_)) => return Ok(Vec::new()),
+        Err(Unread::Yaml(why)) => return Err(why),
     };
-    let workflow = document.root();
-    let read = &Read { text };
     let mut found = Vec::new();
-    for (job_name, job) in workflow.get("jobs").map(members).unwrap_or_default() {
-        for step in job.get("steps").map(items).unwrap_or_default() {
-            let envs = [step.get("env"), job.get("env"), workflow.get("env")];
+    for job in workflow.jobs() {
+        for step in job.steps() {
+            let envs = [step.env(), job.env(), workflow.env()];
             let making = step
-                .get("uses")
-                .and_then(|uses| acted(read, uses, step, &envs))
-                .or_else(|| step.get("run").and_then(|run| commanded(read, run, &envs)));
+                .uses()
+                .and_then(|uses| acted(uses, step, &envs))
+                .or_else(|| commanded(step, &envs));
             if let Some((line, named, token)) = making {
                 found.push(Making {
                     file: name.to_owned(),
                     line,
-                    job: job_name.to_owned(),
+                    job: job.id().to_owned(),
                     named,
                     token,
                 });
@@ -410,23 +359,17 @@ fn made(name: &str, text: &str) -> Result<Vec<Making>, String> {
     Ok(found)
 }
 
-/// The line, the action and the token of `step` of `read`, whose `uses`
-/// is `uses`, where it is a known action that makes a release.
-fn acted(
-    read: &Read<'_>,
-    uses: Node<'_>,
-    step: Node<'_>,
-    envs: &[Option<Node<'_>>],
-) -> Option<(usize, String, Token)> {
-    let named = action_named(uses.as_str()?);
+/// The line, the action and the token of `step`, whose `uses` is `uses`,
+/// where it is a known action that makes a release.
+fn acted(uses: &Used, step: &Step, envs: &[Option<&Values>]) -> Option<(usize, String, Token)> {
+    let named = action_named(uses.text());
     let action = ACTIONS
         .iter()
         .find(|action| named == action.uses || named.starts_with(&format!("{}/", action.uses)))?;
-    let with = step.get("with");
+    let with = step.with();
     if let Some((input, word)) = action.making {
         let holds = with
             .and_then(|with| with.get(input))
-            .and_then(Node::as_str)
             .is_some_and(|value| value.contains(word));
         if !holds {
             return None;
@@ -435,11 +378,10 @@ fn acted(
     let token = match action.given {
         Given::Input(input) => with
             .and_then(|with| with.get(input))
-            .and_then(Node::as_str)
             .map_or(Token::Own, classified),
         Given::Env(vars) => from_env(vars, envs),
     };
-    Some((read.line(uses), action.uses.to_owned(), token))
+    Some((uses.line(), action.uses.to_owned(), token))
 }
 
 /// The `owner/repo[/path]` an action's `uses` names, in lowercase, by
@@ -459,16 +401,11 @@ fn action_named(uses: &str) -> String {
     }
 }
 
-/// The line, the command and the token of the first command in `run`, of
-/// `read`, that makes a release.
-fn commanded(
-    read: &Read<'_>,
-    run: Node<'_>,
-    envs: &[Option<Node<'_>>],
-) -> Option<(usize, String, Token)> {
-    let text = run.as_str()?;
-    let mut lines = text.lines().enumerate();
-    while let Some((index, first)) = lines.next() {
+/// The line, the command and the token of the first command in `step`'s
+/// `run` that makes a release.
+fn commanded(step: &Step, envs: &[Option<&Values>]) -> Option<(usize, String, Token)> {
+    let mut lines = step.run_lines();
+    while let Some((line, first)) = lines.next() {
         let mut command = first.to_owned();
         while command.trim_end().ends_with('\\') {
             let Some((_, next)) = lines.next() else {
@@ -489,7 +426,7 @@ fn commanded(
             Reads::Env(vars) => from_env(vars, envs),
             Reads::Text => from_text(&command, envs),
         };
-        return Some((read.line_of(run, index), known.named.to_owned(), token));
+        return Some((line, known.named.to_owned(), token));
     }
     None
 }
@@ -517,7 +454,7 @@ fn runs(known: &Command, words: &[&str]) -> bool {
 
 /// The token the first of `vars` set in `envs`, the step's, its job's and
 /// its workflow's environment in that order, holds.
-fn from_env(vars: &[&str], envs: &[Option<Node<'_>>]) -> Token {
+fn from_env(vars: &[&str], envs: &[Option<&Values>]) -> Token {
     vars.iter().find_map(|var| set(var, envs)).map_or_else(
         || Token::Other(format!("no {} set", vars.join(" or "))),
         classified,
@@ -525,15 +462,13 @@ fn from_env(vars: &[&str], envs: &[Option<Node<'_>>]) -> Token {
 }
 
 /// The value `var` is set to in the first of `envs` that sets it.
-fn set<'n>(var: &str, envs: &[Option<Node<'n>>]) -> Option<&'n str> {
-    envs.iter()
-        .flatten()
-        .find_map(|env| env.get(var).and_then(Node::as_str))
+fn set<'n>(var: &str, envs: &[Option<&'n Values>]) -> Option<&'n str> {
+    envs.iter().flatten().find_map(|env| env.get(var))
 }
 
 /// The token `command` names: the run's own where it names it, else the
 /// first environment variable it reads that `envs` sets.
-fn from_text(command: &str, envs: &[Option<Node<'_>>]) -> Token {
+fn from_text(command: &str, envs: &[Option<&Values>]) -> Token {
     if matches!(classified(command), Token::Own) {
         return Token::Own;
     }

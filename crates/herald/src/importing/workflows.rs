@@ -3,15 +3,16 @@
 //! at any ref, the secret its webhook or token is read from kept by its
 //! name, and what the workflow runs on mapped (ADR-0097 decision 1). A
 //! file is read no further than [`MOST_BYTES`], and told as not read where
-//! it is larger or not UTF-8; it is read as [`herald_wire::yaml::loaded`]
-//! reads it, and one holding more than [`herald_wire::yaml::MOST_VALUES`]
-//! values or nesting deeper than [`herald_wire::yaml::MOST_DEPTH`] levels
-//! once its aliases are expanded, or that GitHub's reader refuses, is told
-//! as not read.
+//! it is larger or not UTF-8; it is read as [`workflow`] reads it, and
+//! one holding more than [`herald_wire::yaml::MOST_VALUES`] values or
+//! nesting deeper than [`herald_wire::yaml::MOST_DEPTH`] levels once its
+//! aliases are expanded, that GitHub's reader refuses, or that is not in
+//! the shape a runner reads a workflow in, is told as not read.
 
 use herald_core::Signal;
-use herald_wire::yaml::Node;
-use lunarlight_yaml::Value;
+use herald_wire::yaml::{options, why};
+use lunarlight_ci::workflow::{Job, Step, Trigger, Used, Values, Workflow, WorkflowKind};
+use lunarlight_yaml::Kind;
 
 use super::mapped::{Chat, Feed, Imported, Place, Target, Told, Verdict, Wants};
 
@@ -92,22 +93,45 @@ const UNKNOWN: &str = "it is no announcing action herald knows";
 const STARTED: &str =
     "herald announces what happened at the forge, not a schedule or a manual start";
 
-/// The strings `yaml` holds: itself, or each of its list's.
-fn strings(yaml: Option<Node<'_>>) -> Vec<String> {
-    match yaml.map(Node::value) {
-        Some(Value::String(one)) => vec![one.to_owned()],
-        Some(Value::Sequence(many)) => many
-            .items()
-            .filter_map(Node::as_str)
-            .map(ToOwned::to_owned)
-            .collect(),
-        _ => Vec::new(),
+/// Why a workflow file is not read.
+#[derive(Debug)]
+pub(crate) enum Unread {
+    /// Its YAML is refused, as [`why`] words it.
+    Yaml(String),
+    /// It is not in the shape a runner reads a workflow in, so no runner
+    /// runs it.
+    Shape(String),
+}
+
+impl Unread {
+    /// Why, as told.
+    pub(crate) fn why(&self) -> &str {
+        match self {
+            Self::Yaml(why) | Self::Shape(why) => why,
+        }
+    }
+}
+
+/// The workflow `text` holds, read within herald's bounds as GitHub's
+/// reader reads it; none where it is empty.
+///
+/// # Errors
+///
+/// Why it is not read.
+pub(crate) fn workflow(text: &str) -> Result<Option<Workflow>, Unread> {
+    match Workflow::read(text, &options()) {
+        Ok(workflow) => Ok(Some(workflow)),
+        Err(error) => match error.reason() {
+            WorkflowKind::Yaml(Kind::Empty) => Ok(None),
+            WorkflowKind::Yaml(kind) => Err(Unread::Yaml(why(kind, &error))),
+            _ => Err(Unread::Shape(format!("which is not a workflow ({error})"))),
+        },
     }
 }
 
 /// The secret `value` reads, as `${{ secrets.NAME }}` writes it.
-fn secret_of(value: Node<'_>) -> Option<String> {
-    let text = value.as_str()?.trim();
+fn secret_of(value: &str) -> Option<String> {
+    let text = value.trim();
     let inner = text.strip_prefix("${{")?.strip_suffix("}}")?.trim();
     let name = inner.strip_prefix("secrets.")?;
     name.chars()
@@ -115,29 +139,14 @@ fn secret_of(value: Node<'_>) -> Option<String> {
         .then(|| name.to_owned())
 }
 
-/// The triggers of a workflow's `on`, by name, each with its filters.
-fn triggers(on: Option<Node<'_>>) -> Vec<(String, Option<Node<'_>>)> {
-    match on.map(Node::value) {
-        Some(Value::String(one)) => vec![(one.to_owned(), None)],
-        Some(Value::Sequence(many)) => many
-            .items()
-            .filter_map(Node::as_str)
-            .map(|one| (one.to_owned(), None))
-            .collect(),
-        Some(Value::Mapping(table)) => table
-            .members()
-            .map(|(name, filters)| (name.name().to_owned(), Some(filters)))
-            .collect(),
-        _ => Vec::new(),
-    }
-}
-
 /// What a workflow's triggers take, each told under `origin`.
-fn wanted(on: Option<Node<'_>>, origin: &str, imported: &mut Imported) -> Wants {
+fn wanted(triggers: &[Trigger], origin: &str, imported: &mut Imported) -> Wants {
     let mut wants = Wants::default();
-    for (name, filters) in triggers(on) {
-        let get = |key: &str| filters.and_then(|filters| filters.get(key));
-        let verdict = match name.as_str() {
+    for trigger in triggers {
+        let name = trigger.event();
+        let get = |key: &str| trigger.filter(key);
+        let strings = |key: &str| get(key).map(<[String]>::to_vec).unwrap_or_default();
+        let verdict = match name {
             "release" => mapped(&mut wants, Signal::Release),
             "pull_request" | "pull_request_target" => mapped(&mut wants, Signal::PullRequest),
             "issues" => mapped(&mut wants, Signal::Issue),
@@ -160,8 +169,8 @@ fn wanted(on: Option<Node<'_>>, origin: &str, imported: &mut Imported) -> Wants 
             }
             "workflow_run" => {
                 wants.signals.insert(Signal::Run);
-                wants.runs.workflows = strings(get("workflows"));
-                wants.runs.branches = strings(get("branches"));
+                wants.runs.workflows = strings("workflows");
+                wants.runs.branches = strings("branches");
                 Verdict::Mapped
             }
             "schedule" | "workflow_dispatch" | "repository_dispatch" => {
@@ -195,9 +204,9 @@ fn announcer(uses: &str) -> Option<Chat> {
 
 /// What the file `name`, whose text is `text`, announced, for `target`.
 fn file(name: &str, text: &str, target: &Target, imported: &mut Imported) {
-    let workflow = match herald_wire::yaml::loaded(text) {
-        Err(why) => {
-            unread(name, &why, imported);
+    let workflow = match workflow(text) {
+        Err(refused) => {
+            unread(name, refused.why(), imported);
             return;
         }
         Ok(None) => {
@@ -206,42 +215,29 @@ fn file(name: &str, text: &str, target: &Target, imported: &mut Imported) {
         }
         Ok(Some(workflow)) => workflow,
     };
-    let workflow = workflow.root();
-    let on = workflow.get("on").or_else(|| workflow.get("true"));
-    let wants = wanted(on, name, imported);
-    let jobs = match workflow.get("jobs").map(Node::value) {
-        Some(Value::Mapping(jobs)) => jobs.members().collect(),
-        _ => Vec::new(),
-    };
-    let mut unknown: Vec<String> = Vec::new();
-    for (job_name, job) in jobs {
-        let job_name = job_name.name();
-        let steps = match job.get("steps").map(Node::value) {
-            Some(Value::Sequence(steps)) => steps.items().collect(),
-            _ => Vec::new(),
-        };
-        for (index, step) in steps.into_iter().enumerate() {
-            let Some(uses) = step.get("uses").and_then(Node::as_str) else {
+    let wants = wanted(workflow.triggers(), name, imported);
+    let mut unknown: Vec<&str> = Vec::new();
+    for job in workflow.jobs() {
+        for (index, step) in job.steps().iter().enumerate() {
+            let Some(uses) = step.uses().map(Used::text) else {
                 continue;
             };
             let Some(chat) = announcer(uses) else {
-                if !unknown.iter().any(|seen| seen == uses) {
-                    unknown.push(uses.to_owned());
+                if !unknown.contains(&uses) {
+                    unknown.push(uses);
                     imported.tell(Told::of(name, uses, Verdict::Unmapped(UNKNOWN.to_owned())));
                 }
                 continue;
             };
-            let origin = format!("{name} job {job_name} step {}", index + 1);
-            let conditioned = step.get("if").is_some() || job.get("if").is_some();
+            let origin = format!("{name} job {} step {}", job.id(), index + 1);
             step_feed(
-                &Step {
+                &Announcing {
                     origin,
                     uses,
                     chat,
-                    yaml: step,
+                    step,
                     job,
-                    workflow,
-                    conditioned,
+                    workflow: &workflow,
                 },
                 (target, &wants),
                 imported,
@@ -251,38 +247,40 @@ fn file(name: &str, text: &str, target: &Target, imported: &mut Imported) {
 }
 
 /// One announcing step, where it is, and what holds it.
-struct Step<'y> {
+struct Announcing<'y> {
     origin: String,
     uses: &'y str,
     chat: Chat,
-    yaml: Node<'y>,
-    job: Node<'y>,
-    workflow: Node<'y>,
-    conditioned: bool,
+    step: &'y Step,
+    job: &'y Job,
+    workflow: &'y Workflow,
 }
 
-/// The first key of `table` whose name holds `part`, and its value.
-fn keyed<'y>(table: Node<'y>, part: &str) -> Option<(&'y str, Node<'y>)> {
-    let Value::Mapping(table) = table.value() else {
-        return None;
-    };
-    table.members().find_map(|(key, value)| {
-        let key = key.name();
-        key.to_ascii_lowercase()
-            .contains(part)
-            .then_some((key, value))
-    })
+impl Announcing<'_> {
+    /// Whether it or its job runs only on an `if:` condition.
+    fn conditioned(&self) -> bool {
+        self.step.condition().is_some() || self.job.condition().is_some()
+    }
+}
+
+/// The first name of `values` that holds `part`, and its value.
+fn keyed<'y>(values: &'y Values, part: &str) -> Option<(&'y str, &'y str)> {
+    values
+        .entries()
+        .iter()
+        .find(|entry| entry.name().to_ascii_lowercase().contains(part))
+        .map(|entry| (entry.name(), entry.value()))
 }
 
 /// Where `step` posts, the key that names it, and the secret it reads
 /// there: the first of its `with`, its `env`, its job's `env` and its
 /// workflow's `env` naming a webhook, or a token beside a channel's id.
-fn placed<'y>(step: &Step<'y>) -> Option<(Place, &'y str, Option<String>)> {
+fn placed<'y>(step: &Announcing<'y>) -> Option<(Place, &'y str, Option<String>)> {
     [
-        step.yaml.get("with"),
-        step.yaml.get("env"),
-        step.job.get("env"),
-        step.workflow.get("env"),
+        step.step.with(),
+        step.step.env(),
+        step.job.env(),
+        step.workflow.env(),
     ]
     .into_iter()
     .flatten()
@@ -302,7 +300,7 @@ fn placed<'y>(step: &Step<'y>) -> Option<(Place, &'y str, Option<String>)> {
             ));
         }
         let (key, value) = keyed(table, "token")?;
-        let channel = keyed(table, "channel").and_then(|(_, channel)| channel.as_str())?;
+        let (_, channel) = keyed(table, "channel")?;
         let secret = secret_of(value);
         let place = Place {
             chat: step.chat.clone(),
@@ -315,7 +313,7 @@ fn placed<'y>(step: &Step<'y>) -> Option<(Place, &'y str, Option<String>)> {
 }
 
 /// The feed of `step`, taking `wants` of `target`, each part told.
-fn step_feed(step: &Step<'_>, (target, wants): (&Target, &Wants), imported: &mut Imported) {
+fn step_feed(step: &Announcing<'_>, (target, wants): (&Target, &Wants), imported: &mut Imported) {
     let origin = step.origin.as_str();
     let Some((place, key, secret)) = placed(step) else {
         imported.tell(Told::of(
@@ -331,7 +329,7 @@ fn step_feed(step: &Step<'_>, (target, wants): (&Target, &Wants), imported: &mut
     if secret.is_none() {
         left.push(format!("its {key} is not read from a secret, so the destination names one of its own; store the value there"));
     }
-    if step.conditioned {
+    if step.conditioned() {
         left.push("its if: condition is not read".to_owned());
     }
     if wants.signals.is_empty() {

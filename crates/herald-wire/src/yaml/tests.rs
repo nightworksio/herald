@@ -1,6 +1,18 @@
 use std::fmt::Write as _;
 
+use lunarlight_yaml::{Document, Node};
+
 use super::*;
+
+/// The one document of `text` read within [`options`], none where it holds
+/// none, or why it is not read, as [`why`] words it.
+fn loaded(text: &str) -> Result<Option<Document>, String> {
+    match lunarlight_yaml::read(text, &options()) {
+        Ok(document) => Ok(Some(document)),
+        Err(error) if error.reason() == Kind::Empty => Ok(None),
+        Err(error) => Err(why(error.reason(), &error)),
+    }
+}
 
 /// Lists `n0` to `n{depth}`, `n0` of `width` values and each next one of
 /// `width` aliases of the one before.

@@ -159,7 +159,7 @@ fn a_file_that_is_not_yaml_or_is_empty_is_told_unread() {
     let imported = read(&[
         ("bad.yml", "on: [unclosed\n"),
         ("empty.yml", ""),
-        ("odd.yml", "true: push\njobs: 1\n"),
+        ("odd.yml", "on: push\njobs: 1\n"),
     ]);
     let told = told(&imported);
     assert!(
@@ -170,7 +170,7 @@ fn a_file_that_is_not_yaml_or_is_empty_is_told_unread() {
     assert_eq!(told[1], "empty.yml: the file, which is empty: not read");
     assert_eq!(
         told[2],
-        "odd.yml: on push: mapped partly: a tag's push is announced; a branch's push has no equivalent"
+        "odd.yml: the file, which is not a workflow (line 2: a value is not in the shape a runner reads a workflow in): not read"
     );
     assert_eq!(told.len(), 3);
     assert_eq!(imported.feeds, Vec::new());
@@ -178,22 +178,17 @@ fn a_file_that_is_not_yaml_or_is_empty_is_told_unread() {
 
 #[test]
 fn a_secret_is_read_from_its_expression_alone_and_an_announcer_by_its_owner_and_name() {
-    let read = |text: &str| herald_wire::yaml::loaded(text).unwrap().unwrap();
-    let secret = |text: &str| secret_of(read(&format!("{text:?}")).root());
-    assert_eq!(secret("${{ secrets.A_1 }}").as_deref(), Some("A_1"));
-    assert_eq!(secret("${{secrets.B}}").as_deref(), Some("B"));
-    assert_eq!(secret("${{ secrets.A-1 }}"), None);
-    assert_eq!(secret("${{ vars.A }}"), None);
-    assert_eq!(secret("https://hooks.slack.com/x"), None);
-    let one = read("1");
-    assert_eq!(secret_of(one.root()), None);
+    assert_eq!(secret_of("${{ secrets.A_1 }}").as_deref(), Some("A_1"));
+    assert_eq!(secret_of("${{secrets.B}}").as_deref(), Some("B"));
+    assert_eq!(secret_of("${{ secrets.A-1 }}"), None);
+    assert_eq!(secret_of("${{ vars.A }}"), None);
+    assert_eq!(secret_of("https://hooks.slack.com/x"), None);
+    assert_eq!(secret_of("1"), None);
     assert_eq!(
         announcer("SlackAPI/slack-github-action@abc"),
         Some(Chat::Slack)
     );
     assert_eq!(announcer("slackapi/slack-github-action-fork@v1"), None);
-    assert_eq!(strings(Some(one.root())), Vec::<String>::new());
-    assert_eq!(triggers(Some(one.root())).len(), 0);
 }
 
 /// A workflow holding `values` values once its alias is expanded.

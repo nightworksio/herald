@@ -6,7 +6,6 @@
 
 use std::fmt;
 
-pub use lunarlight_yaml::{Document, Node};
 use lunarlight_yaml::{Kind, Limits, MergeKeys, Options};
 
 /// The most bytes of a document read.
@@ -41,22 +40,6 @@ pub fn why(kind: Kind, error: &dyn fmt::Display) -> String {
         }
         Kind::Syntax => format!("which is not YAML ({error})"),
         _ => format!("which is not read ({error})"),
-    }
-}
-
-/// The one document of `text`, none where it holds none, or why it is not
-/// read.
-///
-/// # Errors
-///
-/// Where `text` is not YAML, holds more than one document, writes a tag or
-/// a key twice, or holds too many values or nests too deep once its
-/// aliases are expanded.
-pub fn loaded(text: &str) -> Result<Option<Document>, String> {
-    match lunarlight_yaml::read(text, &options()) {
-        Ok(document) => Ok(Some(document)),
-        Err(error) if error.reason() == Kind::Empty => Ok(None),
-        Err(error) => Err(why(error.reason(), &error)),
     }
 }
 

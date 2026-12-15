@@ -484,8 +484,17 @@ the decisions above say:
   `which is not read (line N: …)`, where herald read its first document
   and the last of two keys. A file that is no YAML is said as `which is
   not YAML (line N: the text is not YAML)`, in place of the parser's own
-  message. `herald init` reads a step's `uses`, `run`, `with` and `env`
-  values only where they are text: a number or a boolean names no token.
+  message.
+- `herald init` and `herald import workflows` read a workflow's jobs and
+  steps as `lunarlight-ci`'s `Workflow` reads them: a `with` or an `env`
+  value written as a number or a boolean is read as the text the runner
+  makes of it, and a command in a folded `run: >-` is on the line the
+  `run` is on, where herald put it on the line after. `herald import
+  workflows` tells a file in a shape the runner refuses, such as `jobs`
+  that are no mapping, as `the file, which is not a workflow (line N: a
+  value is not in the shape a runner reads a workflow in)`, where herald
+  mapped its triggers; `herald init` still reads such a file as making
+  no release, as no runner runs it.
 - The check of who may write a GitHub repository's branches reads a
   workflow's permissions as `lunarlight-ci`'s `Workflow` reads them, and
   a workflow in a shape the runner refuses, such as a permission that is
