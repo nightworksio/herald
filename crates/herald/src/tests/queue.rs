@@ -226,7 +226,7 @@ fn a_private_repository_s_rows_are_withheld_and_counted_unless_the_output_is_sai
     for format in ["table", "json"] {
         let printed = herald(&configured, &world, &["queue", "mine", "--format", format]);
         assert!(
-            printed.out.contains("cli/cli#7") || printed.out.contains("\"number\": 7"),
+            printed.out.contains("cli/cli#7") || printed.out.contains("\"number\":7"),
             "{}",
             printed.out
         );

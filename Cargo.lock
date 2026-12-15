@@ -1167,6 +1167,7 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-gitconfig",
  "lunarlight-http",
+ "lunarlight-json",
  "lunarlight-redact",
  "lunarlight-schema",
  "lunarlight-secret",
