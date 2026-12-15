@@ -368,6 +368,13 @@ config as variables rather than in `environment`, admits any Postgres server
 in `allowed_outbound_hosts` beside any HTTPS origin, and gives the component
 the key-value store `default`.
 
+Both Spin builds keep records through Lunarlight's Spin stores, which import
+`spin:postgres/postgres@4.1.0` and, in the `spin` build, `spin:sqlite/sqlite@3.1.0`,
+so they run on Spin 4.0 or newer. `postgres` reaches its database over TLS
+unless the store's URL sets `sslmode=disable`: a URL that sets no `sslmode`,
+or `prefer`, is given `sslmode=require`, so a Postgres server without TLS is
+named with `sslmode=disable`.
+
 The Spin build reads each variable and secret first from the Spin application
 variables the component is given, named in lower case: `HERALD_DISCORD_TOKEN`
 is `herald_discord_token`. Where the component is given none by that name, or

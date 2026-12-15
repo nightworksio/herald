@@ -132,8 +132,6 @@ the decisions above say:
   address could not be read.
 - The reason a store's error gives withholds what reads as a
   credential, as Lunarlight's `StoreError` does.
-- A column Spin's database answers in a type herald keeps no records in
-  is said as refused, as a column the native database answers so is.
 - A key that cannot sign, give its public key, seal or open says so as
   Lunarlight's `CryptoError` does. A secret that is not a key of the kind
   the algorithm takes, or cannot be read as a key at all, is "the key
@@ -274,6 +272,26 @@ the decisions above say:
   Lunarlight's egress says of the host's error, where herald said what
   its client said. A connection opens within the whole of `[http] total`,
   as herald's did.
+
+- Spin's SQLite and Postgres are Lunarlight's Spin stores, and an error
+  says what Lunarlight's store says, as the native binary's does, where
+  herald wrote the host's error as the host printed it; a Postgres error
+  quotes the database's message under the native binary's rule. A
+  Postgres URL that sets no `sslmode`, or `prefer`, is reached with
+  `sslmode=require`, where Spin's host fell back to plain text. A column
+  of a type herald keeps no records in is refused as "statement 1: a
+  column is of the type bool; cast it to text in the statement", where
+  herald read a `bool`, a `"char"` or a `timestamp` as an integer and
+  refused the rest as "a column of a type herald keeps no records in"; a
+  row holding bytes is refused as "a value is bytes, which herald binds
+  and reads none of". A SQLite connection keeps foreign keys; a Postgres
+  transaction begins by rolling back what its pooled connection was left
+  in; each statement is held to as many values as it has parameters
+  before any runs; and a rollback that fails after a failed statement is
+  not added to the error. A component built with `spin` or
+  `spin-postgres` imports `spin:postgres/postgres@4.1.0`, and with `spin`
+  `spin:sqlite/sqlite@3.1.0`, where it imported `@3.0.0` of each, so it
+  runs on Spin 4.0 or newer.
 
 ## Alternatives
 

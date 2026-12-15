@@ -32,7 +32,13 @@ async fn failure_kept(sql: &SpinSql) -> Result<(), String> {
         .transaction(vec![Statement::change("NOT SQL", vec![])])
         .await
     {
-        Err(error) if error.reason().contains("syntax") => Ok(()),
+        Err(error)
+            if error
+                .said()
+                .is_some_and(|said| said.message().expose().contains("syntax")) =>
+        {
+            Ok(())
+        }
         answered => Err(format!("a statement that is not SQL answered {answered:?}")),
     }
 }
@@ -53,12 +59,9 @@ async fn conforms(sql: SpinSql) -> Result<(), String> {
 /// The suite's answer for `path`, or `None` where it names none.
 pub(super) async fn answered(path: &str) -> Option<Reply> {
     let sql = match path {
-        "/conformance/sqlite" => SpinSql::Sqlite {
-            label: "default".to_owned(),
-            busy: SignedDuration::from_secs(5),
-        },
+        "/conformance/sqlite" => SpinSql::sqlite("default", SignedDuration::from_secs(5)),
         "/conformance/postgres" => match std::env::var(URL) {
-            Ok(url) => SpinSql::Postgres(Secret::named(URL, url)),
+            Ok(url) => SpinSql::postgres(&Secret::named(URL, url)),
             Err(_) => return Some(plain(status::SERVER_ERROR, format!("{URL} is not set"))),
         },
         _ => return None,

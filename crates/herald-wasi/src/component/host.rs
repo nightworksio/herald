@@ -193,18 +193,17 @@ impl Host for WasiHost {
     fn sql(&self, at: SqlAt<'_>) -> impl Future<Output = Result<Database, String>> {
         ready(match at {
             #[cfg(feature = "spin")]
-            SqlAt::Sqlite { busy, .. } => Ok(Database::Sqlite {
-                label: self
-                    .var(SPIN_DATABASE)
+            SqlAt::Sqlite { busy, .. } => Ok(Database::sqlite(
+                self.var(SPIN_DATABASE)
                     .map_or_else(|| "default".to_owned(), Cow::into_owned),
                 busy,
-            }),
+            )),
             SqlAt::Postgres {
                 url,
                 connect,
                 statement,
                 ..
-            } => Ok(Database::Postgres(lunarlight_secret::Secret::named_if(
+            } => Ok(Database::postgres(&Secret::named_if(
                 url.name(),
                 herald_store_postgres::within(url.expose(), connect, statement),
             ))),
