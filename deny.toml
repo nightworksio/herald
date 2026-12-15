@@ -43,6 +43,7 @@ skip = [
   { crate = "inout@0.1", reason = "cipher 0.4, under crypto_box 0.9, builds on inout 0.1" },
   { crate = "poly1305@0.8", reason = "crypto_secretbox 0.1, under crypto_box 0.9, builds on poly1305 0.8; chacha20poly1305 0.11 on poly1305 0.9" },
   { crate = "universal-hash@0.5", reason = "poly1305 0.8, under crypto_box 0.9, builds on universal-hash 0.5" },
+  { crate = "fiat-crypto@0.2", reason = "curve25519-dalek 4, under crypto_box 0.9, builds on fiat-crypto 0.2; p384 0.14, under lunarlight-crypto-native's RustCrypto, on 0.3" },
 ]
 deny = [
   { crate = "amplitude", reason = "reports on the person running it" },

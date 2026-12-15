@@ -1,10 +1,7 @@
-//! New RSA keys for herald's ActivityPub actors, made on AWS-LC (ADR-0004,
-//! ADR-0102).
+//! New RSA keys for herald's ActivityPub actors, drawn by Lunarlight on
+//! AWS-LC (ADR-0004, ADR-0102).
 
-use aws_lc_rs::encoding::AsDer as _;
-use aws_lc_rs::rsa::{KeyPair, KeySize};
-use lunarlight_crypto::{PrivateKey, pem};
-use lunarlight_secret::Secret;
+use lunarlight_crypto_native::AwsLc;
 use zeroize::Zeroizing;
 
 use crate::RingSigner;
@@ -32,14 +29,6 @@ impl Bits {
             Self::Rsa2048 => 2048,
             Self::Rsa3072 => 3072,
             Self::Rsa4096 => 4096,
-        }
-    }
-
-    const fn size(self) -> KeySize {
-        match self {
-            Self::Rsa2048 => KeySize::Rsa2048,
-            Self::Rsa3072 => KeySize::Rsa3072,
-            Self::Rsa4096 => KeySize::Rsa4096,
         }
     }
 }
@@ -72,24 +61,22 @@ pub const UNMADE: &str = "the system's random generator or AWS-LC could not make
 ///
 /// Where AWS-LC makes no key, or herald's signer cannot read the one made.
 pub fn rsa_key(bits: Bits) -> Result<Made, &'static str> {
-    let pair = KeyPair::generate(bits.size()).map_err(|_| UNMADE)?;
-    let der = pair.as_der().map_err(|_| UNMADE)?;
-    let der = der.as_ref();
-    let armoured = pem::armour_private(&lunarlight_secret::Secret::new(der));
-    let private = Zeroizing::new(armoured.expose().clone());
-    let secret = Secret::named("activitypub keygen", private.as_str());
-    let public = PrivateKey::from_pem(&secret)
-        .ok()
-        .and_then(|key| RingSigner::default().public_key(&key).ok())
-        .ok_or("herald's signer could not read the RSA key AWS-LC made")?
+    let key = AwsLc::verifying()
+        .drawn_rsa(usize::from(bits.bits()))
+        .map_err(|_| UNMADE)?;
+    let public = RingSigner::default()
+        .public_key(&key)
+        .map_err(|_| "herald's signer could not read the RSA key AWS-LC made")?
         .to_spki();
+    let private = Zeroizing::new(key.to_pem().expose().clone());
     Ok(Made { private, public })
 }
 
 #[cfg(test)]
 mod tests {
     use herald_keys::{Public, subject};
-    use lunarlight_crypto::Algorithm;
+    use lunarlight_crypto::{Algorithm, pem};
+    use lunarlight_secret::Secret;
     use ring::signature::RsaKeyPair;
 
     use super::*;
@@ -98,7 +85,7 @@ mod tests {
     fn a_key_made_signs_as_herald_signs_and_its_public_key_is_the_one_it_signs_for() {
         for bits in Bits::ALL {
             let made = rsa_key(bits).unwrap();
-            let empty = pem::armour_private(&lunarlight_secret::Secret::new(Vec::new()));
+            let empty = pem::armour_private(&Secret::new(Vec::new()));
             let (begin, end) = empty.expose().split_once('\n').unwrap();
             assert!(made.private.starts_with(begin));
             assert!(made.private.ends_with(end));

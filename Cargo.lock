@@ -639,7 +639,7 @@ dependencies = [
  "cfg-if",
  "cpufeatures 0.2.17",
  "curve25519-dalek-derive",
- "fiat-crypto",
+ "fiat-crypto 0.2.9",
  "rustc_version",
  "subtle",
  "zeroize",
@@ -937,6 +937,12 @@ name = "fiat-crypto"
 version = "0.2.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "28dea519a9695b9977216879a3ebfddf92f1c08c05d984f8996aecd6ecdc811d"
+
+[[package]]
+name = "fiat-crypto"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "64cd1e32ddd350061ae6edb1b082d7c54915b5c672c389143b9a63403a109f24"
 
 [[package]]
 name = "find-msvc-tools"
@@ -1341,7 +1347,6 @@ dependencies = [
 name = "herald-crypto"
 version = "0.3.1"
 dependencies = [
- "aws-lc-rs",
  "base64",
  "crypto_box",
  "herald-core",
@@ -1352,6 +1357,7 @@ dependencies = [
  "herald-testing",
  "jiff",
  "lunarlight-crypto",
+ "lunarlight-crypto-native",
  "lunarlight-rand",
  "lunarlight-secret",
  "pollster",
@@ -2864,17 +2870,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-crypto-native"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=31a29ea4fd672f009194981f8279b8ce8191903f#31a29ea4fd672f009194981f8279b8ce8191903f"
+dependencies = [
+ "aws-lc-rs",
+ "lunarlight-crypto",
+ "lunarlight-crypto-rustcrypto",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "zeroize",
+]
+
+[[package]]
 name = "lunarlight-crypto-rustcrypto"
 version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?rev=31a29ea4fd672f009194981f8279b8ce8191903f#31a29ea4fd672f009194981f8279b8ce8191903f"
 dependencies = [
  "chacha20poly1305",
+ "ecdsa",
  "hkdf",
  "lunarlight-crypto",
  "lunarlight-rand",
  "lunarlight-secret",
  "ml-dsa",
  "p256",
+ "p384",
  "sha2 0.11.3",
  "zeroize",
 ]
@@ -3638,6 +3659,20 @@ checksum = "d2c9239b2dbc807adbbe147e8cf72ea7450c3a0aabe62cb8e75ff4ec22e1f72a"
 dependencies = [
  "ecdsa",
  "elliptic-curve",
+ "primefield",
+ "primeorder",
+ "sha2 0.11.3",
+]
+
+[[package]]
+name = "p384"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d17b851e6b3e378ab4ecb07fa2ed23f4d15f075735f8fec9fa1e7bdce5f8301f"
+dependencies = [
+ "ecdsa",
+ "elliptic-curve",
+ "fiat-crypto 0.3.0",
  "primefield",
  "primeorder",
  "sha2 0.11.3",
