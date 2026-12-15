@@ -6,7 +6,6 @@
 //! ports.
 
 mod answer;
-mod capped;
 mod composed;
 #[cfg(any(test, feature = "conformance"))]
 mod conformance;
@@ -26,7 +25,6 @@ pub mod security;
 pub mod told;
 
 pub use answer::{Answer, Left};
-pub use capped::Capped;
 pub use composed::{Composed, ServingOn, Through};
 #[cfg(any(test, feature = "conformance"))]
 pub use conformance::{

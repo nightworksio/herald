@@ -137,7 +137,8 @@ and Azure's timers call the function to poll.
    key-value store, it names `Unoffered`. The native binary reaches its
    stores through it too, and keeps the Actions cache, which only a
    workflow run reaches, to itself. It caps the requests sent to
-   ActivityPub servers with `async-lock`, which runs on no runtime.
+   ActivityPub servers with `lunarlight-pace`'s `AtOnce`, which runs on no
+   runtime.
 
    **Sessions are a flow.** `herald_flows::Sessions` holds the gateway,
    Socket Mode and a Matrix sync over `Sockets`, `Http` and a `Timer` port,

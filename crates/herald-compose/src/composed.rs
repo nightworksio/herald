@@ -17,11 +17,11 @@ use herald_ports::{Base, Heard, Kept, Keyring, Outbound, Scrubber, Store};
 use herald_records::{Memory, MemoryKeyring, RecordStore};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::{Clock as _, Timer};
+use lunarlight_pace::AtOnce;
 use lunarlight_socket::{DynDialer, WebSockets};
 
 use crate::ASKS_MODELS;
 use crate::answer::{Answer, Left};
-use crate::capped::Capped;
 use crate::counted::{Counted, Deadlines, Retrying, binding};
 use crate::host::Host;
 use crate::hosting::Hosting;
@@ -46,7 +46,7 @@ pub struct Composed<'o, H: Host + 'o> {
     records: OpenedRecords<'o>,
     served: Option<H::Sql>,
     connected: Connected<Counted<H::Http>>,
-    public: Capped<Counted<H::Http>>,
+    public: AtOnce<Counted<H::Http>>,
     streams: Box<dyn DynDialer + Send>,
     made: Arc<AtomicUsize>,
     deadlines: Deadlines,
@@ -228,7 +228,7 @@ where
             .hearing(log.heard().clone())
             .scrubbing(scrubber.clone());
         let public_outbound = outbound.public();
-        let public = Capped::new(
+        let public = AtOnce::new(
             counted(
                 host.connect(Base::Public, &public_outbound)?,
                 &public_outbound,
@@ -661,7 +661,7 @@ pub type ServingOn<'a, H, S, K> = Serving<
     <H as Host>::Signer,
     <H as Host>::Verifier,
     Counted<<H as Host>::Http>,
-    Capped<Counted<<H as Host>::Http>>,
+    AtOnce<Counted<<H as Host>::Http>>,
     K,
 >;
 
