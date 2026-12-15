@@ -454,6 +454,15 @@ the decisions above say:
   names no remote; and a `.git` file is read only as `gitdir:` and one
   space, where herald's line scan took any of them otherwise.
 
+- `herald status --summary` writes each row as Lunarlight's `Inline`
+  quotes text in Markdown: Markdown's and HTML's syntax characters, `:`
+  and `@` as character references and the dot of `www.` as `&#46;`, where
+  herald put a backslash before each ASCII punctuation character, and a
+  control or invisible character as its escape, where herald kept it. The
+  summary keeps within the 1 MiB a runner takes for a step's summary, as
+  Lunarlight's `Summary` keeps it, leaving out the last rows that do not
+  fit and saying how many, where herald wrote every row.
+
 ## Alternatives
 
 - **Keep herald's surface (ADR-0143).** Every port and value is defined

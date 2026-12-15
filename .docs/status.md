@@ -95,7 +95,9 @@ an event:
   or `[cli] private` says the output is private
   ([ADR-0069](decisions/0069-herald-s-commands-withhold-private-repositories-rows-unless-their-output-is-said-private.md)).
 - `--summary` also appends the public entries to `$GITHUB_STEP_SUMMARY`
-  as a table, each shown literally, the rest counted.
+  as a table, each shown literally, the rest counted, within the 1 MiB a
+  step's summary holds: the last rows that do not fit are left out and
+  counted.
 - Each source whose last polls failed is printed last, with how many in a
   row failed, since when, and whether that fails its runs, as `[run]
   failing_polls` says
