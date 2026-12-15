@@ -248,6 +248,16 @@ the decisions above say:
   so this is not running as a Lambda function's runtime", and one naming
   no host and port is refused.
 
+- An AWS request, to Lambda, Secrets Manager, SES or Bedrock, is signed
+  by Lunarlight's signer over the request as it is sent: its path is read
+  from its URL and signed as every service but S3 reads it, where herald
+  signed a path it wrote out itself, and it signs the same headers herald
+  did. The time, the session token and `Authorization` come after the
+  request's own headers, in that order, where herald wrote the time before
+  the `x-amz-` headers and the session token last; and the signature is a
+  secret of `Authorization`, as the key's id is, so a request that is shown
+  shows neither.
+
 ## Alternatives
 
 - **Keep herald's surface (ADR-0143).** Every port and value is defined

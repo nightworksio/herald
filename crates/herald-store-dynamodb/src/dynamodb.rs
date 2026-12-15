@@ -95,13 +95,6 @@ impl Dynamodb {
         self.endpoint.url()
     }
 
-    /// The host its requests are signed for: the endpoint's, with its port
-    /// where that is not its scheme's.
-    #[must_use]
-    pub fn host(&self) -> &str {
-        self.endpoint.host()
-    }
-
     /// The store kept in the table, reached through `http` and signed at the
     /// time `clock` tells, keeping its records as `options` say, in
     /// Lunarlight's layout: the string partition key `pk`, the string sort

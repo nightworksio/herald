@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 
 use herald_aws::{
     ACCESS_KEY_ID, ENDPOINT_URL, Endpoint, REGION, SECRET_ACCESS_KEY, SESSION_TOKEN, Signing,
-    Unsigned, base_refused, configured, region_refused, signed,
+    Unsigned, base_refused, region_refused, signed,
 };
 use herald_compose::{Composed, Host as _, Hosting, Left, Told};
 use herald_config::{Config, Uses};
@@ -25,7 +25,9 @@ use herald_flows::{Admission, Inbound, Reply};
 use herald_ports::{Answered as _, Answering as _};
 use herald_server::Heard;
 use jiff::Timestamp;
+use lunarlight_aws::configured;
 use lunarlight_aws::lambda::{PayloadError, RequestPayload, response};
+use lunarlight_aws::secrets::{SERVICE as SECRETS_SERVICE, SERVICE_ID as SECRETS_ID};
 use lunarlight_aws_lambda::{Failure, Given, Next, RequestId, Runtime, Stopped};
 use lunarlight_clock::Clock as _;
 use lunarlight_http::{Headers, Http as _, Method, Request, Response};
@@ -43,11 +45,12 @@ const FUNCTION: &str = "AWS_LAMBDA_FUNCTION_NAME";
 pub(crate) const CREDENTIALS: [&str; 3] = [ACCESS_KEY_ID, SECRET_ACCESS_KEY, SESSION_TOKEN];
 /// The service the function's invocations are signed for.
 const SERVICE: &str = "lambda";
+/// Lambda's identifier, by which the variable naming its endpoint,
+/// `AWS_ENDPOINT_URL_LAMBDA`, is read.
+const SERVICE_ID: &str = "Lambda";
 /// The variable naming the AWS Secrets Manager secret herald's secrets are
 /// read from (ADR-0135).
 pub(crate) const SECRETS_ARN: &str = "HERALD_SECRETS_ARN";
-/// The service herald's secrets are read from, as its endpoint names it.
-const SECRETS_SERVICE: &str = "secretsmanager";
 /// Secrets Manager's identifier, as the variable naming its endpoint,
 /// `AWS_ENDPOINT_URL_SECRETS_MANAGER`, writes it.
 const SECRETS_ENDPOINT: &str = "secrets_manager";
@@ -103,7 +106,8 @@ impl Role {
     }
 
     /// Where `service` is reached in the function's region, or where the
-    /// variable naming its endpoint, after `variable`, names.
+    /// variable naming the endpoint of the service whose identifier is `id`,
+    /// after `variable`, names.
     ///
     /// # Errors
     ///
@@ -111,22 +115,21 @@ impl Role {
     fn endpoint(
         &self,
         service: &str,
-        variable: &str,
+        (id, variable): (&str, &str),
         vars: &BTreeMap<String, String>,
     ) -> Result<Endpoint, String> {
-        let given = configured(variable, |name| vars.get(name).map(String::as_str));
-        if let Some(why) = given.and_then(base_refused) {
+        let given = configured(id, |name| vars.get(name).cloned());
+        if let Some(why) = given.as_deref().and_then(base_refused) {
             return Err(format!(
                 "{ENDPOINT_URL}_{} or {ENDPOINT_URL} names an endpoint for {service}, but {why}",
                 variable.to_ascii_uppercase()
             ));
         }
-        Ok(Endpoint::new(service, &self.region, given))
+        Ok(Endpoint::new(service, &self.region, given.as_deref()))
     }
 
-    /// `request` to `service` at `endpoint`'s `path`, of the media `kind`,
-    /// with the `x-amz-` headers `amz`, signed with the role's credentials
-    /// at `now`.
+    /// `request` to `service`, of the media `kind`, with the `x-amz-`
+    /// headers `amz`, signed with the role's credentials at `now`.
     ///
     /// # Errors
     ///
@@ -134,14 +137,12 @@ impl Role {
     fn signed(
         &self,
         request: Request,
-        (endpoint, path): (&Endpoint, &str),
         service: &str,
         (kind, amz): (&str, &[(&str, &str)]),
         now: Timestamp,
     ) -> Result<Request, Unsigned> {
         signed(
             request,
-            &endpoint.canonical(path),
             Some(kind),
             amz,
             &Signing {
@@ -150,7 +151,6 @@ impl Role {
                 session_token: self.session_token.as_ref(),
                 region: &self.region,
                 service,
-                host: endpoint.host(),
             },
             now,
         )
@@ -178,7 +178,7 @@ impl Handing {
         Ok(Self {
             function: vars.get(FUNCTION).ok_or(Unread::Unset(FUNCTION))?.clone(),
             endpoint: role
-                .endpoint(SERVICE, SERVICE, vars)
+                .endpoint(SERVICE, (SERVICE_ID, SERVICE), vars)
                 .map_err(Unread::Unsigned)?,
             role,
             most: vars
@@ -202,7 +202,6 @@ impl Handing {
                 .body(event);
         self.role.signed(
             request,
-            (&self.endpoint, &path),
             SERVICE,
             (media::JSON, &[("Invocation-Type", "Event")]),
             now,
@@ -229,7 +228,7 @@ pub(crate) async fn managed(
         Unread::Unsigned(why) => format!("{SECRETS_ARN} names a secret, and {why}"),
     })?;
     let endpoint = role
-        .endpoint(SECRETS_SERVICE, SECRETS_ENDPOINT, vars)
+        .endpoint(SECRETS_SERVICE, (SECRETS_ID, SECRETS_ENDPOINT), vars)
         .map_err(|why| format!("{SECRETS_ARN} names a secret, and {why}"))?;
     let http = connect.reach(endpoint.url())?;
     let body = json!({ "SecretId": arn }).to_string().into_bytes();
@@ -237,7 +236,6 @@ pub(crate) async fn managed(
         herald_ports::request(Method::Post, SecretText::plain(endpoint.at("/"))).body(body);
     let request = role.signed(
         request,
-        (&endpoint, "/"),
         SECRETS_SERVICE,
         (SECRETS_JSON, &[("Target", GET_SECRET_VALUE)]),
         SystemClock.now(),

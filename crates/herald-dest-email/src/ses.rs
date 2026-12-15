@@ -164,7 +164,8 @@ impl Ses {
         self.endpoint.url()
     }
 
-    /// `request` to `path`, signed at `now`.
+    /// `request`, its body of the media type `kind` where it has one,
+    /// signed at `now`.
     ///
     /// # Errors
     ///
@@ -172,7 +173,6 @@ impl Ses {
     fn signed(
         &self,
         request: Request,
-        path: &str,
         kind: Option<&str>,
         now: Timestamp,
     ) -> Result<Request, Unsigned> {
@@ -182,16 +182,8 @@ impl Ses {
             session_token: self.credentials.session_token.as_ref(),
             region: &self.region,
             service: SERVICE,
-            host: self.endpoint.host(),
         };
-        signed(
-            request,
-            &self.endpoint.canonical(path),
-            kind,
-            &[],
-            &signing,
-            now,
-        )
+        signed(request, kind, &[], &signing, now)
     }
 
     /// The `SendEmail` request carrying `written` to `recipients`, signed at
@@ -236,7 +228,7 @@ impl Ses {
             herald_ports::request(Method::Post, SecretText::plain(self.endpoint.at(SEND)))
                 .identified(USER_AGENT)
                 .body(body.to_string());
-        self.signed(request, SEND, Some(media::JSON), now)
+        self.signed(request, Some(media::JSON), now)
     }
 
     /// Sends `written` to `recipients` at `now`, and reads the answer.
@@ -270,7 +262,7 @@ impl Ses {
         let request =
             herald_ports::request(Method::Get, SecretText::plain(self.endpoint.at(ACCOUNT)))
                 .identified(USER_AGENT);
-        let request = match self.signed(request, ACCOUNT, None, now) {
+        let request = match self.signed(request, None, now) {
             Ok(request) => request,
             Err(unsigned) => {
                 return vec![Probe::Credential(format!(
