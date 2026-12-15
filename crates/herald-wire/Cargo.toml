@@ -18,9 +18,9 @@ lunarlight-http.workspace = true
 lunarlight-oci.workspace = true
 lunarlight-secret.workspace = true
 lunarlight-version.workspace = true
+lunarlight-yaml.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-yaml-rust2.workspace = true
 
 [dev-dependencies]
 base64.workspace = true

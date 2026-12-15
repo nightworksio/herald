@@ -11,7 +11,7 @@ use herald_compose::{Host, Hosting, ServingOn, Through};
 use herald_config::{Config, StatusAccess, Uses};
 use herald_core::{
     ActivityDay, Happened, Happening, OUTCOMES, Printed, RefusedRequests, Routed, Standings,
-    UNROUTED, digest, escaped, utc_day,
+    UNROUTED, digest, utc_day,
 };
 use herald_environment::SystemClock;
 use herald_flows::{kept_key, replaced_key, signed_link};
@@ -19,6 +19,7 @@ use herald_native::random_secret;
 use herald_pages::{Link, PAGE};
 use herald_ports::{Activity as _, Cursors as _, Keyring, Store};
 use jiff::Timestamp;
+use lunarlight_ci::{Inline, STEP_SUMMARY, Summary};
 use lunarlight_clock::Clock as _;
 use serde::Serialize;
 
@@ -33,7 +34,7 @@ mod standings;
 
 /// The variable naming the file a GitHub Actions job's summary is
 /// appended to.
-const STEP_SUMMARY: &str = "GITHUB_STEP_SUMMARY";
+const SUMMARY_FILE: &str = "GITHUB_STEP_SUMMARY";
 
 /// The flags `herald status` takes.
 #[derive(Debug, clap::Args)]
@@ -262,9 +263,9 @@ pub(crate) async fn status(
     let summary = asked
         .summary
         .then(|| {
-            vars.get(STEP_SUMMARY)
+            vars.get(SUMMARY_FILE)
                 .filter(|path| !path.is_empty())
-                .ok_or_else(|| format!("--summary writes to ${STEP_SUMMARY}, which is not set"))
+                .ok_or_else(|| format!("--summary writes to ${SUMMARY_FILE}, which is not set"))
         })
         .transpose()?;
     let composed = composed(
@@ -434,22 +435,33 @@ pub(crate) fn summarised(window: &Window) -> String {
         .flat_map(|entry| lines(entry))
         .chain(listed.refused.iter().map(refusal_line))
         .chain(listed.sources.lines())
-        .map(|line| format!("| {} |\n", escaped(&line.replace(['\r', '\n'], " "))))
+        .map(|line| format!("| {} |\n", Inline(&line.replace(['\r', '\n'], " "))))
         .collect();
-    let mut summary = String::from("## herald status\n\n");
-    if rows.is_empty() {
-        summary.push_str("Nothing public happened in the window.\n");
+    fitted(&rows, listed.withheld, STEP_SUMMARY)
+}
+
+/// A job's summary of `rows` and `withheld` private entries counted, in
+/// at most `most` bytes: the rows that do not fit left out, and counted.
+fn fitted(rows: &[String], withheld: usize, most: usize) -> String {
+    let head = if rows.is_empty() {
+        "## herald status\n\nNothing public happened in the window.\n"
     } else {
-        summary.push_str("| What herald did |\n| --- |\n");
-        summary.extend(rows);
-    }
-    let withheld = (listed.withheld > 0).then(|| {
-        format!(
-            "\n{} private entries are not shown here.\n",
-            listed.withheld
-        )
-    });
-    summary.extend(withheld);
+        "## herald status\n\n| What herald did |\n| --- |\n"
+    };
+    let withheld = if withheld > 0 {
+        format!("\n{withheld} private entries are not shown here.\n")
+    } else {
+        String::new()
+    };
+    let mut summary = Summary::new(head, rows)
+        .within(most.saturating_sub(withheld.len()))
+        .written(|cut| {
+            format!(
+                "\n{} of {} entries are left out: a job's summary holds at most {most} bytes.\n",
+                cut.left, cut.total
+            )
+        });
+    summary.push_str(&withheld);
     summary
 }
 

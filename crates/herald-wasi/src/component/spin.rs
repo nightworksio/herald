@@ -7,16 +7,15 @@
 #[cfg(feature = "spin")]
 use std::future::{Future, ready};
 
-use herald_ports::{BYTES, quoting, unbytes};
+use herald_ports::{BYTES, unbytes};
 #[cfg(feature = "spin")]
 use herald_ports::{Infer, InferError, Inference};
 #[cfg(feature = "spin")]
 use jiff::SignedDuration;
-use lunarlight_secret::Secret;
 use lunarlight_store::{Answer, Dialect, Sql, Statement, StoreError};
 #[cfg(feature = "spin")]
 use lunarlight_store_spin::SpinSqlite;
-use lunarlight_store_spin::{SpinPostgres, SpinPostgresSql};
+use lunarlight_store_spin::{Quoting, SpinPostgres, SpinPostgresSql};
 
 use herald_pieces::{STORE, joined, spin_name};
 #[cfg(feature = "spin")]
@@ -25,7 +24,8 @@ use herald_spin::{key_value, variables};
 
 /// A database Spin offers, kept by Lunarlight's Spin stores: an answer is
 /// refused where a row holds bytes, which herald reads none of, and a
-/// Postgres error quotes what the database said, as [`quoting`] does.
+/// Postgres error quotes the database's message where it names no row's
+/// data, as Lunarlight's `Quoting::Messages` words it.
 #[derive(Debug)]
 pub(super) enum SpinSql {
     #[cfg(feature = "spin")]
@@ -45,10 +45,9 @@ impl SpinSql {
         ))
     }
 
-    /// The Postgres database at `address`, reached over TLS unless it sets
-    /// `sslmode=disable`.
-    pub(super) fn postgres(address: &Secret<String>) -> Self {
-        Self::Postgres(SpinPostgresSql::new(SpinPostgres::new(address)))
+    /// The Postgres database `database`.
+    pub(super) fn postgres(database: SpinPostgres) -> Self {
+        Self::Postgres(SpinPostgresSql::new(database).quoting(Quoting::Messages))
     }
 }
 
@@ -65,7 +64,7 @@ impl Sql for SpinSql {
         let answers = match self {
             #[cfg(feature = "spin")]
             Self::Sqlite(sql) => sql.transaction(statements).await?,
-            Self::Postgres(sql) => sql.transaction(statements).await.map_err(quoting)?,
+            Self::Postgres(sql) => sql.transaction(statements).await?,
         };
         unbytes(answers, BYTES)
     }

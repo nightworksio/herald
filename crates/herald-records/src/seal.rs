@@ -1,10 +1,12 @@
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use herald_ports::StoreError;
-use hmac::{Hmac, KeyInit, Mac};
+use lunarlight_crypto::{Hash, SharedKey, hmac, hmac_holds};
 use lunarlight_secret::Secret;
 use serde::{Deserialize, Serialize};
-use sha2::Sha256;
+
+/// The hash every seal is an HMAC over.
+const HASH: Hash = Hash::Sha256;
 
 /// A record as a sealed store keeps it: its bytes as text, and their seal.
 #[derive(Serialize, Deserialize)]
@@ -31,19 +33,22 @@ impl Seal {
         Self(key)
     }
 
-    fn mac(&self, path: &str, bytes: &[u8]) -> Option<Hmac<Sha256>> {
-        let mut mac = <Hmac<Sha256> as KeyInit>::new_from_slice(self.0.expose().as_bytes()).ok()?;
-        mac.update(path.as_bytes());
-        mac.update(&[0]);
-        mac.update(bytes);
-        Some(mac)
+    /// The key, where it is one: no key is empty.
+    fn key(&self) -> Option<SharedKey> {
+        SharedKey::from_text(&self.0).ok()
+    }
+
+    /// What is sealed of the record at `path` that `bytes` hold: the path,
+    /// a zero byte, and the bytes.
+    fn message(path: &str, bytes: &[u8]) -> Vec<u8> {
+        [path.as_bytes(), &[0], bytes].concat()
     }
 
     /// `bytes`, the record at `path`, sealed.
     pub(crate) fn sealed(&self, path: &str, bytes: &[u8]) -> Vec<u8> {
         let seal = self
-            .mac(path, bytes)
-            .map(|mac| STANDARD.encode(mac.finalize().into_bytes()))
+            .key()
+            .map(|key| STANDARD.encode(hmac(&key, HASH, &Self::message(path, bytes))))
             .unwrap_or_default();
         let sealed = Sealed {
             record: String::from_utf8_lossy(bytes).into_owned(),
@@ -62,8 +67,8 @@ impl Seal {
         let sealed: Sealed = serde_json::from_slice(bytes).map_err(|_| unsealed(path))?;
         let seal = STANDARD.decode(&sealed.seal).map_err(|_| unsealed(path))?;
         let record = sealed.record.into_bytes();
-        self.mac(path, &record)
-            .filter(|mac| mac.clone().verify_slice(&seal).is_ok())
+        self.key()
+            .filter(|key| hmac_holds(key, HASH, &Self::message(path, &record), &seal))
             .map(|_| record)
             .ok_or_else(|| unsealed(path))
     }

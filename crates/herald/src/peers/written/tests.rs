@@ -51,6 +51,10 @@ fn what_is_no_table_or_no_toml_is_left_to_the_operator() {
         );
     }
     assert!(pinned("[peers", "org", "https://herald.example", &[]).is_err());
+    assert_eq!(
+        pinned("[peers]\norg = 1.5\n", "org", "https://herald.example", &[]).unwrap_err(),
+        "line 2, column 1: the path steps into a value of another kind"
+    );
 }
 
 #[test]
@@ -69,6 +73,11 @@ fn a_revoked_key_leaves_a_peer_that_pins_another() {
         revoked(text, "org", &keys(&KEYS[1..])).unwrap(),
         "[peers.org]\nurl = \"https://herald.example\"\nkeys = [\"z6MkOne\"]\n\n[federation]\nrevoked = [\"z6MkTwo\"]\n"
     );
+    let spaced = "[federation]\nrevoked = []\n\n[peers.org]\nkeys = [\"z6MkOne\", \"z6MkTwo\"]\n\n";
+    assert_eq!(
+        revoked(spaced, "org", &keys(&KEYS[1..])).unwrap(),
+        "[federation]\nrevoked = [\"z6MkTwo\"]\n\n[peers.org]\nkeys = [\"z6MkOne\"]\n\n"
+    );
 }
 
 #[test]
@@ -76,6 +85,19 @@ fn revoking_a_peer_not_written_is_refused() {
     assert_eq!(
         revoked("version = 1\n", "org", &keys(&KEYS)).unwrap_err(),
         "herald.toml names no peer org"
+    );
+    assert_eq!(
+        revoked("[peers]\norg = 1\n", "org", &keys(&KEYS)).unwrap_err(),
+        "herald.toml names no peer org"
+    );
+    assert_eq!(
+        revoked(
+            "[peers.org]\nkeys = [\"z6MkOne\", 1]\n",
+            "org",
+            &keys(&KEYS[..1])
+        )
+        .unwrap(),
+        "[federation]\nrevoked = [\"z6MkOne\"]\n"
     );
     assert_eq!(
         revoked(
@@ -96,17 +118,7 @@ fn revoking_a_peer_not_written_is_refused() {
         "federation is not written as a table; edit it by hand"
     );
     assert_eq!(
-        revoked("[peers", "org", &keys(&KEYS))
-            .unwrap_err()
-            .lines()
-            .next()
-            .map(str::to_owned),
-        "[peers"
-            .parse::<DocumentMut>()
-            .unwrap_err()
-            .to_string()
-            .lines()
-            .next()
-            .map(str::to_owned)
+        revoked("[peers", "org", &keys(&KEYS)).unwrap_err(),
+        "line 1, column 7: the TOML reader refuses the file"
     );
 }

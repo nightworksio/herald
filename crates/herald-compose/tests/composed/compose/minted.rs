@@ -9,7 +9,7 @@ use herald_compose::Opener;
 use herald_config::GithubApp;
 use herald_core::SecretRef;
 use herald_kinds::Opening;
-use herald_ports::{Outbound, Scrubber};
+use herald_ports::Outbound;
 use herald_testing::FakeSecrets;
 use jiff::SignedDuration;
 
@@ -49,7 +49,7 @@ fn a_store_s_token_is_minted_once_and_again_once_it_is_good_for_minutes_alone() 
         Arc::clone(&host),
         Outbound::default(),
         Arc::clone(&made),
-        Scrubber::new(herald_config::Log::SCRUB_FROM),
+        herald_ports::scrubber(herald_config::Log::SCRUB_FROM),
     )
     .minting(BTreeMap::from([
         ("variables".to_owned(), app("HERALD_VARIABLES_KEY")),

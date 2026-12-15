@@ -7,9 +7,10 @@
 
 use herald_core::itself::USER_AGENT;
 use herald_core::{Address, Signal, unreserved};
-use herald_ports::{Answered as _, Answering as _, Asking as _, Scrubber};
+use herald_ports::{Answered as _, Answering as _, Asking as _};
 use herald_sources_forge::Forge;
 use lunarlight_http::{Method, Request};
+use lunarlight_redact::Learned;
 use lunarlight_secret::{Secret, SecretText};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -492,7 +493,7 @@ async fn paged(
 pub(crate) async fn read(
     connect: Connect<'_>,
     reading: &Reading<'_>,
-    scrubber: &Scrubber,
+    scrubber: &Learned,
 ) -> Result<(Imported, Vec<Held>), String> {
     let mut found = Found {
         imported: Imported::default(),
@@ -569,7 +570,7 @@ struct Found<'s> {
     held: Vec<Held>,
     target: Target,
     holding: bool,
-    scrubber: &'s Scrubber,
+    scrubber: &'s Learned,
 }
 
 impl Found<'_> {

@@ -207,11 +207,39 @@ fn a_line_said_drops_every_format_character_that_could_make_a_job_s_name_read_ot
     crate::output::say(&mut kept, "\u{e9}t\u{e9} \u{5d0}\u{5d1} \u{1f600} \u{2065}");
     assert_eq!(
         String::from_utf8(kept).unwrap(),
-        "\u{e9}t\u{e9} \u{5d0}\u{5d1} \u{1f600} \u{2065}\n"
+        "\u{e9}t\u{e9} \u{5d0}\u{5d1} \u{1f600} \n"
     );
     let mut broken = Vec::new();
     crate::output::say(&mut broken, "a\u{2028}b\u{2029}c");
     assert_eq!(String::from_utf8(broken).unwrap(), "a b c\n");
+}
+
+#[test]
+fn a_line_said_starts_no_workflow_command() {
+    let mut out = Vec::new();
+    for line in [
+        "::error::forged",
+        "\u{200b} ::warning::forged",
+        "lint\n::error::forged",
+        "lint ##[error]forged",
+        "lint ##vso[task.complete]",
+        "lint ::error::kept",
+    ] {
+        crate::output::say(&mut out, line);
+    }
+    assert_eq!(
+        String::from_utf8(out).unwrap(),
+        [
+            "\\::error::forged",
+            " \\::warning::forged",
+            "lint ::error::forged",
+            "lint ## [error]forged",
+            "lint ##vso [task.complete]",
+            "lint ::error::kept",
+            "",
+        ]
+        .join("\n")
+    );
 }
 
 #[test]

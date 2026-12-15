@@ -324,14 +324,13 @@ mod app {
         );
     }
 
-    fn mistakes(event: &serde_json::Value) -> usize {
-        let schema: serde_json::Value = serde_json::from_str(&schema()).unwrap();
-        jsonschema::options()
-            .should_validate_formats(true)
-            .build(&schema)
+    fn refused(event: &serde_json::Value) -> bool {
+        lunarlight_schema::Schema::read(&schema())
             .unwrap()
-            .iter_errors(event)
-            .count()
+            .asserting_formats()
+            .check(&event.to_string())
+            .unwrap()
+            .is_some()
     }
 
     #[test]
@@ -339,14 +338,14 @@ mod app {
         let readme = include_str!("../../../README.md");
         let example = r#"{"id": "7", "project": "herald", "title": "Deployed"}"#;
         assert!(readme.contains(example));
-        assert_eq!(mistakes(&serde_json::from_str(example).unwrap()), 0);
+        assert!(!refused(&serde_json::from_str(example).unwrap()));
         let whole = serde_json::json!({
             "id": "deploy/7", "project": "night works", "title": "Deployed",
             "links": { "release": "https://example.org/r" },
             "occurred": "2027-01-15T08:00:00Z"
         });
-        assert_eq!(mistakes(&whole), 0);
-        for refused in [
+        assert!(!refused(&whole));
+        for event in [
             serde_json::json!({ "id": " ", "project": "herald", "title": "Deployed" }),
             serde_json::json!({ "id": "7", "project": "", "title": "Deployed" }),
             serde_json::json!({ "id": "7", "project": "herald", "title": "\t" }),
@@ -354,7 +353,7 @@ mod app {
             serde_json::json!({ "id": "7", "project": "herald", "title": "t", "links": { " ": "https://example.org" } }),
             serde_json::json!({ "id": "7", "project": "herald", "title": "t", "occurred": "yesterday" }),
         ] {
-            assert_ne!(mistakes(&refused), 0, "{refused}");
+            assert!(refused(&event), "{event}");
         }
     }
 

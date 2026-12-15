@@ -47,7 +47,7 @@ fn an_opener_reaches_a_worker_s_database_at_its_store_endpoint_with_the_store_to
                 Arc::clone(&host),
                 Outbound::default(),
                 Arc::default(),
-                Scrubber::new(herald_config::Log::SCRUB_FROM),
+                herald_ports::scrubber(herald_config::Log::SCRUB_FROM),
             )
             .fronted("https://herald.example/", "WORKER_TOKEN"),
         )
@@ -80,7 +80,7 @@ fn an_opener_reaches_a_worker_s_database_at_its_store_endpoint_with_the_store_to
             Arc::new(Hosting::default()),
             Outbound::default(),
             Arc::default(),
-            Scrubber::new(herald_config::Log::SCRUB_FROM),
+            herald_ports::scrubber(herald_config::Log::SCRUB_FROM),
         )
         .fronted("https://herald.example", "WORKER_TOKEN"),
     );

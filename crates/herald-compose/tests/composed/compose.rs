@@ -28,7 +28,7 @@ use herald_config::{Config, Uses, load};
 use herald_core::DestinationName;
 use herald_flows::{Admission, Did, Housekept, Inbound, Job, Stop, Sweep, Taker, Worked};
 use herald_kinds::{Opening, StoreKind};
-use herald_ports::{Base, Heard, Outbound, Scrubber};
+use herald_ports::{Base, Heard, Outbound};
 use herald_testing::{
     FakeClock, FakeKv, FakeSecrets, FakeSigner, FakeTimer, FakeVerifier, ScriptedSockets,
     ScriptedSql,
@@ -224,7 +224,7 @@ fn opener(host: &Arc<Hosting>) -> Arc<Opener<Hosting>> {
         Arc::clone(host),
         Outbound::default(),
         Arc::default(),
-        Scrubber::new(herald_config::Log::SCRUB_FROM),
+        herald_ports::scrubber(herald_config::Log::SCRUB_FROM),
     ))
 }
 

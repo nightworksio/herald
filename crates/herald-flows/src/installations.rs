@@ -9,12 +9,13 @@ use herald_config::GithubApp;
 use herald_core::KeptToken;
 use herald_core::SourceName;
 use herald_kinds::{Installation, Installed, Minted};
-use herald_ports::{Scrubber, Store, Tokens, Version, opened_with, sealed_with, signature};
+use herald_ports::{Store, Tokens, Version, opened_with, sealed_with, signature};
 use herald_wire::github_app::{InstallationToken, Narrowed, Unminted, Wide};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::Clock;
 use lunarlight_crypto::{Algorithm, Sealer, Sealing, Signer};
 use lunarlight_http::{DynHttp, Http};
+use lunarlight_redact::Learned;
 use lunarlight_secret::{DynSecrets, Secret, SecretError};
 
 use crate::announce::{Ports, Stop};
@@ -78,7 +79,7 @@ pub struct Minting {
     minted: Arc<Minted>,
     held: Arc<Mutex<Held>>,
     stored: bool,
-    scrubber: Option<Scrubber>,
+    scrubber: Option<Learned>,
 }
 
 /// A minting of a write App's installation of its own, never kept in a
@@ -344,7 +345,7 @@ impl Minting {
 
     /// It, each token it mints or opens known to `scrubber` until it can
     /// no longer be valid (ADR-0089).
-    pub(crate) fn scrubbing(&mut self, scrubber: Option<Scrubber>) {
+    pub(crate) fn scrubbing(&mut self, scrubber: Option<Learned>) {
         self.scrubber = scrubber;
     }
 

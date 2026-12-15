@@ -39,8 +39,8 @@ pub use markers::{MarkedThread, Markers, MarkersError, marker};
 pub use operator::{OPERATOR_TOKEN, OperatorToken};
 pub use outbound::Outbound;
 pub use record_options::RecordOptions;
-pub use scrub::{Kept, REDACTION, Scrubber};
-pub use sql::{BYTES, quoting, unbytes};
+pub use scrub::{Scrubs, scrubber};
+pub use sql::{BYTES, unbytes};
 pub use store::{
     Actions, Activity, Admitted, Announcements, Cursors, Decisions, Deliveries, Held, Inboxes,
     Keeper, Keeping, Ledger, LinkKeys, Notes, Outboxed, Pins, Positions, Published, Pulls, Recalls,

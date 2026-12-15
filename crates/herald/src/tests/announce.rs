@@ -4,7 +4,6 @@ use herald_core::{RouteId, Step};
 use herald_flows::{Announced, Outcome, Stop};
 
 use super::world::*;
-use crate::output::escaped;
 use crate::*;
 use herald_compose::told::{report, steps};
 
@@ -346,10 +345,6 @@ fn every_outcome_and_step_reads_as_a_line() {
 
 #[test]
 fn a_warning_on_actions_stays_one_workflow_command() {
-    assert_eq!(
-        escaped("100% done\r\n::error::forged"),
-        "100%25 done%0D%0A::error::forged"
-    );
     let mut setup = setup(
         &CONFIG
             .replace(
@@ -459,10 +454,10 @@ fn on_actions_every_secret_is_masked_before_anything_is_printed() {
     assert_eq!(
         masked.out,
         [
-            "::add-mask::first line%0Asecond 100%25",
             "::add-mask::github-token",
-            "::add-mask::second 100%25",
+            "::add-mask::first line%0Asecond 100%25",
             "::add-mask::first line",
+            "::add-mask::second 100%25",
             "::add-mask::store-key",
             "The run's event is push, not a release; nothing to announce.",
             "",

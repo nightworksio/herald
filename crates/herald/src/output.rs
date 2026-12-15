@@ -6,39 +6,35 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::io::Write;
-use std::ops::RangeInclusive;
 
 use herald_compose::{Log, Told};
 use herald_config::{Config, LogFormat};
 use herald_flows::{Gap, ROUND_SECRET};
-use herald_ports::Scrubber;
+use herald_ports::Scrubs as _;
 use herald_store_actions_cache::RUNTIME_TOKEN;
+use lunarlight_ci::{Annotation, Level, Variables, inert, masks};
+use lunarlight_redact::Learned;
 use lunarlight_secret::Secret;
+use lunarlight_shown::is_format;
 
 use super::doctoring::gapped;
 use super::lambda::CREDENTIALS;
 use super::{GITHUB_TOKEN, JOB_TOKEN};
 
-/// Every secret the run may resolve, by its name, and each line of a value
-/// that spans lines on its own as well.
+/// Every secret the run may resolve, by its name, but a value that is white
+/// space alone.
 pub(crate) fn hidden(config: &Config, vars: &BTreeMap<String, String>) -> Vec<Secret<String>> {
     let mut names = config.secrets();
     names.extend([GITHUB_TOKEN, RUNTIME_TOKEN, JOB_TOKEN, ROUND_SECRET]);
     names.extend(CREDENTIALS);
-    let mut hidden: Vec<Secret<String>> = Vec::new();
-    for (name, value) in names
+    names
         .iter()
-        .filter_map(|name| vars.get(*name).map(|value| (*name, value)))
-    {
-        let lines = value.lines().filter(|line| *line != value.as_str());
-        for part in std::iter::once(value.as_str()).chain(lines) {
-            if !part.trim().is_empty() {
-                hidden.push(Secret::named(name, part));
-            }
-        }
-    }
-    hidden.sort_by_key(|secret| std::cmp::Reverse(secret.expose().len()));
-    hidden
+        .filter_map(|name| {
+            vars.get(*name)
+                .filter(|value| !value.trim().is_empty())
+                .map(|value| Secret::named(*name, value.as_str()))
+        })
+        .collect()
 }
 
 /// A writer that writes each line with every secret its scrubber knows
@@ -47,12 +43,12 @@ pub(crate) fn hidden(config: &Config, vars: &BTreeMap<String, String>) -> Vec<Se
 /// (ADR-0007, ADR-0089).
 pub(crate) struct Scrubbing<'a> {
     inner: &'a mut dyn Write,
-    scrubber: Scrubber,
+    scrubber: Learned,
     line: Vec<u8>,
 }
 
 impl<'a> Scrubbing<'a> {
-    pub(crate) fn new(inner: &'a mut dyn Write, scrubber: Scrubber) -> Self {
+    pub(crate) fn new(inner: &'a mut dyn Write, scrubber: Learned) -> Self {
         Self {
             inner,
             scrubber,
@@ -160,18 +156,22 @@ impl<'a> Logged<'a> {
     }
 }
 
+/// The variable GitHub Actions sets to `true` in every job it runs.
+const ACTIONS: &str = "GITHUB_ACTIONS";
+
 /// Whether the run is on GitHub Actions.
 pub(crate) fn on_actions(vars: &BTreeMap<String, String>) -> bool {
-    vars.get("GITHUB_ACTIONS")
-        .is_some_and(|value| value == "true")
+    vars.get_key_value(ACTIONS)
+        .into_iter()
+        .collect::<Variables>()
+        .says(ACTIONS)
 }
 
 /// On GitHub Actions, every secret the run may resolve masked before
-/// anything else is printed, each of its lines on its own as well, each as
-/// the exact value the runner reads back from the command: escaped as
-/// [`escaped`] escapes it and kept from [`say`], which would drop a
-/// control or format character the value holds and so mask another value
-/// (ADR-0007).
+/// anything else is printed, each of its lines on its own as well, as
+/// [`masks`] writes them: each the exact value the runner reads back, kept
+/// from [`say`], which would drop a control or format character the value
+/// holds and so mask another value (ADR-0007).
 pub(crate) fn masked(
     hidden: &[Secret<String>],
     vars: &BTreeMap<String, String>,
@@ -180,8 +180,8 @@ pub(crate) fn masked(
     if !on_actions(vars) {
         return;
     }
-    for secret in hidden {
-        let _ = writeln!(out, "::add-mask::{}", escaped(secret.expose()));
+    for mask in hidden.iter().flat_map(masks) {
+        let _ = writeln!(out, "{}", mask.expose());
     }
 }
 
@@ -195,8 +195,8 @@ pub(crate) fn warned(gaps: &[Gap], vars: &BTreeMap<String, String>, out: &mut Lo
     }
 }
 
-/// `line` as a warning annotation titled `title` on GitHub Actions, and
-/// `logged` elsewhere.
+/// `line` as a warning annotation titled `title` on GitHub Actions, its
+/// message kept to the one line [`say`] writes, and `logged` elsewhere.
 pub(crate) fn warning(
     title: &str,
     (line, logged): (&str, Told),
@@ -204,66 +204,46 @@ pub(crate) fn warning(
     out: &mut Logged<'_>,
 ) {
     if on_actions(vars) {
-        say(
+        let shown = shown(line);
+        let _ = writeln!(
             out.out(),
-            &format!("::warning title={title}::{}", escaped(line)),
+            "{}",
+            Annotation::new(Level::Warning, &shown).title(title)
         );
     } else {
         out.told(&logged);
     }
 }
 
-/// The Unicode format characters (general category Cf, Unicode 16) a line
-/// drops: each can make a line read otherwise than it is, as a bidi
-/// override, an isolate, a zero-width character, a tag or a soft hyphen
-/// does.
-const FORMATTING: [RangeInclusive<char>; 20] = [
-    '\u{ad}'..='\u{ad}',
-    '\u{600}'..='\u{605}',
-    '\u{61c}'..='\u{61c}',
-    '\u{6dd}'..='\u{6dd}',
-    '\u{70f}'..='\u{70f}',
-    '\u{890}'..='\u{891}',
-    '\u{8e2}'..='\u{8e2}',
-    '\u{180e}'..='\u{180e}',
-    '\u{200b}'..='\u{200f}',
-    '\u{202a}'..='\u{202e}',
-    '\u{2060}'..='\u{2064}',
-    '\u{2066}'..='\u{206f}',
-    '\u{feff}'..='\u{feff}',
-    '\u{fff9}'..='\u{fffb}',
-    '\u{110bd}'..='\u{110bd}',
-    '\u{110cd}'..='\u{110cd}',
-    '\u{13430}'..='\u{1343f}',
-    '\u{1bca0}'..='\u{1bca3}',
-    '\u{1d173}'..='\u{1d17a}',
-    '\u{e0000}'..='\u{e007f}',
-];
-
 /// The line and paragraph breaks a line said holds as a space.
 const BREAKS: [char; 4] = ['\r', '\n', '\u{2028}', '\u{2029}'];
 
 /// Whether `char` is kept off a line as it is: a control character, a
-/// line or paragraph break, or one of [`FORMATTING`].
+/// line or paragraph break, or a Unicode format character, as a bidi
+/// override, an isolate, a zero-width character, a tag or a soft hyphen
+/// is, each of which can make a line read otherwise than it is.
 fn unshown(char: char) -> bool {
-    char.is_control()
-        || BREAKS.contains(&char)
-        || FORMATTING.iter().any(|range| range.contains(&char))
+    char.is_control() || BREAKS.contains(&char) || is_format(char)
 }
 
-/// Writes `line` as one line, every control and format character it holds
-/// from a name or an answer herald was handed dropped: a line break would
-/// start a line of its own, which GitHub Actions could read as a workflow
+/// `line` as one line, every control and format character it holds from
+/// a name or an answer herald was handed dropped: a line break would start
+/// a line of its own, which GitHub Actions could read as a workflow
 /// command, an escape could make the terminal do what the forge says, such
 /// as setting the clipboard, and a bidi override could make a name read as
 /// another. A line or paragraph break becomes a space.
-pub(crate) fn say(to: &mut dyn Write, line: &str) {
-    let shown: String = line
-        .chars()
+fn shown(line: &str) -> String {
+    line.chars()
         .map(|char| if BREAKS.contains(&char) { ' ' } else { char })
         .filter(|char| !unshown(*char))
-        .collect();
-    let _ = writeln!(to, "{shown}");
+        .collect()
+}
+
+/// Writes `line` as [`shown`] shows it, and as no workflow command: a
+/// line that starts with `::`, or holds `##[`, `##vso[` or `##teamcity[`,
+/// is written as [`inert`] writes it.
+pub(crate) fn say(to: &mut dyn Write, line: &str) {
+    let _ = writeln!(to, "{}", inert(&shown(line)));
 }
 
 /// Writes `json`, serialised JSON, as one line: the line breaks between its
@@ -285,10 +265,4 @@ pub(crate) fn say_json(to: &mut dyn Write, json: &str) {
         }
     }
     let _ = writeln!(to, "{shown}");
-}
-
-/// `message` as one workflow command's message, escaped as GitHub's
-/// runner unescapes it: a line break would start another command.
-pub(crate) fn escaped(message: &str) -> String {
-    lunarlight_ci::escape_message(message)
 }

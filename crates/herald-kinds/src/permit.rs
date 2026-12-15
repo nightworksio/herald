@@ -133,7 +133,7 @@ pub const UNDOCUMENTED: &str = "not documented by the platform";
 
 /// The path of a request whose whole URL is a secret, such as a webhook's:
 /// the start of the secret's redacted form.
-pub const SECRET_URL: &str = herald_ports::REDACTION;
+pub const SECRET_URL: &str = lunarlight_secret::REDACTED_PREFIX;
 
 impl Call {
     /// Whether a request of `method` to `path` is this call; `path` is the

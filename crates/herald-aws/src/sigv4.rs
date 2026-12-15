@@ -1,7 +1,7 @@
 use jiff::Timestamp;
 use lunarlight_aws::{Credentials, Signer, Unkeyed};
 #[cfg(test)]
-use lunarlight_crypto::encode_hex;
+use lunarlight_crypto::{Hash, SharedKey, encode_hex};
 use lunarlight_http::Request;
 use lunarlight_secret::{STAND_IN, Secret, SecretText};
 
@@ -23,12 +23,8 @@ pub struct Signing<'a> {
 
 #[cfg(test)]
 fn hmac(key: &[u8], message: &[u8]) -> Vec<u8> {
-    use hmac::{Hmac, KeyInit, Mac};
-    <Hmac<sha2::Sha256> as KeyInit>::new_from_slice(key)
-        .map(|mut mac| {
-            mac.update(message);
-            mac.finalize().into_bytes().to_vec()
-        })
+    SharedKey::new(Secret::new(key.to_vec()))
+        .map(|key| lunarlight_crypto::hmac(&key, Hash::Sha256, message))
         .unwrap_or_default()
 }
 

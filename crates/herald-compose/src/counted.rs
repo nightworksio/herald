@@ -2,11 +2,12 @@ use std::fmt;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use herald_ports::{Binding, DynInfer, Heard, Infer, InferError, Inference, Outbound, Scrubber};
+use herald_ports::{Binding, DynInfer, Heard, Infer, InferError, Inference, Outbound, Scrubs as _};
 use jiff::Timestamp;
 use lunarlight_clock::{Clock, DynTimer};
 use lunarlight_http::{Http, HttpError, Request, Response};
 use lunarlight_pace::{Decision, Hint, Retry, Wait};
+use lunarlight_redact::Learned;
 
 use crate::host::Host;
 
@@ -23,7 +24,7 @@ use crate::host::Host;
 pub struct Counted<H> {
     http: H,
     made: Arc<AtomicUsize>,
-    scrubber: Option<Scrubber>,
+    scrubber: Option<Learned>,
     heard: Heard,
     retrying: Retrying,
 }
@@ -202,7 +203,7 @@ impl<H> Counted<H> {
     /// `http`, counting each request on `made`, each secret it sends known
     /// to `scrubber`.
     #[must_use]
-    pub(crate) const fn scrubbed(http: H, made: Arc<AtomicUsize>, scrubber: Scrubber) -> Self {
+    pub(crate) const fn scrubbed(http: H, made: Arc<AtomicUsize>, scrubber: Learned) -> Self {
         Self {
             http,
             made,
@@ -229,7 +230,7 @@ impl<H: Http> Counted<H> {
     async fn once(&self, request: Request) -> Result<Response, HttpError> {
         self.made.fetch_add(1, Ordering::Relaxed);
         if let Some(scrubber) = &self.scrubber {
-            scrubber.sent(&request);
+            scrubber.sent_in(&request);
         }
         self.heard.sending(&self.http, request).await
     }
@@ -250,7 +251,7 @@ impl<H: Http> Http for Counted<H> {
             return self.once(request).await;
         };
         if let Some(scrubber) = &self.scrubber {
-            scrubber.sent(&request);
+            scrubber.sent_in(&request);
         }
         let (client, decision) = (Sending(self), Deciding(self.retrying.retry));
         if let Some(deadlines) = self.retrying.deadlines.clone() {
@@ -340,7 +341,7 @@ mod tests {
         let deaf = Counted::scrubbed(
             Answering,
             Arc::clone(&made),
-            Scrubber::new(herald_config::Log::SCRUB_FROM),
+            herald_ports::scrubber(herald_config::Log::SCRUB_FROM),
         );
         let request = || Request::new(Method::Get, SecretText::plain("https://forge.example/x"));
         pollster::block_on(async {
@@ -354,7 +355,7 @@ mod tests {
     #[test]
     fn a_minted_token_sent_again_is_held_until_its_expiry_and_the_margin() {
         let clock = herald_testing::FakeClock::at(jiff::Timestamp::UNIX_EPOCH);
-        let scrubber = Scrubber::new(herald_config::Log::SCRUB_FROM).timed(clock.clone());
+        let scrubber = herald_ports::scrubber(herald_config::Log::SCRUB_FROM).timed(clock.clone());
         let counted = Counted::scrubbed(Answering, Arc::new(AtomicUsize::new(0)), scrubber.clone());
         let token = "minted-installation-token-of-the-app";
         let expires = jiff::Timestamp::UNIX_EPOCH + SignedDuration::from_hours(1);
@@ -378,7 +379,7 @@ mod tests {
         let made = Arc::new(AtomicUsize::new(0));
         let heard = Heard::hearing(herald_testing::FakeClock::at(jiff::Timestamp::UNIX_EPOCH));
         let timer = Arc::new(herald_testing::FakeTimer::default());
-        let scrubber = Scrubber::new(herald_config::Log::SCRUB_FROM);
+        let scrubber = herald_ports::scrubber(herald_config::Log::SCRUB_FROM);
         let answers = failing(vec![Ok(status(200))]);
         let counted = Counted::scrubbed(answers, Arc::clone(&made), scrubber.clone())
             .hearing(heard.clone())

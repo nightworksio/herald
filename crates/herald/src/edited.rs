@@ -25,3 +25,6 @@ pub(crate) fn table_of<'d>(
         .as_table_like_mut()
         .ok_or_else(|| format!("{name} is not written as a table; edit it by hand"))
 }
+
+#[cfg(test)]
+mod tests;

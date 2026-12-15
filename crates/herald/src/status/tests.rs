@@ -231,9 +231,12 @@ fn a_summary_shows_public_entries_alone_each_shown_literally() {
     let window = Window::of(&days(), &asked(), None);
     let summary = summarised(&window);
     assert!(summary.starts_with("## herald status\n\n| What herald did |\n| --- |\n| 2027"));
-    assert!(summary.contains("of a\\|b\\: chat sent |\n"), "{summary}");
     assert!(
-        summary.contains("| 5 requests to sources\\.forge refused\\: unverified"),
+        summary.contains("of a&#124;b&#58; chat sent |\n"),
+        "{summary}"
+    );
+    assert!(
+        summary.contains("| 5 requests to sources.forge refused&#58; unverified"),
         "{summary}"
     );
     assert!(!summary.contains("pressed"), "{summary}");
@@ -241,6 +244,36 @@ fn a_summary_shows_public_entries_alone_each_shown_literally() {
     let quiet = summarised(&Window::default());
     assert_eq!(
         quiet,
+        "## herald status\n\nNothing public happened in the window.\n"
+    );
+}
+
+#[test]
+fn a_summary_keeps_within_its_bytes_and_counts_the_rows_left_out() {
+    let rows: Vec<String> = ["first", "second", "third"]
+        .map(|row| format!("| {} |\n", row.repeat(40)))
+        .to_vec();
+    let head = "## herald status\n\n| What herald did |\n| --- |\n";
+    let withheld = "\n2 private entries are not shown here.\n";
+    let whole = fitted(&rows, 2, usize::MAX);
+    assert_eq!(whole, [head, &rows.concat(), withheld].concat());
+    let most = whole.len() - 1;
+    let cut = fitted(&rows, 2, most);
+    assert!(cut.len() <= most, "{cut}");
+    assert_eq!(
+        cut,
+        [
+            head,
+            &rows[..2].concat(),
+            &format!(
+                "\n1 of 3 entries are left out: a job's summary holds at most {most} bytes.\n"
+            ),
+            withheld,
+        ]
+        .concat()
+    );
+    assert_eq!(
+        fitted(&[], 0, usize::MAX),
         "## herald status\n\nNothing public happened in the window.\n"
     );
 }

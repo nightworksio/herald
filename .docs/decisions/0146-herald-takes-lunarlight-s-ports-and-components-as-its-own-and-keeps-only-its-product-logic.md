@@ -149,8 +149,8 @@ the decisions above say:
   whole text is written as `[REDACTED:unscrubbed]`.
 - A token minted for a GitHub App's installation, or opened from the
   store, is known to the scrubber from when it is minted or opened, until
-  `Scrubber::MARGIN` past its expiry, sent or not: the expiry is kept
-  beside the token, as a Lunarlight secret holds none.
+  `Learned::MARGIN` past its expiry, sent or not, as
+  `Learned::keep_until` holds it.
 - A secret given more than one way is named as given "among NAME,
   NAME_FILE, the secrets directory and the secret store".
 - A request that comes to no answer says so as Lunarlight's `HttpError`
@@ -289,7 +289,7 @@ the decisions above say:
   3D000 (no such database); any other is its SQLSTATE alone, "error
   22P02", where herald quoted its message; a connection made again in
   vain is "the connection ended
-  (terminating connection due to administrator command, error 57P01) and
+  (terminating connection due to administrator command (error 57P01)) and
   could not be made again: role \"x\" is not permitted to log in (error
   28000)", where herald said "the connection closed (db error: FATAL: …)
   and could not be made again: …"; a URL that cannot be
@@ -431,6 +431,96 @@ the decisions above say:
   as part of a name. A path holding a NUL is refused there too. On
   Windows a `\` parts the path, as before, and a name Windows gives a
   device, such as `CON`, is refused.
+
+- On GitHub Actions, the masks are written as Lunarlight's `masks`
+  writes them, each secret's whole value and then each of its lines, one
+  secret after another, where herald wrote every value and line of them
+  together, the longest first. The runner masks the same values. A warning
+  annotation is Lunarlight's `Annotation`, its title escaped as a
+  property is; herald's two titles hold nothing that is escaped.
+
+- A line the CLI says starts no workflow command, as Lunarlight's `inert`
+  writes it: one that starts with `::`, after any white space, has a `\`
+  before the `::`, and `##[`, `##vso[` and `##teamcity[` anywhere in it
+  have a space before the `[`, where herald wrote them as they were. The
+  format characters a line drops are `lunarlight-shown`'s, which hold
+  U+2065 as well.
+
+- The repository's `origin` is read from its git config as
+  `lunarlight-gitconfig` reads it, as git does: the older
+  `[remote.origin]` header, a comment after a value, escapes and a `\`
+  that continues a line are read, a `[url]` `insteadOf` is put in, and an
+  IPv6 host keeps its brackets; a config git refuses, or one past 1 MiB,
+  names no remote; and a `.git` file is read only as `gitdir:` and one
+  space, where herald's line scan took any of them otherwise.
+
+- `herald status --summary` writes each row as Lunarlight's `Inline`
+  quotes text in Markdown: Markdown's and HTML's syntax characters, `:`
+  and `@` as character references and the dot of `www.` as `&#46;`, where
+  herald put a backslash before each ASCII punctuation character, and a
+  control or invisible character as its escape, where herald kept it. The
+  summary keeps within the 1 MiB a runner takes for a step's summary, as
+  Lunarlight's `Summary` keeps it, leaving out the last rows that do not
+  fit and saying how many, where herald wrote every row.
+
+- The scrubber is Lunarlight's `Learned`, finding each secret by its
+  value alone, as `[REDACTED:NAME]`; no key and no shape of Lunarlight's
+  redactor is turned on. Where two values held overlap in a text, the
+  whole of them is one marker, `[REDACTED]` where their names differ,
+  where herald wrote the longest that starts first and then what follows
+  it. A name other than 1 to 64 ASCII letters, digits, `-`, `.` and `_`
+  is written as `[REDACTED]`. A marker already in a text is left as it
+  is, and no value is looked for across it. A secret that carries when it
+  expires is held until `Learned::MARGIN` past that, where herald held
+  every secret it read for as long as it ran (the owner's decision), and
+  each line of a value kept or sent with its expiry is held on its own
+  too.
+
+- A workflow file is read by `lunarlight-yaml`, a plain `<<` read as
+  the key it is written as, as GitHub's reader reads it (the owner's
+  decision). A file with a key twice, a tag, a key that is no scalar,
+  more than one document, an integer past 64 bits, or values that say
+  more than 1 MiB once its aliases are expanded is not read, said as
+  `which is not read (line N: …)`, where herald read its first document
+  and the last of two keys. A file that is no YAML is said as `which is
+  not YAML (line N: the text is not YAML)`, in place of the parser's own
+  message.
+- `herald init` and `herald import workflows` read a workflow's jobs and
+  steps as `lunarlight-ci`'s `Workflow` reads them: a `with` or an `env`
+  value written as a number or a boolean is read as the text the runner
+  makes of it, and a command in a folded `run: >-` is on the line the
+  `run` is on, where herald put it on the line after. `herald import
+  workflows` tells a file in a shape the runner refuses, such as `jobs`
+  that are no mapping, as `the file, which is not a workflow (line N: a
+  value is not in the shape a runner reads a workflow in)`, where herald
+  mapped its triggers; `herald init` still reads such a file as making
+  no release, as no runner runs it.
+- The check of who may write a GitHub repository's branches reads a
+  workflow's permissions as `lunarlight-ci`'s `Workflow` reads them, and
+  a workflow in a shape the runner refuses, such as a permission that is
+  not `read`, `write` or `none`, is not read, said as `it is a file that
+  is not a workflow (line N: …)`, where herald took it to grant nothing.
+
+- A Postgres error names the server's message as Lunarlight's
+  `Quoting::Messages` words it, as the store's own `Quoting` option, the
+  message trimmed and left out where it is empty.
+
+- On Spin, a Postgres address takes its timeouts as Lunarlight's
+  `SpinPostgres::within` writes them: `connect_timeout` in whole seconds
+  rounded up, and the statement timeout in milliseconds rounded up, where
+  herald rounded both down; and an address that sets `options` of its own
+  keeps them, with the statement timeout put before them, where herald
+  left such an address without a statement timeout.
+
+- `herald peers` edits `herald.toml` through `lunarlight-config`'s
+  `Toml`: a file it cannot read is refused as `line L, column C: the
+  TOML reader refuses the file`, where herald quoted `toml_edit`'s
+  message.
+
+- The store's seal is Lunarlight's `hmac` and `hmac_holds`, HMAC-SHA256
+  over the path, a zero byte and the record, compared in constant time.
+  The seal of every record is the same; a store key that is empty seals
+  nothing, as `SharedKey` refuses it.
 
 ## Alternatives
 

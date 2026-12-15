@@ -352,7 +352,7 @@ fn ended(role: &str) -> String {
 
 fn refused(role: &str) -> Result<Vec<Answer>, String> {
     Err(format!(
-        "the store refused: the connection ended (terminating connection due to administrator command, error 57P01) and could not be made again: role \"{role}\" is not permitted to log in (error 28000)"
+        "the store refused: the connection ended (terminating connection due to administrator command (error 57P01)) and could not be made again: role \"{role}\" is not permitted to log in (error 28000)"
     ))
 }
 

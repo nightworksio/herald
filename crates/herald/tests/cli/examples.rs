@@ -4,6 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use herald_config::schema;
+use lunarlight_schema::Schema;
 use serde_json::{Value, json};
 
 fn root() -> PathBuf {
@@ -29,12 +30,18 @@ fn json(text: &str) -> Value {
     serde_json::to_value(toml::from_str::<toml::Table>(text).unwrap()).unwrap()
 }
 
-fn mistakes(schema: &Value, text: &str) -> Vec<String> {
-    let validator = jsonschema::validator_for(schema).unwrap();
-    validator
-        .iter_errors(&json(text))
-        .map(|error| format!("{}: {error}", error.instance_path()))
-        .collect()
+/// `schema` as `lunarlight-schema` holds a value to it.
+fn held(schema: &Value) -> Schema {
+    Schema::read(&schema.to_string()).unwrap()
+}
+
+/// The first place the config `text` is off `schema`, with what is there.
+fn mistake(schema: &Schema, text: &str) -> Option<String> {
+    let value = json(text).to_string();
+    schema
+        .check(&value)
+        .unwrap()
+        .map(|failure| format!("{failure}: {}", &value[failure.span()]))
 }
 
 /// Each fenced TOML block of `markdown`, its indent taken off.
@@ -101,21 +108,21 @@ fn shipped() -> Vec<PathBuf> {
 
 #[test]
 fn every_shipped_config_holds_to_the_schema() {
-    let schema = published();
+    let schema = held(&published());
     let shipped = shipped();
     assert!(shipped.len() >= 10, "{shipped:?}");
     for path in shipped {
         let text = format!("\n{}", read(&path));
-        assert_eq!(mistakes(&schema, &text), Vec::<String>::new(), "{path:?}");
+        assert_eq!(mistake(&schema, &text), None, "{path:?}");
     }
     let chart = charted(&read(Path::new("deploy/helm/herald/values.yaml")));
     assert!(chart.contains("[store]"), "{chart}");
-    assert_eq!(mistakes(&schema, &chart), Vec::<String>::new());
+    assert_eq!(mistake(&schema, &chart), None);
 }
 
 #[test]
 fn every_toml_block_of_the_guides_holds_to_the_schema() {
-    let schema = partial();
+    let schema = held(&partial());
     for (guide, least) in [
         ("README.md", 6),
         (".docs/federation.md", 3),
@@ -130,11 +137,7 @@ fn every_toml_block_of_the_guides_holds_to_the_schema() {
         let blocks = blocks(&read(Path::new(guide)));
         assert!(blocks.len() >= least, "{guide}: {blocks:?}");
         for block in blocks {
-            assert_eq!(
-                mistakes(&schema, &block),
-                Vec::<String>::new(),
-                "{guide}: {block}"
-            );
+            assert_eq!(mistake(&schema, &block), None, "{guide}: {block}");
         }
     }
 }
@@ -153,7 +156,7 @@ fn a_fenced_block_is_read_whatever_its_indent() {
 
 #[test]
 fn the_schema_refuses_what_the_loader_refuses() {
-    let schema = partial();
+    let schema = held(&partial());
     let refused = [
         "version = 2",
         "[server]\nsilence = \"+5m\"",
@@ -169,7 +172,7 @@ fn the_schema_refuses_what_the_loader_refuses() {
         "[server.inbound]\ncovered = 3",
     ];
     for text in refused {
-        assert_ne!(mistakes(&schema, text), Vec::<String>::new(), "{text}");
+        assert!(mistake(&schema, text).is_some(), "{text}");
     }
     let taken = [
         "version = 1",
@@ -179,7 +182,7 @@ fn the_schema_refuses_what_the_loader_refuses() {
         "[apps.ci]\npeers = [\"plugin-ci\"]",
     ];
     for text in taken {
-        assert_eq!(mistakes(&schema, text), Vec::<String>::new(), "{text}");
+        assert_eq!(mistake(&schema, text), None, "{text}");
     }
 }
 

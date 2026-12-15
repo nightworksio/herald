@@ -12,10 +12,11 @@ use herald_kinds::{
 };
 use herald_models::{KeyHeader, Model, bedrock};
 use herald_peers::discovery::Instance;
-use herald_ports::{Base, Binding, DynInfer, Heard, Scrubber, public_half, signature};
+use herald_ports::{Base, Binding, DynInfer, Heard, public_half, signature};
 use herald_store_markers::{MarkedRoute, MarkersStore};
 use lunarlight_crypto::{Algorithm, CryptoError, Signer, encode_hex};
 use lunarlight_http::Http;
+use lunarlight_redact::Learned;
 use lunarlight_secret::{Secret, SecretError, Secrets};
 
 use crate::acting::Projects;
@@ -382,14 +383,14 @@ pub struct Connected<H> {
     pub(crate) issuers: Vec<(String, H)>,
     pub(crate) recorded: Recorded,
     pub(crate) heard: Heard,
-    pub(crate) scrubber: Option<Scrubber>,
+    pub(crate) scrubber: Option<Learned>,
 }
 
 impl<H> Connected<H> {
     /// It with each token an App's installation is minted known to
     /// `scrubber` until it can no longer be valid (ADR-0089).
     #[must_use]
-    pub fn scrubbing(mut self, scrubber: Scrubber) -> Self {
+    pub fn scrubbing(mut self, scrubber: Learned) -> Self {
         for (minting, _) in &mut self.mintings {
             minting.scrubbing(Some(scrubber.clone()));
         }

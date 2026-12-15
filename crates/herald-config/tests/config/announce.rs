@@ -181,7 +181,14 @@ fn the_log_s_settings_are_read_and_a_mistake_named_by_its_key() {
             scrub_warn_past: NonZeroUsize::new(100).unwrap(),
         }
     );
-    assert_eq!(config.log.scrubber().many().get(), 100);
+    let scrubber = config.log.scrubber();
+    for index in 0..=100 {
+        scrubber.keep(&lunarlight_secret::Secret::named(
+            "MANY",
+            format!("value-{index:03}"),
+        ));
+    }
+    assert_eq!(scrubber.crowded(), Some(101));
     let text = format!("{EXAMPLE}\n[log]\nlevel = \"error\"\n");
     let config = load("herald.toml", &text, &nothing, &crate::common::kinds()).unwrap();
     assert_eq!(config.log.level, Level::Error);

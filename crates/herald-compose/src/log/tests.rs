@@ -3,9 +3,10 @@ use std::num::NonZeroUsize;
 
 use herald_config::{Level, LogFormat};
 use herald_core::{FilterKey, RouteId, SourceName};
-use herald_ports::{Passed, Scrubber};
+use herald_ports::Passed;
 use herald_testing::FakeClock;
 use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response};
+use lunarlight_redact::Learned;
 use lunarlight_secret::{Secret, SecretText};
 
 use super::*;
@@ -25,8 +26,8 @@ fn clock() -> FakeClock {
     FakeClock::at(NOW.parse().unwrap())
 }
 
-fn scrubber() -> Scrubber {
-    Scrubber::new(herald_config::Log::SCRUB_FROM)
+fn scrubber() -> Learned {
+    herald_ports::scrubber(herald_config::Log::SCRUB_FROM)
 }
 
 fn told() -> [Told; 4] {
@@ -177,7 +178,7 @@ fn a_line_keeps_its_level_as_it_is_reworded_and_reads_as_its_words() {
 
 #[test]
 fn the_scrubber_a_log_holds_is_the_one_it_was_given() {
-    let given = Scrubber::new(NonZeroUsize::MIN);
+    let given = herald_ports::scrubber(NonZeroUsize::MIN);
     let log = Log::of(
         &herald_config::Log::default(),
         |_| None,
@@ -209,7 +210,7 @@ fn a_log_before_any_config_takes_the_level_and_format_the_variables_name_and_els
 #[test]
 fn a_log_says_once_where_its_scrubber_holds_more_values_than_many() {
     let scrubber = scrubber();
-    for index in 0..=Scrubber::CROWDED.get() {
+    for index in 0..=Learned::CROWDED.get() {
         scrubber.keep(&Secret::named("MANY", format!("value-{index:08}")));
     }
     let log = Log::of(&herald_config::Log::default(), |_| None, scrubber, clock());
@@ -222,8 +223,8 @@ fn a_log_says_once_where_its_scrubber_holds_more_values_than_many() {
         [
             format!(
                 "herald holds {} secret values to scrub, more than [log] scrub_warn_past, {}; each is still scrubbed until it can no longer be valid, and scrub_warn_past may be raised where a run sends this many",
-                Scrubber::CROWDED.get() + 1,
-                Scrubber::CROWDED.get()
+                Learned::CROWDED.get() + 1,
+                Learned::CROWDED.get()
             ),
             "polled".to_owned()
         ]

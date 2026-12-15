@@ -24,10 +24,10 @@ use herald_core::Printed;
 use herald_environment::SystemClock;
 use herald_flows::{Announced, Chored, Outcome, Remembered, Stop, Sweep, Swept};
 use herald_native::random_secret;
-use herald_ports::Scrubber;
 use herald_sources_forge::Forge;
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::Clock as _;
+use lunarlight_redact::Learned;
 use lunarlight_secret::Secret;
 use same_file::Handle;
 
@@ -268,7 +268,7 @@ fn guarded<'c>(
     config: &Config,
     vars: &BTreeMap<String, String>,
     connect: Connect<'c>,
-) -> (Connector<'c>, Scrubber, Vec<Secret<String>>) {
+) -> (Connector<'c>, Learned, Vec<Secret<String>>) {
     let within = connect.within(
         config
             .http

@@ -12,11 +12,12 @@ use herald_core::itself::USER_AGENT;
 use herald_core::{Installation, unreserved};
 use herald_crypto::RingSigner;
 use herald_crypto::sealed::sealed_box;
-use herald_ports::{Answered as _, Answering as _, Asking as _, Scrubber, signature};
+use herald_ports::{Answered as _, Answering as _, Asking as _, signature};
 use herald_sources_forge::Forge;
 use herald_wire::github_app::{self, Unminted};
 use lunarlight_crypto::Algorithm;
 use lunarlight_http::{Method, Request, Response};
+use lunarlight_redact::Learned;
 use lunarlight_secret::{Secret, SecretText};
 use serde::Deserialize;
 
@@ -132,7 +133,7 @@ pub(crate) async fn stored(
     storing: &Storing,
     held: Vec<Held>,
     needed: &[Needed],
-    scrubber: &Scrubber,
+    scrubber: &Learned,
 ) -> Result<Lines, String> {
     let http = connect.reach(&storing.api)?;
     let mut lines = Vec::new();
@@ -408,7 +409,7 @@ async fn github(
     storing: &Storing,
     (issuer, key): (&str, &Secret<String>),
     hooks: &[(&str, u64)],
-    scrubber: &Scrubber,
+    scrubber: &Learned,
     lines: &mut Lines,
 ) -> Result<(), String> {
     let (api, repository) = (storing.api.as_str(), storing.repository.as_str());
@@ -473,7 +474,7 @@ async fn github_with(
     storing: &Storing,
     token: &Secret<String>,
     hooks: &[(&str, u64)],
-    scrubber: &Scrubber,
+    scrubber: &Learned,
 ) -> Result<Lines, String> {
     let (api, repository) = (storing.api.as_str(), storing.repository.as_str());
     let get = |path: String| {
