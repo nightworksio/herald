@@ -642,6 +642,7 @@ fn a_member_is_polled_at_its_own_path_with_the_source_s_token() {
 #[test]
 fn a_link_names_a_next_page_only_with_rel_next() {
     let linked = |link: &str| Response {
+        most: usize::MAX,
         status: 200,
         headers: Headers::received(vec![("Link".to_owned(), link.to_owned())]),
         body: Some(Vec::new()),

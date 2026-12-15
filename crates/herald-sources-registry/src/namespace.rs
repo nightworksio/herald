@@ -106,7 +106,7 @@ impl Namespaced {
     /// A request for `url`, authorised by `bearer` where it is asked of the
     /// registry's own API, conditional on `etag`.
     fn request(&self, url: String, bearer: Option<&Secret<String>>, etag: Option<&str>) -> Request {
-        let request = herald_ports::request(Method::Get, SecretText::plain(url))
+        let request = Request::new(Method::Get, SecretText::plain(url))
             .at_most(self.options.reading(self.registry).parse)
             .accepting(media::JSON)
             .identified(USER_AGENT);

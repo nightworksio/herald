@@ -135,7 +135,7 @@ impl Pulled {
 /// The body of the file at `url`, read without asking for a change, at
 /// most `trust.most` bytes.
 async fn got(pulling: Pulling<'_>, trust: &Trust, url: &str) -> Result<Vec<u8>, Unpulled> {
-    let request = herald_ports::request(Method::Get, SecretText::plain(url))
+    let request = lunarlight_http::Request::new(Method::Get, SecretText::plain(url))
         .accepting(media::JSON)
         .at_most(trust.most)
         .identified(USER_AGENT);

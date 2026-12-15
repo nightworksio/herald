@@ -10,6 +10,7 @@ use crate::{Origin, SourceOptions, Token};
 
 fn answer(status: u16, etag: Option<&str>, body: &Value) -> Response {
     Response {
+        most: usize::MAX,
         status,
         headers: Headers::received(etag.map(|etag| ("ETag".to_owned(), etag.to_owned()))),
         body: Some(body.to_string().into_bytes()),

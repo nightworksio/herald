@@ -3,8 +3,8 @@
 //! signature is checked with the bytes herald keeps of it.
 
 use lunarlight_crypto::{
-    Algorithm, CryptoError, KeyKind, PrivateKey, PublicKey, Sealer, Sealing, SharedKey, Signer,
-    SigningKey, Verifier, VerifyingKey,
+    Algorithm, CryptoError, Key, KeyKind, PublicKey, Sealer, Sealing, SharedKey, Signer, Verifier,
+    VerifyingKey,
 };
 use lunarlight_secret::Secret;
 
@@ -14,24 +14,17 @@ use lunarlight_secret::Secret;
 ///
 /// # Errors
 ///
-/// [`CryptoError::WrongKey`] where `key` holds no key of the kind
-/// `algorithm` takes, and whatever `signer` refuses.
+/// [`CryptoError::Unread`] where `key` cannot be read as the key
+/// `algorithm` takes, [`CryptoError::WrongKey`] where it holds a key of
+/// another kind, and whatever `signer` refuses.
 pub async fn signature<G: Signer + ?Sized>(
     signer: &G,
     algorithm: Algorithm,
     key: &Secret<String>,
     message: &[u8],
 ) -> Result<Vec<u8>, CryptoError> {
-    if algorithm.key() == KeyKind::Shared {
-        let shared = SharedKey::from_text(key).map_err(|_| unfit(algorithm, key))?;
-        return signer
-            .sign(algorithm, SigningKey::Shared(&shared), message)
-            .await;
-    }
-    let private = private(algorithm, key)?;
-    signer
-        .sign(algorithm, SigningKey::Private(&private), message)
-        .await
+    let key = Key::read(algorithm, key)?;
+    signer.sign(algorithm, key.signing(), message).await
 }
 
 /// The public half of the private key `key` holds as PEM, under
@@ -40,15 +33,22 @@ pub async fn signature<G: Signer + ?Sized>(
 ///
 /// # Errors
 ///
-/// [`CryptoError::WrongKey`] where `key` holds no private key of the kind
+/// [`CryptoError::Unread`] where `key` cannot be read as the key
+/// `algorithm` takes, [`CryptoError::WrongKey`] where it is no private key
 /// `algorithm` takes, and whatever `signer` refuses.
 pub async fn public_half<G: Signer + ?Sized>(
     signer: &G,
     algorithm: Algorithm,
     key: &Secret<String>,
 ) -> Result<Vec<u8>, CryptoError> {
-    let private = private(algorithm, key)?;
-    SigningKey::Private(&private).fitting(algorithm)?;
+    let read = Key::read(algorithm, key)?;
+    read.signing().fitting(algorithm)?;
+    let Key::Private(private) = read else {
+        return Err(CryptoError::WrongKey {
+            algorithm,
+            name: key.name().map(str::to_owned),
+        });
+    };
     Ok(signer.public(&private).await?.to_spki())
 }
 
@@ -90,9 +90,11 @@ pub async fn opened_with<S: Sealer + ?Sized>(
 }
 
 /// Whether `signature` is the signature of `message` under `algorithm` by
-/// the key herald keeps as `key`: an HMAC's shared secret, an Ed25519 key's
-/// 32 bytes, or an RSA key's PKCS#1 `RSAPublicKey`. A key that is none of
-/// these, and one `verifier` refuses, holds no signature.
+/// the key herald keeps as `key`: an HMAC's shared secret, or a public
+/// key's bytes as [`PublicKey::raw`] reads them for the kind `algorithm`
+/// takes, an Ed25519 key's 32 bytes or an RSA key's PKCS#1 `RSAPublicKey`.
+/// A key that is none of these, and one `verifier` refuses, holds no
+/// signature.
 pub async fn verified<V: Verifier + ?Sized>(
     verifier: &V,
     algorithm: Algorithm,
@@ -108,7 +110,7 @@ pub async fn verified<V: Verifier + ?Sized>(
             .verify(algorithm, VerifyingKey::Shared(&shared), message, signature)
             .await
     } else {
-        let Some(public) = public(algorithm.key(), key) else {
+        let Ok(public) = PublicKey::raw(algorithm.key(), key) else {
             return false;
         };
         verifier
@@ -116,28 +118,6 @@ pub async fn verified<V: Verifier + ?Sized>(
             .await
     };
     checked == Ok(true)
-}
-
-/// The public key of `kind` herald keeps as `key`.
-fn public(kind: KeyKind, key: &[u8]) -> Option<PublicKey> {
-    match kind {
-        KeyKind::Ed25519 => PublicKey::ed25519(key).ok(),
-        KeyKind::Rsa => PublicKey::from_pkcs1(key).ok(),
-        _ => None,
-    }
-}
-
-/// The private key `key` holds as PEM, for `algorithm`.
-fn private(algorithm: Algorithm, key: &Secret<String>) -> Result<PrivateKey, CryptoError> {
-    PrivateKey::from_pem(key).map_err(|_| unfit(algorithm, key))
-}
-
-/// `key` is no key `algorithm` takes.
-fn unfit(algorithm: Algorithm, key: &Secret<String>) -> CryptoError {
-    CryptoError::WrongKey {
-        algorithm,
-        name: key.name().map(str::to_owned),
-    }
 }
 
 #[cfg(test)]

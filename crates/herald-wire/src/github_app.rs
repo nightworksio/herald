@@ -280,7 +280,7 @@ pub fn jwt(name: &str, assertion: &str, signature: &[u8]) -> Secret<String> {
 
 /// A request to `url` the App asserts itself in with `jwt`.
 fn asserted(method: Method, url: String, jwt: &Secret<String>) -> Request {
-    github::headed(herald_ports::request(method, SecretText::plain(url))).bearing(jwt.clone())
+    github::headed(Request::new(method, SecretText::plain(url))).bearing(jwt.clone())
 }
 
 /// `installation` at `api`, asked through `http` with `jwt`: `known` where
@@ -424,7 +424,7 @@ pub async fn dropped(
 ///
 /// Where GitHub could not be asked or did not revoke it.
 async fn revoked(http: &dyn DynHttp, api: &str, token: &Secret<String>) -> Result<(), Unminted> {
-    let request = github::headed(herald_ports::request(
+    let request = github::headed(Request::new(
         Method::Delete,
         SecretText::plain(format!("{api}/installation/token")),
     ))

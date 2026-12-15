@@ -10,7 +10,7 @@ use herald_core::{Bullet, Emphases, Escape, Fences, Heading, Links, Markup, conv
 use jiff::Timestamp;
 
 use super::RELEASES;
-use crate::html::escaped;
+use crate::html::HTML;
 
 /// How an entry's notes are written: HTML beside a plain body the page
 /// does not show.
@@ -60,25 +60,25 @@ pub(super) fn announced(out: &mut String, told: &[Told], base: &str) {
     let _ = writeln!(
         out,
         "<p class=\"soft\"><a href=\"{}\">Every announcement</a>, a page at a time.</p></section>",
-        escaped(&format!("{base}{RELEASES}"))
+        HTML.escape(&format!("{base}{RELEASES}"))
     );
 }
 
 /// Each of `told`, newest first, the first one's notes open.
 pub(super) fn entries(out: &mut String, told: &[Told]) {
     for (at, entry) in told.iter().enumerate() {
-        let title = escaped(&entry.title);
+        let title = HTML.escape(&entry.title).into_owned();
         let heading = entry.link.as_ref().map_or_else(
             || title.clone(),
-            |link| format!("<a href=\"{}\">{title}</a>", escaped(link)),
+            |link| format!("<a href=\"{}\">{title}</a>", HTML.escape(link)),
         );
         let _ = write!(
             out,
             "<article><h3>{heading}</h3><p class=\"byline\">{} · <time datetime=\"{}\">{}</time> · in {}</p>",
-            escaped(&entry.project),
+            HTML.escape(&entry.project),
             entry.occurred,
             entry.occurred.strftime(DAY),
-            escaped(&entry.feed),
+            HTML.escape(&entry.feed),
         );
         if let Some(notes) = convert(&entry.notes, NOTES)
             .html

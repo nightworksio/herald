@@ -194,10 +194,8 @@ pub fn markdown(html: &str) -> String {
 /// `html` as [`markdown`] writes it, read within `bytes` bytes and 128
 /// deep; past them, its [`plain`] text, shown as it is.
 pub(crate) fn within(html: &str, bytes: usize) -> String {
-    lunarlight_markdown::html::markdown(html, Limits::new().bytes(bytes).depth(DEPTH)).map_or_else(
-        |_| escaped(&plain(html)),
-        |markdown| markdown.replace('\r', " "),
-    )
+    lunarlight_markdown::html::markdown(html, Limits::new().bytes(bytes).depth(DEPTH))
+        .unwrap_or_else(|_| escaped(&plain(html)))
 }
 
 /// `html` as one line of plain text: its tags left out, its references

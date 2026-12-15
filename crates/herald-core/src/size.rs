@@ -1,5 +1,6 @@
 use std::fmt;
 
+use lunarlight_units::{Bare, read};
 use schemars::JsonSchema;
 use serde::{Deserialize, Deserializer};
 
@@ -31,18 +32,15 @@ impl Size {
     pub const MIB: usize = 1 << 20;
 
     fn parse(text: &str) -> Option<Self> {
-        let (number, unit) = if let Some(number) = text.strip_suffix("KiB") {
-            (number, Self::KIB)
-        } else {
-            (text.strip_suffix("MiB")?, Self::MIB)
-        };
+        let number = text
+            .strip_suffix("KiB")
+            .or_else(|| text.strip_suffix("MiB"))?;
         if !number.bytes().all(|byte| byte.is_ascii_digit()) {
             return None;
         }
-        number
-            .parse::<usize>()
-            .ok()?
-            .checked_mul(unit)
+        read(text, Bare::Refused)
+            .ok()
+            .and_then(|bytes| usize::try_from(bytes).ok())
             .filter(|bytes| *bytes > 0)
             .map(Self)
     }
@@ -97,6 +95,8 @@ mod tests {
             "-1MiB",
             "1.5MiB",
             "MiB",
+            "1 MiB",
+            " 1MiB",
             "99999999999999999999MiB",
         ] {
             assert_eq!(Size::parse(text), None, "{text}");

@@ -52,20 +52,14 @@ fn authorised(request: Request, matrix: &Matrix) -> Request {
 
 pub(crate) fn get(matrix: &Matrix, path: &str) -> Request {
     let url = format!("{}{CLIENT}{path}", matrix.homeserver);
-    authorised(
-        herald_ports::request(Method::Get, SecretText::plain(url)),
-        matrix,
-    )
+    authorised(Request::new(Method::Get, SecretText::plain(url)), matrix)
 }
 
 pub(crate) fn put(matrix: &Matrix, path: &str, body: &Value) -> Request {
     let url = format!("{}{CLIENT}{path}", matrix.homeserver);
-    authorised(
-        herald_ports::request(Method::Put, SecretText::plain(url)),
-        matrix,
-    )
-    .header("Content-Type", SecretText::plain(media::JSON))
-    .body(body.to_string())
+    authorised(Request::new(Method::Put, SecretText::plain(url)), matrix)
+        .header("Content-Type", SecretText::plain(media::JSON))
+        .body(body.to_string())
 }
 
 /// The path of the route's room, its id checked as one path segment:

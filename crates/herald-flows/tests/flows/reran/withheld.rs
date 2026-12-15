@@ -233,6 +233,7 @@ fn secret_runs() -> Script {
             })
             .collect();
         Response {
+            most: usize::MAX,
             status: 200,
             headers: Headers::new(),
             body: Some(json!({ "workflow_runs": runs }).to_string().into_bytes()),

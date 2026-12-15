@@ -1,12 +1,13 @@
 use std::sync::Arc;
 
 use herald_core::itself::USER_AGENT;
-use herald_core::{Declined, Facts, Sent, Waits, base64_of};
+use herald_core::{Declined, Facts, Sent, Waits};
 use herald_kinds::Probe;
 use herald_oauth::microsoft::{self, App, Cloud};
 use herald_oauth::{Held, Service};
 use herald_ports::{Answered as _, Answering as _, Asking as _, Unread};
 use jiff::Timestamp;
+use lunarlight_crypto::encode_base64;
 use lunarlight_http::{DynHttp, Method, Request, Response};
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::Value;
@@ -111,7 +112,7 @@ impl Graph {
     /// Where its user is no path segment.
     pub fn request(&self, written: &Written, token: Secret<String>) -> Result<Request, Declined> {
         let user = Declined::segment(&self.user, "sending mailbox")?;
-        Ok(herald_ports::request(
+        Ok(Request::new(
             Method::Post,
             SecretText::plain(format!(
                 "{}/v1.0/users/{user}/sendMail",
@@ -121,7 +122,7 @@ impl Graph {
         .identified(USER_AGENT)
         .header("Content-Type", SecretText::plain("text/plain"))
         .bearing(token)
-        .body(base64_of(written.message.as_bytes())))
+        .body(encode_base64(written.message.as_bytes())))
     }
 
     /// Sends `written` at `now`, signing in first where it holds no token,

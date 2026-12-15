@@ -103,7 +103,7 @@ fn unkept(error: impl std::fmt::Display) -> Untaken {
 ///
 /// It cannot be reached, or answers anything but 200.
 pub(crate) async fn got<H: Http>(http: &H, address: &str, most: usize) -> Result<Vec<u8>, Untaken> {
-    let request = herald_ports::request(Method::Get, SecretText::plain(address))
+    let request = lunarlight_http::Request::new(Method::Get, SecretText::plain(address))
         .header("Accept", SecretText::plain(JSON))
         .at_most(most);
     let response = http

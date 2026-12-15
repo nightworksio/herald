@@ -160,7 +160,7 @@ pub async fn handed_over<H: Http, V: Verifier + ?Sized>(
 /// The discovery document `reading` names, fetched through `http` within
 /// its body bound.
 async fn fetched<H: Http>(http: &H, reading: Reading<'_>) -> Result<Response, Undiscovered> {
-    let request = herald_ports::request(Method::Get, SecretText::plain(reading.url))
+    let request = lunarlight_http::Request::new(Method::Get, SecretText::plain(reading.url))
         .accepting(media::JSON)
         .at_most(reading.most);
     let response = http.answer(request).await.map_err(unreached)?;

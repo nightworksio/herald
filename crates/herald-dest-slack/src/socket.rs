@@ -44,7 +44,7 @@ impl Interacting {
     /// token `app`.
     #[must_use]
     pub fn opening(&self, app: &Secret<String>) -> Request {
-        herald_ports::request(
+        Request::new(
             Method::Post,
             SecretText::plain(format!("{}/{}", self.api(), APPS_CONNECTIONS_OPEN.name())),
         )

@@ -121,7 +121,7 @@ impl Mailgun {
     /// credentials.
     fn authorised(&self, method: Method, path: &str) -> Request {
         let url = format!("{}{path}", self.url);
-        herald_ports::request(method, SecretText::plain(url))
+        Request::new(method, SecretText::plain(url))
             .identified(USER_AGENT)
             .header(
                 "Authorization",

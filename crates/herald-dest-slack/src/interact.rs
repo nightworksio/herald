@@ -508,7 +508,7 @@ fn answer_request(
         "text": parts.first().cloned().unwrap_or_default(),
         "blocks": blocks,
     });
-    herald_ports::request(Method::Post, SecretText::secret(replying.url.clone()))
+    Request::new(Method::Post, SecretText::secret(replying.url.clone()))
         .header(
             "Content-Type",
             SecretText::plain("application/json; charset=utf-8"),

@@ -56,7 +56,7 @@ fn a_first_post_sends_each_step_its_destination_writes_with_each_secret_by_its_n
         authorised,
         Some((
             "Bot [REDACTED:HERALD_DISCORD_TOKEN]".to_owned(),
-            format!("Bot {}", herald_core::STAND_IN)
+            format!("Bot {}", lunarlight_secret::STAND_IN)
         ))
     );
     assert!(

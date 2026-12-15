@@ -248,6 +248,7 @@ async fn read(
         status,
         headers,
         body: None,
+        most,
     };
     if response
         .content_length()
@@ -262,7 +263,7 @@ async fn read(
         }
         body.extend_from_slice(&chunk);
     }
-    Ok(Response::new(status, headers, body))
+    Ok(Response::new(status, headers, body).within(most))
 }
 
 impl Http for NativeHttp {
@@ -290,7 +291,7 @@ pub(crate) async fn sent(
     for (name, value) in &request.headers {
         builder = builder.header(name.as_str(), value.expose().as_str());
     }
-    let (most, at) = (request.most, request.url);
+    let (most, at) = (request.reads(), request.url);
     let response = builder
         .body(request.body)
         .send()

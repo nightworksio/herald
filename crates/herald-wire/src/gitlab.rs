@@ -29,7 +29,7 @@ const PAGE_TOKEN: &str = "page_token=";
 /// GitLab takes.
 #[must_use]
 pub fn request(method: Method, url: String, token: Secret<String>) -> Request {
-    herald_ports::request(method, SecretText::plain(url))
+    Request::new(method, SecretText::plain(url))
         .identified(USER_AGENT)
         .bearing(token)
 }
@@ -93,6 +93,7 @@ mod tests {
 
     fn linked(link: &str) -> Response {
         Response {
+            most: usize::MAX,
             status: 200,
             headers: Headers::received(vec![("Link".to_owned(), link.to_owned())]),
             body: Some(Vec::new()),

@@ -61,7 +61,7 @@ pub(crate) async fn found(
     let hooks = format!("{api}/projects/{id}/hooks");
     let listing = authorized(
         Forge::GitLab,
-        herald_ports::request(
+        lunarlight_http::Request::new(
             Method::Get,
             SecretText::plain(format!("{hooks}?per_page={PER_PAGE}")),
         ),
@@ -81,7 +81,7 @@ pub(crate) async fn may_register(
 ) -> Result<(), String> {
     let asking = authorized(
         Forge::GitLab,
-        herald_ports::request(
+        lunarlight_http::Request::new(
             Method::Get,
             SecretText::plain(format!("{api}/personal_access_tokens/self")),
         ),
@@ -173,7 +173,7 @@ pub(crate) async fn registered(
     let body = Value::Object(body);
     let registering = authorized(
         Forge::GitLab,
-        herald_ports::request(Method::Post, SecretText::plain(hooks))
+        lunarlight_http::Request::new(Method::Post, SecretText::plain(hooks))
             .header("Content-Type", SecretText::plain(media::JSON))
             .sealed_body(body.to_string()),
         token,

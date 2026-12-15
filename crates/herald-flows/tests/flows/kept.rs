@@ -81,6 +81,7 @@ fn answer(line: &str, status: u16, etag: Option<&str>, body: &Value) -> (String,
     (
         line.to_owned(),
         Response {
+            most: usize::MAX,
             status,
             headers: Headers::received(etag.map(|etag| ("ETag", etag))),
             body: if status == 304 {

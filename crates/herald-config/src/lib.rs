@@ -44,7 +44,7 @@ pub use config::{
 };
 pub use destined::{ANNOUNCING, announcing, destined};
 pub use error::{ConfigError, Errors};
-pub use files::{Allowed, FILES_ALLOWED, Files, Reach, UNCONTAINED, Unread, Within};
+pub use files::{Allowed, Astray, FILES_ALLOWED, Files, Reach, UNCONTAINED, Unread, Within};
 pub use granted::{Granted, Grantee, Ungranted, granted};
 pub use herald_kinds::{ConfiguredStore, Destination, Placed, Source};
 pub use kinds::{Kinds, PresetOptions};

@@ -310,7 +310,7 @@ impl Package {
         let username = self.username.as_deref()?;
         self.registry.exchanges_its_token().then(|| {
             let body = serde_json::json!({ "identifier": username, "secret": token.expose() });
-            herald_ports::request(
+            Request::new(
                 Method::Post,
                 SecretText::plain(format!("{}/auth/token", self.api)),
             )
@@ -431,7 +431,7 @@ impl Package {
             Registry::PyPi => pypi::SIMPLE_JSON,
             _ => media::JSON,
         };
-        let request = herald_ports::request(Method::Get, SecretText::plain(url))
+        let request = Request::new(Method::Get, SecretText::plain(url))
             .at_most(self.reading.parse)
             .accepting(accepted)
             .identified(USER_AGENT);

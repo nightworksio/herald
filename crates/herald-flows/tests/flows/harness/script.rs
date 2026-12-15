@@ -108,7 +108,7 @@ impl Http for Script {
         let line = format!("{} {}", request.method.as_str(), request.url.redacted());
         self.seen.lock().unwrap().push(line.clone());
         self.bodies.lock().unwrap().push(request.body.clone());
-        self.most.lock().unwrap().push(request.most);
+        self.most.lock().unwrap().push(request.reads());
         self.asked.lock().unwrap().push_back(
             request
                 .headers
@@ -147,6 +147,6 @@ impl Http for Script {
             .unwrap()
             .pop_front()
             .unwrap_or_else(|| self.headers.clone());
-        Ok(Response::new(status, Headers::received(headers), body).within(request.most))
+        Ok(Response::new(status, Headers::received(headers), body).within(request.reads()))
     }
 }

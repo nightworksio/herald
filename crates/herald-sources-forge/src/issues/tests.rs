@@ -30,6 +30,7 @@ fn repository() -> Repository {
 
 fn answer(status: u16, body: &Value, etag: Option<&str>) -> Response {
     Response {
+        most: usize::MAX,
         status,
         headers: Headers::received(
             etag.map(|etag| vec![("etag".to_owned(), etag.to_owned())])
@@ -809,6 +810,7 @@ fn an_issue_listing_held_to_its_mark_is_read_past_a_page_holding_an_issue_change
     };
     let next = "<https://api.github.com/repos/o/r/issues?page=2>; rel=\"next\"";
     let first = Response {
+        most: usize::MAX,
         headers: Headers::received(vec![("link".to_owned(), next.to_owned())]),
         ..answer(
             200,
@@ -843,6 +845,7 @@ fn an_issue_listing_held_to_its_mark_is_read_past_a_page_holding_an_issue_change
 #[test]
 fn a_first_poll_of_gitea_s_issues_marks_them_read_when_the_forge_answered() {
     let dated = |date: &str| Response {
+        most: usize::MAX,
         headers: Headers::received(vec![("date".to_owned(), date.to_owned())]),
         ..answer(200, &json!([issue(4, "open", &json!({}))]), None)
     };

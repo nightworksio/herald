@@ -9,6 +9,7 @@ use herald_ports::Published as _;
 use serde_json::{Value, json};
 
 use super::*;
+use crate::harness::{BAD_UNREAD, RSA_NO_ED25519};
 
 fn fed(keys: &str, extra: &str) -> Config {
     let text = format!(
@@ -244,7 +245,7 @@ fn an_answer_that_cannot_be_signed_is_refused() {
         answered.refused.as_deref(),
         Some("the message's URL https://not a host/v1/other names no host")
     );
-    for key in ["HERALD_KEY_RSA", "BAD"] {
+    for (key, why) in [("HERALD_KEY_RSA", RSA_NO_ED25519), ("BAD", BAD_UNREAD)] {
         let text = format!(
             "{}\n[federation]\ndomain = \"herald.example\"\nkeys = [{{ secret = \"{key}\" }}]\n",
             config_text()
@@ -261,9 +262,7 @@ fn an_answer_that_cannot_be_signed_is_refused() {
         assert_eq!(answered.reply.status, 500, "{key}");
         assert_eq!(
             answered.refused,
-            Some(format!(
-                "the federation key cannot be read: the key {key} is not a key EdDSA signs or verifies with; give an Ed25519 key"
-            ))
+            Some(format!("the federation key cannot be read: {why}"))
         );
     }
 }

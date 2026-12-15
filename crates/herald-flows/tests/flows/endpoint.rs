@@ -17,7 +17,7 @@ fn signed_discord(body: &[u8]) -> Vec<(String, String)> {
     vec![
         (
             "X-Signature-Ed25519".to_owned(),
-            herald_core::hex(&signature),
+            lunarlight_crypto::encode_hex(&signature),
         ),
         ("X-Signature-Timestamp".to_owned(), stamp),
     ]
@@ -30,7 +30,7 @@ fn signed_slack(body: &[u8]) -> Vec<(String, String)> {
     vec![
         (
             "X-Slack-Signature".to_owned(),
-            format!("v0={}", herald_core::hex(&signature)),
+            format!("v0={}", lunarlight_crypto::encode_hex(&signature)),
         ),
         ("X-Slack-Request-Timestamp".to_owned(), stamp),
     ]

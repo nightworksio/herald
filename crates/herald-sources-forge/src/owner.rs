@@ -399,8 +399,8 @@ impl Owned {
                 format!("{api}/users/{name}/repos?{sized}={page}&page={number}")
             }
         };
-        let request = herald_ports::request(Method::Get, SecretText::plain(url))
-            .at_most(self.reading().parse);
+        let request =
+            Request::new(Method::Get, SecretText::plain(url)).at_most(self.reading().parse);
         Ok(authorized(
             self.forge,
             request.conditional(etag, None),

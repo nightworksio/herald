@@ -1,21 +1,14 @@
+use lunarlight_lines::{Ends, Lines, Unit};
+
 /// The line and column of the byte `offset` in `text`, each counted from one,
-/// the column in characters.
+/// the column in characters: a byte within a character is after it, and an
+/// offset past the end is at the end.
 #[must_use]
 pub fn position(text: &str, offset: usize) -> (usize, usize) {
-    let mut line = 1;
-    let mut column = 1;
-    for (index, character) in text.char_indices() {
-        if index >= offset {
-            break;
-        }
-        if character == '\n' {
-            line += 1;
-            column = 1;
-        } else {
-            column += 1;
-        }
-    }
-    (line, column)
+    let at = text.ceil_char_boundary(offset.min(text.len()));
+    Lines::with_ends(text, Ends::Newline)
+        .position(at, Unit::Char)
+        .map_or((1, 1), |position| (position.line, position.column))
 }
 
 /// Why the file `file` could not be parsed at its `line` and, where told,
@@ -42,6 +35,10 @@ mod tests {
         assert_eq!(position(text, 6), (2, 1));
         assert_eq!(position(text, 11), (2, 3));
         assert_eq!(position(text, 99), (3, 2));
+        assert_eq!(position(text, 7), (2, 2));
+        assert_eq!(position("a\r\nb\rc", 2), (1, 3));
+        assert_eq!(position("a\r\nb\rc", 5), (2, 3));
+        assert_eq!(position("", 3), (1, 1));
     }
 
     #[test]

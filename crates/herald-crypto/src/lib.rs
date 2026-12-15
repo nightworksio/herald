@@ -102,9 +102,9 @@ impl RingSigner {
     ///
     /// # Errors
     ///
+    /// [`CryptoError::UnsupportedKey`] where `key` is of another kind, and
     /// [`CryptoError::Refused`] where ring reads no key pair of it.
     pub fn public_key(&self, key: &PrivateKey) -> Result<PublicKey, CryptoError> {
-        let unread = || refused(key.name());
         let der = key.pkcs8_der().expose();
         let public = match key.kind() {
             KeyKind::Ed25519 => Ed25519KeyPair::from_pkcs8_maybe_unchecked(der)
@@ -113,9 +113,14 @@ impl RingSigner {
             KeyKind::Rsa => self
                 .rsa_pair(key)
                 .and_then(|pair| PublicKey::from_pkcs1(pair.public().as_ref()).ok()),
-            _ => None,
+            kind => {
+                return Err(CryptoError::UnsupportedKey {
+                    kind,
+                    name: key.name().map(str::to_owned),
+                });
+            }
         };
-        public.ok_or_else(unread)
+        public.ok_or_else(|| refused(key.name()))
     }
 }
 

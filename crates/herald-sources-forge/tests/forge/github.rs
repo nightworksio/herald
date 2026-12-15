@@ -22,6 +22,7 @@ fn edited(edit: impl FnOnce(&mut Value)) -> Vec<u8> {
 
 fn answer(status: u16, body: &str) -> Response {
     Response {
+        most: usize::MAX,
         status,
         headers: Headers::received(vec![
             ("ETag".to_owned(), "W/\"abc\"".to_owned()),
@@ -611,7 +612,7 @@ fn the_requests_ask_conditionally_with_herald_s_user_agent() {
         ]
         .join("\n")
     );
-    assert_eq!(request.most, herald_wire::PARSE_LIMIT);
+    assert_eq!(request.most, Some(herald_wire::PARSE_LIMIT));
     let enterprise = source(Some("https://ghe.example/api/v3/"));
     assert_eq!(enterprise.api(), "https://ghe.example/api/v3");
     assert_eq!(source(None).api(), "https://api.github.com");

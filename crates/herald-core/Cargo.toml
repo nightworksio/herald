@@ -13,12 +13,17 @@ publish.workspace = true
 base64.workspace = true
 jiff.workspace = true
 lunarlight-clock.workspace = true
+lunarlight-codeowners.workspace = true
 lunarlight-crypto.workspace = true
+lunarlight-csv.workspace = true
 lunarlight-glob.workspace = true
 lunarlight-http.workspace = true
+lunarlight-lines.workspace = true
 lunarlight-token.workspace = true
+lunarlight-units.workspace = true
 lunarlight-version.workspace = true
 lunarlight-webhook = { workspace = true, features = ["id-token"] }
+lunarlight-xml.workspace = true
 minijinja.workspace = true
 pulldown-cmark.workspace = true
 regex.workspace = true

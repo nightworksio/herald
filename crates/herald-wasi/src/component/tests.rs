@@ -244,7 +244,7 @@ fn a_connection_fetches_what_it_may_reach_and_reads_no_further_than_asked() {
             .any(|(name, value)| name == "x-fixture" && value.expose().as_str() == "yes")
     );
     let mut little = Request::new(Method::Get, SecretText::plain(format!("{base}/said")));
-    little.most = 2;
+    little.most = Some(2);
     assert_eq!(
         wstd::runtime::block_on(http.answer(little)),
         Err(Unread::Larger {

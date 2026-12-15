@@ -20,6 +20,7 @@ lunarlight-crypto.workspace = true
 lunarlight-http.workspace = true
 lunarlight-secret.workspace = true
 lunarlight-socket.workspace = true
+lunarlight-xml.workspace = true
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -28,6 +29,7 @@ url.workspace = true
 [dev-dependencies]
 base64.workspace = true
 herald-testing.workspace = true
+lunarlight-http.workspace = true
 pollster.workspace = true
 proptest.workspace = true
 

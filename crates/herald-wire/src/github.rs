@@ -112,7 +112,7 @@ pub fn headed(request: Request) -> Request {
 /// A request to GitHub's REST API at `url`, carrying `token`.
 #[must_use]
 pub fn request(method: Method, url: String, token: Secret<String>) -> Request {
-    headed(herald_ports::request(method, SecretText::plain(url))).bearing(token)
+    headed(Request::new(method, SecretText::plain(url))).bearing(token)
 }
 
 #[cfg(test)]

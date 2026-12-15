@@ -7,6 +7,11 @@ with no `..` step, or from an absolute directory `[files] allowed` lists
 decision 8). Every link of the file and of its directory is followed before
 the check.
 
+A path beside `herald.toml` is parted by `/`, and on Windows by `\` as well,
+so `templates\body.md` names the same file there as `templates/body.md`. On
+Linux and macOS a path that holds a `\`, or that starts with a drive such as
+`C:`, is refused when the config is loaded, saying which.
+
 ## What the host lets `[files] allowed` reach
 
 `[files] allowed` in `herald.toml` may narrow what the host lets a config reach,

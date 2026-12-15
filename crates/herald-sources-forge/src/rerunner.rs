@@ -643,7 +643,7 @@ impl ForgeRerunner {
     fn request(&self, method: Method, url: String, token: Option<&Token>) -> Request {
         authorized(
             self.forge,
-            herald_ports::request(method, SecretText::plain(url)).at_most(self.parse),
+            Request::new(method, SecretText::plain(url)).at_most(self.parse),
             token,
         )
     }
@@ -663,7 +663,7 @@ impl ForgeRerunner {
 
     /// A form's POST to the sign-in's web root at `path`.
     fn posted(sign_in: &SignIn, path: &str, body: String, sealed: bool) -> Request {
-        let request = herald_ports::request(
+        let request = Request::new(
             Method::Post,
             SecretText::plain(format!("{}{path}", sign_in.web)),
         )

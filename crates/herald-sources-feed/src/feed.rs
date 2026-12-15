@@ -383,7 +383,7 @@ impl Feed {
             Some(secret) => SecretText::secret(secret.clone()),
             None => SecretText::plain(reached.url.to_owned()),
         };
-        let request = herald_ports::request(Method::Get, url)
+        let request = Request::new(Method::Get, url)
             .at_most(self.reading.parse)
             .accepting(ACCEPT)
             .identified(USER_AGENT);

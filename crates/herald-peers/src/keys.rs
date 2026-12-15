@@ -38,7 +38,10 @@ pub const FINGERPRINT: &str = "sha256:";
 /// and the SHA-256 of its 32 bytes, in lowercase hex.
 #[must_use]
 pub fn fingerprint(key: &Key) -> String {
-    format!("{FINGERPRINT}{}", herald_core::hex(&Sha256::digest(key)))
+    format!(
+        "{FINGERPRINT}{}",
+        lunarlight_crypto::encode_hex(&Sha256::digest(key))
+    )
 }
 
 /// The controller of every key the instance on `domain` holds: its

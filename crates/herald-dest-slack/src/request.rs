@@ -38,7 +38,7 @@ pub(crate) const fn webhook_cannot(what: &'static str) -> Declined {
 
 /// A request to Slack, sent as the bot where `slack` posts as one.
 pub(crate) fn sent(method: Method, url: SecretText, slack: &Slack) -> Request {
-    authorised(herald_ports::request(method, url), slack)
+    authorised(Request::new(method, url), slack)
 }
 
 fn authorised(request: Request, slack: &Slack) -> Request {

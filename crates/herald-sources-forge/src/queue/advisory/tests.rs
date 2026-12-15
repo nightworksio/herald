@@ -20,6 +20,7 @@ fn answer(status: u16, body: &Value) -> Response {
 
 fn paged(body: &Value, next: &str) -> Response {
     Response {
+        most: usize::MAX,
         headers: Headers::received(vec![(
             "Link".to_owned(),
             format!("<{next}>; rel=\"next\", <https://api.github.com/x?page=9>; rel=\"last\""),

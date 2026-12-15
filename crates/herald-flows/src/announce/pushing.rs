@@ -164,7 +164,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Run<'_, S, C, G, H> {
                     return Err(unmeant(audience));
                 }
                 let body = envelope.to_string().into_bytes();
-                let request = herald_ports::request(Method::Post, SecretText::plain(pushed.inbox))
+                let request = Request::new(Method::Post, SecretText::plain(pushed.inbox))
                     .header(CONTENT_TYPE, SecretText::plain(JSON))
                     .bearing(token.clone());
                 spent = read.map(|read| (read, token));
@@ -175,7 +175,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Run<'_, S, C, G, H> {
             .http
             .answer(Request {
                 body,
-                most: Audited::NAMED_MOST,
+                most: Some(Audited::NAMED_MOST),
                 ..request
             })
             .await
@@ -231,7 +231,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Run<'_, S, C, G, H> {
         let response = self
             .http
             .answer(
-                herald_ports::request(Method::Get, asked)
+                Request::new(Method::Get, asked)
                     .header("Accept", SecretText::plain(JSON))
                     .bearing(token.clone())
                     .at_most(IdToken::MOST.saturating_mul(2)),
@@ -291,7 +291,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Run<'_, S, C, G, H> {
             .map_err(unprovable)?;
         fields.extend(covered.fields(&signature));
         let request = fields.into_iter().fold(
-            herald_ports::request(Method::Post, SecretText::plain(inbox)),
+            Request::new(Method::Post, SecretText::plain(inbox)),
             |request, (name, value)| request.header(name, SecretText::plain(&value)),
         );
         Ok((body, request))

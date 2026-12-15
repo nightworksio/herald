@@ -4,7 +4,7 @@
 
 use std::iter::once;
 
-use herald_core::{DestinationName, Escaping, Feed, allowed, media, status};
+use herald_core::{DestinationName, Feed, allowed, media, status};
 use herald_peers::answer::{CONTENT_TYPE, ETAG};
 use herald_peers::digest::{CONTENT_DIGEST, content_digest};
 use herald_peers::feed::{BEFORE, FEEDS, Listed, Page, tag};
@@ -13,7 +13,7 @@ use herald_peers::message::{Component, Covered, Message};
 use herald_ports::{Published, Store};
 use lunarlight_clock::Clock;
 use lunarlight_crypto::{Algorithm, Signer, Verifier};
-use lunarlight_http::Http;
+use lunarlight_http::{Http, percent};
 
 use super::discovery::{instance, public_keys};
 use super::inbox::{INBOX, pushed};
@@ -32,7 +32,7 @@ pub(super) async fn api<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P: 
     rest: &str,
 ) -> Answered {
     if let Some(name) = rest.strip_prefix(INBOX) {
-        let Some(name) = Escaping::UNRESERVED.unescape(name) else {
+        let Ok(name) = percent::decode_text(name) else {
             return missing("such path");
         };
         return if inbound.method == "POST" {
@@ -43,7 +43,7 @@ pub(super) async fn api<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P: 
     }
     let named = rest
         .strip_prefix(FEEDS)
-        .map(|name| Escaping::UNRESERVED.unescape(name));
+        .map(|name| percent::decode_text(name).ok());
     let answered = match (inbound.method, named) {
         ("GET", Some(Some(name))) => feed(serving, inbound, &name).await,
         (_, Some(None) | None) => missing("such path"),

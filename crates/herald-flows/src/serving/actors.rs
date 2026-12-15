@@ -2,13 +2,13 @@
 //! documents, Notes, outboxes, followers, inboxes and WebFinger.
 
 use herald_core::status;
-use herald_core::{ACTIVITY_JSON, Addressed, DestinationName, Escaping, Key};
+use herald_core::{ACTIVITY_JSON, Addressed, DestinationName, Key};
 use herald_kinds::Federates;
 use herald_peers::discovery::ACCOUNT;
 use herald_ports::{Keyring, Notes, Outboxed, Store, StoreError, Subscriptions};
 use lunarlight_clock::Clock;
 use lunarlight_crypto::{CryptoError, Signer, Verifier};
-use lunarlight_http::Http;
+use lunarlight_http::{Http, percent};
 
 use super::discovery::instance;
 use super::jobs::Job;
@@ -62,7 +62,7 @@ pub(super) async fn fingered<S: Store, C: Clock, G, V, H, P, K>(
         .unwrap_or_default()
         .split('&')
         .find_map(|pair| pair.strip_prefix("resource="))
-        .and_then(|resource| Escaping::UNRESERVED.unescape(resource))
+        .and_then(|resource| percent::decode_text(resource).ok())
         .unwrap_or_default();
     let instance =
         instance(serving, inbound.host()).filter(|instance| instance.named_by(&resource));

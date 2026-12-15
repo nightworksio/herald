@@ -710,7 +710,7 @@ pub(crate) struct Checked<'o> {
 impl Checked<'_> {
     /// The request for `path` under the repository, carrying `token`.
     pub(crate) fn get(&self, path: &str, token: Option<&Token>) -> Request {
-        let request = herald_ports::request(
+        let request = Request::new(
             Method::Get,
             SecretText::plain(format!("{}{path}", self.base)),
         )
@@ -823,7 +823,7 @@ impl Origin {
 
     /// The request for `path` under the API's base URL, carrying `token`.
     pub(crate) fn rooted(&self, path: &str, token: Option<&Token>) -> Request {
-        let request = herald_ports::request(
+        let request = Request::new(
             Method::Get,
             SecretText::plain(format!("{}{path}", self.api)),
         )

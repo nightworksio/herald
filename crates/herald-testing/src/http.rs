@@ -132,6 +132,7 @@ mod tests {
     #[test]
     fn a_scripted_http_answers_in_order_keeps_each_request_and_then_times_out() {
         let http = ScriptedHttp::new(vec![Response {
+            most: usize::MAX,
             status: 200,
             headers: Headers::new(),
             body: Some(b"{}".to_vec()),

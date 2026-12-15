@@ -10,6 +10,7 @@ fn event(id: u64, kind: &str, action: &str, repo: u64) -> Value {
 
 fn answer(events: &[Value], etag: &str) -> Response {
     Response {
+        most: usize::MAX,
         status: 200,
         headers: Headers::received(vec![("ETag".to_owned(), etag.to_owned())]),
         body: Some(Value::from(events.to_vec()).to_string().into_bytes()),

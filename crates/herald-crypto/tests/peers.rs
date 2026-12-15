@@ -25,7 +25,7 @@ const RFC9421_SEED: &str = include_str!("../fixtures/ed25519-rfc9421-seed.test.h
 const W3C_SEED: &str = include_str!("../fixtures/ed25519-w3c-seed.test.hex");
 
 fn unhex(text: &str) -> Vec<u8> {
-    herald_core::unhex(text.trim()).unwrap_or_default()
+    lunarlight_crypto::decode_hex(text.trim()).unwrap_or_default()
 }
 
 fn pem(der: &[u8]) -> String {
@@ -158,7 +158,7 @@ fn w3c_s_eddsa_jcs_2022_example_proves_as_the_specification_shows() {
     )
     .unwrap();
     assert_eq!(
-        herald_core::hex(ready.message()),
+        lunarlight_crypto::encode_hex(ready.message()),
         "66ab154f5c2890a140cb8388a22a160454f80575f6eae09e5a097cabe539a1db59b7cb6251b8991add1ce0bc83107e3db9dbbab5bd2c28f687db1a03abc92f19"
     );
     let signature = sign(&key, ready.message());

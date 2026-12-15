@@ -72,7 +72,7 @@ fn on_github_the_last_matching_line_wins() {
     assert_eq!(sections(&read, &["a.js"]), Vec::<String>::new());
     assert_eq!(
         skipped(&read),
-        [(8, "GitHub does not read a pattern starting with \"!\"")]
+        [(8, "GitHub does not read a pattern starting with `!`")]
     );
     assert_eq!(read.refused(), None);
 }
@@ -86,12 +86,12 @@ fn a_skipped_line_matches_nothing_and_an_earlier_line_wins() {
     assert_eq!(
         skipped(&read),
         [
-            (2, "GitHub does not read \"[ ]\" in a pattern"),
+            (2, "GitHub does not read `[ ]` in a pattern"),
             (
                 3,
-                "\"plain\" is no owner GitHub reads: write @login, @org/team or an email address"
+                "`plain` is no owner GitHub reads: write @login, @org/team or an email address"
             ),
-            (4, "GitHub does not read a pattern starting with \"\\#\""),
+            (4, "GitHub does not read a pattern starting with `\\#`"),
         ]
     );
 }
@@ -168,7 +168,16 @@ fn a_gitlab_heading_named_codeowners_goes_on_with_the_default_section() {
     );
     assert_eq!(owners(&read, &["x"]), ["@d", "@h", "@s"]);
     assert_eq!(sections(&read, &["x"]), ["Docs", "Name"]);
-    assert_eq!(skipped(&read), []);
+    assert_eq!(
+        skipped(&read),
+        [(
+            1,
+            "line 5 writes the same pattern in the same section, and GitLab keeps only the last"
+        )]
+    );
+    let first = parsed(Dialect::GitLab, "[CODEOWNERS] @a\nx\n[codeowners]\ny @b\n");
+    assert_eq!(sections(&first, &["x", "y"]), ["CODEOWNERS"]);
+    assert_eq!(owners(&first, &["x", "y"]), ["@a", "@b"]);
     let named = parsed(Dialect::GitLab, "[Name][@owner] @x\nx\n");
     assert_eq!(owners(&named, &["x"]), Vec::<String>::new());
     assert_eq!(sections(&named, &["x"]), ["Name"]);
@@ -182,11 +191,11 @@ fn gitlab_reads_entries_after_a_broken_heading_as_the_previous_sections() {
     );
     assert_eq!(owners(&read, &["README.md"]), ["@d"]);
     assert_eq!(sections(&read, &["README.md"]), ["Docs"]);
-    assert_eq!(owners(&read, &["none/x"]), ["@d"]);
+    assert_eq!(owners(&read, &["none/x"]), Vec::<String>::new());
     assert_eq!(owners(&read, &["path with spaces/a.md"]), ["@s"]);
     assert_eq!(
         skipped(&read),
-        [(3, "its section heading never closes with \"]\"")]
+        [(3, "its section heading never closes with `]`")]
     );
     let bare = parsed(Dialect::GitLab, "[Docs]\ndocs/\n");
     assert_eq!(owners(&bare, &["docs/a"]), Vec::<String>::new());
@@ -208,7 +217,7 @@ fn on_forgejo_every_matching_line_applies_and_a_negative_one_to_the_rest() {
     assert!(
         skipped(&read)[0]
             .1
-            .starts_with("its pattern is no regular expression herald reads: "),
+            .starts_with("its pattern is no regular expression that is read: "),
         "{:?}",
         skipped(&read)[0]
     );
@@ -216,10 +225,13 @@ fn on_forgejo_every_matching_line_applies_and_a_negative_one_to_the_rest() {
     assert_eq!(skipped(&read)[2], (6, "it names no owner Forgejo reads"));
     assert_eq!(
         skipped(&read)[3],
-        (7, "its pattern compiles to more than 262144 bytes")
+        (
+            7,
+            "its pattern is no regular expression that is read: invalid repeat count: `{9999}`"
+        )
     );
     let bare = parsed(Dialect::Forgejo, " \\\n");
-    assert_eq!(skipped(&bare), [(1, "it names no pattern")]);
+    assert_eq!(skipped(&bare), []);
 }
 
 #[test]
@@ -233,7 +245,7 @@ fn a_file_past_its_bounds_is_refused_whole() {
     let read = parsed(Dialect::GitHub, &text);
     assert_eq!(
         read.refused(),
-        Some("it is longer than 3145728 bytes, GitHub's own limit")
+        Some("the file is 3145729 bytes long, and at most 3145728 are read")
     );
     assert_eq!(owners(&read, &["x"]), Vec::<String>::new());
 
@@ -245,36 +257,26 @@ fn a_file_past_its_bounds_is_refused_whole() {
     let read = parsed(Dialect::GitHub, &lines);
     assert_eq!(
         read.refused(),
-        Some("it has 4001 lines, and at most 4000 are read")
+        Some("the file has 4001 lines, and at most 4000 are read")
     );
     assert_eq!(owners(&read, &["x"]), Vec::<String>::new());
 }
 
 #[test]
-fn a_pattern_is_read_up_to_its_most_characters() {
-    let most = "a".repeat(MOST_CODEOWNERS_PATTERN);
-    let past = "b".repeat(MOST_CODEOWNERS_PATTERN + 1);
-    let read = parsed(Dialect::GitHub, &format!("{most} @a\n{past} @b\n"));
-    assert_eq!(owners(&read, &[&most]), ["@a"]);
-    assert_eq!(owners(&read, &[&past]), Vec::<String>::new());
-    assert_eq!(
-        skipped(&read),
-        [(2, "its pattern is longer than 1024 characters")]
-    );
+fn a_pattern_past_1024_characters_is_read() {
+    let past = format!("{}x", "*".repeat(1024));
+    let read = parsed(Dialect::GitHub, &format!("* @a\n{past} @b\n"));
+    assert_eq!(owners(&read, &["ax"]), ["@b"]);
+    assert_eq!(owners(&read, &["ay"]), ["@a"]);
+    assert_eq!(skipped(&read), []);
 }
 
 #[test]
-fn patterns_compiling_past_their_bound_together_are_refused_whole() {
+fn forgejo_patterns_compiled_together_are_read_within_their_bound() {
     let line = "\\\\w{2} @a\n";
-    let few = parsed(Dialect::Forgejo, &line.repeat(2));
-    assert_eq!(few.refused(), None);
-    assert_eq!(owners(&few, &["ab"]), ["@a"]);
     let many = parsed(Dialect::Forgejo, &format!("{}! @b\n", line.repeat(400)));
-    assert_eq!(
-        many.refused(),
-        Some("its patterns compile to more than 16777216 bytes together")
-    );
-    assert_eq!(owners(&many, &["ab", "x"]), Vec::<String>::new());
+    assert_eq!(many.refused(), None);
+    assert_eq!(owners(&many, &["ab", "x"]), ["@a", "@b"]);
     assert_eq!(skipped(&many), []);
 }
 
@@ -282,6 +284,10 @@ fn patterns_compiling_past_their_bound_together_are_refused_whole() {
 fn a_path_past_its_most_characters_and_unread_paths_fall_to_no_one() {
     let read = parsed(Dialect::GitHub, "* @a\n");
     assert_eq!(owners(&read, &[&"x".repeat(MOST_AREA_PATH)]), ["@a"]);
+    assert_eq!(
+        owners(&read, &[&"\u{1f600}".repeat(MOST_AREA_PATH)]),
+        ["@a"]
+    );
     assert_eq!(
         owners(&read, &[&"x".repeat(MOST_AREA_PATH + 1)]),
         Vec::<String>::new()
@@ -368,6 +374,9 @@ fn a_name_that_cannot_name_an_area_is_never_looked_up_and_a_name_two_lines_write
             area("@twice", AreaKind::Name)
         ]
     );
+    let github = parsed(Dialect::GitHub, &format!("* @a\nx {long}\n"));
+    assert_eq!(owners(&github, &["x"]), Vec::<String>::new());
+    assert_eq!(skipped(&github), []);
 }
 
 #[test]

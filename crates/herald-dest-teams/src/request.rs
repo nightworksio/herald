@@ -24,12 +24,10 @@ const fn cannot(what: &'static str) -> Declined {
 /// takes.
 fn posted(url: &Secret<String>, card: &Value) -> Result<Request, String> {
     let body = Measured::Bytes(MESSAGE).fitted(card.to_string())?;
-    Ok(
-        herald_ports::request(Method::Post, SecretText::secret(url.clone()))
-            .identified(USER_AGENT)
-            .header("Content-Type", SecretText::plain(JSON))
-            .body(body),
-    )
+    Ok(Request::new(Method::Post, SecretText::secret(url.clone()))
+        .identified(USER_AGENT)
+        .header("Content-Type", SecretText::plain(JSON))
+        .body(body))
 }
 
 /// The request for `step` of `announcement` to the webhook `url`, or why a

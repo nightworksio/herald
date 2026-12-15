@@ -1,9 +1,10 @@
 use herald_aws::{Endpoint, Signing, Unsigned, signed};
 use herald_core::itself::USER_AGENT;
-use herald_core::{Sent, Waits, base64_of, media};
+use herald_core::{Sent, Waits, media};
 use herald_kinds::Probe;
 use herald_ports::{Answered as _, Unread};
 use jiff::Timestamp;
+use lunarlight_crypto::encode_base64;
 use lunarlight_http::{DynHttp, Method, Request, Response};
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::{Map, Value, json};
@@ -214,7 +215,7 @@ impl Ses {
             }
         }
         let mut body = json!({
-            "Content": { "Raw": { "Data": base64_of(written.message.as_bytes()) } },
+            "Content": { "Raw": { "Data": encode_base64(written.message.as_bytes()) } },
             "Destination": destination,
             "FromEmailAddress": written.sender.to_string(),
             "ConfigurationOverrides": {
@@ -224,10 +225,9 @@ impl Ses {
         if let (Some(set), Some(fields)) = (&self.configuration_set, body.as_object_mut()) {
             fields.insert("ConfigurationSetName".to_owned(), json!(set));
         }
-        let request =
-            herald_ports::request(Method::Post, SecretText::plain(self.endpoint.at(SEND)))
-                .identified(USER_AGENT)
-                .body(body.to_string());
+        let request = Request::new(Method::Post, SecretText::plain(self.endpoint.at(SEND)))
+            .identified(USER_AGENT)
+            .body(body.to_string());
         self.signed(request, Some(media::JSON), now)
     }
 
@@ -259,9 +259,8 @@ impl Ses {
     /// credentials sign for, sending nothing: whether it takes them, sends,
     /// and sends beyond the addresses it verified.
     pub async fn probe(&self, http: &dyn DynHttp, now: Timestamp) -> Vec<Probe> {
-        let request =
-            herald_ports::request(Method::Get, SecretText::plain(self.endpoint.at(ACCOUNT)))
-                .identified(USER_AGENT);
+        let request = Request::new(Method::Get, SecretText::plain(self.endpoint.at(ACCOUNT)))
+            .identified(USER_AGENT);
         let request = match self.signed(request, None, now) {
             Ok(request) => request,
             Err(unsigned) => {

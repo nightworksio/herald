@@ -19,6 +19,7 @@ lunarlight-secret.workspace = true
 
 [dev-dependencies]
 hmac.workspace = true
+lunarlight-crypto.workspace = true
 sha2.workspace = true
 
 [lints]

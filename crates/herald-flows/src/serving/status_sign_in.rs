@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use herald_config::StatusSignIn;
-use herald_core::{allowed, challenge, form_field, hex, media, same, status};
+use herald_core::{allowed, challenge, form_field, media, same, status};
 use herald_kinds::Unpolled;
 use herald_kinds::{Authorizing, Device, Exchanging, Polled, Viewer, Viewing};
 use herald_pages::{
@@ -22,7 +22,7 @@ use herald_ports::{
 };
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::Clock;
-use lunarlight_crypto::{Algorithm, Sealer, Sealing, Signer, Verifier};
+use lunarlight_crypto::{Algorithm, Sealer, Sealing, Signer, Verifier, encode_hex};
 use lunarlight_http::Http;
 use lunarlight_rand::Random;
 use lunarlight_secret::{DynSecrets, Secret};
@@ -520,7 +520,7 @@ async fn key<S: Store, C, G: Random, V, H, P, K>(
         .signer
         .bytes(RANDOM)
         .ok()
-        .map(|bytes| hex(&bytes));
+        .map(|bytes| encode_hex(&bytes));
     kept_key(keys, made)
         .await
         .map(|key| Secret::named(NAME, key.key))
@@ -536,7 +536,7 @@ fn drawn<S, C, G: Random, V, H, P, K>(
         .signer
         .bytes(RANDOM)
         .ok()
-        .map(|bytes| hex(&bytes))
+        .map(|bytes| encode_hex(&bytes))
         .ok_or(RANDOMLESS)
         .map_err(unavailable)
 }

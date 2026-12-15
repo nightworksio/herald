@@ -3,7 +3,7 @@
 
 use std::fmt;
 
-use herald_core::{Escaping, Event, KindSpec, RELEASE_LINK, Size, Visibility};
+use herald_core::{Event, KindSpec, RELEASE_LINK, Size, Visibility, unreserved};
 use jiff::Timestamp;
 use serde_json::{Map, Value, json};
 
@@ -176,7 +176,7 @@ impl Instance<'_> {
 /// escaped as one segment.
 #[must_use]
 pub fn feed_of(url: &str, name: &str) -> String {
-    format!("{url}{API}{FEEDS}{}", Escaping::UNRESERVED.escape(name))
+    format!("{url}{API}{FEEDS}{}", unreserved(name))
 }
 
 /// A feed's URL read back: the URL itself, where its instance is served,

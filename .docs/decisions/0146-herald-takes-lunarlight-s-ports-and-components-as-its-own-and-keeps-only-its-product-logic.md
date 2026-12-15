@@ -71,6 +71,77 @@ Read at Lunarlight `88f21c6e1`:
 Where a swap answers otherwise than herald's former code, beyond what
 the decisions above say:
 
+- **An actor's RSA key is read as DER.** The PEM `PUBLIC KEY` an
+  ActivityPub actor publishes is read by Lunarlight's `PublicKey`: a
+  length written in more bytes than it needs, or algorithm parameters
+  other than `NULL`, refuse the key, as X.690 (section 10.1) and RFC 3279
+  (section 2.3.1) write a key, and its numbers reach the verifier in their
+  shortest form. The key's PEM is what is kept; no stored, signed, sent or
+  shown byte changes.
+- **Lengths, sizes and rates are read by lunarlight-units.** A config's
+  length of time, size or rate is read by Lunarlight once herald has held
+  it to its schema's pattern. Text longer than 64 bytes and a length of
+  more than 2^53 - 1 milliseconds (about 285,000 years) are refused: the
+  largest whole number a JSON reader keeps exact, and no setting comes
+  near either.
+- **A length of none is written `0s`.** Lunarlight's writer writes a
+  zero length as `0s`, the form a config writes it in, where herald's
+  wrote `0w`; it shows in the check of a merge queue's `update_wait`
+  against `[server.work] spare`
+  (`herald-compose/src/composed/stepping.rs:70`), by the owner's rule
+  that wording takes Lunarlight's.
+- **A shared block list is read as CSV.** lunarlight-csv reads the list
+  as RFC 4180 writes CSV: a quoted cell is read without its quotes and
+  may hold a comma or a line end, and a quote never closed refuses the
+  list, naming its line. A Mastodon export quotes only its comments, so
+  every list Mastodon writes reads as before.
+- **A bump pattern is held to 1 KiB.** A view's bump pattern is matched by
+  lunarlight-version's, which refuses a pattern longer than 1024 bytes
+  ("a bump pattern is longer than 1024 bytes"), four times the longest
+  title a forge holds. A title is still read up to its first 256
+  characters, so every package a pattern reads, and the bump groups keyed
+  by it, stay as they were.
+- **A CODEOWNERS file is read by lunarlight-codeowners and kept as its
+  text.** A kept file's record holds the file's text, form 2
+  (`KEPT_CODEOWNERS`), and is read again from it; a record of form 1 is
+  read again in full once, on its source's next poll. The changes below
+  are each how herald reads a file now.
+- **A GitLab entry naming an owner takes no default owners.** An entry
+  whose rest of the line writes anything, even no owner GitLab reads,
+  keeps it in place of its heading's owners: `none/ plain` under
+  `[Docs] @d` gives `none/` no owner. GitLab's
+  `ee/lib/gitlab/code_owners/file.rb` takes
+  `entry_owners.presence || section.default_owners`.
+- **A GitHub or GitLab pattern over 1024 characters is read.** A pattern
+  is skipped only past the 4096 bytes a lunarlight-glob glob holds ("its
+  pattern is longer than a glob holds").
+- **Forgejo patterns are compiled as lunarlight-codeowners compiles
+  them.** A file of 400 lines of `\\w{2}`, once refused for compiling
+  past 16 MiB together, is read; a file past that bound is still refused.
+  `x\{9999}` is skipped as no regular expression that is read ("invalid
+  repeat count"), not as compiling past 256 KiB.
+- **A Forgejo line holding only `\` is no skipped line.** It is read as
+  nothing, as a blank line is.
+- **A Forgejo line of 64 KiB or more ends the file.** It is skipped, and
+  no line after it is read.
+- **A GitLab entry repeating a pattern of its section is named.** The
+  earlier entry is listed as skipped: "line N writes the same pattern in
+  the same section, and GitLab keeps only the last". Who owns a path does
+  not change.
+- **A first GitLab heading `[CODEOWNERS]` opens a section of its own.**
+  Written in another case than `codeowners`, as the file's first heading,
+  it is a section of that name, which names an area.
+- **A GitHub line naming an owner herald cannot name an area by is
+  read.** Such an owner, longer than 128 characters or holding a control
+  character, is left out, and the line still decides the paths it
+  matches, where it was skipped before.
+- **The doctor words a skipped line and a refused file as
+  lunarlight-codeowners does.** It quotes with backticks ("GitHub does
+  not read a pattern starting with `!`"), says "more than are read"
+  without the bound for a line naming too many owners, and refuses a file
+  as "the file is N bytes long, and at most M are read" or "the file has
+  N lines, and at most M are read". The refusals of a file longer than a
+  source reads, or naming more areas than it reads, keep herald's wording.
 - A secret Lunarlight hands over with no name is shown as `[REDACTED]`,
   and an error that names the secret it could not use names it as empty.
   herald names every secret it reads or mints.
@@ -91,13 +162,9 @@ the decisions above say:
   not by its name, and withholds its query and anything else in it that
   reads as a credential, as Lunarlight's `HttpError` does. Why it went
   unanswered is the client's own account, a time-out included.
-- A request refused for a header names no secret: it says what is wrong
-  with the header and at which byte, as Lunarlight's header error says.
-  This supersedes ADR-0143's 2026-12-12 decision for that wording until
-  Lunarlight's header error names the secret it refused.
-- Where `[http] body` is lower than what a request reads, a longer
-  response is refused with the number the request asked for, not the
-  config's.
+- A request refused for a header says what is wrong with the header, at
+  which byte, and the secret the fault is in, as Lunarlight's header error
+  says: `..., at byte 12, in the secret FORGE_TOKEN`.
 - `Retry-After` is read as Lunarlight reads it: a number of seconds in
   decimal digits alone, or an HTTP date; `1e2` or `+5` asks for no wait.
 - A `Date` or a `Retry-After` date whose weekday does not match its day
@@ -325,6 +392,45 @@ the decisions above say:
   carry text alone"; a message longer than the handshake allows closes the
   socket with `1009` and is received as that close, where herald's took
   any length.
+- A feed item's HTML is read with each carriage return a character
+  reference gives (`&#13;`, `&#xd`) as a space and each NUL left out,
+  before Lunarlight's reader chooses how preformatted text is written, so
+  such text can be a fence where herald wrote code spans and then replaced
+  each carriage return in them.
+- A key herald cannot read from its secret, to sign with or to publish
+  the public half of, is refused as Lunarlight's key error says why: "the
+  key NAME cannot be read: it is not one PEM block of a key, with nothing
+  around it but whitespace", where herald said it "is not a key ALG signs
+  or verifies with". A key read whole that is of another kind is still
+  refused so.
+- The public half of a private key of a kind the native signer gives
+  none of, an EC key among them, is refused as Lunarlight's unsupported
+  key error says: "no public key of the key NAME, an EC key on P-256, is
+  given here", where herald said the key "is refused here: its size, or a
+  number in it, is not one this implementation signs, verifies, agrees or
+  seals with".
+- The Worker signs, verifies and seals through Lunarlight's WebCrypto
+  backend, where herald's own Web Crypto code did. It checks an
+  HMAC-SHA512 signature, which herald's said it could not; it seals and
+  opens under ChaCha20-Poly1305, which Web Crypto lacks, through
+  Lunarlight's RustCrypto, where herald's answered that nothing could be
+  sealed; and it gives no public half of a key Web Crypto cannot sign
+  with, which it refuses as the native signer refuses a key ring reads no
+  pair of, where herald's read the half out of the key.
+- `herald preview --format wire` holds each secret it names as
+  Lunarlight's stand-in, whose value is `stand-in`, where herald's held
+  `preview`, so a body that carries a secret, shown by its length alone,
+  is a byte longer for each such secret: `«sealed: 151 bytes»` where it
+  was 150.
+- A file a config names beside `herald.toml` is read with Lunarlight's
+  files reading, parted as the platform parts a path: on Linux and macOS a
+  relative path that holds a `\`, such as `templates\body.md`, or starts
+  with a drive, such as `C:body.md`, is refused at load, saying "the path
+  leaves its directory: it holds a `\`, ..." or "... it starts at the root
+  of a file system, not below it", where herald read the `\` and the `:`
+  as part of a name. A path holding a NUL is refused there too. On
+  Windows a `\` parts the path, as before, and a name Windows gives a
+  device, such as `CON`, is refused.
 
 ## Alternatives
 

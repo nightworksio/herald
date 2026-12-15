@@ -6,7 +6,9 @@ use base64::Engine as _;
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::Clock;
 use lunarlight_crypto::jws::Compact;
-use lunarlight_crypto::{Algorithm, JwkSet, Verifier, decode_base64url, encode_base64url};
+use lunarlight_crypto::{
+    Algorithm, Jwk, JwkSet, PublicKey, Verifier, decode_base64url, encode_base64url,
+};
 use lunarlight_http::percent::{self, Kept};
 use lunarlight_http::{Base, Plain};
 use lunarlight_webhook::openid::Rules;
@@ -443,19 +445,22 @@ impl IdToken {
         verifier: &V,
         now: Timestamp,
     ) -> Result<(Option<Timestamp>, Timestamp), Untaken> {
-        let alone = KeySet {
-            keys: vec![RsaKey {
-                endorsements: Vec::new(),
-                ..key.clone()
-            }],
-            unendorsed: Vec::new(),
-        };
-        let keys = JwkSet::read(&alone.written()).map_err(|_| Untaken::Key)?;
+        let jwk = PublicKey::rsa(&key.modulus, &key.exponent)
+            .ok()
+            .and_then(Jwk::public_of)
+            .map(|jwk| match &key.id {
+                Some(id) => jwk.with_id(id),
+                None => jwk,
+            });
+        let unusable = jwk.is_none() && key.id.is_some() && key.id.as_deref() == self.key_id();
         let checked = rules
             .0
-            .check(&verifier, &self.written(), &keys, &At(now))
+            .check(&verifier, &self.written(), &JwkSet::of(jwk), &At(now))
             .await
-            .map_err(|refused| Untaken::refused(&refused))?;
+            .map_err(|refused| match Untaken::refused(&refused) {
+                Untaken::Key if unusable => Untaken::Unfit,
+                untaken => untaken,
+            })?;
         let at = |name: &str| {
             checked
                 .claim(name)

@@ -1,6 +1,7 @@
 use std::fmt;
 
 use jiff::SignedDuration;
+use lunarlight_units::time;
 use schemars::JsonSchema;
 use serde::{Deserialize, Deserializer};
 
@@ -23,12 +24,6 @@ impl JsonSchema for Duration {
     }
 }
 
-const SECOND: i64 = 1;
-const MINUTE: i64 = 60;
-const HOUR: i64 = 3_600;
-const DAY: i64 = 86_400;
-const WEEK: i64 = 604_800;
-
 impl Duration {
     /// The pattern the schema holds a length of time to: a number above 0
     /// and its unit.
@@ -37,50 +32,23 @@ impl Duration {
     /// The length of time `text` writes, such as "7d", where it is one.
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
-        if let Some(number) = text.strip_suffix("ms") {
-            return digits(number)
-                .filter(|millis| *millis > 0)
-                .map(|millis| Self(SignedDuration::from_millis(millis)));
-        }
-        let unit = text.chars().last()?;
-        let number = digits(text.get(..text.len() - 1)?)?;
-        let seconds = match unit {
-            's' => SECOND,
-            'm' => MINUTE,
-            'h' => HOUR,
-            'd' => DAY,
-            'w' => WEEK,
-            _ => return None,
-        };
-        number
-            .checked_mul(seconds)
-            .filter(|seconds| *seconds > 0)
-            .map(|seconds| Self(SignedDuration::from_secs(seconds)))
+        Lasting::parse(text)
+            .map(|lasting| lasting.0)
+            .filter(|length| !length.is_zero())
+            .map(Self)
     }
 
     /// The length of time as a config writes it, in its largest whole
-    /// unit, such as "90d"; `parse` reads it back.
+    /// unit, such as "90d", and "0s" for none; `parse` reads it back.
     #[must_use]
     pub fn written(self) -> String {
-        let millis = self.0.as_millis();
-        let seconds = self.0.as_secs();
-        if millis % 1000 != 0 {
-            return format!("{millis}ms");
+        let written = time::write(self.0.unsigned_abs());
+        if self.0.is_negative() {
+            format!("-{written}")
+        } else {
+            written
         }
-        let (count, unit) = [(WEEK, 'w'), (DAY, 'd'), (HOUR, 'h'), (MINUTE, 'm')]
-            .into_iter()
-            .find(|(unit, _)| seconds % unit == 0)
-            .map_or((seconds, 's'), |(length, unit)| (seconds / length, unit));
-        format!("{count}{unit}")
     }
-}
-
-/// The number `text` writes in decimal digits alone, with no sign.
-fn digits(text: &str) -> Option<i64> {
-    if !text.bytes().all(|byte| byte.is_ascii_digit()) {
-        return None;
-    }
-    text.parse().ok()
 }
 
 /// What reads a length of time from a config's text: how it parses one,
@@ -122,25 +90,18 @@ impl Lasting {
     /// is one.
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
-        let none = text
-            .strip_suffix("ms")
-            .or_else(|| text.strip_suffix(['s', 'm', 'h', 'd', 'w']))
-            .is_some_and(|number| !number.is_empty() && number.bytes().all(|byte| byte == b'0'));
-        if none {
-            return Some(Self(SignedDuration::ZERO));
+        if text.bytes().any(|byte| byte.is_ascii_whitespace()) {
+            return None;
         }
-        Duration::parse(text).map(|duration| Self(duration.0))
+        let length = time::read(text).ok()?;
+        SignedDuration::try_from(length).ok().map(Self)
     }
 
-    /// The length of time as a config writes it: "0s" for none, and else
-    /// as a [`Duration`] writes it; `parse` reads it back.
+    /// The length of time as a config writes it, as a [`Duration`] writes
+    /// it; `parse` reads it back.
     #[must_use]
     pub fn written(self) -> String {
-        if self.0.is_zero() {
-            "0s".to_owned()
-        } else {
-            Duration(self.0).written()
-        }
+        Duration(self.0).written()
     }
 }
 
@@ -179,6 +140,11 @@ mod tests {
             assert_eq!(Duration::parse(&duration.written()), Some(duration));
         }
         assert_eq!(Duration(SignedDuration::from_hours(48)).written(), "2d");
+        assert_eq!(Duration(SignedDuration::ZERO).written(), "0s");
+        assert_eq!(
+            Duration(SignedDuration::from_millis(-1500)).written(),
+            "-1500ms"
+        );
     }
 
     #[test]
@@ -213,6 +179,10 @@ mod tests {
             "-1d",
             "+5m",
             "1.5h",
+            "30 m",
+            " 30m",
+            "30m\n",
+            "9007199254741s",
             "99999999999999999w",
         ] {
             assert_eq!(Duration::parse(text), None, "{text}");
@@ -259,7 +229,9 @@ mod tests {
             Lasting::parse("10s"),
             Some(Lasting(SignedDuration::from_secs(10)))
         );
-        for text in ["", "s", "ms", "0", "0y", "-0s", "+0s", "0.0s", "1.5s", "10"] {
+        for text in [
+            "", "s", "ms", "0", "0y", "-0s", "+0s", "0.0s", "1.5s", "10", " 0s", "0 s",
+        ] {
             assert_eq!(Lasting::parse(text), None, "{text}");
         }
         assert_eq!(

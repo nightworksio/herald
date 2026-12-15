@@ -14,6 +14,7 @@ fn data(members: &[Value]) -> Response {
         .map(|(index, member)| (format!("m{index}"), member.clone()))
         .collect();
     Response {
+        most: usize::MAX,
         status: 200,
         headers: Headers::new(),
         body: Some(json!({ "data": data }).to_string().into_bytes()),
@@ -199,6 +200,7 @@ fn a_member_github_names_no_repository_for_fails_alone_and_a_failed_request_fail
     for (status, header) in [(200, "X-RateLimit-Remaining"), (403, "Retry-After")] {
         let value = if status == 200 { "0" } else { "60" };
         let limited = ScriptedHttp::new(vec![Response {
+            most: usize::MAX,
             status,
             headers: Headers::received(vec![(header.to_owned(), value.to_owned())]),
             body: Some(br#"{"errors":[{"message":"API rate limit exceeded"}]}"#.to_vec()),
@@ -518,6 +520,7 @@ fn a_member_watched_for_edits_is_asked_its_notes_and_read_in_full_once_one_chang
 
 fn projects(nodes: &[Value]) -> Response {
     Response {
+        most: usize::MAX,
         status: 200,
         headers: Headers::new(),
         body: Some(

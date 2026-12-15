@@ -29,8 +29,8 @@ pub use dyn_store::{DynActions, DynActivity, DynLinkKeys, DynPulls, DynRecalls, 
 pub use erased::{Boxed, DynMarkers, Erased};
 pub use heard::{Heard, Noted, Passed, Requested, Stored, Touched};
 pub use http::{
-    ADDRESSED, Answered, Answering, Asking, Base, LATE, OUT_OF_REACH, Unread, out_of_reach,
-    request, signed, whole,
+    ADDRESSED, Answered, Answering, Asking, Base, LATE, OUT_OF_REACH, Unread, out_of_reach, signed,
+    whole,
 };
 pub use infer::{Binding, DynInfer, Infer, InferError, Inference};
 pub use keyring::{Keyring, KnownKey};

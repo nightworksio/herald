@@ -653,7 +653,7 @@ impl Interacts for Interacting {
                     .ok()
             })
             .map(|body| {
-                herald_ports::request(Method::Post, SecretText::plain(url.clone()))
+                Request::new(Method::Post, SecretText::plain(url.clone()))
                     .identified(USER_AGENT)
                     .header("Content-Type", SecretText::plain(JSON))
                     .body(body)

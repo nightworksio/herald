@@ -20,6 +20,7 @@ herald-store-git-branch.workspace = true
 herald-wire.workspace = true
 jiff.workspace = true
 lunarlight-egress.workspace = true
+lunarlight-files.workspace = true
 lunarlight-secret.workspace = true
 schemars.workspace = true
 serde.workspace = true

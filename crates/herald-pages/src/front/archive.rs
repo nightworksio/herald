@@ -6,7 +6,7 @@ use std::fmt::Write as _;
 
 use super::announced::{Told, entries};
 use super::{archived, closed, opened};
-use crate::html::escaped;
+use crate::html::HTML;
 
 /// Where the archive is served, under the server's base: each feed's at
 /// this, then its name.
@@ -47,14 +47,14 @@ impl Archive<'_> {
             let _ = write!(
                 out,
                 "<li><a href=\"{}\"{current}>{}</a></li>",
-                escaped(&archived(self.base, name)),
-                escaped(name)
+                HTML.escape(&archived(self.base, name)),
+                HTML.escape(name)
             );
         }
         let _ = writeln!(
             out,
             "</ul></nav>\n<section aria-labelledby=\"announced\"><h2 id=\"announced\">{}</h2>",
-            escaped(self.feed)
+            HTML.escape(self.feed)
         );
         if self.told.is_empty() {
             out.push_str("<p class=\"soft\">This page of the feed holds no public entry.</p>\n");
@@ -64,16 +64,16 @@ impl Archive<'_> {
         if let Some(older) = self.older {
             onward.push(format!(
                 "<a href=\"{}?before={older}\" rel=\"next\">Older entries</a>",
-                escaped(&archived(self.base, self.feed))
+                HTML.escape(&archived(self.base, self.feed))
             ));
         }
         onward.push(format!(
             "<a href=\"{}/\">The front page</a>",
-            escaped(self.base)
+            HTML.escape(self.base)
         ));
         onward.push(format!(
             "<a href=\"{}\">This feed as JSON</a>",
-            escaped(&self.json)
+            HTML.escape(&self.json)
         ));
         let _ = writeln!(
             out,

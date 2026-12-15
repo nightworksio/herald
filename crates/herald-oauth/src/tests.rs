@@ -236,7 +236,7 @@ fn a_sign_in_is_a_sealed_form_accepting_json_alone() {
         Some("application/json")
     );
     assert!(header(&request, "User-Agent").is_some());
-    assert_eq!(request.most, TOKEN_ANSWER);
+    assert_eq!(request.most, Some(TOKEN_ANSWER));
     assert!(request.sealed);
     assert_eq!(body(&request), "a=b");
 }
@@ -429,7 +429,7 @@ fn a_google_sign_in_holding_its_credentials_empty_as_a_preview_does_is_written_w
         "grant_type=refresh_token&client_id=client.apps&refresh_token=&client_secret="
     );
     assert!(previewed.sealed);
-    assert_eq!(previewed.most, TOKEN_ANSWER);
+    assert_eq!(previewed.most, Some(TOKEN_ANSWER));
     let sent = google::refreshing(
         "client.apps",
         Some(&Secret::named("CLIENT", "c")),

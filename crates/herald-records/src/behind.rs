@@ -296,7 +296,7 @@ impl<H: Http> Sql for Behind<H> {
                 .collect::<Result<_, _>>()?,
         };
         let body = serde_json::to_vec(&asked).map_err(StoreError::unavailable)?;
-        let request = herald_ports::request(Method::Post, SecretText::plain(&self.url))
+        let request = lunarlight_http::Request::new(Method::Post, SecretText::plain(&self.url))
             .bearing(self.token.clone())
             .header("Content-Type", SecretText::plain(media::JSON))
             .accepting(media::JSON)

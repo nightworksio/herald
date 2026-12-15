@@ -26,6 +26,7 @@ fn repository() -> Repository {
 
 fn answer(status: u16, body: &Value) -> Response {
     Response {
+        most: usize::MAX,
         status,
         headers: Headers::received(vec![("etag".to_owned(), format!("\"{status}\""))]),
         body: Some(body.to_string().into_bytes()),
@@ -710,6 +711,7 @@ fn a_forgejo_poll_lists_by_limit_and_links_the_milestone_under_the_repository() 
 #[test]
 fn a_rate_limit_on_any_milestone_read_stops_the_poll_as_one() {
     let limited = Response {
+        most: usize::MAX,
         status: 429,
         headers: Headers::received([("retry-after", "60")]),
         body: Some(Vec::new()),

@@ -98,6 +98,7 @@ fn a_refused_read_is_no_train_unless_it_is_the_rate_limit() {
     trains(&http, &mut pulls).unwrap();
     assert_eq!(pulls[0].queue, None);
     let spent = Response {
+        most: usize::MAX,
         status: 403,
         headers: Headers::received([("ratelimit-remaining", "0")]),
         body: Some(b"{}".to_vec()),

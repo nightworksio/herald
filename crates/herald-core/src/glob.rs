@@ -83,40 +83,6 @@ impl Glob {
     }
 }
 
-/// Whether the whole of `text` matches `parts` in turn, each a run of any
-/// characters where `any` says so and otherwise one character it `takes`.
-pub(crate) fn wildcards<P>(
-    parts: &[P],
-    any: impl Fn(&P) -> bool,
-    takes: impl Fn(&P, char) -> bool,
-    text: &[char],
-) -> bool {
-    let mut matched = vec![true];
-    matched.resize(text.len() + 1, false);
-    for part in parts {
-        matched = if any(part) {
-            let mut reached = false;
-            matched
-                .iter()
-                .map(|&before| {
-                    reached |= before;
-                    reached
-                })
-                .collect()
-        } else {
-            std::iter::once(false)
-                .chain(
-                    matched
-                        .iter()
-                        .zip(text)
-                        .map(|(&before, &character)| before && takes(part, character)),
-                )
-                .collect()
-        };
-    }
-    matched.last().copied().unwrap_or_default()
-}
-
 impl fmt::Display for Glob {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.written)

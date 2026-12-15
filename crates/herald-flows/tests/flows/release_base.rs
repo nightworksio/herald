@@ -254,6 +254,7 @@ fn herald_queue_prints_a_private_base_branch_only_with_private() {
 fn an_unchanged_base_branch_is_read_on_its_kept_validators_and_not_again() {
     let tagged = |url: String, status: u16, body: &str, etag: &str| {
         let response = Response {
+            most: usize::MAX,
             status,
             headers: lunarlight_http::Headers::received(vec![("etag".to_owned(), etag.to_owned())]),
             body: Some(body.as_bytes().to_vec()),

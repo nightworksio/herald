@@ -29,6 +29,7 @@ fn asking(http: &ScriptedHttp, cursor: Option<&Cursor>) -> Asked {
 
 fn answer(status: u16, body: &serde_json::Value) -> Response {
     Response {
+        most: usize::MAX,
         status,
         headers: Headers::received(vec![("ETag".to_owned(), "\"new\"".to_owned())]),
         body: Some(body.to_string().into_bytes()),
@@ -85,6 +86,7 @@ fn a_changed_listing_is_read_with_its_new_validators_and_a_failure_is_refused() 
 #[test]
 fn a_rate_limited_listing_stops_as_one() {
     let limited = Response {
+        most: usize::MAX,
         status: 403,
         headers: Headers::received([("X-RateLimit-Remaining", "0")]),
         body: Some(Vec::new()),

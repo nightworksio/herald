@@ -51,6 +51,7 @@ pub(super) struct World {
 
 pub(super) fn answer(status: u16, body: &Value) -> Response {
     Response {
+        most: usize::MAX,
         status,
         headers: Headers::new(),
         body: if body.is_null() {
@@ -204,6 +205,7 @@ impl State {
                 headers.push(("Lambda-Runtime-Deadline-Ms".to_owned(), deadline));
             }
             return Ok(Response {
+                most: usize::MAX,
                 status: 200,
                 headers: Headers::received(headers),
                 body: Some(event.to_string().into_bytes()),

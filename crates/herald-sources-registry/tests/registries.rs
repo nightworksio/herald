@@ -39,6 +39,7 @@ mod registries {
 
     fn answer(status: u16, body: &str) -> Response {
         Response {
+            most: usize::MAX,
             status,
             headers: Headers::received(vec![
                 ("ETag".to_owned(), "\"6abc0fc9-14ab6\"".to_owned()),
@@ -334,9 +335,9 @@ mod registries {
             unversioned(&plain.to_string()),
             head("https://registry.npmjs.org/left-pad")
         );
-        assert_eq!(plain.most, herald_ports::Outbound::BODY);
+        assert_eq!(plain.most, Some(herald_ports::Outbound::BODY));
         let crate_read = package(Registry::CratesIo, "herald", None).versions_request(None, None);
-        assert_eq!(crate_read.most, herald_wire::PARSE_LIMIT);
+        assert_eq!(crate_read.most, Some(herald_wire::PARSE_LIMIT));
     }
 
     #[test]

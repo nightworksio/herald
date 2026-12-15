@@ -1,7 +1,7 @@
-use std::fmt::{self, Write as _};
+use std::fmt;
 use std::str::FromStr;
 
-use lunarlight_crypto::encode_base64url;
+use lunarlight_crypto::{decode_hex, encode_base64url, encode_hex};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use sha2::{Digest, Sha256};
 
@@ -103,42 +103,15 @@ impl Key {
 
 impl fmt::Display for Key {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&hex(&self.0))
+        f.write_str(&encode_hex(&self.0))
     }
-}
-
-/// `bytes` in lowercase hex.
-#[must_use]
-pub fn hex(bytes: &[u8]) -> String {
-    bytes.iter().fold(String::new(), |mut text, byte| {
-        let _ = write!(text, "{byte:02x}");
-        text
-    })
-}
-
-/// The bytes `text` spells in hex, in either case; nothing where it spells
-/// none.
-#[must_use]
-pub fn unhex(text: &str) -> Option<Vec<u8>> {
-    if text.is_empty() || !text.len().is_multiple_of(2) {
-        return None;
-    }
-    text.as_bytes()
-        .chunks(2)
-        .map(|pair| {
-            std::str::from_utf8(pair)
-                .ok()
-                .filter(|pair| pair.bytes().all(|byte| byte.is_ascii_hexdigit()))
-                .and_then(|pair| u8::from_str_radix(pair, 16).ok())
-        })
-        .collect()
 }
 
 /// The SHA-256 of `text`, in lowercase hex: what identifies a thing that
 /// names itself nowhere else.
 #[must_use]
 pub fn digest(text: &str) -> String {
-    hex(&Sha256::digest(text.as_bytes()))
+    encode_hex(&Sha256::digest(text.as_bytes()))
 }
 
 /// The PKCE challenge of `verifier`: its SHA-256 in base64url without
@@ -168,7 +141,7 @@ impl FromStr for Key {
         if !lowercase || text.len() != SHA256_HEX_DIGITS {
             return Err(NotAKey);
         }
-        unhex(text)
+        decode_hex(text)
             .and_then(|bytes| bytes.try_into().ok())
             .map(Self)
             .ok_or(NotAKey)
@@ -248,7 +221,7 @@ mod tests {
     #[test]
     fn a_key_hands_out_the_bytes_it_displays() {
         let key = key("route", "identity");
-        assert_eq!(hex(key.as_bytes()), key.to_string());
+        assert_eq!(encode_hex(key.as_bytes()), key.to_string());
     }
 
     #[test]

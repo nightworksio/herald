@@ -267,7 +267,8 @@ async fn a_body_up_to_the_cap_is_read_and_a_larger_one_refused() {
     ])
     .await;
     let http = http(&base);
-    let request = || herald_ports::request(Method::Get, SecretText::plain(format!("{base}/")));
+    let request =
+        || lunarlight_http::Request::new(Method::Get, SecretText::plain(format!("{base}/")));
     assert_eq!(
         http.answer(request()).await.unwrap().whole().len(),
         Outbound::BODY
@@ -275,7 +276,7 @@ async fn a_body_up_to_the_cap_is_read_and_a_larger_one_refused() {
     assert_eq!(
         http.answer(request()).await,
         Err(Unread::Larger {
-            most: Outbound::BODY_MOST,
+            most: Outbound::BODY,
             status: 200
         })
     );
@@ -415,12 +416,13 @@ async fn a_response_is_read_no_further_than_the_config_s_body() {
         ..Outbound::default()
     };
     let http = NativeHttp::new(Reach::new([base.as_str()]).unwrap(), &outbound).unwrap();
-    let request = || herald_ports::request(Method::Get, SecretText::plain(format!("{base}/")));
+    let request =
+        || lunarlight_http::Request::new(Method::Get, SecretText::plain(format!("{base}/")));
     assert_eq!(http.answer(request()).await.unwrap().whole(), b"abcd");
     assert_eq!(
         http.answer(request()).await,
         Err(Unread::Larger {
-            most: Outbound::BODY_MOST,
+            most: 4,
             status: 200
         })
     );

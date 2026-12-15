@@ -72,7 +72,7 @@ impl<H: Http + Send> CacheRecords<'_, H> {
     }
 
     async fn call(&self, method: &str, body: &serde_json::Value) -> Result<Response, StoreError> {
-        let request = herald_ports::request(
+        let request = Request::new(
             Method::Post,
             SecretText::plain(format!("{}{SERVICE}{method}", self.cache.results)),
         )
@@ -109,7 +109,7 @@ impl<H: Http + Send> CacheRecords<'_, H> {
                 StoreError::unreadable(&found.matched_key, "not a generation of herald's records")
             })?;
         let url = Secret::named(SIGNED, found.signed_download_url);
-        let request = herald_ports::request(Method::Get, SecretText::secret(url.clone()));
+        let request = Request::new(Method::Get, SecretText::secret(url.clone()));
         let downloaded = self.blob(request, url.expose()).await?;
         let mut generation: Generation = read(&found.matched_key, &downloaded)?;
         generation.number = number;
@@ -132,7 +132,7 @@ impl<H: Http + Send> CacheRecords<'_, H> {
         let bytes = encoded("the cache's generation", generation)?;
         let size = bytes.len();
         let url = Secret::named(SIGNED, reserved.signed_upload_url);
-        let request = herald_ports::request(Method::Put, SecretText::secret(url.clone()))
+        let request = Request::new(Method::Put, SecretText::secret(url.clone()))
             .header("x-ms-blob-type", SecretText::plain("BlockBlob"))
             .header(
                 "Content-Type",

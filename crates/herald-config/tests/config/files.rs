@@ -107,6 +107,34 @@ fn every_file_the_config_names_outside_its_directory_is_refused_unread() {
     }
 }
 
+#[cfg(not(windows))]
+#[test]
+fn a_file_named_with_a_backslash_or_a_drive_is_refused_unread_saying_why() {
+    for table in TABLES {
+        for (written, file, why) in [
+            (
+                r"templates\\body.md",
+                r"templates\body.md",
+                "it holds a `\\`",
+            ),
+            (
+                "C:body.md",
+                "C:body.md",
+                "it starts at the root of a file system",
+            ),
+        ] {
+            let (loaded, asked) = loading(&naming(table, written), "");
+            let error = loaded.unwrap_err();
+            assert!(asked.is_empty(), "{table} {file}: read {asked:?}");
+            assert!(error.contains(file), "{table} {file}: {error}");
+            assert!(
+                error.contains(&format!("the path leaves its directory: {why}")),
+                "{table} {file}: {error}"
+            );
+        }
+    }
+}
+
 /// A host that lists `/etc/herald` and `/srv/herald` for `[files] allowed`
 /// to reach, where `/etc/herald/linked` leads to `/etc/ssh`, answering each
 /// file it is asked for, named in `asked`, with `answer`.

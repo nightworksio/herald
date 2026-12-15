@@ -51,7 +51,7 @@ fn webhook() -> Value {
         "rawPath": "/hooks/cli",
         "rawQueryString": "",
         "headers": {
-            "x-hub-signature-256": format!("sha256={}", herald_core::hex(&signature)),
+            "x-hub-signature-256": format!("sha256={}", lunarlight_crypto::encode_hex(&signature)),
             "x-github-event": "release",
             "x-github-delivery": "d-1",
         },

@@ -1,6 +1,8 @@
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use herald_keys::{Public, subject};
+use lunarlight_crypto::Curve;
+use lunarlight_crypto::der::{Reader, Tag, whole};
 
 use super::*;
 
@@ -32,7 +34,7 @@ fn pem(der: &[u8]) -> String {
 }
 
 fn unhex(text: &str) -> Vec<u8> {
-    herald_core::unhex(text.trim()).unwrap()
+    lunarlight_crypto::decode_hex(text.trim()).unwrap()
 }
 
 fn sign(
@@ -67,7 +69,7 @@ fn an_hmac_is_rfc_4231_s_and_verifies_only_for_its_message_and_key() {
     let key = Secret::named("K", "Jefe");
     let mac = sign(Algorithm::HmacSha256, &key, b"what do ya want for nothing?").unwrap();
     assert_eq!(
-        herald_core::hex(&mac),
+        lunarlight_crypto::encode_hex(&mac),
         "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"
     );
     assert!(verify(
@@ -113,10 +115,10 @@ fn an_ed25519_signature_verifies_under_its_public_key_only() {
 #[test]
 fn an_rsa_key_github_hands_out_as_pkcs1_signs_as_its_pkcs8_does() {
     let der = unhex(RSA);
-    let (inner, _) = herald_core::der::element(&der, herald_core::der::SEQUENCE).unwrap();
-    let (_, inner) = herald_core::der::element(inner, herald_core::der::INTEGER).unwrap();
-    let (_, inner) = herald_core::der::element(inner, herald_core::der::SEQUENCE).unwrap();
-    let (pkcs1, _) = herald_core::der::element(inner, herald_core::der::OCTET_STRING).unwrap();
+    let mut inner = Reader::new(whole(&der, Tag::SEQUENCE).unwrap());
+    inner.element(Tag::INTEGER).unwrap();
+    inner.element(Tag::SEQUENCE).unwrap();
+    let pkcs1 = inner.element(Tag::OCTET_STRING).unwrap();
     let armoured = format!(
         "-----BEGIN RSA PRIVATE KEY-----\n{}\n-----END RSA PRIVATE KEY-----\n",
         STANDARD.encode(pkcs1)
@@ -150,20 +152,25 @@ fn an_rsa_signature_verifies_under_its_public_key_only() {
 }
 
 #[test]
-fn a_secret_that_is_not_a_key_for_the_algorithm_is_named() {
+fn a_secret_that_holds_no_key_is_unread_and_named() {
     for (algorithm, value) in [
         (Algorithm::Ed25519, "not base64 at all!"),
         (Algorithm::Ed25519, "aGVsbG8="),
         (Algorithm::RsaPkcs1Sha256, "aGVsbG8="),
         (Algorithm::RsaPkcs1Sha256, "!!"),
     ] {
+        let key = Secret::named("NOT_A_KEY", value);
+        let refused = sign(algorithm, &key, b"m").unwrap_err();
         assert_eq!(
-            sign(algorithm, &Secret::named("NOT_A_KEY", value), b"m"),
-            Err(CryptoError::WrongKey {
-                algorithm,
-                name: Some("NOT_A_KEY".to_owned())
-            }),
+            refused,
+            CryptoError::Unread(PrivateKey::from_pem(&key).unwrap_err()),
             "{algorithm:?} {value}"
+        );
+        assert!(
+            refused
+                .to_string()
+                .starts_with("the key NOT_A_KEY cannot be read: "),
+            "{refused}"
         );
     }
 }
@@ -235,7 +242,13 @@ fn a_key_ring_reads_no_pair_of_is_refused() {
     )
     .unwrap();
     let ec = PrivateKey::from_pkcs8(Secret::named("EC", ec.as_ref().to_vec())).unwrap();
-    assert_eq!(pollster::block_on(signer.public(&ec)).err(), refused("EC"));
+    assert_eq!(
+        pollster::block_on(signer.public(&ec)).err(),
+        Some(CryptoError::UnsupportedKey {
+            kind: KeyKind::Ec(Curve::P256),
+            name: Some("EC".to_owned())
+        })
+    );
 }
 
 #[test]
@@ -343,11 +356,6 @@ fn a_public_key_is_published_as_a_subject_public_key_info() {
     );
     for (algorithm, key) in [
         (Algorithm::HmacSha256, Secret::named("HMAC", "shared")),
-        (
-            Algorithm::RsaPkcs1Sha256,
-            Secret::named("NOT_A_KEY", "nope"),
-        ),
-        (Algorithm::Ed25519, Secret::named("NOT_A_KEY", "nope")),
         (Algorithm::Ed25519, Secret::named("RSA", pem(&der))),
     ] {
         assert_eq!(
@@ -356,6 +364,13 @@ fn a_public_key_is_published_as_a_subject_public_key_info() {
                 algorithm,
                 name: key.name().map(str::to_owned)
             })
+        );
+    }
+    for algorithm in [Algorithm::RsaPkcs1Sha256, Algorithm::Ed25519] {
+        let key = Secret::named("NOT_A_KEY", "nope");
+        assert_eq!(
+            public(algorithm, &key),
+            Err(CryptoError::Unread(PrivateKey::from_pem(&key).unwrap_err()))
         );
     }
 }

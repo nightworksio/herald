@@ -72,7 +72,7 @@ fn typesafe_is_asked_every_question_as_a_choice_of_the_state() {
         request.url.expose().as_str(),
         "https://models.example/v1/systemone"
     );
-    assert_eq!(request.most, 1_000);
+    assert_eq!(request.most, Some(1_000));
     assert_eq!(
         headers(&request),
         [

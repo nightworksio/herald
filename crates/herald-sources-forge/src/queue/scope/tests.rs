@@ -11,6 +11,7 @@ use super::*;
 
 fn answer(status: u16, body: &Value) -> Response {
     Response {
+        most: usize::MAX,
         status,
         headers: Headers::received(vec![("ETag".to_owned(), "\"e\"".to_owned())]),
         body: Some(body.to_string().into_bytes()),

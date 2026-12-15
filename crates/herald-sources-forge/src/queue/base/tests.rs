@@ -12,6 +12,7 @@ fn answer(status: u16, body: &Value) -> Response {
 
 fn tagged(status: u16, body: &Value, etag: Option<&str>) -> Response {
     Response {
+        most: usize::MAX,
         status,
         headers: Headers::received(etag.map(|etag| ("etag".to_owned(), etag.to_owned()))),
         body: Some(body.to_string().into_bytes()),

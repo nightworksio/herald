@@ -421,8 +421,7 @@ impl Images {
     fn get(&self, url: String) -> Request {
         authorized(
             Forge::GitHub,
-            herald_ports::request(Method::Get, SecretText::plain(url))
-                .at_most(self.options.reading().parse),
+            Request::new(Method::Get, SecretText::plain(url)).at_most(self.options.reading().parse),
             self.token.as_ref(),
         )
     }
@@ -666,7 +665,7 @@ impl ImageVersions {
     fn get(&self, url: String) -> Request {
         authorized(
             Forge::GitHub,
-            herald_ports::request(Method::Get, SecretText::plain(url)).at_most(self.reading.parse),
+            Request::new(Method::Get, SecretText::plain(url)).at_most(self.reading.parse),
             self.token.as_ref(),
         )
     }

@@ -28,7 +28,7 @@ const DISCOVERY: &str = "https://herald.peer.example/.well-known/herald";
 pub(super) fn seeded(seed: &str) -> Secret<String> {
     let der = [
         &PKCS8_ED25519[..],
-        &herald_core::unhex(seed.trim()).unwrap(),
+        &lunarlight_crypto::decode_hex(seed.trim()).unwrap(),
     ]
     .concat();
     Secret::named(

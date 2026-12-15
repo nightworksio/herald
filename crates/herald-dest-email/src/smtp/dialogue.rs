@@ -1,4 +1,5 @@
-use herald_core::{Facts, Sent, Waits, base64_of};
+use herald_core::{Facts, Sent, Waits};
+use lunarlight_crypto::encode_base64;
 use lunarlight_secret::{Secret, SecretText};
 
 use crate::message::{Position, Written};
@@ -231,7 +232,7 @@ impl Auth {
 
 /// A secret holding `value` in base64, named as `named`.
 fn encoded(named: &Secret<String>, value: &[u8]) -> Secret<String> {
-    Secret::named_if(named.name(), base64_of(value))
+    Secret::named_if(named.name(), encode_base64(value))
 }
 
 /// What a session does next.
@@ -420,7 +421,7 @@ impl<'a> Session<'a> {
                 self.at = At::LoggingIn;
                 Act::Say(SecretText::plain(format!(
                     "{}\r\n",
-                    base64_of(username.as_bytes())
+                    encode_base64(username.as_bytes())
                 )))
             }
             (Auth::Xoauth2 { .. }, 334) => {

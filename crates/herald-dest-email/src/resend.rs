@@ -60,7 +60,7 @@ impl Resend {
 
     /// A request to `path`, carrying its key.
     fn authorised(&self, method: Method, path: &str) -> Request {
-        herald_ports::request(method, SecretText::plain(format!("{}{path}", self.url)))
+        Request::new(method, SecretText::plain(format!("{}{path}", self.url)))
             .identified(USER_AGENT)
             .accepting("application/json")
             .bearing(self.key.clone())

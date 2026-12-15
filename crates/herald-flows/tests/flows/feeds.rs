@@ -15,7 +15,9 @@ use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
 use lunarlight_crypto::Signer;
 use lunarlight_rand::Random;
 
-use crate::harness::{Failing, Fault, NOON, Script, event, healthy, outcome};
+use crate::harness::{
+    BAD_UNREAD, Failing, Fault, NOON, RSA_NO_ED25519, Script, event, healthy, outcome,
+};
 use crate::serving::{Broken, NEW_KEY, NEW_SEED, Signing};
 
 /// Why an event that is not public enters no feed.
@@ -345,13 +347,11 @@ fn a_tombstone_the_store_cannot_read_or_write_stops_the_route() {
 
 #[test]
 fn an_envelope_no_key_can_prove_or_too_long_to_fit_stops_the_route() {
-    for key in ["HERALD_KEY_RSA", "BAD"] {
+    for (key, why) in [("HERALD_KEY_RSA", RSA_NO_ED25519), ("BAD", BAD_UNREAD)] {
         let world = World::new(key, "");
         assert_eq!(
             stop(&world.announced(&event("v1"))),
-            &Stop::Proof(format!(
-                "the key {key} is not a key EdDSA signs or verifies with; give an Ed25519 key"
-            )),
+            &Stop::Proof(why.to_owned()),
             "{key}"
         );
         assert_eq!(world.feed(), Feed::default());

@@ -21,6 +21,7 @@ fn repository() -> Repository {
 
 fn answer(status: u16, body: &Value, etag: Option<&str>) -> Response {
     Response {
+        most: usize::MAX,
         status,
         headers: Headers::received(
             etag.map(|etag| vec![("etag".to_owned(), etag.to_owned())])
@@ -566,6 +567,7 @@ fn a_poll_reads_pull_requests_back_by_their_link_until_a_page_holds_one_it_had_r
     let second = "https://api.github.com/repos/o/r/pulls?state=all&sort=updated&direction=desc&per_page=30&page=2";
     let http = ScriptedHttp::new(vec![
         Response {
+            most: usize::MAX,
             headers: Headers::received(vec![(
                 "Link".to_owned(),
                 format!("<{second}>; rel=\"next\""),
@@ -602,6 +604,7 @@ fn a_poll_reads_pull_requests_back_by_their_link_until_a_page_holds_one_it_had_r
     assert_eq!(found.reached[KEPT].to_string(), "2026-11-18T10:00:00Z");
     assert!(!found.cut);
     let first = ScriptedHttp::new(vec![Response {
+        most: usize::MAX,
         headers: Headers::received(vec![(
             "Link".to_owned(),
             format!("<{second}>; rel=\"next\""),

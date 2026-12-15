@@ -8,7 +8,6 @@ use std::collections::BTreeMap;
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use herald_config::{Uses, load};
-use herald_core::der::{BIT_STRING, INTEGER, SEQUENCE, element};
 use herald_crypto::keygen::{Bits, rsa_key};
 use herald_crypto::{RingSigner, RingVerifier};
 use herald_flows::{Admission, Answered, Budget, Inbound, Keys, Ports, Serving, Webhooks};
@@ -17,6 +16,7 @@ use herald_records::MemoryKeyring;
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner, FakeStore};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_crypto::Algorithm;
+use lunarlight_crypto::der::{Reader, Tag, bits, whole};
 use lunarlight_http::{Headers, Http, HttpError, Request, Response};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
@@ -51,12 +51,12 @@ struct Pair {
 
 fn pair() -> Pair {
     let made = rsa_key(Bits::Rsa2048).unwrap();
-    let (spki, _) = element(&made.public, SEQUENCE).unwrap();
-    let (_, rest) = element(spki, SEQUENCE).unwrap();
-    let (bits, _) = element(rest, BIT_STRING).unwrap();
-    let (public, _) = element(&bits[1..], SEQUENCE).unwrap();
-    let (modulus, rest) = element(public, INTEGER).unwrap();
-    let (exponent, _) = element(rest, INTEGER).unwrap();
+    let mut spki = Reader::new(whole(&made.public, Tag::SEQUENCE).unwrap());
+    spki.element(Tag::SEQUENCE).unwrap();
+    let key = spki.element(Tag::BIT_STRING).and_then(bits).unwrap();
+    let mut public = Reader::new(whole(key, Tag::SEQUENCE).unwrap());
+    let modulus = public.element(Tag::INTEGER).unwrap();
+    let exponent = public.element(Tag::INTEGER).unwrap();
     Pair {
         private: Secret::named("the test's RSA key", made.private.as_str()),
         listed: (

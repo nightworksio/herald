@@ -651,6 +651,7 @@ fn a_registry_that_lists_no_dates_in_order_is_never_read_back() {
 #[test]
 fn a_crates_io_page_that_names_no_next_page_ends_the_read() {
     let last = Response {
+        most: usize::MAX,
         status: 200,
         headers: Headers::new(),
         body: Some(

@@ -5,9 +5,9 @@
 
 use std::fmt::Write as _;
 
-use herald_core::{Escaping, itself};
+use herald_core::{itself, unreserved};
 
-use crate::html::escaped;
+use crate::html::HTML;
 
 mod announced;
 mod archive;
@@ -86,7 +86,7 @@ impl Front<'_> {
                 out,
                 "<section aria-labelledby=\"discovery\"><h2 id=\"discovery\">Found by other heralds</h2>\
                  <p><a href=\"{}\">The discovery document</a> names this instance's API, software and keys.</p></section>",
-                escaped(discovery)
+                HTML.escape(discovery)
             );
         }
         if !self.feeds.is_empty() {
@@ -97,9 +97,9 @@ impl Front<'_> {
                 let _ = write!(
                     out,
                     "<li><a href=\"{}\">{}</a> · <a href=\"{}\">JSON</a></li>",
-                    escaped(&archived(self.base, &feed.text)),
-                    escaped(&feed.text),
-                    escaped(&feed.href)
+                    HTML.escape(&archived(self.base, &feed.text)),
+                    HTML.escape(&feed.text),
+                    HTML.escape(&feed.href)
                 );
             }
             out.push_str("</ul></section>\n");
@@ -131,24 +131,24 @@ impl Front<'_> {
 /// Where the archive of the feed `name` is, under `base`.
 #[must_use]
 pub fn archived(base: &str, name: &str) -> String {
-    format!("{base}{RELEASES}/{}", Escaping::UNRESERVED.escape(name))
+    format!("{base}{RELEASES}/{}", unreserved(name))
 }
 
 /// A page's opening under `base`, through its folio: its head, its style,
 /// and its header naming `domain`, or herald where none is named, its
 /// title led by `part` where one is given.
 fn opened(base: &str, domain: Option<&str>, part: Option<&str>) -> String {
-    let mark = escaped(&format!("{base}{MARK}"));
-    let crab = escaped(&format!("{base}{CRAB}"));
+    let mark = HTML.escape(&format!("{base}{MARK}")).into_owned();
+    let crab = HTML.escape(&format!("{base}{CRAB}")).into_owned();
     let heading = domain.map_or_else(
         || itself::NAME.to_owned(),
-        |domain| escaped(domain).replace('.', ".<wbr>"),
+        |domain| HTML.escape(domain).replace('.', ".<wbr>"),
     );
     let title = part
         .into_iter()
         .chain(domain)
         .chain([itself::NAME])
-        .map(escaped)
+        .map(|text| HTML.escape(text))
         .collect::<Vec<_>>()
         .join(" | ");
     format!(
@@ -189,8 +189,8 @@ fn listed(out: &mut String, (id, heading, told): (&str, &str, &str), links: &[Li
         let _ = write!(
             out,
             "<li><a href=\"{}\">{}</a></li>",
-            escaped(&link.href),
-            escaped(&link.text)
+            HTML.escape(&link.href),
+            HTML.escape(&link.text)
         );
     }
     out.push_str("</ul></section>\n");

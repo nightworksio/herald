@@ -295,6 +295,7 @@ impl<'s> Weighing<'s> {
                     status,
                     headers: Headers::new(),
                     body: None,
+                    most: 0,
                 };
                 read.page(&answer, &held.items)
             }

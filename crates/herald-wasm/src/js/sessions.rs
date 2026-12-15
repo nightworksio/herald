@@ -7,7 +7,7 @@ use herald_core::DestinationName;
 use herald_flows::{Job, Place, Taker};
 use js_sys::{Function, Promise};
 use lunarlight_clock::{Timeout, Timer};
-use lunarlight_egress::{Egress, NoResolver, Policy, Unkept};
+use lunarlight_egress::{Egress, NoResolver, Outward, Policy, Unkept};
 use lunarlight_egress_workers::Workers;
 use lunarlight_http::HttpError;
 use lunarlight_socket::{DynWebSocket, Handshake, WebSockets};
@@ -51,7 +51,7 @@ pub(crate) fn socket_policy(silence: Duration) -> Policy {
         connect: Timeout::new(silence).unwrap_or(Policy::STANDARD.connect),
         ..Policy::STANDARD
     }
-    .internal_allowed()
+    .outward(Outward::InternalAllowed)
 }
 
 impl WebSockets for JsSockets {

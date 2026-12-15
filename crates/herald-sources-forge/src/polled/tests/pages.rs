@@ -22,6 +22,7 @@ fn created(tag: &str, at: &str) -> Value {
 
 fn linked(body: &Value, next: &str) -> Response {
     Response {
+        most: usize::MAX,
         headers: Headers::received(vec![("Link".to_owned(), format!("<{next}>; rel=\"next\""))]),
         ..answer(200, body, None)
     }

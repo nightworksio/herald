@@ -4,19 +4,9 @@ use std::time::Duration;
 
 use herald_core::{Sent, Waits, status};
 use jiff::SignedDuration;
-use lunarlight_http::{Http, HttpError, Method, Request, Response, UnansweredKind};
+use lunarlight_http::{Http, HttpError, Request, Response, UnansweredKind};
 use lunarlight_secret::{Secret, SecretText};
 use zeroize::Zeroize as _;
-
-use crate::outbound::Outbound;
-
-/// A request with no headers and no body, reading as much of its
-/// response's body as herald lets any request read, which each connection
-/// narrows to its config's `body`.
-#[must_use]
-pub fn request(method: Method, url: SecretText) -> Request {
-    Request::new(method, url).at_most(Outbound::BODY_MOST)
-}
 
 /// `wait` as herald measures a wait; none where it is too long to measure.
 #[must_use]
@@ -256,7 +246,7 @@ pub enum Unread {
     /// The response's body is larger than the request reads, so none of it
     /// is held.
     Larger {
-        /// The most bytes the request reads.
+        /// The most bytes the response was read within.
         most: usize,
         /// The response's status code.
         status: u16,
@@ -292,17 +282,17 @@ impl fmt::Display for Unread {
 
 impl std::error::Error for Unread {}
 
-/// `response`, to a request that reads at most `most` bytes of its body,
-/// where it holds its body whole.
+/// `response`, where it holds its body whole.
 ///
 /// # Errors
 ///
-/// [`Unread::Larger`] where its body is longer than the request reads.
-pub fn whole(response: Response, most: usize) -> Result<Response, Unread> {
+/// [`Unread::Larger`] where its body is longer than the ceiling it was
+/// read within.
+pub fn whole(response: Response) -> Result<Response, Unread> {
     match response.body {
         Some(_) => Ok(response),
         None => Err(Unread::Larger {
-            most,
+            most: response.most,
             status: response.status,
         }),
     }
@@ -322,9 +312,8 @@ pub trait Answering: Http {
 
 impl<H: Http + ?Sized> Answering for H {
     fn answer(&self, request: Request) -> impl Future<Output = Result<Response, Unread>> + Send {
-        let most = request.most;
         let sent = self.send(request);
-        async move { whole(sent.await?, most) }
+        async move { whole(sent.await?) }
     }
 }
 

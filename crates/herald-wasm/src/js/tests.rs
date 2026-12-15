@@ -24,7 +24,7 @@ use wasm_bindgen_futures::JsFuture;
 use wasm_bindgen_test::wasm_bindgen_test;
 
 use super::bindings::HostObject;
-use super::crypto::{WebSigner, WebVerifier};
+use super::crypto::WorkerCrypto;
 use super::herald::{Given, Herald, Hosted};
 use super::host::{JsHost, sql_at};
 use super::sessions::{JsTaker, JsTimer, socket_policy};
@@ -206,7 +206,7 @@ const ED25519: &str = include_str!("../../fixtures/ed25519-rfc8410-pkcs8.test.he
 const ED25519_SPKI: &str = "MCowBQYDK2VwAyEAGb9ECWmEzf6FQbrBZ9w7lshQhqowtrbLDFw4rXAxZuE=";
 
 fn unhex(text: &str) -> Vec<u8> {
-    herald_core::unhex(text.trim()).unwrap()
+    lunarlight_crypto::decode_hex(text.trim()).unwrap()
 }
 
 fn pem(der: &[u8]) -> String {
@@ -246,21 +246,25 @@ fn the_host_waits_between_sendings_on_its_own_timer() {
     assert!(hosted().timer().is_some());
 }
 
+fn crypto() -> WorkerCrypto {
+    WorkerCrypto::default()
+}
+
 #[wasm_bindgen_test]
 async fn an_hmac_is_rfc_4231_s_and_verifies_only_for_its_message() {
     let message = b"what do ya want for nothing?";
     let key = Secret::named("K", "Jefe");
-    let mac = signature(&WebSigner, Algorithm::HmacSha256, &key, message)
+    let mac = signature(&crypto(), Algorithm::HmacSha256, &key, message)
         .await
         .unwrap();
     assert_eq!(
-        herald_core::hex(&mac),
+        lunarlight_crypto::encode_hex(&mac),
         "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"
     );
-    assert!(verified(&WebVerifier, Algorithm::HmacSha256, b"Jefe", message, &mac).await);
-    assert!(!verified(&WebVerifier, Algorithm::HmacSha256, b"Jefe", b"else", &mac).await);
+    assert!(verified(&crypto(), Algorithm::HmacSha256, b"Jefe", message, &mac).await);
+    assert!(!verified(&crypto(), Algorithm::HmacSha256, b"Jefe", b"else", &mac).await);
     assert_eq!(
-        public_half(&WebSigner, Algorithm::HmacSha256, &key).await,
+        public_half(&crypto(), Algorithm::HmacSha256, &key).await,
         Err(CryptoError::WrongKey {
             algorithm: Algorithm::HmacSha256,
             name: Some("K".to_owned())
@@ -268,7 +272,7 @@ async fn an_hmac_is_rfc_4231_s_and_verifies_only_for_its_message() {
     );
     let shared = SharedKey::from_text(&key).unwrap();
     assert_eq!(
-        WebVerifier
+        crypto()
             .verify(
                 Algorithm::HmacSha512,
                 VerifyingKey::Shared(&shared),
@@ -276,42 +280,39 @@ async fn an_hmac_is_rfc_4231_s_and_verifies_only_for_its_message() {
                 &mac
             )
             .await,
-        Err(CryptoError::Unsupported {
-            algorithm: Algorithm::HmacSha512
-        })
+        Ok(false)
     );
 }
 
 #[wasm_bindgen_test]
 async fn an_ed25519_key_publishes_rfc_8410_s_public_key_and_verifies_its_own_signature() {
     let key = Secret::named("ED", pem(&unhex(ED25519)));
-    let public = public_half(&WebSigner, Algorithm::Ed25519, &key)
+    let public = public_half(&crypto(), Algorithm::Ed25519, &key)
         .await
         .unwrap();
     assert_eq!(public, STANDARD.decode(ED25519_SPKI).unwrap());
-    let signed = signature(&WebSigner, Algorithm::Ed25519, &key, b"note")
+    let signed = signature(&crypto(), Algorithm::Ed25519, &key, b"note")
         .await
         .unwrap();
     let raw = &public[12..];
-    assert!(verified(&WebVerifier, Algorithm::Ed25519, raw, b"note", &signed).await);
-    assert!(!verified(&WebVerifier, Algorithm::Ed25519, raw, b"other", &signed).await);
-    assert!(!verified(&WebVerifier, Algorithm::Ed25519, b"short", b"note", &signed).await);
+    assert!(verified(&crypto(), Algorithm::Ed25519, raw, b"note", &signed).await);
+    assert!(!verified(&crypto(), Algorithm::Ed25519, raw, b"other", &signed).await);
+    assert!(!verified(&crypto(), Algorithm::Ed25519, b"short", b"note", &signed).await);
     assert_eq!(
         signature(
-            &WebSigner,
+            &crypto(),
             Algorithm::Ed25519,
             &Secret::named("BAD", "not a key!"),
             b"note"
         )
         .await,
-        Err(CryptoError::WrongKey {
-            algorithm: Algorithm::Ed25519,
-            name: Some("BAD".to_owned())
-        })
+        Err(CryptoError::Unread(
+            PrivateKey::from_pem(&Secret::named("BAD", "not a key!")).unwrap_err()
+        ))
     );
     let private = PrivateKey::from_pem(&key).unwrap();
     assert_eq!(
-        WebSigner
+        crypto()
             .sign(
                 Algorithm::RsaPkcs1Sha256,
                 SigningKey::Private(&private),
@@ -326,17 +327,18 @@ async fn an_ed25519_key_publishes_rfc_8410_s_public_key_and_verifies_its_own_sig
 }
 
 #[wasm_bindgen_test]
-async fn a_key_web_crypto_signs_nothing_with_is_refused_and_still_gives_its_public_half() {
+async fn a_key_web_crypto_signs_nothing_with_is_refused_and_gives_no_public_half() {
     let fake = herald_testing::rsa_key("FAKE", 4);
-    let name = Some("FAKE".to_owned());
+    let refused = Err(CryptoError::Refused {
+        name: Some("FAKE".to_owned()),
+    });
     assert_eq!(
-        signature(&WebSigner, Algorithm::RsaPkcs1Sha256, &fake, b"note").await,
-        Err(CryptoError::Refused { name })
+        signature(&crypto(), Algorithm::RsaPkcs1Sha256, &fake, b"note").await,
+        refused
     );
-    let public = PublicKey::rsa(&[4, 4, 4, 4, 4, 4, 4, 1], &[1, 0, 1]).unwrap();
     assert_eq!(
-        public_half(&WebSigner, Algorithm::RsaPkcs1Sha256, &fake).await,
-        Ok(public.to_spki())
+        public_half(&crypto(), Algorithm::RsaPkcs1Sha256, &fake).await,
+        refused
     );
 }
 
@@ -347,12 +349,12 @@ async fn a_sealed_value_opens_only_under_its_key_purpose_and_bound_data_as_ring_
     let opened = |sealing, sealed: Vec<u8>| {
         let key = key.clone();
         async move {
-            opened_with(&WebSigner, &key, sealing, &sealed)
+            opened_with(&crypto(), &key, sealing, &sealed)
                 .await
                 .map(|opened| opened.expose().clone())
         }
     };
-    let sealed = sealed_with(&WebSigner, &key, token, b"ghs_minted")
+    let sealed = sealed_with(&crypto(), &key, token, b"ghs_minted")
         .await
         .unwrap();
     assert_eq!(sealed.len(), NONCE_LENGTH + 10 + TAG_LENGTH);
@@ -377,31 +379,32 @@ async fn a_sealed_value_opens_only_under_its_key_purpose_and_bound_data_as_ring_
         Ok(b"ghs_minted".to_vec())
     );
     let chacha = token.with_cipher(Cipher::ChaCha20Poly1305);
+    let sealed_chacha = sealed_with(&crypto(), &key, chacha, b"ghs_minted")
+        .await
+        .unwrap();
     assert_eq!(
-        sealed_with(&WebSigner, &key, chacha, b"ghs_minted").await,
-        Err(CryptoError::Unsealable {
-            name: Some("APP".to_owned())
-        })
+        opened(chacha, sealed_chacha).await,
+        Ok(b"ghs_minted".to_vec())
     );
     assert_eq!(opened(chacha, sealed).await, refused);
 }
 
 #[wasm_bindgen_test]
 fn the_host_draws_as_many_random_bytes_as_asked_and_each_draw_anew() {
-    let first = WebSigner.bytes(32).unwrap();
+    let first = crypto().bytes(32).unwrap();
     assert_eq!(first.len(), 32);
-    assert_ne!(WebSigner.bytes(32).unwrap(), first);
+    assert_ne!(crypto().bytes(32).unwrap(), first);
 }
 
 #[wasm_bindgen_test]
 async fn an_rsa_key_publishes_its_spki_and_verifies_through_its_pkcs1() {
     let key = Secret::named("RSA", pem(&unhex(RSA)));
-    let public = public_half(&WebSigner, Algorithm::RsaPkcs1Sha256, &key)
+    let public = public_half(&crypto(), Algorithm::RsaPkcs1Sha256, &key)
         .await
         .unwrap();
     assert_eq!(public, PublicKey::from_pem(RSA_SPKI).unwrap().to_spki());
     let signed = signature(
-        &WebSigner,
+        &crypto(),
         Algorithm::RsaPkcs1Sha256,
         &key,
         b"(request-target): post /inbox",
@@ -411,7 +414,7 @@ async fn an_rsa_key_publishes_its_spki_and_verifies_through_its_pkcs1() {
     let pkcs1 = &public[24..];
     assert!(
         verified(
-            &WebVerifier,
+            &crypto(),
             Algorithm::RsaPkcs1Sha256,
             pkcs1,
             b"(request-target): post /inbox",

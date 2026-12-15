@@ -202,10 +202,9 @@ impl Model {
     /// to sign where it is signed.
     fn request(&self, path: &str, body: &Value) -> Request {
         let base = self.base.trim_end_matches('/');
-        let request =
-            herald_ports::request(Method::Post, SecretText::plain(format!("{base}{path}")))
-                .body(body.to_string())
-                .at_most(self.most);
+        let request = Request::new(Method::Post, SecretText::plain(format!("{base}{path}")))
+            .body(body.to_string())
+            .at_most(self.most);
         if self.signed_by().is_some() {
             return request;
         }

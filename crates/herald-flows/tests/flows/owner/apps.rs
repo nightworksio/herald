@@ -6,6 +6,7 @@ use lunarlight_crypto::{Sealer, Sealing, Signer};
 use lunarlight_rand::Random;
 
 use super::*;
+use crate::harness::BAD_UNREAD;
 use crate::serving::{Broken, Signing};
 
 const LOOKUP: &str = "/orgs/nightworksio/installation";
@@ -178,12 +179,17 @@ fn an_owner_whose_app_mints_no_token_is_not_polled_that_round_and_says_why() {
     ));
     let unsigned = installed("BAD");
     assert_eq!(
-        round(&unsigned, &connected(&unsigned, &Script::default()), &store, NOON),
+        round(
+            &unsigned,
+            &connected(&unsigned, &Script::default()),
+            &store,
+            NOON
+        ),
         [(
             None,
-            Sweep::Stopped(Stop::Source(
-                "the GitHub App herald's private key signs nothing: the key BAD is not a key RS256 signs or verifies with; give an RSA key".to_owned()
-            ))
+            Sweep::Stopped(Stop::Source(format!(
+                "the GitHub App herald's private key signs nothing: {BAD_UNREAD}"
+            )))
         )]
     );
     let healed = Script::default();

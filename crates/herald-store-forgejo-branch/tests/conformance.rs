@@ -81,6 +81,7 @@ mod conformance {
 
     fn answer(status: u16, body: &Value) -> Response {
         Response {
+            most: usize::MAX,
             status,
             headers: lunarlight_http::Headers::new(),
             body: if body.is_null() {

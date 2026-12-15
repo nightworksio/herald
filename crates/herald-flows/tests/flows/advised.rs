@@ -158,6 +158,7 @@ fn queued(config: &Config, store: &Failing, answers: &[(String, u16, String)]) -
 
 fn answer(body: String, next: Option<String>) -> Response {
     Response {
+        most: usize::MAX,
         status: 200,
         headers: lunarlight_http::Headers::received(
             next.map(|next| vec![("link".to_owned(), format!("<{next}>; rel=\"next\""))])

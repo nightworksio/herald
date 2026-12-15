@@ -428,7 +428,7 @@ pub(crate) fn key() -> Key {
 pub(crate) fn signed(secret: &str, body: &[u8]) -> String {
     format!(
         "sha256={}",
-        herald_core::hex(&[format!("HmacSha256|{secret}|").as_bytes(), body].concat())
+        lunarlight_crypto::encode_hex(&[format!("HmacSha256|{secret}|").as_bytes(), body].concat())
     )
 }
 

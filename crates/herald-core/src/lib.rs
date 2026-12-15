@@ -102,13 +102,12 @@ pub use bounds::{
     WriteAttempts,
 };
 pub use bump::{
-    Bump, BumpPattern, BumpSize, Bumped, Bumper, Moved, NotABumpPattern, bumped, dependabot,
-    read_bump, read_moved,
+    Bump, BumpPattern, BumpSize, Bumped, Bumper, Moved, bumped, dependabot, read_bump, read_moved,
 };
 pub use chosen::{Chosen, Matches};
 pub use chunk::{Room, chunk, size};
 pub use claim_pattern::ClaimPattern;
-pub use credentials::{STAND_IN, base64_of, basic, bot_or_webhook};
+pub use credentials::{basic, bot_or_webhook};
 pub use cursor::{Cursor, Polled, Proof, Tombstone, Unheld, fresh, fresh_since};
 pub use decide::{
     Answer, Decided, LONGEST_OPTION, MOST_OPTIONS, Options, Question, Slot, decided, state,
@@ -139,7 +138,7 @@ pub use interact::{
     Subscribe, Unchosen, Worded, announced, chosen, completions, every_command, worded,
 };
 pub use kept::RecordKind;
-pub use key::{Identity, Key, NotAKey, RouteId, SHA256_HEX_DIGITS, challenge, digest, hex, unhex};
+pub use key::{Identity, Key, NotAKey, RouteId, SHA256_HEX_DIGITS, challenge, digest};
 pub use kind::{
     ACTION, ACTOR, ALERT_LINK, ATTEMPT, AUTHOR, Attribute, AttributeSpec, AttributeType, BASE, BOT,
     BRANCH, CHANGELOG_LINK, COMMIT, CONCLUSION, CREATOR, DRAFT, DUE, ECOSYSTEM, ENTRY_LINK,
@@ -198,17 +197,17 @@ pub use queue::{
     Loaded, Loads, MOST_ADVISED_REPORTS, MOST_ADVISORIES, MOST_ADVISORIES_ALLOWED,
     MOST_ADVISORY_REPOSITORIES, MOST_AREA_GLOB, MOST_AREA_GLOBS, MOST_AREA_NAME, MOST_AREA_PATH,
     MOST_AREAS, MOST_AREAS_READ, MOST_BASES, MOST_BLOCKER_LABELS, MOST_CAPACITY_REPOSITORIES,
-    MOST_CODEOWNERS, MOST_CODEOWNERS_LINES, MOST_CODEOWNERS_LOOKUPS, MOST_CODEOWNERS_PATTERN,
-    MOST_CODEOWNERS_READ, MOST_FLIPS, MOST_FORGE_TEAMS, MOST_HEADER_MILESTONES,
-    MOST_HEADER_REPOSITORIES, MOST_HELD_CHECKS, MOST_HOLDS, MOST_ISSUE_ROWS, MOST_KEPT_FAILED,
-    MOST_LEAST_TEAM, MOST_LINE_OWNERS, MOST_LOGIN, MOST_RULE_COMPILED, MOST_RULES_COMPILED,
-    MOST_TEAM_MEMBERS, MOST_TEAMS, Mergeable, Milestoned, OpenIssue, OpenMilestone, Outcome,
-    Overviews, Owned, Printed, Pull, PullKey, QueueEntry, QueueState, RECALLED,
-    RELEASE_PLEASE_HEAD, RULES_CACHE, Ran, Read, Readiness, Reason, Reconciled, Release,
-    ReleasePull, RepositoryKey, Review, Reviewed, Row, Rows, Rules, Running, SHORTEST_LOAD_WINDOW,
-    Showing, Since, Skipped, Surface, Team, TeamMember, Teams, Triage, Turn, Unread, Unshown,
-    Verdict, View, WITHHELD, Withheld, Zoning, advises, board, grouped, header_asked, heading,
-    joined, joined_checks, overlaps, rows, teams_reach, teams_reach_each,
+    MOST_CODEOWNERS, MOST_CODEOWNERS_LINES, MOST_CODEOWNERS_LOOKUPS, MOST_CODEOWNERS_READ,
+    MOST_FLIPS, MOST_FORGE_TEAMS, MOST_HEADER_MILESTONES, MOST_HEADER_REPOSITORIES,
+    MOST_HELD_CHECKS, MOST_HOLDS, MOST_ISSUE_ROWS, MOST_KEPT_FAILED, MOST_LEAST_TEAM,
+    MOST_LINE_OWNERS, MOST_LOGIN, MOST_RULE_COMPILED, MOST_RULES_COMPILED, MOST_TEAM_MEMBERS,
+    MOST_TEAMS, Mergeable, Milestoned, OpenIssue, OpenMilestone, Outcome, Overviews, Owned,
+    Printed, Pull, PullKey, QueueEntry, QueueState, RECALLED, RELEASE_PLEASE_HEAD, Ran, Read,
+    Readiness, Reason, Reconciled, Release, ReleasePull, RepositoryKey, Review, Reviewed, Row,
+    Rows, Rules, Running, SHORTEST_LOAD_WINDOW, Showing, Since, Skipped, Surface, Team, TeamMember,
+    Teams, Triage, Turn, Unread, Unshown, Verdict, View, WITHHELD, Withheld, Zoning, advises,
+    board, grouped, header_asked, heading, joined, joined_checks, overlaps, rows, teams_reach,
+    teams_reach_each,
 };
 pub use quiet::{
     QUIET_MOST, QUIET_MOST_ALLOWED, Quiet, QuietDeliver, QuietEdits, QuietWindow, Urgent, WEEKEND,
