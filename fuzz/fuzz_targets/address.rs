@@ -5,8 +5,8 @@
 #![no_main]
 
 use herald_core::{Address, socket_under, under_domain, unreserved, web_url};
-use lunarlight_http::percent;
 use libfuzzer_sys::fuzz_target;
+use lunarlight_http::percent;
 
 const DOMAINS: [&str; 2] = ["slack.com", "discord.gg"];
 
