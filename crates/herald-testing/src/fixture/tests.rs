@@ -184,21 +184,33 @@ fn a_failed_send_records_nothing() {
     assert_eq!(recorder.fixture(&Scrub::default()), Ok(Fixture::default()));
 }
 
-/// Answers every request with a body longer than it reads.
-struct Longer;
+/// Answers every request with the same four bytes, as much as it reads.
+struct Long;
 
-impl Http for Longer {
-    async fn send(&self, _: Request) -> Result<Response, HttpError> {
-        Ok(Response::new(200, lunarlight_http::Headers::new(), b"long".to_vec()).within(1))
+impl Http for Long {
+    async fn send(&self, request: Request) -> Result<Response, HttpError> {
+        Ok(
+            Response::new(200, lunarlight_http::Headers::new(), b"long".to_vec())
+                .within(request.most),
+        )
     }
 }
 
 #[test]
 fn a_response_longer_than_its_request_reads_is_handed_back_unrecorded() {
-    let recorder = Recorder::new(Longer);
-    let response = pollster::block_on(recorder.send(message("hi"))).unwrap();
-    assert_eq!((response.status, response.body), (200, None));
-    assert_eq!(recorder.fixture(&Scrub::default()), Ok(Fixture::default()));
+    let recorder = Recorder::new(Long);
+    let shorter = pollster::block_on(recorder.send(message("hi").at_most(1))).unwrap();
+    assert_eq!((shorter.status, shorter.body), (200, None));
+    assert_eq!(
+        recorder.fixture(&Scrub::default()).unwrap().exchanges.len(),
+        0
+    );
+    let whole = pollster::block_on(recorder.send(message("hi"))).unwrap();
+    assert_eq!(whole.body, Some(b"long".to_vec()));
+    assert_eq!(
+        recorder.fixture(&Scrub::default()).unwrap().exchanges.len(),
+        1
+    );
 }
 
 #[test]

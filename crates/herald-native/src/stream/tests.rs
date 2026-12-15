@@ -104,6 +104,40 @@ async fn tls_that_a_server_never_begins_is_given_up_on_after_the_connect_bound()
 }
 
 #[tokio::test]
+async fn an_upgrade_a_server_never_answers_is_given_up_on_after_the_bound() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let held = tokio::spawn(async move { listener.accept().await.unwrap() });
+    let mut stream = streams(SignedDuration::from_millis(50))
+        .open("localhost", port, Opening::StartTls)
+        .await
+        .unwrap();
+    let upgraded = stream.start_tls().await;
+    assert!(
+        matches!(&upgraded, Err(error) if error.unanswered() == UnansweredKind::TimedOut && error.reason() == "TLS did not begin in time"),
+        "{upgraded:?}"
+    );
+    drop(held.await.unwrap());
+}
+
+#[tokio::test]
+async fn a_write_a_server_never_reads_is_given_up_on_after_the_bound() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let held = tokio::spawn(async move { listener.accept().await.unwrap() });
+    let mut stream = streams(SignedDuration::from_millis(100))
+        .open("127.0.0.1", port, Opening::StartTls)
+        .await
+        .unwrap();
+    let written = stream.write(SecretText::plain("x".repeat(64 << 20))).await;
+    assert!(
+        matches!(&written, Err(error) if error.unanswered() == UnansweredKind::TimedOut),
+        "{written:?}"
+    );
+    drop(held.await.unwrap());
+}
+
+#[tokio::test]
 async fn nothing_listening_is_no_connection() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();

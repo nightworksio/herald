@@ -111,6 +111,11 @@ the decisions above say:
   preview is told by the stand-in, and a run never holds an empty secret,
   as the environment reads one as missing.
 - The native client sends `HEAD`, which herald's former client refused.
+- A request the Worker's `fetch` failed on says it "broke off before it
+  answered", as Lunarlight's fetch client says it: `fetch` does not say
+  whether it connected, so the request may have been taken, as herald's
+  former client already read it, though it worded it "could not be
+  reached".
 
 ## Alternatives
 

@@ -177,6 +177,35 @@ async fn a_host_that_cannot_be_reached_says_why_with_its_url_redacted() {
 }
 
 #[tokio::test]
+async fn a_body_that_breaks_off_before_its_length_is_read_says_so() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let cut = tokio::spawn(async move {
+        let (mut stream, _) = listener.accept().await.unwrap();
+        let mut read = [0; 1024];
+        let _ = tokio::io::AsyncReadExt::read(&mut stream, &mut read).await;
+        tokio::io::AsyncWriteExt::write_all(
+            &mut stream,
+            b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nten bytes.",
+        )
+        .await
+        .unwrap();
+        drop(stream);
+    });
+    let sent = http(&base)
+        .send(Request::new(
+            Method::Get,
+            SecretText::plain(format!("{base}/")),
+        ))
+        .await;
+    let Err(error) = sent else {
+        panic!("{sent:?}");
+    };
+    assert!(!error.unanswered().unsent(), "{error}");
+    cut.await.unwrap();
+}
+
+#[tokio::test]
 async fn a_host_that_hangs_up_once_connected_may_have_taken_the_request() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
