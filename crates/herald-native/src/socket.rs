@@ -9,8 +9,8 @@ use lunarlight_socket::{DynWebSocket, Guarded, Handshake, Received, WebSocket, W
 use rustls::ClientConfig;
 use tokio::net::TcpStream;
 use tokio::time::{Instant, timeout, timeout_at};
-use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::protocol::{CloseFrame, WebSocketConfig};
+use tokio_tungstenite::tungstenite::{Error, Message};
 use tokio_tungstenite::{Connector, MaybeTlsStream, WebSocketStream};
 
 use crate::http::{BuildError, provider, tls};
@@ -38,6 +38,7 @@ pub struct NativeSocket {
     silence: Duration,
     heard: Instant,
     pinged: bool,
+    closed: bool,
 }
 
 impl NativeSockets {
@@ -83,6 +84,7 @@ impl WebSockets for NativeSockets {
             silence: self.silence,
             heard: Instant::now(),
             pinged: false,
+            closed: false,
         };
         Ok(Box::new(Guarded::socket(socket, &handshake)))
     }
@@ -109,6 +111,9 @@ impl WebSocket for NativeSocket {
     }
 
     async fn receive(&mut self) -> Result<Received, HttpError> {
+        if self.closed {
+            return Ok(Received::Closed(None));
+        }
         loop {
             let message = match timeout_at(self.heard + self.silence, self.stream.next()).await {
                 Err(_) if self.pinged => {
@@ -124,15 +129,21 @@ impl WebSocket for NativeSocket {
                     continue;
                 }
                 Ok(Some(Ok(message))) => message,
+                Ok(Some(Err(Error::ConnectionClosed | Error::AlreadyClosed)) | None) => {
+                    self.closed = true;
+                    return Ok(Received::Closed(None));
+                }
                 Ok(Some(Err(error))) => return Err(self.broken(error)),
-                Ok(None) => return Ok(Received::Closed(None)),
             };
             self.heard = Instant::now();
             self.pinged = false;
             return Ok(match message {
                 Message::Text(text) => Received::Text(text.as_str().to_owned()),
                 Message::Binary(bytes) => Received::Binary(bytes.to_vec()),
-                Message::Close(close) => Received::Closed(close.map(|close| u16::from(close.code))),
+                Message::Close(close) => {
+                    self.closed = true;
+                    Received::Closed(close.map(|close| u16::from(close.code)))
+                }
                 Message::Ping(_) | Message::Pong(_) | Message::Frame(_) => Received::Heard,
             });
         }
