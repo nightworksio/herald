@@ -554,6 +554,10 @@ the decisions above say:
 - A store that keeps its records in base64, the Actions cache and a
   Forgejo or git branch, says a record that is not base64 as `it is not
   base64`, where herald quoted the decoder's message.
+- The run's ID token is asked for and read by `lunarlight-ci`'s
+  `Asking`: any 2xx answer is read, where herald read a 200 alone; a
+  token that is not three base64url parts, or whose audience is not the
+  one asked for, is refused as it is read.
 
 ## Alternatives
 

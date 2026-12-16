@@ -143,6 +143,7 @@ const PORTS: &[&str] = &[
 const FLOWS: &[&str] = &[
     "futures-util",
     "jiff",
+    "lunarlight-ci",
     "lunarlight-clock",
     "lunarlight-crypto",
     "lunarlight-http",
@@ -231,6 +232,7 @@ const SOURCES: &[&str] = &[
 /// The outside crates the destinations layer may name.
 const DESTINATIONS: &[&str] = &[
     "jiff",
+    "lunarlight-ci",
     "lunarlight-crypto",
     "lunarlight-http",
     "lunarlight-secret",

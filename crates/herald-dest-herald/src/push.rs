@@ -12,6 +12,7 @@ use herald_kinds::{
 use herald_peers::discovery::inbox_of;
 use herald_peers::feed;
 use herald_ports::{Base, Boxed, DynMarkers, Unread};
+use lunarlight_ci::{GITHUB_REQUEST_TOKEN, GITHUB_REQUEST_URL};
 use lunarlight_http::{DynHttp, Method, Response};
 use lunarlight_secret::Secret;
 use schemars::JsonSchema;
@@ -186,10 +187,6 @@ pub enum IdTokenSource {
 impl PushOptions {
     /// Where the run's ID token is read where `id_tokens` is unset.
     pub const ID_TOKEN: &str = "HERALD_ID_TOKEN";
-    /// Where GitHub Actions takes a job's requests for ID tokens.
-    pub const ACTIONS_URL: &str = "ACTIONS_ID_TOKEN_REQUEST_URL";
-    /// What a job of GitHub Actions requests its ID tokens with.
-    pub const ACTIONS_TOKEN: &str = "ACTIONS_ID_TOKEN_REQUEST_TOKEN";
 
     /// The bytes an envelope takes at most where `envelope` is unset.
     pub const ENVELOPE: usize = feed::ENVELOPE;
@@ -263,7 +260,7 @@ impl PushOptions {
                     "id_tokens are read only with id_token = \"variables\"; set it, or leave id_tokens out",
                 ));
             }
-            (IdTokenSource::Actions, None) => [Self::ACTIONS_TOKEN, Self::ACTIONS_URL]
+            (IdTokenSource::Actions, None) => [GITHUB_REQUEST_TOKEN, GITHUB_REQUEST_URL]
                 .map(|secret| SecretRef {
                     secret: secret.to_owned(),
                 })

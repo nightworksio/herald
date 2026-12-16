@@ -118,10 +118,7 @@ fn a_push_on_github_actions_asks_for_a_fresh_id_token_for_each_push() {
     let named = |name: &str| SecretRef {
         secret: name.to_owned(),
     };
-    let (token, url) = (
-        named(PushOptions::ACTIONS_TOKEN),
-        named(PushOptions::ACTIONS_URL),
-    );
+    let (token, url) = (named(GITHUB_REQUEST_TOKEN), named(GITHUB_REQUEST_URL));
     assert_eq!(defaulted.credential(), Some(&token));
     assert_eq!(defaulted.reads(), vec![&url]);
     assert_eq!(defaulted.secret_refs(), vec![&token, &url]);
@@ -134,9 +131,9 @@ fn a_push_on_github_actions_asks_for_a_fresh_id_token_for_each_push() {
             audience: None,
         })
     );
-    let asking = Secret::named(PushOptions::ACTIONS_TOKEN, "t");
+    let asking = Secret::named(GITHUB_REQUEST_TOKEN, "t");
     let at = Secret::named(
-        PushOptions::ACTIONS_URL,
+        GITHUB_REQUEST_URL,
         "https://pipelines.actions.example/idtoken?api-version=2.0",
     );
     let reached = peered(&defaulted)
@@ -162,7 +159,7 @@ fn a_push_on_github_actions_asks_for_a_fresh_id_token_for_each_push() {
             "",
             (
                 asking.clone(),
-                vec![Secret::named(PushOptions::ACTIONS_URL, "not a url")],
+                vec![Secret::named(GITHUB_REQUEST_URL, "not a url")],
             ),
         )
         .unwrap();

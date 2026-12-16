@@ -7,8 +7,6 @@ use lunarlight_crypto::jws::Compact;
 use lunarlight_crypto::{
     Algorithm, Jwk, JwkSet, PublicKey, Verifier, decode_base64url, encode_base64url,
 };
-use lunarlight_http::percent::{self, Kept};
-use lunarlight_http::{Base, Plain};
 use lunarlight_webhook::openid::Rules;
 use lunarlight_webhook::{Refused, Timing};
 use schemars::JsonSchema;
@@ -17,12 +15,6 @@ use serde_json::{Map, Value};
 
 use crate::claim_pattern::ClaimPattern;
 use crate::{KeptToken, digest};
-
-/// What a request for an ID token names the audience it is meant for.
-const AUDIENCE: &str = "audience";
-
-/// What a CI's answer to a request for an ID token carries it under.
-const ANSWERED: &str = "value";
 
 /// What a key set herald writes lists the ids of its issuer's keys that are
 /// not endorsed for what herald takes under.
@@ -262,36 +254,6 @@ impl IdToken {
         "job_id",
         "ci_config_ref_uri",
     ];
-
-    /// What follows the address `url` a CI takes requests for ID tokens
-    /// at, so it is asked for one meant for `audience`: the audience as
-    /// the query's next part, or as the query where it has none, each byte
-    /// but RFC 3986's unreserved ones percent-encoded, as Lunarlight's
-    /// request for GitHub Actions' token writes it.
-    #[must_use]
-    pub fn asking(url: &str, audience: &str) -> String {
-        let joined = if url.contains('?') { '&' } else { '?' };
-        let audience = percent::encode(audience.as_bytes(), Kept::UNRESERVED);
-        format!("{joined}{AUDIENCE}={audience}")
-    }
-
-    /// Whether `url` is an address a CI may be asked for an ID token at,
-    /// as Lunarlight reads an endpoint a token is sent to: `https`, or
-    /// plain `http` to this machine alone, as a runner on it serves.
-    #[must_use]
-    pub fn askable(url: &str) -> bool {
-        Base::endpoint(url, Plain::Loopback).is_ok()
-    }
-
-    /// The token a CI's answer `body` to a request for one carries under
-    /// `value`, as GitHub Actions answers.
-    #[must_use]
-    pub fn answered(body: &[u8]) -> Option<String> {
-        match serde_json::from_slice::<Value>(body).ok()?.get(ANSWERED)? {
-            Value::String(token) => Some(token.clone()),
-            _ => None,
-        }
-    }
 
     /// Whether `text` is shaped as a compact JWS: three parts, two dots.
     #[must_use]
