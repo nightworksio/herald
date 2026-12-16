@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::io::Write;
 
 use herald_config::{App, Config};
-use herald_core::{Event, Printed, RouteId, SourceName, digest};
+use herald_core::{Event, Lines, Printed, RouteId, SourceName, digest};
 use herald_environment::SystemClock;
 use lunarlight_clock::Clock as _;
 use tokio::io::{AsyncRead, AsyncReadExt as _};
@@ -64,7 +64,7 @@ pub(crate) async fn announcing_event(
     connect: Connect<'_>,
     written: Written<'_>,
     out: &mut Logged<'_>,
-) -> Result<u8, String> {
+) -> Result<u8, Lines> {
     let app = written.app;
     let bytes = read(written.event, &mut tokio::io::stdin()).await?;
     let (named, event, _) = checked(config, app, &bytes, SystemClock.now())?;

@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::Path;
 
+use herald_core::Lines;
 use herald_sources_forge::Forge;
 use lunarlight_redact::Learned;
 use lunarlight_secret::Secret;
@@ -200,7 +201,7 @@ pub(crate) async fn importing(
     (vars, connect): (&BTreeMap<String, String>, Connect<'_>),
     answers: &mut (dyn AsyncBufRead + Send + Unpin),
     out: &mut dyn Write,
-) -> Result<u8, String> {
+) -> Result<u8, Lines> {
     let scrubber = herald_config::Log::default().scrubber();
     let out = &mut Scrubbing::new(out, scrubber.clone());
     let connector = connect
@@ -499,7 +500,7 @@ async fn finish(
     vars: &BTreeMap<String, String>,
     (connect, scrubber): (Connect<'_>, &Learned),
     asking: &mut Asking<'_>,
-) -> Result<u8, String> {
+) -> Result<u8, Lines> {
     let Read {
         imported,
         held,
@@ -517,7 +518,7 @@ async fn finish(
     let existing = match tokio::fs::read_to_string(path).await {
         Ok(text) => Some(text),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
-        Err(error) => return Err(format!("{path} could not be read: {error}")),
+        Err(error) => return Err(format!("{path} could not be read: {error}").into()),
     };
     let mut document = match &existing {
         Some(text) => crate::edited::document(text)?,
@@ -534,7 +535,7 @@ async fn finish(
         Some(_) => document.to_string(),
         None => format!("{SCHEMA}\n{document}"),
     };
-    crate::loaded(path, &text, vars).map_err(|why| format!("{why}\nNothing was written."))?;
+    crate::loaded(path, &text, vars).map_err(crate::unwritten)?;
     asking.say("");
     let _ = write!(asking.out, "{text}");
     let storable = |need: &Needed| storable(need, &held);
@@ -557,7 +558,7 @@ async fn finish(
         .confirmed(&format!("Write the import into {path}?"))
         .await
     {
-        asking.say("Nothing was written.");
+        asking.say(crate::UNWRITTEN);
         return Ok(STOPPED);
     }
     if Path::new(path).exists() {

@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 
 use herald_compose::Hosting;
 use herald_config::{Config, Uses};
-use herald_core::Printed;
 use herald_core::merging::{Method, Runs};
+use herald_core::{Lines, Printed};
 use herald_flows::BranchSaid;
 use herald_kinds::Source;
 
@@ -86,15 +86,22 @@ pub(super) async fn forge_said(
         .map_err(Some)?
         .merge_branch((name, printed))
         .await
+        .map_err(|why| why.map(Lines::from))
     }
     .await;
     let said = match read {
         Ok(said) => said,
         Err(why) => {
-            asking.say(&why.filter(|_| printed.prints_failures()).map_or_else(
-                || format!("{branch} was not read; --private, or [cli] private, prints why."),
-                |why| format!("{branch} was not read: {why}"),
-            ));
+            match why.filter(|_| printed.prints_failures()) {
+                Some(why) => {
+                    for part in why.parts() {
+                        asking.say(&format!("{branch} was not read: {part}"));
+                    }
+                }
+                None => asking.say(&format!(
+                    "{branch} was not read; --private, or [cli] private, prints why."
+                )),
+            }
             return None;
         }
     };

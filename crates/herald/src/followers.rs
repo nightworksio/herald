@@ -7,7 +7,7 @@ use std::io::Write;
 
 use herald_compose::{Host, Hosting, ServingOn, Through};
 use herald_config::{Config, Uses};
-use herald_core::{DestinationName, Sent, Subscription};
+use herald_core::{DestinationName, Lines, Sent, Subscription};
 use herald_flows::{Decision, FollowError, decide, followers};
 use herald_ports::{Keyring, Store};
 use lunarlight_clock::Clock as _;
@@ -86,7 +86,7 @@ pub(crate) async fn following(
     connect: Connect<'_>,
     following: &Following,
     out: &mut dyn Write,
-) -> Result<u8, String> {
+) -> Result<u8, Lines> {
     let composed = composed(
         config,
         vars,

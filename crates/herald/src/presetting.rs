@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::Path;
 
+use herald_core::Lines;
 use tokio::io::AsyncBufRead;
 use toml_edit::{ArrayOfTables, Item, Table};
 
@@ -19,7 +20,7 @@ pub(crate) async fn presetting(
     asked: &Presetting,
     answers: &mut (dyn AsyncBufRead + Send + Unpin),
     out: &mut dyn Write,
-) -> Result<u8, String> {
+) -> Result<u8, Lines> {
     let text = crate::text(path)?;
     let name = match asked {
         Presetting::Show { name } | Presetting::Eject { name, .. } => name,
@@ -47,7 +48,7 @@ pub(crate) async fn presetting(
         ))
         .await
     {
-        asking.say("Nothing was written.");
+        asking.say(crate::UNWRITTEN);
         return Ok(STOPPED);
     }
     crate::rewrite(path, ejected)?;
@@ -64,10 +65,9 @@ fn expanded(
     text: &str,
     name: &str,
     vars: &BTreeMap<String, String>,
-) -> Result<String, String> {
+) -> Result<String, Lines> {
     let directory = Path::new(path).parent().unwrap_or(Path::new(""));
-    let tables = herald_config::expansion(path, text, &Beside::new(directory, vars)?, name)
-        .map_err(|errors| errors.to_string())?;
+    let tables = herald_config::expansion(path, text, &Beside::new(directory, vars)?, name)?;
     Ok(tables.to_string())
 }
 

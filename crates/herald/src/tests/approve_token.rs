@@ -100,7 +100,8 @@ fn stored_from(setup: &Setup, world: &World, input: &str) -> (Result<u8, String>
         &connector,
         (&asked, &mut input.as_bytes()),
         &mut out,
-    ));
+    ))
+    .map_err(|why| why.to_string());
     (done, String::from_utf8(out).unwrap())
 }
 

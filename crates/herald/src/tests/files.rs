@@ -69,7 +69,7 @@ fn hosted(
     }
     let path = directory.join("herald.toml");
     fs::write(&path, text).unwrap();
-    crate::read(path.to_str().unwrap(), &listing(host))
+    crate::read(path.to_str().unwrap(), &listing(host)).map_err(|why| why.to_string())
 }
 
 /// An environment whose `HERALD_FILES_ALLOWED` lists `host`, empty where it

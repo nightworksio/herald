@@ -65,7 +65,8 @@ pub(super) fn asked_where(
         &asked,
         (&mut answers, &mut out),
         (|| random, trying),
-    ));
+    ))
+    .map_err(|why| why.to_string());
     (done, String::from_utf8(out).unwrap())
 }
 

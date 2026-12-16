@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use herald_config::{Config, Uses, Work};
-use herald_core::{Board, Printed, RouteId, RunKind, status};
+use herald_core::{Board, Lines, Printed, RouteId, RunKind, status};
 use herald_flows::{
     Admission, Budget, Connected, Entries, Handing, Housekept, Inbound, Job, Keys, Missed,
     Orphaned, Place, Ports, Presses, Publishing, Recorded, RefusalCounts, Requests, Room, Round,
@@ -138,14 +138,16 @@ where
     ///
     /// # Errors
     ///
-    /// Where the store, a secret or a base URL cannot be reached, saying why.
+    /// Where the store, a secret or a base URL cannot be reached, or a value
+    /// is still to fill, saying why: each secret it could not read and each
+    /// value still to fill on a line of its own.
     pub async fn new(
         host: H,
         config: Config,
         hosting: Hosting,
         uses: Uses,
         run: impl Into<String>,
-    ) -> Result<Self, String> {
+    ) -> Result<Self, Lines> {
         let config = config.on(hosting.name());
         Self::kept(host, config, uses, run.into(), Keeping::Stored(hosting)).await
     }
@@ -155,13 +157,14 @@ where
     ///
     /// # Errors
     ///
-    /// Where a secret or a base URL cannot be reached, saying why.
+    /// Where a secret or a base URL cannot be reached, or a value is still
+    /// to fill, saying why, as [`Composed::new`] says it.
     pub async fn dry(
         host: H,
         config: Config,
         uses: Uses,
         run: impl Into<String>,
-    ) -> Result<Self, String> {
+    ) -> Result<Self, Lines> {
         Self::kept(host, config, uses, run.into(), Keeping::Remembered).await
     }
 
@@ -171,7 +174,7 @@ where
         uses: Uses,
         run: String,
         keeping: Keeping,
-    ) -> Result<Self, String> {
+    ) -> Result<Self, Lines> {
         let (config, unfilled) = config.filled()?;
         let host = Arc::new(host);
         let made = Arc::new(AtomicUsize::new(0));
@@ -185,7 +188,7 @@ where
         let secrets = Kept::new(host.secrets(), &scrubber);
         let prepared = prepare(&config, &secrets, host.signer(), uses)
             .await
-            .map_err(|error| error.to_string())?
+            .map_err(|error| error.lines())?
             .asking(ASKS_MODELS)
             .in_repository(host.var(GITHUB_REPOSITORY).as_deref());
         let kind = keeping.run(uses);

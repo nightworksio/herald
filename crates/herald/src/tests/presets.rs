@@ -42,6 +42,7 @@ fn loaded(directory: &Path, preset: &str) -> Result<herald_config::Config, Strin
     let path = directory.join("herald.toml");
     fs::write(&path, CONFIG.replace("./presets/team.toml", preset)).unwrap();
     crate::read(path.to_str().unwrap(), &std::collections::BTreeMap::new())
+        .map_err(|why| why.to_string())
 }
 
 #[test]
@@ -97,7 +98,8 @@ fn presetting(
         asked,
         &mut answers,
         &mut out,
-    ));
+    ))
+    .map_err(|why| why.to_string());
     (done, String::from_utf8(out).unwrap())
 }
 

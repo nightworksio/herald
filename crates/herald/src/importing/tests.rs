@@ -180,7 +180,8 @@ fn import(
             &mut answers,
             &mut out,
         ))
-    });
+    })
+    .map_err(|why| why.to_string());
     Ran {
         result,
         out: String::from_utf8(out).unwrap(),

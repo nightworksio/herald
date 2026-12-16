@@ -9,7 +9,7 @@ use std::io::Write;
 
 use herald_compose::{Composed, Host, Hosting, KvAt, SqlAt, UNOFFERED, Unoffered};
 use herald_config::{Config, Uses};
-use herald_core::digest;
+use herald_core::{Lines, digest};
 use herald_crypto::{RingSigner, RingVerifier};
 use herald_environment::{EnvSecrets, SystemClock};
 use herald_native::{NativeSql, NativeStreams, Timeouts};
@@ -146,7 +146,7 @@ pub(crate) async fn composed<'a>(
     hosting: Hosting,
     uses: Uses,
     run: impl Into<String>,
-) -> Result<Composed<'a, Native<'a>>, String> {
+) -> Result<Composed<'a, Native<'a>>, Lines> {
     Composed::new(
         Native::new(vars, connect),
         config.clone(),

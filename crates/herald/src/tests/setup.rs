@@ -375,6 +375,7 @@ fn a_matrix_registration_holds_two_new_tokens_and_reaches_herald_by_destination(
         pollster::block_on(setup::set_up(
             &config, &vars, &NATIVE, &setting, random, &mut out,
         ))
+        .map_err(|why| why.to_string())
     };
     let made = || Some("t".to_owned());
     assert_eq!(

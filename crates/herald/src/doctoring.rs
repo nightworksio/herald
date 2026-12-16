@@ -11,7 +11,7 @@ use std::io::Write;
 use clap::{Args, ValueEnum};
 use herald_compose::{Composed, Host, Hosting, ServingOn, Through, told};
 use herald_config::{Config, Rotation, Uses};
-use herald_core::{Facts, web_url};
+use herald_core::{Facts, Lines, web_url};
 use herald_crypto::RingSigner;
 use herald_environment::{EnvSecrets, SystemClock};
 use herald_flows::{
@@ -443,7 +443,7 @@ async fn findings(
             Err(unpolled) => dry(Uses::Announces).await.inspect(|_| {
                 findings
                     .notes
-                    .push(format!("No source is asked, as {unpolled}."));
+                    .extend(because("No source is asked", &unpolled));
             }),
             polled => polled,
         };
@@ -469,7 +469,7 @@ async fn findings(
             }
             Err(why) => findings
                 .notes
-                .push(format!("No destination is asked, as {why}.")),
+                .extend(because("No destination is asked", &why)),
         }
         if config
             .destinations
@@ -492,6 +492,14 @@ async fn findings(
     findings
 }
 
+/// A note for each part of `why`: that `undone`, as that part says.
+pub(crate) fn because(undone: &str, why: &Lines) -> Vec<String> {
+    why.parts()
+        .iter()
+        .map(|part| format!("{undone}, as {part}."))
+        .collect()
+}
+
 /// Whether each session a destination of `config` holds is taken up,
 /// opened once through the sockets `herald server` opens, each waited on
 /// for at most `[server] silence`, with the secrets `vars` names and those
@@ -506,13 +514,13 @@ async fn sessions(
         let sockets = worded(NativeSockets::under(config.session_domains(), silence))?;
         let native = Native::new(vars, connect).holding(held.clone());
         let composed = Composed::dry(native, config.clone(), Uses::Serves, place(vars)).await?;
-        Ok::<_, String>(
+        Ok::<_, Lines>(
             opened_sessions(composed.connected(), &sockets, (&TokioTimer, silence)).await,
         )
     }
     .await
     .unwrap_or_else(|why| Findings {
-        notes: vec![format!("No session is opened, as {why}.")],
+        notes: because("No session is opened", &why),
         ..Findings::default()
     })
 }
@@ -525,7 +533,7 @@ async fn polling<'a>(
     (vars, held): (&'a BTreeMap<String, String>, &BTreeMap<String, String>),
     connect: Connect<'a>,
     hosting: Hosting,
-) -> Result<Composed<'a, Native<'a>>, String> {
+) -> Result<Composed<'a, Native<'a>>, Lines> {
     let native = Native::new(vars, connect).holding(held.clone());
     Composed::new(native, config.clone(), hosting, Uses::Polls, place(vars)).await
 }
@@ -541,7 +549,7 @@ async fn keeping(
     match polling(config, (vars, held), connect, hosting).await {
         Ok(composed) => composed.run(Keeping).await,
         Err(why) => Findings {
-            notes: vec![format!("No installation token is kept, as {why}.")],
+            notes: because("No installation token is kept", &why),
             ..Findings::default()
         },
     }
@@ -559,7 +567,7 @@ async fn rotating(
     match polling(config, (vars, held), connect, hosting).await {
         Ok(composed) => composed.run(Rotating).await,
         Err(why) => Findings {
-            notes: vec![format!("No peer's key set is read, as {why}.")],
+            notes: because("No peer's key set is read", &why),
             ..Findings::default()
         },
     }
@@ -664,7 +672,10 @@ pub(crate) async fn doctoring(
     if config.names_files {
         findings.notes.extend(crate::reach(path, vars));
     }
-    if let Ok(needs) = crate::text(path).and_then(|text| crate::needs(path, &text, vars)) {
+    if let Some(needs) = crate::text(path)
+        .ok()
+        .and_then(|text| crate::needs(path, &text, vars).ok())
+    {
         let granted = herald_config::granted(config, &needs);
         findings.notes.extend(crate::permissions::beyond(&granted));
     }
@@ -731,14 +742,13 @@ fn deployed(
 /// printed as JSON where `asked` says so; `None` where it prints lines.
 pub(crate) fn unread(
     asked: DoctorArgs,
-    message: &str,
+    message: &Lines,
     reach: Option<String>,
     out: &mut dyn Write,
 ) -> Option<u8> {
     (asked.format == Format::Json).then(|| {
-        let mistakes: Vec<String> = message.lines().map(ToOwned::to_owned).collect();
         let findings = Findings {
-            mistakes,
+            mistakes: message.parts().to_vec(),
             notes: reach.into_iter().collect(),
             ..Findings::default()
         };

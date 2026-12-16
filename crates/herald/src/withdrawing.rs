@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use herald_compose::told::{steps, why, withdrew};
 use herald_compose::{Host, Hosting, ServingOn, Through, Told};
 use herald_config::{Config, Uses};
-use herald_core::{Identity, RouteId};
+use herald_core::{Identity, Lines, RouteId};
 use herald_flows::{Announced, Outcome, Stop, Withdrawable, withdraw, withdrawable};
 use herald_ports::{Keyring, Store};
 
@@ -86,7 +86,7 @@ pub(crate) async fn withdrawing(
     connect: Connect<'_>,
     asked: Asked,
     out: &mut Logged<'_>,
-) -> Result<u8, String> {
+) -> Result<u8, Lines> {
     let composed = composed(
         config,
         vars,

@@ -20,7 +20,7 @@ use std::time::Duration;
 
 use clap::Parser as _;
 use herald_config::{Config, FILES_ALLOWED, Reach, Unread, Uses, Within, load_with};
-use herald_core::Printed;
+use herald_core::{Lines, Printed};
 use herald_environment::SystemClock;
 use herald_flows::{Announced, Chored, Outcome, Remembered, Stop, Sweep, Swept};
 use herald_native::random_secret;
@@ -78,7 +78,7 @@ use doctoring::{DoctorArgs, Doctoring};
 use herald_compose::Log;
 use herald_compose::told::{chored, polled_as, skipped, why};
 use herald_compose::{GITHUB_TOKEN, Hosting, Told};
-use output::{Logged, Scrubbing, hidden, masked, say, warned, warning};
+use output::{Logged, Scrubbing, hidden, masked, said, say, warned, warning};
 use preview::previewing;
 use serving::serving;
 use stores::composed;
@@ -100,6 +100,14 @@ const LISTEN: &str = "HERALD_LISTEN";
 /// What bounds a request's whole time, in milliseconds, in place of the
 /// config's `[http] total`.
 const TIMEOUT_MS: &str = "HERALD_TIMEOUT_MS";
+
+/// What a setup command says where it stopped before writing.
+const UNWRITTEN: &str = "Nothing was written.";
+
+/// `why` a setup command stopped, and that nothing was written.
+fn unwritten(why: Lines) -> Lines {
+    why.and(UNWRITTEN)
+}
 
 /// `made`, its error worded as herald says it.
 fn worded<T>(made: Result<T, impl Display>) -> Result<T, String> {
@@ -174,7 +182,7 @@ async fn stopping(
     };
     let config = match destined {
         Some(kind) => preview::destined(kind, &cli.config, vars).map_err(|message| {
-            say(err, &message);
+            said(err, &message);
             MISTAKEN
         }),
         None => configured(&cli.config, vars, doctored, out, err),
@@ -314,7 +322,7 @@ fn configured(
         {
             return code;
         }
-        say(err, &message);
+        said(err, &message);
         if let Some(reach) = reach {
             say(err, &reach);
         }
@@ -331,7 +339,7 @@ async fn ran(
     connect: Connect<'_>,
     out: &mut Logged<'_>,
     stop: Pin<Box<dyn Future<Output = Result<(), String>> + '_>>,
-) -> Result<u8, String> {
+) -> Result<u8, Lines> {
     match run {
         Running::Announce {
             from,
@@ -389,18 +397,18 @@ async fn ran(
 }
 
 /// The code a setup command ends with, saying why where it stopped.
-fn finished(done: Result<u8, String>, err: &mut dyn Write) -> u8 {
+fn finished(done: Result<u8, Lines>, err: &mut dyn Write) -> u8 {
     done.unwrap_or_else(|message| {
-        say(err, &message);
+        said(err, &message);
         STOPPED
     })
 }
 
 /// The code a run that tells what it did ends with, logging why where it
 /// stopped.
-fn ended(done: Result<u8, String>, err: &mut Logged<'_>) -> u8 {
+fn ended(done: Result<u8, Lines>, err: &mut Logged<'_>) -> u8 {
     done.unwrap_or_else(|message| {
-        err.told(&herald_compose::Told::error(message));
+        err.all(message.into_parts().into_iter().map(Told::error));
         STOPPED
     })
 }
@@ -581,8 +589,9 @@ fn needed(
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> u8 {
-    let read =
-        text(path).and_then(|text| Ok((needs(path, &text, vars)?, loaded(path, &text, vars)?)));
+    let read = text(path)
+        .map_err(Lines::from)
+        .and_then(|text| Ok((needs(path, &text, vars)?, loaded(path, &text, vars)?)));
     match read {
         Ok((needs, config)) => {
             match job {
@@ -594,7 +603,7 @@ fn needed(
             DONE
         }
         Err(message) => {
-            say(err, &message);
+            said(err, &message);
             MISTAKEN
         }
     }
@@ -606,24 +615,23 @@ fn needs(
     path: &str,
     text: &str,
     vars: &BTreeMap<String, String>,
-) -> Result<Vec<herald_config::Needs>, String> {
+) -> Result<Vec<herald_config::Needs>, Lines> {
     let directory = Path::new(path).parent().unwrap_or(Path::new(""));
     let beside = Beside::new(directory, vars)?;
-    let tables = herald_config::tables(path, text, &beside).map_err(|errors| errors.to_string())?;
+    let tables = herald_config::tables(path, text, &beside)?;
     Ok(herald_config::needs(&tables, &herald_compose::kinds()))
 }
 
-fn read(path: &str, vars: &BTreeMap<String, String>) -> Result<Config, String> {
+fn read(path: &str, vars: &BTreeMap<String, String>) -> Result<Config, Lines> {
     loaded(path, &text(path)?, vars)
 }
 
 /// The config `text` writes, as read from the file at `path` on a host
 /// whose environment is `vars`.
-fn loaded(path: &str, text: &str, vars: &BTreeMap<String, String>) -> Result<Config, String> {
+fn loaded(path: &str, text: &str, vars: &BTreeMap<String, String>) -> Result<Config, Lines> {
     let directory = Path::new(path).parent().unwrap_or(Path::new(""));
     let beside = Beside::new(directory, vars)?;
-    let mut config = load_with(path, text, &beside, &herald_compose::kinds())
-        .map_err(|errors| errors.to_string())?;
+    let mut config = load_with(path, text, &beside, &herald_compose::kinds())?;
     beside_config(&mut config, directory);
     for layered in config.layers.each.values_mut() {
         beside_config(layered, directory);
@@ -827,7 +835,7 @@ async fn polling(
     connect: Connect<'_>,
     printed: Printed,
     out: &mut Logged<'_>,
-) -> Result<u8, String> {
+) -> Result<u8, Lines> {
     let composed = composed(
         config,
         vars,
@@ -954,7 +962,7 @@ async fn housekeeping(
     vars: &BTreeMap<String, String>,
     connect: Connect<'_>,
     out: &mut Logged<'_>,
-) -> Result<u8, String> {
+) -> Result<u8, Lines> {
     let composed = composed(
         config,
         vars,

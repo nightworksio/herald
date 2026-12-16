@@ -19,7 +19,7 @@ use herald_aws::{
 };
 use herald_compose::{Composed, Host as _, Hosting, Left, Told};
 use herald_config::{Config, Uses};
-use herald_core::media;
+use herald_core::{Lines, media};
 use herald_environment::{EnvSecrets, SystemClock};
 use herald_flows::{Admission, Inbound, Reply};
 use herald_ports::{Answered as _, Answering as _};
@@ -508,7 +508,7 @@ pub(crate) async fn lambda(
     vars: &BTreeMap<String, String>,
     connect: Connect<'_>,
     out: &mut Logged<'_>,
-) -> Result<u8, String> {
+) -> Result<u8, Lines> {
     let lambda =
         Runtime::from_vars(|name| vars.get(name).cloned()).map_err(|error| error.to_string())?;
     let address = vars

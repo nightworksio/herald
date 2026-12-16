@@ -11,6 +11,7 @@ use std::path::Path;
 
 use herald_compose::{GITHUB_TOKEN, Hosting};
 use herald_config::{Config, Granted, Preset, SHIPPED};
+use herald_core::Lines;
 use herald_kinds::{Answer, FirstRun, Variant, Written};
 use herald_sources_forge::Forge;
 use lunarlight_gitconfig::Remote;
@@ -132,11 +133,11 @@ pub(crate) async fn initialising(
     asked: &Answers,
     (answers, out): (&mut (dyn AsyncBufRead + Send + Unpin), &mut dyn Write),
     (random, trying): (impl FnOnce() -> Option<String>, &Trying<'_>),
-) -> Result<u8, String> {
+) -> Result<u8, Lines> {
     if Path::new(path).exists() {
         return Err(format!(
             "{path} exists, so nothing was written: add to it with herald setup …, and judge it with herald doctor"
-        ));
+        ).into());
     }
     let directory = Path::new(path)
         .parent()
@@ -237,10 +238,9 @@ fn first_config(
     path: &str,
     text: &str,
     vars: &BTreeMap<String, String>,
-) -> Result<(Config, Granted), String> {
-    let refused = |why: String| format!("{why}\nNothing was written.");
-    let config = crate::loaded(path, text, vars).map_err(refused)?;
-    let needs = crate::needs(path, text, vars).map_err(refused)?;
+) -> Result<(Config, Granted), Lines> {
+    let config = crate::loaded(path, text, vars).map_err(crate::unwritten)?;
+    let needs = crate::needs(path, text, vars).map_err(crate::unwritten)?;
     let granted = herald_config::granted(&config, &needs);
     Ok((config, granted))
 }
@@ -828,7 +828,7 @@ async fn finish(
     (trigger, added): (Option<Trigger>, Option<&(String, String)>),
     random: impl FnOnce() -> Option<String>,
     asking: &mut Asking<'_>,
-) -> Result<u8, String> {
+) -> Result<u8, Lines> {
     asking.say("");
     let _ = write!(asking.out, "{}", shown(files));
     for line in allowed {
@@ -843,7 +843,7 @@ async fn finish(
         .confirmed(&format!("Write {}?", paths.join(" and ")))
         .await
     {
-        asking.say("Nothing was written.");
+        asking.say(crate::UNWRITTEN);
         return Ok(STOPPED);
     }
     let key = if first.store.sealed() {

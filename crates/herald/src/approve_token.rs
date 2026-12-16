@@ -6,7 +6,7 @@ use std::io::{BufRead, Write};
 
 use herald_compose::{Host, Hosting, ServingOn, Through};
 use herald_config::{Config, Uses};
-use herald_core::SourceName;
+use herald_core::{Lines, SourceName};
 use herald_flows::{Handed, approve_token_by_operator, approve_token_shaped};
 use herald_ports::{Keyring, Store};
 use lunarlight_secret::Secret;
@@ -62,7 +62,7 @@ pub(crate) async fn tokening(
     connect: Connect<'_>,
     (tokening, input): (&Tokening, &mut dyn BufRead),
     out: &mut dyn Write,
-) -> Result<u8, String> {
+) -> Result<u8, Lines> {
     let (source, person, token) = match tokening {
         Tokening::Store { source, person } => (source, person, Some(token_read(input)?)),
         Tokening::Delete { source, person } => (source, person, None),

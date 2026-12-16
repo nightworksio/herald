@@ -162,7 +162,7 @@ impl Herald {
             .map_err(|errors| JsError::new(&errors.to_string()))?;
         let composed = Composed::new(host, loaded, hosting, Uses::Serves, hosting.name())
             .await
-            .map_err(|error| JsError::new(&error))?;
+            .map_err(|error| JsError::new(&error.to_string()))?;
         Ok(Self {
             composed: Rc::new(composed),
         })

@@ -40,6 +40,7 @@ mod key;
 mod kind;
 mod latest;
 mod ledger;
+mod lines;
 mod link_key;
 mod listing;
 mod marker;
@@ -156,6 +157,7 @@ pub use latest::{Latest, Shown};
 pub use ledger::{
     Entry, Facts, Lease, Plan, Planned, Record, Sent, Standing, State, Step, plan, steps,
 };
+pub use lines::Lines;
 pub use link_key::LinkKey;
 pub use listing::quoted_list;
 pub use marker::{Marker, Marks};

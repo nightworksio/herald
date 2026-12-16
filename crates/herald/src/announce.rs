@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use herald_compose::told::{report, why};
 use herald_compose::{Composed, Host, Hosting, ServingOn, Through, Told};
 use herald_config::{Config, Uses};
-use herald_core::{Event, Printed, RouteId, Signal, SourceName};
+use herald_core::{Event, Lines, Printed, RouteId, Signal, SourceName};
 use herald_flows::{
     Fresh, Outcome, Stop, Swept, Within, announce_within, held_or_announced, release_due,
 };
@@ -41,7 +41,7 @@ pub(super) async fn announcing_from(
     connect: Connect<'_>,
     asked: Announce<'_>,
     out: &mut Logged<'_>,
-) -> Result<u8, String> {
+) -> Result<u8, Lines> {
     let forge = asked.forge;
     let ci = Ci::of(forge);
     let repository = variable(vars, ci.repository)?;
@@ -50,7 +50,7 @@ pub(super) async fn announcing_from(
         return Err(format!(
             "no source in the config names {repository}; add [sources.<name>] with kind = \"{}\" and repository = \"{repository}\"",
             forge.kind()
-        ));
+        ).into());
     };
     let options = &SourceOptions {
         api: named_options
@@ -250,7 +250,7 @@ pub(super) async fn announcing(
     routed: Routed<'_>,
     (dry_run, printed): (bool, Printed),
     out: &mut Logged<'_>,
-) -> Result<u8, String> {
+) -> Result<u8, Lines> {
     let dry = herald_flows::Recording::default();
     let reaching = |_: Base<'_>, _: &Outbound| Ok(Connection::new(dry.clone()));
     let dried = Connector::new(&reaching, &waiting);

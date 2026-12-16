@@ -46,6 +46,7 @@ async fn composed(
     Composed::new(host, config, hosting, Uses::Serves, hosting.name())
         .await
         .map(Ok)
+        .map_err(|error| error.to_string())
 }
 
 #[expect(

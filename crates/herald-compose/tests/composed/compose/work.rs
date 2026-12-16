@@ -117,7 +117,8 @@ fn a_herald_whose_spare_leaves_its_host_s_limits_no_room_is_not_composed() {
             Uses::Serves,
             "test",
         ))
-        .err();
+        .err()
+        .map(|error| error.to_string());
         assert_eq!(refused.as_deref(), Some(said));
     }
 }

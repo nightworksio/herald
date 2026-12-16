@@ -131,6 +131,7 @@ fn a_store_that_keeps_no_peer_s_set_says_so() {
         &mut "".as_bytes(),
         &mut Vec::new(),
     ))
-    .unwrap_err();
+    .unwrap_err()
+    .to_string();
     assert!(refused.contains("key sets"), "{refused}");
 }

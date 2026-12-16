@@ -6,8 +6,8 @@ use std::io::Write;
 
 use herald_compose::{Host, Hosting, ServingOn, Through};
 use herald_config::{Config, Peer, Rotation, Uses};
-use herald_core::PeerKeys;
 use herald_core::kind_name;
+use herald_core::{Lines, PeerKeys};
 use herald_crypto::RingVerifier;
 use herald_environment::SystemClock;
 use herald_flows::peering::{Discovered, Reading, bounds, discovered};
@@ -55,7 +55,7 @@ pub(crate) async fn peering(
     (vars, connect): (&BTreeMap<String, String>, Connect<'_>),
     answers: &mut (dyn AsyncBufRead + Send + Unpin),
     out: &mut dyn Write,
-) -> Result<u8, String> {
+) -> Result<u8, Lines> {
     match asked {
         Peering::Add {
             url,
@@ -128,7 +128,7 @@ async fn add(
     (vars, connect): (&BTreeMap<String, String>, Connect<'_>),
     answers: &mut (dyn AsyncBufRead + Send + Unpin),
     out: &mut dyn Write,
-) -> Result<u8, String> {
+) -> Result<u8, Lines> {
     let given = if adding.url.contains("://") {
         adding.url.to_owned()
     } else {
@@ -143,16 +143,17 @@ async fn add(
     if !kind_name(&name) {
         return Err(format!(
             "\"{name}\" cannot name a peer; give --name of lowercase letters, digits and inner '-'"
-        ));
+        )
+        .into());
     }
     let known = config.peers.get(&name);
     match (known, adding.update) {
         (Some(_), false) => {
             return Err(format!(
                 "a peer named {name} is pinned already; give --update to pin its new keys, or another --name"
-            ));
+            ).into());
         }
-        (None, true) => return Err(format!("no peer named {name} is pinned to update")),
+        (None, true) => return Err(format!("no peer named {name} is pinned to update").into()),
         _ => {}
     }
     if let Some(peer) = known.filter(|peer| peer.rotation == Rotation::Signed)
@@ -219,7 +220,7 @@ fn pinned(
     keys: &[Key],
     print: bool,
     out: &mut dyn Write,
-) -> Result<u8, String> {
+) -> Result<u8, Lines> {
     let keys: Vec<String> = keys.iter().map(ed25519_public).collect();
     if print {
         let _ = write!(out, "{}", written::table(name, url, &keys));
@@ -241,7 +242,7 @@ async fn handed(
     (vars, connect): (&BTreeMap<String, String>, Connect<'_>),
     name: &str,
     peer: &Peer,
-) -> Result<Option<PeerKeys>, String> {
+) -> Result<Option<PeerKeys>, Lines> {
     let composed = composed(
         config,
         vars,
@@ -359,17 +360,19 @@ async fn test(
     name: Option<&str>,
     connect: Connect<'_>,
     out: &mut dyn Write,
-) -> Result<u8, String> {
+) -> Result<u8, Lines> {
     let peers: Vec<(&String, &Peer)> = config
         .peers
         .iter()
         .filter(|(named, _)| name.is_none_or(|name| *named == name))
         .collect();
     if peers.is_empty() {
-        return Err(name.map_or_else(
-            || "the config names no peer to test".to_owned(),
-            |name| format!("the config names no peer {name}"),
-        ));
+        return Err(name
+            .map_or_else(
+                || "the config names no peer to test".to_owned(),
+                |name| format!("the config names no peer {name}"),
+            )
+            .into());
     }
     let mut code = DONE;
     for (name, peer) in peers {
@@ -438,7 +441,7 @@ fn revoke(
     name: &str,
     key: Option<&str>,
     out: &mut dyn Write,
-) -> Result<u8, String> {
+) -> Result<u8, Lines> {
     let peer = config
         .peers
         .get(name)

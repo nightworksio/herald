@@ -5,7 +5,7 @@
 use std::io::Read;
 
 use herald_config::Config;
-use herald_core::{Printed, RouteId, SourceName};
+use herald_core::{Lines, Printed, RouteId, SourceName};
 use herald_environment::SystemClock;
 use herald_flows::{Previewed, Sourced, Unmapped, delivered};
 use herald_sources_forge::Forge;
@@ -65,7 +65,7 @@ pub(crate) fn events(
     config: &Config,
     file: EventFile<'_>,
     input: &mut dyn Read,
-) -> Result<ReadEvents, String> {
+) -> Result<ReadEvents, Lines> {
     let payload = if file.path == STANDARD_INPUT {
         let mut payload = Vec::new();
         input.read_to_end(&mut payload).map(|_| payload)
@@ -74,11 +74,9 @@ pub(crate) fn events(
     }
     .map_err(|error| format!("the event file could not be read: {error}"))?;
     if let Err(error) = serde_json::from_slice::<serde::de::IgnoredAny>(&payload) {
-        return Err(herald_core::unparsed(
-            "the event file",
-            error.line(),
-            Some(error.column()),
-        ));
+        return Err(
+            herald_core::unparsed("the event file", error.line(), Some(error.column())).into(),
+        );
     }
     if let Some(app) = file.app {
         let (_, event, routes) = crate::apps::checked(config, app, &payload, SystemClock.now())?;
@@ -106,10 +104,11 @@ pub(crate) fn withheld(events: &[Sourced], printed: Printed) -> bool {
     })
 }
 
-/// Why no source maps the file to an event, from what each made of it.
-fn unread(unmapped: &[(SourceName, Unmapped)]) -> String {
+/// Why no source maps the file to an event, from what each made of it:
+/// each source's on a line of its own.
+fn unread(unmapped: &[(SourceName, Unmapped)]) -> Lines {
     if unmapped.is_empty() {
-        return "nothing to preview: the config has no source to read the event file".to_owned();
+        return "nothing to preview: the config has no source to read the event file".into();
     }
     let said = unmapped.iter().map(|(source, why)| {
         let why = match why {
@@ -124,6 +123,5 @@ fn unread(unmapped: &[(SourceName, Unmapped)]) -> String {
             .to_owned(),
     )
     .chain(said)
-    .collect::<Vec<_>>()
-    .join("\n")
+    .collect()
 }

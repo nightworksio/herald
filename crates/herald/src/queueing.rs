@@ -9,8 +9,8 @@ use herald_compose::Hosting;
 use herald_compose::told::why;
 use herald_config::{BUILT_IN_VIEW, Config, Uses};
 use herald_core::{
-    Advisories, Blocker, Board, Header, Held, HeldBy, Holder, Judged, Loaded, Loads, Printed,
-    QueueEntry, Readiness, Row, Showing, WITHHELD, view_json, waited,
+    Advisories, Blocker, Board, Header, Held, HeldBy, Holder, Judged, Lines, Loaded, Loads,
+    Printed, QueueEntry, Readiness, Row, Showing, WITHHELD, view_json, waited,
 };
 
 use super::cli::QueueFormat;
@@ -323,7 +323,7 @@ pub(crate) async fn queueing(
     connect: Connect<'_>,
     (view, format, printed): (Option<&str>, QueueFormat, Printed),
     out: &mut dyn Write,
-) -> Result<u8, String> {
+) -> Result<u8, Lines> {
     let view = view.unwrap_or(BUILT_IN_VIEW);
     let composed = composed(
         config,

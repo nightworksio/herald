@@ -246,6 +246,29 @@ fn a_line_said_starts_no_workflow_command() {
 }
 
 #[test]
+fn a_message_said_writes_each_part_on_its_line_and_a_break_a_part_was_handed_as_its_escape() {
+    let mut out = Vec::new();
+    let message: herald_core::Lines = [
+        "destinations.chat.token: no secret is named TOKEN".to_owned(),
+        "the route \"a\n::error::forged\" names no destination".to_owned(),
+        "::warning::forged".to_owned(),
+    ]
+    .into_iter()
+    .collect();
+    crate::output::said(&mut out, &message);
+    assert_eq!(
+        String::from_utf8(out).unwrap(),
+        [
+            "destinations.chat.token: no secret is named TOKEN",
+            "the route \"a\\n::error::forged\" names no destination",
+            "\\::warning::forged",
+            "",
+        ]
+        .join("\n")
+    );
+}
+
+#[test]
 fn json_said_escapes_every_character_a_line_drops_and_reads_back_unchanged() {
     let value = serde_json::json!({
         "check": "li\u{202e}n\u{2066}t\u{2069}\u{200b}\u{feff}\u{e0041}\u{2028}\u{2029}\u{85}\u{1b}]52;\u{7}",

@@ -8,6 +8,7 @@ use std::io::Write;
 
 use herald_compose::{Log, Told};
 use herald_config::{Config, LogFormat};
+use herald_core::Lines;
 use herald_flows::{Gap, ROUND_SECRET};
 use herald_ports::Scrubs as _;
 use herald_store_actions_cache::RUNTIME_TOKEN;
@@ -225,6 +226,16 @@ pub(crate) fn warning(
 /// as [`inert`] writes it.
 pub(crate) fn say(to: &mut dyn Write, line: &str) {
     let _ = writeln!(to, "{}", inert(&Shown(line).to_string()));
+}
+
+/// Writes each part of `lines`, a message of herald's own, on a line of
+/// its own, as [`say`] writes a line: a line break a part holds from a name
+/// or an answer herald was handed is written as its escape, and no part
+/// starts a line of another.
+pub(crate) fn said(to: &mut dyn Write, lines: &Lines) {
+    for part in lines.parts() {
+        say(to, part);
+    }
 }
 
 /// Writes `json`, serialised JSON, as one line, as `inert_json_within`

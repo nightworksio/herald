@@ -11,6 +11,7 @@ use std::io::Write;
 use herald_compose::Hosting;
 use herald_compose::told::why;
 use herald_config::{Config, Uses};
+use herald_core::Lines;
 use herald_flows::{Applied, Done, Planned, PlansAsked, RerunApplied, SigningIn};
 use herald_native::TokioTimer;
 
@@ -109,7 +110,7 @@ pub(crate) async fn rerunning(
     connect: Connect<'_>,
     (planning, apply, named): (PlansAsked<'_>, bool, &[String]),
     out: &mut dyn Write,
-) -> Result<u8, String> {
+) -> Result<u8, Lines> {
     let chosen = chosen(named)?;
     let composed = composed(
         config,
