@@ -20,12 +20,12 @@ lunarlight-egress-reqwest.workspace = true
 lunarlight-egress-tokio.workspace = true
 lunarlight-egress.workspace = true
 lunarlight-http.workspace = true
+lunarlight-rand = { workspace = true, features = ["system"] }
 lunarlight-secret.workspace = true
 lunarlight-socket.workspace = true
 lunarlight-store.workspace = true
 lunarlight-store-postgres.workspace = true
 lunarlight-store-sqlite.workspace = true
-ring.workspace = true
 reqwest.workspace = true
 rustls.workspace = true
 tokio = { workspace = true, features = ["io-util", "net", "rt", "sync", "time"] }

@@ -1,5 +1,5 @@
 use lunarlight_crypto::encode_hex;
-use ring::rand::{SecureRandom, SystemRandom};
+use lunarlight_rand::{Random as _, SystemRandom};
 
 /// How many random bytes a new secret holds: 256 bits.
 const SECRET_BYTES: usize = 32;
@@ -10,7 +10,7 @@ const SECRET_BYTES: usize = 32;
 #[must_use]
 pub fn random_secret() -> Option<String> {
     let mut bytes = [0_u8; SECRET_BYTES];
-    SystemRandom::new().fill(&mut bytes).ok()?;
+    SystemRandom.fill(&mut bytes).ok()?;
     Some(encode_hex(&bytes))
 }
 
