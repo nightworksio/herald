@@ -560,6 +560,13 @@ the decisions above say:
   one asked for, is refused as it is read.
 - An approval form is read by `lunarlight-http`'s `Form`: a body over
   1 MiB or of more than 1000 fields names no field.
+- The status page's cookie is written by `lunarlight-http`'s
+  `SetCookie`, its attributes in the order RFC 6265 lists them,
+  `Max-Age; Path; Secure; HttpOnly; SameSite`, where herald wrote
+  `Path; Max-Age; HttpOnly; Secure; SameSite`, and read by its `cookies`,
+  which reads no cookie from a `Cookie` header over 16 KiB. A pending
+  sign-in whose `Set-Cookie` would pass 4096 bytes is refused with 503,
+  as a signed-in viewer's already was, where herald sent it.
 
 ## Alternatives
 

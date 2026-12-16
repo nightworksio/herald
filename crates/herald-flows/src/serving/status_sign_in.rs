@@ -71,6 +71,11 @@ const UNSTATED: &str = "the forge sent the viewer back with no state, or not the
 /// What a redirect back is refused with where it carries no code.
 const UNCODED: &str = "the forge sent the viewer back with no code";
 
+/// What a sign-in is refused with where its pending sign-in's `Set-Cookie`
+/// is longer than [`lunarlight_http::cookie::MOST_BYTES`], which a browser
+/// does not keep.
+const LONG_PENDING: &str = "the pending sign-in's cookie is longer than a browser keeps";
+
 /// What a sign-in is refused with where it names no source the config
 /// connects.
 const UNSOURCED: &str = "the status page's sign-in names no forge source of this config";
@@ -131,7 +136,8 @@ pub(super) async fn viewer<S: Store, C: Clock, G, V: Verifier, H, P, K>(
     sign_in: &StatusSignIn,
     inbound: &Inbound<'_>,
 ) -> Result<Option<Viewed>, Box<Answered>> {
-    let Some(Held::Viewed { held, signature }) = carried(inbound.headers).and_then(Held::parse)
+    let Some(Held::Viewed { held, signature }) =
+        carried(inbound.headers).and_then(|value| Held::parse(value.expose()))
     else {
         return Ok(None);
     };
@@ -203,7 +209,10 @@ async fn device<S: Store, C: Clock, G: Sealer + Random, V, H: Http, P, K>(
             until: until(serving.ports.clock.now(), lasts),
         };
         let cookie = sealed(serving, sign_in, &pending, lasts).await?;
-        Ok(cookied(replied(status::OK, media::HTML, html), cookie))
+        Ok(cookied(
+            replied(status::OK, media::HTML, html),
+            Some(cookie),
+        ))
     };
     begun.await.unwrap_or_else(unboxed)
 }
@@ -290,7 +299,7 @@ async fn redirect<S: Store, C: Clock, G: Sealer + Random, V, H: Http, P, K>(
             .reply
             .headers
             .push((LOCATION.to_owned(), authorize));
-        Ok(cookied(answered, cookie))
+        Ok(cookied(answered, Some(cookie)))
     };
     sent.await.unwrap_or_else(unboxed)
 }
@@ -369,7 +378,10 @@ async fn signed<S: Store, C: Clock, G: Signer + Random, V, H: Http, P, K>(
         return Err(Box::new(cookied(*forbidden(OVERFULL), ended())));
     };
     let html = linked(serving).signed_in();
-    Ok(cookied(replied(status::OK, media::HTML, html), cookie))
+    Ok(cookied(
+        replied(status::OK, media::HTML, html),
+        Some(cookie),
+    ))
 }
 
 /// The repositories on `host` the record's entries name, as [`named`]
@@ -564,7 +576,9 @@ async fn sealed<S: Store, C, G: Sealer + Random, V, H, P, K>(
     )
     .await
     .map_err(|error| unavailable(format!("the pending sign-in could not be sealed: {error}")))?;
-    Ok(Held::Pending(sealed).cookie(lasts, false))
+    Held::Pending(sealed)
+        .fitted(lasts, false)
+        .ok_or_else(|| unavailable(LONG_PENDING))
 }
 
 /// The pending sign-in `inbound`'s cookie keeps sealed under the kept key,
@@ -574,7 +588,9 @@ async fn pending<S: Store, C: Clock, G: Sealer + Random, V, H, P, K>(
     sign_in: &StatusSignIn,
     inbound: &Inbound<'_>,
 ) -> Result<Pending, Box<Answered>> {
-    let Some(Held::Pending(sealed)) = carried(inbound.headers).and_then(Held::parse) else {
+    let Some(Held::Pending(sealed)) =
+        carried(inbound.headers).and_then(|value| Held::parse(value.expose()))
+    else {
         return Err(forbidden(UNPENDING));
     };
     let key = key(serving).await?;
@@ -588,12 +604,13 @@ async fn pending<S: Store, C: Clock, G: Sealer + Random, V, H, P, K>(
         .map_err(forbidden)
 }
 
-/// `answered` carrying `cookie` as its one `Set-Cookie`.
-fn cookied(mut answered: Answered, cookie: String) -> Answered {
+/// `answered` carrying `cookie`, where there is one, as its one
+/// `Set-Cookie`.
+fn cookied(mut answered: Answered, cookie: Option<String>) -> Answered {
     answered
         .reply
         .headers
-        .push(("set-cookie".to_owned(), cookie));
+        .extend(cookie.map(|cookie| ("set-cookie".to_owned(), cookie)));
     answered
 }
 

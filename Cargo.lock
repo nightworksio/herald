@@ -1644,6 +1644,8 @@ dependencies = [
  "herald-core",
  "jiff",
  "lunarlight-crypto",
+ "lunarlight-http",
+ "lunarlight-secret",
  "lunarlight-xml",
  "serde",
  "serde_json",

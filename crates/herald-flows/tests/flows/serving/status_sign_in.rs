@@ -198,7 +198,7 @@ fn a_viewer_signs_in_by_the_device_flow_and_sees_the_presses_and_events_of_repos
     let set = header(&shown, "set-cookie").unwrap();
     assert!(set.starts_with(&format!("{COOKIE}=p.")), "{set}");
     assert!(
-        set.ends_with("; Path=/; Max-Age=900; HttpOnly; Secure; SameSite=Lax"),
+        set.ends_with("; Max-Age=900; Path=/; Secure; HttpOnly; SameSite=Lax"),
         "{set}"
     );
     let showing = body(&shown);
@@ -215,7 +215,7 @@ fn a_viewer_signs_in_by_the_device_flow_and_sees_the_presses_and_events_of_repos
     let set = header(&signed, "set-cookie").unwrap();
     assert!(set.starts_with(&format!("{COOKIE}=v.")), "{set}");
     assert!(
-        set.ends_with("; Path=/; Max-Age=3600; HttpOnly; Secure; SameSite=Strict"),
+        set.ends_with("; Max-Age=3600; Path=/; Secure; HttpOnly; SameSite=Strict"),
         "{set}"
     );
     let seen = script.seen();
@@ -267,7 +267,7 @@ fn a_viewer_signs_in_by_the_redirect_with_a_state_and_pkce_and_comes_back_to_the
     let challenge = between(&format!("{location}&"), "&code_challenge=", "&").to_owned();
     let lax = header(&sent, "set-cookie").unwrap();
     assert!(
-        lax.ends_with("; Max-Age=600; HttpOnly; Secure; SameSite=Lax"),
+        lax.ends_with("; Max-Age=600; Path=/; Secure; HttpOnly; SameSite=Lax"),
         "{lax}"
     );
     let pending = cookie(&sent);
@@ -359,7 +359,7 @@ fn a_done_press_with_no_pending_sign_in_of_its_own_or_another_token_signs_nobody
     assert_eq!(denied.reply.status, 403);
     assert_eq!(
         header(&denied, "set-cookie"),
-        Some("__Host-herald-status=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict")
+        Some("__Host-herald-status=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Strict")
     );
     let (later, token) = begun(&world);
     world.at(at() + SignedDuration::from_mins(15));
@@ -553,7 +553,7 @@ fn a_viewer_administering_more_repositories_than_a_cookie_holds_is_not_signed_in
     );
     assert_eq!(
         header(&back, "set-cookie"),
-        Some(herald_pages::ended().as_str())
+        herald_pages::ended().as_deref()
     );
 }
 
@@ -664,6 +664,21 @@ fn each_way_a_sign_in_cannot_be_begun_is_refused_and_named() {
     );
     keyless.store.fault = Fault::WritesLinkKey;
     assert_eq!(keyless.answer(&get("/status/redirect")).reply.status, 503);
+    let long = DEVICE_CODE.replace(
+        "device-value",
+        &"d".repeat(lunarlight_http::cookie::MOST_BYTES),
+    );
+    let crowded = signing_in(
+        BOTH,
+        Script::answering(&[("/login/device/code", 200, &long)]),
+    );
+    assert_eq!(
+        why(&crowded.answer(&posted("/status/device", &[HOST, SAME], b""))),
+        (
+            503,
+            Some("the pending sign-in's cookie is longer than a browser keeps")
+        )
+    );
 }
 
 #[test]
