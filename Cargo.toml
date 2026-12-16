@@ -71,6 +71,7 @@ lunarlight-codeowners = { git = "https://github.com/nightworksio/lunarlight", re
 lunarlight-config = { git = "https://github.com/nightworksio/lunarlight", rev = "50bc703774ed7224747ab4630a3eb2d033d5f326" }
 lunarlight-crypto = { git = "https://github.com/nightworksio/lunarlight", rev = "50bc703774ed7224747ab4630a3eb2d033d5f326" }
 lunarlight-crypto-native = { git = "https://github.com/nightworksio/lunarlight", rev = "50bc703774ed7224747ab4630a3eb2d033d5f326", default-features = false }
+lunarlight-crypto-rustcrypto = { git = "https://github.com/nightworksio/lunarlight", rev = "50bc703774ed7224747ab4630a3eb2d033d5f326", default-features = false }
 lunarlight-crypto-webcrypto = { git = "https://github.com/nightworksio/lunarlight", rev = "50bc703774ed7224747ab4630a3eb2d033d5f326" }
 lunarlight-csv = { git = "https://github.com/nightworksio/lunarlight", rev = "50bc703774ed7224747ab4630a3eb2d033d5f326" }
 lunarlight-egress = { git = "https://github.com/nightworksio/lunarlight", rev = "50bc703774ed7224747ab4630a3eb2d033d5f326" }
@@ -121,7 +122,6 @@ url = "2"
 jiff = { version = "1.0", default-features = false, features = ["std", "serde"] }
 pollster = "1"
 ring = "0.17"
-crypto_box = { version = "0.9.1", default-features = false, features = ["getrandom", "salsa20", "seal"] }
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem", "ring"] }
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
 rpassword = "7"

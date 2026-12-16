@@ -547,6 +547,10 @@ the decisions above say:
   space, where herald wrote a space. A date in RFC 5322's form is read by
   `lunarlight-http`'s `mail_date`, which reads past a weekday that is not
   the date's own.
+- `herald import --store-secrets` seals a GitHub Actions secret through
+  `lunarlight-crypto-rustcrypto`'s sealed box, which refuses a
+  repository key of small order, as libsodium does; herald sealed under
+  any 32 bytes.
 
 ## Alternatives
 

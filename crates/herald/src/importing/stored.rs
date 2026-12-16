@@ -6,17 +6,16 @@
 //! written with a token checked first for what the forge's documentation
 //! names. An answer that echoes a value back is read for its status alone.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use herald_core::itself::USER_AGENT;
 use herald_core::{Installation, unreserved};
 use herald_crypto::RingSigner;
-use herald_crypto::sealed::sealed_box;
 use herald_ports::{Answered as _, Answering as _, Asking as _, signature};
 use herald_sources_forge::Forge;
 use herald_wire::github_app::{self, Unminted};
-use lunarlight_crypto::Algorithm;
+use lunarlight_crypto::{Algorithm, BOX_KEY_LENGTH, BoxPublicKey, decode_base64, encode_base64};
+use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::{Method, Request, Response};
+use lunarlight_rand::SystemRandom;
 use lunarlight_redact::Learned;
 use lunarlight_secret::{Secret, SecretText};
 use serde::Deserialize;
@@ -498,9 +497,8 @@ async fn github_with(
         ));
     }
     let public: PublicKey = read(&answer, "the repository's public key")?;
-    let key = STANDARD
-        .decode(&public.key)
-        .map_err(|_| "the repository's public key is not base64".to_owned())?;
+    let key = decode_base64(&public.key)
+        .ok_or_else(|| "the repository's public key is not base64".to_owned())?;
     let mut lines = Vec::new();
     for (name, id) in hooks {
         let answer = sent(
@@ -541,9 +539,8 @@ async fn github_with(
             ));
             continue;
         }
-        let sealed =
-            sealed_box(&key, &url).map_err(|why| format!("a secret could not be sealed: {why}"))?;
-        let body = serde_json::json!({ "encrypted_value": STANDARD.encode(sealed), "key_id": public.key_id });
+        let sealed = sealed(&key, &url)?;
+        let body = serde_json::json!({ "encrypted_value": encode_base64(&sealed), "key_id": public.key_id });
         let put = request(
             Forge::GitHub,
             Method::Put,
@@ -564,6 +561,22 @@ async fn github_with(
         ));
     }
     Ok(lines)
+}
+
+/// `value` sealed in a libsodium sealed box under `public`, the
+/// repository's Curve25519 public key, as GitHub takes an Actions secret's
+/// value (ADR-0097), or why it was not.
+fn sealed(public: &[u8], value: &Secret<String>) -> Result<Vec<u8>, String> {
+    let unsealed = |why: String| format!("a secret could not be sealed: {why}");
+    let key = BoxPublicKey::new(public).map_err(|_| {
+        unsealed(format!(
+            "the public key is {} bytes long, not the {BOX_KEY_LENGTH} of a Curve25519 key",
+            public.len()
+        ))
+    })?;
+    RustCrypto::new(SystemRandom)
+        .sealed_box(&key, value.expose().as_bytes())
+        .map_err(|why| unsealed(why.to_string()))
 }
 
 #[cfg(test)]

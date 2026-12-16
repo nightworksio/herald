@@ -13,12 +13,8 @@ publish.workspace = true
 # Makes new RSA keys, as `herald activitypub keygen` does: the native CLI
 # alone builds it, so no component or Compute service links AWS-LC.
 keygen = ["dep:lunarlight-crypto-native"]
-# Seals a value in a libsodium sealed box, as `herald import --store-secrets`
-# does for a GitHub Actions secret: the native CLI alone builds it.
-sealed-box = ["dep:crypto_box"]
 
 [dependencies]
-crypto_box = { workspace = true, optional = true }
 lunarlight-crypto.workspace = true
 lunarlight-crypto-native = { workspace = true, optional = true, features = ["aws-lc"] }
 lunarlight-rand.workspace = true
@@ -30,7 +26,7 @@ zeroize.workspace = true
 base64.workspace = true
 # Its own tests take the keygen feature, so a test run of the crate alone, as
 # the mutation run's is, tests the keys it makes.
-herald-crypto = { path = ".", features = ["keygen", "sealed-box"] }
+herald-crypto = { path = ".", features = ["keygen"] }
 herald-core.workspace = true
 herald-keys.workspace = true
 herald-peers.workspace = true

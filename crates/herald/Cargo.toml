@@ -30,7 +30,7 @@ herald-dest-matrix.workspace = true
 herald-dest-slack.workspace = true
 herald-flows.workspace = true
 herald-kinds.workspace = true
-herald-crypto = { workspace = true, features = ["keygen", "sealed-box"] }
+herald-crypto = { workspace = true, features = ["keygen"] }
 herald-environment.workspace = true
 herald-native.workspace = true
 herald-pages.workspace = true
@@ -49,9 +49,11 @@ lunarlight-ci.workspace = true
 lunarlight-clock.workspace = true
 lunarlight-config.workspace = true
 lunarlight-crypto.workspace = true
+lunarlight-crypto-rustcrypto = { workspace = true, features = ["sealed-box"] }
 lunarlight-gitconfig.workspace = true
 lunarlight-http.workspace = true
 lunarlight-json.workspace = true
+lunarlight-rand = { workspace = true, features = ["system"] }
 lunarlight-redact.workspace = true
 lunarlight-secret.workspace = true
 lunarlight-shown.workspace = true
@@ -67,8 +69,6 @@ toml = { workspace = true, features = ["display"] }
 toml_edit.workspace = true
 
 [dev-dependencies]
-base64.workspace = true
-crypto_box.workspace = true
 herald-compose = { workspace = true, features = ["conformance"] }
 herald-dest-fediverse.workspace = true
 herald-records.workspace = true
