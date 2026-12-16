@@ -558,6 +558,8 @@ the decisions above say:
   `Asking`: any 2xx answer is read, where herald read a 200 alone; a
   token that is not three base64url parts, or whose audience is not the
   one asked for, is refused as it is read.
+- An approval form is read by `lunarlight-http`'s `Form`: a body over
+  1 MiB or of more than 1000 fields names no field.
 
 ## Alternatives
 

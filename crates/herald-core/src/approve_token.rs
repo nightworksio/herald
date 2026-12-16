@@ -97,12 +97,15 @@ pub fn handed_token(body: &[u8]) -> Option<String> {
 }
 
 /// The first value a URL-encoded form or query `body` gives `named`,
-/// URL-decoded; none where it gives none.
+/// URL-decoded, as Lunarlight's [`Form`] reads it within its own limits;
+/// none where it gives none, or is longer or holds more fields than those.
 #[must_use]
 pub fn form_field(body: &[u8], named: &str) -> Option<String> {
-    url::form_urlencoded::parse(body)
-        .find(|(name, _)| name == named)
-        .map(|(_, value)| value.into_owned())
+    Form::read(body, Limits::new())
+        .ok()?
+        .all(named)
+        .next()
+        .map(|value| value.expose().clone())
 }
 
 #[cfg(test)]
