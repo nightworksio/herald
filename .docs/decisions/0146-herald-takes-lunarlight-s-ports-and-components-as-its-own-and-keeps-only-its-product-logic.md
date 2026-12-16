@@ -528,11 +528,11 @@ the decisions above say:
   herald wrote a line break as a space and kept the rest, and each `#` in
   a string is written as `\u0023`, where herald wrote it as it is.
 
-- The gallery's drawings write the text of an element as Lunarlight's
-  `HtmlEscape::text` does, `&` and `<` alone escaped, where herald also
-  escaped `>` and `"`; and a message's colour in its `fill` attribute as
-  `HtmlEscape::escape` does, a `'` as `&#39;`, where herald wrote it as it
-  is.
+- The gallery's drawings write an element's text as Lunarlight's
+  `HtmlEscape` does with quotes left as they are, a `"` as it is, where
+  herald wrote `&quot;`; and a message's colour in its `fill` attribute
+  as `HtmlEscape::escape` does, a `'` as `&#39;`, where herald wrote it as
+  it is.
 
 ## Alternatives
 

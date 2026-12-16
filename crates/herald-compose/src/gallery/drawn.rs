@@ -29,9 +29,10 @@ const SHOWN_MESSAGES: usize = 4;
 /// The colour of a message's edge where its destination gives none.
 const ACCENT: &str = "#57606a";
 
-/// How the drawing writes text: an element's text with its `&` and `<`
-/// escaped, and an attribute's value with both quotes escaped too.
-const ESCAPE: HtmlEscape = HtmlEscape::new();
+/// How the drawing writes an element's text: `&`, `<` and `>` escaped.
+const TEXT: HtmlEscape = HtmlEscape::new().quotes(false);
+/// How the drawing writes an attribute's value: both quotes escaped too.
+const VALUE: HtmlEscape = HtmlEscape::new();
 
 /// One message as the drawing shows it.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -390,7 +391,7 @@ fn svg(destination: &str, looks: &[Look]) -> String {
     let _ = writeln!(
         body,
         r#"  <text x="{GAP}" y="{y}" class="destination">{}</text>"#,
-        ESCAPE.text(destination)
+        TEXT.escape(destination)
     );
     y += GAP / 2;
     for look in looks.iter().take(SHOWN_MESSAGES) {
@@ -433,7 +434,7 @@ fn message(look: &Look, top: usize, body: &mut String) -> usize {
         body,
         r##"  <rect x="{GAP}" y="{top}" width="{width}" height="{height}" rx="6" fill="#ffffff" stroke="#d0d7de"/>
   <rect x="{GAP}" y="{top}" width="4" height="{height}" fill="{}"/>"##,
-        ESCAPE.escape(accent)
+        VALUE.escape(accent)
     );
     let left = GAP * 2;
     let mut y = top + GAP;
@@ -442,7 +443,7 @@ fn message(look: &Look, top: usize, body: &mut String) -> usize {
         let _ = writeln!(
             body,
             r#"  <text x="{left}" y="{y}" class="title">{}</text>"#,
-            ESCAPE.text(title)
+            TEXT.escape(title)
         );
     }
     for line in &lines {
@@ -453,7 +454,7 @@ fn message(look: &Look, top: usize, body: &mut String) -> usize {
         let _ = writeln!(
             body,
             r#"  <text x="{left}" y="{y}" xml:space="preserve">{}</text>"#,
-            ESCAPE.text(line)
+            TEXT.escape(line)
         );
     }
     if buttoned == 1 {
@@ -467,7 +468,7 @@ fn message(look: &Look, top: usize, body: &mut String) -> usize {
   <text x="{}" y="{}" class="button" text-anchor="middle">{}</text>"##,
                 x + wide / 2,
                 y + LINE - 5,
-                ESCAPE.text(label)
+                TEXT.escape(label)
             );
             x += wide + GAP / 2;
         }

@@ -235,7 +235,7 @@ fn a_drawing_holds_no_script_no_remote_resource_and_escapes_what_it_shows() {
     let drawing = drawn("slack", &sent(&[body]));
     assert!(drawing.starts_with("<svg xmlns=\"http://www.w3.org/2000/svg\""));
     assert!(drawing.contains("class=\"destination\">slack</text>"));
-    assert!(drawing.contains("class=\"title\">&lt;script></text>"));
+    assert!(drawing.contains("class=\"title\">&lt;script&gt;</text>"));
     assert!(drawing.contains("text-anchor=\"middle\">a &amp; b</text>"));
     assert!(!drawing.contains("<script"));
     assert!(!drawing.contains("href"));
