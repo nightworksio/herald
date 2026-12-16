@@ -1,7 +1,6 @@
 use herald_core::escaped;
 use lunarlight_markdown::Limits;
-
-use crate::entity::decoded;
+use lunarlight_xml::html::unescape;
 
 /// Elements whose content is never text: it is dropped with them.
 const DROPPED: [&str; 8] = [
@@ -204,7 +203,7 @@ pub(crate) fn plain(html: &str) -> String {
     let text: Vec<String> = tokens(html)
         .into_iter()
         .filter_map(|token| match token {
-            Token::Text(text) => Some(decoded(text).into_owned()),
+            Token::Text(text) => Some(unescape(text).into_owned()),
             Token::Open(name) | Token::Close(name) => {
                 (name == "br" || BLOCKS.contains(&name.as_str())).then(|| " ".to_owned())
             }

@@ -5,7 +5,6 @@
 //! A feed is polled: each poll is described as a request the flow sends,
 //! and the answer it hands back is read into the newest entries.
 
-mod entity;
 mod feed;
 mod html;
 mod kind;

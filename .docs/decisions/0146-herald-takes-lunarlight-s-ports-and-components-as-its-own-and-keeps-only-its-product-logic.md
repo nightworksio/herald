@@ -539,6 +539,14 @@ the decisions above say:
   paragraph separator a forge could hand it is written as its escape,
   such as `\u{1b}`, `\r\n` or `\u{2028}`, where herald dropped it or
   wrote a line break as a space.
+- A feed's text and titles read their character references as
+  `lunarlight-xml`'s `html::unescape` reads them, as HTML reads one
+  between tags: every named reference, a legacy name without its `;`,
+  and a number from 128 to 159 as Windows-1252 writes it, where herald
+  read XML's five, 16 more names and any number; `&nbsp;` is a no-break
+  space, where herald wrote a space. A date in RFC 5322's form is read by
+  `lunarlight-http`'s `mail_date`, which reads past a weekday that is not
+  the date's own.
 
 ## Alternatives
 
