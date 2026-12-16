@@ -6,6 +6,7 @@ use std::fmt::Write as _;
 
 use lunarlight_crypto::decode_base64;
 use lunarlight_xml::HtmlEscape;
+use lunarlight_xml::html::unescape;
 use serde_json::Value;
 
 /// The drawing's width, in pixels.
@@ -317,7 +318,7 @@ fn unquoted(text: &str) -> String {
 }
 
 /// `html`'s text: each tag dropped, a block's end as a line break, and
-/// each entity HTML escapes text with as its character.
+/// each character reference read as HTML reads one between tags.
 fn unmarked(html: &str) -> String {
     let mut out = String::with_capacity(html.len());
     let mut rest = html;
@@ -336,15 +337,7 @@ fn unmarked(html: &str) -> String {
         rest = &rest[end..];
     }
     out.push_str(rest);
-    [
-        ("&lt;", "<"),
-        ("&gt;", ">"),
-        ("&quot;", "\""),
-        ("&#39;", "'"),
-        ("&amp;", "&"),
-    ]
-    .iter()
-    .fold(out, |text, (entity, char)| text.replace(entity, char))
+    unescape(&out).into_owned()
 }
 
 /// `line` wrapped at [`WRAP`] characters, at a space where one is.
