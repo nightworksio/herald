@@ -7,7 +7,7 @@ use std::io::Write;
 
 use herald_compose::{Host, Hosting, ServingOn, Through};
 use herald_config::{Config, Uses};
-use herald_core::{AuditDay, Audited, Duration, utc_day};
+use herald_core::{AuditDay, Audited, Duration, Lines, utc_day};
 use herald_environment::SystemClock;
 use herald_ports::{Keyring, Published as _, Store};
 use jiff::Timestamp;
@@ -44,15 +44,15 @@ pub(crate) async fn log(
     (vars, connect): (&BTreeMap<String, String>, Connect<'_>),
     asked: &Logging<'_>,
     out: &mut dyn Write,
-) -> Result<u8, String> {
+) -> Result<u8, Lines> {
     let peers: Vec<String> = match asked.name {
         Some(name) if name == AuditDay::STRANGERS || audited(config).any(|kept| kept == name) => {
             vec![name.to_owned()]
         }
         Some(name) => {
-            return Err(format!(
-                "there is no peer {name} in [peers], and no app stands for it"
-            ));
+            return Err(
+                format!("there is no peer {name} in [peers], and no app stands for it").into(),
+            );
         }
         None => audited(config)
             .map(str::to_owned)

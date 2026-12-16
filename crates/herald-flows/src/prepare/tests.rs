@@ -23,11 +23,15 @@ fn a_secret_read_first_is_taken_again_and_one_not_read_is_missing() {
         error: missing,
         keys: vec!["a.token".to_owned(), "b.token".to_owned()],
     };
-    assert_eq!(
-        PrepareError::Unread(vec![named.clone(), named]).to_string(),
-        ["a.token, b.token: no secret is named OTHER; set it where this platform keeps secrets"; 2]
-            .join("\n")
-    );
+    let said =
+        "a.token, b.token: no secret is named OTHER; set it where this platform keeps secrets";
+    let unread = PrepareError::Unread(vec![named.clone(), named]);
+    assert_eq!(unread.to_string(), [said; 2].join("\n"));
+    assert_eq!(unread.lines().parts(), [said; 2]);
+    let crossed = PrepareError::NoDestination {
+        route: "a\nb".to_owned(),
+    };
+    assert_eq!(crossed.lines().into_parts(), [crossed.to_string()]);
 }
 
 fn reached(destination: &Destination, options: &Placed) -> Option<Reached> {

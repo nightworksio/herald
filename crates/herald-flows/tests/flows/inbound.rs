@@ -373,10 +373,11 @@ pub(crate) fn activity(
     key_id: &str,
     signature: Option<&str>,
 ) -> Vec<(String, String)> {
-    use base64::Engine as _;
-    use base64::engine::general_purpose::STANDARD;
-    use sha2::Digest as _;
-    let digest = format!("SHA-256={}", STANDARD.encode(sha2::Sha256::digest(body)));
+    use lunarlight_crypto::encode_base64;
+    let digest = format!(
+        "SHA-256={}",
+        encode_base64(lunarlight_crypto::Digest::of(body).as_bytes())
+    );
     let signing = |signature: &str| {
         vec![
             ("Host".to_owned(), "herald.example".to_owned()),
@@ -395,7 +396,7 @@ pub(crate) fn activity(
     };
     match signature {
         Some(signature) => signing(signature),
-        None => signing(&STANDARD.encode(signed(body))),
+        None => signing(&encode_base64(&signed(body))),
     }
 }
 

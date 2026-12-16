@@ -2,8 +2,6 @@
 //! W3C's `eddsa-jcs-2022`, and herald's own signatures and proofs checked
 //! by its verifier.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use herald_crypto::{RingSigner, RingVerifier};
 use herald_peers::digest::{CONTENT_DIGEST, content_digest};
 use herald_peers::keys::{KeySet, method, rotation};
@@ -11,6 +9,7 @@ use herald_peers::message::{Component, Covered, Demands, FIELD_MOST, Message, pr
 use herald_peers::multibase::ed25519_public;
 use herald_peers::proof::{shown, unproved};
 use lunarlight_crypto::Algorithm;
+use lunarlight_crypto::encode_base64;
 use lunarlight_secret::Secret;
 use serde_json::json;
 
@@ -31,7 +30,7 @@ fn unhex(text: &str) -> Vec<u8> {
 fn pem(der: &[u8]) -> String {
     format!(
         "-----BEGIN PRIVATE KEY-----\n{}\n-----END PRIVATE KEY-----\n",
-        STANDARD.encode(der)
+        encode_base64(der)
     )
 }
 
@@ -75,7 +74,7 @@ fn rfc_9421_s_ed25519_example_signs_as_the_rfc_shows() {
     let key = seeded("RFC9421", &unhex(RFC9421_SEED));
     let base = "\"date\": Tue, 20 Apr 2021 02:07:55 GMT\n\"@method\": POST\n\"@path\": /foo\n\"@authority\": example.com\n\"content-type\": application/json\n\"content-length\": 18\n\"@signature-params\": (\"date\" \"@method\" \"@path\" \"@authority\" \"content-type\" \"content-length\");created=1618884473;keyid=\"test-key-ed25519\"";
     assert_eq!(
-        STANDARD.encode(sign(&key, base.as_bytes())),
+        encode_base64(&sign(&key, base.as_bytes())),
         "wqcAqbmYJ2ji2glfAMaRy4gruYYnx2nEFN2HN6jrnDnQCK1u02Gb04v9EDgwUPiu4A0w6vuQv5lIp5WPpBKRCw=="
     );
 }

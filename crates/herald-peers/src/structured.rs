@@ -4,8 +4,7 @@
 
 use std::fmt::Write as _;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
+use lunarlight_crypto::{decode_base64, encode_base64};
 
 /// One bare item.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -201,7 +200,10 @@ impl<'a> Reader<'a> {
         if !self.eat(b':') {
             return None;
         }
-        STANDARD.decode(written).ok().map(Bare::Bytes)
+        std::str::from_utf8(&written)
+            .ok()
+            .and_then(decode_base64)
+            .map(Bare::Bytes)
     }
 
     fn boolean(&mut self) -> Option<Bare> {
@@ -250,7 +252,7 @@ pub fn written(bare: &Bare) -> String {
             out
         }
         Bare::Token(token) => token.clone(),
-        Bare::Bytes(bytes) => format!(":{}:", STANDARD.encode(bytes)),
+        Bare::Bytes(bytes) => format!(":{}:", encode_base64(bytes)),
         Bare::Boolean(flag) => if *flag { "?1" } else { "?0" }.to_owned(),
     }
 }

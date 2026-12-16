@@ -10,7 +10,6 @@ authors.workspace = true
 publish.workspace = true
 
 [dependencies]
-base64.workspace = true
 jiff.workspace = true
 herald-core.workspace = true
 herald-ports.workspace = true

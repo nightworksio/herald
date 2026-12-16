@@ -6,7 +6,7 @@ use std::io::{Read, Write};
 
 use herald_compose::preview;
 use herald_config::{Config, Sample};
-use herald_core::{Event, Kind, RouteId};
+use herald_core::{Event, Kind, Lines, RouteId};
 use herald_flows::{
     Previewed, Sampling, preview_delivered, preview_delivered_group, preview_samples,
 };
@@ -17,7 +17,7 @@ mod event;
 use event::EventFile;
 
 use super::cli::{PreviewFormat, RunForge};
-use super::output::{say, say_json};
+use super::output::{said, say, say_json};
 use super::{DONE, MISTAKEN, STOPPED};
 
 /// The flags `herald preview` takes.
@@ -81,7 +81,7 @@ pub(super) fn destined(
     kind: &str,
     path: &str,
     vars: &BTreeMap<String, String>,
-) -> Result<Config, String> {
+) -> Result<Config, Lines> {
     let kinds = herald_compose::kinds();
     let text = herald_config::destined(kind, &kinds).ok_or_else(|| {
         format!(
@@ -174,9 +174,7 @@ async fn shown_as(
                 event::withheld(&read.events, file.printed),
             ),
             Err(message) => {
-                for line in message.lines() {
-                    say(err, line);
-                }
+                said(err, &message);
                 return MISTAKEN;
             }
         },
@@ -218,7 +216,13 @@ async fn shown_as(
         }
         PreviewFormat::Wire => {
             for shown in &shown {
-                said(preview::wire_lines(config, shown).await, out);
+                said(
+                    out,
+                    &preview::wire_lines(config, shown)
+                        .await
+                        .into_iter()
+                        .collect(),
+                );
             }
         }
         PreviewFormat::Json => {
@@ -340,16 +344,9 @@ fn private(shown: &[Previewed], format: PreviewFormat, out: &mut dyn Write) {
     }
 }
 
-/// `lines`, each said on `out`.
-fn said(lines: Vec<String>, out: &mut dyn Write) {
-    for line in lines {
-        say(out, &line);
-    }
-}
-
 /// `shown` printed as its destination would show it, or with why its
 /// templates cannot render the event; a route that publishes envelopes
 /// says so.
 pub(crate) fn rendered(shown: &Previewed, out: &mut dyn Write) {
-    said(preview::rendered(shown), out);
+    said(out, &preview::rendered(shown).into_iter().collect());
 }

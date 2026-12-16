@@ -242,7 +242,14 @@ fn a_placeholder_at_a_key_no_platform_issues_is_checked_as_it_is_written() {
 fn a_run_reads_the_config_without_each_route_and_destination_holding_one() {
     let filled = |text: &str| loaded(text).unwrap().filled();
     let whole = filled(HEAD).unwrap_err();
-    assert!(whole.starts_with("status.sign_in.client_id is still to fill: \"<the herald App's client id>\"; herald runs once it is.\n"), "{whole}");
+    assert_eq!(
+        whole.parts().first().map(String::as_str),
+        Some(
+            "status.sign_in.client_id is still to fill: \"<the herald App's client id>\"; herald runs once it is."
+        ),
+        "{whole}"
+    );
+    assert!(whole.parts().len() > 1, "{whole}");
     let routed = HEAD
         .replace("\"<the herald App's client id>\"", "\"Iv23liHerald\"")
         .replace("\"<owner's Discord user id>\"", "\"423456789012345678\"");

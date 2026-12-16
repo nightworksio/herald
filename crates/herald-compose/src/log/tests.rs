@@ -210,7 +210,7 @@ fn a_log_before_any_config_takes_the_level_and_format_the_variables_name_and_els
 #[test]
 fn a_log_says_once_where_its_scrubber_holds_more_values_than_many() {
     let scrubber = scrubber();
-    for index in 0..=Learned::CROWDED.get() {
+    for index in 0..=Learned::MANY_VALUES.get() {
         scrubber.keep(&Secret::named("MANY", format!("value-{index:08}")));
     }
     let log = Log::of(&herald_config::Log::default(), |_| None, scrubber, clock());
@@ -223,8 +223,8 @@ fn a_log_says_once_where_its_scrubber_holds_more_values_than_many() {
         [
             format!(
                 "herald holds {} secret values to scrub, more than [log] scrub_warn_past, {}; each is still scrubbed until it can no longer be valid, and scrub_warn_past may be raised where a run sends this many",
-                Learned::CROWDED.get() + 1,
-                Learned::CROWDED.get()
+                Learned::MANY_VALUES.get() + 1,
+                Learned::MANY_VALUES.get()
             ),
             "polled".to_owned()
         ]

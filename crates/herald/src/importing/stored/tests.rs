@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 
 use super::*;
-use crate::importing::tests::{CANARY, Fake, app_key, ended, reached, repository_key};
+use crate::importing::tests::{CANARY, Fake, app_key, ended, reached, repository_public};
 
 const GITHUB: &str = "https://api.github.com";
 const GITLAB: &str = "https://gitlab.com/api/v4";
@@ -67,7 +67,7 @@ fn github(replace: bool) -> Storing {
 /// GitHub with the App installed as the import asks, the repository's
 /// public key and hook 1's configuration as `config`.
 fn github_forge(config: &Value) -> Fake {
-    let public = STANDARD.encode(repository_key().public_key().as_bytes());
+    let public = repository_public();
     Fake::answering(&[
         (
             &format!("GET {GITHUB}/repos/o/r/installation"),
@@ -187,6 +187,12 @@ fn each_github_failure_after_the_mint_says_why_and_the_token_is_revoked() {
             200,
             json!({"key_id": "k1", "key": "AAAA"}),
             "a secret could not be sealed: the public key is 3 bytes long, not the 32 of a Curve25519 key".to_owned(),
+        ),
+        (
+            public_key.clone(),
+            200,
+            json!({"key_id": "k1", "key": lunarlight_crypto::encode_base64(&[0; 32])}),
+            "a secret could not be sealed: the key is refused here: its size, or a number in it, is not one this implementation signs, verifies, agrees or seals with".to_owned(),
         ),
         (
             format!("GET {GITHUB}/repos/o/r/hooks/1/config"),

@@ -2,14 +2,13 @@
 //! part sent whole as an upload carrying it, each answer read back, and what
 //! the doctor's probe asks.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use herald_core::{Facts, Sent, Step};
 use herald_dest_email::{Email, GMAIL_BYTES, Gmail, Grant, SEND_SCOPE};
 use herald_kinds::{Probe, Reach};
 use herald_ports::Base;
 use herald_testing::ScriptedHttp;
 use jiff::SignedDuration;
+use lunarlight_crypto::decode_base64url;
 use lunarlight_http::Method;
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
@@ -119,7 +118,7 @@ fn a_service_account_signs_an_assertion_for_its_user_with_its_key_and_exchanges_
     let [head, claims, signature] = assertion.split('.').collect::<Vec<_>>()[..] else {
         panic!("{assertion} is no JWT");
     };
-    let decoded = |part: &str| URL_SAFE_NO_PAD.decode(part).unwrap();
+    let decoded = |part: &str| decode_base64url(part).unwrap();
     let said: Value = serde_json::from_slice(&decoded(claims)).unwrap();
     assert_eq!(said["iss"], "herald@project.iam.gserviceaccount.com");
     assert_eq!(said["sub"], "releases@example.org");

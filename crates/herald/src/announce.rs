@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use herald_compose::told::{report, why};
 use herald_compose::{Composed, Host, Hosting, ServingOn, Through, Told};
 use herald_config::{Config, Uses};
-use herald_core::{Event, Printed, RouteId, Signal, SourceName};
+use herald_core::{Event, Lines, Printed, RouteId, Signal, SourceName};
 use herald_flows::{
     Fresh, Outcome, Stop, Swept, Within, announce_within, held_or_announced, release_due,
 };
@@ -41,26 +41,26 @@ pub(super) async fn announcing_from(
     connect: Connect<'_>,
     asked: Announce<'_>,
     out: &mut Logged<'_>,
-) -> Result<u8, String> {
+) -> Result<u8, Lines> {
     let forge = asked.forge;
     let ci = Ci::of(forge);
     let repository = variable(vars, ci.repository)?;
-    let named = naming(config, forge, repository);
+    let named = naming(config, forge, &repository);
     let Some((_, named_options)) = named.first() else {
         return Err(format!(
             "no source in the config names {repository}; add [sources.<name>] with kind = \"{}\" and repository = \"{repository}\"",
             forge.kind()
-        ));
+        ).into());
     };
     let options = &SourceOptions {
         api: named_options
             .api
             .clone()
-            .or_else(|| vars.get(ci.api).filter(|api| !api.is_empty()).cloned()),
+            .or_else(|| ci.job(vars).api_url().map(str::to_owned)),
         ..(*named_options).clone()
     };
     let tag = tag(forge, asked.release, vars);
-    let Some(event) = released(options, forge, tag, vars, connect, out).await? else {
+    let Some(event) = released(options, forge, tag.as_deref(), vars, connect, out).await? else {
         return Ok(DONE);
     };
     let sources: Vec<&SourceName> = named.iter().map(|(name, _)| *name).collect();
@@ -101,18 +101,12 @@ fn naming<'c>(
 
 /// The tag of the release to announce: `release`, or on GitLab the tag the
 /// pipeline is for.
-fn tag<'a>(
-    forge: Forge,
-    release: Option<&'a str>,
-    vars: &'a BTreeMap<String, String>,
-) -> Option<&'a str> {
+fn tag(forge: Forge, release: Option<&str>, vars: &BTreeMap<String, String>) -> Option<String> {
     match forge {
-        Forge::GitLab => release.or_else(|| {
-            vars.get("CI_COMMIT_TAG")
-                .map(String::as_str)
-                .filter(|tag| !tag.is_empty())
-        }),
-        Forge::GitHub | Forge::Forgejo => release,
+        Forge::GitLab => release
+            .map(str::to_owned)
+            .or_else(|| Ci::of(forge).job(vars).tag().map(str::to_owned)),
+        Forge::GitHub | Forge::Forgejo => release.map(str::to_owned),
     }
 }
 
@@ -138,11 +132,10 @@ async fn released(
     if tag.is_none() && forge == Forge::GitHub && of_a_milestone(forge, name) {
         return milestoned(options, (forge, &signals), vars, out);
     }
-    let tag = tag.or_else(|| {
-        (forge != Forge::GitLab && signals.takes(Signal::Tag))
-            .then(|| pushed(vars))
-            .flatten()
-    });
+    let pushed = (forge != Forge::GitLab && signals.takes(Signal::Tag))
+        .then(|| pushed(vars))
+        .flatten();
+    let tag = tag.or(pushed.as_deref());
     match (forge, tag) {
         (Forge::GitLab, None) => {
             out.info("The pipeline is not for a tag; nothing to announce.");
@@ -257,7 +250,7 @@ pub(super) async fn announcing(
     routed: Routed<'_>,
     (dry_run, printed): (bool, Printed),
     out: &mut Logged<'_>,
-) -> Result<u8, String> {
+) -> Result<u8, Lines> {
     let dry = herald_flows::Recording::default();
     let reaching = |_: Base<'_>, _: &Outbound| Ok(Connection::new(dry.clone()));
     let dried = Connector::new(&reaching, &waiting);

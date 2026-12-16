@@ -5,8 +5,6 @@
 
 use std::collections::BTreeMap;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use herald_config::{Uses, load};
 use herald_crypto::keygen::{Bits, rsa_key};
 use herald_crypto::{RingSigner, RingVerifier};
@@ -17,6 +15,7 @@ use herald_testing::{FakeClock, FakeSecrets, FakeSigner, FakeStore};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_crypto::Algorithm;
 use lunarlight_crypto::der::{Reader, Tag, bits, whole};
+use lunarlight_crypto::encode_base64url;
 use lunarlight_http::{Headers, Http, HttpError, Request, Response};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
@@ -59,15 +58,12 @@ fn pair() -> Pair {
     let exponent = public.element(Tag::INTEGER).unwrap();
     Pair {
         private: Secret::named("the test's RSA key", made.private.as_str()),
-        listed: (
-            URL_SAFE_NO_PAD.encode(modulus),
-            URL_SAFE_NO_PAD.encode(exponent),
-        ),
+        listed: (encode_base64url(modulus), encode_base64url(exponent)),
     }
 }
 
 fn token(kid: &str, pair: &Pair, now: Timestamp) -> String {
-    let part = |value: &Value| URL_SAFE_NO_PAD.encode(serde_json::to_vec(value).unwrap());
+    let part = |value: &Value| encode_base64url(&serde_json::to_vec(value).unwrap());
     let signed = format!(
         "{}.{}",
         part(&json!({ "typ": "JWT", "alg": "RS256", "kid": kid })),
@@ -86,7 +82,7 @@ fn token(kid: &str, pair: &Pair, now: Timestamp) -> String {
         signed.as_bytes(),
     ))
     .unwrap();
-    format!("{signed}.{}", URL_SAFE_NO_PAD.encode(signature))
+    format!("{signed}.{}", encode_base64url(&signature))
 }
 
 fn answered(published: &Published, token: &str, now: Timestamp) -> Answered {

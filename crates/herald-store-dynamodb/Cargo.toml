@@ -23,8 +23,8 @@ schemars.workspace = true
 serde.workspace = true
 
 [dev-dependencies]
-base64.workspace = true
 herald-testing.workspace = true
+lunarlight-crypto.workspace = true
 pollster.workspace = true
 serde_json.workspace = true
 

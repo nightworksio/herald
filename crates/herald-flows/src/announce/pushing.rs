@@ -19,6 +19,7 @@ use herald_peers::request::demanded;
 use herald_ports::{
     Answered as _, Answering as _, Asking as _, Ledger, Store, Versioned, signature,
 };
+use lunarlight_ci::{Ask, Asking, IdTokenKind};
 use lunarlight_clock::Clock;
 use lunarlight_crypto::{Algorithm, Signer};
 use lunarlight_http::{Http, Method, Request};
@@ -221,33 +222,32 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Run<'_, S, C, G, H> {
                 };
             }
         };
-        if !IdToken::askable(url.expose()) {
-            return Err(Stop::Refused(format!(
-                "{} is neither https nor http to this machine, so the run's ID token is not asked of it",
-                url.name().unwrap_or_default()
-            )));
-        }
-        let asked = SecretText::secret(url.clone()).and(IdToken::asking(url.expose(), audience));
+        let asking = Asking::github(url, token.clone(), &Ask::new().audience(audience))
+            .map_err(|error| match error.reason() {
+                IdTokenKind::Address => Stop::Refused(format!(
+                    "{} is neither https nor http to this machine, so the run's ID token is not asked of it",
+                    url.name().unwrap_or_default()
+                )),
+                _ => Stop::Refused(format!(
+                    "{} holds a character no header carries as it is, so the run's ID token is not asked with it",
+                    token.name().unwrap_or_default()
+                )),
+            })?;
         let response = self
             .http
-            .answer(
-                Request::new(Method::Get, asked)
-                    .header("Accept", SecretText::plain(JSON))
-                    .bearing(token.clone())
-                    .at_most(IdToken::MOST.saturating_mul(2)),
-            )
+            .answer(asking.request())
             .await
             .map_err(|error| Stop::Unreachable(format!("the run's ID token: {error}")))?;
-        if response.status != herald_core::status::OK {
-            return Err(Stop::Refused(format!(
-                "the CI answered {} when asked for the run's ID token",
-                response.status
-            )));
-        }
-        IdToken::answered(response.whole())
-            .map(|value| (Secret::named(ASKED, value), None))
-            .ok_or_else(|| {
-                Stop::Refused("the CI answered no ID token when asked for one".to_owned())
+        asking
+            .read(&response)
+            .map(|token| (token, None))
+            .map_err(|error| match error.reason() {
+                IdTokenKind::Refused => Stop::Refused(format!(
+                    "the CI answered {} when asked for the run's ID token",
+                    response.status
+                )),
+                IdTokenKind::Audience => unmeant(audience),
+                _ => Stop::Refused("the CI answered no ID token when asked for one".to_owned()),
             })
     }
 

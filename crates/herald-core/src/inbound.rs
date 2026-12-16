@@ -7,9 +7,8 @@
 
 use std::fmt;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_crypto::decode_base64;
 use lunarlight_crypto::{Algorithm, PublicKey, decode_hex, encode_hex, pem};
 
 use crate::activity::RSA_SHA256;
@@ -282,12 +281,7 @@ pub fn claim(
             let signatures: Vec<Vec<u8>> = required(headers, signature)?
                 .split(' ')
                 .filter_map(|entry| entry.strip_prefix("v1,"))
-                .map(|encoded| {
-                    STANDARD
-                        .decode(encoded)
-                        .ok()
-                        .filter(|signature| !signature.is_empty())
-                })
+                .map(|encoded| decode_base64(encoded).filter(|signature| !signature.is_empty()))
                 .take(bounds.signatures.saturating_add(1))
                 .collect::<Option<_>>()
                 .filter(|signatures: &Vec<Vec<u8>>| {
@@ -314,7 +308,7 @@ pub fn key(scheme: Scheme, written: &str) -> Option<Vec<u8>> {
     match scheme.key {
         KeyForm::Whsec => written
             .strip_prefix("whsec_")
-            .and_then(|encoded| STANDARD.decode(encoded).ok())
+            .and_then(decode_base64)
             .filter(|key| !key.is_empty()),
         KeyForm::Hex => unhexed(written),
         KeyForm::RsaPem => rsa_public_key(written),
@@ -461,7 +455,7 @@ pub fn activity_claim(
         .filter(|signer| !signer.is_empty())
         .ok_or(malformed.clone())?;
     let signature = param("signature")
-        .and_then(|encoded| STANDARD.decode(encoded).ok())
+        .and_then(decode_base64)
         .filter(|signature| !signature.is_empty())
         .ok_or(malformed.clone())?;
     let named = param("headers").unwrap_or("date");

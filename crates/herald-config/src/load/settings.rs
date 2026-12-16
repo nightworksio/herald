@@ -483,7 +483,7 @@ impl Loader<'_> {
                 level: file.level.unwrap_or_default(),
                 format: file.format.unwrap_or_default(),
                 scrub_from: file.scrub_from.unwrap_or(Log::SCRUB_FROM),
-                scrub_warn_past: file.scrub_warn_past.unwrap_or(Learned::CROWDED),
+                scrub_warn_past: file.scrub_warn_past.unwrap_or(Learned::MANY_VALUES),
             })
     }
 

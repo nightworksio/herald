@@ -11,8 +11,6 @@ use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use herald_config::{Config, Uses, load};
 use herald_flows::{
     Answered, Connected, Did, Inbound, Job, Ports, Serving, Webhooks, answer, prepare, work,
@@ -21,6 +19,7 @@ use herald_ports::Deliveries as _;
 use herald_records::MemoryKeyring;
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner, FakeVerifier};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_crypto::encode_base64url;
 use lunarlight_http::{Headers, Response};
 use serde_json::{Value, json};
 
@@ -53,7 +52,7 @@ fn pair(seed: u8) -> Pair {
 }
 
 fn encoded(bytes: &[u8]) -> String {
-    URL_SAFE_NO_PAD.encode(bytes)
+    encode_base64url(bytes)
 }
 
 /// A key set listing `keys`, each by its id with what it is endorsed for.

@@ -1,5 +1,7 @@
 use std::fmt;
 
+use herald_core::Lines;
+
 /// One mistake in the config: where it is, the key it is under, and what to
 /// write instead.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -23,19 +25,37 @@ pub struct Errors {
     pub errors: Vec<ConfigError>,
 }
 
+impl Errors {
+    /// Each mistake on a line of its own: the file, its line and column,
+    /// the key it is under where it is under one, and what is wrong.
+    #[must_use]
+    pub fn lines(&self) -> Lines {
+        self.errors
+            .iter()
+            .map(|error| {
+                let path = if error.path.is_empty() {
+                    String::new()
+                } else {
+                    format!("{}: ", error.path)
+                };
+                format!(
+                    "{}:{}:{} {path}{}",
+                    self.file, error.line, error.column, error.message
+                )
+            })
+            .collect()
+    }
+}
+
+impl From<Errors> for Lines {
+    fn from(errors: Errors) -> Self {
+        errors.lines()
+    }
+}
+
 impl fmt::Display for Errors {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        for (index, error) in self.errors.iter().enumerate() {
-            if index > 0 {
-                f.write_str("\n")?;
-            }
-            write!(f, "{}:{}:{} ", self.file, error.line, error.column)?;
-            if !error.path.is_empty() {
-                write!(f, "{}: ", error.path)?;
-            }
-            f.write_str(&error.message)?;
-        }
-        Ok(())
+        self.lines().fmt(f)
     }
 }
 
@@ -62,6 +82,13 @@ mod tests {
                 },
             ],
         };
+        assert_eq!(
+            Lines::from(errors.clone()).parts(),
+            [
+                "herald.toml:17:15 routes[0].destination: no destination is named \"x\"",
+                "herald.toml:1:1 bad"
+            ]
+        );
         assert_eq!(
             errors.to_string(),
             "herald.toml:17:15 routes[0].destination: no destination is named \"x\"\nherald.toml:1:1 bad"

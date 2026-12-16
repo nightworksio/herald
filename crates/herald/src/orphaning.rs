@@ -8,7 +8,7 @@ use std::io::Write;
 
 use herald_compose::Hosting;
 use herald_config::{Config, Uses};
-use herald_core::RouteId;
+use herald_core::{Lines, RouteId};
 use herald_flows::Orphaned;
 
 use super::output::say;
@@ -61,7 +61,7 @@ pub(crate) async fn cleared(
     connect: Connect<'_>,
     (report, route, seen): (&str, Option<&str>, Option<&str>),
     out: &mut dyn Write,
-) -> Result<u8, String> {
+) -> Result<u8, Lines> {
     let composed = composed(
         config,
         vars,

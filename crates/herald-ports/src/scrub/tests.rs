@@ -299,15 +299,15 @@ fn a_minted_token_sent_again_without_its_expiry_is_held_until_its_expiry_and_the
 fn past_the_crowded_count_every_live_value_is_still_scrubbed_and_said_once() {
     let clock = Moved::default();
     let scrubber = super::scrubber(shortest(8)).timed(clock.clone());
-    let values: Vec<String> = (0..=Learned::CROWDED.get())
+    let values: Vec<String> = (0..=Learned::MANY_VALUES.get())
         .map(|index| format!("{}{index:05}", installation_token("Cr1")))
         .collect();
-    for value in &values[..Learned::CROWDED.get()] {
+    for value in &values[..Learned::MANY_VALUES.get()] {
         scrubber.sent_in(&sending(value));
     }
     assert_eq!(scrubber.crowded(), None);
-    scrubber.sent_in(&sending(&values[Learned::CROWDED.get()]));
-    assert_eq!(scrubber.crowded(), Some(Learned::CROWDED.get() + 1));
+    scrubber.sent_in(&sending(&values[Learned::MANY_VALUES.get()]));
+    assert_eq!(scrubber.crowded(), Some(Learned::MANY_VALUES.get() + 1));
     assert_eq!(scrubber.crowded(), None, "said once");
     for value in &values {
         assert_eq!(scrubber.scrubbed(value), "[REDACTED:minted]");
@@ -374,15 +374,15 @@ fn a_scrubber_crowded_again_after_its_expired_values_went_says_so_again() {
     let scrubber = super::scrubber(shortest(8)).timed(clock.clone());
     let early = installation_token("Ea1");
     minted(&scrubber, &early, Timestamp::UNIX_EPOCH);
-    for index in 0..Learned::CROWDED.get() {
+    for index in 0..Learned::MANY_VALUES.get() {
         scrubber.sent_in(&sending(&format!(
             "{}{index:05}",
             installation_token("Ag2")
         )));
     }
-    assert_eq!(scrubber.crowded(), Some(Learned::CROWDED.get() + 1));
+    assert_eq!(scrubber.crowded(), Some(Learned::MANY_VALUES.get() + 1));
     clock.on(2);
     scrubber.sent_in(&sending(&installation_token("Ag3")));
     assert_eq!(scrubber.scrubbed(&early), early);
-    assert_eq!(scrubber.crowded(), Some(Learned::CROWDED.get() + 1));
+    assert_eq!(scrubber.crowded(), Some(Learned::MANY_VALUES.get() + 1));
 }

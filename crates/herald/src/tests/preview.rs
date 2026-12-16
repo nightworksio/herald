@@ -562,7 +562,7 @@ fn preview_wire_prints_each_request_a_first_post_sends_with_each_secret_by_its_n
 
 #[test]
 fn preview_wire_prints_an_email_sent_through_amazon_ses_to_the_addresses_the_config_writes() {
-    use base64::Engine as _;
+    use lunarlight_crypto::decode_base64;
     let config = format!(
         "{CONFIG}{}",
         r#"[destinations.mail]
@@ -619,9 +619,7 @@ bcc = ["hidden@example.org"]
         })
     );
     assert_eq!(body["FromEmailAddress"], "releases@example.org");
-    let message = base64::engine::general_purpose::STANDARD
-        .decode(body["Content"]["Raw"]["Data"].as_str().unwrap())
-        .unwrap();
+    let message = decode_base64(body["Content"]["Raw"]["Data"].as_str().unwrap()).unwrap();
     let message = String::from_utf8(message).unwrap();
     for field in [
         "\r\nFrom: \"Releases\" <releases@example.org>\r\n",

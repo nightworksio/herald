@@ -109,7 +109,8 @@ fn the_cli_s_layer_reaches_a_worker_s_store_under_server_url_alone() {
         Uses::Polls,
         "test",
     ))
-    .err();
+    .err()
+    .map(|error| error.to_string());
     assert_eq!(
         unaddressed.as_deref(),
         Some(

@@ -170,7 +170,7 @@ fn an_apply_signs_nobody_in_where_the_plan_holds_none_of_the_jobs_named() {
 }
 
 #[test]
-fn a_line_said_drops_every_control_character_a_forge_could_hand_it() {
+fn a_line_said_escapes_every_control_character_a_forge_could_hand_it() {
     let mut out = Vec::new();
     crate::output::say(
         &mut out,
@@ -178,12 +178,12 @@ fn a_line_said_drops_every_control_character_a_forge_could_hand_it() {
     );
     assert_eq!(
         String::from_utf8(out).unwrap(),
-        "open ]52;c;payloadhttps://github.com/login/device[2J and  enter 31mWDJBMJHT\n"
+        "open \\u{1b}]52;c;payload\\u{7}https://github.com/login/device\\u{1b}[2J and\\r\\nenter \\u{9b}31m\\u{7f}WDJB\\tMJHT\n"
     );
 }
 
 #[test]
-fn a_line_said_drops_every_format_character_that_could_make_a_job_s_name_read_otherwise() {
+fn a_line_said_escapes_every_format_character_that_could_make_a_job_s_name_read_otherwise() {
     let planned = Planned {
         rule: "flaky".to_owned(),
         source: SourceName::new("cli"),
@@ -201,17 +201,20 @@ fn a_line_said_drops_every_format_character_that_could_make_a_job_s_name_read_ot
     }
     assert_eq!(
         String::from_utf8(out).unwrap(),
-        "flaky cli/cli#7: lint flipped 2 times; head h1\n  nothing to re-run: Forgejo cannot\n"
+        "flaky cli/cli#7: li\\u{202e}n\\u{202c}\\u{2066}t\\u{2069}\\u{200b}\\u{200f}\\u{feff}\\u{e0041}\\u{e007f}\\u{ad}\\u{61c}\\u{180e}\\u{2060}\\u{2064}\\u{600} flipped 2 times; head h1\n  nothing to re-run: Forgejo cannot\n"
     );
     let mut kept = Vec::new();
     crate::output::say(&mut kept, "\u{e9}t\u{e9} \u{5d0}\u{5d1} \u{1f600} \u{2065}");
     assert_eq!(
         String::from_utf8(kept).unwrap(),
-        "\u{e9}t\u{e9} \u{5d0}\u{5d1} \u{1f600} \n"
+        "\u{e9}t\u{e9} \u{5d0}\u{5d1} \u{1f600} \\u{2065}\n"
     );
     let mut broken = Vec::new();
     crate::output::say(&mut broken, "a\u{2028}b\u{2029}c");
-    assert_eq!(String::from_utf8(broken).unwrap(), "a b c\n");
+    assert_eq!(
+        String::from_utf8(broken).unwrap(),
+        "a\\u{2028}b\\u{2029}c\n"
+    );
 }
 
 #[test]
@@ -231,11 +234,34 @@ fn a_line_said_starts_no_workflow_command() {
         String::from_utf8(out).unwrap(),
         [
             "\\::error::forged",
-            " \\::warning::forged",
-            "lint ::error::forged",
+            "\\u{200b} ::warning::forged",
+            "lint\\n::error::forged",
             "lint ## [error]forged",
             "lint ##vso [task.complete]",
             "lint ::error::kept",
+            "",
+        ]
+        .join("\n")
+    );
+}
+
+#[test]
+fn a_message_said_writes_each_part_on_its_line_and_a_break_a_part_was_handed_as_its_escape() {
+    let mut out = Vec::new();
+    let message: herald_core::Lines = [
+        "destinations.chat.token: no secret is named TOKEN".to_owned(),
+        "the route \"a\n::error::forged\" names no destination".to_owned(),
+        "::warning::forged".to_owned(),
+    ]
+    .into_iter()
+    .collect();
+    crate::output::said(&mut out, &message);
+    assert_eq!(
+        String::from_utf8(out).unwrap(),
+        [
+            "destinations.chat.token: no secret is named TOKEN",
+            "the route \"a\\n::error::forged\" names no destination",
+            "\\::warning::forged",
             "",
         ]
         .join("\n")

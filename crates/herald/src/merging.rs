@@ -12,7 +12,7 @@ use herald_compose::Hosting;
 use herald_compose::told::why;
 use herald_compose::told::{queue_lines, stepped};
 use herald_config::{Config, Uses};
-use herald_core::Printed;
+use herald_core::{Lines, Printed};
 use herald_native::TokioTimer;
 
 use super::output::{Logged, say};
@@ -28,7 +28,7 @@ pub(crate) async fn merging(
     connect: Connect<'_>,
     (asked, apply): ((Option<&str>, Printed), bool),
     out: &mut dyn Write,
-) -> Result<u8, String> {
+) -> Result<u8, Lines> {
     let composed = composed(
         config,
         vars,
@@ -64,7 +64,7 @@ pub(crate) async fn round(
     vars: &BTreeMap<String, String>,
     connect: Connect<'_>,
     out: &mut Logged<'_>,
-) -> Result<u8, String> {
+) -> Result<u8, Lines> {
     let composed = composed(
         config,
         vars,

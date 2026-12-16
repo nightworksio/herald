@@ -13,6 +13,7 @@ mod pages;
 mod polled;
 mod reports;
 mod reran;
+mod unread;
 mod work;
 
 use std::borrow::Cow;
@@ -865,7 +866,7 @@ fn a_herald_missing_a_secret_is_not_composed_and_says_which() {
             };
             let refused = pollster::block_on(Composed::new(host, config, NODE, Uses::Serves, "test")).err();
             assert!(
-                refused.as_deref().is_some_and(|said| said.contains(missing)),
+                refused.as_ref().is_some_and(|said| said.parts().iter().any(|part| part.contains(missing))),
                 "{missing}: {refused:?}"
             );
         }
@@ -886,7 +887,9 @@ fn a_herald_whose_store_cannot_be_reached_is_not_composed() {
     ));
     assert_eq!(
         composed.err(),
-        Some("every public address is out of reach".to_owned())
+        Some(herald_core::Lines::from(
+            "every public address is out of reach"
+        ))
     );
 }
 
@@ -954,7 +957,7 @@ fn a_herald_reads_only_the_secrets_its_run_uses() {
     assert!(
         polling
             .err()
-            .is_some_and(|error| error.contains("SOURCE_TOKEN"))
+            .is_some_and(|error| error.to_string().contains("SOURCE_TOKEN"))
     );
     let installed = load(
             "herald.toml",

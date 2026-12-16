@@ -1,7 +1,7 @@
 //! A body's `Content-Digest` (RFC 9530), which an HTTP message signature
 //! covers in place of the body.
 
-use sha2::{Digest as _, Sha256, Sha512};
+use lunarlight_crypto::Hash;
 
 use crate::structured::{Bare, Member, dictionary, written};
 
@@ -17,7 +17,7 @@ const SHA_512: &str = "sha-512";
 pub fn content_digest(body: &[u8]) -> String {
     format!(
         "{SHA_256}={}",
-        written(&Bare::Bytes(Sha256::digest(body).to_vec()))
+        written(&Bare::Bytes(Hash::Sha256.digest(body)))
     )
 }
 
@@ -35,8 +35,8 @@ pub fn digest_names(field: &str, body: &[u8], most: usize) -> bool {
     let mut checked = false;
     for (algorithm, member) in members {
         let expected = match algorithm.as_str() {
-            SHA_256 => Sha256::digest(body).to_vec(),
-            SHA_512 => Sha512::digest(body).to_vec(),
+            SHA_256 => Hash::Sha256.digest(body),
+            SHA_512 => Hash::Sha512.digest(body),
             _ => continue,
         };
         let Member::Item(item) = member else {

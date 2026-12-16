@@ -20,6 +20,17 @@ fn a_run_takes_its_leases_in_the_ci_job_it_runs_in() {
     let gitlab = vars(&[("CI_PIPELINE_ID", "11"), ("CI_JOB_ID", "12")]);
     assert_eq!(place(&gitlab), "gitlab/11/12");
     assert_eq!(place(&vars(&[("GITHUB_RUN_ID", "7")])), "local");
+    assert_eq!(
+        place(&vars(&[
+            ("GITHUB_RUN_ID", "7"),
+            ("GITHUB_RUN_ATTEMPT", "0")
+        ])),
+        "local"
+    );
+    assert_eq!(
+        place(&vars(&[("GITHUB_RUN_ID", ""), ("GITHUB_RUN_ATTEMPT", "1")])),
+        "local"
+    );
 }
 
 #[test]
@@ -377,7 +388,7 @@ fn a_warning_on_actions_stays_one_workflow_command() {
     assert!(
         warned
             .out
-            .contains("The run's event is push ::error::forged, not a release"),
+            .contains("The run's event is push\\n::error::forged, not a release"),
         "{}",
         warned.out
     );
@@ -731,7 +742,7 @@ fn only_a_push_of_a_tag_names_the_tag_a_run_is_for() {
         ])
     };
     assert_eq!(
-        crate::release::pushed(&vars("push", "refs/tags/v1")),
+        crate::release::pushed(&vars("push", "refs/tags/v1")).as_deref(),
         Some("v1")
     );
     assert_eq!(

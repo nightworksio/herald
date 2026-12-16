@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::io::Write;
 
 use herald_config::Config;
-use herald_core::DestinationName;
+use herald_core::{DestinationName, Lines};
 use herald_environment::EnvSecrets;
 use herald_kinds::{Made, Served, Setup, SetupStep, SetupTask};
 use herald_ports::Answering as _;
@@ -75,7 +75,7 @@ pub(crate) async fn set_up(
     setting: &Setting,
     random: &dyn Fn() -> Option<String>,
     out: &mut dyn Write,
-) -> Result<u8, String> {
+) -> Result<u8, Lines> {
     let base = config.server.base.as_str();
     let (kind, named, task) = match setting {
         Setting::Hooks { name, url } => {

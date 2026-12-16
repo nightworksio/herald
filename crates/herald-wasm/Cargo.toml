@@ -49,7 +49,6 @@ wasm-bindgen-futures = "0.4"
 herald-testing.workspace = true
 
 [target.'cfg(target_arch = "wasm32")'.dev-dependencies]
-base64.workspace = true
 herald-compose = { workspace = true, features = ["conformance"] }
 herald-records.workspace = true
 lunarlight-crypto.workspace = true

@@ -12,7 +12,7 @@ use herald_core::merging::{
     AppliedBy, ENTER_LABEL, Enter, Message, Method, RoleLost, Runs, SKEW, UPDATE_WAIT,
     UPDATE_WAIT_MOST, Updated, Vouches, WAIT, Write,
 };
-use herald_core::{Duration, Lasting, Permission, Printed, kind_name};
+use herald_core::{Duration, Lasting, Lines, Permission, Printed, kind_name};
 use herald_flows::BranchSaid;
 use herald_kinds::{MergeAsked, Merging, Source};
 use jiff::SignedDuration;
@@ -578,7 +578,7 @@ pub(crate) async fn setting_up(
     asked: &Answers,
     answers: &mut (dyn AsyncBufRead + Send + Unpin),
     out: &mut dyn std::io::Write,
-) -> Result<u8, String> {
+) -> Result<u8, Lines> {
     let file = super::text(path)?;
     let document = crate::edited::document(&file)?;
     let queues = document.get("merge_queues").and_then(Item::as_table_like);
@@ -893,9 +893,9 @@ async fn finish(
     secret: Option<&str>,
     print: bool,
     asking: &mut Asking<'_>,
-) -> Result<u8, String> {
+) -> Result<u8, Lines> {
     let rewritten = table::placed(file, name, keys)?;
-    super::loaded(path, &rewritten, vars).map_err(|why| format!("{why}\nNothing was written."))?;
+    super::loaded(path, &rewritten, vars).map_err(super::unwritten)?;
     let shown = table::shown(name, keys);
     if print {
         let _ = write!(asking.out, "{shown}");
@@ -907,7 +907,7 @@ async fn finish(
         .confirmed(&format!("Write the merge queue {name} into {path}?"))
         .await
     {
-        asking.say("Nothing was written.");
+        asking.say(super::UNWRITTEN);
         return Ok(STOPPED);
     }
     super::rewrite(path, rewritten)?;

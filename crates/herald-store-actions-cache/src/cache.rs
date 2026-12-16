@@ -1,11 +1,10 @@
 use std::collections::BTreeMap;
 use std::sync::{Mutex, PoisonError};
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use herald_core::RecordKind;
 use herald_ports::StoreError;
 use herald_records::{Blob, RecordBackend, RecordStore, Wrote};
+use lunarlight_crypto::{decode_base64, encode_base64};
 use lunarlight_http::Http;
 use lunarlight_secret::Secret;
 use serde::{Deserialize, Serialize};
@@ -168,9 +167,8 @@ impl<H: Http + Send> RecordBackend for CacheRecords<'_, H> {
         let Some(held) = generation.records.get(path) else {
             return Ok(None);
         };
-        let bytes = STANDARD
-            .decode(&held.bytes)
-            .map_err(|error| StoreError::unreadable(path, error))?;
+        let bytes = decode_base64(&held.bytes)
+            .ok_or_else(|| StoreError::unreadable(path, "it is not base64"))?;
         Ok(Some(Blob {
             token: held.written.to_string(),
             bytes,
@@ -205,7 +203,7 @@ impl<H: Http + Send> RecordBackend for CacheRecords<'_, H> {
             path.to_owned(),
             Held {
                 written: next.number,
-                bytes: STANDARD.encode(bytes),
+                bytes: encode_base64(bytes),
             },
         );
         self.written(next).await

@@ -127,7 +127,8 @@ fn logged(setup: &Setup, world: &World, args: &[&str]) -> Result<(u8, String), S
         (&setup.vars, &connector),
         &mut "".as_bytes(),
         &mut out,
-    ))?;
+    ))
+    .map_err(|why| why.to_string())?;
     Ok((code, String::from_utf8(out).unwrap()))
 }
 

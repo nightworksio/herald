@@ -1,3 +1,5 @@
+use lunarlight_http::cookie::MOST_BYTES;
+
 use super::*;
 
 fn viewed(repositories: &[&str]) -> Viewed {
@@ -143,23 +145,34 @@ fn the_cookie_holds_a_viewer_or_a_pending_sign_in_and_nothing_else() {
         assert_eq!(Held::parse(value), None, "{value}");
     }
     assert_eq!(
-        viewed.cookie(SignedDuration::from_hours(1), true),
-        "__Host-herald-status=v.e30.-_8; Path=/; Max-Age=3600; HttpOnly; Secure; SameSite=Strict"
+        viewed
+            .cookie(SignedDuration::from_hours(1), true)
+            .as_deref(),
+        Some(
+            "__Host-herald-status=v.e30.-_8; Max-Age=3600; Path=/; Secure; HttpOnly; SameSite=Strict"
+        )
     );
     assert_eq!(
-        pending.cookie(SignedDuration::from_mins(10), false),
-        "__Host-herald-status=p.AQI; Path=/; Max-Age=600; HttpOnly; Secure; SameSite=Lax"
+        pending
+            .cookie(SignedDuration::from_mins(10), false)
+            .as_deref(),
+        Some("__Host-herald-status=p.AQI; Max-Age=600; Path=/; Secure; HttpOnly; SameSite=Lax")
     );
     assert_eq!(
-        ended(),
-        "__Host-herald-status=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict"
+        ended().as_deref(),
+        Some("__Host-herald-status=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Strict")
     );
     let headers = [
         ("Host", "herald.example"),
         ("Cookie", "theme=dark; herald-status=no"),
         ("cookie", "a=b;  __Host-herald-status=p.AQI ; c=d"),
     ];
-    assert_eq!(carried(&headers), Some("p.AQI"));
+    assert_eq!(
+        carried(&headers)
+            .map(|value| value.expose().clone())
+            .as_deref(),
+        Some("p.AQI")
+    );
     assert_eq!(carried(&headers[..2]), None);
 }
 
@@ -291,13 +304,10 @@ fn a_cookie_fits_where_its_set_cookie_value_holds_at_most_4096_bytes() {
                     signature: vec![1; signed],
                 })
             })
-            .find(|viewed| viewed.cookie(lasts, true).len() == length)
+            .find(|viewed| viewed.cookie(lasts, true).unwrap().len() == length)
             .unwrap()
     };
-    let at_most = sized(MOST_COOKIE);
-    assert_eq!(
-        at_most.fitted(lasts, true),
-        Some(at_most.cookie(lasts, true))
-    );
-    assert_eq!(sized(MOST_COOKIE + 1).fitted(lasts, true), None);
+    let at_most = sized(MOST_BYTES);
+    assert_eq!(at_most.fitted(lasts, true), at_most.cookie(lasts, true));
+    assert_eq!(sized(MOST_BYTES + 1).fitted(lasts, true), None);
 }

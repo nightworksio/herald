@@ -7,6 +7,7 @@ use std::future::Future;
 
 use herald_compose::{Host, Hosting, ServingOn, Through, Told, told};
 use herald_config::{Config, Uses};
+use herald_core::Lines;
 use herald_flows::ROUND_SECRET;
 use herald_native::{NativeSockets, TokioTimer};
 use herald_ports::{Keyring, Store};
@@ -28,7 +29,7 @@ struct Listening<'a, 'o, F> {
 }
 
 impl<H: Host, F: Future<Output = Result<(), String>>> Through<H> for Listening<'_, '_, F> {
-    type Done = Result<u8, String>;
+    type Done = Result<u8, Lines>;
 
     async fn through<S: Store, K: Keyring>(
         self,
@@ -63,7 +64,9 @@ impl<H: Host, F: Future<Output = Result<(), String>>> Through<H> for Listening<'
             }
         };
         serve(serving, self.listener, &self.sockets, limits, &heard, stop).await;
-        unheard.into_inner().map_or(Ok(DONE), Err)
+        unheard
+            .into_inner()
+            .map_or(Ok(DONE), |why| Err(Lines::from(why)))
     }
 }
 
@@ -140,7 +143,7 @@ pub(crate) async fn serving(
     listen: Option<&str>,
     out: &mut Logged<'_>,
     stop: impl Future<Output = Result<(), String>>,
-) -> Result<u8, String> {
+) -> Result<u8, Lines> {
     let azure = vars
         .get(AZURE_PORT)
         .filter(|port| !port.is_empty())

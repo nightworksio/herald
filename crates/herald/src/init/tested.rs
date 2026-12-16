@@ -128,7 +128,7 @@ async fn posting(
                 (lines, code(&findings, false))
             }
             Err(why) => (
-                vec![format!("No test message was posted, as {why}.")],
+                crate::doctoring::because("No test message was posted", &why),
                 STOPPED,
             ),
         };

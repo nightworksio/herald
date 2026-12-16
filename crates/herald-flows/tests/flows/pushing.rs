@@ -5,7 +5,7 @@
 
 use herald_config::{Config, Uses, load};
 use herald_core::{Audited, Entry, Event, Identity, Key, RouteId, SourceName, Step, Visibility};
-use herald_dest_herald::{PushKind, PushOptions};
+use herald_dest_herald::PushKind;
 use herald_flows::{Connected, Outcome, Ports, Stop, announce, prepare, trial};
 use herald_kinds::{DestinationKind as _, Permit, declares};
 use herald_peers::digest::content_digest;
@@ -124,16 +124,19 @@ impl Sender {
     fn reading(config: Config, tokens: (&str, &str), answers: &[(&str, u16, &str)]) -> Self {
         Self::asking_at(
             config,
-            (tokens, "https://actions.example/idtoken?api-version=2.0"),
+            (
+                tokens,
+                ("https://actions.example/idtoken?api-version=2.0", "asking"),
+            ),
             answers,
         )
     }
 
     /// [`Sender::reading`], GitHub Actions taking requests for ID tokens at
-    /// `url`.
+    /// `url`, each carrying `asking`.
     fn asking_at(
         config: Config,
-        (tokens, url): ((&str, &str), &str),
+        (tokens, (url, asking)): ((&str, &str), (&str, &str)),
         answers: &[(&str, u16, &str)],
     ) -> Self {
         let secrets = FakeSecrets::default()
@@ -141,8 +144,8 @@ impl Sender {
             .with("HERALD_MARKER", "marker-key")
             .with("HERALD_ID_TOKEN", tokens.0)
             .with("HERALD_ID_TOKEN_2", tokens.1)
-            .with(PushOptions::ACTIONS_URL, url)
-            .with(PushOptions::ACTIONS_TOKEN, "asking");
+            .with(lunarlight_ci::GITHUB_REQUEST_URL, url)
+            .with(lunarlight_ci::GITHUB_REQUEST_TOKEN, asking);
         let prepared =
             pollster::block_on(prepare(&config, &secrets, &FakeSigner, Uses::Announces)).unwrap();
         let script = Script::answering(answers);
@@ -321,8 +324,13 @@ fn a_public_event_is_pushed_once_proved_and_signed_by_the_instance_s_newest_key(
 
 /// A run's ID token meant for `audience`.
 fn meant_for(audience: &str) -> String {
+    meant_for_each(serde_json::json!(audience))
+}
+
+/// A run's ID token whose `aud` is `audiences`.
+fn meant_for_each(audiences: serde_json::Value) -> String {
     let mut claims = crate::serving::oidc::run("42");
-    claims["aud"] = serde_json::json!(audience);
+    claims["aud"] = audiences;
     crate::serving::oidc::id_token(&crate::serving::oidc::header("k1"), &claims)
 }
 
@@ -437,6 +445,14 @@ fn a_run_on_github_actions_asks_for_a_fresh_id_token_for_each_push() {
             answer(&meant_for("https://other.example")),
             "the run's ID token is not meant for https://herald.example",
         ),
+        (
+            200,
+            answer(&meant_for_each(serde_json::json!([
+                "https://herald.example",
+                "https://other.example"
+            ]))),
+            "the run's ID token is not meant for https://herald.example",
+        ),
     ] {
         let refused = Sender::holding(
             configured("", "credential = \"id-token\""),
@@ -460,14 +476,34 @@ fn a_run_on_github_actions_asks_for_a_fresh_id_token_for_each_push() {
 fn a_ci_whose_address_is_plain_http_to_another_host_is_asked_for_no_id_token() {
     let refused = Sender::asking_at(
         configured("", "credential = \"id-token\""),
-        (("", ""), "http://actions.example/idtoken"),
+        (("", ""), ("http://actions.example/idtoken", "asking")),
         &[],
     );
     assert_eq!(
         stop(&refused.announced(&event("v1"))),
         &Stop::Refused(format!(
             "{} is neither https nor http to this machine, so the run's ID token is not asked of it",
-            PushOptions::ACTIONS_URL
+            lunarlight_ci::GITHUB_REQUEST_URL
+        ))
+    );
+    assert_eq!(refused.script.seen(), Vec::<String>::new());
+}
+
+#[test]
+fn a_request_token_no_header_carries_asks_for_no_id_token() {
+    let refused = Sender::asking_at(
+        configured("", "credential = \"id-token\""),
+        (
+            ("", ""),
+            ("https://actions.example/idtoken", "asking\r\nX-Forged: 1"),
+        ),
+        &[],
+    );
+    assert_eq!(
+        stop(&refused.announced(&event("v1"))),
+        &Stop::Refused(format!(
+            "{} holds a character no header carries as it is, so the run's ID token is not asked with it",
+            lunarlight_ci::GITHUB_REQUEST_TOKEN
         ))
     );
     assert_eq!(refused.script.seen(), Vec::<String>::new());

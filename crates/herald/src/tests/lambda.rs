@@ -594,7 +594,7 @@ fn the_shipped_function_may_read_the_one_secret_its_stack_names() {
 
 #[test]
 fn the_root_is_herald_s_page_and_the_mark_is_handed_back_as_base64() {
-    use base64::Engine as _;
+    use lunarlight_crypto::decode_base64;
     let world = World::default();
     let asked = |path: &str| {
         json!({
@@ -629,9 +629,7 @@ fn the_root_is_herald_s_page_and_the_mark_is_handed_back_as_base64() {
     assert_eq!(mark["statusCode"], json!(200));
     assert_eq!(mark["headers"]["content-type"], json!("image/png"));
     assert_eq!(mark["isBase64Encoded"], json!(true));
-    let body = base64::engine::general_purpose::STANDARD
-        .decode(mark["body"].as_str().unwrap())
-        .unwrap();
+    let body = decode_base64(mark["body"].as_str().unwrap()).unwrap();
     assert_eq!(body, herald_pages::MARK_PNG);
 }
 

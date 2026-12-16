@@ -101,7 +101,9 @@ fn refused(config: Config, hosting: herald_compose::Hosting) -> Option<String> {
         timer: Some(Arc::default()),
         ..github()
     };
-    pollster::block_on(Composed::new(host, config, hosting, Uses::Serves, "test")).err()
+    pollster::block_on(Composed::new(host, config, hosting, Uses::Serves, "test"))
+        .err()
+        .map(|error| error.to_string())
 }
 
 #[test]

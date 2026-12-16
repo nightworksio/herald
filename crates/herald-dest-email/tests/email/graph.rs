@@ -90,13 +90,8 @@ fn an_app_signs_in_once_and_each_part_is_sent_whole_in_base64_from_its_user_s_ma
 }
 
 fn first_message(encoded: &str) -> String {
-    use base64::Engine as _;
-    String::from_utf8(
-        base64::engine::general_purpose::STANDARD
-            .decode(encoded)
-            .unwrap(),
-    )
-    .unwrap()
+    use lunarlight_crypto::decode_base64;
+    String::from_utf8(decode_base64(encoded).unwrap()).unwrap()
 }
 
 #[test]

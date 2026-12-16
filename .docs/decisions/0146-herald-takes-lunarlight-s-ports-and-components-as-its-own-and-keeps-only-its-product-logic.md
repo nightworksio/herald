@@ -534,6 +534,55 @@ the decisions above say:
   as `HtmlEscape::escape` does, a `'` as `&#39;`, where herald wrote it as
   it is.
 
+- A line the CLI says or warns of is written through Lunarlight's
+  `Shown`: each control character, format character and line or
+  paragraph separator a name or an answer herald was handed holds is
+  written as its escape, such as `\u{1b}`, `\r\n` or `\u{2028}`, where
+  herald dropped it or wrote a line break as a space. A message of
+  herald's own in parts, such as each secret a run could not read or
+  each mistake in the config, is said one part a line, where herald
+  joined the parts with a space; only the text herald was handed is
+  escaped within its part. Accepted by the owner (2026-12-16).
+- A feed's text and titles read their character references as
+  `lunarlight-xml`'s `html::unescape` reads them, as HTML reads one
+  between tags: every named reference, a legacy name without its `;`,
+  and a number from 128 to 159 as Windows-1252 writes it, where herald
+  read XML's five, 16 more names and any number; `&nbsp;` is a no-break
+  space, where herald wrote a space. A date in RFC 5322's form is read by
+  `lunarlight-http`'s `mail_date`, which reads past a weekday that is not
+  the date's own. Accepted by the owner (2026-12-16).
+- `herald import --store-secrets` seals a GitHub Actions secret through
+  `lunarlight-crypto-rustcrypto`'s sealed box, which refuses a
+  repository key of small order, as libsodium does; herald sealed under
+  any 32 bytes. Accepted by the owner (2026-12-16).
+- A store that keeps its records in base64, the Actions cache and a
+  Forgejo or git branch, says a record that is not base64 as `it is not
+  base64`, where herald quoted the decoder's message. Accepted by the
+  owner (2026-12-16).
+- The run's ID token is asked for and read by `lunarlight-ci`'s
+  `Asking`: any 2xx answer is read, where herald read a 200 alone; a
+  token that is not three base64url parts, or whose audience is not the
+  one asked for, is refused as it is read. Accepted by the owner
+  (2026-12-16).
+- An approval form is read by `lunarlight-http`'s `Form`: a body over
+  1 MiB or of more than 1000 fields names no field. Accepted by the
+  owner (2026-12-16).
+- The status page's cookie is written by `lunarlight-http`'s
+  `SetCookie`, its attributes in the order RFC 6265 lists them,
+  `Max-Age; Path; Secure; HttpOnly; SameSite`, where herald wrote
+  `Path; Max-Age; HttpOnly; Secure; SameSite`, and read by its `cookies`,
+  which reads no cookie from a `Cookie` header over 16 KiB. A pending
+  sign-in whose `Set-Cookie` would pass 4096 bytes is refused with 503,
+  as a signed-in viewer's already was, where herald sent it. Accepted by
+  the owner (2026-12-16).
+- The CI job a run is in is read by `lunarlight-ci`'s `Job`, which takes
+  a variable set to nothing as not set: a run takes its leases as
+  `local` where its run id is empty or its attempt is not a whole number
+  from 1, the attempt written as a number, where herald wrote both as
+  they were; and a `GITHUB_WORKFLOW_REF` naming no ref after its
+  `@refs/`, or an empty `GITHUB_API_URL`, names no workflow doctor runs
+  from. Accepted by the owner (2026-12-16).
+
 ## Alternatives
 
 - **Keep herald's surface (ADR-0143).** Every port and value is defined

@@ -2,12 +2,12 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock};
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use clap::Parser as _;
-use crypto_box::SecretKey;
 use herald_crypto::keygen::{Bits, rsa_key};
 use herald_ports::{Base, Outbound};
+use lunarlight_crypto::{BOX_KEY_LENGTH, BoxPrivateKey};
+use lunarlight_crypto::{decode_base64, encode_base64};
+use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::{Headers, Http, HttpError, Request, Response};
 use serde_json::{Value, json};
 
@@ -121,8 +121,26 @@ pub(super) fn app_key() -> &'static str {
 }
 
 /// The repository's sealing key pair, as the tests' forge holds it.
-pub(super) fn repository_key() -> SecretKey {
-    SecretKey::from([9_u8; 32])
+pub(super) fn repository_key() -> BoxPrivateKey {
+    BoxPrivateKey::new(&Secret::new(vec![9_u8; BOX_KEY_LENGTH])).unwrap()
+}
+
+/// The repository's public sealing key in base64, as GitHub answers it.
+pub(super) fn repository_public() -> String {
+    encode_base64(
+        RustCrypto::new(())
+            .box_public_half(&repository_key())
+            .as_bytes(),
+    )
+}
+
+/// What `sealed` holds, opened under the repository's key.
+pub(super) fn unsealed(sealed: &[u8]) -> Vec<u8> {
+    RustCrypto::new(())
+        .opened_box(&repository_key(), sealed)
+        .unwrap()
+        .expose()
+        .clone()
 }
 
 /// What a hook's URL is in the tests.
@@ -162,7 +180,8 @@ fn import(
             &mut answers,
             &mut out,
         ))
-    });
+    })
+    .map_err(|why| why.to_string());
     Ran {
         result,
         out: String::from_utf8(out).unwrap(),
@@ -196,7 +215,7 @@ fn app_vars() -> Vec<(&'static str, &'static str)> {
 /// A GitHub repository holding one Discord hook, its App installed with
 /// what the import asks.
 fn github_forge() -> Fake {
-    let public = STANDARD.encode(repository_key().public_key().as_bytes());
+    let public = repository_public();
     let hook = format!("{CANARY}/github");
     Fake::answering(&[
         (
@@ -278,10 +297,8 @@ fn a_github_hook_is_written_and_its_url_sealed_into_an_actions_secret_with_a_nar
     );
     let put: Value = serde_json::from_slice(&requests[6].body).unwrap();
     assert_eq!(put["key_id"], "k1");
-    let sealed = STANDARD
-        .decode(put["encrypted_value"].as_str().unwrap())
-        .unwrap();
-    assert_eq!(repository_key().unseal(&sealed).unwrap(), CANARY.as_bytes());
+    let sealed = decode_base64(put["encrypted_value"].as_str().unwrap()).unwrap();
+    assert_eq!(unsealed(&sealed), CANARY.as_bytes());
     for request in &requests {
         assert!(!request.url.expose().contains("canary"));
         assert!(!String::from_utf8_lossy(&request.body).contains("canary"));

@@ -10,7 +10,7 @@ use std::io::Write;
 use herald_compose::{Host, Hosting, ServingOn, Through};
 use herald_config::{Config, StatusAccess, Uses};
 use herald_core::{
-    ActivityDay, Happened, Happening, OUTCOMES, Printed, RefusedRequests, Routed, Standings,
+    ActivityDay, Happened, Happening, Lines, OUTCOMES, Printed, RefusedRequests, Routed, Standings,
     UNROUTED, digest, utc_day,
 };
 use herald_environment::SystemClock;
@@ -19,7 +19,7 @@ use herald_native::random_secret;
 use herald_pages::{Link, PAGE};
 use herald_ports::{Activity as _, Cursors as _, Keyring, Store};
 use jiff::Timestamp;
-use lunarlight_ci::{Inline, STEP_SUMMARY, Summary};
+use lunarlight_ci::{Ci, Inline, Job, STEP_SUMMARY, Summary};
 use lunarlight_clock::Clock as _;
 use serde::Serialize;
 
@@ -207,7 +207,7 @@ pub(crate) async fn flagged(
     reach: (&BTreeMap<String, String>, Connect<'_>),
     flags: &Flags,
     out: &mut dyn Write,
-) -> Result<u8, String> {
+) -> Result<u8, Lines> {
     if flags.link || flags.new_key {
         let keyed = Keyed {
             made: random_secret(),
@@ -243,9 +243,9 @@ pub(crate) async fn status(
     (vars, connect): (&BTreeMap<String, String>, Connect<'_>),
     asked: &Asked<'_>,
     out: &mut dyn Write,
-) -> Result<u8, String> {
+) -> Result<u8, Lines> {
     if config.retention.activity.is_none() {
-        return Err(OFF.to_owned());
+        return Err(OFF.into());
     }
     if asked
         .outcome
@@ -254,17 +254,18 @@ pub(crate) async fn status(
         return Err(format!(
             "--outcome names no outcome; give one of {}",
             OUTCOMES.join(", ")
-        ));
+        )
+        .into());
     }
     let since = asked
         .since
         .map(|since| since_when(since, SystemClock.now()))
         .transpose()?;
+    let job = Job::of(Ci::GithubActions, &vars.iter().collect());
     let summary = asked
         .summary
         .then(|| {
-            vars.get(SUMMARY_FILE)
-                .filter(|path| !path.is_empty())
+            job.summary_file()
                 .ok_or_else(|| format!("--summary writes to ${SUMMARY_FILE}, which is not set"))
         })
         .transpose()?;
@@ -514,10 +515,10 @@ async fn linked(
     (vars, connect): (&BTreeMap<String, String>, Connect<'_>),
     keyed: Keyed,
     out: &mut dyn Write,
-) -> Result<u8, String> {
+) -> Result<u8, Lines> {
     let url = if keyed.link {
         if !config.status.serve || config.status.access != StatusAccess::Link {
-            return Err(UNLINKED.to_owned());
+            return Err(UNLINKED.into());
         }
         Some(config.server.url.as_deref().ok_or(UNADDRESSED)?)
     } else {

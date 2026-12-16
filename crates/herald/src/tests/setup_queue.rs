@@ -92,7 +92,8 @@ fn wizard(
         &asked,
         &mut answers,
         &mut out,
-    ));
+    ))
+    .map_err(|why| why.to_string());
     (done, String::from_utf8(out).unwrap())
 }
 

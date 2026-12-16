@@ -3,12 +3,12 @@
 //! config reads them: each key a transport takes and refuses, the secrets
 //! it reads, how a route's messages are copied, and what doctor says of it.
 
-use base64::Engine as _;
 use herald_dest_email::{
     Carrier, DELEGATED_NOTE, DestinationOptions, Email, EmailKind, FEWEST_BYTES, GMAIL_BYTES,
     GRAPH_BYTES, GRAPH_MOST, GRAPH_NOTE, HEADER_NOTE, MOST_BYTES, RouteOptions, Transport,
 };
 use herald_kinds::{DestinationConfig, DestinationKind, Fault, Placed, Placing};
+use lunarlight_crypto::decode_base64url;
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
@@ -586,12 +586,7 @@ fn a_graph_or_service_account_table_sends_from_its_user_else_from_s_address() {
         let form = crate::common::body(&sent_through(&email)[0]);
         let assertion = crate::common::field(&form, "assertion").unwrap();
         let claims = assertion.split('.').nth(1).unwrap();
-        let claims: Value = serde_json::from_slice(
-            &base64::engine::general_purpose::URL_SAFE_NO_PAD
-                .decode(claims)
-                .unwrap(),
-        )
-        .unwrap();
+        let claims: Value = serde_json::from_slice(&decode_base64url(claims).unwrap()).unwrap();
         assert_eq!(claims["sub"], user);
     }
     let refreshed = reached(&gmail(&json!({})), &to, vec![secret("GMAIL_CLIENT_SECRET")]).unwrap();

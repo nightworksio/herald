@@ -6,7 +6,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use herald_config::{Config, Destination, Pages, Placed, RouteConfig, Uses};
-use herald_core::{DestinationName, Edits, RouteId, SourceName, itself};
+use herald_core::{DestinationName, Edits, Lines, RouteId, SourceName, itself};
 use herald_kinds::{
     Credential, Expand, Interacted, Polling, Posts, Queue, Reached, Recorded, Registering, Vouching,
 };
@@ -57,15 +57,7 @@ pub enum PrepareError {
 impl fmt::Display for PrepareError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Unread(unread) => {
-                for (index, one) in unread.iter().enumerate() {
-                    if index > 0 {
-                        f.write_str("\n")?;
-                    }
-                    one.fmt(f)?;
-                }
-                Ok(())
-            }
+            Self::Unread(_) => self.lines().fmt(f),
             Self::Crypto(error) => error.fmt(f),
             Self::NoCredential { destination } => {
                 write!(
@@ -86,6 +78,17 @@ impl fmt::Display for PrepareError {
                 f,
                 "the destination \"{destination}\" signs with {secret}, which is not an RSA private key of 2048 to 8192 bits in a PKCS#8 PEM; make one with `herald activitypub keygen <file>`"
             ),
+        }
+    }
+}
+
+impl PrepareError {
+    /// Why, each secret that could not be read on a line of its own.
+    #[must_use]
+    pub fn lines(&self) -> Lines {
+        match self {
+            Self::Unread(unread) => unread.iter().map(ToString::to_string).collect(),
+            _ => Lines::from(self.to_string()),
         }
     }
 }

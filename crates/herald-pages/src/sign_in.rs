@@ -10,6 +10,9 @@ use std::fmt::Write as _;
 use herald_core::{Happened, Happening};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_crypto::{decode_base64url, encode_base64url};
+use lunarlight_http::cookie::MOST_BYTES;
+use lunarlight_http::{SameSite, SetCookie, cookies};
+use lunarlight_secret::Secret;
 use serde::{Deserialize, Serialize};
 
 use crate::html::HTML;
@@ -36,10 +39,6 @@ pub const VIEWED_PURPOSE: &str = "herald status page viewer ";
 
 /// What a pending sign-in is sealed for.
 pub const PENDING_PURPOSE: &str = "herald status page sign-in";
-
-/// The most bytes a cookie's `Set-Cookie` value may hold, the least every
-/// browser keeps (RFC 6265 §6.1).
-pub const MOST_COOKIE: usize = 4096;
 
 /// What the cookie's value begins with where it holds a signed-in viewer.
 const VIEWED: &str = "v.";
@@ -228,45 +227,55 @@ impl Held {
 
     /// The `Set-Cookie` value keeping it for `lasts`: sent back on a
     /// request from herald's own pages alone where `strict` says, else on
-    /// the forge's redirect back too.
+    /// the forge's redirect back too; nothing where its value is no
+    /// cookie's.
     #[must_use]
-    pub fn cookie(&self, lasts: SignedDuration, strict: bool) -> String {
+    pub fn cookie(&self, lasts: SignedDuration, strict: bool) -> Option<String> {
         cookie(&self.value(), lasts.as_secs().max(0), strict)
     }
 
     /// The `Set-Cookie` value [`Held::cookie`] gives, where it holds no
-    /// more than [`MOST_COOKIE`] bytes.
+    /// more than [`MOST_BYTES`] bytes.
     #[must_use]
     pub fn fitted(&self, lasts: SignedDuration, strict: bool) -> Option<String> {
-        Some(self.cookie(lasts, strict)).filter(|cookie| cookie.len() <= MOST_COOKIE)
+        self.cookie(lasts, strict)
+            .filter(|cookie| cookie.len() <= MOST_BYTES)
     }
 }
 
 /// The `Set-Cookie` value ending the cookie.
 #[must_use]
-pub fn ended() -> String {
+pub fn ended() -> Option<String> {
     cookie("", 0, true)
 }
 
-/// The `Set-Cookie` value keeping `value` for `seconds`.
-fn cookie(value: &str, seconds: i64, strict: bool) -> String {
-    let same_site = if strict { "Strict" } else { "Lax" };
-    format!("{COOKIE}={value}; Path=/; Max-Age={seconds}; HttpOnly; Secure; SameSite={same_site}")
+/// The `Set-Cookie` value keeping `value` for `seconds`, as Lunarlight's
+/// [`SetCookie`] writes it; nothing where `value` is no cookie's.
+fn cookie(value: &str, seconds: i64, strict: bool) -> Option<String> {
+    let same_site = if strict {
+        SameSite::Strict
+    } else {
+        SameSite::Lax
+    };
+    let cookie = SetCookie::new(COOKIE, Secret::new(value.to_owned()))
+        .and_then(|cookie| cookie.path("/"))
+        .ok()?
+        .max_age(u32::try_from(seconds).unwrap_or(u32::MAX))
+        .http_only()
+        .secure()
+        .same_site(same_site);
+    Some(cookie.header().expose().to_string())
 }
 
-/// The cookie's value among `headers`, where a `Cookie` header carries it.
+/// The cookie's value among `headers`, where a `Cookie` header carries it,
+/// each read as Lunarlight's [`cookies`] reads one.
 #[must_use]
-pub fn carried<'a>(headers: &[(&'a str, &'a str)]) -> Option<&'a str> {
+pub fn carried(headers: &[(&str, &str)]) -> Option<Secret<String>> {
     headers
         .iter()
         .filter(|(name, _)| name.eq_ignore_ascii_case("cookie"))
-        .flat_map(|(_, value)| value.split(';'))
-        .find_map(|pair| {
-            pair.trim()
-                .split_once('=')
-                .filter(|(name, _)| *name == COOKIE)
-                .map(|(_, value)| value)
-        })
+        .flat_map(|(_, value)| cookies(value))
+        .find_map(|(name, value)| (name == COOKIE).then_some(value))
 }
 
 /// What a page that signs a viewer in links: its stylesheet and the paths

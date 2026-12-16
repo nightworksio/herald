@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::io::Write;
 
 use herald_config::Config;
-use herald_core::SourceName;
+use herald_core::{Lines, SourceName};
 use herald_environment::EnvSecrets;
 use herald_kinds::{Credential, Polling, Registered, Registering, Unlisted};
 use lunarlight_secret::Secrets;
@@ -31,7 +31,7 @@ pub(crate) async fn set_up_source(
     connect: Connect<'_>,
     (name, url): (&str, Option<String>),
     out: &mut dyn Write,
-) -> Result<u8, String> {
+) -> Result<u8, Lines> {
     let source = config
         .sources
         .get(&SourceName::new(name))
@@ -53,7 +53,7 @@ pub(crate) async fn set_up_source(
     ) else {
         return Err(format!(
             "the source {name} registers no webhook on its members; set member_hooks = \"setup\" or \"round\""
-        ));
+        ).into());
     };
     let url = url.or_else(|| config.server.url.clone()).ok_or_else(|| {
         "herald's address is not given; pass --url, or give [server] url".to_owned()

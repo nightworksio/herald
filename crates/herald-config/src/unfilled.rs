@@ -4,7 +4,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use herald_core::{DestinationName, RouteId, SourceName};
+use herald_core::{DestinationName, Lines, RouteId, SourceName};
 
 use crate::Config;
 
@@ -114,16 +114,16 @@ impl Config {
     ///
     /// Each value still to fill that no one route, board or destination
     /// holds, one line each: no run reads such a config.
-    pub fn filled(mut self) -> Result<(Self, Vec<String>), String> {
+    pub fn filled(mut self) -> Result<(Self, Vec<String>), Lines> {
         let lines = self.left_out();
         let unfilled = std::mem::take(&mut self.unfilled);
-        let whole: Vec<String> = unfilled
+        let whole: Lines = unfilled
             .iter()
             .filter(|value| value.holder == Holder::Config)
             .map(Unfilled::line)
             .collect();
-        if !whole.is_empty() {
-            return Err(whole.join("\n"));
+        if !whole.parts().is_empty() {
+            return Err(whole);
         }
         let mut routes: BTreeSet<RouteId> = unfilled
             .iter()

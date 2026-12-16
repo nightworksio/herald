@@ -1,5 +1,5 @@
+use lunarlight_crypto::Hash;
 use serde_json::json;
-use sha2::Sha256;
 
 use super::*;
 
@@ -35,8 +35,8 @@ fn the_message_is_the_hash_of_the_proof_options_with_the_object_s_context_then_o
         "proofPurpose": "assertionMethod",
     });
     let expected = [
-        Sha256::digest(canonical(&options).unwrap_or_default()),
-        Sha256::digest(canonical(&event()).unwrap_or_default()),
+        Hash::Sha256.digest(canonical(&options).unwrap_or_default().as_bytes()),
+        Hash::Sha256.digest(canonical(&event()).unwrap_or_default().as_bytes()),
     ]
     .concat();
     assert_eq!(ready.map(|ready| ready.message().to_vec()), Ok(expected));

@@ -76,6 +76,7 @@ fn composed(host: FastlyHost, config: Config) -> Result<Composed<'static, Fastly
         Uses::Serves,
         hosting.name(),
     ))
+    .map_err(|error| error.to_string())
 }
 
 fn send(reply: Reply, head: bool) {

@@ -16,7 +16,6 @@ conformance = ["dep:herald-testing"]
 models = []
 
 [dependencies]
-base64.workspace = true
 herald-config.workspace = true
 herald-dest-discord.workspace = true
 herald-dest-email.workspace = true

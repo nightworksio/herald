@@ -9,7 +9,7 @@ use jiff::Timestamp;
 use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
 use lunarlight_feed::{Entry, Limits, Markup, Options, Text};
-use lunarlight_http::{Method, Request, Response, percent};
+use lunarlight_http::{Method, Request, Response, mail_date, percent};
 use lunarlight_redact::Gate;
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_xml::HtmlEscape;
@@ -201,11 +201,7 @@ fn when(text: &str) -> Option<Timestamp> {
     };
     text.parse::<Timestamp>()
         .ok()
-        .or_else(|| {
-            jiff::fmt::rfc2822::parse(text)
-                .ok()
-                .map(|zoned| zoned.timestamp())
-        })
+        .or_else(|| mail_date(text))
         .or_else(civil)
 }
 

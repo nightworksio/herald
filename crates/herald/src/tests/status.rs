@@ -396,7 +396,29 @@ fn a_command_that_sends_names_every_secret_it_misses_and_sends_nothing() {
     let announced = herald(&setup, &world, &ANNOUNCE);
     assert_eq!(
         (announced.code, announced.out.as_str(), announced.err),
-        (STOPPED, "", format!("{destination} {marker}\n"))
+        (STOPPED, "", format!("{destination}\n{marker}\n"))
+    );
+    let logged = herald(
+        &setup,
+        &world,
+        &["announce", "--from", "github", "--log-format", "json"],
+    );
+    let records: Vec<serde_json::Value> = logged
+        .err
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(
+        records
+            .iter()
+            .map(|record| (record["level"].as_str(), record["message"].as_str()))
+            .collect::<Vec<_>>(),
+        [
+            (Some("error"), Some(destination.as_str())),
+            (Some("error"), Some(marker.as_str())),
+        ],
+        "{}",
+        logged.err
     );
     let polled = herald(&setup, &world, &["poll"]);
     assert_eq!(
@@ -405,7 +427,7 @@ fn a_command_that_sends_names_every_secret_it_misses_and_sends_nothing() {
             STOPPED,
             "",
             format!(
-                "{destination} {marker} {}\n",
+                "{destination}\n{marker}\n{}\n",
                 unset("sources.cli.token", "HERALD_READ")
             )
         )

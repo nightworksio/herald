@@ -25,7 +25,7 @@ pub use html::HTML;
 pub use link::{LINK_LASTS, LINK_PURPOSE, Link};
 pub use proxy::{Unproxied, proxied};
 pub use sign_in::{
-    COOKIE, DEVICE, DONE, Held, Linked, MOST_COOKIE, PENDING_PURPOSE, Pending, REDIRECT, SIGNED_IN,
+    COOKIE, DEVICE, DONE, Held, Linked, PENDING_PURPOSE, Pending, REDIRECT, SIGNED_IN,
     VIEWED_PURPOSE, Viewed, carried, ended, named,
 };
 

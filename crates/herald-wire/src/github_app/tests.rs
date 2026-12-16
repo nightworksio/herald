@@ -1,4 +1,5 @@
 use herald_testing::{ScriptedHttp, unscripted};
+use lunarlight_crypto::decode_base64url;
 use lunarlight_http::{Headers, Response};
 use serde_json::{Value, json};
 
@@ -35,8 +36,8 @@ fn an_app_asserts_itself_with_an_rs256_jwt_issued_a_minute_back_for_nine_minutes
     let now: Timestamp = "2026-11-16T12:00:00Z".parse().unwrap();
     let assertion = assertion("Iv23liABCDEF", now);
     let (header, claims) = assertion.split_once('.').unwrap();
-    assert_eq!(URL_SAFE_NO_PAD.decode(header).unwrap(), HEADER.as_bytes());
-    let claims: Value = serde_json::from_slice(&URL_SAFE_NO_PAD.decode(claims).unwrap()).unwrap();
+    assert_eq!(decode_base64url(header).unwrap(), HEADER.as_bytes());
+    let claims: Value = serde_json::from_slice(&decode_base64url(claims).unwrap()).unwrap();
     assert_eq!(
         claims,
         json!({

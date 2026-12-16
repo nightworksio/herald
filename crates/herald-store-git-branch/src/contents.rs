@@ -1,12 +1,11 @@
 use std::sync::atomic::Ordering;
 use std::sync::{MutexGuard, PoisonError};
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use herald_core::status;
 use herald_ports::{Answered as _, Answering as _, StoreError};
 use herald_records::{Blob, RecordBackend, Wrote};
 use herald_wire::github::{self, GITHUB};
+use lunarlight_crypto::{decode_base64, encode_base64};
 use lunarlight_http::{Http, Method, Request, Response};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -173,9 +172,8 @@ impl<H: Http> RecordBackend for BranchRecords<H> {
         }
         let content: Content = serde_json::from_slice(response.whole())
             .map_err(|error| StoreError::unreadable(path, error))?;
-        let bytes = STANDARD
-            .decode(content.content.replace('\n', ""))
-            .map_err(|error| StoreError::unreadable(path, error))?;
+        let bytes = decode_base64(&content.content.replace('\n', ""))
+            .ok_or_else(|| StoreError::unreadable(path, "it is not base64"))?;
         Ok(Some(Blob {
             token: content.sha,
             bytes,
@@ -218,7 +216,7 @@ impl<H: Http> RecordBackend for BranchRecords<H> {
         let branch = &self.branch;
         let mut body = json!({
             "message": format!("herald: {path}"),
-            "content": STANDARD.encode(bytes),
+            "content": encode_base64(bytes),
             "branch": branch.branch,
         });
         if let (Some(sha), Value::Object(fields)) = (replacing, &mut body) {

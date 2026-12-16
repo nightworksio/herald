@@ -1,5 +1,3 @@
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use herald_compose::{Host as _, KvAt, SqlAt};
 use herald_config::{Files as _, Reach, UNCONTAINED, Unread, Within};
 use herald_ports::{
@@ -14,6 +12,7 @@ use lunarlight_crypto::{
     Algorithm, Cipher, CryptoError, NONCE_LENGTH, PrivateKey, PublicKey, Sealing, SharedKey,
     Signer as _, SigningKey, TAG_LENGTH, Verifier as _, VerifyingKey,
 };
+use lunarlight_crypto::{decode_base64, encode_base64};
 use lunarlight_egress::{Outward, Policy};
 use lunarlight_http::{Http as _, HttpError, Method, Request, UnansweredKind};
 use lunarlight_rand::Random as _;
@@ -212,7 +211,7 @@ fn unhex(text: &str) -> Vec<u8> {
 fn pem(der: &[u8]) -> String {
     format!(
         "-----BEGIN PRIVATE KEY-----\n{}\n-----END PRIVATE KEY-----\n",
-        STANDARD.encode(der)
+        encode_base64(der)
     )
 }
 
@@ -290,7 +289,7 @@ async fn an_ed25519_key_publishes_rfc_8410_s_public_key_and_verifies_its_own_sig
     let public = public_half(&crypto(), Algorithm::Ed25519, &key)
         .await
         .unwrap();
-    assert_eq!(public, STANDARD.decode(ED25519_SPKI).unwrap());
+    assert_eq!(public, decode_base64(ED25519_SPKI).unwrap());
     let signed = signature(&crypto(), Algorithm::Ed25519, &key, b"note")
         .await
         .unwrap();
