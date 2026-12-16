@@ -631,7 +631,7 @@ impl Default for Log {
             level: Level::default(),
             format: LogFormat::default(),
             scrub_from: Self::SCRUB_FROM,
-            scrub_warn_past: Learned::CROWDED,
+            scrub_warn_past: Learned::MANY_VALUES,
         }
     }
 }

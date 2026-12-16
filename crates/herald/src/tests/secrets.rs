@@ -263,7 +263,7 @@ fn a_log_variable_naming_no_level_stops_the_run_before_it_starts() {
 #[test]
 fn a_run_s_log_says_once_where_it_holds_more_secret_values_than_many() {
     let scrubber = herald_ports::scrubber(herald_config::Log::SCRUB_FROM);
-    for index in 0..=Learned::CROWDED.get() {
+    for index in 0..=Learned::MANY_VALUES.get() {
         scrubber.keep(&Secret::named("MANY", format!("value-{index:08}")));
     }
     let log = herald_compose::Log::of(
