@@ -377,7 +377,7 @@ fn a_warning_on_actions_stays_one_workflow_command() {
     assert!(
         warned
             .out
-            .contains("The run's event is push ::error::forged, not a release"),
+            .contains("The run's event is push\\n::error::forged, not a release"),
         "{}",
         warned.out
     );

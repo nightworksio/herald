@@ -856,10 +856,11 @@ way, so a job of a withheld plan is refused as not planned, saying that
 `--private` or `[cli] private` would plan it, without naming it.
 
 `--apply` prints, for each job named, whether it was re-run and why not
-where it was not. Every line drops the control and format characters a
-forge's names could hold, and a line or paragraph break becomes a space;
-`herald queue` and `herald doctor` with `--format json` escape them as
-`\uXXXX` instead, so the JSON reads back unchanged.
+where it was not. Every line writes the control and format characters a
+forge's names could hold, and each line or paragraph break, as its
+escape, such as `\u{1b}` or `\n`; `herald queue` and `herald doctor`
+with `--format json` escape them as `\uXXXX` instead, so the JSON reads
+back unchanged.
 
 ## Time zones
 

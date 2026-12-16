@@ -396,7 +396,7 @@ fn a_command_that_sends_names_every_secret_it_misses_and_sends_nothing() {
     let announced = herald(&setup, &world, &ANNOUNCE);
     assert_eq!(
         (announced.code, announced.out.as_str(), announced.err),
-        (STOPPED, "", format!("{destination} {marker}\n"))
+        (STOPPED, "", format!("{destination}\\n{marker}\n"))
     );
     let polled = herald(&setup, &world, &["poll"]);
     assert_eq!(
@@ -405,7 +405,7 @@ fn a_command_that_sends_names_every_secret_it_misses_and_sends_nothing() {
             STOPPED,
             "",
             format!(
-                "{destination} {marker} {}\n",
+                "{destination}\\n{marker}\\n{}\n",
                 unset("sources.cli.token", "HERALD_READ")
             )
         )

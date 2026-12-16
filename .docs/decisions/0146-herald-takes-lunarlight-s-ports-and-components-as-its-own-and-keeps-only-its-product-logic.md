@@ -534,6 +534,12 @@ the decisions above say:
   as `HtmlEscape::escape` does, a `'` as `&#39;`, where herald wrote it as
   it is.
 
+- A line the CLI says or warns of is written through Lunarlight's
+  `Shown`: each control character, format character and line or
+  paragraph separator a forge could hand it is written as its escape,
+  such as `\u{1b}`, `\r\n` or `\u{2028}`, where herald dropped it or
+  wrote a line break as a space.
+
 ## Alternatives
 
 - **Keep herald's surface (ADR-0143).** Every port and value is defined

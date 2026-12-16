@@ -110,7 +110,7 @@ fn a_name_holding_a_line_break_stays_on_its_line() {
         printed(&needs),
         "What this config needs at each platform (ADR-0100):\n\
          \n\
-         The destination chat   calls https://elsewhere (slack):\n\
+         The destination chat\\n  calls https://elsewhere (slack):\n\
          \x20 needs no permission, holds no credential and calls no host\n"
     );
 }
@@ -195,7 +195,7 @@ fn a_job_s_permissions_are_said_as_a_block_then_what_no_entry_grants() {
              \n\
              permissions:\n\
              \x20 contents: write # the checkout of the config, source `app`, the store\n\
-             \x20 pull-requests: read # source `a b`\n\
+             \x20 pull-requests: read # source `a\\nb`\n\
              \n\
              {CANNOT}\n\
              \x20 - source `app`, read its secret scanning alerts: an App's\n\

@@ -15,7 +15,7 @@ use lunarlight_ci::{Annotation, Level, Variables, inert, inert_json_within, mask
 use lunarlight_json::{Limits, Options};
 use lunarlight_redact::Learned;
 use lunarlight_secret::Secret;
-use lunarlight_shown::is_format;
+use lunarlight_shown::Shown;
 
 use super::doctoring::gapped;
 use super::lambda::CREDENTIALS;
@@ -170,8 +170,8 @@ pub(crate) fn on_actions(vars: &BTreeMap<String, String>) -> bool {
 /// On GitHub Actions, every secret the run may resolve masked before
 /// anything else is printed, each of its lines on its own as well, as
 /// [`masks`] writes them: each the exact value the runner reads back, kept
-/// from [`say`], which would drop a control or format character the value
-/// holds and so mask another value (ADR-0007).
+/// from [`say`], which would write a control or format character the value
+/// holds as its escape and so mask another value (ADR-0007).
 pub(crate) fn masked(
     hidden: &[Secret<String>],
     vars: &BTreeMap<String, String>,
@@ -204,7 +204,7 @@ pub(crate) fn warning(
     out: &mut Logged<'_>,
 ) {
     if on_actions(vars) {
-        let shown = shown(line);
+        let shown = Shown(line).to_string();
         let _ = writeln!(
             out.out(),
             "{}",
@@ -215,40 +215,21 @@ pub(crate) fn warning(
     }
 }
 
-/// The line and paragraph breaks a line said holds as a space.
-const BREAKS: [char; 4] = ['\r', '\n', '\u{2028}', '\u{2029}'];
-
-/// Whether `char` is kept off a line as it is: a control character, a
-/// line or paragraph break, or a Unicode format character, as a bidi
-/// override, an isolate, a zero-width character, a tag or a soft hyphen
-/// is, each of which can make a line read otherwise than it is.
-fn unshown(char: char) -> bool {
-    char.is_control() || BREAKS.contains(&char) || is_format(char)
-}
-
-/// `line` as one line, every control and format character it holds from
-/// a name or an answer herald was handed dropped: a line break would start
-/// a line of its own, which GitHub Actions could read as a workflow
-/// command, an escape could make the terminal do what the forge says, such
-/// as setting the clipboard, and a bidi override could make a name read as
-/// another. A line or paragraph break becomes a space.
-fn shown(line: &str) -> String {
-    line.chars()
-        .map(|char| if BREAKS.contains(&char) { ' ' } else { char })
-        .filter(|char| !unshown(*char))
-        .collect()
-}
-
-/// Writes `line` as [`shown`] shows it, and as no workflow command: a
-/// line that starts with `::`, or holds `##[`, `##vso[` or `##teamcity[`,
-/// is written as [`inert`] writes it.
+/// Writes `line` as one line, as [`Shown`] writes it, and as no workflow
+/// command: every control character, line or paragraph break and Unicode
+/// format character it holds from a name or an answer herald was handed is
+/// written as its escape, so no line break starts a line a runner could read
+/// as a workflow command, no escape makes the terminal do what the forge
+/// says, and no bidi override makes a name read as another; a line that
+/// starts with `::`, or holds `##[`, `##vso[` or `##teamcity[`, is written
+/// as [`inert`] writes it.
 pub(crate) fn say(to: &mut dyn Write, line: &str) {
-    let _ = writeln!(to, "{}", inert(&shown(line)));
+    let _ = writeln!(to, "{}", inert(&Shown(line).to_string()));
 }
 
 /// Writes `json`, serialised JSON, as one line, as `inert_json_within`
 /// writes it within the length of `json` and at any depth: the white space
-/// between its values left out, and every character [`say`] drops, and
+/// between its values left out, and every character [`say`] escapes, and
 /// each `#` in a string, escaped as JSON escapes it, so no runner reads a
 /// workflow command in it and the JSON reads back unchanged.
 pub(crate) fn say_json(to: &mut dyn Write, json: &str) {
