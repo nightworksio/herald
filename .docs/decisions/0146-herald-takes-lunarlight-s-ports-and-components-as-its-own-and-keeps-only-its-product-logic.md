@@ -567,6 +567,13 @@ the decisions above say:
   which reads no cookie from a `Cookie` header over 16 KiB. A pending
   sign-in whose `Set-Cookie` would pass 4096 bytes is refused with 503,
   as a signed-in viewer's already was, where herald sent it.
+- The CI job a run is in is read by `lunarlight-ci`'s `Job`, which takes
+  a variable set to nothing as not set: a run takes its leases as
+  `local` where its run id is empty or its attempt is not a whole number
+  from 1, the attempt written as a number, where herald wrote both as
+  they were; and a `GITHUB_WORKFLOW_REF` naming no ref after its
+  `@refs/`, or an empty `GITHUB_API_URL`, names no workflow doctor runs
+  from.
 
 ## Alternatives
 

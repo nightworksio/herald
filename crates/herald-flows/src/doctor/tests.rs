@@ -168,6 +168,7 @@ mod merge_queues {
     };
     use herald_ports::Boxed;
     use herald_testing::ScriptedHttp;
+    use lunarlight_ci::{Ci, Job, WorkflowRef};
     use lunarlight_http::DynHttp;
 
     use crate::doctor::Workflow;
@@ -519,7 +520,7 @@ mod merge_queues {
             ..Writers::default()
         };
         let said = |api: &str, named: &str| {
-            let running = Workflow::running(api, named);
+            let running = workflow(named).map(|workflow| Workflow::running(api, &workflow));
             super::super::merging::others("q", (&signing(None, None), running.as_ref()), &writers)
         };
         let own = said(
@@ -553,19 +554,22 @@ mod merge_queues {
 
     #[test]
     fn a_workflow_is_read_from_github_s_ref_of_it() {
+        let running = |api: &str, named: &str| {
+            workflow(named).map(|workflow| Workflow::running(api, &workflow))
+        };
         assert!(
-            Workflow::running(
+            running(
                 "https://api.github.com",
                 "o/r/.github/workflows/a@b.yml@refs/heads/x@y"
             )
             .is_some()
         );
         assert_eq!(
-            Workflow::running(
+            running(
                 "https://api.github.com",
                 "o/r/.github/workflows/a@b.yml@refs/heads/x@y"
             ),
-            Workflow::running(
+            running(
                 "https://api.github.com/",
                 "o/r/.github/workflows/a@b.yml@refs/tags/v1"
             )
@@ -577,12 +581,17 @@ mod merge_queues {
             "",
         ] {
             assert_eq!(
-                Workflow::running("https://api.github.com", unnamed),
+                running("https://api.github.com", unnamed),
                 None,
                 "{unnamed}"
             );
         }
-        assert!(Workflow::running("https://api.github.com", "o/r/a.yml@refs/heads/main").is_some());
+        assert!(running("https://api.github.com", "o/r/a.yml@refs/heads/main").is_some());
+    }
+
+    fn workflow(named: &str) -> Option<WorkflowRef> {
+        let variables = [("GITHUB_WORKFLOW_REF", named)].into_iter().collect();
+        Job::of(Ci::GithubActions, &variables).workflow().cloned()
     }
 
     #[test]

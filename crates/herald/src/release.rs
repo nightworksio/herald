@@ -6,22 +6,24 @@ use std::collections::BTreeMap;
 use herald_compose::GITHUB_TOKEN;
 use herald_core::{Event, PrereleaseRule, Signal};
 use herald_environment::EnvSecrets;
-use herald_kinds::{GITHUB_API_URL, GITHUB_REPOSITORY, Unpolled};
+use herald_kinds::{GITHUB_REPOSITORY, Unpolled};
 use herald_ports::Answering as _;
 use herald_sources_forge::{
     Forge, Origin, Repository, Signals, SourceOptions, Token, tag_event_of,
 };
+use lunarlight_ci::{Job, Variables};
 use lunarlight_secret::Secrets;
 
 use super::output::Logged;
 use super::{Connect, JOB_TOKEN};
 
-/// The variables a forge's CI names a run's repository, API and token in.
+/// A forge's CI: the variables it names a run's repository and token in,
+/// and how its job is read.
 pub(super) struct Ci {
     /// The repository's path.
     pub(super) repository: &'static str,
-    /// The base URL of the forge's API.
-    pub(super) api: &'static str,
+    /// The CI whose variables say the rest of the run.
+    pub(super) runs: lunarlight_ci::Ci,
     /// The run's own token.
     token: &'static str,
 }
@@ -29,44 +31,50 @@ pub(super) struct Ci {
 impl Ci {
     pub(super) const fn of(forge: Forge) -> Self {
         match forge {
-            Forge::GitHub | Forge::Forgejo => Self {
+            Forge::GitHub => Self {
                 repository: GITHUB_REPOSITORY,
-                api: GITHUB_API_URL,
+                runs: lunarlight_ci::Ci::GithubActions,
+                token: GITHUB_TOKEN,
+            },
+            Forge::Forgejo => Self {
+                repository: GITHUB_REPOSITORY,
+                runs: lunarlight_ci::Ci::ForgejoActions,
                 token: GITHUB_TOKEN,
             },
             Forge::GitLab => Self {
                 repository: herald_wire::gitlab::CI_PROJECT_PATH,
-                api: herald_wire::gitlab::CI_API_V4_URL,
+                runs: lunarlight_ci::Ci::GitlabCi,
                 token: JOB_TOKEN,
             },
         }
     }
+
+    /// What `vars` say of the run, read as this CI writes them.
+    pub(super) fn job(&self, vars: &BTreeMap<String, String>) -> Job {
+        Job::of(self.runs, &vars.iter().collect())
+    }
 }
 
-pub(super) fn variable<'a>(
-    vars: &'a BTreeMap<String, String>,
-    name: &str,
-) -> Result<&'a str, String> {
-    vars.get(name)
-        .map(String::as_str)
-        .filter(|value| !value.is_empty())
-        .ok_or_else(|| format!("{name} is not set; herald reads it from the CI run"))
+pub(super) fn variable(vars: &BTreeMap<String, String>, name: &str) -> Result<String, String> {
+    vars.iter()
+        .collect::<Variables<'_>>()
+        .required(name)
+        .map(str::to_owned)
+        .map_err(|unset| format!("{unset}; herald reads it from the CI run"))
 }
 
 /// The tag a GitHub Actions run pushing one is for, where it is.
-pub(super) fn pushed(vars: &BTreeMap<String, String>) -> Option<&str> {
-    let pushed = vars
-        .get("GITHUB_EVENT_NAME")
-        .is_some_and(|name| name == "push");
-    vars.get("GITHUB_REF")
-        .and_then(|reference| reference.strip_prefix("refs/tags/"))
-        .filter(|tag| pushed && !tag.is_empty())
+pub(super) fn pushed(vars: &BTreeMap<String, String>) -> Option<String> {
+    let job = Job::of(lunarlight_ci::Ci::GithubActions, &vars.iter().collect());
+    job.tag()
+        .filter(|tag| job.event_name() == Some("push") && !tag.is_empty())
+        .map(str::to_owned)
 }
 
 /// The run's own event file, which GitHub Actions names.
 pub(super) fn event_file(vars: &BTreeMap<String, String>) -> Result<Vec<u8>, String> {
     let path = variable(vars, "GITHUB_EVENT_PATH")?;
-    std::fs::read(path).map_err(|error| format!("{path} could not be read: {error}"))
+    std::fs::read(&path).map_err(|error| format!("{path} could not be read: {error}"))
 }
 
 /// The release the run's own event publishes, if it does.
@@ -99,8 +107,8 @@ pub(super) fn project(vars: &BTreeMap<String, String>) -> Result<Repository, Str
         id: id
             .parse()
             .map_err(|_| format!("CI_PROJECT_ID is {id}, not a project's id"))?,
-        name: variable(vars, "CI_PROJECT_NAME")?.to_owned(),
-        page: variable(vars, "CI_PROJECT_URL").ok().map(ToOwned::to_owned),
+        name: variable(vars, "CI_PROJECT_NAME")?,
+        page: variable(vars, "CI_PROJECT_URL").ok(),
     })
 }
 

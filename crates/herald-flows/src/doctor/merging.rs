@@ -9,6 +9,7 @@ use herald_config::{Config, MergeQueue};
 use herald_core::Duration;
 use herald_core::merging::{AppliedBy, RoleLost, Runs, Updated, Vouches};
 use herald_kinds::{Branched, Merging, Writers, WritingApp};
+use lunarlight_ci::WorkflowRef;
 use lunarlight_http::DynHttp;
 
 use super::{Findings, Layer, Period, Rounds, Wake, gap, listed};
@@ -87,23 +88,15 @@ pub struct Workflow {
 }
 
 impl Workflow {
-    /// The workflow `named` names, as `GITHUB_WORKFLOW_REF` holds it,
-    /// `owner/repo/<path>@<ref>`, in a repository of the forge whose API
-    /// is at `api`, as `GITHUB_API_URL` names it; none where it names no
-    /// path.
+    /// The workflow `workflow` names, in a repository of the forge whose
+    /// API is at `api`, as the run's CI names them.
     #[must_use]
-    pub fn running(api: &str, named: &str) -> Option<Self> {
-        let (named, _) = named.split_once(REF)?;
-        let mut parts = named.splitn(3, '/');
-        let (owner, repository, path) = (parts.next()?, parts.next()?, parts.next()?);
-        [owner, repository, path]
-            .iter()
-            .all(|part| !part.is_empty())
-            .then(|| Self {
-                api: api.trim_end_matches('/').to_owned(),
-                repository: format!("{owner}/{repository}"),
-                path: path.to_owned(),
-            })
+    pub fn running(api: &str, workflow: &WorkflowRef) -> Self {
+        Self {
+            api: api.trim_end_matches('/').to_owned(),
+            repository: workflow.repository().to_owned(),
+            path: workflow.path().to_owned(),
+        }
     }
 
     /// Whether it is the workflow file at `path` in the repository
@@ -116,9 +109,6 @@ impl Workflow {
                 .eq_ignore_ascii_case(signing.api.trim_end_matches('/'))
     }
 }
-
-/// What separates a workflow's path from its ref in `GITHUB_WORKFLOW_REF`.
-const REF: &str = "@refs/";
 
 /// What doctor says of who besides herald may write the repository of the
 /// merge queue `name`, whose updates a gesture vouches for by the forge's

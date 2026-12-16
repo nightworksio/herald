@@ -26,6 +26,7 @@ use herald_flows::{Announced, Chored, Outcome, Remembered, Stop, Sweep, Swept};
 use herald_native::random_secret;
 use herald_sources_forge::Forge;
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_ci::{Ci, Job, Variables};
 use lunarlight_clock::Clock as _;
 use lunarlight_redact::Learned;
 use lunarlight_secret::Secret;
@@ -808,10 +809,12 @@ fn marker(secret: Option<String>, out: &mut dyn Write, err: &mut dyn Write) -> u
 /// `local`; each job then names its leases with a nonce no other takes, so
 /// two jobs of one CI run never share them.
 fn place(vars: &BTreeMap<String, String>) -> String {
-    let pair = |first: &str, second: &str| vars.get(first).zip(vars.get(second));
-    if let Some((id, attempt)) = pair("GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT") {
+    let variables: Variables<'_> = vars.iter().collect();
+    let github = Job::of(Ci::GithubActions, &variables);
+    let gitlab = Job::of(Ci::GitlabCi, &variables);
+    if let Some((id, attempt)) = github.run_id().zip(github.run_attempt()) {
         format!("github/{id}/{attempt}")
-    } else if let Some((pipeline, job)) = pair("CI_PIPELINE_ID", "CI_JOB_ID") {
+    } else if let Some((pipeline, job)) = gitlab.run_id().zip(gitlab.job_id()) {
         format!("gitlab/{pipeline}/{job}")
     } else {
         "local".to_owned()

@@ -19,9 +19,9 @@ use herald_flows::{
     approve_bot_doctored, approve_tokens_doctored, cut_short, doctor, egress_guarded, handed_over,
     kept_tokens, keys, online, opened_sessions, recalls, shared, trial,
 };
-use herald_kinds::{GITHUB_API_URL, GITHUB_WORKFLOW_REF};
 use herald_native::{NativeSockets, TokioTimer};
 use herald_ports::{Keyring, Store};
+use lunarlight_ci::{Ci, Job};
 use lunarlight_clock::Clock as _;
 use lunarlight_secret::Secrets as _;
 use schemars::JsonSchema;
@@ -328,9 +328,8 @@ pub(crate) async fn here(
 /// The workflow file this run is from, where GitHub Actions names it in
 /// `vars`.
 fn running(vars: &BTreeMap<String, String>) -> Option<Workflow> {
-    let named = vars.get(GITHUB_WORKFLOW_REF)?;
-    let api = vars.get(GITHUB_API_URL)?;
-    Workflow::running(api, named)
+    let job = Job::of(Ci::GithubActions, &vars.iter().collect());
+    Some(Workflow::running(job.api_url()?, job.workflow()?))
 }
 
 /// The layer the command `run` runs on, where it warns of the gaps it

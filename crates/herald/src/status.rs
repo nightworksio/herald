@@ -19,7 +19,7 @@ use herald_native::random_secret;
 use herald_pages::{Link, PAGE};
 use herald_ports::{Activity as _, Cursors as _, Keyring, Store};
 use jiff::Timestamp;
-use lunarlight_ci::{Inline, STEP_SUMMARY, Summary};
+use lunarlight_ci::{Ci, Inline, Job, STEP_SUMMARY, Summary};
 use lunarlight_clock::Clock as _;
 use serde::Serialize;
 
@@ -260,11 +260,11 @@ pub(crate) async fn status(
         .since
         .map(|since| since_when(since, SystemClock.now()))
         .transpose()?;
+    let job = Job::of(Ci::GithubActions, &vars.iter().collect());
     let summary = asked
         .summary
         .then(|| {
-            vars.get(SUMMARY_FILE)
-                .filter(|path| !path.is_empty())
+            job.summary_file()
                 .ok_or_else(|| format!("--summary writes to ${SUMMARY_FILE}, which is not set"))
         })
         .transpose()?;
