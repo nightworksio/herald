@@ -522,6 +522,18 @@ the decisions above say:
   The seal of every record is the same; a store key that is empty seals
   nothing, as `SharedKey` refuses it.
 
+- JSON the CLI prints (`--format json`, a JSON log line) is written by
+  `lunarlight-ci`'s `inert_json_within`, within the length of the JSON
+  and at any depth: the white space between its values is left out, where
+  herald wrote a line break as a space and kept the rest, and each `#` in
+  a string is written as `\u0023`, where herald wrote it as it is.
+
+- The gallery's drawings write an element's text as Lunarlight's
+  `HtmlEscape` does with quotes left as they are, a `"` as it is, where
+  herald wrote `&quot;`; and a message's colour in its `fill` attribute
+  as `HtmlEscape::escape` does, a `'` as `&#39;`, where herald wrote it as
+  it is.
+
 ## Alternatives
 
 - **Keep herald's surface (ADR-0143).** Every port and value is defined

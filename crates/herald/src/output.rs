@@ -4,7 +4,6 @@
 //! words.
 
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
 use std::io::Write;
 
 use herald_compose::{Log, Told};
@@ -12,7 +11,8 @@ use herald_config::{Config, LogFormat};
 use herald_flows::{Gap, ROUND_SECRET};
 use herald_ports::Scrubs as _;
 use herald_store_actions_cache::RUNTIME_TOKEN;
-use lunarlight_ci::{Annotation, Level, Variables, inert, masks};
+use lunarlight_ci::{Annotation, Level, Variables, inert, inert_json_within, masks};
+use lunarlight_json::{Limits, Options};
 use lunarlight_redact::Learned;
 use lunarlight_secret::Secret;
 use lunarlight_shown::is_format;
@@ -246,23 +246,16 @@ pub(crate) fn say(to: &mut dyn Write, line: &str) {
     let _ = writeln!(to, "{}", inert(&shown(line)));
 }
 
-/// Writes `json`, serialised JSON, as one line: the line breaks between its
-/// values become spaces, and every character [`say`] drops, which can stand
-/// only within a string there, is escaped as `\uXXXX` (a character above
-/// U+FFFF as its UTF-16 surrogate pair), so the JSON reads back unchanged.
+/// Writes `json`, serialised JSON, as one line, as `inert_json_within`
+/// writes it within the length of `json` and at any depth: the white space
+/// between its values left out, and every character [`say`] drops, and
+/// each `#` in a string, escaped as JSON escapes it, so no runner reads a
+/// workflow command in it and the JSON reads back unchanged.
 pub(crate) fn say_json(to: &mut dyn Write, json: &str) {
-    let mut shown = String::with_capacity(json.len());
-    for char in json.chars() {
-        if matches!(char, '\r' | '\n') {
-            shown.push(' ');
-        } else if unshown(char) {
-            let mut units = [0; 2];
-            for unit in char.encode_utf16(&mut units) {
-                let _ = write!(shown, "\\u{unit:04x}");
-            }
-        } else {
-            shown.push(char);
-        }
-    }
-    let _ = writeln!(to, "{shown}");
+    let within = Options::new().limits(Limits::new().bytes(json.len()).depth(usize::MAX));
+    let _ = writeln!(
+        to,
+        "{}",
+        inert_json_within(json, &within).unwrap_or_default()
+    );
 }

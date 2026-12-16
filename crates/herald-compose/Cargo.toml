@@ -60,6 +60,7 @@ lunarlight-redact.workspace = true
 lunarlight-secret.workspace = true
 lunarlight-socket.workspace = true
 lunarlight-store.workspace = true
+lunarlight-xml.workspace = true
 pulldown-cmark.workspace = true
 serde_json.workspace = true
 url.workspace = true

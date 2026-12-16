@@ -51,6 +51,7 @@ lunarlight-config.workspace = true
 lunarlight-crypto.workspace = true
 lunarlight-gitconfig.workspace = true
 lunarlight-http.workspace = true
+lunarlight-json.workspace = true
 lunarlight-redact.workspace = true
 lunarlight-secret.workspace = true
 lunarlight-shown.workspace = true

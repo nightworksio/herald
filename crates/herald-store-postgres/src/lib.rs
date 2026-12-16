@@ -11,6 +11,7 @@ pub use kind::PostgresKind;
 
 use herald_core::{Duration, SecretRef};
 use jiff::SignedDuration;
+use lunarlight_store::postgres::MOST_TIMEOUT_SIGNED;
 use schemars::JsonSchema;
 use serde::Deserialize;
 
@@ -23,11 +24,6 @@ pub const STATEMENT_TIMEOUT: SignedDuration = SignedDuration::from_secs(30);
 /// How long any answer of the database is waited for where the options
 /// name no time.
 pub const ANSWER_TIMEOUT: SignedDuration = SignedDuration::from_mins(5);
-
-/// The longest timeout the options may name: 2³¹ − 1 milliseconds, about
-/// 24.8 days, the most a statement timeout of Postgres holds, to which
-/// Lunarlight's Postgres store holds every one of its timeouts.
-pub const MOST_TIMEOUT: SignedDuration = SignedDuration::from_millis(2_147_483_647);
 
 /// The postgres store's options in `herald.toml` (ADR-0006).
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
@@ -78,7 +74,7 @@ impl StoreOptions {
     }
 
     /// The first of its timeouts, by its key, that is longer than
-    /// [`MOST_TIMEOUT`], and why it is refused.
+    /// [`MOST_TIMEOUT_SIGNED`], and why it is refused.
     #[must_use]
     pub fn overlong(&self) -> Option<(&'static str, String)> {
         [
@@ -88,13 +84,13 @@ impl StoreOptions {
         ]
         .into_iter()
         .find_map(|(key, timeout)| {
-            let timeout = timeout.filter(|Duration(timeout)| *timeout > MOST_TIMEOUT)?;
+            let timeout = timeout.filter(|Duration(timeout)| *timeout > MOST_TIMEOUT_SIGNED)?;
             Some((
                 key,
                 format!(
                     "{} is longer than Postgres holds: a timeout is at most {}",
                     timeout.written(),
-                    Duration(MOST_TIMEOUT).written()
+                    Duration(MOST_TIMEOUT_SIGNED).written()
                 ),
             ))
         })

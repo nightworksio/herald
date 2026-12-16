@@ -20,6 +20,7 @@ lunarlight-http.workspace = true
 lunarlight-markdown = { workspace = true, features = ["html"] }
 lunarlight-redact.workspace = true
 lunarlight-secret.workspace = true
+lunarlight-xml.workspace = true
 schemars.workspace = true
 serde.workspace = true
 

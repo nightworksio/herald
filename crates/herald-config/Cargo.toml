@@ -55,6 +55,7 @@ herald-store-repo-variables.workspace = true
 herald-store-sqlite.workspace = true
 lunarlight-http.workspace = true
 lunarlight-pace.workspace = true
+lunarlight-store.workspace = true
 
 [lints]
 workspace = true
