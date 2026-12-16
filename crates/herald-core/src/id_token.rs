@@ -1,8 +1,6 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-#[cfg(test)]
-use base64::Engine as _;
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::Clock;
 use lunarlight_crypto::jws::Compact;

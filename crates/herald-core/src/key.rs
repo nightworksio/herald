@@ -1,9 +1,8 @@
 use std::fmt;
 use std::str::FromStr;
 
-use lunarlight_crypto::{decode_hex, encode_base64url, encode_hex};
+use lunarlight_crypto::{Digest, decode_hex, encode_base64url, encode_hex};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use sha2::{Digest, Sha256};
 
 const DOMAIN: &[u8] = b"herald/key/v1\0";
 /// What a revision's key is derived under, apart from every announcement's.
@@ -59,13 +58,7 @@ impl Key {
     /// The key of the announcement `route` makes of the event `identity`.
     #[must_use]
     pub fn derive(route: &RouteId, identity: &Identity) -> Self {
-        let mut hasher = Sha256::new();
-        hasher.update(DOMAIN);
-        for part in [route.as_str(), identity.as_str()] {
-            hasher.update((part.len() as u64).to_be_bytes());
-            hasher.update(part.as_bytes());
-        }
-        Self(hasher.finalize().into())
+        Self(framed(DOMAIN, &[route.as_str(), identity.as_str()]))
     }
 
     /// The key of the decision `task` made of `subject` shown as `input`
@@ -73,13 +66,7 @@ impl Key {
     /// another decision.
     #[must_use]
     pub fn decided(task: &str, subject: &str, input: &str) -> Self {
-        let mut hasher = Sha256::new();
-        hasher.update(DECIDED);
-        for part in [task, subject, input] {
-            hasher.update((part.len() as u64).to_be_bytes());
-            hasher.update(part.as_bytes());
-        }
-        Self(hasher.finalize().into())
+        Self(framed(DECIDED, &[task, subject, input]))
     }
 
     /// The key of the revision whose digest is `revision` of the
@@ -87,11 +74,7 @@ impl Key {
     /// deliveries.
     #[must_use]
     pub fn revised(&self, revision: &str) -> Self {
-        let mut hasher = Sha256::new();
-        hasher.update(REVISED);
-        hasher.update(self.0);
-        hasher.update(revision.as_bytes());
-        Self(hasher.finalize().into())
+        Self(*Digest::of([REVISED, &self.0, revision.as_bytes()].concat()).as_bytes())
     }
 
     /// The key's bytes.
@@ -111,14 +94,25 @@ impl fmt::Display for Key {
 /// names itself nowhere else.
 #[must_use]
 pub fn digest(text: &str) -> String {
-    encode_hex(&Sha256::digest(text.as_bytes()))
+    Digest::of(text).hex()
 }
 
 /// The PKCE challenge of `verifier`: its SHA-256 in base64url without
 /// padding, the S256 method (RFC 7636 §4.2).
 #[must_use]
 pub fn challenge(verifier: &str) -> String {
-    encode_base64url(&Sha256::digest(verifier.as_bytes()))
+    encode_base64url(Digest::of(verifier).as_bytes())
+}
+
+/// The SHA-256 of `domain` followed by each of `parts`, each after its
+/// length in eight bytes, most significant first.
+pub(crate) fn framed(domain: &[u8], parts: &[&str]) -> [u8; 32] {
+    let mut bytes = domain.to_vec();
+    for part in parts {
+        bytes.extend_from_slice(&(part.len() as u64).to_be_bytes());
+        bytes.extend_from_slice(part.as_bytes());
+    }
+    *Digest::of(bytes).as_bytes()
 }
 
 /// A text that is not a key: anything but 64 lowercase hex digits.

@@ -11,13 +11,12 @@ mod conformance {
     use std::collections::{BTreeMap, BTreeSet};
     use std::sync::{Arc, Mutex};
 
-    use base64::Engine as _;
-    use base64::engine::general_purpose::STANDARD;
     use herald_core::{Identity, Key, RouteId};
     use herald_ports::{Ledger, Pins, Schedules, StoreError, Subscriptions, Version, Written};
     use herald_records::{RecordBackend, Wrote};
     use herald_store_gitlab_branch::{GitLabBranch, GitLabBranchKind, GitLabBranchStore};
     use herald_testing::store_conformance;
+    use lunarlight_crypto::decode_base64;
     use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response};
     use lunarlight_secret::Secret;
     use lunarlight_secret::SecretText;
@@ -193,9 +192,7 @@ mod conformance {
                             return message(400, "A file with this name already exists");
                         }
                         self.made += 1;
-                        let bytes = STANDARD
-                            .decode(action["content"].as_str().unwrap())
-                            .unwrap();
+                        let bytes = decode_base64(action["content"].as_str().unwrap()).unwrap();
                         files.insert(path, (format!("sha{}", self.made), bytes));
                     }
                     "delete" => {

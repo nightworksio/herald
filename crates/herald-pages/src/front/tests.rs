@@ -1,6 +1,4 @@
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use sha2::{Digest as _, Sha256};
+use lunarlight_crypto::{Digest, encode_base64};
 
 use super::*;
 
@@ -57,7 +55,7 @@ fn policy() -> &'static str {
 
 #[test]
 fn the_page_s_policy_allows_its_own_inline_style_alone() {
-    let hashed = STANDARD.encode(Sha256::digest(STYLE.as_bytes()));
+    let hashed = encode_base64(Digest::of(STYLE).as_bytes());
     assert!(
         policy().contains(&format!("style-src 'sha256-{hashed}';")),
         "{}",

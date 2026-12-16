@@ -10,12 +10,11 @@ mod conformance {
     use std::collections::BTreeMap;
     use std::sync::Mutex;
 
-    use base64::Engine as _;
-    use base64::engine::general_purpose::STANDARD;
     use herald_core::{Identity, Key, RouteId};
     use herald_ports::{Ledger, Pins, Schedules, StoreError, Subscriptions};
     use herald_store_git_branch::{GitBranch, GitBranchStore};
     use herald_testing::store_conformance;
+    use lunarlight_crypto::encode_base64;
     use lunarlight_http::{Http, HttpError, Method, Request, Response};
     use lunarlight_secret::Secret;
     use serde_json::{Value, json};
@@ -470,7 +469,7 @@ mod conformance {
             pollster::block_on(failing("GET", 200, r#"{"sha":"s","content":"!!"}"#).entry(&key())),
             Err(StoreError::Corrupt { .. })
         ));
-        let not_a_record = STANDARD.encode("[]");
+        let not_a_record = encode_base64(b"[]");
         assert!(matches!(
             pollster::block_on(
                 failing(
@@ -482,7 +481,7 @@ mod conformance {
             ),
             Err(StoreError::Corrupt { .. })
         ));
-        let wrong_shape = STANDARD.encode(r#"{"version":1,"record":7}"#);
+        let wrong_shape = encode_base64(br#"{"version":1,"record":7}"#);
         let error = pollster::block_on(
             failing(
                 "GET",

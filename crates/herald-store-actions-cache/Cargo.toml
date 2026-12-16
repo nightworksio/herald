@@ -10,11 +10,11 @@ authors.workspace = true
 publish.workspace = true
 
 [dependencies]
-base64.workspace = true
 herald-core.workspace = true
 herald-kinds.workspace = true
 herald-ports.workspace = true
 herald-records.workspace = true
+lunarlight-crypto.workspace = true
 lunarlight-http.workspace = true
 lunarlight-secret.workspace = true
 schemars.workspace = true

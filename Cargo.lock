@@ -1064,7 +1064,6 @@ checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 name = "herald"
 version = "0.3.1"
 dependencies = [
- "base64",
  "clap",
  "futures-util",
  "herald-aws",
@@ -1149,7 +1148,6 @@ dependencies = [
 name = "herald-compose"
 version = "0.3.1"
 dependencies = [
- "base64",
  "futures-util",
  "herald-config",
  "herald-core",
@@ -1276,7 +1274,6 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
- "sha2 0.11.3",
  "toml_datetime",
  "unicode-segmentation",
  "url",
@@ -1286,7 +1283,6 @@ dependencies = [
 name = "herald-crypto"
 version = "0.3.1"
 dependencies = [
- "base64",
  "herald-core",
  "herald-crypto",
  "herald-keys",
@@ -1325,7 +1321,6 @@ dependencies = [
 name = "herald-dest-email"
 version = "0.3.1"
 dependencies = [
- "base64",
  "herald-aws",
  "herald-core",
  "herald-kinds",
@@ -1475,7 +1470,6 @@ dependencies = [
 name = "herald-flows"
 version = "0.3.1"
 dependencies = [
- "base64",
  "futures-util",
  "herald-aws",
  "herald-config",
@@ -1525,7 +1519,6 @@ dependencies = [
  "lunarlight-store",
  "pollster",
  "serde_json",
- "sha2 0.11.3",
  "tokio",
  "url",
 ]
@@ -1560,7 +1553,6 @@ dependencies = [
 name = "herald-live"
 version = "0.3.1"
 dependencies = [
- "base64",
  "jiff",
  "libtest-mimic",
  "lunarlight-crypto",
@@ -1590,7 +1582,6 @@ dependencies = [
 name = "herald-native"
 version = "0.3.1"
 dependencies = [
- "base64",
  "futures-util",
  "herald-compose",
  "herald-core",
@@ -1631,7 +1622,6 @@ dependencies = [
 name = "herald-oauth"
 version = "0.3.1"
 dependencies = [
- "base64",
  "herald-core",
  "herald-ports",
  "herald-testing",
@@ -1649,27 +1639,23 @@ dependencies = [
 name = "herald-pages"
 version = "0.3.1"
 dependencies = [
- "base64",
  "herald-core",
  "jiff",
  "lunarlight-crypto",
  "lunarlight-xml",
  "serde",
  "serde_json",
- "sha2 0.11.3",
 ]
 
 [[package]]
 name = "herald-peers"
 version = "0.3.1"
 dependencies = [
- "base64",
  "herald-core",
  "jiff",
  "lunarlight-crypto",
  "proptest",
  "serde_json",
- "sha2 0.11.3",
 ]
 
 [[package]]
@@ -1709,7 +1695,6 @@ dependencies = [
 name = "herald-records"
 version = "0.3.1"
 dependencies = [
- "base64",
  "herald-core",
  "herald-ports",
  "herald-testing",
@@ -1862,12 +1847,12 @@ dependencies = [
 name = "herald-store-actions-cache"
 version = "0.3.1"
 dependencies = [
- "base64",
  "herald-core",
  "herald-kinds",
  "herald-ports",
  "herald-records",
  "herald-testing",
+ "lunarlight-crypto",
  "lunarlight-http",
  "lunarlight-secret",
  "pollster",
@@ -1919,7 +1904,6 @@ dependencies = [
 name = "herald-store-dynamodb"
 version = "0.3.1"
 dependencies = [
- "base64",
  "herald-aws",
  "herald-core",
  "herald-kinds",
@@ -1927,6 +1911,7 @@ dependencies = [
  "herald-records",
  "herald-testing",
  "lunarlight-clock",
+ "lunarlight-crypto",
  "lunarlight-http",
  "lunarlight-secret",
  "lunarlight-store-dynamodb",
@@ -1954,13 +1939,13 @@ dependencies = [
 name = "herald-store-forgejo-branch"
 version = "0.3.1"
 dependencies = [
- "base64",
  "herald-core",
  "herald-kinds",
  "herald-ports",
  "herald-records",
  "herald-testing",
  "herald-wire",
+ "lunarlight-crypto",
  "lunarlight-http",
  "lunarlight-secret",
  "pollster",
@@ -1973,13 +1958,13 @@ dependencies = [
 name = "herald-store-git-branch"
 version = "0.3.1"
 dependencies = [
- "base64",
  "herald-core",
  "herald-kinds",
  "herald-ports",
  "herald-records",
  "herald-testing",
  "herald-wire",
+ "lunarlight-crypto",
  "lunarlight-http",
  "lunarlight-secret",
  "pollster",
@@ -1992,13 +1977,13 @@ dependencies = [
 name = "herald-store-gitlab-branch"
 version = "0.3.1"
 dependencies = [
- "base64",
  "herald-core",
  "herald-kinds",
  "herald-ports",
  "herald-records",
  "herald-testing",
  "herald-wire",
+ "lunarlight-crypto",
  "lunarlight-http",
  "lunarlight-secret",
  "pollster",
@@ -2121,7 +2106,6 @@ dependencies = [
 name = "herald-wasm"
 version = "0.3.1"
 dependencies = [
- "base64",
  "herald-compose",
  "herald-config",
  "herald-core",
@@ -2154,7 +2138,6 @@ dependencies = [
 name = "herald-wire"
 version = "0.3.1"
 dependencies = [
- "base64",
  "herald-core",
  "herald-ports",
  "herald-testing",

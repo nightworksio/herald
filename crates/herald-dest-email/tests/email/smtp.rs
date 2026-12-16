@@ -1,5 +1,3 @@
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use herald_core::{Delivery, Entry, Facts, Sent, Step, Waits};
 use herald_dest_email::{
     Auth, EXCHANGE, Email, Garbled, INJECTED, LINE_MOST, Login, Oauth, REPLY_LINES, REPLY_MOST,
@@ -9,6 +7,7 @@ use herald_kinds::{Probe, Probing, Reach, Recorded, Signing};
 use herald_oauth::microsoft::Cloud;
 use herald_ports::{Opening, Unread};
 use herald_testing::{FakeSigner, ScriptedHttp, ScriptedStreams};
+use lunarlight_crypto::decode_base64;
 use lunarlight_http::{Headers, HttpError, Response, UnansweredKind};
 use lunarlight_secret::{Secret, SecretText};
 
@@ -71,7 +70,7 @@ pub(crate) fn session(smtp: Smtp, replies: &[&str]) -> (Sent, Vec<String>) {
 
 pub(crate) fn decoded(line: &str, prefix: &str) -> Vec<u8> {
     let encoded = line.strip_prefix(prefix).unwrap().trim_end();
-    STANDARD.decode(encoded).unwrap()
+    decode_base64(encoded).unwrap()
 }
 
 /// What herald said, the message's own lines left out.

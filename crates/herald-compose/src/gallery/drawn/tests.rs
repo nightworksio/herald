@@ -98,14 +98,14 @@ fn matrix_and_mastodon_show_their_plain_text() {
 
 #[test]
 fn an_email_shows_its_subject_and_plain_text_part() {
-    use base64::Engine as _;
+    use lunarlight_crypto::encode_base64;
     let message = "From: a\r\nSubject: a subject\r\n\r\n--b\r\nContent-Type: text/plain; charset=utf-8\r\n\r\ncaf=C3=A9 is =\r\nhere =ZZ\r\n--b\r\nContent-Type: text/html\r\n\r\n<p>no</p>\r\n--b--\r\n";
-    let body = json!({ "Content": { "Raw": { "Data": base64::engine::general_purpose::STANDARD.encode(message) } } });
+    let body = json!({ "Content": { "Raw": { "Data": encode_base64(message.as_bytes()) } } });
     assert_eq!(
         looks("email", &sent(&[body])),
         [look(Some("a subject"), &["café is here =ZZ"], &[], None)]
     );
-    let unsplit = base64::engine::general_purpose::STANDARD.encode("Subject: a subject");
+    let unsplit = encode_base64(b"Subject: a subject");
     let unread = sent(&[
         json!({ "Content": { "Raw": { "Data": unsplit } } }),
         json!({ "Content": { "Raw": { "Data": "not base64!" } } }),
@@ -114,7 +114,7 @@ fn an_email_shows_its_subject_and_plain_text_part() {
         looks("email", &unread),
         [look(Some("a title"), &["a part"], &[], None)]
     );
-    let textless = base64::engine::general_purpose::STANDARD.encode("To: a\r\n\r\nno part");
+    let textless = encode_base64(b"To: a\r\n\r\nno part");
     assert_eq!(
         looks(
             "email",

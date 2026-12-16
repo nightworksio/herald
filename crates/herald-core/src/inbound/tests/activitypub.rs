@@ -26,10 +26,9 @@ fn activity_now() -> Timestamp {
 }
 
 fn digest() -> String {
-    use sha2::Digest as _;
     format!(
         "SHA-256={}",
-        STANDARD.encode(sha2::Sha256::digest(ACTIVITY))
+        lunarlight_crypto::encode_base64(lunarlight_crypto::Digest::of(ACTIVITY).as_bytes())
     )
 }
 

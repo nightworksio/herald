@@ -19,7 +19,6 @@ models = ["herald-compose/models"]
 
 [dependencies]
 futures-util.workspace = true
-base64.workspace = true
 clap = { version = "4", features = ["derive", "env"] }
 herald-aws.workspace = true
 herald-compose.workspace = true

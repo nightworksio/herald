@@ -1,9 +1,8 @@
 //! A minted token kept in the store between runs, sealed (ADR-0041), or
 //! the key set an ID token's issuer publishes, kept as read.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
+use lunarlight_crypto::{decode_base64, encode_base64};
 use serde::{Deserialize, Serialize};
 
 /// A token kept sealed under a key only its minter holds, with when it
@@ -25,7 +24,7 @@ impl KeptToken {
     pub fn new(name: String, sealed: &[u8], expires: Timestamp) -> Self {
         Self {
             name,
-            sealed: STANDARD.encode(sealed),
+            sealed: encode_base64(sealed),
             expires,
         }
     }
@@ -33,7 +32,7 @@ impl KeptToken {
     /// The sealed token or the key set, where its base64 reads.
     #[must_use]
     pub fn sealed_bytes(&self) -> Option<Vec<u8>> {
-        STANDARD.decode(&self.sealed).ok()
+        decode_base64(&self.sealed)
     }
 }
 

@@ -2,10 +2,6 @@
 //! its installation and its App looked up, and a token minted for it
 //! (ADR-0041), narrowed for a re-run (ADR-0068).
 
-#[cfg(test)]
-use base64::Engine as _;
-#[cfg(test)]
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use herald_ports::{Answered as _, Asking as _};
 use std::collections::BTreeMap;
 use std::fmt;

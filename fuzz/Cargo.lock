@@ -207,7 +207,6 @@ dependencies = [
 name = "herald-compose"
 version = "0.3.1"
 dependencies = [
- "base64",
  "herald-config",
  "herald-core",
  "herald-dest-discord",
@@ -303,7 +302,6 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
- "sha2",
  "toml_datetime",
  "unicode-segmentation",
  "url",
@@ -550,12 +548,10 @@ dependencies = [
 name = "herald-peers"
 version = "0.3.1"
 dependencies = [
- "base64",
  "herald-core",
  "jiff",
  "lunarlight-crypto",
  "serde_json",
- "sha2",
 ]
 
 [[package]]
@@ -580,7 +576,6 @@ dependencies = [
 name = "herald-records"
 version = "0.3.1"
 dependencies = [
- "base64",
  "herald-core",
  "herald-ports",
  "jiff",
@@ -680,11 +675,11 @@ dependencies = [
 name = "herald-store-actions-cache"
 version = "0.3.1"
 dependencies = [
- "base64",
  "herald-core",
  "herald-kinds",
  "herald-ports",
  "herald-records",
+ "lunarlight-crypto",
  "lunarlight-http",
  "lunarlight-secret",
  "schemars",
@@ -762,12 +757,12 @@ dependencies = [
 name = "herald-store-forgejo-branch"
 version = "0.3.1"
 dependencies = [
- "base64",
  "herald-core",
  "herald-kinds",
  "herald-ports",
  "herald-records",
  "herald-wire",
+ "lunarlight-crypto",
  "lunarlight-http",
  "lunarlight-secret",
  "schemars",
@@ -779,12 +774,12 @@ dependencies = [
 name = "herald-store-git-branch"
 version = "0.3.1"
 dependencies = [
- "base64",
  "herald-core",
  "herald-kinds",
  "herald-ports",
  "herald-records",
  "herald-wire",
+ "lunarlight-crypto",
  "lunarlight-http",
  "lunarlight-secret",
  "schemars",
@@ -796,12 +791,12 @@ dependencies = [
 name = "herald-store-gitlab-branch"
 version = "0.3.1"
 dependencies = [
- "base64",
  "herald-core",
  "herald-kinds",
  "herald-ports",
  "herald-records",
  "herald-wire",
+ "lunarlight-crypto",
  "lunarlight-http",
  "lunarlight-secret",
  "schemars",

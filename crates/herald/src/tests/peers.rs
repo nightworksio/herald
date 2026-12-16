@@ -1,5 +1,3 @@
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use herald_crypto::RingSigner;
 use herald_peers::answer::{CONTENT_TYPE, demanded};
 use herald_peers::digest::{CONTENT_DIGEST, content_digest};
@@ -9,6 +7,7 @@ use herald_peers::message::Covered;
 use herald_peers::multibase::ed25519_public;
 use herald_ports::{public_half, signature};
 use lunarlight_crypto::Algorithm;
+use lunarlight_crypto::encode_base64;
 use lunarlight_http::{Headers, Response};
 use lunarlight_secret::Secret;
 
@@ -35,7 +34,7 @@ pub(super) fn seeded(seed: &str) -> Secret<String> {
         "PEER",
         format!(
             "-----BEGIN PRIVATE KEY-----\n{}\n-----END PRIVATE KEY-----\n",
-            STANDARD.encode(der)
+            encode_base64(&der)
         ),
     )
 }

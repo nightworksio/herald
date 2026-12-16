@@ -1,9 +1,8 @@
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use herald_core::{media, status, unreserved};
 use herald_ports::{Answered as _, Answering as _, StoreError};
 use herald_records::{Blob, RecordBackend, Wrote};
 use herald_wire::gitlab::{self, GITLAB};
+use lunarlight_crypto::encode_base64;
 use lunarlight_http::{Http, Method, Response};
 use lunarlight_secret::SecretText;
 use serde::Deserialize;
@@ -73,7 +72,7 @@ fn version(name: &str) -> Option<u64> {
 
 /// The action creating the file `path` with `bytes`.
 fn create(path: &str, bytes: &[u8]) -> Value {
-    json!({ "action": "create", "file_path": path, "content": STANDARD.encode(bytes), "encoding": "base64" })
+    json!({ "action": "create", "file_path": path, "content": encode_base64(bytes), "encoding": "base64" })
 }
 
 /// The action deleting the file `path`.

@@ -1,5 +1,4 @@
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use lunarlight_crypto::decode_base64url;
 
 use serde_json::Value;
 
@@ -292,10 +291,8 @@ impl Mailbox {
                 .and_then(Value::as_str)
                 .unwrap_or_default()
                 .trim_end_matches('=');
-            let bytes = URL_SAFE_NO_PAD.decode(raw).map_err(|error| {
-                Failure::new(format!(
-                    "Gmail's raw message {id} is not base64url: {error}"
-                ))
+            let bytes = decode_base64url(raw).ok_or_else(|| {
+                Failure::new(format!("Gmail's raw message {id} is not base64url"))
             })?;
             let mail = Mail::parse(&String::from_utf8_lossy(&bytes));
             if mail

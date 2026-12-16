@@ -5,8 +5,7 @@
 
 use std::fmt::Write as _;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
+use lunarlight_crypto::encode_base64;
 use ring::digest::{SHA256, digest};
 use ring::hmac;
 use serde_json::{Value, json};
@@ -56,7 +55,7 @@ pub(crate) fn sealed(key: &str, path: &str, bytes: &[u8]) -> Vec<u8> {
     context.update(bytes);
     json!({
         "record": String::from_utf8_lossy(bytes),
-        "seal": STANDARD.encode(context.sign().as_ref()),
+        "seal": encode_base64(context.sign().as_ref()),
     })
     .to_string()
     .into_bytes()
@@ -65,7 +64,7 @@ pub(crate) fn sealed(key: &str, path: &str, bytes: &[u8]) -> Vec<u8> {
 /// The commit actions writing `bytes` as version `version` of the record
 /// at `path` on a GitLab branch, and its born file where it is the first.
 pub(crate) fn written(path: &str, version: u64, bytes: &[u8]) -> Vec<Value> {
-    let create = |file: String, bytes: &[u8]| json!({ "action": "create", "file_path": file, "content": STANDARD.encode(bytes), "encoding": "base64" });
+    let create = |file: String, bytes: &[u8]| json!({ "action": "create", "file_path": file, "content": encode_base64(bytes), "encoding": "base64" });
     let mut actions = vec![create(format!("{path}/{version}"), bytes)];
     match version.checked_sub(1).filter(|before| *before > 0) {
         Some(before) => {
@@ -78,6 +77,8 @@ pub(crate) fn written(path: &str, version: u64, bytes: &[u8]) -> Vec<Value> {
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_crypto::decode_base64;
+
     use super::*;
 
     #[test]
@@ -106,7 +107,7 @@ mod tests {
         let bytes = entry("ab");
         let sealed: Value = serde_json::from_slice(&sealed("k", "ledger/ab.json", &bytes)).unwrap();
         assert_eq!(sealed["record"], String::from_utf8(bytes.clone()).unwrap());
-        let seal = STANDARD.decode(sealed["seal"].as_str().unwrap()).unwrap();
+        let seal = decode_base64(sealed["seal"].as_str().unwrap()).unwrap();
         let signing = hmac::Key::new(hmac::HMAC_SHA256, b"k");
         let over = |path: &str| [path.as_bytes(), &[0], &bytes].concat();
         assert!(hmac::verify(&signing, &over("ledger/ab.json"), &seal).is_ok());
@@ -120,7 +121,7 @@ mod tests {
         assert_eq!(first[0]["file_path"], "ledger/ab.json/born");
         assert_eq!(first[0]["content"], "");
         assert_eq!(first[1]["file_path"], "ledger/ab.json/1");
-        assert_eq!(first[1]["content"], STANDARD.encode(b"x"));
+        assert_eq!(first[1]["content"], encode_base64(b"x"));
         let second = written("ledger/ab.json", 2, b"y");
         assert_eq!(second.len(), 2);
         assert_eq!(second[0]["file_path"], "ledger/ab.json/2");

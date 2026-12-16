@@ -1,9 +1,8 @@
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use herald_core::{Facts, Sent, Waits};
 use herald_ports::Unread;
 use herald_testing::ScriptedHttp;
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_crypto::{decode_base64url, encode_base64url};
 use lunarlight_http::{Headers, Method, Request, Response};
 use lunarlight_secret::Secret;
 use serde_json::Value;
@@ -348,9 +347,8 @@ fn a_google_service_account_asserts_its_claims_for_an_hour_and_exchanges_them_si
     };
     let input = assertion.signing_input().unwrap();
     let (header, claims) = input.split_once('.').unwrap();
-    let decoded = |part: &str| -> Value {
-        serde_json::from_slice(&URL_SAFE_NO_PAD.decode(part).unwrap()).unwrap()
-    };
+    let decoded =
+        |part: &str| -> Value { serde_json::from_slice(&decode_base64url(part).unwrap()).unwrap() };
     assert_eq!(
         decoded(header),
         serde_json::json!({"alg": "RS256", "typ": "JWT"})
@@ -370,12 +368,13 @@ fn a_google_service_account_asserts_its_claims_for_an_hour_and_exchanges_them_si
         input,
         format!(
             "{}.{}",
-            URL_SAFE_NO_PAD.encode(r#"{"alg":"RS256","typ":"JWT"}"#),
-            URL_SAFE_NO_PAD.encode(concat!(
+            encode_base64url(br#"{"alg":"RS256","typ":"JWT"}"#),
+            encode_base64url(concat!(
                 r#"{"aud":"https://oauth2.googleapis.com/token","exp":4600,"iat":1000,"#,
                 r#""iss":"herald@project.iam.gserviceaccount.com","#,
                 r#""scope":"https://www.googleapis.com/auth/gmail.send","sub":"releases@example.org"}"#
-            ))
+            )
+            .as_bytes())
         )
     );
     let request = google::asserting(&input, b"signed").unwrap();
@@ -384,7 +383,7 @@ fn a_google_service_account_asserts_its_claims_for_an_hour_and_exchanges_them_si
         body(&request),
         format!(
             "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion={input}.{}",
-            URL_SAFE_NO_PAD.encode(b"signed")
+            encode_base64url(b"signed")
         )
     );
     assert!(request.sealed);

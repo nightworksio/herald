@@ -1,9 +1,7 @@
 //! What herald signs when it delivers an activity (ADR-0004, ADR-0007): the
 //! mirror of [`crate::activity_claim`], as Mastodon verifies it.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use sha2::Digest as _;
+use lunarlight_crypto::{Digest, encode_base64};
 
 use crate::inbound::Addressed;
 
@@ -14,7 +12,7 @@ pub const ACTIVITY_JSON: &str = "application/activity+json";
 /// `body`'s SHA-256, in base64, as `Digest: SHA-256=<it>` carries it.
 #[must_use]
 pub(crate) fn body_sha256(body: &[u8]) -> String {
-    STANDARD.encode(sha2::Sha256::digest(body))
+    encode_base64(Digest::of(body).as_bytes())
 }
 
 /// What a delivery of `body` to `addressed`, dated `date`, carries and
@@ -51,7 +49,7 @@ pub fn signature_header(key_id: &str, signature: &[u8]) -> Option<String> {
     (!key_id.contains('"')).then(|| {
         format!(
             r#"keyId="{key_id}",algorithm="{RSA_SHA256}",headers="{SIGNED}",signature="{}""#,
-            STANDARD.encode(signature)
+            encode_base64(signature)
         )
     })
 }

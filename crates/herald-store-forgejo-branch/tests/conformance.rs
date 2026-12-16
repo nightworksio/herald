@@ -11,13 +11,12 @@ mod conformance {
     use std::collections::{BTreeMap, BTreeSet};
     use std::sync::{Arc, Mutex};
 
-    use base64::Engine as _;
-    use base64::engine::general_purpose::STANDARD;
     use herald_core::{Identity, Key, RouteId};
     use herald_ports::{Ledger, Pins, Schedules, StoreError, Subscriptions, Version, Written};
     use herald_records::RecordBackend;
     use herald_store_forgejo_branch::{ForgejoBranch, ForgejoBranchKind, ForgejoBranchStore};
     use herald_testing::store_conformance;
+    use lunarlight_crypto::{decode_base64, encode_base64};
     use lunarlight_http::{Http, HttpError, Method, Request, Response};
     use lunarlight_secret::Secret;
     use serde_json::{Value, json};
@@ -108,7 +107,7 @@ mod conformance {
                     &json!({
                         "type": "file",
                         "sha": sha,
-                        "size": STANDARD.decode(content).unwrap().len(),
+                        "size": decode_base64(content).unwrap().len(),
                         "content": content,
                     }),
                 ),
@@ -557,7 +556,7 @@ mod conformance {
             Ok(Some("1".to_owned()))
         );
         let model = Forgejo::of(Model {
-            files: BTreeMap::from([(path.clone(), ("s".to_owned(), STANDARD.encode("x")))]),
+            files: BTreeMap::from([(path.clone(), ("s".to_owned(), encode_base64(b"x")))]),
             ..Model::default()
         });
         let gone = store(model.clone());
@@ -587,7 +586,7 @@ mod conformance {
             ),
             (
                 r#"{"type":"file","sha":"s","size":2,"content":"!!"}"#,
-                "Invalid",
+                "it is not base64",
             ),
             (
                 r#"{"type":"file","sha":"s","size":20971520,"content":""}"#,

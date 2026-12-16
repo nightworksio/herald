@@ -5,15 +5,14 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use base64::Engine as _;
 use jiff::{SignedDuration, Timestamp};
-use lunarlight_crypto::{decode_base64url, encode_base64url};
+use lunarlight_crypto::{decode_base64, decode_base64url, encode_base64, encode_base64url};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use sha2::{Digest as _, Sha256};
 
 use crate::event::Event;
 use crate::interact::Place;
+use crate::key::framed;
 use crate::kind::{
     Attribute, COMMIT, HEAD, JOB_ID, Kind, NUMBER, PULL_LINK, REPOSITORY, RULE, RUN_ID,
 };
@@ -290,15 +289,13 @@ impl OfferId {
         verb: Verb,
         snoozes: Option<SignedDuration>,
     ) -> Self {
-        let mut hasher = Sha256::new();
-        hasher.update(POSTED);
         let seconds = snoozes.map_or_else(String::new, |length| length.as_secs().to_string());
-        for part in [destination.as_str(), place, message, verb.name(), &seconds] {
-            hasher.update((part.len() as u64).to_be_bytes());
-            hasher.update(part.as_bytes());
-        }
+        let digested = framed(
+            POSTED,
+            &[destination.as_str(), place, message, verb.name(), &seconds],
+        );
         let mut bytes = [0; OFFER_BYTES];
-        for (byte, digested) in bytes.iter_mut().zip(hasher.finalize()) {
+        for (byte, digested) in bytes.iter_mut().zip(digested) {
             *byte = digested;
         }
         Self::drawn(bytes)
@@ -595,7 +592,7 @@ impl PendingSignIn {
     #[must_use]
     pub fn new(sealed: &[u8], expires: Timestamp, interval: u64) -> Self {
         Self {
-            sealed: base64::engine::general_purpose::STANDARD.encode(sealed),
+            sealed: encode_base64(sealed),
             expires,
             interval,
         }
@@ -604,9 +601,7 @@ impl PendingSignIn {
     /// The sealed device code's bytes, where they are base64.
     #[must_use]
     pub fn sealed_bytes(&self) -> Option<Vec<u8>> {
-        base64::engine::general_purpose::STANDARD
-            .decode(&self.sealed)
-            .ok()
+        decode_base64(&self.sealed)
     }
 }
 

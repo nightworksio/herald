@@ -23,7 +23,6 @@ ring.workspace = true
 zeroize.workspace = true
 
 [dev-dependencies]
-base64.workspace = true
 # Its own tests take the keygen feature, so a test run of the crate alone, as
 # the mutation run's is, tests the keys it makes.
 herald-crypto = { path = ".", features = ["keygen"] }

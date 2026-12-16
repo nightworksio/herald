@@ -4,7 +4,7 @@
 
 use std::fmt::Write as _;
 
-use base64::Engine as _;
+use lunarlight_crypto::decode_base64;
 use lunarlight_xml::HtmlEscape;
 use serde_json::Value;
 
@@ -268,9 +268,7 @@ fn unescaped(text: &str) -> String {
 
 /// An email: its subject as the title and its plain text part.
 fn email(body: &Value) -> Option<Look> {
-    let raw = base64::engine::general_purpose::STANDARD
-        .decode(body.pointer("/Content/Raw/Data")?.as_str()?)
-        .ok()?;
+    let raw = decode_base64(body.pointer("/Content/Raw/Data")?.as_str()?)?;
     let message = String::from_utf8_lossy(&raw);
     let (head, rest) = message.split_once("\r\n\r\n")?;
     let title = head

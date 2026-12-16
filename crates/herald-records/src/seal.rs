@@ -1,7 +1,6 @@
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use herald_ports::StoreError;
 use lunarlight_crypto::{Hash, SharedKey, hmac, hmac_holds};
+use lunarlight_crypto::{decode_base64, encode_base64};
 use lunarlight_secret::Secret;
 use serde::{Deserialize, Serialize};
 
@@ -48,7 +47,7 @@ impl Seal {
     pub(crate) fn sealed(&self, path: &str, bytes: &[u8]) -> Vec<u8> {
         let seal = self
             .key()
-            .map(|key| STANDARD.encode(hmac(&key, HASH, &Self::message(path, bytes))))
+            .map(|key| encode_base64(&hmac(&key, HASH, &Self::message(path, bytes))))
             .unwrap_or_default();
         let sealed = Sealed {
             record: String::from_utf8_lossy(bytes).into_owned(),
@@ -65,7 +64,7 @@ impl Seal {
     /// over `path` and the record.
     pub(crate) fn opened(&self, path: &str, bytes: &[u8]) -> Result<Vec<u8>, StoreError> {
         let sealed: Sealed = serde_json::from_slice(bytes).map_err(|_| unsealed(path))?;
-        let seal = STANDARD.decode(&sealed.seal).map_err(|_| unsealed(path))?;
+        let seal = decode_base64(&sealed.seal).ok_or_else(|| unsealed(path))?;
         let record = sealed.record.into_bytes();
         self.key()
             .filter(|key| hmac_holds(key, HASH, &Self::message(path, &record), &seal))

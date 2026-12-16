@@ -1,9 +1,8 @@
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use herald_core::{status, unreserved};
 use herald_ports::{Answered as _, Answering as _, StoreError};
 use herald_records::{Blob, RecordBackend, Wrote};
 use herald_wire::forgejo::{self, FORGEJO};
+use lunarlight_crypto::{decode_base64, encode_base64};
 use lunarlight_http::{Http, Method, Response};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -179,9 +178,8 @@ impl<H: Http> RecordBackend for BranchRecords<H> {
                 format_args!("Forgejo holds a {} there, not a file", file.kind),
             ));
         }
-        let bytes = STANDARD
-            .decode(file.content.unwrap_or_default().replace('\n', ""))
-            .map_err(|error| StoreError::unreadable(path, error))?;
+        let bytes = decode_base64(&file.content.unwrap_or_default().replace('\n', ""))
+            .ok_or_else(|| StoreError::unreadable(path, "it is not base64"))?;
         if bytes.len() != file.size {
             return Err(StoreError::unreadable(
                 path,
@@ -239,7 +237,7 @@ impl<H: Http> RecordBackend for BranchRecords<H> {
         replacing: Option<&str>,
     ) -> Result<Wrote, StoreError> {
         let branch = &self.branch;
-        let content = STANDARD.encode(bytes);
+        let content = encode_base64(bytes);
         let message = format!("herald: {path}");
         let (method, body) = match replacing {
             None => (

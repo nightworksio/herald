@@ -5,8 +5,8 @@
 use std::fmt;
 
 use jiff::Timestamp;
+use lunarlight_crypto::Hash;
 use serde_json::{Map, Value};
-use sha2::{Digest as _, Sha256};
 
 use crate::jcs::{Uncanonical, canonical};
 use crate::multibase;
@@ -132,7 +132,11 @@ pub fn unproved(document: &Value, method: &str, created: Timestamp) -> Result<Un
 fn hashed(proof: &Map<String, Value>, document: &Map<String, Value>) -> Result<Vec<u8>, Unproven> {
     let options = canonical(&Value::Object(proof.clone())).map_err(Unproven::Uncanonical)?;
     let object = canonical(&Value::Object(document.clone())).map_err(Unproven::Uncanonical)?;
-    Ok([Sha256::digest(options), Sha256::digest(object)].concat())
+    Ok([
+        Hash::Sha256.digest(options.as_bytes()),
+        Hash::Sha256.digest(object.as_bytes()),
+    ]
+    .concat())
 }
 
 /// A proof shown on an object: the key it names, when it was made, its

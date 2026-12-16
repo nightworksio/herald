@@ -1,4 +1,4 @@
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use lunarlight_crypto::encode_base64url;
 use serde_json::json;
 
 use super::*;
@@ -8,7 +8,7 @@ const AUDIENCE: &str = "https://herald.example";
 const NOW: i64 = 1_800_000_000;
 
 fn part(value: &Value) -> String {
-    URL_SAFE_NO_PAD.encode(serde_json::to_vec(value).unwrap())
+    encode_base64url(&serde_json::to_vec(value).unwrap())
 }
 
 fn token(header: &Value, claims: &Value) -> String {
@@ -16,7 +16,7 @@ fn token(header: &Value, claims: &Value) -> String {
         "{}.{}.{}",
         part(header),
         part(claims),
-        URL_SAFE_NO_PAD.encode(b"sig")
+        encode_base64url(b"sig")
     )
 }
 
@@ -67,7 +67,7 @@ fn a_token_is_read_into_its_header_claims_signed_bytes_and_signature() {
 fn a_token_of_another_shape_or_algorithm_is_unreadable_or_refused() {
     let header = part(&json!({ "alg": "RS256" }));
     let body = part(&claims());
-    let signature = URL_SAFE_NO_PAD.encode(b"sig");
+    let signature = encode_base64url(b"sig");
     for text in [
         format!("{header}.{body}"),
         format!("{header}.{body}.{signature}.{signature}"),
@@ -92,7 +92,7 @@ fn a_token_of_another_shape_or_algorithm_is_unreadable_or_refused() {
             padded["pad"] = json!("x".repeat(pad));
             let body = part(&padded);
             [&b"sig"[..], b"sigs"]
-                .map(|signature| format!("{header}.{body}.{}", URL_SAFE_NO_PAD.encode(signature)))
+                .map(|signature| format!("{header}.{body}.{}", encode_base64url(signature)))
         })
         .find(|text| text.len() == IdToken::MOST)
         .unwrap();
@@ -264,10 +264,7 @@ fn a_token_is_remembered_by_its_issuer_and_id_or_its_signed_bytes_never_its_text
         unnamed.remembered_as(),
         format!(
             "{issuer}/{}",
-            digest(&format!(
-                "token\n{signed}\n{}",
-                URL_SAFE_NO_PAD.encode(b"sig")
-            ))
+            digest(&format!("token\n{signed}\n{}", encode_base64url(b"sig")))
         )
     );
     assert_ne!(unnamed.remembered_as(), named.remembered_as());
@@ -340,14 +337,14 @@ fn each_claim_an_entry_names_must_match_and_evidence_holds_the_issuer_and_those_
     );
     let shown = format!("{token:?}");
     assert!(shown.contains(ISSUER) && shown.contains("k1"), "{shown}");
-    assert!(!shown.contains(&URL_SAFE_NO_PAD.encode(b"sig")), "{shown}");
+    assert!(!shown.contains(&encode_base64url(b"sig")), "{shown}");
     assert!(!shown.contains("org/plugin"), "{shown}");
 }
 
 #[test]
 fn a_key_set_keeps_only_rsa_signing_keys_and_finds_one_by_id() {
-    let n = URL_SAFE_NO_PAD.encode([1, 2, 3]);
-    let e = URL_SAFE_NO_PAD.encode([1, 0, 1]);
+    let n = encode_base64url(&[1, 2, 3]);
+    let e = encode_base64url(&[1, 0, 1]);
     let body = serde_json::to_vec(&json!({ "keys": [
         { "kty": "RSA", "kid": "k1", "n": n, "e": e, "alg": "RS256", "use": "sig" },
         { "kty": "RSA", "kid": "k2", "n": n, "e": e },
@@ -506,7 +503,7 @@ fn only_an_algorithm_herald_checks_can_be_written() {
 #[test]
 fn a_kept_key_set_reads_back_its_keys_and_when_it_was_read_and_tried() {
     let body = serde_json::to_vec(&json!({ "keys": [
-        { "kty": "RSA", "kid": "k1", "n": URL_SAFE_NO_PAD.encode([1, 2, 3]), "e": "AQAB" },
+        { "kty": "RSA", "kid": "k1", "n": encode_base64url(&[1, 2, 3]), "e": "AQAB" },
     ] }))
     .unwrap();
     let kept = KeptKeys::new(&body, now());
@@ -743,7 +740,7 @@ fn a_token_checked_whole_says_when_it_was_issued_and_expires_or_why_it_is_not_ta
     let forged = format!(
         "{}.{}",
         String::from_utf8_lossy(read(&about).signed()),
-        URL_SAFE_NO_PAD.encode(b"forged")
+        encode_base64url(b"forged")
     );
     assert_eq!(
         answered(
@@ -756,8 +753,8 @@ fn a_token_checked_whole_says_when_it_was_issued_and_expires_or_why_it_is_not_ta
 }
 
 fn endorsed_set() -> Value {
-    let n = URL_SAFE_NO_PAD.encode([1, 2, 3]);
-    let e = URL_SAFE_NO_PAD.encode([1, 0, 1]);
+    let n = encode_base64url(&[1, 2, 3]);
+    let e = encode_base64url(&[1, 0, 1]);
     json!({ "keys": [
         { "kty": "RSA", "use": "sig", "kid": "teams", "n": n, "e": e, "endorsements": ["skype", "msteams"] },
         { "kty": "RSA", "use": "sig", "kid": "speech", "n": n, "e": e, "endorsements": ["telephony"] },

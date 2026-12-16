@@ -1,8 +1,7 @@
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use herald_keys::{Public, subject};
 use lunarlight_crypto::Curve;
 use lunarlight_crypto::der::{Reader, Tag, whole};
+use lunarlight_crypto::encode_base64;
 
 use super::*;
 
@@ -29,7 +28,7 @@ const ROTATED: &str = include_str!("../fixtures/rsa-2048-pkcs8-rotated.test.hex"
 fn pem(der: &[u8]) -> String {
     format!(
         "-----BEGIN PRIVATE KEY-----\n{}\n-----END PRIVATE KEY-----\n",
-        STANDARD.encode(der)
+        encode_base64(der)
     )
 }
 
@@ -121,7 +120,7 @@ fn an_rsa_key_github_hands_out_as_pkcs1_signs_as_its_pkcs8_does() {
     let pkcs1 = inner.element(Tag::OCTET_STRING).unwrap();
     let armoured = format!(
         "-----BEGIN RSA PRIVATE KEY-----\n{}\n-----END RSA PRIVATE KEY-----\n",
-        STANDARD.encode(pkcs1)
+        encode_base64(pkcs1)
     );
     let pkcs8 = Secret::named("PKCS8", pem(&der));
     let github = Secret::named("PKCS1", armoured);
@@ -284,15 +283,14 @@ fn an_activity_signed_by_its_actors_key_verifies_through_the_pem_it_publishes() 
     let body = b"{\"type\":\"Follow\"}";
     let digest = format!(
         "SHA-256={}",
-        STANDARD.encode(ring::digest::digest(&ring::digest::SHA256, body))
+        encode_base64(lunarlight_crypto::Digest::of(body).as_bytes())
     );
     let date = "Fri, 15 Jan 2027 08:00:00 GMT";
     let signing = format!(
         "(request-target): post /inbox\nhost: herald.example\ndate: {date}\ndigest: {digest}"
     );
     let key = Secret::named("ACTOR", pem(&unhex(RSA)));
-    let signed =
-        STANDARD.encode(sign(Algorithm::RsaPkcs1Sha256, &key, signing.as_bytes()).unwrap());
+    let signed = encode_base64(&sign(Algorithm::RsaPkcs1Sha256, &key, signing.as_bytes()).unwrap());
     let signature = format!(
         r#"keyId="https://social.example/users/ana#main-key",algorithm="rsa-sha256",headers="(request-target) host date digest",signature="{signed}""#
     );

@@ -551,6 +551,9 @@ the decisions above say:
   `lunarlight-crypto-rustcrypto`'s sealed box, which refuses a
   repository key of small order, as libsodium does; herald sealed under
   any 32 bytes.
+- A store that keeps its records in base64, the Actions cache and a
+  Forgejo or git branch, says a record that is not base64 as `it is not
+  base64`, where herald quoted the decoder's message.
 
 ## Alternatives
 

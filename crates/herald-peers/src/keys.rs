@@ -5,7 +5,6 @@
 use std::fmt;
 
 use serde_json::{Value, json};
-use sha2::{Digest as _, Sha256};
 
 use crate::multibase::{ED25519_LENGTH, ed25519_key, ed25519_public};
 use crate::proof::{Shown, Unproven, shown};
@@ -38,10 +37,7 @@ pub const FINGERPRINT: &str = "sha256:";
 /// and the SHA-256 of its 32 bytes, in lowercase hex.
 #[must_use]
 pub fn fingerprint(key: &Key) -> String {
-    format!(
-        "{FINGERPRINT}{}",
-        lunarlight_crypto::encode_hex(&Sha256::digest(key))
-    )
+    format!("{FINGERPRINT}{}", lunarlight_crypto::Digest::of(key).hex())
 }
 
 /// The controller of every key the instance on `domain` holds: its

@@ -3,10 +3,9 @@
 //! the issuer's read once and kept for `keys_for`, and refused, never
 //! quoted, where anything of it does not hold.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use herald_core::{IdToken, KeptKeys, KeptToken};
 use herald_ports::{Admitted, Tokens as _};
+use lunarlight_crypto::encode_base64url;
 use serde_json::{Value, json};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -29,7 +28,7 @@ const EVENTS: &str = "/api/projects/herald/events";
 type Answer = (&'static str, u16, String);
 
 fn encoded(bytes: &[u8]) -> String {
-    URL_SAFE_NO_PAD.encode(bytes)
+    encode_base64url(bytes)
 }
 
 /// An ID token of `claims`, its header `header`, signed as the fake

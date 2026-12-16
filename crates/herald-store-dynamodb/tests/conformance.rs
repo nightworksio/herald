@@ -11,13 +11,12 @@ mod conformance {
     use std::collections::BTreeMap;
     use std::sync::Mutex;
 
-    use base64::Engine as _;
-    use base64::engine::general_purpose::STANDARD;
     use herald_ports::{RecordOptions, StoreError};
     use herald_records::{RecordBackend, Wrote};
     use herald_store_dynamodb::StoreOptions;
     use herald_store_dynamodb::{Credentials, Dynamodb, DynamodbStore};
     use herald_testing::{FakeClock, FakeSecrets, store_conformance};
+    use lunarlight_crypto::encode_base64;
     use lunarlight_http::{Headers, Http, HttpError, Request, Response};
     use lunarlight_secret::Secret;
     use serde_json::{Value, json};
@@ -239,7 +238,7 @@ mod conformance {
             Some(&json!({
                 "pk": { "S": "herald/" },
                 "sk": { "S": "/ledger/a.json/" },
-                "value": { "B": STANDARD.encode(b"{}") },
+                "value": { "B": encode_base64(b"{}") },
                 "stamp": { "S": read.token },
             }))
         );

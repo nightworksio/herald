@@ -30,7 +30,7 @@ pub(super) fn pkcs8() -> String {
 }
 
 fn armoured(hex: &str) -> String {
-    use base64::Engine as _;
+    use lunarlight_crypto::encode_base64;
     let hex = hex.trim();
     let der: Vec<u8> = (0..hex.len())
         .step_by(2)
@@ -38,7 +38,7 @@ fn armoured(hex: &str) -> String {
         .collect();
     format!(
         "-----BEGIN PRIVATE KEY-----\n{}\n-----END PRIVATE KEY-----\n",
-        base64::engine::general_purpose::STANDARD.encode(der)
+        encode_base64(&der)
     )
 }
 

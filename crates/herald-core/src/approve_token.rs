@@ -3,10 +3,9 @@
 
 use std::fmt;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
-use lunarlight_crypto::encode_base64url;
+use lunarlight_crypto::{decode_base64, encode_base64, encode_base64url};
+use lunarlight_http::form::{Form, Limits};
 use serde::{Deserialize, Serialize};
 
 /// Whose Approve token a record keeps: a source's, and a person's of
@@ -58,7 +57,7 @@ impl ApproveToken {
     ) -> Self {
         Self {
             key,
-            sealed: STANDARD.encode(sealed),
+            sealed: encode_base64(sealed),
             stored,
             expires,
             owner,
@@ -68,7 +67,7 @@ impl ApproveToken {
     /// The sealed token's bytes, where they are base64.
     #[must_use]
     pub fn sealed_bytes(&self) -> Option<Vec<u8>> {
-        STANDARD.decode(&self.sealed).ok()
+        decode_base64(&self.sealed)
     }
 
     /// What the sealing of `key`'s token of the GitLab user `owner` is

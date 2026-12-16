@@ -6,8 +6,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
+use lunarlight_crypto::encode_base64;
 use serde_json::{Map, Value, json};
 
 use crate::check::{Check, Failure, cleaned, ensure};
@@ -176,7 +175,7 @@ fn read(root: &Path, directory: &Path, assets: &mut Map<String, Value>) -> Resul
         let bytes = std::fs::read(&path).map_err(failed)?;
         assets.insert(
             key,
-            json!({ "kind": "file", "encoding": "base64", "content": STANDARD.encode(bytes) }),
+            json!({ "kind": "file", "encoding": "base64", "content": encode_base64(&bytes) }),
         );
     }
     Ok(())
