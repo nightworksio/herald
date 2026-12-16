@@ -83,7 +83,7 @@ mod tests {
             ],
         };
         assert_eq!(
-            errors.lines().parts(),
+            Lines::from(errors.clone()).parts(),
             [
                 "herald.toml:17:15 routes[0].destination: no destination is named \"x\"",
                 "herald.toml:1:1 bad"
