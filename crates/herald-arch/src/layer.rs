@@ -98,7 +98,6 @@ fn outside_allowed(layer: Layer) -> &'static [&'static str] {
 
 /// The outside crates the core layer may name.
 const CORE: &[&str] = &[
-    "base64",
     "jiff",
     "lunarlight-clock",
     "lunarlight-codeowners",
@@ -155,7 +154,6 @@ const FLOWS: &[&str] = &[
 
 /// The outside crates the composition layer may name.
 const COMPOSITION: &[&str] = &[
-    "base64",
     "jiff",
     "lunarlight-clock",
     "lunarlight-crypto",
@@ -190,7 +188,6 @@ const TESTING: &[&str] = &[
 
 /// The outside crates the kits layer may name.
 const KITS: &[&str] = &[
-    "base64",
     "jiff",
     "lunarlight-aws",
     "lunarlight-clock",
@@ -246,7 +243,6 @@ const DESTINATIONS: &[&str] = &[
 
 /// The outside crates the stores layer may name.
 const STORES: &[&str] = &[
-    "base64",
     "jiff",
     "lunarlight-clock",
     "lunarlight-crypto",
@@ -370,7 +366,6 @@ mod tests {
     #[test]
     fn a_layer_before_the_io_layers_names_only_its_allowed_outside_crates() {
         assert!(Layer::Core.allows_outside("sha2"));
-        assert!(Layer::Core.allows_outside("base64"));
         assert!(!Layer::Core.allows_outside("tokio"));
         assert!(!Layer::Ports.allows_outside("sha2"));
         assert!(Layer::Sources.allows_outside("serde_json"));
@@ -384,13 +379,11 @@ mod tests {
         assert!(Layer::Composition.allows_outside("lunarlight-pace"));
         assert!(!Layer::Composition.allows_outside("async-lock"));
         assert!(!Layer::Composition.allows_outside("tokio"));
-        assert!(Layer::Stores.allows_outside("base64"));
         assert!(!Layer::Stores.allows_outside("rusqlite"));
         assert!(!Layer::Config.allows_outside("tokio"));
         assert!(Layer::Flows.allows_outside("jiff"));
         assert!(!Layer::Flows.allows_outside("reqwest"));
         assert!(Layer::Kits.allows_outside("serde_json"));
-        assert!(Layer::Kits.allows_outside("base64"));
         assert!(!Layer::Kits.allows_outside("url"));
         assert!(Layer::Testing < Layer::Kits && Layer::Kits < Layer::Sources);
     }

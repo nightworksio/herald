@@ -1252,7 +1252,6 @@ dependencies = [
 name = "herald-core"
 version = "0.3.1"
 dependencies = [
- "base64",
  "jiff",
  "lunarlight-clock",
  "lunarlight-codeowners",

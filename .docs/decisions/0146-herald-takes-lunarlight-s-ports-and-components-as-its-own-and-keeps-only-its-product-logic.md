@@ -587,6 +587,10 @@ the decisions above say:
   both to the request's own bound, `[http] timeout` or the longer one a
   call is given, so a request is given up on when it was before.
   Accepted by the owner (2026-12-17).
+- **A PEM block is decoded by Lunarlight's base64.** A private key's PEM
+  is read four characters at a time into one buffer by
+  `lunarlight_crypto::decode_base64_into`, with no change to what is
+  read or refused. Accepted by the owner (2026-12-17).
 
 ## Alternatives
 

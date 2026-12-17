@@ -1,8 +1,5 @@
 //! The DER and PEM forms public and private keys travel in.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-
 /// The DER tag of an `INTEGER`.
 pub const INTEGER: u8 = 0x02;
 /// The DER tag of a `BIT STRING`.
@@ -86,7 +83,8 @@ fn decoded(text: &str, label: &str, room: usize) -> Option<Vec<u8>> {
         held += 1;
         if held == quad.len() {
             let mut bytes = [0; 3];
-            let decoded = STANDARD.decode_slice(quad, &mut bytes).ok()?;
+            let decoded =
+                lunarlight_crypto::decode_base64_into(str::from_utf8(&quad).ok()?, &mut bytes)?;
             der.extend_from_slice(bytes.get(..decoded)?);
             padded = decoded < bytes.len();
             held = 0;
@@ -98,7 +96,7 @@ fn decoded(text: &str, label: &str, room: usize) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use lunarlight_crypto::der::{Reader, Tag, whole};
-    use lunarlight_crypto::pem;
+    use lunarlight_crypto::{encode_base64, pem};
     use lunarlight_secret::Secret;
 
     use super::*;
@@ -145,7 +143,7 @@ mod tests {
         let pkcs8 = armoured(PRIVATE_KEY, "AAEC", PRIVATE_KEY);
         assert_eq!(private_key(&pkcs8), Some(vec![0, 1, 2]));
         let key = vec![7; 0x100];
-        let pkcs1 = armoured(RSA_PRIVATE_KEY, &STANDARD.encode(&key), RSA_PRIVATE_KEY);
+        let pkcs1 = armoured(RSA_PRIVATE_KEY, &encode_base64(&key), RSA_PRIVATE_KEY);
         let wrapped = private_key(&pkcs1).unwrap();
         let mut inner = Reader::new(whole(&wrapped, Tag::SEQUENCE).unwrap());
         assert_eq!(inner.element(Tag::INTEGER), Some(&[0][..]));
@@ -155,15 +153,11 @@ mod tests {
         );
         assert_eq!(inner.element(Tag::OCTET_STRING), Some(&key[..]));
         assert_eq!(inner.end(), Some(()));
-        let short = armoured(
-            RSA_PRIVATE_KEY,
-            &STANDARD.encode([7; 0xff]),
-            RSA_PRIVATE_KEY,
-        );
+        let short = armoured(RSA_PRIVATE_KEY, &encode_base64(&[7; 0xff]), RSA_PRIVATE_KEY);
         assert_eq!(private_key(&short), None);
         let long = armoured(
             RSA_PRIVATE_KEY,
-            &STANDARD.encode(vec![7; 0xffea]),
+            &encode_base64(&vec![7; 0xffea]),
             RSA_PRIVATE_KEY,
         );
         assert_eq!(private_key(&long), None);
