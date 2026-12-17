@@ -6,7 +6,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use herald_flows::Missed;
-use herald_native::{NativeHttp, public_http};
+use herald_native::public_http;
 use herald_ports::{Base, Heard, Outbound, Scrubs as _};
 use lunarlight_http::{Http, HttpError, Request, Response};
 use lunarlight_redact::Learned;
@@ -218,14 +218,15 @@ pub const NATIVE: Connector<'static> = Connector::new(&native, &waiting).paced()
 pub type Connect<'a> = &'a Connector<'a>;
 
 /// The native connection to Lambda's runtime API at `base`, which bounds
-/// no answer's time, as the runtime holds a request until an invocation
-/// arrives.
+/// no answer's time as a whole, as the runtime holds a request until an
+/// invocation arrives, and gives one up that is sent nothing back for
+/// longer than an invocation may run.
 ///
 /// # Errors
 ///
 /// When `base` may not be reached, or the client cannot be built.
 pub fn waiting(base: &str, _: &Outbound) -> Result<Connection, String> {
-    worded(NativeHttp::waiting(base).map(Connection::new))
+    worded(herald_native::waiting(base).map(Connection::new))
 }
 
 /// The native connection to `base` within `outbound`: one reaching only its
@@ -237,9 +238,9 @@ pub fn waiting(base: &str, _: &Outbound) -> Result<Connection, String> {
 /// When `base` may not be reached, or the client cannot be built.
 pub fn native(base: Base<'_>, outbound: &Outbound) -> Result<Connection, String> {
     match base {
-        Base::At(url) => worded(NativeHttp::reaching([url], outbound).map(Connection::new)),
+        Base::At(url) => worded(herald_native::reaching([url], outbound).map(Connection::new)),
         Base::Among(urls) => worded(
-            NativeHttp::reaching(urls.iter().map(String::as_str), outbound).map(Connection::new),
+            herald_native::reaching(urls.iter().map(String::as_str), outbound).map(Connection::new),
         ),
         Base::Public => worded(public_http(outbound).map(Connection::new)),
     }

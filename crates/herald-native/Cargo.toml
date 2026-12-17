@@ -26,11 +26,7 @@ lunarlight-socket.workspace = true
 lunarlight-store.workspace = true
 lunarlight-store-postgres.workspace = true
 lunarlight-store-sqlite.workspace = true
-reqwest.workspace = true
-rustls.workspace = true
 tokio = { workspace = true, features = ["io-util", "net", "rt", "sync", "time"] }
-url.workspace = true
-webpki-roots.workspace = true
 
 [dev-dependencies]
 futures-util = { workspace = true, features = ["sink"] }
@@ -42,11 +38,13 @@ lunarlight-native.workspace = true
 pollster.workspace = true
 rcgen.workspace = true
 rusqlite.workspace = true
+rustls.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "test-util", "time"] }
 tokio-rustls.workspace = true
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 
+url.workspace = true
 [lints]
 workspace = true

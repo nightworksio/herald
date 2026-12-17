@@ -1605,7 +1605,6 @@ dependencies = [
  "lunarlight-store-sqlite",
  "pollster",
  "rcgen",
- "reqwest",
  "rusqlite",
  "rustls",
  "serde_json",
@@ -1614,7 +1613,6 @@ dependencies = [
  "tokio-rustls",
  "tokio-tungstenite",
  "url",
- "webpki-roots",
 ]
 
 [[package]]

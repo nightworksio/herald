@@ -628,6 +628,12 @@ the decisions above say:
   tables, each over a table of its name as before, and refuses a section
   the file writes inline and a name the file gives a value that is no
   table, which it wrote over. Accepted by the owner (2026-12-17).
+- **A base's client is Lunarlight's reqwest egress.** Each native client
+  is `lunarlight_egress_reqwest::client` under herald's policy. The
+  Lambda extension's long poll of `/next` is given up on after 900
+  seconds without a byte and asked again, where it waited without bound,
+  and a client that cannot be set up, or a request that fails, is said
+  in Lunarlight's words. Accepted by the owner (2026-12-17).
 
 ## Alternatives
 

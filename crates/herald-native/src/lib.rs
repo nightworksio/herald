@@ -12,7 +12,8 @@ mod sql;
 mod stream;
 mod timer;
 
-pub use http::{BuildError, ConnectError, NativeHttp};
+pub use http::{ConnectError, NativeHttp, native_http, reaching, waiting};
+pub use lunarlight_egress_reqwest::BuildError;
 pub use postgres::Timeouts;
 pub use public::{PublicHttp, public_http};
 pub use random::random_secret;
