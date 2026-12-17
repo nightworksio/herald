@@ -118,7 +118,6 @@ const CORE: &[&str] = &[
     "schemars",
     "serde",
     "serde_json",
-    "sha2",
     "toml_datetime",
     "unicode-segmentation",
 ];
@@ -204,7 +203,6 @@ const KITS: &[&str] = &[
     "lunarlight-yaml",
     "serde",
     "serde_json",
-    "sha2",
 ];
 
 /// The outside crates the sources layer may name.
@@ -366,9 +364,9 @@ mod tests {
 
     #[test]
     fn a_layer_before_the_io_layers_names_only_its_allowed_outside_crates() {
-        assert!(Layer::Core.allows_outside("sha2"));
+        assert!(Layer::Core.allows_outside("lunarlight-url"));
         assert!(!Layer::Core.allows_outside("tokio"));
-        assert!(!Layer::Ports.allows_outside("sha2"));
+        assert!(!Layer::Ports.allows_outside("lunarlight-url"));
         assert!(Layer::Sources.allows_outside("serde_json"));
         assert!(!Layer::Sources.allows_outside("reqwest"));
         assert!(Layer::Sources.allows_outside("quick-xml"));
@@ -394,7 +392,7 @@ mod tests {
         assert!(Layer::Native.allows_outside("tokio"));
         assert!(Layer::Serving.allows_outside("hyper"));
         assert!(Layer::Drivers.allows_outside("axum"));
-        assert!(Layer::Tooling.allows_outside("cargo_metadata"));
+        assert!(Layer::Tooling.allows_outside("lunarlight-arch"));
         for layer in [
             Layer::Native,
             Layer::Serving,

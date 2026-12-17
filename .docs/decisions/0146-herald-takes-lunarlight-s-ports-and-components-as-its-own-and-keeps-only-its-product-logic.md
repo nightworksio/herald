@@ -641,6 +641,12 @@ the decisions above say:
   slash command's form is read by `lunarlight_http::form`, which refuses
   a form over 1 MiB or 1000 fields as no command. Accepted by the owner
   (2026-12-17).
+- **herald-arch reads the workspace through lunarlight-arch.** What a
+  crate reaches is the graph a build of it alone holds through its
+  normal and build dependencies, read by Lunarlight against the
+  committed lockfile, as herald's own walk read it. No rule or layer
+  changes; `sha2`, which no crate of the core or kits layers names, is
+  gone from their allow lists. Accepted by the owner (2026-12-17).
 
 ## Alternatives
 

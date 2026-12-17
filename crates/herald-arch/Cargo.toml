@@ -10,7 +10,7 @@ authors.workspace = true
 publish.workspace = true
 
 [dependencies]
-cargo_metadata.workspace = true
+lunarlight-arch.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

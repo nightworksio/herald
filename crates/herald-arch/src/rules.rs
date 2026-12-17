@@ -1,7 +1,8 @@
 use std::fmt;
 
 use crate::layer::Layer;
-use crate::workspace::{Kind, Workspace};
+use lunarlight_arch::Workspace;
+use lunarlight_arch::workspace::Kind;
 
 const RUNTIME: &[&str] = &[
     "async-io",
@@ -160,7 +161,7 @@ pub fn violations(workspace: &Workspace) -> Vec<Violation> {
             }
             let from = package.name.clone();
             let to = dependency.name.clone();
-            if workspace.has(&dependency.name) {
+            if member(workspace, &dependency.name) {
                 found.extend(edge(layer, Layer::of(&dependency.name), from, to));
             } else if dependency.kind != Kind::Dev && !layer.allows_outside(&dependency.name) {
                 found.push(Violation::Outside { from, to });
@@ -170,7 +171,7 @@ pub fn violations(workspace: &Workspace) -> Vec<Violation> {
             found.extend(
                 package
                     .reaches
-                    .iter()
+                    .keys()
                     .filter(|name| RUNTIME.contains(&name.as_str()))
                     .map(|name| Violation::Runtime {
                         from: package.name.clone(),
@@ -187,6 +188,14 @@ pub fn violations(workspace: &Workspace) -> Vec<Violation> {
     found
 }
 
+/// Whether `name` is a member of `workspace`.
+fn member(workspace: &Workspace, name: &str) -> bool {
+    workspace
+        .packages
+        .iter()
+        .any(|package| package.name == name)
+}
+
 fn edge(from_layer: Layer, to_layer: Option<Layer>, from: String, to: String) -> Option<Violation> {
     let to_layer = to_layer?;
     if from_layer == Layer::Tooling || to_layer == Layer::Tooling {
@@ -201,10 +210,9 @@ fn edge(from_layer: Layer, to_layer: Option<Layer>, from: String, to: String) ->
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeSet;
+    use lunarlight_arch::workspace::{Dependency, Package};
 
     use super::*;
-    use crate::workspace::{Dependency, Package};
 
     struct Spec<'a> {
         name: &'a str,
@@ -242,11 +250,13 @@ mod tests {
                     reaches: spec
                         .reaches
                         .iter()
-                        .map(|name| (*name).to_owned())
-                        .collect::<BTreeSet<_>>(),
+                        .map(|name| ((*name).to_owned(), vec![(*name).to_owned()]))
+                        .collect(),
                     own_clippy_config: spec.own_clippy_config,
+                    ..Package::default()
                 })
                 .collect(),
+            ..Workspace::default()
         }
     }
 
@@ -258,7 +268,7 @@ mod tests {
     fn a_crate_naming_only_earlier_layers_and_allowed_crates_breaks_nothing() {
         let found = violations(&workspace(&[
             Spec {
-                dependencies: &[("sha2", Kind::Normal)],
+                dependencies: &[("lunarlight-url", Kind::Normal)],
                 ..crate_named("herald-core")
             },
             Spec {

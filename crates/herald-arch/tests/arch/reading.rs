@@ -1,11 +1,14 @@
-//! A workspace is read from `cargo metadata` as the rules need it.
+//! A workspace is read as the rules need it: each package built alone,
+//! through its normal and build dependencies.
 
+use std::env;
+use std::ffi::OsString;
 use std::fs;
 use std::io;
 use std::path::Path;
+use std::process::Command;
 
-use cargo_metadata::MetadataCommand;
-use herald_arch::{Dependency, Kind, Workspace};
+use herald_arch::{Dependency, Kind, Workspace, read};
 
 fn write(root: &Path, path: &str, contents: &str) -> io::Result<()> {
     let path = root.join(path);
@@ -13,6 +16,19 @@ fn write(root: &Path, path: &str, contents: &str) -> io::Result<()> {
         fs::create_dir_all(directory)?;
     }
     fs::write(path, contents)
+}
+
+/// The workspace at `root`, its lockfile written first, as the rules read
+/// it against the lockfile a repository commits.
+fn locked(root: &Path) -> io::Result<Workspace> {
+    let written = Command::new(env::var_os("CARGO").unwrap_or(OsString::from("cargo")))
+        .args(["generate-lockfile", "--offline", "--manifest-path"])
+        .arg(root.join("Cargo.toml"))
+        .status()?;
+    if !written.success() {
+        return Err(io::Error::other("cargo could not write the lockfile"));
+    }
+    read(root).map_err(io::Error::other)
 }
 
 fn member(root: &Path, name: &str, dependencies: &str) -> io::Result<()> {
@@ -50,12 +66,7 @@ fn a_workspace_is_read_with_its_kinds_reach_and_clippy_configs() -> io::Result<(
     member(root, "builder", "")?;
     write(root, "deep/clippy.toml", "")?;
 
-    let metadata = MetadataCommand::new()
-        .manifest_path(root.join("Cargo.toml"))
-        .other_options(vec!["--offline".to_owned()])
-        .exec()
-        .map_err(io::Error::other)?;
-    let workspace = Workspace::from_metadata(&metadata)?;
+    let workspace = locked(root)?;
 
     let app = workspace
         .packages
@@ -83,7 +94,7 @@ fn a_workspace_is_read_with_its_kinds_reach_and_clippy_configs() -> io::Result<(
         ]
     );
     assert_eq!(
-        app.reaches.iter().map(String::as_str).collect::<Vec<_>>(),
+        app.reaches.keys().map(String::as_str).collect::<Vec<_>>(),
         ["builder", "deep", "lib"]
     );
     let configured: Vec<&str> = workspace
@@ -93,8 +104,6 @@ fn a_workspace_is_read_with_its_kinds_reach_and_clippy_configs() -> io::Result<(
         .map(|package| package.name.as_str())
         .collect();
     assert_eq!(configured, ["deep"]);
-    assert!(workspace.has("testkit"));
-    assert!(!workspace.has("missing"));
     Ok(())
 }
 
@@ -119,19 +128,14 @@ fn a_package_reaches_only_what_a_build_of_it_alone_turns_on() -> io::Result<()> 
     )?;
     member(root, "runtime", "")?;
 
-    let metadata = MetadataCommand::new()
-        .manifest_path(root.join("Cargo.toml"))
-        .other_options(vec!["--offline".to_owned()])
-        .exec()
-        .map_err(io::Error::other)?;
-    let workspace = Workspace::from_metadata(&metadata)?;
+    let workspace = locked(root)?;
 
     let reaches = |name: &str| {
         workspace
             .packages
             .iter()
             .find(|package| package.name == name)
-            .map(|package| package.reaches.iter().cloned().collect::<Vec<_>>())
+            .map(|package| package.reaches.keys().cloned().collect::<Vec<_>>())
     };
     assert_eq!(reaches("core"), Some(vec![]));
     assert_eq!(
