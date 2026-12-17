@@ -10,7 +10,7 @@ use herald_core::{DestinationName, Edits, Lines, RouteId, SourceName, itself};
 use herald_kinds::{
     Credential, Expand, Interacted, Polling, Posts, Queue, Reached, Recorded, Registering, Vouching,
 };
-use herald_models::{KeyHeader, Model, bedrock};
+use herald_models::{Model, bedrock};
 use herald_peers::discovery::Instance;
 use herald_ports::{Base, Binding, DynInfer, Heard, public_half, signature};
 use herald_store_markers::{MarkedRoute, MarkersStore};
@@ -710,10 +710,7 @@ async fn prepared_models<S: Secrets>(
                 base: model.base.clone(),
                 model: model.model.clone(),
                 key,
-                header: model
-                    .header
-                    .clone()
-                    .map_or(KeyHeader::Bearer, KeyHeader::Named),
+                header: model.header.clone(),
                 most: model.most,
                 tokens: model.tokens,
                 aws,

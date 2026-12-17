@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 
 use herald_core::{Options, Question};
-use herald_models::{Asked, KeyHeader, Model, Speaks, bedrock};
+use herald_models::{Asked, Model, Speaks, bedrock};
 use libfuzzer_sys::fuzz_target;
 use lunarlight_http::{Headers, Response};
 use lunarlight_secret::Secret;
@@ -34,10 +34,14 @@ fuzz_target!(|bytes: &[u8]| {
     ] {
         let model = Model {
             speaks,
-            base: "https://models.example/v1".to_owned(),
+            base: if speaks.bound() {
+                String::new()
+            } else {
+                "https://models.example/v1".to_owned()
+            },
             model: "pinned-1".to_owned(),
             key: None,
-            header: KeyHeader::Bearer,
+            header: None,
             most: 4_096,
             tokens: 512,
             aws: Some(bedrock::Keys {
@@ -48,13 +52,22 @@ fuzz_target!(|bytes: &[u8]| {
             }),
             binding: Some("AI".to_owned()),
         };
-        let asked = match model.asked(&state, &questions) {
-            Asked::Sent(request) => request.body,
-            Asked::Bound(inference) => inference.inputs,
+        let answers = match model.asked(&state, &questions).expect("asked") {
+            Asked::Sent(sent) => {
+                assert!(sent.request().body.len() > state.len());
+                sent.answers(&Response::new(200, Headers::new(), bytes.to_vec()))
+            }
+            Asked::Bound(bound) => {
+                let inference = bound.inference();
+                let asked = inference.inputs().map_or_else(
+                    || inference.prompt().map(str::len),
+                    |inputs| Some(inputs.to_string().len()),
+                );
+                assert!(asked.is_some_and(|asked| asked > state.len()));
+                bound.answers(bytes)
+            }
         };
-        assert!(asked.len() > state.len());
-        let response = Response::new(200, Headers::new(), bytes.to_vec());
-        if let Ok(answers) = model.answers(&response, &questions) {
+        if let Ok(answers) = answers {
             assert!(answers.keys().all(|id| id == "priority"));
             assert!(bytes.len() <= 4_096);
         }

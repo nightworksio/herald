@@ -32,7 +32,7 @@ pub use http::{
     ADDRESSED, Answered, Answering, Asking, Base, LATE, OUT_OF_REACH, Unread, out_of_reach, signed,
     whole,
 };
-pub use infer::{Binding, DynInfer, Infer, InferError, Inference};
+pub use infer::{Binding, DynInfer, Infer};
 pub use keyring::{Keyring, KnownKey};
 pub use learned::Learned;
 pub use markers::{MarkedThread, Markers, MarkersError, marker};

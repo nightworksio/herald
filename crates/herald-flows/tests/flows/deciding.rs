@@ -78,7 +78,8 @@ fn page(visibility: &str) -> String {
 
 fn jev(choice: &str, probability: f64) -> String {
     json!({ "model": "jev-1.14.0", "answers": { "whose": {
-        "type": "choice", "choice": choice, "probabilities": { choice: probability }
+        "type": "choice", "choice": choice, "confidence": probability,
+        "probabilities": { choice: probability }
     } } })
     .to_string()
 }
@@ -198,6 +199,11 @@ fn a_sure_answer_among_the_options_moves_the_row_and_an_unsure_or_unknown_one_do
             Reason::Decided("whose".to_owned()),
             vec![(Slot::Turn, "waiting-on-author".to_owned())]
         )
+    );
+    assert_eq!(
+        unread(&board),
+        unhad(&["urgency"], UNANSWERED),
+        "an answer off the options is no answer"
     );
     let unsure = Script::answering(&[
         (GRAPHQL, 200, &page("PUBLIC")),

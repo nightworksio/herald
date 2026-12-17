@@ -31,6 +31,7 @@ lunarlight-ci.workspace = true
 lunarlight-clock.workspace = true
 lunarlight-crypto.workspace = true
 lunarlight-http.workspace = true
+lunarlight-llm.workspace = true
 lunarlight-rand.workspace = true
 lunarlight-redact.workspace = true
 lunarlight-secret.workspace = true

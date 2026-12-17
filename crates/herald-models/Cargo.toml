@@ -1,6 +1,6 @@
 [package]
 name = "herald-models"
-description = "The decision models herald may ask a closed-set question: TypeSafe's Jev, every OpenAI-compatible server, Anthropic, Gemini and Amazon Bedrock, each request built and each answer read within its cap"
+description = "The decision models herald may ask a closed-set question: TypeSafe's Jev, every OpenAI-compatible server, Anthropic, Gemini, Amazon Bedrock and the models Workers AI and Spin run, each asked through lunarlight-llm"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,8 +13,8 @@ publish.workspace = true
 herald-core.workspace = true
 herald-ports.workspace = true
 lunarlight-http.workspace = true
+lunarlight-llm.workspace = true
 lunarlight-secret.workspace = true
-serde.workspace = true
 serde_json.workspace = true
 
 [lints]

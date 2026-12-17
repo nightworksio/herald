@@ -7,11 +7,15 @@
 #[cfg(feature = "spin")]
 use std::future::{Future, ready};
 
+#[cfg(feature = "spin")]
+use herald_ports::Infer;
 use herald_ports::{BYTES, unbytes};
 #[cfg(feature = "spin")]
-use herald_ports::{Infer, InferError, Inference};
-#[cfg(feature = "spin")]
 use jiff::SignedDuration;
+#[cfg(feature = "spin")]
+use lunarlight_http::TooLong;
+#[cfg(feature = "spin")]
+use lunarlight_llm::{Error, Inference};
 use lunarlight_store::{Answer, Dialect, Sql, Statement, StoreError};
 #[cfg(feature = "spin")]
 use lunarlight_store_spin::SpinSqlite;
@@ -82,6 +86,11 @@ const PARAMS: llm::InferencingParams = llm::InferencingParams {
     top_p: 0.9,
 };
 
+/// What Spin's `llm` interface says of an inference that carries no
+/// prompt, the only input it takes.
+#[cfg(feature = "spin")]
+const UNPROMPTED: &str = "Spin's llm interface is handed a prompt alone";
+
 /// The models Spin runs beside herald, through its `llm` interface
 /// (ADR-0059).
 #[cfg(feature = "spin")]
@@ -90,21 +99,19 @@ pub(super) struct SpinLlm;
 
 #[cfg(feature = "spin")]
 impl Infer for SpinLlm {
-    fn infer(
-        &self,
-        inference: Inference,
-    ) -> impl Future<Output = Result<Vec<u8>, InferError>> + Send {
-        let prompt = String::from_utf8_lossy(&inference.inputs);
+    fn infer(&self, inference: &Inference) -> impl Future<Output = Result<Vec<u8>, Error>> + Send {
+        let most = inference.read_within().most_answer();
         let params = llm::InferencingParams {
-            max_tokens: inference.tokens,
+            max_tokens: inference.most_tokens(),
             ..PARAMS
         };
-        ready(match llm::infer(&inference.model, &prompt, Some(params)) {
-            Ok(inferred) if inferred.text.len() > inference.most => Err(InferError::TooLarge {
-                most: inference.most,
-            }),
+        let Some(prompt) = inference.prompt() else {
+            return ready(Err(inference.failed(UNPROMPTED)));
+        };
+        ready(match llm::infer(inference.model(), prompt, Some(params)) {
+            Ok(inferred) if inferred.text.len() > most => Err(TooLong::new(most).into()),
             Ok(inferred) => Ok(inferred.text.into_bytes()),
-            Err(error) => Err(InferError::failed(format!("{error:?}"))),
+            Err(error) => Err(inference.failed(&format!("{error:?}"))),
         })
     }
 }

@@ -1187,6 +1187,7 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-egress",
  "lunarlight-http",
+ "lunarlight-llm",
  "lunarlight-markdown",
  "lunarlight-pace",
  "lunarlight-rand",
@@ -1239,6 +1240,7 @@ dependencies = [
  "lunarlight-egress",
  "lunarlight-files",
  "lunarlight-http",
+ "lunarlight-llm",
  "lunarlight-pace",
  "lunarlight-redact",
  "lunarlight-secret",
@@ -1517,6 +1519,7 @@ dependencies = [
  "lunarlight-clock",
  "lunarlight-crypto",
  "lunarlight-http",
+ "lunarlight-llm",
  "lunarlight-rand",
  "lunarlight-redact",
  "lunarlight-secret",
@@ -1580,8 +1583,8 @@ dependencies = [
  "herald-core",
  "herald-ports",
  "lunarlight-http",
+ "lunarlight-llm",
  "lunarlight-secret",
- "serde",
  "serde_json",
 ]
 
@@ -1693,12 +1696,14 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-egress",
  "lunarlight-http",
+ "lunarlight-llm",
  "lunarlight-pace",
  "lunarlight-redact",
  "lunarlight-secret",
  "lunarlight-socket",
  "lunarlight-store",
  "pollster",
+ "serde_json",
  "zeroize",
 ]
 
@@ -2106,6 +2111,7 @@ dependencies = [
  "lunarlight-egress",
  "lunarlight-egress-spin",
  "lunarlight-http",
+ "lunarlight-llm",
  "lunarlight-secret",
  "lunarlight-store",
  "lunarlight-store-spin",
@@ -2133,6 +2139,7 @@ dependencies = [
  "lunarlight-egress",
  "lunarlight-egress-workers",
  "lunarlight-http",
+ "lunarlight-llm",
  "lunarlight-rand",
  "lunarlight-secret",
  "lunarlight-socket",
@@ -2141,6 +2148,7 @@ dependencies = [
  "lunarlight-store-deno-kv",
  "lunarlight-store-durable-object",
  "send_wrapper",
+ "serde_json",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "wasm-bindgen-test",
@@ -3067,6 +3075,20 @@ version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?rev=ab2f7b32bcd1eb7b36016eb33926f81475397b38#ab2f7b32bcd1eb7b36016eb33926f81475397b38"
 dependencies = [
  "unicode-segmentation",
+]
+
+[[package]]
+name = "lunarlight-llm"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=ab2f7b32bcd1eb7b36016eb33926f81475397b38#ab2f7b32bcd1eb7b36016eb33926f81475397b38"
+dependencies = [
+ "base64",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-schema",
+ "lunarlight-secret",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

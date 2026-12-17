@@ -2,10 +2,11 @@ use std::fmt;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use herald_ports::{Binding, DynInfer, Heard, Infer, InferError, Inference, Outbound, Scrubs as _};
+use herald_ports::{Binding, DynInfer, Heard, Infer, Outbound, Scrubs as _};
 use jiff::Timestamp;
 use lunarlight_clock::{Clock, DynTimer};
 use lunarlight_http::{Http, HttpError, Request, Response};
+use lunarlight_llm::{Error, Inference};
 use lunarlight_pace::{Decision, Hint, Retry, Wait};
 use lunarlight_redact::Learned;
 
@@ -288,7 +289,7 @@ pub(crate) fn bound(
 }
 
 impl Infer for Counted<Arc<dyn DynInfer>> {
-    async fn infer(&self, inference: Inference) -> Result<Vec<u8>, InferError> {
+    async fn infer(&self, inference: &Inference) -> Result<Vec<u8>, Error> {
         self.made.fetch_add(1, Ordering::Relaxed);
         self.http.infer_boxed(inference).await
     }
@@ -681,9 +682,9 @@ mod tests {
     impl Infer for Running {
         fn infer(
             &self,
-            inference: Inference,
-        ) -> impl Future<Output = Result<Vec<u8>, InferError>> + Send {
-            std::future::ready(Ok(inference.model.into_bytes()))
+            inference: &Inference,
+        ) -> impl Future<Output = Result<Vec<u8>, Error>> + Send {
+            std::future::ready(Ok(inference.model().as_bytes().to_vec()))
         }
     }
 
@@ -692,13 +693,20 @@ mod tests {
         let made = Arc::new(AtomicUsize::new(1));
         let running: Arc<dyn DynInfer> = Arc::new(Running);
         let infer = bound(Ok(running), "ai", &made).unwrap();
-        let asked = Inference {
-            model: "m".to_owned(),
-            inputs: Vec::new(),
-            tokens: 1,
-            most: 1,
-        };
-        let answered = pollster::block_on(infer.infer_boxed(asked));
+        let schema = lunarlight_llm::Schema::new(serde_json::json!({
+            "type": "object",
+            "properties": {},
+            "required": [],
+            "additionalProperties": false
+        }))
+        .unwrap();
+        let asked = lunarlight_llm::Api::spin()
+            .infer(
+                &lunarlight_llm::Ask::new("m", schema, 1)
+                    .message(lunarlight_llm::Message::user("asked")),
+            )
+            .unwrap();
+        let answered = pollster::block_on(infer.infer_boxed(&asked));
         assert_eq!(answered, Ok(b"m".to_vec()));
         assert_eq!(made.load(Ordering::Relaxed), 2);
         assert_eq!(

@@ -16,6 +16,7 @@ lunarlight-clock.workspace = true
 lunarlight-crypto.workspace = true
 lunarlight-egress.workspace = true
 lunarlight-http.workspace = true
+lunarlight-llm.workspace = true
 lunarlight-pace.workspace = true
 lunarlight-redact.workspace = true
 lunarlight-secret.workspace = true
@@ -25,6 +26,7 @@ zeroize.workspace = true
 
 [dev-dependencies]
 pollster.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true

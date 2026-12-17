@@ -279,7 +279,7 @@ decide = { turn = "state", noise = "nothing" }
 }
 
 #[test]
-fn anthropic_and_gemini_are_reached_at_their_own_base_with_their_own_key_header() {
+fn anthropic_and_gemini_are_reached_at_their_own_base_with_their_key_their_own_way() {
     let config = loaded(&with(
         r#"[models.claude]
 kind = "anthropic"
@@ -319,7 +319,7 @@ header = "api-key"
                 "claude",
                 Speaks::Anthropic,
                 "https://api.anthropic.com/v1",
-                Some("x-api-key"),
+                None,
                 true,
                 MOST_TOKENS
             ),
@@ -335,7 +335,7 @@ header = "api-key"
                 "gemini",
                 Speaks::Gemini,
                 "https://generativelanguage.googleapis.com/v1beta",
-                Some("x-goog-api-key"),
+                None,
                 false,
                 256
             ),

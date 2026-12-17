@@ -2,28 +2,24 @@
 //! TypeSafe's Jev, every server that speaks OpenAI's chat completions,
 //! from a local Ollama to a hosted provider, and Anthropic's, Gemini's and
 //! Amazon Bedrock's own APIs, and the models Cloudflare Workers AI and
-//! Spin run beside herald (ADR-0059). Each request carries the
-//! state as data and the questions with the options the config wrote, and
-//! each answer is read within the model's cap and checked against those
-//! options by its caller.
+//! Spin run beside herald (ADR-0059), each asked through
+//! `lunarlight_llm`. Each ask carries the state as data and the questions
+//! with the options the config wrote, and each answer is read within the
+//! model's cap and held to those options.
 
 use std::collections::BTreeMap;
 
 use herald_core::{Answer, Question};
-use herald_ports::{Answered as _, Binding, Inference};
-use lunarlight_http::{Method, Request, Response};
-use lunarlight_secret::{Secret, SecretText};
-use serde::de::DeserializeOwned;
-use serde_json::Value;
+use herald_ports::Binding;
+use lunarlight_http::{Request, Response};
+use lunarlight_llm::{
+    Api, Ask, Call, ChatFormat, Decide, Error, Inference, Judgement, Limits, Message, Provider,
+    Questions, Schema,
+};
+use lunarlight_secret::Secret;
 
-pub mod anthropic;
 mod asked;
 pub mod bedrock;
-pub mod gemini;
-mod openai;
-mod spin;
-mod typesafe;
-mod workers;
 
 /// The most bytes of a model's answer read where its config names no
 /// other cap.
@@ -32,6 +28,14 @@ pub const MOST_ANSWER: usize = 65_536;
 /// The most tokens a model that takes a cap answers within where its
 /// config names no other.
 pub const MOST_TOKENS: u32 = 4096;
+
+/// The name the JSON schema an answer holds to is sent under.
+const SCHEMA_NAME: &str = "decisions";
+
+/// The base a chat server's and Bedrock's API is first made at, whose own
+/// constructor takes no base over plain HTTP away from this machine: each
+/// is moved to its model's base at once, which the config allowed.
+const MADE_AT: &str = "https://127.0.0.1";
 
 /// How a model is spoken to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,20 +62,25 @@ pub enum Speaks {
 }
 
 impl Speaks {
+    /// The API it is asked through.
+    #[must_use]
+    pub const fn provider(self) -> Provider {
+        match self {
+            Self::TypeSafe => Provider::TypeSafe,
+            Self::OpenAi => Provider::Chat,
+            Self::Anthropic => Provider::Anthropic,
+            Self::Gemini => Provider::Gemini,
+            Self::Bedrock => Provider::Bedrock,
+            Self::WorkersAi => Provider::WorkersAi,
+            Self::Spin => Provider::Spin,
+        }
+    }
+
     /// Whether its host runs it beside herald, reached through a binding.
     #[must_use]
     pub const fn bound(self) -> bool {
-        matches!(self, Self::WorkersAi | Self::Spin)
+        self.provider().bound()
     }
-}
-
-/// The header a model's key is sent in.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum KeyHeader {
-    /// `Authorization: Bearer <key>`.
-    Bearer,
-    /// A header of this name holding the key alone, as Azure's `api-key`.
-    Named(String),
 }
 
 /// A model herald may ask, as the config names it.
@@ -79,14 +88,16 @@ pub enum KeyHeader {
 pub struct Model {
     /// How it is spoken to.
     pub speaks: Speaks,
-    /// The API's base, such as `https://api.typesafe.ai/v1`.
+    /// The API's base, such as `https://api.typesafe.ai/v1`, which the
+    /// config allowed: HTTPS, or plain HTTP on this machine or where it
+    /// says `insecure = true`.
     pub base: String,
     /// The model's id, pinned, such as `jev-1.14.0`.
     pub model: String,
     /// Its key, where it takes one.
     pub key: Option<Secret<String>>,
-    /// The header the key is sent in.
-    pub header: KeyHeader,
+    /// The header the key is sent in alone, where not its API's own way.
+    pub header: Option<String>,
     /// The most bytes of its answer read.
     pub most: usize,
     /// The most tokens it answers within, where its API takes a cap.
@@ -99,34 +110,130 @@ pub struct Model {
     pub binding: Option<String>,
 }
 
-/// Why a model gave no answer.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Unanswered {
-    /// It answered with this status.
-    Refused(u16),
-    /// Its answer was larger than the most read of it, in bytes.
-    TooLarge(usize),
-    /// Its answer was not JSON of the shape asked for.
-    Unreadable(String),
-}
-
-/// `bytes` read as JSON of the shape `T`, where they are no more than
-/// `most`.
-fn read<T: DeserializeOwned>(most: usize, bytes: &[u8]) -> Result<T, Unanswered> {
-    if bytes.len() > most {
-        return Err(Unanswered::TooLarge(most));
-    }
-    serde_json::from_slice(bytes).map_err(|error| Unanswered::Unreadable(error.to_string()))
-}
-
 /// How a model is asked: a request sent to its API, or an inference its
 /// host runs through a binding.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub enum Asked {
-    /// The request sent.
-    Sent(Request),
-    /// What the host's model is asked.
-    Bound(Inference),
+    /// The request sent, and the reading of its answer.
+    Sent(Sent),
+    /// What the host's model is asked, and the reading of its answer.
+    Bound(Bound),
+}
+
+/// A request to a model's API, and the reading of its answer.
+#[derive(Debug, Clone)]
+pub struct Sent {
+    reading: Reading,
+    model: String,
+}
+
+/// How a request's answer is read: an answer held to the schema, or
+/// TypeSafe's decision.
+#[derive(Debug, Clone)]
+enum Reading {
+    Call(Call),
+    Decide(Decide),
+}
+
+impl Sent {
+    /// The request to send, left for its caller to sign where
+    /// [`Model::signed_by`] names keys.
+    #[must_use]
+    pub const fn request(&self) -> &Request {
+        match &self.reading {
+            Reading::Call(call) => call.request(),
+            Reading::Decide(decide) => decide.request(),
+        }
+    }
+
+    /// The answer `response` holds to each question asked, by its id.
+    ///
+    /// # Errors
+    ///
+    /// Where the model's API refused the request, or its answer is longer
+    /// than is read, not its API's JSON, a refusal, cut off, or not one of
+    /// each question's options, as `lunarlight_llm` reads it.
+    pub fn answers(&self, response: &Response) -> Result<BTreeMap<String, Answer>, Error> {
+        match &self.reading {
+            Reading::Call(call) => Ok(chosen(&call.read(response)?, &self.model)),
+            Reading::Decide(decide) => {
+                let decision = decide.read(response)?;
+                let model = decision.model().unwrap_or(&self.model);
+                Ok(decision
+                    .answers()
+                    .iter()
+                    .filter_map(|(id, judgement)| match judgement {
+                        Judgement::Choice {
+                            choice,
+                            probabilities,
+                            ..
+                        } => Some((
+                            id.clone(),
+                            Answer {
+                                model: model.to_owned(),
+                                choice: Some(choice.clone()),
+                                probabilities: probabilities.clone(),
+                            },
+                        )),
+                        _ => None,
+                    })
+                    .collect())
+            }
+        }
+    }
+}
+
+/// What a host's model is asked through its binding, and the reading of
+/// what it hands back.
+#[derive(Debug, Clone)]
+pub struct Bound {
+    inference: Inference,
+}
+
+impl Bound {
+    /// What the binding is handed.
+    #[must_use]
+    pub const fn inference(&self) -> &Inference {
+        &self.inference
+    }
+
+    /// The answer `answered`, what the binding handed back, holds to each
+    /// question asked, by its id.
+    ///
+    /// # Errors
+    ///
+    /// Where it is longer than is read, not what the host's model answers
+    /// with, a refusal, cut off, or not one of each question's options, as
+    /// `lunarlight_llm` reads it.
+    pub fn answers(&self, answered: &[u8]) -> Result<BTreeMap<String, Answer>, Error> {
+        Ok(chosen(
+            &self.inference.read(answered)?,
+            self.inference.model(),
+        ))
+    }
+}
+
+/// The option `answer`, the JSON object the model wrote and the schema
+/// held, chose for each question, by its id, as the model the provider
+/// names, or else as `model`.
+fn chosen(answer: &lunarlight_llm::Answer, model: &str) -> BTreeMap<String, Answer> {
+    let model = answer.model().unwrap_or(model);
+    answer
+        .value()
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter_map(|(id, choice)| {
+            Some((
+                id.clone(),
+                Answer {
+                    model: model.to_owned(),
+                    choice: Some(choice.as_str()?.to_owned()),
+                    probabilities: BTreeMap::new(),
+                },
+            ))
+        })
+        .collect()
 }
 
 impl Model {
@@ -146,7 +253,7 @@ impl Model {
 
     /// What its requests are signed with, where it is reached through
     /// Amazon Bedrock with no API key: its caller signs each with AWS
-    /// Signature Version 4, which names its own content type.
+    /// Signature Version 4 for `lunarlight_llm::BEDROCK_SERVICE`.
     #[must_use]
     pub fn signed_by(&self) -> Option<&bedrock::Keys> {
         self.aws
@@ -154,124 +261,90 @@ impl Model {
             .filter(|_| self.speaks == Speaks::Bedrock && self.key.is_none())
     }
 
-    /// How `questions` of `state` are asked, the state sent as data apart
-    /// from the instructions, never as text an instruction may be written
-    /// into.
-    #[must_use]
-    pub fn asked(&self, state: &str, questions: &[Question<'_>]) -> Asked {
-        let (path, body) = match self.speaks {
-            Speaks::TypeSafe => (
-                typesafe::PATH.to_owned(),
-                typesafe::body(&self.model, state, questions),
-            ),
-            Speaks::OpenAi => (
-                openai::PATH.to_owned(),
-                openai::body(&self.model, state, questions),
-            ),
-            Speaks::Anthropic => (
-                anthropic::PATH.to_owned(),
-                anthropic::body(&self.model, self.tokens, state, questions),
-            ),
-            Speaks::Gemini => (
-                gemini::path(&self.model),
-                gemini::body(self.tokens, state, questions),
-            ),
-            Speaks::Bedrock => (
-                bedrock::path(&self.model),
-                bedrock::body(self.tokens, state, questions),
-            ),
+    /// Its API: at its base, with its key, its answers read within its
+    /// cap; or the binding its host runs it through.
+    ///
+    /// # Errors
+    ///
+    /// Where its base is no URL of a host with no login, query or
+    /// fragment, or its key is one no header carries as it is.
+    pub fn api(&self) -> Result<Api, Error> {
+        let limits = Limits::new().answer(self.most);
+        let api = match self.speaks {
+            Speaks::TypeSafe => Api::typesafe(),
+            Speaks::OpenAi => Api::chat(MADE_AT)?,
+            Speaks::Anthropic => Api::anthropic(),
+            Speaks::Gemini => Api::gemini(),
+            Speaks::Bedrock => Api::bedrock(MADE_AT)?,
             Speaks::WorkersAi => {
-                return self.inferred(workers::inputs(self.tokens, state, questions));
+                return Ok(Api::workers_ai()
+                    .chat_format(ChatFormat::SchemaAlone)
+                    .limits(limits));
             }
-            Speaks::Spin => return self.inferred(spin::prompt(state, questions)),
+            Speaks::Spin => return Ok(Api::spin().limits(limits)),
         };
-        Asked::Sent(self.request(&path, &body))
-    }
-
-    /// What its host's model is given as `inputs`.
-    fn inferred(&self, inputs: Vec<u8>) -> Asked {
-        Asked::Bound(Inference {
-            model: self.model.clone(),
-            inputs,
-            tokens: self.tokens,
-            most: self.most,
+        let api = api.at_allowing_http(&self.base)?.limits(limits);
+        let api = match &self.key {
+            Some(key) => api.key(key.clone())?,
+            None => api,
+        };
+        Ok(match &self.header {
+            Some(name) => api.key_header(name),
+            None => api,
         })
     }
 
-    /// The request of `body` to `path` below its base, left for its caller
-    /// to sign where it is signed.
-    fn request(&self, path: &str, body: &Value) -> Request {
-        let base = self.base.trim_end_matches('/');
-        let request = Request::new(Method::Post, SecretText::plain(format!("{base}{path}")))
-            .body(body.to_string())
-            .at_most(self.most);
-        if self.signed_by().is_some() {
-            return request;
-        }
-        let request = request.header("Content-Type", SecretText::plain(herald_core::media::JSON));
-        let request = if self.speaks == Speaks::Anthropic {
-            request.header(
-                anthropic::VERSION_HEADER,
-                SecretText::plain(anthropic::VERSION),
-            )
-        } else {
-            request
-        };
-        match (&self.key, &self.header) {
-            (None, _) => request,
-            (Some(key), KeyHeader::Bearer) => request.header(
-                "Authorization",
-                SecretText::plain("Bearer ").and_secret(key.clone()),
-            ),
-            (Some(key), KeyHeader::Named(name)) => {
-                request.header(name.clone(), SecretText::secret(key.clone()))
+    /// How `questions` of `state` are asked, the state sent as data apart
+    /// from the instructions, never as text an instruction may be written
+    /// into.
+    ///
+    /// # Errors
+    ///
+    /// Where its [`api`](Self::api) cannot be had, or `lunarlight_llm`
+    /// refuses what is asked: a model's id no provider names a model by,
+    /// or no question.
+    pub fn asked(&self, state: &str, questions: &[Question<'_>]) -> Result<Asked, Error> {
+        let api = self.api()?;
+        let reading = match self.speaks {
+            Speaks::TypeSafe => Reading::Decide(api.decide(&self.questions(state, questions))?),
+            Speaks::WorkersAi | Speaks::Spin => {
+                return Ok(Asked::Bound(Bound {
+                    inference: api.infer(&self.ask(state, questions)?)?,
+                }));
             }
-        }
+            Speaks::OpenAi | Speaks::Anthropic | Speaks::Gemini | Speaks::Bedrock => {
+                Reading::Call(api.call(&self.ask(state, questions)?)?)
+            }
+        };
+        Ok(Asked::Sent(Sent {
+            reading,
+            model: self.model.clone(),
+        }))
     }
 
-    /// The answer `response` holds to each of `questions`, by question id,
-    /// read within the model's cap; a question it did not answer is left
-    /// out.
-    ///
-    /// # Errors
-    ///
-    /// Where it answered with a status other than success, or its answer is
-    /// too large or not the shape asked for.
-    pub fn answers(
-        &self,
-        response: &Response,
-        questions: &[Question<'_>],
-    ) -> Result<BTreeMap<String, Answer>, Unanswered> {
-        if !(200..300).contains(&response.status) {
-            return Err(Unanswered::Refused(response.status));
-        }
-        self.answered(response.whole(), questions)
+    /// What a model held to a JSON schema is asked: told the questions,
+    /// sent the state as one JSON string, its answer held to the schema of
+    /// each question's options.
+    fn ask(&self, state: &str, questions: &[Question<'_>]) -> Result<Ask, Error> {
+        let schema = Schema::new(asked::schema(questions))?.named(SCHEMA_NAME)?;
+        Ok(Ask::new(self.model.as_str(), schema, self.tokens)
+            .system(asked::told(questions))
+            .message(Message::user(asked::sent(state))))
     }
 
-    /// The answer `body`, all it answered, holds to each of `questions`, by
-    /// question id, read within the model's cap; a question it did not
-    /// answer is left out.
-    ///
-    /// # Errors
-    ///
-    /// Where its answer is too large or not the shape asked for.
-    pub fn answered(
-        &self,
-        body: &[u8],
-        questions: &[Question<'_>],
-    ) -> Result<BTreeMap<String, Answer>, Unanswered> {
-        let ids: Vec<&str> = questions.iter().map(|question| question.id).collect();
-        let most = self.most;
-        let named = (body, self.model.as_str());
-        match self.speaks {
-            Speaks::TypeSafe => typesafe::answers(most, body, &ids),
-            Speaks::OpenAi => openai::answers(most, body, &ids),
-            Speaks::Anthropic => anthropic::answers(most, body, &ids),
-            Speaks::Gemini => gemini::answers(most, named, &ids),
-            Speaks::Bedrock => bedrock::answers(most, named, &ids),
-            Speaks::WorkersAi => workers::answers(most, named, &ids),
-            Speaks::Spin => spin::answers(most, named, &ids),
-        }
+    /// What TypeSafe is asked: each question a choice of its options, of
+    /// `state`, sent as its own field.
+    fn questions(&self, state: &str, questions: &[Question<'_>]) -> Questions {
+        questions.iter().fold(
+            Questions::new(self.model.as_str(), state),
+            |asked, question| {
+                let choice = question.options.as_map().iter().fold(
+                    lunarlight_llm::Question::choice(question.instructions),
+                    |choice, (key, meaning)| choice.option(key.as_str(), meaning.as_str()),
+                );
+                asked.question(question.id, choice)
+            },
+        )
     }
 }
 
@@ -391,9 +464,6 @@ pub const PRESETS: [Preset; 19] = [
 /// The preset reaching Workers AI's REST API, and with a binding, the
 /// models Workers AI runs beside herald.
 pub const WORKERS_AI: &str = "workers-ai";
-
-/// The base TypeSafe's API is reached at where a config names none.
-pub const TYPESAFE_BASE: &str = "https://api.typesafe.ai/v1";
 
 /// The preset named `name`.
 #[must_use]

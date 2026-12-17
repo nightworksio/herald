@@ -1,11 +1,12 @@
 use std::future::Future;
 
 use herald_compose::{Reaching, SqlAt};
-use herald_ports::{Asking as _, BYTES, Infer, InferError, Inference, unbytes};
+use herald_ports::{Asking as _, BYTES, Infer, unbytes};
 use jiff::Timestamp;
 use js_sys::{Array, BigInt, Uint8Array};
 use lunarlight_clock::Clock;
-use lunarlight_http::{Headers, Http, HttpError, Request, Response, UnansweredKind};
+use lunarlight_http::{Headers, Http, HttpError, Request, Response, TooLong, UnansweredKind};
+use lunarlight_llm::{Error, Inference};
 use lunarlight_secret::{Secret, SecretError, Secrets};
 use lunarlight_store::{Answer, Dialect, Sql, Statement, StoreError, Value};
 use lunarlight_store_d1::D1;
@@ -80,6 +81,10 @@ impl Http for JsHttp {
     }
 }
 
+/// What a Worker's Workers AI binding says of an inference that carries no
+/// inputs, which it runs a model on.
+const UNINPUT: &str = "the Workers AI binding is handed a model's inputs alone";
+
 /// The models a Worker's Workers AI binding runs (ADR-0059).
 pub(crate) struct JsAi(pub(crate) SendWrapper<AiObject>);
 
@@ -90,25 +95,23 @@ impl std::fmt::Debug for JsAi {
 }
 
 impl Infer for JsAi {
-    fn infer(
-        &self,
-        inference: Inference,
-    ) -> impl Future<Output = Result<Vec<u8>, InferError>> + Send {
+    fn infer(&self, inference: &Inference) -> impl Future<Output = Result<Vec<u8>, Error>> + Send {
         let ai = self.0.clone();
+        let inputs = inference.inputs().map(ToString::to_string);
+        let most = inference.read_within().most_answer();
         SendWrapper::new(async move {
-            let text = String::from_utf8_lossy(&inference.inputs);
-            let inputs = js_sys::JSON::parse(&text)
-                .map_err(|error| InferError::failed(super::error_message(&error)))?;
-            let ran = settled(ai.run(&inference.model, &inputs))
+            let failed = |said: &str| inference.failed(said);
+            let inputs = inputs.ok_or_else(|| failed(UNINPUT))?;
+            let inputs = js_sys::JSON::parse(&inputs)
+                .map_err(|error| failed(&super::error_message(&error)))?;
+            let ran = settled(ai.run(inference.model(), &inputs))
                 .await
-                .map_err(InferError::failed)?;
+                .map_err(|said| failed(&said))?;
             let answered = js_sys::JSON::stringify(&ran)
                 .map(String::from)
-                .map_err(|error| InferError::failed(super::error_message(&error)))?;
-            if answered.len() > inference.most {
-                return Err(InferError::TooLarge {
-                    most: inference.most,
-                });
+                .map_err(|error| failed(&super::error_message(&error)))?;
+            if answered.len() > most {
+                return Err(TooLong::new(most).into());
             }
             Ok(answered.into_bytes())
         })
