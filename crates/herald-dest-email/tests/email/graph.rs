@@ -75,7 +75,7 @@ fn an_app_signs_in_once_and_each_part_is_sent_whole_in_base64_from_its_user_s_ma
         assert_eq!(header(send, "Content-Type").as_deref(), Some("text/plain"));
         assert_eq!(
             header(send, "Authorization").as_deref(),
-            Some("Bearer [REDACTED:the Microsoft Graph sender's token]")
+            Some("Bearer [REDACTED:GRAPH_SENDER_TOKEN]")
         );
         let message = body(send);
         assert!(

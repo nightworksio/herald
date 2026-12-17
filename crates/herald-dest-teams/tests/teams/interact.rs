@@ -589,10 +589,8 @@ fn an_answer_carries_the_bot_s_token_to_its_service_origin_alone_signing_in_once
             ready.headers.iter().as_slice(),
             [(
                 "Authorization".to_owned(),
-                SecretText::plain("Bearer ").and_secret(Secret::named(
-                    "the Microsoft Teams bot's token",
-                    token.clone()
-                ))
+                SecretText::plain("Bearer ")
+                    .and_secret(Secret::named("TEAMS_BOT_TOKEN", token.clone()))
             )]
         );
     }

@@ -470,7 +470,8 @@ fn a_forge_not_read_leaves_the_forge_s_queue_the_default_where_asked() {
 fn a_secret_s_name_of_the_most_characters_with_digits_is_written() {
     let setup = setup(CONFIG);
     let world = World::default();
-    let name = format!("H{}", "2".repeat(63));
+    let name = format!("H2{}", "_2".repeat(31));
+    assert_eq!(name.len(), lunarlight_redact::reference::MOST_BYTES);
     let flags = [
         "--branch",
         "main",
@@ -485,6 +486,24 @@ fn a_secret_s_name_of_the_most_characters_with_digits_is_written() {
     let (done, out) = wizard(&setup, &world, &flags, "");
     assert_eq!(done, Ok(DONE), "{out}");
     assert!(config_of(&setup).contains(&format!("secret = \"{name}\"")));
+    let unsettled = super::world::setup(CONFIG);
+    let long_word = format!(
+        "H{}",
+        "2".repeat(lunarlight_redact::reference::MOST_WORD_BYTES)
+    );
+    let flags = flags.map(|flag| {
+        if flag == name {
+            long_word.as_str()
+        } else {
+            flag
+        }
+    });
+    let (refused, _) = wizard(&unsettled, &world, &flags, "");
+    assert!(
+        refused
+            .unwrap_err()
+            .contains("each word at most 15 and the name at most 64"),
+    );
 }
 
 #[test]

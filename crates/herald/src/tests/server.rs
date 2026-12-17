@@ -344,9 +344,9 @@ fn the_server_warns_of_what_a_server_cannot_serve_before_it_starts() {
     );
     assert_eq!(refused.code, STOPPED);
     assert!(
-        refused
-            .out
-            .contains("keeping records in actions-cache cannot be served"),
+        refused.out.contains(
+            "keeping records in actions-cache, which store.kind asks for, cannot be served"
+        ),
         "{}",
         refused.out
     );
@@ -362,7 +362,7 @@ fn doctor_names_the_stores_a_server_cannot_keep_records_in() {
     );
     assert_eq!(doctored.code, STOPPED);
     assert!(
-        doctored.out.contains("store.kind: keeping records in actions-cache cannot be served: this herald keeps records in sqlite, postgres, dynamodb, git-branch, forgejo-branch, gitlab-branch, markers or repo-variables; set [store] kind to one of them."),
+        doctored.out.contains("keeping records in actions-cache, which store.kind asks for, cannot be served: this herald keeps records in sqlite, postgres, dynamodb, git-branch, forgejo-branch, gitlab-branch, markers or repo-variables; set [store] kind to one of them."),
         "{}",
         doctored.out
     );

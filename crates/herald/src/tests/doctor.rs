@@ -51,7 +51,7 @@ fn doctor_judges_each_host_by_the_store_it_reads() {
     let layered = setup(&format!(
         "{CONFIG}\n[layers.worker.store]\nkind = \"sqlite\"\n"
     ));
-    let told = "layers.worker.store.kind: keeping records in sqlite cannot be served: this herald keeps records in d1, durable-object, dynamodb, git-branch, forgejo-branch, gitlab-branch, markers or repo-variables; set [layers.worker.store] kind to one of them";
+    let told = "keeping records in sqlite, which layers.worker.store.kind asks for, cannot be served: this herald keeps records in d1, durable-object, dynamodb, git-branch, forgejo-branch, gitlab-branch, markers or repo-variables; set [layers.worker.store] kind to one of them";
     for host in ["worker", "actions"] {
         let (_, out) = doctored(&layered, &["doctor", "--layer", host]);
         assert!(out.contains(told), "{host}: {out}");
@@ -67,7 +67,7 @@ fn doctor_names_the_stores_each_host_keeps_records_in() {
     let sqlite = setup(&CONFIG.replace("kind = \"git-branch\"", "kind = \"sqlite\""));
     let unserved = |kinds: &str| {
         Some(format!(
-            "store.kind: keeping records in sqlite cannot be served: this herald keeps records in {kinds}; set [store] kind to one of them. The actions layer is the first that serves it."
+            "keeping records in sqlite, which store.kind asks for, cannot be served: this herald keeps records in {kinds}; set [store] kind to one of them. The actions layer is the first that serves it."
         ))
     };
     let named: Vec<(&str, Option<String>)> = [
@@ -84,7 +84,7 @@ fn doctor_names_the_stores_each_host_keeps_records_in() {
         let (_, out) = doctored(&sqlite, &["doctor", "--layer", host]);
         let line = out
             .lines()
-            .find(|line| line.starts_with("store.kind: "))
+            .find(|line| line.contains(", which store.kind asks for, "))
             .map(ToOwned::to_owned);
         (host, line)
     })
@@ -169,7 +169,7 @@ fn doctor_names_what_the_config_leaves_to_chance() {
             format!(
                 "{READS}{}The source cli's remembered is 347, the most the deno-kv store keeps in a record, as its options set none; set it to choose, or give a store that keeps more.
 [store] activity keeps up to 2000 entries a day, and the deno-kv store keeps at most 65536 bytes in a record, room for about 168 entries; each entry past what a day's record holds is counted, not kept.
-store.kind: keeping records in deno-kv cannot be served: this herald keeps records in sqlite, postgres, d1, durable-object, dynamodb, git-branch, forgejo-branch, gitlab-branch, markers, actions-cache or repo-variables; set [store] kind to one of them. The serverless layer is the first that serves it.
+keeping records in deno-kv, which store.kind asks for, cannot be served: this herald keeps records in sqlite, postgres, d1, durable-object, dynamodb, git-branch, forgejo-branch, gitlab-branch, markers, actions-cache or repo-variables; set [store] kind to one of them. The serverless layer is the first that serves it.
 ",
                 derived(RESUMED)
             )
@@ -249,7 +249,7 @@ fn doctor_names_a_pin_the_actions_cache_keeps_only_when_told() {
         (
             STOPPED,
             format!(
-                "{READS}{}{REFS}routes[0].pin: a pin the store remembers cannot be served: the actions-cache store keeps no pins; add \"pins\" to its keeps, or set pin = \"markers\".
+                "{READS}{}{REFS}a pin the store remembers, which routes[0].pin asks for, cannot be served: the actions-cache store keeps no pins; add \"pins\" to its keeps, or set pin = \"markers\".
 ",
                 derived(RESUMED)
             )
@@ -291,7 +291,7 @@ fn doctor_names_what_the_markers_store_cannot_serve() {
             "template = \"release\"\npin = \"store\"\n"
         )),
         [
-            "routes[0].pin: a pin the store remembers cannot be served: the markers store keeps no pins; set pin = \"markers\"."
+            "a pin the store remembers, which routes[0].pin asks for, cannot be served: the markers store keeps no pins; set pin = \"markers\"."
         ]
     );
     let hooked = markers.replace(
@@ -301,7 +301,7 @@ fn doctor_names_what_the_markers_store_cannot_serve() {
     assert_eq!(
         gaps(&hooked),
         [
-            "routes[0].destination: sending each announcement once cannot be served: the markers store reads announcements back from their posts, and a webhook cannot read back its posts; post through a bot to a text or announcement channel, or choose a store that keeps records."
+            "sending each announcement once, which routes[0].destination asks for, cannot be served: the markers store reads announcements back from their posts, and a webhook cannot read back its posts; post through a bot to a text or announcement channel, or choose a store that keeps records."
         ]
     );
     let forum = markers.replace(
@@ -311,7 +311,7 @@ fn doctor_names_what_the_markers_store_cannot_serve() {
     assert_eq!(
         gaps(&forum),
         [
-            "routes[0].destination: sending each announcement once cannot be served: the markers store reads announcements back from their posts, and a forum's posts are not read back; post through a bot to a text or announcement channel, or choose a store that keeps records."
+            "sending each announcement once, which routes[0].destination asks for, cannot be served: the markers store reads announcements back from their posts, and a forum's posts are not read back; post through a bot to a text or announcement channel, or choose a store that keeps records."
         ]
     );
 }

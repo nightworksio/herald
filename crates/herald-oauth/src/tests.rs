@@ -13,7 +13,7 @@ use super::{Held, MARGIN, Service, TOKEN_ANSWER, asking, form};
 
 const SERVICE: Service = Service {
     name: "The sign-in",
-    token: "the token",
+    token: "SIGN_IN_TOKEN",
     longest: SignedDuration::from_secs(3600),
 };
 
@@ -72,7 +72,7 @@ fn a_granted_token_is_named_as_its_service_names_it_and_lasts_at_most_its_longes
     assert_eq!(
         (token.name(), token.expose().as_str(), lasts),
         (
-            Some("the token"),
+            Some("SIGN_IN_TOKEN"),
             minted().as_str(),
             SignedDuration::from_secs(120)
         )

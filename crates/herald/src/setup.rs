@@ -129,6 +129,9 @@ pub(crate) async fn set_up(
         .map(|_| random())
         .collect::<Option<Vec<String>>>()
         .ok_or_else(|| UNRANDOM.to_owned())?;
+    for token in &tokens {
+        connect.hand(token);
+    }
     let made = Made {
         secrets: read,
         tokens,

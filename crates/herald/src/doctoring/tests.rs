@@ -58,7 +58,7 @@ fn a_gap_note_and_mistake_name_the_key_a_stand_in_holds_in_text_and_json() {
     assert_eq!(
         String::from_utf8(out).unwrap(),
         format!(
-            "herald.toml reads, its names resolve and its templates render.\nThe App {app} reads the repository.\ngithub_apps.herald: signing in through the GitHub App {app} cannot be served: {app} is installed on no account.\nthe line still to fill\nThe App {app} is refused.\n"
+            "herald.toml reads, its names resolve and its templates render.\nThe App {app} reads the repository.\nsigning in through the GitHub App {app}, which github_apps.herald asks for, cannot be served: {app} is installed on no account.\nthe line still to fill\nThe App {app} is refused.\n"
         )
     );
     let mut out = Vec::new();
@@ -80,7 +80,7 @@ fn a_gap_note_and_mistake_name_the_key_a_stand_in_holds_in_text_and_json() {
         })
         .collect();
     let gap = format!(
-        "github_apps.herald: signing in through the GitHub App {app} cannot be served: {app} is installed on no account."
+        "signing in through the GitHub App {app}, which github_apps.herald asks for, cannot be served: {app} is installed on no account."
     );
     let note = format!("The App {app} reads the repository.");
     let mistake = format!("The App {app} is refused.");

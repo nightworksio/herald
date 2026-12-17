@@ -96,8 +96,8 @@ impl Findings {
             self.gaps.push(gap);
         } else {
             self.notes.push(format!(
-                "{}: {} is served only where its setting is made: {}.",
-                gap.key, gap.feature, gap.why
+                "{}, which {} asks for, is served only where its setting is made: {}.",
+                gap.feature, gap.key, gap.why
             ));
         }
     }

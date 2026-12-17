@@ -1422,6 +1422,7 @@ dependencies = [
  "herald-testing",
  "jiff",
  "lunarlight-http",
+ "lunarlight-redact",
  "lunarlight-secret",
  "lunarlight-url",
  "pollster",

@@ -590,8 +590,8 @@ pub(crate) fn gapped(gap: &Gap) -> String {
         format!(" The {} layer is the first that serves it.", tier.name())
     });
     format!(
-        "{}: {} cannot be served: {}.{first}",
-        gap.key, gap.feature, gap.why
+        "{}, which {} asks for, cannot be served: {}.{first}",
+        gap.feature, gap.key, gap.why
     )
 }
 

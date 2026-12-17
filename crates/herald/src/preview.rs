@@ -18,7 +18,7 @@ use event::EventFile;
 
 use super::cli::{PreviewFormat, RunForge};
 use super::output::{said, say, say_json};
-use super::{DONE, MISTAKEN, STOPPED};
+use super::{Connect, DONE, MISTAKEN, STOPPED};
 
 /// The flags `herald preview` takes.
 #[derive(Debug, clap::Args)]
@@ -121,7 +121,7 @@ struct Named {
 pub(super) async fn previewing(
     config: &Config,
     flags: &Flags,
-    input: &mut dyn Read,
+    (input, connect): (&mut dyn Read, Connect<'_>),
     (out, err): (&mut dyn Write, &mut dyn Write),
 ) -> u8 {
     let asked = Asked {
@@ -141,7 +141,13 @@ pub(super) async fn previewing(
     for read in config.read_from_env() {
         say(err, &read);
     }
-    shown_as(config, (asked, flags.format), (file, input), (out, err)).await
+    shown_as(
+        config,
+        (asked, flags.format),
+        (file, input, connect),
+        (out, err),
+    )
+    .await
 }
 
 /// Each route's templates rendered as `asked` says, against the events the
@@ -149,11 +155,13 @@ pub(super) async fn previewing(
 /// `input` where it names it, or the samples of each kind it takes, as its
 /// destination would show them; or, under `group`, each grouping route's
 /// as one group: printed in `format`, each route an event the output
-/// withholds reaches saying "(private)" alone.
+/// withholds reaches saying "(private)" alone; the value of each header of
+/// the requests it shows handed through `connect` to what the output
+/// leaves where it stands alone.
 async fn shown_as(
     config: &Config,
     (asked, format): (Asked<'_>, PreviewFormat),
-    (event_file, input): (Option<EventFile<'_>>, &mut dyn Read),
+    (event_file, input, connect): (Option<EventFile<'_>>, &mut dyn Read, Connect<'_>),
     (out, err): (&mut dyn Write, &mut dyn Write),
 ) -> u8 {
     let named = match named(config, asked) {
@@ -216,19 +224,21 @@ async fn shown_as(
         }
         PreviewFormat::Wire => {
             for shown in &shown {
-                said(
-                    out,
-                    &preview::wire_lines(config, shown)
-                        .await
-                        .into_iter()
-                        .collect(),
-                );
+                let (lines, headers) = preview::wire_lines(config, shown).await;
+                for header in &headers {
+                    connect.hand(header);
+                }
+                said(out, &lines.into_iter().collect());
             }
         }
         PreviewFormat::Json => {
             let mut all = Vec::new();
             for shown in &shown {
-                all.push(preview::as_json(config, shown).await);
+                let (json, headers) = preview::as_json(config, shown).await;
+                for header in &headers {
+                    connect.hand(header);
+                }
+                all.push(json);
             }
             say_json(out, &Value::Array(all).to_string());
         }

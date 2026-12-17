@@ -66,7 +66,9 @@ impl Held {
 pub struct Service {
     /// The service, as a refusal names it.
     pub name: &'static str,
-    /// The name the token goes by wherever a request shows it.
+    /// The name the token goes by wherever a request shows it, as
+    /// `[REDACTED:NAME]`: a name the scrubber leaves where it stands alone,
+    /// as `lunarlight_redact::reference::is_reference` says.
     pub token: &'static str,
     /// The longest a token it gives is held.
     pub longest: SignedDuration,

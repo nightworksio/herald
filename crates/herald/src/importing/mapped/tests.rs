@@ -67,6 +67,40 @@ fn each_item_is_told_as_mapped_partly_unmapped_or_unread() {
 }
 
 #[test]
+fn each_secret_name_an_import_writes_is_one_the_scrubber_leaves() {
+    for (name, written) in [
+        ("2fa-alerts", "HERALD_2_FA_ALERTS_WEBHOOK"),
+        ("s3a", "HERALD_S3_A_WEBHOOK"),
+        ("ops--team", "HERALD_OPS_TEAM_WEBHOOK"),
+        (
+            "infrastructurealerts",
+            "HERALD_INFRASTRUCTUREA_LERTS_WEBHOOK",
+        ),
+        ("", "HERALD_WEBHOOK"),
+    ] {
+        assert_eq!(secret_name(name, "WEBHOOK"), written, "{name}");
+        assert!(
+            lunarlight_redact::reference::is_reference(written),
+            "{written}"
+        );
+    }
+    for (long, length) in [
+        ("word-".repeat(20), lunarlight_redact::reference::MOST_BYTES),
+        (format!("words-{}", "word-".repeat(20)), 60),
+    ] {
+        let named = secret_name(&long, "WEBHOOK");
+        assert_eq!(
+            (
+                lunarlight_redact::reference::is_reference(&named),
+                named.ends_with("_WORD_WEBHOOK"),
+                named.len()
+            ),
+            (true, true, length)
+        );
+    }
+}
+
+#[test]
 fn a_webhook_s_releases_adopt_the_shipped_preset_and_confidential_issues_go_to_a_private_route() {
     let (text, needed) = written_into(
         "version = 1\n",

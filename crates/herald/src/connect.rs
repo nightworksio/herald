@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use herald_flows::Missed;
 use herald_native::public_http;
-use herald_ports::{Base, Heard, Outbound, Scrubs as _};
+use herald_ports::{Base, Handed, Heard, Outbound, Scrubs as _};
 use lunarlight_http::{Http, HttpError, Request, Response};
 use lunarlight_redact::Learned;
 
@@ -63,6 +63,7 @@ pub struct Connector<'a> {
     waiting: Waiting<'a>,
     outbound: Outbound,
     scrubber: Option<Learned>,
+    handed: Option<Handed>,
     heard: Heard,
     missed: Option<Missed>,
     paced: bool,
@@ -96,6 +97,7 @@ impl<'a> Connector<'a> {
             waiting,
             outbound: Outbound::STANDARD,
             scrubber: None,
+            handed: None,
             heard: Heard::DEAF,
             missed: None,
             paced: false,
@@ -118,6 +120,7 @@ impl<'a> Connector<'a> {
             waiting: self.waiting,
             outbound,
             scrubber: self.scrubber.clone(),
+            handed: self.handed.clone(),
             heard: self.heard.clone(),
             missed: self.missed.clone(),
             paced: self.paced,
@@ -131,6 +134,24 @@ impl<'a> Connector<'a> {
         Self {
             scrubber: Some(scrubber),
             ..self
+        }
+    }
+
+    /// The same connections, what the run shows a person on purpose handed
+    /// to `handed`, which the run's output leaves where it stands alone.
+    #[must_use]
+    pub(crate) fn handing(self, handed: Handed) -> Self {
+        Self {
+            handed: Some(handed),
+            ..self
+        }
+    }
+
+    /// `value`, shown to a person on purpose, handed to what the run's
+    /// output leaves where it stands alone, where the run's output has one.
+    pub(crate) fn hand(&self, value: &str) {
+        if let Some(handed) = &self.handed {
+            handed.hand(value);
         }
     }
 

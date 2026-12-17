@@ -542,10 +542,9 @@ async fn linked(
         );
     }
     if let (Some(url), Some(link)) = (url, link) {
-        say(
-            out,
-            &format!("{}{PAGE}?{}", url.trim_end_matches('/'), link.query()),
-        );
+        let printed = format!("{}{PAGE}?{}", url.trim_end_matches('/'), link.query());
+        connect.hand(&printed);
+        say(out, &printed);
         say(
             out,
             &format!(

@@ -10,7 +10,7 @@ use herald_compose::{Log, Told};
 use herald_config::{Config, LogFormat};
 use herald_core::Lines;
 use herald_flows::{Gap, ROUND_SECRET};
-use herald_ports::Scrubs as _;
+use herald_ports::{Handed, Scrubs as _};
 use herald_store_actions_cache::RUNTIME_TOKEN;
 use lunarlight_ci::{Annotation, Level, Variables, inert, inert_json_within, masks};
 use lunarlight_json::{Limits, Options};
@@ -19,7 +19,7 @@ use lunarlight_secret::Secret;
 use lunarlight_shown::Shown;
 
 use super::doctoring::gapped;
-use super::lambda::CREDENTIALS;
+use super::lambda::{CREDENTIALS, SECRETS_ARN};
 use super::{GITHUB_TOKEN, JOB_TOKEN};
 
 /// Every secret the run may resolve, by its name, but a value that is white
@@ -38,13 +38,25 @@ pub(crate) fn hidden(config: &Config, vars: &BTreeMap<String, String>) -> Vec<Se
         .collect()
 }
 
+/// What a run shows on purpose from its start: the ARN of the Secrets
+/// Manager secret [`SECRETS_ARN`] names, where `vars` name one.
+pub(crate) fn handed(vars: &BTreeMap<String, String>) -> Handed {
+    let handed = Handed::default();
+    if let Some(arn) = vars.get(SECRETS_ARN) {
+        handed.hand(arn);
+    }
+    handed
+}
+
 /// A writer that writes each line with every secret its scrubber knows
 /// shown as `[REDACTED:NAME]`, whatever handed the line to it: an answer a
 /// server echoed back, and a token minted as the run went, included
-/// (ADR-0007, ADR-0089).
+/// (ADR-0007, ADR-0089); and each value [`Handed`] holds left where it
+/// stands alone.
 pub(crate) struct Scrubbing<'a> {
     inner: &'a mut dyn Write,
     scrubber: Learned,
+    handed: Handed,
     line: Vec<u8>,
 }
 
@@ -53,12 +65,21 @@ impl<'a> Scrubbing<'a> {
         Self {
             inner,
             scrubber,
+            handed: Handed::default(),
             line: Vec::new(),
         }
     }
 
+    /// The same writer, leaving each value `handed` holds where it stands
+    /// alone.
+    pub(crate) fn handing(self, handed: Handed) -> Self {
+        Self { handed, ..self }
+    }
+
     fn emit(&mut self, bytes: &[u8]) -> std::io::Result<()> {
-        let scrubbed = self.scrubber.scrubbed(&String::from_utf8_lossy(bytes));
+        let scrubbed = self
+            .scrubber
+            .scrubbed_handing(&String::from_utf8_lossy(bytes), &self.handed.all());
         self.inner.write_all(scrubbed.as_bytes())
     }
 }

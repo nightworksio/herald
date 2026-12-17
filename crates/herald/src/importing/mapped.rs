@@ -9,6 +9,7 @@ use std::fmt;
 use herald_core::Signal;
 use lunarlight_config::Toml;
 use lunarlight_config::toml::Value;
+use lunarlight_redact::reference::{MOST_BYTES, MOST_WORD_BYTES};
 
 use crate::edited::{inline, listed, put, secret, table, tabled, text};
 
@@ -429,20 +430,48 @@ fn source_stem(target: &Target) -> String {
 }
 
 /// The secret a destination named `name` keeps its `what` in:
-/// `HERALD_<NAME>_<WHAT>`.
+/// `HERALD_<NAME>_<WHAT>`, as a name the scrubber leaves. Each run of
+/// letters and digits of `name` is a word, split where digits are followed
+/// by a letter and after [`MOST_WORD_BYTES`] bytes; the words that
+/// would make the name longer than [`MOST_BYTES`] are left out.
 pub(crate) fn secret_name(name: &str, what: &str) -> String {
-    let upper: String = name
-        .chars()
-        .map(|one| {
-            if one.is_ascii_alphanumeric() {
-                one.to_ascii_uppercase()
-            } else {
-                '_'
-            }
-        })
-        .collect();
-    format!("HERALD_{upper}_{what}")
+    let mut words: Vec<String> = Vec::new();
+    for one in name.chars().map(|one| one.to_ascii_uppercase()) {
+        let open = words.last_mut().filter(|word| {
+            word.len() < MOST_WORD_BYTES
+                && (one.is_ascii_digit() || !word.ends_with(|last: char| last.is_ascii_digit()))
+        });
+        match (one.is_ascii_alphanumeric(), open) {
+            (false, _) => words.push(String::new()),
+            (true, Some(word)) => word.push(one),
+            (true, None) => words.push(one.to_string()),
+        }
+    }
+    let room = MOST_BYTES.saturating_sub(format!("{HERALD}__{what}").len());
+    let mut kept = String::new();
+    for word in words.iter().filter(|word| !word.is_empty()) {
+        let longer = if kept.is_empty() {
+            word.len()
+        } else {
+            kept.len() + 1 + word.len()
+        };
+        if longer > room {
+            break;
+        }
+        if !kept.is_empty() {
+            kept.push('_');
+        }
+        kept.push_str(word);
+    }
+    if kept.is_empty() {
+        format!("{HERALD}_{what}")
+    } else {
+        format!("{HERALD}_{kept}_{what}")
+    }
 }
+
+/// The word every secret's name an import writes begins with.
+const HERALD: &str = "HERALD";
 
 /// The `[destinations.<name>]` table of `place`, and the secrets it names.
 fn destination(place: &Place, name: &str, bots: Bots<'_>) -> (Value, Vec<Needed>) {

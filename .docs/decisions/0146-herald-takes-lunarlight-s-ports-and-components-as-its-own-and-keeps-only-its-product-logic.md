@@ -655,6 +655,29 @@ the decisions above say:
   `gaps` and `federation` are under `extension`, which
   `herald-doctor.schema.json` describes; the exit code is herald's.
   Decided by the owner (2026-12-16).
+- **The scrubber also withholds what a key or a shape shows to be a
+  credential.** Beside each value herald knows, a value under a key that
+  names a credential (`password=`, `"token":`, `HERALD_ROUND_SECRET: x`)
+  and one of a shape a credential takes (`ghs_…`, `xoxb-…`) are written
+  as `[REDACTED]`. A JSON `true`, `false` or `null` under such a key is
+  left as it is, and a number, a list or an object there is written as a
+  quoted `[REDACTED]`, so JSON stays JSON. The name under a `secret`
+  key, and a `[REDACTED:NAME]` marker, are left where they stand alone,
+  where the name is words of capitals, each with digits after it or
+  none, or of digits, joined by `_`, each at most 15 bytes and the whole
+  at most 64, as `lunarlight_redact::reference::is_reference` says; a
+  name of another form is withheld where it is shown. `herald queue
+  setup` takes only such a name; `herald import` writes only such names,
+  splitting a word where digits are followed by a letter or past 15
+  bytes and leaving out the words past 64; and the tokens herald signs
+  in for are named `TEAMS_BOT_TOKEN`, `GMAIL_SENDER_TOKEN` and
+  `GRAPH_SENDER_TOKEN`. A status link, a Matrix registration's tokens,
+  the value of each header `herald preview` shows and the ARN
+  `HERALD_SECRETS_ARN` names are shown on purpose, and left where they
+  stand alone. A gap and a note that a feature is served only where its
+  setting is made name their key after the feature (`keeping records in
+  sqlite, which store.kind asks for, cannot be served: …`), so no key
+  stands where a credential's would. Decided by the owner (2026-12-16).
 
 ## Alternatives
 

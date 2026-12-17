@@ -181,17 +181,30 @@ fn the_wire_names_each_step_its_requests_a_served_document_or_why_it_sends_none(
 #[test]
 fn wire_lines_print_the_requests_or_why_none_is_shown() {
     let (config, mut shown) = release("slack");
-    let lines = pollster::block_on(super::wire_lines(&config, &shown));
+    let (lines, headers) = pollster::block_on(super::wire_lines(&config, &shown));
     same!(
         lines[..2],
         ["release to slack, sample release (plain):", "  post:"]
     );
+    for header in &headers {
+        assert!(
+            lines
+                .iter()
+                .any(|line| line.ends_with(&format!(": {header}"))),
+            "{header} in {lines:?}"
+        );
+    }
+    assert_ne!(headers, Vec::<String>::new());
     shown.rendered = Err("a reason".to_owned());
     same!(
         pollster::block_on(super::wire_lines(&config, &shown)),
-        [
-            "release to slack, sample release (plain): the templates cannot render this event: a reason"
-        ]
+        (
+            vec![
+                "release to slack, sample release (plain): the templates cannot render this event: a reason"
+                    .to_owned()
+            ],
+            Vec::<String>::new()
+        )
     );
 }
 
@@ -220,7 +233,17 @@ fn a_route_shows_no_wire_without_an_event_or_a_rendered_message_and_envelopes_wi
 #[test]
 fn json_holds_what_a_route_renders_against_its_text_and_its_requests_or_its_error() {
     let (config, mut shown) = release("slack");
-    let json = pollster::block_on(as_json(&config, &shown));
+    let (json, headers) = pollster::block_on(as_json(&config, &shown));
+    let request = &json["steps"][0]["requests"][0]["headers"];
+    for header in &headers {
+        assert!(
+            request
+                .as_array()
+                .is_some_and(|all| all.iter().any(|pair| pair[1] == header.as_str())),
+            "{header} in {request}"
+        );
+    }
+    assert_ne!(headers, Vec::<String>::new());
     same!(
         (
             &json["route"],
@@ -257,16 +280,17 @@ fn json_holds_what_a_route_renders_against_its_text_and_its_requests_or_its_erro
     ] {
         shown.against = against;
         same!(
-            pollster::block_on(as_json(&config, &shown))["against"],
+            pollster::block_on(as_json(&config, &shown)).0["against"],
             said
         );
     }
     shown.rendered = Err("a reason".to_owned());
-    let failed = pollster::block_on(as_json(&config, &shown));
+    let (failed, none) = pollster::block_on(as_json(&config, &shown));
     same!(
         (&failed["error"], &failed["steps"]),
         (&json!("a reason"), &json!(null))
     );
+    assert_eq!(none, Vec::<String>::new());
 }
 
 #[test]

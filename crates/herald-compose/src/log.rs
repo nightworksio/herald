@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use herald_config::{Level, LogFormat};
 use herald_flows::Missed;
-use herald_ports::{Heard, Scrubs as _};
+use herald_ports::{Handed, Heard, Scrubs as _};
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
 use lunarlight_redact::Learned;
@@ -83,15 +83,16 @@ impl PartialEq<String> for Told {
 }
 
 /// How herald's log writes: the least grave line it writes, how it writes
-/// each, what scrubs each, the clock a JSON line takes its time from, what
-/// hears what a run does for its `debug` lines, and what hears an activity
-/// entry the run could not keep, and the values still to fill it says
-/// once.
+/// each, what scrubs each and what it leaves on purpose, the clock a JSON
+/// line takes its time from, what hears what a run does for its `debug`
+/// lines, and what hears an activity entry the run could not keep, and the
+/// values still to fill it says once.
 #[derive(Clone)]
 pub struct Log {
     level: Level,
     format: LogFormat,
     scrubber: Learned,
+    handed: Handed,
     clock: Arc<dyn Clock + Send>,
     heard: Heard,
     missed: Missed,
@@ -163,6 +164,7 @@ impl Log {
             clock,
             missed: Missed::default(),
             unfilled: Arc::default(),
+            handed: Handed::default(),
         })
     }
 
@@ -191,6 +193,7 @@ impl Log {
             clock,
             missed: Missed::default(),
             unfilled: Arc::default(),
+            handed: Handed::default(),
         }
     }
 
@@ -282,6 +285,13 @@ impl Log {
         &self.scrubber
     }
 
+    /// The same log, each value `handed` holds left where it stands alone
+    /// in a line.
+    #[must_use]
+    pub fn handing(self, handed: Handed) -> Self {
+        Self { handed, ..self }
+    }
+
     /// How it writes each line.
     #[must_use]
     pub const fn format(&self) -> LogFormat {
@@ -295,7 +305,9 @@ impl Log {
     #[must_use]
     pub fn written(&self, told: &Told) -> Option<String> {
         (told.level >= self.level).then(|| {
-            let text = self.scrubber.scrubbed(&told.text);
+            let text = self
+                .scrubber
+                .scrubbed_handing(&told.text, &self.handed.all());
             match self.format {
                 LogFormat::Text => text,
                 LogFormat::Json => {

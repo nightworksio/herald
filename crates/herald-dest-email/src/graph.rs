@@ -33,7 +33,7 @@ pub const GRAPH_MOST: usize = 150_000_000;
 /// Microsoft's sign-in, its token named as the Microsoft Graph sender's.
 const SERVICE: Service = Service {
     name: microsoft::SIGN_IN,
-    token: "the Microsoft Graph sender's token",
+    token: "GRAPH_SENDER_TOKEN",
     longest: microsoft::LIFETIME,
 };
 

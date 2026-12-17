@@ -36,7 +36,7 @@ pub const BOT_MESSAGE: usize = 80_000;
 /// The bot's sign-in: Microsoft's, its token named as the bot's.
 pub(crate) const SERVICE: Service = Service {
     name: SIGN_IN,
-    token: "the Microsoft Teams bot's token",
+    token: "TEAMS_BOT_TOKEN",
     longest: LIFETIME,
 };
 

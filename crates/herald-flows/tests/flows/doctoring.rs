@@ -161,7 +161,7 @@ fn an_owner_registering_member_webhooks_needs_herald_s_address() {
 fn an_actor_on_a_host_that_cannot_check_addresses_needs_its_egress_guarded() {
     let unset = on(&served(), &fastly(), &Here::default());
     assert_eq!(keyed(&unset), []);
-    let egress = "destinations.fedi: herald's own ActivityPub actor is served only where its setting is made: the fastly layer resolves names out of herald's sight, so the actor reads no key and delivers to no inbox until HERALD_EGRESS_GUARDED is true; set it once the host's egress refuses private, loopback and link-local addresses.";
+    let egress = "herald's own ActivityPub actor, which destinations.fedi asks for, is served only where its setting is made: the fastly layer resolves names out of herald's sight, so the actor reads no key and delivers to no inbox until HERALD_EGRESS_GUARDED is true; set it once the host's egress refuses private, loopback and link-local addresses.";
     assert!(
         unset.notes.iter().any(|note| note == egress),
         "{:?}",
@@ -298,7 +298,7 @@ fn each_layer_says_what_asks_it_for_rounds_and_where_the_schedule_disagrees() {
             "{asked} as often as [schedule] says, which asks for nothing there itself."
         ))
     );
-    let rounded = "HERALD_ROUND_SECRET: rounds of polling and housekeeping is served only where its setting is made: on the fastly layer a round runs only when a request holding HERALD_ROUND_SECRET asks for it, and none is set.".to_owned();
+    let rounded = "rounds of polling and housekeeping, which HERALD_ROUND_SECRET asks for, is served only where its setting is made: on the fastly layer a round runs only when a request holding HERALD_ROUND_SECRET asks for it, and none is set.".to_owned();
     assert!(notes(&config(""), fastly()).contains(&rounded));
     let scheduled = Layer {
         name: "scheduled",

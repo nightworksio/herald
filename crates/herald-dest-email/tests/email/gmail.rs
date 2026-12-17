@@ -88,7 +88,7 @@ fn a_refresh_token_is_exchanged_once_and_its_token_carries_each_part_whole() {
         );
         assert_eq!(
             header(upload, "Authorization").as_deref(),
-            Some("Bearer [REDACTED:the Gmail sender's token]")
+            Some("Bearer [REDACTED:GMAIL_SENDER_TOKEN]")
         );
         let message = body(upload);
         assert!(

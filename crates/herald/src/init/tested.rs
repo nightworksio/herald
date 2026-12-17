@@ -111,8 +111,8 @@ async fn posting(
     connect: Connect<'_>,
     (out, command, named): (&mut dyn Write, &str, &str),
 ) -> u8 {
-    let (within, scrubber, _) = crate::guarded(config, vars, connect);
-    let out = &mut Scrubbing::new(out, scrubber);
+    let (within, scrubber, _, handed) = crate::guarded(config, vars, connect);
+    let out = &mut Scrubbing::new(out, scrubber).handing(handed);
     let mut first = config.clone();
     first.routes.truncate(1);
     let (lines, code) =
