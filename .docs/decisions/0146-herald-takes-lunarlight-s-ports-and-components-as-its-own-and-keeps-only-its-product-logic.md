@@ -597,6 +597,11 @@ the decisions above say:
   punctuation, and a `\` at the end, are kept as written, where herald
   dropped them. The committed gallery holds neither, and is unchanged.
   Accepted by the owner (2026-12-17).
+- **A feed entry past the limits keeps its lines.** An entry's plain
+  text is read by `lunarlight_markdown::text_flattened`; where an entry
+  is past the reader's limits and is read as text alone, its paragraphs
+  and list items keep their own lines, where herald joined them into
+  one. Accepted by the owner (2026-12-17).
 
 ## Alternatives
 

@@ -167,31 +167,25 @@ fn a_tag_that_never_ends_or_opens_nothing_is_text() {
 }
 
 #[test]
-fn plain_text_drops_tags_and_collapses_whitespace() {
+fn plain_text_is_every_word_on_one_line() {
     assert_eq!(
-        plain("<b>Hello</b>,\n <i>world</i>&nbsp;&amp; <br>all<p>x</p>"),
+        plain("<b>Hello</b>,\n <i>world</i>&nbsp;&amp; <br>all<p>x</p><script>y</script>"),
         "Hello, world & all x"
     );
-}
-
-#[test]
-fn plain_text_reads_past_comments_declarations_attributes_and_dropped_elements() {
     assert_eq!(
-        plain("<!DOCTYPE html><?xml x?><!-- hidden -->a<script>b</script>c"),
-        "ac"
+        plain(&("<div>".repeat(500) + "deep <i>text</i>")),
+        "deep text"
     );
-    assert_eq!(plain("<p title=\"a > b\" data-x='c' d=e f>x</p>"), "x");
-    assert_eq!(plain("a < b <1> <p class=\"x"), "a < b <1> <p class=\"x");
-    assert_eq!(plain("<p =x / >y</p ><SCRIPT>z"), "y");
-    assert_eq!(plain("a<!-- never closed"), "a");
-    assert_eq!(plain("a<!never closed"), "a");
-    assert_eq!(plain("<svg>x</SVG >y"), "y");
 }
 
 #[test]
 fn html_past_its_bytes_or_nested_too_deep_is_shown_as_its_plain_text() {
     assert_eq!(within("<b>x</b> & <i>y</i>", 64), "**x** & *y*");
     assert_eq!(within("<b>x</b> & <i>y</i>", 5), "x \\& y");
+    assert_eq!(
+        within("<p>a</p><script>b</script><ul><li>c &amp; d</li></ul>", 5),
+        "a\n\n\\- c \\& d"
+    );
     let nested = |depth: usize| {
         format!(
             "{}<b>x</b>{}",
@@ -265,10 +259,4 @@ fn a_dropped_element_closes_whatever_case_it_is_written_in() {
     assert_eq!(markdown("<p>a</p><script>never closed"), "a");
     assert_eq!(markdown("<script>a</b><b></script>after"), "after");
     assert_eq!(markdown("a <b c=d then <i>e</i>"), "a **e**");
-}
-
-#[test]
-fn a_quoted_value_is_read_past_with_its_closing_quote_and_no_further() {
-    assert_eq!(plain("<p a=\"x\"=\"y>z\">t</p>"), "z\">t");
-    assert_eq!(plain("<p a='x'='y>z'>t</p>"), "z'>t");
 }
