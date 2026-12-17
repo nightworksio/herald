@@ -14,6 +14,7 @@ fn webfinger_names_an_actor_herald_serves_by_its_account_or_its_id() {
     for query in [
         "resource=acct%3Aphp-mutation-gate%40herald.example",
         "rel=self&resource=acct:php-mutation-gate@herald.example",
+        "resource=acct:php-mutation-gate@HERALD.example",
         "resource=https%3A%2F%2Fherald.example%2Fusers%2Fphp-mutation-gate",
     ] {
         let asked = Inbound {
@@ -26,16 +27,24 @@ fn webfinger_names_an_actor_herald_serves_by_its_account_or_its_id() {
         assert_eq!(found["subject"], "acct:php-mutation-gate@herald.example");
         assert_eq!(found["links"][0]["href"], ACTOR);
     }
+    let nobody = Inbound {
+        query: Some("resource=acct:nobody@herald.example"),
+        ..get("/.well-known/webfinger")
+    };
+    assert_eq!(world.answer(&nobody).reply.status, 404);
     for query in [
         None,
-        Some("resource=acct:nobody@herald.example"),
+        Some("rel=self"),
         Some("resource=%zz"),
+        Some("resource=acct:nobody@herald.example&resource=acct:php-mutation-gate@herald.example"),
     ] {
         let asked = Inbound {
             query,
             ..get("/.well-known/webfinger")
         };
-        assert_eq!(world.answer(&asked).reply.status, 404, "{query:?}");
+        let answered = world.answer(&asked);
+        assert_eq!(answered.reply.status, 400, "{query:?}");
+        assert!(answered.refused.is_some(), "{query:?}");
     }
 }
 

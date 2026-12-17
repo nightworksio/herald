@@ -84,7 +84,7 @@ mod waits;
 mod withdrawal;
 mod wording;
 
-pub use activity::{ACTIVITY_JSON, SIGNED, Signing, public_pem, signature_header, signing};
+pub use activity::{SIGNED, Signing, public_pem, signature_header, signing};
 pub use activity_record::{
     ActivityBounds, ActivityDay, Halted, Happened, Happening, OUTCOMES, OfRepository, OnPull,
     PressAnswer, RefusedRequests, Routed, Routing, RunKind, UNROUTED, Unadmitted,

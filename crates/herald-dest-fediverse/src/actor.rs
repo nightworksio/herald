@@ -1,13 +1,11 @@
 use std::fmt;
 
-use herald_core::ACTIVITY_JSON;
 use herald_core::itself::USER_AGENT;
+use lunarlight_activitypub::media::{ACTIVITY_JSON, STREAMS};
 use lunarlight_http::{Method, Request};
 use lunarlight_secret::SecretText;
 use lunarlight_url::{Host, Url};
 use serde_json::Value;
-
-use crate::activitypub::STREAMS;
 
 /// The types of the actors whose documents list their keys.
 const ACTORS: [&str; 5] = ["Person", "Service", "Application", "Group", "Organization"];

@@ -1,12 +1,14 @@
 use herald_core::itself::USER_AGENT;
 use herald_core::status;
 use herald_core::{
-    ACTIVITY_JSON, ActorName, Address, Addressed, Announcement, Bullet, Declined, Emphases, Entry,
-    Escape, Facts, Features, Fences, Heading, Limits, Links, Markup, Measure, MentionStyle, Pins,
-    Profile, Sent, Step, Threads, Waits, signature_header, signing,
+    ActorName, Address, Addressed, Announcement, Bullet, Declined, Emphases, Entry, Escape, Facts,
+    Features, Fences, Heading, Limits, Links, Markup, Measure, MentionStyle, Pins, Profile, Sent,
+    Step, Threads, Waits, signature_header, signing,
 };
 use herald_ports::{Answered as _, Answering as _, Unread, public_half, signature};
 use jiff::Timestamp;
+use lunarlight_activitypub::media::ACTIVITY_JSON;
+use lunarlight_activitypub::webfinger::Jrd;
 use lunarlight_crypto::{Algorithm, CryptoError, Signer};
 use lunarlight_http::{Http, Method, Response};
 use lunarlight_secret::{Secret, SecretText};
@@ -258,8 +260,8 @@ impl ActivityPub {
 
     /// What WebFinger answers for the actor.
     #[must_use]
-    pub fn finger(&self) -> String {
-        webfinger(&self.domain, &self.origin, &self.route.actor).to_string()
+    pub fn finger(&self) -> Jrd {
+        webfinger(&self.domain, &self.origin, &self.route.actor)
     }
 
     /// `announcement`'s Note, as herald serves it at its id.

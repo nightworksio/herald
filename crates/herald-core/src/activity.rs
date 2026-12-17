@@ -8,7 +8,7 @@ use crate::inbound::Addressed;
 /// The headers a delivery's signature covers, as Mastodon requires them.
 pub const SIGNED: &str = "(request-target) host date digest content-type";
 /// The media type an activity is sent and served as.
-pub const ACTIVITY_JSON: &str = "application/activity+json";
+pub(crate) const ACTIVITY_JSON: &str = "application/activity+json";
 /// `body`'s SHA-256, in base64, as `Digest: SHA-256=<it>` carries it.
 #[must_use]
 pub(crate) fn body_sha256(body: &[u8]) -> String {

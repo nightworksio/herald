@@ -107,7 +107,7 @@ fn an_actor_served_under_a_base_names_every_id_under_it_and_keeps_its_handle() {
         "https://herald.example/herald/users/php-mutation-gate"
     );
     assert_eq!(based.domain(), DOMAIN);
-    let finger: serde_json::Value = serde_json::from_str(&based.finger()).unwrap();
+    let finger: serde_json::Value = serde_json::from_str(&based.finger().to_json()).unwrap();
     assert_eq!(finger["subject"], "acct:php-mutation-gate@herald.example");
     assert_eq!(
         finger["links"][0]["href"],
@@ -326,7 +326,10 @@ fn its_documents_name_the_actor_its_key_and_its_inboxes() {
     assert_eq!(lines[3], "-----END PUBLIC KEY-----");
     assert!(pem.ends_with('\n'));
     assert_eq!(
-        webfinger(DOMAIN, DOMAIN, "php-mutation-gate"),
+        serde_json::from_str::<serde_json::Value>(
+            &webfinger(DOMAIN, DOMAIN, "php-mutation-gate").to_json()
+        )
+        .unwrap(),
         json!({
             "subject": "acct:php-mutation-gate@herald.example",
             "aliases": [ACTOR],
@@ -658,8 +661,10 @@ fn the_actor_serves_its_own_document_webfinger_and_notes() {
             .to_string(),
         "the key BAD is refused here: its size, or a number in it, is not one this implementation signs, verifies, agrees or seals with"
     );
-    let finger: serde_json::Value = serde_json::from_str(&actor.finger()).unwrap();
-    assert_eq!(finger, webfinger(DOMAIN, DOMAIN, "php-mutation-gate"));
+    assert_eq!(
+        actor.finger(),
+        webfinger(DOMAIN, DOMAIN, "php-mutation-gate")
+    );
     let announcement = announcement();
     let published: serde_json::Value = serde_json::from_str(&actor.note(&announcement)).unwrap();
     assert_eq!(

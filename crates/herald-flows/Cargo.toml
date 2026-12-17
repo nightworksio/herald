@@ -26,6 +26,7 @@ herald-sources-app.workspace = true
 herald-wire.workspace = true
 herald-store-markers.workspace = true
 jiff.workspace = true
+lunarlight-activitypub.workspace = true
 lunarlight-ci.workspace = true
 lunarlight-clock.workspace = true
 lunarlight-crypto.workspace = true

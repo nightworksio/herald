@@ -2,13 +2,15 @@
 //! documents, Notes, outboxes, followers, inboxes and WebFinger.
 
 use herald_core::status;
-use herald_core::{ACTIVITY_JSON, Addressed, DestinationName, Key};
+use herald_core::{Addressed, DestinationName, Key};
 use herald_kinds::Federates;
 use herald_peers::discovery::ACCOUNT;
 use herald_ports::{Keyring, Notes, Outboxed, Store, StoreError, Subscriptions};
+use lunarlight_activitypub::media::{ACTIVITY_JSON, JRD_JSON};
+use lunarlight_activitypub::webfinger::{Resource, asked};
 use lunarlight_clock::Clock;
 use lunarlight_crypto::{CryptoError, Signer, Verifier};
-use lunarlight_http::{Http, percent};
+use lunarlight_http::Http;
 
 use super::discovery::instance;
 use super::jobs::Job;
@@ -17,9 +19,6 @@ use super::{Inbound, Serving};
 use crate::acting::{Found, Standing, Wanted, found};
 use crate::prepare::Connected;
 use crate::verification::{Checking, activity_verified, admitted};
-
-/// What WebFinger answers as.
-const JRD: &str = "application/jrd+json";
 
 /// What a request to an actor's inbox is kept as sent to.
 const INBOX: &str = "inbox";
@@ -52,32 +51,29 @@ pub(super) fn domain<'a, H>(connected: &'a Connected<H>, host: &str) -> Option<&
 /// What WebFinger answers for the resource `inbound` asks for: the
 /// instance, by `acct:herald@<domain>` or its domain's URL, with the actor
 /// named `herald` on its domain beside it where one is served; or an actor
-/// herald serves, as `acct:<actor>@<domain>` or as its id.
+/// herald serves, as `acct:<actor>@<domain>` or as its id. A query naming
+/// no resource, one more than once, or one that is no account or URL is
+/// refused 400, as RFC 7033 (section 4.2) asks.
 pub(super) async fn fingered<S: Store, C: Clock, G, V, H, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     inbound: &Inbound<'_>,
 ) -> Answered {
-    let resource = inbound
-        .query
-        .unwrap_or_default()
-        .split('&')
-        .find_map(|pair| pair.strip_prefix("resource="))
-        .and_then(|resource| percent::decode_text(resource).ok())
-        .unwrap_or_default();
+    let resource = match asked(inbound.query.unwrap_or_default()) {
+        Ok((resource, _)) => resource,
+        Err(error) => return refusal(status::BAD_REQUEST, error.to_string()),
+    };
     let instance =
         instance(serving, inbound.host()).filter(|instance| instance.named_by(&resource));
-    let wanted = match &instance {
-        Some(instance) => Wanted::Named {
+    let wanted = match (&instance, &resource) {
+        (Some(instance), _) => Wanted::Named {
             name: ACCOUNT,
             host: instance.domain,
         },
-        None => resource
-            .strip_prefix("acct:")
-            .and_then(|account| account.rsplit_once('@'))
-            .map_or(Wanted::Id(&resource), |(name, host)| Wanted::Named {
-                name,
-                host,
-            }),
+        (None, Resource::Account(account)) => Wanted::Named {
+            name: account.user(),
+            host: account.host(),
+        },
+        (None, Resource::Url { url, .. }) => Wanted::Id(url),
     };
     let now = serving.ports.clock.now();
     let served = found(serving.connected, serving.ports.store, wanted, now).await;
@@ -85,16 +81,18 @@ pub(super) async fn fingered<S: Store, C: Clock, G, V, H, P, K>(
         return match served {
             Ok(Found::Acting(acting)) if acting.standing != Standing::Gone => replied(
                 status::OK,
-                JRD,
-                instance.finger(Some(&acting.actor().finger())),
+                JRD_JSON,
+                instance.finger(Some(&acting.actor().finger())).to_json(),
             ),
-            Ok(_) => replied(status::OK, JRD, instance.finger(None)),
+            Ok(_) => replied(status::OK, JRD_JSON, instance.finger(None).to_json()),
             Err(error) => refusal(status::UNAVAILABLE, error.to_string()),
         };
     }
     match served {
         Ok(Found::Acting(acting)) if acting.standing == Standing::Gone => gone(),
-        Ok(Found::Acting(acting)) => replied(status::OK, JRD, acting.actor().finger()),
+        Ok(Found::Acting(acting)) => {
+            replied(status::OK, JRD_JSON, acting.actor().finger().to_json())
+        }
         Ok(Found::Ambiguous(why)) => text_reply(status::NOT_FOUND, &why),
         Ok(Found::Missing) => missing("such actor"),
         Err(error) => refusal(status::UNAVAILABLE, error.to_string()),

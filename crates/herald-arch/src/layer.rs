@@ -140,6 +140,7 @@ const PORTS: &[&str] = &[
 /// The outside crates the flows layer may name.
 const FLOWS: &[&str] = &[
     "futures-util",
+    "lunarlight-activitypub",
     "jiff",
     "lunarlight-ci",
     "lunarlight-clock",
@@ -190,6 +191,7 @@ const TESTING: &[&str] = &[
 /// The outside crates the kits layer may name.
 const KITS: &[&str] = &[
     "jiff",
+    "lunarlight-activitypub",
     "lunarlight-aws",
     "lunarlight-clock",
     "lunarlight-crypto",
@@ -232,6 +234,7 @@ const SOURCES: &[&str] = &[
 /// The outside crates the destinations layer may name.
 const DESTINATIONS: &[&str] = &[
     "jiff",
+    "lunarlight-activitypub",
     "lunarlight-ci",
     "lunarlight-crypto",
     "lunarlight-http",

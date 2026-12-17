@@ -1,3 +1,4 @@
+use lunarlight_activitypub::media::ACTIVITY_JSON;
 use serde_json::{Value, json};
 
 use super::*;
@@ -54,18 +55,24 @@ fn webfinger_finds_the_instance_by_its_account_or_its_domain() {
         "https://herald.example",
         "https://herald.example/",
     ] {
-        assert!(INSTANCE.named_by(named), "{named}");
+        assert!(
+            INSTANCE.named_by(&Resource::parse(named).unwrap()),
+            "{named}"
+        );
     }
     for other in [
         "acct:gate@herald.example",
         "acct:herald@other.example",
         "https://herald.example/users/gate",
-        "",
+        "http://herald.example/",
     ] {
-        assert!(!INSTANCE.named_by(other), "{other}");
+        assert!(
+            !INSTANCE.named_by(&Resource::parse(other).unwrap()),
+            "{other}"
+        );
     }
     assert_eq!(
-        read(&INSTANCE.finger(None)),
+        read(&INSTANCE.finger(None).to_json()),
         json!({
             "subject": "acct:herald@herald.example",
             "aliases": ["https://herald.example/"],
@@ -92,16 +99,11 @@ fn followed<'a>(finger: &'a Value, kind: &str) -> Vec<&'a str> {
 
 #[test]
 fn an_actor_under_the_instance_s_account_is_linked_after_the_instance_which_stays_its_json() {
-    let actor = json!({
-        "subject": "acct:herald@herald.example",
-        "aliases": ["https://herald.example/herald/users/herald"],
-        "links": [{
-            "rel": "self",
-            "type": "application/activity+json",
-            "href": "https://herald.example/herald/users/herald",
-        }],
-    });
-    let both = read(&INSTANCE.finger(Some(&actor.to_string())));
+    let id = "https://herald.example/herald/users/herald";
+    let actor = Jrd::new("acct:herald@herald.example")
+        .alias(id)
+        .link(Link::new(SELF).typed(ACTIVITY_JSON).to(id));
+    let both = read(&INSTANCE.finger(Some(&actor)).to_json());
     assert_eq!(
         both,
         json!({
@@ -126,15 +128,14 @@ fn an_actor_under_the_instance_s_account_is_linked_after_the_instance_which_stay
         followed(&both, "application/activity+json"),
         ["https://herald.example/herald/users/herald"]
     );
-    let alone = read(&INSTANCE.finger(None));
+    let alone = read(&INSTANCE.finger(None).to_json());
     assert_eq!(followed(&alone, "application/json"), [INSTANCE.discovery()]);
     assert_eq!(
         followed(&alone, "application/activity+json"),
         Vec::<&str>::new()
     );
-    for unlinked in ["{}", "[]", "no JSON"] {
-        assert_eq!(read(&INSTANCE.finger(Some(unlinked))), alone, "{unlinked}");
-    }
+    let unlinked = Jrd::new("acct:herald@herald.example");
+    assert_eq!(read(&INSTANCE.finger(Some(&unlinked)).to_json()), alone);
 }
 
 #[test]

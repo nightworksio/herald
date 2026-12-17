@@ -678,30 +678,23 @@ the decisions above say:
   setting is made name their key after the feature (`keeping records in
   sqlite, which store.kind asks for, cannot be served: …`), so no key
   stands where a credential's would. Decided by the owner (2026-12-16).
-
-### Open for the owner
-
-Each of these is a difference a swap makes that the owner has not yet
-decided on; each says what herald now does, and the recommendation.
-
 - **Canonical JSON breaks a tie as RFC 8785 does.** herald's canonical
   JSON is `lunarlight_json`'s: a double that lies halfway between two
   shortest decimals is written with its last digit even, as RFC 8785
   lists (`1424953923781206.25` is written `1424953923781206.2`), where
   herald could write the other; and an integer no double holds is
   refused as `an integer reads as a double written otherwise`, without
-  the number. Recommended: accept; herald's own envelopes carry no such
-  double.
+  the number. Accepted by the owner (2026-12-17).
 - **A proof is Lunarlight's `eddsa-jcs-2022`.** A document with an
   `@context` carries it in its proof's members as the cryptosuite asks
   (herald's own documents have none, so none of their bytes change); the
   proved text keeps the document's members in the order `serde_json`
   wrote them, with `proof` after them, so the static log's `.sig` file
-  and a pushed envelope's body list `proof` last; a proof whose `created`
-  or `expires` is no string is refused; the refusals are Lunarlight's
-  (`the document carries no proof`, `the proof is for another purpose`,
-  `the proof does not say when it was made`). Recommended: accept; the
-  signed bytes are the canonical form, unchanged.
+  and a pushed envelope's body list `proof` last; a proof whose
+  `created` or `expires` is no string is refused; the refusals are
+  Lunarlight's (`the document carries no proof`, `the proof is for
+  another purpose`, `the proof does not say when it was made`). Accepted
+  by the owner (2026-12-17).
 - **A message signature is Lunarlight's RFC 9421.** herald signs with
   the same parameters in the same order, so its signatures are
   unchanged. A signature it is shown is read by RFC 9651's grammar and
@@ -711,12 +704,31 @@ decided on; each says what herald now does, and the recommendation.
   signature has no base); a folded field line is unfolded; the target
   URI's path and query are signed as sent, where `Address` read them,
   and one naming a user is refused. A field `fields` cannot write in a
-  structured field (a key id past ASCII) is refused where it was written.
-  The refusals are Lunarlight's words, but for `the message carries no
-  signature tagged herald` and `the signature names no key`, which stay
-  herald's; a URL that is no address with a host is refused as `the
-  request's target is not an absolute URI with a host and no user
-  information`. Recommended: accept.
+  structured field (a key id past ASCII) is refused where it was
+  written. The refusals are Lunarlight's words, but for `the message
+  carries no signature tagged herald` and `the signature names no key`,
+  which stay herald's; a URL that is no address with a host is refused
+  as `the request's target is not an absolute URI with a host and no
+  user information`. Accepted by the owner (2026-12-17).
+- **WebFinger and NodeInfo are Lunarlight's.** A WebFinger query is read
+  by `lunarlight_activitypub::webfinger::asked`: as a form, so `+` reads
+  as a space; a query naming no `resource`, naming it twice, or naming
+  one that is neither an `acct:` account nor an `http(s)` URL on a host
+  name is refused 400, as RFC 7033 (section 4.2) asks, where herald
+  answered 404 as no such actor; and an account's host is read in lower
+  case, so `acct:cli@HERALD.example` finds the actor
+  `acct:cli@herald.example` does. The answer is
+  `lunarlight_activitypub`'s `Jrd`, and the NodeInfo links document its
+  `nodeinfo::links`: the same members, written subject, aliases, links,
+  and each link's `rel`, `type`, `href`, in RFC 7033's order, where
+  `serde_json` wrote them sorted. Accepted by the owner (2026-12-17).
+
+### Open for the owner
+
+Each of these is a difference a swap makes that the owner has not yet
+decided on; each says what herald now does, and the recommendation.
+
+None is open.
 
 ## Alternatives
 

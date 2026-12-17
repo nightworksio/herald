@@ -340,6 +340,7 @@ dependencies = [
  "herald-kinds",
  "herald-ports",
  "jiff",
+ "lunarlight-activitypub",
  "lunarlight-crypto",
  "lunarlight-http",
  "lunarlight-secret",
@@ -430,6 +431,7 @@ dependencies = [
  "herald-store-markers",
  "herald-wire",
  "jiff",
+ "lunarlight-activitypub",
  "lunarlight-ci",
  "lunarlight-clock",
  "lunarlight-crypto",
@@ -490,6 +492,7 @@ dependencies = [
  "herald-core",
  "herald-ports",
  "jiff",
+ "lunarlight-activitypub",
  "lunarlight-clock",
  "lunarlight-crypto",
  "lunarlight-http",
@@ -545,6 +548,7 @@ version = "0.3.1"
 dependencies = [
  "herald-core",
  "jiff",
+ "lunarlight-activitypub",
  "lunarlight-crypto",
  "lunarlight-http",
  "lunarlight-json",
@@ -985,6 +989,22 @@ name = "log"
 version = "0.4.35"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
+
+[[package]]
+name = "lunarlight-activitypub"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=ab2f7b32bcd1eb7b36016eb33926f81475397b38#ab2f7b32bcd1eb7b36016eb33926f81475397b38"
+dependencies = [
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-crypto",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-lines",
+ "lunarlight-secret",
+ "lunarlight-signature",
+ "lunarlight-url",
+]
 
 [[package]]
 name = "lunarlight-aws"

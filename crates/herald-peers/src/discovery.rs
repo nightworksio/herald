@@ -4,6 +4,9 @@
 use std::net::Ipv4Addr;
 
 use herald_core::{Address, domain};
+use lunarlight_activitypub::nodeinfo::links;
+use lunarlight_activitypub::webfinger::{Jrd, Link, Resource, SELF};
+use lunarlight_http::media::JSON;
 use serde_json::{Map, Value, json};
 
 use crate::keys::{KeySet, Rotation, Unkeyed, Unrotated, WELL_KNOWN, rotation};
@@ -16,24 +19,11 @@ pub const INBOX: &str = "/inbox/";
 pub const API_VERSION: u32 = 1;
 /// The account WebFinger finds the instance by, before `@<domain>`.
 pub const ACCOUNT: &str = "herald";
-/// Where NodeInfo lists the documents it serves.
-pub const NODEINFO_LINKS: &str = "/.well-known/nodeinfo";
 /// Where herald serves its NodeInfo document.
 pub const NODEINFO: &str = "/nodeinfo/2.1";
-/// The NodeInfo schema herald answers by.
-const NODEINFO_SCHEMA: &str = "http://nodeinfo.diaspora.software/ns/schema/2.1";
 /// What a NodeInfo document is, as `Content-Type` names it.
 pub const NODEINFO_JSON: &str =
     "application/json; profile=\"http://nodeinfo.diaspora.software/ns/schema/2.1#\"";
-/// What a discovery document is, as `Content-Type` and WebFinger name it.
-const JSON: &str = "application/json";
-/// The relation of a WebFinger link to the document the resource is.
-const SELF: &str = "self";
-/// The other URLs a WebFinger document names its resource by.
-const ALIASES: &str = "aliases";
-/// The links a WebFinger document, or NodeInfo's list of its documents,
-/// lists.
-const LINKS: &str = "links";
 /// The protocol NodeInfo names where herald serves ActivityPub actors.
 const ACTIVITYPUB: &str = "activitypub";
 /// The feature the discovery document names where the instance serves
@@ -165,51 +155,44 @@ impl Instance<'_> {
     /// Whether WebFinger's `resource` names the instance: its account or
     /// its domain's own URL.
     #[must_use]
-    pub fn named_by(&self, resource: &str) -> bool {
-        resource == format!("acct:{ACCOUNT}@{}", self.domain)
-            || resource.trim_end_matches('/') == format!("https://{}", self.domain)
+    pub fn named_by(&self, resource: &Resource) -> bool {
+        match resource {
+            Resource::Account(account) => {
+                account.user() == ACCOUNT && account.host() == self.domain
+            }
+            Resource::Url { url, .. } => {
+                url.trim_end_matches('/') == format!("https://{}", self.domain)
+            }
+        }
     }
 
     /// What WebFinger answers for the instance: its discovery document as
     /// its `self` link of type `application/json`, and the aliases and
-    /// links of `actor` after its own, where `actor` is the WebFinger
-    /// document, as JSON, of an actor served under the instance's account
+    /// links of `actor` after its own, where `actor` is what WebFinger
+    /// answers for an actor served under the instance's account
     /// (ADR-0044).
     #[must_use]
-    pub fn finger(&self, actor: Option<&str>) -> String {
-        let actor: Value = actor
-            .and_then(|actor| serde_json::from_str(actor).ok())
-            .unwrap_or_default();
-        let actors = |key: &str| {
-            actor
-                .get(key)
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-                .cloned()
+    pub fn finger(&self, actor: Option<&Jrd>) -> Jrd {
+        let own = Jrd::new(&format!("acct:{ACCOUNT}@{}", self.domain))
+            .alias(&format!("https://{}/", self.domain))
+            .link(Link::new(SELF).typed(JSON).to(&self.discovery()));
+        let Some(actor) = actor else {
+            return own;
         };
-        let mut aliases = vec![json!(format!("https://{}/", self.domain))];
-        aliases.extend(actors(ALIASES));
-        let mut links = vec![json!({ "rel": SELF, "type": JSON, "href": self.discovery() })];
-        links.extend(actors(LINKS));
-        json!({
-            "subject": format!("acct:{ACCOUNT}@{}", self.domain),
-            ALIASES: aliases,
-            LINKS: links,
-        })
-        .to_string()
+        let aliased = actor
+            .aliases()
+            .iter()
+            .fold(own, |jrd, alias| jrd.alias(alias));
+        actor
+            .links()
+            .iter()
+            .fold(aliased, |jrd, link| jrd.link(link.clone()))
     }
 
     /// Where its NodeInfo document is.
     #[must_use]
     pub fn nodeinfo_links(&self) -> String {
-        json!({
-            LINKS: [{
-                "rel": NODEINFO_SCHEMA,
-                "href": format!("https://{}{}{NODEINFO}", self.domain, self.base),
-            }],
-        })
-        .to_string()
+        links(&format!("https://{}{}{NODEINFO}", self.domain, self.base))
     }
 
     /// Its NodeInfo document, counting `actors` ActivityPub actors served
