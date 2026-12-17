@@ -108,14 +108,18 @@ pub fn utc_day(at: Timestamp) -> String {
 }
 
 /// How many requests a peer made in the window of its rate that began at
-/// `start`; and, of a peer's own window, how many of its requests refused
-/// past its rate have their nonces kept, and until when it is held.
+/// `start`, and whether the window refused one past the rate yet; and, of
+/// a peer's own window, how many of its requests refused past its rate
+/// have their nonces kept, and until when it is held.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Window {
     /// When the window began.
     pub start: Timestamp,
     /// How many requests it let through.
     pub count: u32,
+    /// Whether it refused a request past the rate yet.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub past: bool,
     /// The requests refused past the rate whose nonces are kept, where any
     /// are.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -146,28 +150,6 @@ pub enum Refusing {
 }
 
 impl Window {
-    /// It after one more request at `at`, a window lasting `seconds`: a
-    /// new window where this one is over. It counts past any rate, so the
-    /// first request past one is told apart from the rest.
-    #[must_use]
-    pub fn counted(self, at: Timestamp, seconds: i64) -> Self {
-        let window = if at.as_second() >= self.start.as_second().saturating_add(seconds)
-            || at < self.start
-        {
-            Self {
-                start: at,
-                count: 0,
-                ..self
-            }
-        } else {
-            self
-        };
-        Self {
-            count: window.count.saturating_add(1),
-            ..window
-        }
-    }
-
     /// Whether the peer is held at `at`.
     #[must_use]
     pub fn holds(&self, at: Timestamp) -> bool {
@@ -284,56 +266,6 @@ mod tests {
         let long = format!("{}é", "a".repeat(Audited::NAMED_MOST - 1));
         assert_eq!(Audited::named(&long), "a".repeat(Audited::NAMED_MOST - 1));
         assert_eq!(Audited::named(&"b".repeat(300)).len(), Audited::NAMED_MOST);
-    }
-
-    #[test]
-    fn a_window_counts_each_request_until_it_is_over() {
-        let first = Window {
-            start: at(100),
-            ..Window::default()
-        };
-        let two = first.counted(at(100), 60).counted(at(159), 60);
-        assert_eq!(
-            two,
-            Window {
-                start: at(100),
-                count: 2,
-                ..Window::default()
-            }
-        );
-        assert_eq!(two.counted(at(100), 60).count, 3);
-        assert_eq!(
-            two.counted(at(160), 60),
-            Window {
-                start: at(160),
-                count: 1,
-                ..Window::default()
-            }
-        );
-        assert_eq!(
-            two.counted(at(99), 60),
-            Window {
-                start: at(99),
-                count: 1,
-                ..Window::default()
-            }
-        );
-        let full = Window {
-            start: at(100),
-            count: u32::MAX,
-            ..Window::default()
-        };
-        assert_eq!(full.counted(at(101), 60).count, u32::MAX);
-        let held = Window {
-            held: Some(at(500)),
-            refused: Some(Refusals {
-                start: at(100),
-                count: 1,
-            }),
-            ..full
-        };
-        let reopened = held.counted(at(400), 60);
-        assert_eq!((reopened.held, reopened.refused), (held.held, held.refused));
     }
 
     #[test]

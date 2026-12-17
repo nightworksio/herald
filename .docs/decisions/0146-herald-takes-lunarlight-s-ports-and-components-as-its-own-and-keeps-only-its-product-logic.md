@@ -606,6 +606,12 @@ the decisions above say:
   written by Lunarlight's Markdown render, which escapes `<` and `&` in
   text and leaves `>`, where herald wrote `&gt;`; a browser shows the
   same page. Accepted by the owner (2026-12-17).
+- **A peer's window is Lunarlight's tally.** The count of what a peer
+  sent in its window is stepped by `lunarlight_store::Tally`: a window
+  whose start is ahead of the clock is judged as it is written, a record
+  keeps the count of the window before it as `past`, and a record over
+  its rate written before this change says its first refusal once more.
+  Accepted by the owner (2026-12-17).
 
 ## Alternatives
 

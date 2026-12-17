@@ -251,6 +251,7 @@ pub(super) async fn audits<S: Published>(store: &S, checks: &mut Checks) -> Resu
     let window = Window {
         start: super::NOON,
         count: 1,
+        past: false,
         refused: None,
         held: None,
     };
@@ -265,6 +266,7 @@ pub(super) async fn audits<S: Published>(store: &S, checks: &mut Checks) -> Resu
     let counted = Window {
         start: super::NOON,
         count: 2,
+        past: true,
         refused: Some(herald_core::Refusals {
             start: super::NOON,
             count: 3,

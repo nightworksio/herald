@@ -150,6 +150,7 @@ const FLOWS: &[&str] = &[
     "lunarlight-redact",
     "lunarlight-secret",
     "lunarlight-socket",
+    "lunarlight-store",
 ];
 
 /// The outside crates the composition layer may name.

@@ -34,6 +34,7 @@ lunarlight-rand.workspace = true
 lunarlight-redact.workspace = true
 lunarlight-secret.workspace = true
 lunarlight-socket.workspace = true
+lunarlight-store = { workspace = true, features = ["limit"] }
 
 [dev-dependencies]
 herald-dest-discord.workspace = true
@@ -60,7 +61,6 @@ herald-store-repo-variables.workspace = true
 herald-store-sqlite.workspace = true
 herald-testing.workspace = true
 jiff.workspace = true
-lunarlight-store.workspace = true
 pollster.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync", "test-util", "time"] }

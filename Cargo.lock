@@ -3187,8 +3187,11 @@ version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?rev=ab2f7b32bcd1eb7b36016eb33926f81475397b38#ab2f7b32bcd1eb7b36016eb33926f81475397b38"
 dependencies = [
  "jiff",
+ "lunarlight-backoff",
+ "lunarlight-clock",
  "lunarlight-port",
  "lunarlight-secret",
+ "serde_json",
 ]
 
 [[package]]
