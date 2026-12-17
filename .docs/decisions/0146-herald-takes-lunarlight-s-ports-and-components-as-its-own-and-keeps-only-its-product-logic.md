@@ -602,6 +602,10 @@ the decisions above say:
   is past the reader's limits and is read as text alone, its paragraphs
   and list items keep their own lines, where herald joined them into
   one. Accepted by the owner (2026-12-17).
+- **The gallery's site writes `>` as it is.** The site's pages are
+  written by Lunarlight's Markdown render, which escapes `<` and `&` in
+  text and leaves `>`, where herald wrote `&gt;`; a browser shows the
+  same page. Accepted by the owner (2026-12-17).
 
 ## Alternatives
 

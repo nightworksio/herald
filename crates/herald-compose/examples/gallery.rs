@@ -25,7 +25,7 @@ fn main() -> Result<(), String> {
         }
         [flag, directory] if flag == "--site" => written(
             Path::new(directory),
-            site(&committed::read(Path::new(GALLERY), "")?),
+            site(&committed::read(Path::new(GALLERY), "")?)?,
         ),
         _ => Err("usage: gallery [--site <directory>]".to_owned()),
     }

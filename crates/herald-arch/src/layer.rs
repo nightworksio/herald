@@ -167,7 +167,6 @@ const COMPOSITION: &[&str] = &[
     "lunarlight-socket",
     "lunarlight-store",
     "lunarlight-xml",
-    "pulldown-cmark",
     "serde_json",
     "url",
 ];
