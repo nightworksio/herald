@@ -4,7 +4,7 @@
 //! for (ADR-0064).
 
 use herald_config::{Config, Oidc, Replay, Rotation};
-use herald_peers::multibase::ed25519_public;
+use herald_peers::keys::ed25519_public;
 use herald_ports::{Cursors, Published};
 use jiff::Timestamp;
 

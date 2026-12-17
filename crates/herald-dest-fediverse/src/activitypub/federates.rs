@@ -4,6 +4,7 @@ use herald_core::Sent;
 use herald_kinds::{Activity, Federates, Inboxes, Reached};
 use herald_ports::{Boxed, Unread};
 use jiff::Timestamp;
+use lunarlight_activitypub::webfinger::Jrd;
 use lunarlight_crypto::{CryptoError, DynSigner};
 use lunarlight_http::DynHttp;
 use serde_json::Value;
@@ -41,7 +42,7 @@ impl Federates for ActivityPub {
         Self::id(self)
     }
 
-    fn finger(&self) -> String {
+    fn finger(&self) -> Jrd {
         Self::finger(self)
     }
 

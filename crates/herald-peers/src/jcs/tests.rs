@@ -88,6 +88,7 @@ fn doubles_are_written_as_ecmascript_writes_them() {
         (123.0, "123"),
         (1e30, "1e+30"),
         (1.25e30, "1.25e+30"),
+        (1_424_953_923_781_206.2, "1424953923781206.2"),
     ] {
         assert_eq!(double(value), text, "{value:e}");
     }
@@ -119,19 +120,7 @@ fn an_integer_read_as_a_double_written_otherwise_has_no_canonical_form() {
         (json!(36_028_797_018_963_966_u64), "36028797018963966"),
         (json!(1_152_921_504_606_846_976_u64), "1152921504606846976"),
     ] {
-        let refused = canonical(&value);
-        assert_eq!(
-            refused,
-            Err(Uncanonical::Inexact {
-                number: number.to_owned()
-            })
-        );
-        assert_eq!(
-            refused.err().map(|why| why.to_string()).unwrap_or_default(),
-            format!(
-                "the integer {number} reads as a double written otherwise, so it has no canonical JSON form; write it as a string"
-            )
-        );
+        assert_eq!(canonical(&value), Err(Kind::Inexact), "{number}");
     }
 }
 

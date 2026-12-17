@@ -755,7 +755,7 @@ impl Federation {
     pub const SIGNED_FOR_ALLOWED: SignedDuration = SignedDuration::from_mins(20);
     /// The most bytes a peer's signature field may hold where `fields` is
     /// absent.
-    pub const FIELDS: usize = herald_peers::message::FIELD_MOST;
+    pub const FIELDS: usize = lunarlight_signature::message::MOST_FIELD_BYTES;
     /// The most bytes a config may let a signature field hold: four times
     /// the default.
     pub const FIELDS_ALLOWED: usize = Self::FIELDS * 4;

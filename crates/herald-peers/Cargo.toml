@@ -1,6 +1,6 @@
 [package]
 name = "herald-peers"
-description = "What herald instances say to each other, sans I/O: canonical JSON, integrity proofs, HTTP message signatures and key sets"
+description = "What herald instances say to each other, sans I/O: herald's profile of Lunarlight's canonical JSON, integrity proofs and HTTP message signatures, and key sets"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,7 +12,11 @@ publish.workspace = true
 [dependencies]
 herald-core.workspace = true
 jiff.workspace = true
+lunarlight-activitypub.workspace = true
 lunarlight-crypto.workspace = true
+lunarlight-http.workspace = true
+lunarlight-json.workspace = true
+lunarlight-signature.workspace = true
 serde_json = { workspace = true, features = ["float_roundtrip"] }
 
 [dev-dependencies]

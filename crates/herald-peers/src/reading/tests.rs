@@ -387,10 +387,9 @@ fn every_refusal_reads_as_a_sentence() {
         r#"{{"id":"{FEED}","items":[{{"sequence":1,"envelope":{{"n":9007199254740993}}}}]}}"#
     );
     let refused = page(inexact.as_bytes(), FEED).unwrap_err();
-    assert!(matches!(refused, Unread::Uncanonical(_)));
-    assert!(
-        refused
-            .to_string()
-            .starts_with("the integer 9007199254740993")
+    assert_eq!(refused, Unread::Uncanonical(Kind::Inexact));
+    assert_eq!(
+        refused.to_string(),
+        "an envelope on the feed's page has no canonical JSON form: an integer reads as a double written otherwise"
     );
 }

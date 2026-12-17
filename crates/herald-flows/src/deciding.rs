@@ -16,12 +16,13 @@ use herald_core::{
     Answer, Decided, Key, Pull, Question, Row, Unread, Visibility, decided, pull_identity, rows,
     state,
 };
-use herald_models::{Asked, Model, bedrock};
+use herald_models::{Asked, Model};
 use herald_ports::{Answering as _, Decisions, Store};
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
 use lunarlight_crypto::Signer;
 use lunarlight_http::{Http, Request};
+use lunarlight_llm::BEDROCK_SERVICE;
 
 use crate::announce::Ports;
 use crate::merging::with_left;
@@ -203,14 +204,15 @@ async fn asked<H: Http>(
     questions: &[Question<'_>],
     now: Timestamp,
 ) -> Option<BTreeMap<String, Answer>> {
-    match (model.model.asked(input, questions), asking) {
-        (Asked::Sent(request), Asking::Http(http)) => {
-            let response = http.answer(sign(&model.model, request, now)?).await.ok()?;
-            model.model.answers(&response, questions).ok()
+    match (model.model.asked(input, questions).ok()?, asking) {
+        (Asked::Sent(sent), Asking::Http(http)) => {
+            let request = sign(&model.model, sent.request().clone(), now)?;
+            let response = http.answer(request).await.ok()?;
+            sent.answers(&response).ok()
         }
-        (Asked::Bound(inference), Asking::Bound(infer)) => {
-            let answered = infer.infer_boxed(inference).await.ok()?;
-            model.model.answered(&answered, questions).ok()
+        (Asked::Bound(bound), Asking::Bound(infer)) => {
+            let answered = infer.infer_boxed(bound.inference()).await.ok()?;
+            bound.answers(&answered).ok()
         }
         (Asked::Sent(_) | Asked::Bound(_), _) => None,
     }
@@ -228,7 +230,7 @@ fn sign(model: &Model, request: Request, now: Timestamp) -> Option<Request> {
         secret_access_key: &keys.secret_access_key,
         session_token: keys.session_token.as_ref(),
         region: &keys.region,
-        service: bedrock::SERVICE,
+        service: BEDROCK_SERVICE,
     };
-    signed(request, Some(herald_core::media::JSON), &[], &signing, now).ok()
+    signed(request, None, &[], &signing, now).ok()
 }

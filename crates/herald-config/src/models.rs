@@ -25,7 +25,7 @@ pub struct ModelConfig {
     pub model: String,
     /// Its key, where it takes one.
     pub key: Option<SecretRef>,
-    /// The header its key goes in, where not `Authorization: Bearer`.
+    /// The header its key is sent in alone, where not its kind's own.
     pub header: Option<String>,
     /// Whether it may be given a private or internal repository's data.
     pub private: bool,
@@ -117,8 +117,10 @@ pub(crate) struct ModelFile {
     /// Its key, where it takes one; a "bedrock" model's is a Bedrock API
     /// key, sent in place of a signature.
     pub(crate) key: Option<SecretRef>,
-    /// The header its key goes in, such as "api-key"; `Authorization:
-    /// Bearer` where absent and the preset names none.
+    /// The header its key is sent in alone, such as "api-key"; where
+    /// absent, the preset's, or else its kind's own: `x-api-key` for
+    /// "anthropic", `x-goog-api-key` for "gemini", and `Authorization:
+    /// Bearer` for the others.
     pub(crate) header: Option<String>,
     /// Whether it may be given a private or internal repository's data,
     /// which no model is, on this machine or elsewhere, unless it says
@@ -132,8 +134,7 @@ pub(crate) struct ModelFile {
     /// The most bytes of its answer read: 65536 where absent.
     pub(crate) most: Option<NonZeroUsize>,
     /// The most tokens it answers within, where its kind takes a cap, as
-    /// every kind but "typesafe" and "openai-compatible" does: 4096 where
-    /// absent.
+    /// every kind but "typesafe" does: 4096 where absent.
     pub(crate) tokens: Option<NonZeroU32>,
     /// The region a "bedrock" model is reached in, such as "eu-west-1", in
     /// any partition, such as "us-gov-west-1" or "cn-north-1".

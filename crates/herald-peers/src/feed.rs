@@ -5,11 +5,12 @@ use std::fmt;
 
 use herald_core::{Event, KindSpec, RELEASE_LINK, Size, Visibility, unreserved};
 use jiff::Timestamp;
+use lunarlight_json::Kind;
+use lunarlight_signature::proof::PROOF;
 use serde_json::{Map, Value, json};
 
 use crate::discovery::{API, Instance, address};
-use crate::jcs::{Uncanonical, canonical};
-use crate::proof::PROOF;
+use crate::jcs::canonical;
 
 mod shown;
 
@@ -47,7 +48,7 @@ pub const PROJECT_MOST: usize = Size::KIB;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Unenveloped {
     /// The event has no canonical form.
-    Uncanonical(Uncanonical),
+    Uncanonical(Kind),
     /// The envelope takes more than the bytes it may hold even with its
     /// body cut: how many it would take, and how many it may.
     Oversized {
@@ -90,7 +91,9 @@ impl Long {
 impl fmt::Display for Unenveloped {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Uncanonical(why) => why.fmt(f),
+            Self::Uncanonical(kind) => {
+                write!(f, "the event has no canonical JSON form: {kind}")
+            }
             Self::Oversized { bytes, most } => write!(
                 f,
                 "the event's envelope takes {bytes} bytes with its body cut, more than the {most} it may"

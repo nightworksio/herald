@@ -3,9 +3,10 @@
 //! and the request it answers.
 
 use herald_core::{DestinationName, Feed};
-use herald_peers::digest::content_digest;
-use herald_peers::message::{Component, Message, presented};
+use herald_peers::message::{Message, presented};
 use herald_ports::Published as _;
+use lunarlight_signature::digest::Hash;
+use lunarlight_signature::message::Component;
 use serde_json::{Value, json};
 
 use super::*;
@@ -95,25 +96,32 @@ fn signed_over(answered: &Answered, inbound: &Inbound<'_>, url: &str) -> Vec<Com
     let shown = presented(&message, 8192).unwrap();
     assert_eq!(
         header(answered, "content-digest"),
-        Some(content_digest(&answered.reply.body).as_str())
+        Some(Hash::Sha256.field(&answered.reply.body).as_str())
     );
     assert_eq!(
-        shown.covered.keyid,
+        shown.keyid(),
         herald_peers::keys::method("herald.example", &NEW_KEY)
     );
-    assert_eq!(shown.covered.expires - shown.covered.created, 300);
-    assert_eq!(shown.covered.nonce, None);
+    let input = shown.input();
     assert_eq!(
-        shown.signature,
+        input
+            .expires()
+            .unwrap()
+            .duration_since(input.created().unwrap()),
+        jiff::SignedDuration::from_mins(5)
+    );
+    assert_eq!(input.nonce(), None);
+    assert_eq!(
+        shown.signature(),
         [
             b"Ed25519|".as_slice(),
             NEW_KEY.as_slice(),
             b"|",
-            &shown.base
+            shown.base()
         ]
         .concat()
     );
-    shown.covered.components
+    input.components().to_vec()
 }
 
 fn request_parts() -> [Component; 2] {
@@ -243,7 +251,7 @@ fn an_answer_that_cannot_be_signed_is_refused() {
     assert_eq!(answered.reply.status, 500);
     assert_eq!(
         answered.refused.as_deref(),
-        Some("the message's URL https://not a host/v1/other names no host")
+        Some("the request's target is not an absolute URI with a host and no user information")
     );
     for (key, why) in [("HERALD_KEY_RSA", RSA_NO_ED25519), ("BAD", BAD_UNREAD)] {
         let text = format!(

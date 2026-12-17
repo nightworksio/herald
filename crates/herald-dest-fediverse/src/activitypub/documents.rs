@@ -1,15 +1,13 @@
-use herald_core::{ACTIVITY_JSON, Announcement, digest, itself, media, public_pem, safe_url};
+use herald_core::{Announcement, digest, itself, media, public_pem, safe_url};
 use jiff::Timestamp;
+use lunarlight_activitypub::media::{ACTIVITY_JSON, PUBLIC, STREAMS};
+use lunarlight_activitypub::webfinger::{Jrd, Link, SELF};
 use serde_json::{Value, json};
 
 use super::options::{ActorRouteOptions, Audience};
 
-/// The `ActivityStreams` context.
-pub(crate) const STREAMS: &str = "https://www.w3.org/ns/activitystreams";
 /// The security context, which names `publicKey`.
 const SECURITY: &str = "https://w3id.org/security/v1";
-/// Everyone, as `ActivityStreams` addresses them.
-const AS_PUBLIC: &str = "https://www.w3.org/ns/activitystreams#Public";
 
 /// The id of the actor `actor` served at `origin`: its domain, and the path
 /// herald is served under.
@@ -63,13 +61,11 @@ pub fn actor_document(origin: &str, actor: &str, public: &[u8], manual: bool) ->
 /// What WebFinger answers for `acct:<actor>@<domain>`, of the actor served
 /// at `origin`.
 #[must_use]
-pub fn webfinger(domain: &str, origin: &str, actor: &str) -> Value {
+pub fn webfinger(domain: &str, origin: &str, actor: &str) -> Jrd {
     let id = actor_id(origin, actor);
-    json!({
-        "subject": format!("acct:{actor}@{domain}"),
-        "aliases": [id],
-        "links": [{ "rel": "self", "type": ACTIVITY_JSON, "href": id }],
-    })
+    Jrd::new(&format!("acct:{actor}@{domain}"))
+        .alias(&id)
+        .link(Link::new(SELF).typed(ACTIVITY_JSON).to(&id))
 }
 
 /// The HTML of `announcement`: its title in bold, every part, and its link.
@@ -98,8 +94,8 @@ fn content(announcement: &Announcement) -> String {
 /// it off the public timelines.
 fn addressed(id: &str, audience: Audience) -> (Value, Value) {
     match audience {
-        Audience::Public => (json!([AS_PUBLIC]), json!([followers(id)])),
-        Audience::Unlisted => (json!([followers(id)]), json!([AS_PUBLIC])),
+        Audience::Public => (json!([PUBLIC]), json!([followers(id)])),
+        Audience::Unlisted => (json!([followers(id)]), json!([PUBLIC])),
     }
 }
 

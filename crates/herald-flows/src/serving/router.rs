@@ -4,10 +4,12 @@
 use herald_core::{allowed, status};
 use herald_kinds::Endpoint;
 use herald_pages::{CRAB, CRAB_PNG, MARK, MARK_PNG};
-use herald_peers::discovery::{API, NODEINFO, NODEINFO_LINKS};
+use herald_peers::discovery::{API, NODEINFO};
 use herald_peers::keys::WELL_KNOWN;
 use herald_ports::{Keyring, Store};
 use herald_records::STORE;
+use lunarlight_activitypub::nodeinfo::WELL_KNOWN as NODEINFO_LINKS;
+use lunarlight_activitypub::webfinger::WELL_KNOWN as WEBFINGER;
 use lunarlight_clock::Clock;
 use lunarlight_crypto::{Sealer, Signer, Verifier};
 use lunarlight_http::{Http, percent};
@@ -38,8 +40,6 @@ pub(crate) const APP_HOOKS: &str = "/hooks/app/";
 pub const PROJECTS: &str = "/api/projects/";
 /// The root of herald's base, as [`under`] names it.
 const ROOT: &str = "/";
-/// Where WebFinger is asked.
-const WEBFINGER: &str = "/.well-known/webfinger";
 /// The inbox every actor herald serves shares.
 const SHARED_INBOX: &str = "/inbox";
 /// Where herald's actors are served, before an actor's name.

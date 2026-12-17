@@ -5,7 +5,7 @@ use std::num::NonZeroU32;
 
 use herald_config::{Config, Peer, Rotation, load};
 use herald_core::{Per, Rate};
-use herald_peers::multibase::ed25519_public;
+use herald_peers::keys::ed25519_public;
 
 fn nothing(_: &str) -> Result<String, String> {
     Err("no file".to_owned())

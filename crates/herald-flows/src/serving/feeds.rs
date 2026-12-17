@@ -6,14 +6,16 @@ use std::iter::once;
 
 use herald_core::{DestinationName, Feed, allowed, media, status};
 use herald_peers::answer::{CONTENT_TYPE, ETAG};
-use herald_peers::digest::{CONTENT_DIGEST, content_digest};
 use herald_peers::feed::{BEFORE, FEEDS, Listed, Page, tag};
 use herald_peers::keys::method;
-use herald_peers::message::{Component, Covered, Message};
+use herald_peers::message::{Covered, Message};
 use herald_ports::{Published, Store};
+use jiff::Timestamp;
 use lunarlight_clock::Clock;
 use lunarlight_crypto::{Algorithm, Signer, Verifier};
 use lunarlight_http::{Http, percent};
+use lunarlight_signature::digest::{CONTENT_DIGEST, Hash};
+use lunarlight_signature::message::Component;
 
 use super::discovery::{instance, public_keys};
 use super::inbox::{INBOX, pushed};
@@ -135,7 +137,7 @@ pub(super) async fn signed<S, C: Clock, G: Signer, V, H, P, K>(
     let reply = &mut answered.reply;
     reply
         .headers
-        .push((CONTENT_DIGEST.to_owned(), content_digest(&reply.body)));
+        .push((CONTENT_DIGEST.to_owned(), Hash::Sha256.field(&reply.body)));
     match signature(serving, inbound, &answered.reply).await {
         Ok(fields) => {
             answered.reply.headers.extend(fields);
@@ -169,12 +171,12 @@ async fn signature<S, C: Clock, G: Signer, V, H, P, K>(
         let fields: Vec<(String, String)> = once((CONTENT_TYPE.to_owned(), reply.kind.to_owned()))
             .chain(reply.headers.iter().cloned())
             .collect();
-        let now = serving.ports.clock.now().as_second();
-        let lasts = serving.config.federation.signed_for.as_secs();
+        let now = serving.ports.clock.now();
+        let lasts = serving.config.federation.signed_for;
         let covered = Covered {
             components: covered(&reply.headers),
             created: now,
-            expires: now.saturating_add(lasts),
+            expires: now.saturating_add(lasts).unwrap_or(Timestamp::MAX),
             nonce: None,
             keyid: method(domain, public),
         };
@@ -193,7 +195,7 @@ async fn signature<S, C: Clock, G: Signer, V, H, P, K>(
         let signature = herald_ports::signature(signer, Algorithm::Ed25519, key, &base)
             .await
             .map_err(said)?;
-        carried = Ok(covered.fields(&signature));
+        carried = covered.fields(&signature).map_err(said);
     }
     carried
 }
@@ -207,7 +209,7 @@ pub(super) fn said(error: impl std::fmt::Display) -> String {
 /// and body's digest, its entity tag where it has one, and the method and
 /// URL of the request it answers.
 fn covered(headers: &[(String, String)]) -> Vec<Component> {
-    let field = |name: &str| Component::Field(name.to_owned());
+    let field = Component::field;
     let tagged = headers
         .iter()
         .any(|(name, _)| name == ETAG)
@@ -220,8 +222,8 @@ fn covered(headers: &[(String, String)]) -> Vec<Component> {
     .into_iter()
     .chain(tagged)
     .chain([
-        Component::Request(Box::new(Component::Method)),
-        Component::Request(Box::new(Component::TargetUri)),
+        Component::Method.of_request(),
+        Component::TargetUri.of_request(),
     ])
     .collect()
 }

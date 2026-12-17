@@ -1,8 +1,8 @@
 use herald_compose::{Host as _, KvAt, SqlAt};
 use herald_config::{Files as _, Reach, UNCONTAINED, Unread, Within};
 use herald_ports::{
-    Answered as _, Answering as _, Base, Binding, InferError, Inference, Outbound, opened_with,
-    out_of_reach, public_half, sealed_with, signature, verified,
+    Answered as _, Answering as _, Base, Binding, Outbound, opened_with, out_of_reach, public_half,
+    sealed_with, signature, verified,
 };
 use herald_records::KvRecords;
 use herald_testing::{kv_conformance, store_conformance};
@@ -15,6 +15,7 @@ use lunarlight_crypto::{
 use lunarlight_crypto::{decode_base64, encode_base64};
 use lunarlight_egress::{Outward, Policy};
 use lunarlight_http::{Http as _, HttpError, Method, Request, UnansweredKind};
+use lunarlight_llm::{Api, Ask, Kind, Limits, Message, Schema};
 use lunarlight_rand::Random as _;
 use lunarlight_secret::{Secret, SecretError, SecretText, Secrets as _};
 use lunarlight_store::{Answer, Dialect, Kv as _, Sql as _, Statement, Value, Versionstamp};
@@ -514,37 +515,50 @@ async fn a_binding_the_host_has_runs_its_models_and_one_it_lacks_is_refused() {
     let hosted = hosted();
     let ai = hosted.inference(Binding::WorkersAi("AI")).unwrap();
     assert_eq!(format!("{ai:?}"), "JsAi");
-    let asked = |model: &str, most| Inference {
-        model: model.to_owned(),
-        inputs: br#"{"messages":[1,2]}"#.to_vec(),
-        tokens: 8,
-        most,
+    let schema = Schema::new(serde_json::json!({
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+    }))
+    .unwrap();
+    let asked = |model: &str, most| {
+        Api::workers_ai()
+            .limits(Limits::new().answer(most))
+            .infer(
+                &Ask::new(model, schema.clone(), 8)
+                    .system("told")
+                    .message(Message::user("asked")),
+            )
+            .unwrap()
     };
     assert_eq!(
-        ai.infer_boxed(asked("m", 100)).await,
+        ai.infer_boxed(&asked("m", 100)).await,
         Ok(br#"{"response":{"model":"m","asked":2}}"#.to_vec())
     );
     assert_eq!(
-        ai.infer_boxed(asked("m", 36)).await,
+        ai.infer_boxed(&asked("m", 36)).await,
         Ok(br#"{"response":{"model":"m","asked":2}}"#.to_vec())
     );
     assert_eq!(
-        ai.infer_boxed(asked("m", 35)).await,
-        Err(InferError::TooLarge { most: 35 })
+        ai.infer_boxed(&asked("m", 35)).await.unwrap_err().reason(),
+        Kind::TooLong
     );
-    for failing in [
-        asked("down", 100),
-        asked("cyclic", 100),
-        Inference {
-            inputs: b"{".to_vec(),
-            ..asked("m", 100)
-        },
-    ] {
-        assert!(matches!(
-            ai.infer_boxed(failing).await,
-            Err(InferError::Failed { .. })
-        ));
+    for failing in [asked("down", 100), asked("cyclic", 100)] {
+        assert_eq!(
+            ai.infer_boxed(&failing).await.unwrap_err().reason(),
+            Kind::ServerError
+        );
     }
+    assert!(
+        ai.infer_boxed(
+            &Api::spin()
+                .infer(&Ask::new("m", schema.clone(), 8).message(Message::user("asked")))
+                .unwrap()
+        )
+        .await
+        .is_err()
+    );
     assert_eq!(
         hosted
             .inference(Binding::WorkersAi("NONE"))

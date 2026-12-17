@@ -13,6 +13,7 @@ publish.workspace = true
 herald-core.workspace = true
 herald-ports.workspace = true
 jiff.workspace = true
+lunarlight-activitypub.workspace = true
 lunarlight-clock.workspace = true
 lunarlight-crypto.workspace = true
 lunarlight-http.workspace = true

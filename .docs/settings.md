@@ -2163,7 +2163,7 @@ The models tasks ask, by name: each a decision model or a server speaking OpenAI
 | `models.<name>.access_key_id.secret` | string | The secret's name. |
 | `models.<name>.base` | string | Its API's base, such as `http://127.0.0.1:11434/v1`; the preset's where absent, and required where it has none. A "bedrock" model's is its region's endpoint where absent. |
 | `models.<name>.binding` | string | The Worker's binding a "workers-ai" model is reached through, such as "AI", in place of Workers AI's REST API; it takes neither a base nor a key. |
-| `models.<name>.header` | string | The header its key goes in, such as "api-key"; `Authorization: Bearer` where absent and the preset names none. |
+| `models.<name>.header` | string | The header its key is sent in alone, such as "api-key"; where absent, the preset's, or else its kind's own: `x-api-key` for "anthropic", `x-goog-api-key` for "gemini", and `Authorization: Bearer` for the others. |
 | `models.<name>.insecure` | boolean | Whether it may be reached over plain HTTP at an address that is not this machine's, which doctor names. |
 | `models.<name>.key` | table | Its key, where it takes one; a "bedrock" model's is a Bedrock API key, sent in place of a signature. |
 | `models.<name>.key.secret` | string | The secret's name. |
@@ -2176,7 +2176,7 @@ The models tasks ask, by name: each a decision model or a server speaking OpenAI
 | `models.<name>.secret_access_key.secret` | string | The secret's name. |
 | `models.<name>.session_token` | table | The secret holding a session token, sent where it is set; `AWS_SESSION_TOKEN` where absent. |
 | `models.<name>.session_token.secret` | string | The secret's name. |
-| `models.<name>.tokens` | integer | The most tokens it answers within, where its kind takes a cap, as every kind but "typesafe" and "openai-compatible" does: 4096 where absent. |
+| `models.<name>.tokens` | integer | The most tokens it answers within, where its kind takes a cap, as every kind but "typesafe" does: 4096 where absent. |
 
 ## `peers`
 

@@ -8,9 +8,8 @@ use std::ops::Range;
 
 use herald_aws::{ACCESS_KEY_ID, SECRET_ACCESS_KEY, SESSION_TOKEN, endpoint};
 use herald_core::{Address, Options, SecretRef};
-use herald_models::{
-    MOST_ANSWER, MOST_TOKENS, Speaks, TYPESAFE_BASE, WORKERS_AI, anthropic, bedrock, gemini, named,
-};
+use herald_models::{MOST_ANSWER, MOST_TOKENS, Speaks, WORKERS_AI, bedrock, named};
+use lunarlight_llm::{ANTHROPIC_API, BEDROCK_ENDPOINT, GEMINI_API, TYPESAFE_API};
 
 use super::{Loader, Value, list};
 use crate::models::{BedrockConfig, MOST_ASKED, ModelConfig, ModelFile, Task, TaskFile};
@@ -43,7 +42,7 @@ fn loopback(base: &Address) -> bool {
 
 impl Loader<'_> {
     /// How the model of `kind`, at `path`, is spoken to, its base where the
-    /// kind names one, and the header its key goes in by default.
+    /// kind names one, and the header a preset sends its key in alone.
     fn spoken(
         &mut self,
         file: &ModelFile,
@@ -51,10 +50,10 @@ impl Loader<'_> {
     ) -> Option<(Speaks, &'static str, Option<&'static str>)> {
         let kind = file.kind.get_ref().as_str();
         match (kind, named(kind)) {
-            (TYPESAFE, _) => Some((Speaks::TypeSafe, TYPESAFE_BASE, None)),
+            (TYPESAFE, _) => Some((Speaks::TypeSafe, TYPESAFE_API, None)),
             (OPENAI_COMPATIBLE, _) => Some((Speaks::OpenAi, "", None)),
-            (ANTHROPIC, _) => Some((Speaks::Anthropic, anthropic::BASE, Some(anthropic::HEADER))),
-            (GEMINI, _) => Some((Speaks::Gemini, gemini::BASE, Some(gemini::HEADER))),
+            (ANTHROPIC, _) => Some((Speaks::Anthropic, ANTHROPIC_API, None)),
+            (GEMINI, _) => Some((Speaks::Gemini, GEMINI_API, None)),
             (BEDROCK, _) => Some((Speaks::Bedrock, "", None)),
             (SPIN, _) => Some((Speaks::Spin, "", None)),
             (WORKERS_AI, _) if file.binding.is_some() => Some((Speaks::WorkersAi, "", None)),
@@ -183,7 +182,7 @@ impl Loader<'_> {
             secret_access_key: secret(file.secret_access_key.as_ref(), SECRET_ACCESS_KEY),
             session_token: secret(file.session_token.as_ref(), SESSION_TOKEN),
         };
-        Ok(Some((config, endpoint(bedrock::ENDPOINT, region))))
+        Ok(Some((config, endpoint(BEDROCK_ENDPOINT, region))))
     }
 
     /// Whether the model `file` at `path`, its table at `span`, names only

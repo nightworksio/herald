@@ -12,7 +12,7 @@ use herald_peers::feed::{Envelope, identity, shows, withdrawn};
 use herald_peers::jcs::canonical;
 use herald_peers::keys::Key as PublicKey;
 use herald_peers::keys::method;
-use herald_peers::proof::unproved;
+use herald_peers::proof::{proved, unproved};
 use herald_ports::{Ledger, Published, Store, Versioned, Written, public_half, signature};
 use lunarlight_crypto::{Algorithm, Signer};
 use lunarlight_secret::Secret;
@@ -269,7 +269,7 @@ impl<S: Store, C: lunarlight_clock::Clock, G: Signer, H> Run<'_, S, C, G, H> {
         let signature = signature(self.ports.signer, Algorithm::Ed25519, key, ready.message())
             .await
             .map_err(unprovable)?;
-        Ok(ready.proved(&signature))
+        proved(&ready, &signature).map_err(unprovable)
     }
 }
 

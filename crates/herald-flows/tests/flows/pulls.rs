@@ -9,14 +9,14 @@ use herald_config::{Config, Uses, load};
 use herald_core::{Cursor, SourceName};
 use herald_flows::{Connected, Outcome, Ports, Remembered, Stop, Sweep, Swept, poll, prepare};
 use herald_peers::answer::{CONTENT_TYPE, ETAG, demanded};
-use herald_peers::digest::{CONTENT_DIGEST, content_digest};
-use herald_peers::keys::{KeySet, method};
-use herald_peers::message::{Component, Covered, Message};
-use herald_peers::multibase::ed25519_public;
+use herald_peers::keys::{KeySet, ed25519_public, method};
+use herald_peers::message::{Covered, Message};
 use herald_peers::proof;
 use herald_ports::Cursors;
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner, FakeVerifier, fake_ed25519};
 use lunarlight_http::{Headers, Response};
+use lunarlight_signature::digest::{CONTENT_DIGEST, Hash};
+use lunarlight_signature::message::Component;
 use serde_json::{Value, json};
 
 use crate::harness::{Failing, NOON, Script, healthy};
@@ -159,18 +159,17 @@ pub(crate) fn answered(
     let body = body.as_bytes().to_vec();
     let mut headers = vec![
         (CONTENT_TYPE.to_owned(), "application/json".to_owned()),
-        (CONTENT_DIGEST.to_owned(), content_digest(&body)),
+        (CONTENT_DIGEST.to_owned(), Hash::Sha256.field(&body)),
     ];
     let mut components = demanded().to_vec();
     if let Some(etag) = etag {
         headers.push((ETAG.to_owned(), etag.to_owned()));
-        components.push(Component::Field(ETAG.to_owned()));
+        components.push(Component::field(ETAG));
     }
-    let now = NOON.as_second();
     let covered = Covered {
         components,
-        created: now,
-        expires: now + 300,
+        created: NOON,
+        expires: NOON + jiff::SignedDuration::from_mins(5),
         nonce: None,
         keyid: method(DOMAIN, key),
     };
@@ -181,7 +180,7 @@ pub(crate) fn answered(
         fields: &headers,
     };
     let base = covered.base(&message).unwrap();
-    headers.extend(covered.fields(&fake_ed25519(key, &base)));
+    headers.extend(covered.fields(&fake_ed25519(key, &base)).unwrap());
     Response::new(status, Headers::received(headers), body)
 }
 
@@ -199,7 +198,7 @@ pub(crate) fn proved_at(
 ) -> Value {
     let unproved = proof::unproved(envelope, &method(domain, key), created).unwrap();
     let signature = fake_ed25519(key, unproved.message());
-    unproved.proved(&signature)
+    proof::proved(&unproved, &signature).unwrap()
 }
 
 /// The envelope of the release `identity`, made by the instance whose

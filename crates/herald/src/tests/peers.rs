@@ -1,22 +1,18 @@
 use herald_crypto::{RingSigner, SystemRandom};
 use herald_peers::answer::{CONTENT_TYPE, demanded};
-use herald_peers::digest::{CONTENT_DIGEST, content_digest};
 use herald_peers::discovery::Instance;
-use herald_peers::keys::{Key, KeySet, fingerprint, method};
+use herald_peers::keys::{Key, KeySet, ed25519_public, fingerprint, method};
 use herald_peers::message::Covered;
-use herald_peers::multibase::ed25519_public;
 use herald_ports::{public_half, signature};
 use lunarlight_crypto::Algorithm;
 use lunarlight_crypto::encode_base64;
 use lunarlight_http::{Headers, Response};
 use lunarlight_secret::Secret;
+use lunarlight_signature::digest::{CONTENT_DIGEST, Hash};
 
 use super::world::*;
 use crate::*;
 
-const PKCS8_ED25519: [u8; 16] = [
-    0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20,
-];
 pub(super) const NEWER: &str =
     include_str!("../../../herald-crypto/fixtures/ed25519-rfc9421-seed.test.hex");
 pub(super) const OLDER: &str =
@@ -26,7 +22,7 @@ const DISCOVERY: &str = "https://herald.peer.example/.well-known/herald";
 
 pub(super) fn seeded(seed: &str) -> Secret<String> {
     let der = [
-        &PKCS8_ED25519[..],
+        &lunarlight_crypto::ED25519_PKCS8_PREFIX[..],
         &lunarlight_crypto::decode_hex(seed.trim()).unwrap(),
     ]
     .concat();
@@ -71,13 +67,13 @@ fn served(seeds: &[&str], sequence: u64) -> Response {
     let body = instance.document(&set.document(DOMAIN), &[]).into_bytes();
     let mut headers = vec![
         (CONTENT_TYPE.to_owned(), "application/json".to_owned()),
-        (CONTENT_DIGEST.to_owned(), content_digest(&body)),
+        (CONTENT_DIGEST.to_owned(), Hash::Sha256.field(&body)),
     ];
-    let now = jiff::Timestamp::now().as_second();
+    let now = jiff::Timestamp::now();
     let covered = Covered {
         components: demanded().to_vec(),
         created: now,
-        expires: now + 300,
+        expires: now + jiff::SignedDuration::from_mins(5),
         nonce: None,
         keyid: method(DOMAIN, &set.keys[0]),
     };
@@ -95,7 +91,7 @@ fn served(seeds: &[&str], sequence: u64) -> Response {
         &base,
     ))
     .unwrap();
-    headers.extend(covered.fields(&signature));
+    headers.extend(covered.fields(&signature).unwrap());
     Response::new(200, Headers::received(headers), body)
 }
 

@@ -8931,7 +8931,7 @@
           }
         },
         "header": {
-          "description": "The header its key goes in, such as \"api-key\"; `Authorization:\nBearer` where absent and the preset names none.",
+          "description": "The header its key is sent in alone, such as \"api-key\"; where\nabsent, the preset's, or else its kind's own: `x-api-key` for\n\"anthropic\", `x-goog-api-key` for \"gemini\", and `Authorization:\nBearer` for the others.",
           "type": [
             "string",
             "object"
@@ -9011,7 +9011,7 @@
           "$ref": "#/$defs/SecretRef"
         },
         "tokens": {
-          "description": "The most tokens it answers within, where its kind takes a cap, as\nevery kind but \"typesafe\" and \"openai-compatible\" does: 4096 where\nabsent.",
+          "description": "The most tokens it answers within, where its kind takes a cap, as\nevery kind but \"typesafe\" does: 4096 where absent.",
           "type": "integer",
           "format": "uint32",
           "minimum": 1

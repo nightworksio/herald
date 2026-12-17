@@ -3,11 +3,10 @@
 //! its WebFinger account, and NodeInfo (ADR-0044).
 
 use herald_core::{PublishedKeys, itself, media, status};
-use herald_keys::{ED25519_LENGTH, ed25519_of};
+use herald_keys::ed25519_of;
 use herald_peers::discovery::{Instance, NODEINFO_JSON};
 use herald_peers::feed::Envelope;
-use herald_peers::keys::{KeySet, method};
-use herald_peers::multibase::ed25519_public;
+use herald_peers::keys::{Key, KeySet, ed25519_public, method};
 use herald_peers::proof;
 use herald_ports::{Published, Store, StoreError, Written, public_half, signature};
 use jiff::Timestamp;
@@ -99,8 +98,9 @@ pub(crate) async fn proved_set<G: Signer>(
         && let Ok(unproved) = proof::unproved(&keys, &method(domain, public), now)
         && let Ok(signature) =
             signature(signer, Algorithm::Ed25519, secret, unproved.message()).await
+        && let Ok(proved) = proof::proved(&unproved, &signature)
     {
-        keys = unproved.proved(&signature);
+        keys = proved;
     }
     keys
 }
@@ -124,7 +124,7 @@ pub(super) fn feeds<'a, S, C, G, V, H, P, K>(
 /// The instance's Ed25519 public keys, newest first.
 pub(super) async fn public_keys<S, C, G: Signer, V, H, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
-) -> Result<Vec<[u8; ED25519_LENGTH]>, String> {
+) -> Result<Vec<Key>, String> {
     publics(serving.ports.signer, &serving.connected.instance).await
 }
 
@@ -132,7 +132,7 @@ pub(super) async fn public_keys<S, C, G: Signer, V, H, P, K>(
 pub(crate) async fn publics<G: Signer>(
     signer: &G,
     instance: &[Secret<String>],
-) -> Result<Vec<[u8; ED25519_LENGTH]>, String> {
+) -> Result<Vec<Key>, String> {
     let mut keys = Vec::new();
     for key in instance {
         let spki = public_half(signer, Algorithm::Ed25519, key)

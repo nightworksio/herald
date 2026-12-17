@@ -249,7 +249,7 @@ fn an_actor_federates_under_its_own_names() {
     assert_eq!(Federates::domain(&gate), DOMAIN);
     assert_eq!(Federates::id(&gate), ACTOR);
     assert_eq!(Federates::finger(&gate), gate.finger());
-    let finger: Value = serde_json::from_str(&Federates::finger(&gate)).unwrap();
+    let finger: Value = serde_json::from_str(&Federates::finger(&gate).to_json()).unwrap();
     assert_eq!(finger["subject"], "acct:gate@herald.example");
     assert_eq!(Federates::first_page(&gate), FIRST);
     assert_eq!(FIRST, "true");

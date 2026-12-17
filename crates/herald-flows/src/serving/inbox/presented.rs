@@ -9,7 +9,6 @@
 use herald_config::{Peer, Replay, Taking};
 use herald_core::{Audited, SourceName};
 use herald_kinds::{PublicKey, Trust};
-use herald_peers::digest::content_digest;
 use herald_peers::discovery::Instance;
 use herald_peers::feed::{Envelope, identity, made_at};
 use herald_peers::keys::method;
@@ -18,6 +17,7 @@ use herald_ports::{Store, signature};
 use jiff::Timestamp;
 use lunarlight_crypto::{Algorithm, DynVerifier, Signer, Verifier};
 use lunarlight_http::Http;
+use lunarlight_signature::digest::Hash;
 
 use super::super::discovery::publics;
 use super::super::{Inbound, Serving};
@@ -91,7 +91,7 @@ pub(super) async fn judged<S: Store, C, G: Signer, V: Verifier, H: Http, P: Http
             .ok()
             .map(|envelope| Audited::named(identity(envelope)))
             .filter(|identity| !identity.is_empty()),
-        digest: content_digest(inbound.body),
+        digest: Hash::Sha256.field(inbound.body),
     };
     match counted(serving, (peer, Peer::RATE), now).await {
         Ok(Counted::Within) => {}
@@ -149,7 +149,7 @@ async fn proved<S, C, G: Signer, V, H, P, K>(
     )
     .await
     .map_err(unproven)?;
-    Ok((ready.proved(&signature).to_string().into_bytes(), public))
+    Ok((ready.proved(&signature).into_bytes(), public))
 }
 
 /// What an envelope this herald, served `here`, proved with the key whose

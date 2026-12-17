@@ -18,14 +18,6 @@ pub struct FakeSigner;
 #[derive(Debug, Default)]
 pub struct FakeVerifier;
 
-/// The DER of an Ed25519 PKCS#8 private key before its 32-byte seed
-/// (RFC 8410).
-const ED25519_PKCS8: [u8; 16] = [
-    0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20,
-];
-/// The bytes of an Ed25519 seed and public key.
-const ED25519_LENGTH: usize = 32;
-
 /// The bytes of an Ed25519 signature.
 const SIGNATURE_LENGTH: usize = 64;
 
@@ -36,7 +28,11 @@ const RSA_ENCRYPTION: [u8; 9] = [0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01,
 /// of `seed`: what [`FakeSigner`] publishes the seed of as its public half.
 #[must_use]
 pub fn ed25519_pem(seed: u8) -> String {
-    let der = [&ED25519_PKCS8[..], &[seed; ED25519_LENGTH]].concat();
+    let der = [
+        &lunarlight_crypto::ED25519_PKCS8_PREFIX[..],
+        &[seed; lunarlight_crypto::ED25519_LENGTH],
+    ]
+    .concat();
     lunarlight_crypto::pem::armour_private(&Secret::new(der))
         .expose()
         .clone()
@@ -126,7 +122,7 @@ fn held(key: SigningKey<'_>) -> Vec<u8> {
 /// The seed of the Ed25519 key `key`: the last 32 bytes of its PKCS#8.
 fn seed(key: &PrivateKey) -> &[u8] {
     let der = key.pkcs8_der().expose();
-    der.get(der.len().saturating_sub(ED25519_LENGTH)..)
+    der.get(der.len().saturating_sub(lunarlight_crypto::ED25519_LENGTH)..)
         .unwrap_or_default()
 }
 

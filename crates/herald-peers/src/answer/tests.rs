@@ -1,5 +1,7 @@
+use lunarlight_signature::digest::Hash;
+use lunarlight_signature::message::{BaseError, Refused};
+
 use super::*;
-use crate::digest::content_digest;
 use crate::message::Covered;
 
 const DOMAIN: &str = "herald.example";
@@ -7,10 +9,14 @@ const URL: &str = "https://herald.example/.well-known/herald";
 const BODY: &[u8] = b"{\"version\":1}";
 const NOW: i64 = 1_800_000_000;
 
+fn second(at: i64) -> Timestamp {
+    Timestamp::from_second(at).unwrap_or_default()
+}
+
 fn bounds() -> Bounds {
     Bounds {
         fields: 8192,
-        now: NOW,
+        now: second(NOW),
         skew: 300,
         longest: 1200,
     }
@@ -24,16 +30,16 @@ fn signed(
 ) -> Vec<(String, String)> {
     let mut fields = vec![
         (CONTENT_TYPE.to_owned(), "application/json".to_owned()),
-        (CONTENT_DIGEST.to_owned(), content_digest(BODY)),
+        (CONTENT_DIGEST.to_owned(), Hash::Sha256.field(BODY)),
     ];
     let covered = Covered {
         components,
-        created,
-        expires,
+        created: second(created),
+        expires: second(expires),
         nonce: None,
         keyid: method(DOMAIN, key),
     };
-    fields.extend(covered.fields(&[7; 64]));
+    fields.extend(covered.fields(&[7; 64]).unwrap());
     fields
 }
 
@@ -53,10 +59,14 @@ fn an_answer_signed_by_a_trusted_key_over_what_is_demanded_is_read() {
     let fields = signed(demanded().to_vec(), &keys[1], NOW, NOW + 300);
     let (key, shown) = checked(&answer(&fields, BODY), DOMAIN, &keys, bounds()).unwrap();
     assert_eq!(key, &keys[1]);
-    assert_eq!(shown.signature, vec![7; 64]);
-    assert!(String::from_utf8(shown.base).unwrap().starts_with(
-        "\"@status\": 200\n\"content-type\": application/json\n\"content-digest\": sha-256="
-    ));
+    assert_eq!(shown.signature(), [7; 64]);
+    assert!(
+        String::from_utf8(shown.base().to_vec())
+            .unwrap()
+            .starts_with(
+                "\"@status\": 200\n\"content-type\": application/json\n\"content-digest\": sha-256="
+            )
+    );
 }
 
 #[test]
@@ -91,7 +101,7 @@ fn an_answer_whose_digest_is_missing_or_of_another_body_is_refused() {
         Unanswered::Undigested
     );
     let mut twice = fields.clone();
-    twice.insert(2, (CONTENT_DIGEST.to_owned(), content_digest(b"{}")));
+    twice.insert(2, (CONTENT_DIGEST.to_owned(), Hash::Sha256.field(b"{}")));
     assert!(matches!(
         checked(&answer(&twice, BODY), DOMAIN, &keys, bounds()).unwrap_err(),
         Unanswered::Undigested
@@ -103,7 +113,7 @@ fn an_answer_whose_digest_is_missing_or_of_another_body_is_refused() {
         .collect();
     assert_eq!(
         checked(&answer(&unsigned, BODY), DOMAIN, &keys, bounds()).unwrap_err(),
-        Unanswered::Refused(Refusal::Base(crate::message::Unsigned::Missing {
+        Unanswered::Refused(Refusal::Base(BaseError::Missing {
             component: CONTENT_DIGEST.to_owned()
         }))
     );
@@ -117,7 +127,11 @@ fn an_answer_whose_digest_is_missing_or_of_another_body_is_refused() {
 fn a_digest_longer_than_the_fields_read_is_refused() {
     let keys = [[1; 32]];
     let mut fields = signed(demanded().to_vec(), &keys[0], NOW, NOW + 300);
-    fields[1].1 = format!("{}{}", "unixsum=:AAAA:, ".repeat(64), content_digest(BODY));
+    fields[1].1 = format!(
+        "{}{}",
+        "unixsum=:AAAA:, ".repeat(64),
+        Hash::Sha256.field(BODY)
+    );
     let longest_other = fields
         .iter()
         .filter(|(name, _)| name != CONTENT_DIGEST)
@@ -145,32 +159,34 @@ fn an_answer_covering_too_little_or_out_of_its_time_is_refused() {
     let without_uri: Vec<Component> = demanded().into_iter().take(3).collect();
     assert_eq!(
         refused(without_uri, NOW, NOW + 300),
-        Unanswered::Refused(Refusal::Uncovered("@target-uri".to_owned()))
+        Unanswered::Refused(Refusal::Refused(Refused::Uncovered {
+            component: "@target-uri".to_owned()
+        }))
     );
     assert_eq!(
         refused(demanded().to_vec(), NOW + 301, NOW + 600),
-        Unanswered::Refused(Refusal::Early)
+        Unanswered::Refused(Refusal::Refused(Refused::Early))
     );
     assert_eq!(
         refused(demanded().to_vec(), NOW - 1200, NOW - 301),
-        Unanswered::Refused(Refusal::Expired)
+        Unanswered::Refused(Refusal::Refused(Refused::Expired))
     );
     assert_eq!(
         refused(demanded().to_vec(), NOW, NOW + 1201),
-        Unanswered::Refused(Refusal::Lasting)
+        Unanswered::Refused(Refusal::Refused(Refused::Lasting))
     );
     assert_eq!(
-        Unanswered::Refused(Refusal::Early).to_string(),
+        Unanswered::Refused(Refusal::Refused(Refused::Early)).to_string(),
         "the signature was made later than now"
     );
 }
 
 #[test]
 fn an_unsigned_answer_is_refused() {
-    let fields = vec![(CONTENT_DIGEST.to_owned(), content_digest(BODY))];
+    let fields = vec![(CONTENT_DIGEST.to_owned(), Hash::Sha256.field(BODY))];
     assert_eq!(
         checked(&answer(&fields, BODY), DOMAIN, &[[1; 32]], bounds()).unwrap_err(),
-        Unanswered::Refused(Refusal::Unsigned)
+        Unanswered::Refused(Refusal::Refused(Refused::Unsigned))
     );
 }
 
@@ -188,12 +204,12 @@ fn tagged(components: Vec<Component>, key: &Key, etag: &str) -> Vec<(String, Str
     let mut fields = vec![(ETAG.to_owned(), etag.to_owned())];
     let covered = Covered {
         components,
-        created: NOW,
-        expires: NOW + 300,
+        created: second(NOW),
+        expires: second(NOW + 300),
         nonce: None,
         keyid: method(DOMAIN, key),
     };
-    fields.extend(covered.fields(&[7; 64]));
+    fields.extend(covered.fields(&[7; 64]).unwrap());
     fields
 }
 
@@ -205,10 +221,10 @@ fn an_unchanged_answer_signed_over_its_status_tag_and_url_is_read_without_a_dige
         unchanged(&unmodified(&fields), DOMAIN, &keys, bounds(), "\"1.0.2\"").unwrap();
     assert_eq!(key, &keys[0]);
     assert_eq!(
-        String::from_utf8(shown.base).unwrap(),
+        String::from_utf8(shown.base().to_vec()).unwrap(),
         format!(
             "\"@status\": 304\n\"etag\": \"1.0.2\"\n\"@target-uri\";req: {URL}\n\"@signature-params\": {}",
-            shown.covered.params()
+            shown.input().params().unwrap()
         )
     );
     assert_eq!(
@@ -244,19 +260,21 @@ fn an_unchanged_answer_of_another_tag_or_covering_too_little_is_refused() {
         let fields = tagged(components, &keys[0], "\"1.0.2\"");
         assert_eq!(
             unchanged(&unmodified(&fields), DOMAIN, &keys, bounds(), "\"1.0.2\"").unwrap_err(),
-            Unanswered::Refused(Refusal::Uncovered(left_out.name().to_owned()))
+            Unanswered::Refused(Refusal::Refused(Refused::Uncovered {
+                component: left_out.name().to_owned()
+            }))
         );
     }
     let unsigned = [(ETAG.to_owned(), "\"1.0.2\"".to_owned())];
     assert_eq!(
         unchanged(&unmodified(&unsigned), DOMAIN, &keys, bounds(), "\"1.0.2\"").unwrap_err(),
-        Unanswered::Refused(Refusal::Unsigned)
+        Unanswered::Refused(Refusal::Refused(Refused::Unsigned))
     );
     let mut late = bounds();
-    late.now += 1000;
+    late.now = second(NOW + 1000);
     assert_eq!(
         unchanged(&unmodified(&fields), DOMAIN, &keys, late, "\"1.0.2\"").unwrap_err(),
-        Unanswered::Refused(Refusal::Expired)
+        Unanswered::Refused(Refusal::Refused(Refused::Expired))
     );
 }
 
@@ -264,7 +282,7 @@ fn an_unchanged_answer_of_another_tag_or_covering_too_little_is_refused() {
 fn an_answer_s_entity_tag_is_read_only_where_its_signature_covers_it() {
     let keys = [[1; 32]];
     let mut covering = demanded().to_vec();
-    covering.push(Component::Field(ETAG.to_owned()));
+    covering.push(Component::field(ETAG));
     let mut fields = signed(covering, &keys[0], NOW, NOW + 300);
     fields.push((ETAG.to_owned(), "\"3.0.2\"".to_owned()));
     let read = answer(&fields, BODY);

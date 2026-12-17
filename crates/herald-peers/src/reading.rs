@@ -7,10 +7,11 @@ use std::fmt;
 
 use herald_core::Visibility;
 use jiff::Timestamp;
+use lunarlight_json::Kind;
 use serde_json::{Map, Value};
 
 use crate::feed::{ENVELOPE_MOST, EVENT, IDENTITY_MOST, Long, PAGE_MOST, PROJECT_MOST, TOMBSTONE};
-use crate::jcs::{Uncanonical, canonical};
+use crate::jcs::canonical;
 
 /// One page of a peer's feed, read back.
 #[derive(Debug, Clone, PartialEq)]
@@ -37,7 +38,7 @@ pub enum Unread {
     /// An envelope takes more bytes than any may.
     Oversized(usize),
     /// An envelope has no canonical form.
-    Uncanonical(Uncanonical),
+    Uncanonical(Kind),
     /// An envelope's event is seen by fewer than the reader takes events
     /// for.
     Unpublic,
@@ -65,7 +66,12 @@ impl fmt::Display for Unread {
                 f,
                 "an envelope takes {bytes} bytes, more than the {ENVELOPE_MOST} any may"
             ),
-            Self::Uncanonical(why) => why.fmt(f),
+            Self::Uncanonical(kind) => {
+                write!(
+                    f,
+                    "an envelope on the feed's page has no canonical JSON form: {kind}"
+                )
+            }
             Self::Unpublic => write!(
                 f,
                 "an envelope carries an event of no visibility its reader takes"

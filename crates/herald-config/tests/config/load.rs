@@ -304,7 +304,7 @@ fn every_source_kind_loads_as_itself() {
                 "repository = \"nightworksio/php-mutation-gate\"",
                 &format!(
                     "url = \"https://herald.example.net/v1/feeds/releases\"\nkeys = [\"{}\"]",
-                    herald_peers::multibase::ed25519_public(&[7; 32])
+                    herald_peers::keys::ed25519_public(&[7; 32])
                 ),
             );
         } else if !forge {

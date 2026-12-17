@@ -123,8 +123,8 @@ fn the_log_s_discovery_document_lists_each_page_s_digest_under_its_sequence() {
             "url": HEAD,
             "sequence": 5,
             "pages": [
-                { "url": HEAD, "digest": content_digest(pages[0].body.as_bytes()) },
-                { "url": pages[1].url, "digest": content_digest(pages[1].body.as_bytes()) },
+                { "url": HEAD, "digest": Hash::Sha256.field(pages[0].body.as_bytes()) },
+                { "url": pages[1].url, "digest": Hash::Sha256.field(pages[1].body.as_bytes()) },
             ],
         })
     );
@@ -134,7 +134,7 @@ fn the_log_s_discovery_document_lists_each_page_s_digest_under_its_sequence() {
             newest: 5,
             pages: pages
                 .iter()
-                .map(|page| (page.url.clone(), content_digest(page.body.as_bytes())))
+                .map(|page| (page.url.clone(), Hash::Sha256.field(page.body.as_bytes())))
                 .collect(),
         })
     );
@@ -189,7 +189,7 @@ fn proved(statement: &Value) -> (Vec<u8>, Vec<u8>) {
     let unproved =
         proof::unproved(statement, &method("owner.example", &[1; 32]), LOG.published).unwrap();
     let message = unproved.message().to_vec();
-    (unproved.proved(&[7; 64]).to_string().into_bytes(), message)
+    (unproved.proved(&[7; 64]).into_bytes(), message)
 }
 
 #[test]
@@ -202,7 +202,7 @@ fn a_detached_signature_states_the_file_s_url_digest_and_log_and_is_read_back() 
         json!({
             "type": "herald:Signed",
             "url": url,
-            "digest": content_digest(body),
+            "digest": Hash::Sha256.field(body),
             "sequence": 7,
             "published": "2027-01-15T08:00:00Z",
         })
@@ -210,9 +210,9 @@ fn a_detached_signature_states_the_file_s_url_digest_and_log_and_is_read_back() 
     let (signature, message) = proved(&statement);
     let read = signed(&signature, &url, body).unwrap();
     assert_eq!(read.log, LOG);
-    assert_eq!(read.proof.message, message);
-    assert_eq!(read.proof.signature, vec![7; 64]);
-    assert_eq!(read.proof.method, method("owner.example", &[1; 32]));
+    assert_eq!(read.proof.message(), message);
+    assert_eq!(read.proof.signature(), [7; 64]);
+    assert_eq!(read.proof.method(), method("owner.example", &[1; 32]));
     assert_eq!(
         signature_of(&url),
         "https://owner.example/log/.well-known/herald.sig"
@@ -277,7 +277,7 @@ fn each_reason_a_log_is_not_read_says_what_is_wrong() {
         ),
         (
             Unsigned::Unproven(Unproven::Unproved),
-            "the object carries no proof",
+            "the document carries no proof",
         ),
         (
             Unsigned::Unlisted(HEAD.to_owned()),

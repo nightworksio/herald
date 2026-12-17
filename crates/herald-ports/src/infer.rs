@@ -1,6 +1,8 @@
 use std::fmt;
 use std::future::Future;
 
+use lunarlight_llm::{Error, Inference};
+
 use crate::erased::Boxed;
 
 /// A model a host runs itself, reached through its binding rather than a
@@ -22,77 +24,36 @@ impl fmt::Display for Binding<'_> {
     }
 }
 
-/// What a host's model is asked.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Inference {
-    /// The model's id, as its host names it.
-    pub model: String,
-    /// What it is given, as its binding takes it: Workers AI's JSON
-    /// inputs, or Spin's prompt.
-    pub inputs: Vec<u8>,
-    /// The most tokens it answers within.
-    pub tokens: u32,
-    /// The most bytes of its answer read.
-    pub most: usize,
-}
-
-/// Why a host's model gave no answer.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum InferError {
-    /// Its answer was larger than the most read of it, in bytes.
-    TooLarge {
-        /// The most read.
-        most: usize,
-    },
-    /// The host or its model failed.
-    Failed {
-        /// What the host said.
-        reason: String,
-    },
-}
-
-impl fmt::Display for InferError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::TooLarge { most } => write!(f, "the model's answer is larger than {most} bytes"),
-            Self::Failed { reason } => write!(f, "the host's model failed: {reason}"),
-        }
-    }
-}
-
-impl InferError {
-    /// The host or its model failed, for `reason`.
-    #[must_use]
-    pub fn failed(reason: impl fmt::Display) -> Self {
-        Self::Failed {
-            reason: reason.to_string(),
-        }
-    }
-}
-
 /// A model a host runs itself.
 pub trait Infer: Sync {
-    /// What the model answers `inference`, at most `inference.most` bytes.
-    fn infer(
-        &self,
-        inference: Inference,
-    ) -> impl Future<Output = Result<Vec<u8>, InferError>> + Send;
+    /// What the model hands back for `inference`: Workers AI's answer
+    /// written as JSON, or the text Spin's model generated, at most the
+    /// bytes `inference` reads.
+    ///
+    /// # Errors
+    ///
+    /// What the host threw, as [`Inference::failed`] reads it, and an
+    /// answer longer than `inference` reads.
+    fn infer(&self, inference: &Inference) -> impl Future<Output = Result<Vec<u8>, Error>> + Send;
 }
 
 /// [`Infer`] as a trait object: every `Infer` is one.
 pub trait DynInfer: Sync + Send + fmt::Debug {
-    /// What the model answers `inference`.
-    fn infer_boxed(&self, inference: Inference) -> Boxed<'_, Result<Vec<u8>, InferError>>;
+    /// What the model hands back for `inference`.
+    fn infer_boxed<'a>(&'a self, inference: &'a Inference) -> Boxed<'a, Result<Vec<u8>, Error>>;
 }
 
 impl<I: Infer + Send + fmt::Debug> DynInfer for I {
-    fn infer_boxed(&self, inference: Inference) -> Boxed<'_, Result<Vec<u8>, InferError>> {
+    fn infer_boxed<'a>(&'a self, inference: &'a Inference) -> Boxed<'a, Result<Vec<u8>, Error>> {
         Box::pin(self.infer(inference))
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_llm::{Api, Ask, Message, Schema};
+    use serde_json::json;
+
     use super::*;
 
     #[derive(Debug)]
@@ -101,22 +62,27 @@ mod tests {
     impl Infer for Echo {
         fn infer(
             &self,
-            inference: Inference,
-        ) -> impl Future<Output = Result<Vec<u8>, InferError>> + Send {
-            std::future::ready(Ok(inference.inputs))
+            inference: &Inference,
+        ) -> impl Future<Output = Result<Vec<u8>, Error>> + Send {
+            std::future::ready(Ok(inference.model().as_bytes().to_vec()))
         }
     }
 
     #[test]
     fn a_host_s_model_answers_through_its_trait_object() {
+        let schema = Schema::new(json!({
+            "type": "object",
+            "properties": {},
+            "required": [],
+            "additionalProperties": false
+        }))
+        .unwrap();
+        let inference = Api::workers_ai()
+            .infer(&Ask::new("m", schema, 1).message(Message::user("asked")))
+            .unwrap();
         let erased: &dyn DynInfer = &Echo;
-        let answered = pollster::block_on(erased.infer_boxed(Inference {
-            model: "m".to_owned(),
-            inputs: b"asked".to_vec(),
-            tokens: 1,
-            most: 8,
-        }));
-        assert_eq!(answered, Ok(b"asked".to_vec()));
+        let answered = pollster::block_on(erased.infer_boxed(&inference));
+        assert_eq!(answered, Ok(b"m".to_vec()));
     }
 
     #[test]
@@ -126,17 +92,5 @@ mod tests {
             "the Workers AI binding AI"
         );
         assert_eq!(Binding::SpinLlm.to_string(), "Spin's llm interface");
-    }
-
-    #[test]
-    fn why_a_host_s_model_gave_no_answer_is_said() {
-        assert_eq!(
-            InferError::TooLarge { most: 8 }.to_string(),
-            "the model's answer is larger than 8 bytes"
-        );
-        assert_eq!(
-            InferError::failed("no binding AI").to_string(),
-            "the host's model failed: no binding AI"
-        );
     }
 }

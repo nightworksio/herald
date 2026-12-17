@@ -7,13 +7,12 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use herald_core::{AuditDay, Cursor, SourceName};
-use herald_peers::digest::{CONTENT_DIGEST, content_digest};
-use herald_peers::keys::method;
+use herald_peers::keys::{ed25519_public, method};
 use herald_peers::message::{Covered, Message};
-use herald_peers::multibase::ed25519_public;
 use herald_peers::request::demanded;
 use herald_ports::{Cursors as _, Published as _};
 use herald_testing::fake_ed25519;
+use lunarlight_signature::digest::{CONTENT_DIGEST, Hash};
 use serde_json::{Value, json};
 
 use super::*;
@@ -96,13 +95,12 @@ fn signed_then(
 ) -> Vec<(String, String)> {
     let mut fields = vec![
         ("content-type".to_owned(), "application/json".to_owned()),
-        (CONTENT_DIGEST.to_owned(), content_digest(body)),
+        (CONTENT_DIGEST.to_owned(), Hash::Sha256.field(body)),
     ];
-    let now = then.as_second();
     let covered = Covered {
         components: demanded().to_vec(),
-        created: now,
-        expires: now + 300,
+        created: then,
+        expires: then + jiff::SignedDuration::from_mins(5),
         nonce: nonce.map(str::to_owned),
         keyid: method(DOMAIN, keyid),
     };
@@ -113,7 +111,7 @@ fn signed_then(
         fields: &fields,
     };
     let base = covered.base(&message).unwrap();
-    fields.extend(covered.fields(&fake_ed25519(key, &base)));
+    fields.extend(covered.fields(&fake_ed25519(key, &base)).unwrap());
     fields.push(("host".to_owned(), "herald.example".to_owned()));
     fields
 }

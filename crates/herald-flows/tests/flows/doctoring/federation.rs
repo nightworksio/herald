@@ -6,8 +6,7 @@ use herald_flows::{
     Federation, FeedShown, GrantShown, Here, OwnKey, Pulls, PushShown, RunShown, Shown,
     SourceShown, federation, secrets,
 };
-use herald_peers::keys::fingerprint;
-use herald_peers::multibase::ed25519_public;
+use herald_peers::keys::{ed25519_public, fingerprint};
 use herald_testing::{FakeSecrets, FakeSigner};
 
 use super::{actions, loaded};

@@ -273,7 +273,7 @@ fn a_feed_s_log_is_committed_whole_first_and_signed_by_the_newest_key() {
         published: NOON,
     };
     assert_eq!(statement.log, log);
-    assert_eq!(statement.proof.method, method("owner.example", &NEW_KEY));
+    assert_eq!(statement.proof.method(), method("owner.example", &NEW_KEY));
     let listed = listing(discovery.as_bytes(), log, HEAD).unwrap();
     assert_eq!(listed.newest, 45);
     assert_eq!(listed.pages.len(), 3);

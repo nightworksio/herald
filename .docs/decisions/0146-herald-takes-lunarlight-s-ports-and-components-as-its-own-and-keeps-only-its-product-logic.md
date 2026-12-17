@@ -678,6 +678,118 @@ the decisions above say:
   setting is made name their key after the feature (`keeping records in
   sqlite, which store.kind asks for, cannot be served: …`), so no key
   stands where a credential's would. Decided by the owner (2026-12-16).
+- **A model is asked through lunarlight-llm.** Each model's API is
+  `lunarlight_llm::Api` at the model's base, with its key placed the
+  provider's own way or in the header the config names, and its answer
+  read within the model's `most`; TypeSafe is asked `Questions` of one
+  choice each, and a model a host runs is asked an `Inference`. The
+  config stays the policy for plain HTTP: a base it allows (HTTPS, plain
+  HTTP on this machine, or elsewhere with `insecure = true`) is taken as
+  it is. A Bedrock request is signed with the `Content-Type` the request
+  already names. The differences are listed under "Open for the owner".
+- **Canonical JSON breaks a tie as RFC 8785 does.** herald's canonical
+  JSON is `lunarlight_json`'s: a double that lies halfway between two
+  shortest decimals is written with its last digit even, as RFC 8785
+  lists (`1424953923781206.25` is written `1424953923781206.2`), where
+  herald could write the other; and an integer no double holds is
+  refused as `an integer reads as a double written otherwise`, without
+  the number. Accepted by the owner (2026-12-17).
+- **A proof is Lunarlight's `eddsa-jcs-2022`.** A document with an
+  `@context` carries it in its proof's members as the cryptosuite asks
+  (herald's own documents have none, so none of their bytes change); the
+  proved text keeps the document's members in the order `serde_json`
+  wrote them, with `proof` after them, so the static log's `.sig` file
+  and a pushed envelope's body list `proof` last; a proof whose
+  `created` or `expires` is no string is refused; the refusals are
+  Lunarlight's (`the document carries no proof`, `the proof is for
+  another purpose`, `the proof does not say when it was made`). Accepted
+  by the owner (2026-12-17).
+- **A message signature is Lunarlight's RFC 9421.** herald signs with
+  the same parameters in the same order, so its signatures are
+  unchanged. A signature it is shown is read by RFC 9651's grammar and
+  Lunarlight's components: a parameter of the wrong type and a part
+  covered twice are refused; `;key`, `;bs` and a field marked `;req` are
+  read (a field of the request a response answers is missing, so such a
+  signature has no base); a folded field line is unfolded; the target
+  URI's path and query are signed as sent, where `Address` read them,
+  and one naming a user is refused. A field `fields` cannot write in a
+  structured field (a key id past ASCII) is refused where it was
+  written. The refusals are Lunarlight's words, but for `the message
+  carries no signature tagged herald` and `the signature names no key`,
+  which stay herald's; a URL that is no address with a host is refused
+  as `the request's target is not an absolute URI with a host and no
+  user information`. Accepted by the owner (2026-12-17).
+- **WebFinger and NodeInfo are Lunarlight's.** A WebFinger query is read
+  by `lunarlight_activitypub::webfinger::asked`: as a form, so `+` reads
+  as a space; a query naming no `resource`, naming it twice, or naming
+  one that is neither an `acct:` account nor an `http(s)` URL on a host
+  name is refused 400, as RFC 7033 (section 4.2) asks, where herald
+  answered 404 as no such actor; and an account's host is read in lower
+  case, so `acct:cli@HERALD.example` finds the actor
+  `acct:cli@herald.example` does. The answer is
+  `lunarlight_activitypub`'s `Jrd`, and the NodeInfo links document its
+  `nodeinfo::links`: the same members, written subject, aliases, links,
+  and each link's `rel`, `type`, `href`, in RFC 7033's order, where
+  `serde_json` wrote them sorted. Accepted by the owner (2026-12-17).
+
+### Open for the owner
+
+Each of these is a difference a swap makes that the owner has not yet
+decided on; each says what herald now does, and the recommendation.
+
+5. **A model is asked as `lunarlight_llm` writes the request.** Every
+   request names `Accept: application/json`; a chat server is sent
+   `max_tokens`, the model's `tokens` (4096 where the config names
+   none), where herald sent none; Anthropic's user message is a list of
+   one text block, where herald sent a string; Spin's prompt is the
+   questions, then `Answer with one JSON value, and nothing else, that
+   meets this JSON Schema:` and the schema's canonical form on the next
+   line, then the state's JSON string alone, where herald wrote `Answer
+   with one JSON object alone, holding to this JSON schema:` with the
+   schema on the same line and `The user's message:` before the state.
+   TypeSafe's body, Gemini's and Workers AI's, and Bedrock's schema text
+   are written as before. Recommended: accept.
+6. **Every answer is held to the schema of the options.** An answer that
+   names an option not offered, a member the schema does not name, or no
+   answer to a question is refused, and the task's next model is asked,
+   where herald kept an option not offered as a decision that reads as
+   unknown and left out a question not answered; an answer the model
+   declined, that was cut off at its tokens, or that filled the model's
+   context, as the provider's stop reason says, is refused likewise,
+   where herald read what text came; JSON that writes a key twice is
+   refused. TypeSafe's answer to each question is held to its kind: a
+   `choice` among the options with a `confidence` and the probability of
+   each option offered, each from 0 to 1. An answer that names no model
+   is kept as the configured model's, where herald refused one from
+   Anthropic, a chat server or TypeSafe. Recommended: accept; it is what
+   ADR-0057 asks of an answer.
+7. **Why a model gave no answer is `lunarlight_llm`'s.** herald-models'
+   `Unanswered` (`Refused(status)`, `TooLarge`, `Unreadable`) and the
+   inference port's `InferError` (`TooLarge`, `Failed`) are
+   `lunarlight_llm::Error`, whose `Kind` names a refused key, a rate
+   limit, a refusal, a cut-off answer and the rest in Lunarlight's
+   words. The `Infer` port takes a `lunarlight_llm::Inference` and
+   answers the bytes the host handed back or that error, a host's thrown
+   words read by `Inference::failed`. Nothing shows the words: the board
+   says `no model it asked answered` for every one, as it did.
+   Recommended: accept.
+8. **A base or a key no request can carry is refused before it is
+   sent.** A model's base with a login, a query or a fragment, and a key
+   that is empty, holds a byte that is not printable ASCII, or a space at
+   an end, are refused by `lunarlight_llm` when the model is asked, so
+   the model gives no answer, where herald sent them. Recommended:
+   accept, and refuse such a base when the config is loaded, where the
+   other checks of a model's base are.
+9. **Workers AI is asked with the schema alone.** A model Workers AI
+   runs is asked with `response_format` holding the schema alone, as
+   herald asked it (`lunarlight_llm::ChatFormat::SchemaAlone`), where
+   Lunarlight's default is the schema under its name, strictly, which
+   the models in OpenAI's shape it runs, such as `gpt-oss`, take; a chat
+   server is asked with the latter, as herald asked it. Neither is a
+   setting. Recommended: keep both now, and add a model setting naming
+   the format (`json_schema`, `schema_alone`, `json_object` or `told`)
+   for a chat server and Workers AI in 0.2.0, so a server that holds no
+   schema is asked too.
 
 ## Alternatives
 

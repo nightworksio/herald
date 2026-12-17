@@ -4,7 +4,7 @@
 use herald_core::follows::followed_by;
 use herald_core::{Duration, Size};
 use herald_kinds::ConfiguredStore;
-use herald_peers::multibase::ed25519_key;
+use herald_peers::keys::ed25519_key;
 use jiff::SignedDuration;
 use toml::de::{DeTable, DeValue};
 

@@ -6,9 +6,12 @@
 
 use std::fmt;
 
+use jiff::{SignedDuration, Timestamp};
+use lunarlight_signature::digest::{CONTENT_DIGEST, check};
+use lunarlight_signature::message::Component;
+
 use crate::answer::{Bounds, CONTENT_TYPE};
-use crate::digest::{CONTENT_DIGEST, digest_names};
-use crate::message::{Component, Demands, Message, Presented, Refusal, presented};
+use crate::message::{Message, Presented, Refusal, demands, joined, presented};
 
 /// A peer's request.
 #[derive(Debug, Clone, Copy)]
@@ -48,8 +51,8 @@ pub fn demanded() -> [Component; 4] {
     [
         Component::Method,
         Component::TargetUri,
-        Component::Field(CONTENT_TYPE.to_owned()),
-        Component::Field(CONTENT_DIGEST.to_owned()),
+        Component::field(CONTENT_TYPE),
+        Component::field(CONTENT_DIGEST),
     ]
 }
 
@@ -58,7 +61,6 @@ pub fn demanded() -> [Component; 4] {
 pub struct Signed<'a> {
     request: Request<'a>,
     fields: usize,
-    nonce: String,
     shown: Presented,
 }
 
@@ -66,19 +68,19 @@ impl Signed<'_> {
     /// The id of the key its signature names.
     #[must_use]
     pub fn keyid(&self) -> &str {
-        &self.shown.covered.keyid
+        self.shown.keyid()
     }
 
-    /// When its signature expires, in seconds since 1970.
+    /// When its signature expires.
     #[must_use]
-    pub const fn expires(&self) -> i64 {
-        self.shown.covered.expires
+    pub fn expires(&self) -> Timestamp {
+        self.shown.input().expires().unwrap_or_default()
     }
 
     /// The nonce its signature carries.
     #[must_use]
     pub fn nonce(&self) -> &str {
-        &self.nonce
+        self.shown.input().nonce().unwrap_or_default()
     }
 
     /// Its signature, whose key and bytes are still to be checked, once
@@ -88,14 +90,8 @@ impl Signed<'_> {
     ///
     /// Its digest is missing or of another body.
     pub fn digested(self) -> Result<Presented, Unrequested> {
-        let digests: Vec<&str> = self
-            .request
-            .fields
-            .iter()
-            .filter(|(name, _)| name.eq_ignore_ascii_case(CONTENT_DIGEST))
-            .map(|(_, field)| field.as_str())
-            .collect();
-        if !digest_names(&digests.join(", "), self.request.body, self.fields) {
+        let digests = joined(self.request.fields, CONTENT_DIGEST).unwrap_or_default();
+        if check(&digests, self.request.body, self.fields).is_err() {
             return Err(Unrequested::Undigested);
         }
         Ok(self.shown)
@@ -117,20 +113,19 @@ pub fn checked<'a>(request: &Request<'a>, bounds: Bounds) -> Result<Signed<'a>, 
         fields: request.fields,
     };
     let shown = presented(&message, bounds.fields).map_err(Unrequested::Refused)?;
+    let demanded = demanded();
+    let demands = demands(
+        &demanded,
+        true,
+        SignedDuration::from_secs(bounds.skew),
+        SignedDuration::from_secs(bounds.longest),
+    );
     shown
-        .meets(Demands {
-            components: &demanded(),
-            single_use: true,
-            now: bounds.now,
-            skew: bounds.skew,
-            longest: bounds.longest,
-        })
+        .meets(&demands, bounds.now)
         .map_err(Unrequested::Refused)?;
-    let nonce = shown.covered.nonce.clone();
     Ok(Signed {
         request: *request,
         fields: bounds.fields,
-        nonce: nonce.ok_or(Unrequested::Refused(Refusal::Unnonced))?,
         shown,
     })
 }

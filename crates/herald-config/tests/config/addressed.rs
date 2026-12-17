@@ -105,7 +105,7 @@ fn written(kind: &str, extra: &str) -> String {
     };
     let peer = format!(
         "[peers.upstream]\nurl = \"https://peer.example/h\"\nkeys = [\"{}\"]\n",
-        herald_peers::multibase::ed25519_public(&[5; 32])
+        herald_peers::keys::ed25519_public(&[5; 32])
     );
     let template = if templated { "template = \"t\"\n" } else { "" };
     format!(

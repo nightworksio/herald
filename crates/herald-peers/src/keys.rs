@@ -4,10 +4,12 @@
 
 use std::fmt;
 
+use lunarlight_crypto::ED25519_LENGTH;
+use lunarlight_signature::multibase::Codec;
+use lunarlight_signature::proof::{Shown, Unproven};
 use serde_json::{Value, json};
 
-use crate::multibase::{ED25519_LENGTH, ed25519_key, ed25519_public};
-use crate::proof::{Shown, Unproven, shown};
+use crate::proof::shown;
 
 /// The path of an instance's discovery document, which holds its key set.
 pub const WELL_KNOWN: &str = "/.well-known/herald";
@@ -28,6 +30,19 @@ pub struct KeySet {
     pub refresh: u64,
     /// The keys, newest first.
     pub keys: Vec<Key>,
+}
+
+/// `key` as a Multikey's `publicKeyMultibase`, starting `z6Mk`.
+#[must_use]
+pub fn ed25519_public(key: &Key) -> String {
+    Codec::ED25519.write(key).unwrap_or_default()
+}
+
+/// The Ed25519 key a Multikey's `publicKeyMultibase` `text` writes, if it
+/// writes one.
+#[must_use]
+pub fn ed25519_key(text: &str) -> Option<Key> {
+    Codec::ED25519.read(text)?.try_into().ok()
 }
 
 /// How a key's fingerprint is written, before its hex digits.
@@ -209,8 +224,8 @@ pub fn rotation(document: &Value, pinned: &KeySet, domain: &str) -> Result<Rotat
     let proof = shown(document).map_err(Unrotated::Unproven)?;
     let set = KeySet::read(document, domain).map_err(Unrotated::Unkeyed)?;
     let by = *pinned
-        .named(domain, &proof.method)
-        .ok_or_else(|| Unrotated::Stranger(proof.method.clone()))?;
+        .named(domain, proof.method())
+        .ok_or_else(|| Unrotated::Stranger(proof.method().to_owned()))?;
     if set.sequence <= pinned.sequence {
         return Err(Unrotated::Stale {
             sequence: set.sequence,

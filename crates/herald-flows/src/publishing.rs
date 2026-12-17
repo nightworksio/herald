@@ -10,12 +10,9 @@ use std::fmt;
 
 use herald_config::Config;
 use herald_core::{DestinationName, Publication, itself};
-use herald_keys::ED25519_LENGTH;
-use herald_peers::digest::content_digest;
 use herald_peers::discovery::Instance;
 use herald_peers::feed::Envelope;
-use herald_peers::keys::{KeySet, method};
-use herald_peers::multibase::ed25519_public;
+use herald_peers::keys::{Key, KeySet, ed25519_public, method};
 use herald_peers::pages::{Log, Logged, NOJEKYLL, Written, signature_of, statement};
 use herald_peers::proof;
 use herald_ports::{Published, Store, Version, signature};
@@ -24,6 +21,7 @@ use lunarlight_clock::Clock;
 use lunarlight_crypto::{Algorithm, Signer};
 use lunarlight_http::Http;
 use lunarlight_secret::Secret;
+use lunarlight_signature::digest::Hash;
 
 use crate::announce::{Ports, Stop};
 use crate::prepare::{Connected, PreparedPages};
@@ -150,7 +148,7 @@ fn instance<'a>(config: &'a Config, pages: &'a PreparedPages) -> Instance<'a> {
 async fn rendered<S: Store, C, G: Signer, H>(
     (config, connected, ports): (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     instance: &Instance<'_>,
-    publics: &[[u8; ED25519_LENGTH]],
+    publics: &[Key],
     now: Timestamp,
 ) -> Result<Rendered, Stop> {
     let written = publics.iter().map(ed25519_public).collect();
@@ -190,7 +188,7 @@ async fn rendered<S: Store, C, G: Signer, H>(
     let mut digests = BTreeMap::new();
     digests.insert(
         under(instance, &instance.discovery()).to_owned(),
-        content_digest(
+        Hash::Sha256.field(
             instance
                 .logged(&unproved, &logged(&feeds), placed)
                 .as_bytes(),
@@ -200,7 +198,7 @@ async fn rendered<S: Store, C, G: Signer, H>(
         for page in pages {
             digests.insert(
                 under(instance, &page.url).to_owned(),
-                content_digest(page.body.as_bytes()),
+                Hash::Sha256.field(page.body.as_bytes()),
             );
         }
     }
@@ -258,7 +256,7 @@ async fn files<G: Signer>(
         .collect();
     files.push((
         under(instance, &signature_of(&url)).to_owned(),
-        unproved.proved(&signature).to_string(),
+        unproved.proved(&signature),
     ));
     files.push((under(instance, &url).to_owned(), discovery));
     files.push((NOJEKYLL.to_owned(), String::new()));

@@ -3,6 +3,7 @@ use std::sync::Arc;
 use herald_core::Sent;
 use herald_ports::{Boxed, Unread};
 use jiff::Timestamp;
+use lunarlight_activitypub::webfinger::Jrd;
 use lunarlight_crypto::{CryptoError, DynSigner};
 use lunarlight_http::DynHttp;
 
@@ -67,8 +68,8 @@ pub trait Federates: Send + Sync {
     /// The actor's id.
     fn id(&self) -> String;
 
-    /// Its WebFinger document.
-    fn finger(&self) -> String;
+    /// What WebFinger answers for it.
+    fn finger(&self) -> Jrd;
 
     /// Its actor document, with the public half of its key read through
     /// `signer`.

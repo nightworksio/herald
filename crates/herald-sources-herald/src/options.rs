@@ -4,7 +4,7 @@ use std::num::NonZeroUsize;
 use herald_core::{Duration, Grant, kind_name};
 use herald_kinds::{Bound, Fault, Instance, Peering, PublicKey};
 use herald_peers::feed::{FeedAt, PAGE_MOST, feed_at, feed_of};
-use herald_peers::multibase::ed25519_key;
+use herald_peers::keys::ed25519_key;
 use jiff::SignedDuration;
 use schemars::JsonSchema;
 use serde::Deserialize;

@@ -20,7 +20,7 @@ fn proved_at(envelope: &Value, created: Timestamp) -> Value {
     let unproved =
         proof::unproved(envelope, &herald_peers::keys::method(DOMAIN, &KEY), created).unwrap();
     let signature = fake_ed25519(&KEY, unproved.message());
-    unproved.proved(&signature)
+    proof::proved(&unproved, &signature).unwrap()
 }
 
 fn tombstone(identity: &str, created: Timestamp) -> Value {
@@ -44,7 +44,7 @@ fn relayed(envelope: &Value) -> Value {
     )
     .unwrap();
     let signature = fake_ed25519(&ORIGIN_KEY, unproved.message());
-    unproved.proved(&signature)
+    proof::proved(&unproved, &signature).unwrap()
 }
 
 fn holding(proofs: &[(&str, i64)]) -> Cursor {
@@ -287,10 +287,9 @@ fn a_proof_made_at_no_time_is_refused() {
     let mut envelope = proved_at(&bare("a/1"), at(0));
     envelope["proof"]["created"] = json!("soon");
     let shown = proof::shown(&envelope).unwrap();
-    envelope["proof"]["proofValue"] = json!(herald_peers::multibase::encode(&fake_ed25519(
-        &KEY,
-        &shown.message
-    )));
+    envelope["proof"]["proofValue"] = json!(lunarlight_signature::multibase::encode(
+        &fake_ed25519(&KEY, shown.message())
+    ));
     assert_eq!(
         pulled(
             &source(HeraldFile::default()),

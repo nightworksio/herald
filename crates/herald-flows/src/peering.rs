@@ -80,7 +80,7 @@ impl fmt::Display for Undiscovered {
 pub fn bounds(config: &Config, now: Timestamp) -> Bounds {
     Bounds {
         fields: config.federation.fields,
-        now: now.as_second(),
+        now,
         skew: config.server.inbound.replay_window.as_secs(),
         longest: Federation::SIGNED_FOR_ALLOWED.as_secs(),
     }
@@ -142,8 +142,8 @@ pub async fn handed_over<H: Http, V: Verifier + ?Sized>(
                 verifier,
                 Algorithm::Ed25519,
                 &rotation.by,
-                &rotation.proof.message,
-                &rotation.proof.signature,
+                rotation.proof.message(),
+                rotation.proof.signature(),
             )
             .await;
             if proved {
@@ -193,8 +193,8 @@ async fn vouched<V: Verifier + ?Sized>(
         verifier,
         Algorithm::Ed25519,
         by,
-        &shown.base,
-        &shown.signature,
+        shown.base(),
+        shown.signature(),
     )
     .await
     {

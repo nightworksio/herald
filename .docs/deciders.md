@@ -44,7 +44,7 @@ decide = { priority = "urgency" }
 | `private` | whether it may be shown private and internal repositories' pull requests | `false` |
 | `insecure` | whether it may be reached over plain HTTP away from this machine | `false` |
 | `most` | the most bytes of its answer read | `65536` |
-| `tokens` | the most tokens `anthropic`, `gemini`, `bedrock`, `workers-ai` through a binding and `spin` answer within | `4096` |
+| `tokens` | the most tokens it answers within, for every kind but `typesafe` | `4096` |
 | `region` | the AWS region a `bedrock` model is reached in, in any partition | required for `bedrock` |
 | `access_key_id`, `secret_access_key`, `session_token` | the secrets a `bedrock` request is signed with where it names no `key`; a session token is sent where it is set | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` |
 | `binding` | the Worker's binding a `workers-ai` model is reached through, in place of Workers AI's REST API | none |
@@ -114,7 +114,10 @@ its answer is read within `most`, as every other model's is.
 A model is shown each pull request's repository, number, title, author,
 labels, reviewers, whether it is a draft or a bot's, and the state and
 reason the rules gave it, as one JSON value it is told is untrusted. An
-answer off the options, too unsure, late or unreadable reads as unknown.
+answer is held to a JSON schema of the options: one that names no option
+or another, that the model declined or that was cut off, late or
+unreadable is no answer, and the task's next model is asked; one among
+the options but too unsure reads as unknown.
 Where a decision cannot be had, because the store keeps no decisions or
 cannot read or keep one, no model asked answered, no model the task names
 may read the private repository ("no model may read this private

@@ -1,6 +1,7 @@
 use std::sync::{Arc, Mutex};
 
-use herald_ports::{Binding, DynInfer, Infer, InferError, Inference};
+use herald_ports::{Binding, DynInfer, Infer};
+use lunarlight_llm::{Error, Inference};
 
 use super::*;
 
@@ -51,11 +52,11 @@ struct Runs {
 }
 
 impl Infer for Runs {
-    async fn infer(&self, inference: Inference) -> Result<Vec<u8>, InferError> {
-        self.asked.lock().unwrap().push(inference);
+    async fn infer(&self, inference: &Inference) -> Result<Vec<u8>, Error> {
+        self.asked.lock().unwrap().push(inference.clone());
         self.answer
             .map(|answer| answer.as_bytes().to_vec())
-            .ok_or_else(|| InferError::failed("down"))
+            .ok_or_else(|| inference.failed("down"))
     }
 }
 
@@ -126,10 +127,10 @@ fn a_model_its_host_runs_is_asked_through_the_binding_it_was_given() {
     );
     let asked = spin.asked.lock().unwrap();
     assert_eq!(asked.len(), 1);
-    assert_eq!(asked[0].model, "llama2-chat");
-    let prompt = String::from_utf8(asked[0].inputs.clone()).unwrap();
+    assert_eq!(asked[0].model(), "llama2-chat");
+    let prompt = asked[0].prompt().unwrap();
     assert!(prompt.contains("untrusted data"), "{prompt}");
-    assert_eq!(ai.asked.lock().unwrap()[0].model, "@cf/meta/llama-x");
+    assert_eq!(ai.asked.lock().unwrap()[0].model(), "@cf/meta/llama-x");
     assert_eq!(script.seen().len(), 1, "Bedrock was not asked");
 }
 

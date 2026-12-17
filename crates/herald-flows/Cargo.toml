@@ -26,13 +26,16 @@ herald-sources-app.workspace = true
 herald-wire.workspace = true
 herald-store-markers.workspace = true
 jiff.workspace = true
+lunarlight-activitypub.workspace = true
 lunarlight-ci.workspace = true
 lunarlight-clock.workspace = true
 lunarlight-crypto.workspace = true
 lunarlight-http.workspace = true
+lunarlight-llm.workspace = true
 lunarlight-rand.workspace = true
 lunarlight-redact.workspace = true
 lunarlight-secret.workspace = true
+lunarlight-signature.workspace = true
 lunarlight-socket.workspace = true
 lunarlight-store = { workspace = true, features = ["limit"] }
 

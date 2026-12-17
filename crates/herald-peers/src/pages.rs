@@ -8,11 +8,12 @@ use std::fmt;
 
 use herald_core::{Feed, FeedItem, unreserved};
 use jiff::Timestamp;
+use lunarlight_signature::digest::Hash;
+use lunarlight_signature::proof::{Shown, Unproven};
 use serde_json::{Map, Value, json};
 
-use crate::digest::content_digest;
 use crate::discovery::{API, Instance};
-use crate::proof::{self, Shown, Unproven};
+use crate::proof;
 
 /// Where the older pages of a feed lie, under the API, before its name.
 pub const PAGES: &str = "/pages/";
@@ -131,7 +132,7 @@ impl Instance<'_> {
                     .pages
                     .iter()
                     .map(|page| {
-                        json!({ "url": page.url, "digest": content_digest(page.body.as_bytes()) })
+                        json!({ "url": page.url, "digest": Hash::Sha256.field(page.body.as_bytes()) })
                     })
                     .collect();
                 json!({
@@ -172,7 +173,7 @@ pub fn statement(url: &str, body: &[u8], log: Log) -> Value {
     let mut statement = Map::from_iter([
         ("type".to_owned(), json!(SIGNED)),
         ("url".to_owned(), json!(url)),
-        ("digest".to_owned(), json!(content_digest(body))),
+        ("digest".to_owned(), json!(Hash::Sha256.field(body))),
     ]);
     statement.extend(logged(log));
     Value::Object(statement)
@@ -241,7 +242,7 @@ pub fn signed(signature: &[u8], url: &str, body: &[u8]) -> Result<Statement, Uns
     if named != url {
         return Err(Unsigned::Elsewhere(named.to_owned()));
     }
-    if text("digest") != Some(content_digest(body).as_str()) {
+    if text("digest") != Some(Hash::Sha256.field(body).as_str()) {
         return Err(Unsigned::Undigested);
     }
     let log = log_of(&statement)?;

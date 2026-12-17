@@ -8,14 +8,13 @@ use herald_core::{Audited, Entry, Event, Identity, Key, RouteId, SourceName, Ste
 use herald_dest_herald::PushKind;
 use herald_flows::{Connected, Outcome, Ports, Stop, announce, prepare, trial};
 use herald_kinds::{DestinationKind as _, Permit, declares};
-use herald_peers::digest::content_digest;
-use herald_peers::keys::method;
-use herald_peers::multibase::ed25519_public;
+use herald_peers::keys::{ed25519_public, method};
 use herald_ports::Ledger;
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner, path_of};
 use jiff::SignedDuration;
 use lunarlight_crypto::Signer;
 use lunarlight_rand::Random;
+use lunarlight_signature::digest::Hash;
 use serde_json::Value;
 
 use crate::harness::{Failing, Fault, NOON, Script, event, healthy, outcome};
@@ -299,7 +298,7 @@ fn a_public_event_is_pushed_once_proved_and_signed_by_the_instance_s_newest_key(
     assert_eq!(header(&headers, "content-type"), "application/json");
     assert_eq!(
         header(&headers, "content-digest"),
-        content_digest(&sender.script.bodies()[0])
+        Hash::Sha256.field(&sender.script.bodies()[0])
     );
     let input = header(&headers, "signature-input");
     for part in [
