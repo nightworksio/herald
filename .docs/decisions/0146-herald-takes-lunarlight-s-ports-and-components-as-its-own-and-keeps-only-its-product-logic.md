@@ -634,6 +634,13 @@ the decisions above say:
   seconds without a byte and asked again, where it waited without bound,
   and a client that cannot be set up, or a request that fails, is said
   in Lunarlight's words. Accepted by the owner (2026-12-17).
+- **Every URL is read by lunarlight-url.** A URL that names a login
+  shows the login as `[REDACTED]` wherever herald writes the URL through
+  its `Display`; a URL with an empty host, as `file:///x`, is no URL
+  with a host; an origin is written as Lunarlight writes it; and a Slack
+  slash command's form is read by `lunarlight_http::form`, which refuses
+  a form over 1 MiB or 1000 fields as no command. Accepted by the owner
+  (2026-12-17).
 
 ## Alternatives
 

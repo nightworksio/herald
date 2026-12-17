@@ -35,6 +35,7 @@ herald-records.workspace = true
 herald-store-postgres.workspace = true
 herald-testing.workspace = true
 lunarlight-native.workspace = true
+lunarlight-url.workspace = true
 pollster.workspace = true
 rcgen.workspace = true
 rusqlite.workspace = true
@@ -45,6 +46,5 @@ tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "test-
 tokio-rustls.workspace = true
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 
-url.workspace = true
 [lints]
 workspace = true

@@ -178,14 +178,14 @@ fn a_discord_completion_the_store_cannot_list_projects_for_is_refused_and_says_w
 }
 
 fn form(text: &str) -> Vec<u8> {
-    url::form_urlencoded::Serializer::new(String::new())
-        .append_pair("command", "/herald")
-        .append_pair("text", text)
-        .append_pair("channel_id", SLACK_CHANNEL)
-        .append_pair("user_id", "U0123456789")
-        .append_pair("response_url", HOOK)
-        .finish()
-        .into_bytes()
+    herald_testing::form(&[
+        ("command", "/herald"),
+        ("text", text),
+        ("channel_id", SLACK_CHANNEL),
+        ("user_id", "U0123456789"),
+        ("response_url", HOOK),
+    ])
+    .into_bytes()
 }
 
 #[test]
@@ -486,10 +486,7 @@ fn slack_press() -> (Vec<u8>, herald_core::Offered) {
         "response_url": HOOK,
         "actions": [{ "action_id": offered.button() }],
     });
-    let body = url::form_urlencoded::Serializer::new(String::new())
-        .append_pair("payload", &payload.to_string())
-        .finish()
-        .into_bytes();
+    let body = herald_testing::form(&[("payload", &payload.to_string())]).into_bytes();
     (body, offered)
 }
 

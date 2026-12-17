@@ -1,11 +1,12 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use lunarlight_http::percent;
+use lunarlight_url::Url;
 use reqwest::blocking::{Client, RequestBuilder};
 use reqwest::header::{CONTENT_TYPE, HeaderName, HeaderValue};
 use rustls::{ClientConfig, RootCertStore};
 use serde_json::Value;
-use url::Url;
 
 use crate::check::Failure;
 
@@ -91,12 +92,11 @@ impl Api {
     /// The URL of `path` under the base, with `query`.
     pub(crate) fn url(&self, path: &str, query: &[(&str, &str)]) -> Result<Url, Failure> {
         let joined = format!("{}{path}", self.base);
-        let mut url = Url::parse(&joined)
-            .map_err(|error| Failure::new(format!("{joined} is no URL: {error}")))?;
-        if !query.is_empty() {
-            url.query_pairs_mut().extend_pairs(query);
-        }
-        Ok(url)
+        let written = match (query.is_empty(), joined.contains('?')) {
+            (true, _) => joined.clone(),
+            (false, asked) => format!("{joined}{}{}", if asked { '&' } else { '?' }, form(query)),
+        };
+        Url::parse(&written).map_err(|error| Failure::new(format!("{joined} is no URL: {error}")))
     }
 
     pub(crate) fn get(&self, path: &str, query: &[(&str, &str)]) -> Result<Answer, Failure> {
@@ -117,14 +117,10 @@ impl Api {
         body: Body<'_>,
     ) -> Result<Answer, Failure> {
         let url = self.url(path, query)?;
-        let what = format!(
-            "{method} {}{}",
-            url.origin().ascii_serialization(),
-            url.path()
-        );
+        let what = format!("{method} {}{}", url.origin(), url.path());
         let method = reqwest::Method::from_bytes(method.as_bytes())
             .map_err(|_| Failure::new(format!("{method} is no method")))?;
-        let mut request: RequestBuilder = self.client.request(method, url);
+        let mut request: RequestBuilder = self.client.request(method, url.expose_href());
         for (name, value) in &self.headers {
             request = request.header(name, value);
         }
@@ -166,9 +162,17 @@ impl Api {
 
 /// `pairs` written as a URL-encoded form.
 pub(crate) fn form(pairs: &[(&str, &str)]) -> String {
-    url::form_urlencoded::Serializer::new(String::new())
-        .extend_pairs(pairs)
-        .finish()
+    pairs
+        .iter()
+        .map(|(name, value)| {
+            format!(
+                "{}={}",
+                percent::form(name.as_bytes()),
+                percent::form(value.as_bytes())
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("&")
 }
 
 fn client() -> Result<Client, Failure> {
@@ -199,7 +203,7 @@ mod tests {
         assert_eq!(
             api.url("/items", &[("q", "a b"), ("n", "2")])
                 .unwrap()
-                .as_str(),
+                .expose_href(),
             "https://api.example/v1/items?q=a+b&n=2"
         );
     }

@@ -1,19 +1,18 @@
 use std::net::IpAddr;
 
-use url::{Host, Url};
+use lunarlight_url::{Host, Url};
 
 /// Whether `url` may be reached on others' behalf: it is on `scheme`, names
 /// no user, and its host is a name, or an address `admits` (ADR-0007).
 #[must_use]
 pub fn reachable(url: &Url, scheme: &str, admits: fn(IpAddr) -> bool) -> bool {
     url.scheme() == scheme
-        && url.username().is_empty()
-        && url.password().is_none()
+        && url.userinfo().is_none()
         && match url.host() {
             Some(Host::Domain(_)) => true,
             Some(Host::Ipv4(address)) => admits(IpAddr::V4(address)),
             Some(Host::Ipv6(address)) => admits(IpAddr::V6(address)),
-            None => false,
+            Some(Host::Opaque(_) | Host::Empty) | None => false,
         }
 }
 

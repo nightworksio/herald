@@ -51,7 +51,7 @@ impl Http for JsHttp {
             let most = u32::try_from(request.reads()).map_or(f64::from(u32::MAX), f64::from);
             let asked = object(&[
                 ("method", request.method.as_str().into()),
-                ("url", url.as_str().into()),
+                ("url", url.expose_href().into()),
                 ("headers", headers.into()),
                 ("body", Uint8Array::from(request.body.as_slice()).into()),
                 ("most", most.into()),

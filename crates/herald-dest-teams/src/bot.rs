@@ -17,8 +17,8 @@ use herald_ports::{Answered as _, Answering as _, Asking as _, Unread};
 use jiff::Timestamp;
 use lunarlight_http::{DynHttp, Method, Request, Response};
 use lunarlight_secret::{Secret, SecretText};
+use lunarlight_url::Url;
 use serde_json::Value;
-use url::Url;
 
 use crate::card::{Measured, Offers, announced, answer, chunk, of_part};
 use crate::cloud::Hosts;
@@ -96,7 +96,7 @@ impl fmt::Debug for Bot {
 fn origin(url: &str) -> Option<String> {
     Url::parse(url)
         .ok()
-        .map(|url| url.origin().ascii_serialization())
+        .map(|url| url.origin().to_string())
         .filter(|origin| origin != "null")
 }
 

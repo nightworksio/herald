@@ -9,6 +9,7 @@ use herald_testing::{keyring_conformance, sql_conformance, store_conformance};
 use jiff::SignedDuration;
 use lunarlight_secret::Secret;
 use lunarlight_store::{Answer, Dialect, Sql as _, Statement, Value};
+use lunarlight_url::Position;
 
 const URL: &str = "HERALD_TEST_POSTGRES";
 
@@ -319,9 +320,18 @@ async fn a_url_that_does_not_disable_tls_is_reached_over_tls_alone() {
 }
 
 fn as_role(url: &str, role: &str) -> String {
-    let mut url = url::Url::parse(url).unwrap();
-    url.set_username(role).unwrap();
-    url.to_string()
+    let url = lunarlight_url::Url::parse(url).unwrap();
+    let before = url.expose_slice(..Position::BeforeUsername).unwrap();
+    match url.userinfo() {
+        Some(_) => format!(
+            "{before}{role}{}",
+            url.expose_slice(Position::AfterUsername..).unwrap()
+        ),
+        None => format!(
+            "{before}{role}@{}",
+            url.expose_slice(Position::BeforeHost..).unwrap()
+        ),
+    }
 }
 
 async fn ran(sql: &NativeSql, text: &str) -> Result<Vec<Answer>, String> {

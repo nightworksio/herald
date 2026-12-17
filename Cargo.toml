@@ -107,6 +107,7 @@ lunarlight-store-spin = { git = "https://github.com/nightworksio/lunarlight", re
 lunarlight-store-sqlite = { git = "https://github.com/nightworksio/lunarlight", rev = "ab2f7b32bcd1eb7b36016eb33926f81475397b38" }
 lunarlight-token = { git = "https://github.com/nightworksio/lunarlight", rev = "ab2f7b32bcd1eb7b36016eb33926f81475397b38" }
 lunarlight-units = { git = "https://github.com/nightworksio/lunarlight", rev = "ab2f7b32bcd1eb7b36016eb33926f81475397b38" }
+lunarlight-url = { git = "https://github.com/nightworksio/lunarlight", rev = "ab2f7b32bcd1eb7b36016eb33926f81475397b38" }
 lunarlight-version = { git = "https://github.com/nightworksio/lunarlight", rev = "ab2f7b32bcd1eb7b36016eb33926f81475397b38" }
 lunarlight-webhook = { git = "https://github.com/nightworksio/lunarlight", rev = "ab2f7b32bcd1eb7b36016eb33926f81475397b38" }
 lunarlight-xml = { git = "https://github.com/nightworksio/lunarlight", rev = "ab2f7b32bcd1eb7b36016eb33926f81475397b38" }
@@ -117,7 +118,6 @@ minijinja = { version = "3", default-features = false, features = ["builtins", "
 regex = { version = "1", default-features = false, features = ["std", "unicode", "perf-dfa"] }
 pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
 unicode-segmentation = "1"
-url = "2"
 jiff = { version = "1.0", default-features = false, features = ["std", "serde"] }
 pollster = "1"
 ring = "0.17"

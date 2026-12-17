@@ -1,7 +1,7 @@
 use herald_core::{SecretRef, Subscribe, Symbols, WaitOptions};
+use lunarlight_url::Url;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use url::Url;
 
 use crate::cloud::{Cloud, Hosts, Registration};
 use crate::interactions::Interactions;
@@ -256,8 +256,7 @@ pub(crate) fn base_url(base: &str) -> bool {
     Url::parse(base).is_ok_and(|url| {
         url.scheme() == "https"
             && url.host_str().is_some()
-            && url.username().is_empty()
-            && url.password().is_none()
+            && url.userinfo().is_none()
             && url.query().is_none()
             && url.fragment().is_none()
     })

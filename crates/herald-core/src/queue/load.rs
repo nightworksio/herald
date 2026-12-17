@@ -317,7 +317,7 @@ impl Loads {
             .iter()
             .map(|row| Asked {
                 pull: &row.pull,
-                host: url::Url::parse(&row.pull.url)
+                host: lunarlight_url::Url::parse(&row.pull.url)
                     .ok()
                     .and_then(|url| url.host_str().map(str::to_lowercase)),
                 requested: row

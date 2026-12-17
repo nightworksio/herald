@@ -3,9 +3,9 @@
 //! follower caps, and shared block lists.
 
 use lunarlight_csv::{Delimiter, Reading};
+use lunarlight_url::{Host, Url};
 use schemars::JsonSchema;
 use serde::Deserialize;
-use url::{Host, Url};
 
 /// Whom herald's actors federate with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, JsonSchema)]
@@ -153,7 +153,7 @@ fn unlisted(entry: &str) -> Option<String> {
         url.scheme() == "https"
             && matches!(url.host(), Some(Host::Domain(_)))
             && url.port().is_none()
-            && url.as_str() == entry
+            && url.expose_href() == entry
     });
     (!actor && !crate::domain(entry)).then(|| {
         format!(

@@ -64,7 +64,6 @@ jiff.workspace = true
 pollster.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync", "test-util", "time"] }
-url.workspace = true
 
 [lints]
 workspace = true

@@ -106,7 +106,8 @@ mod tests {
     #[test]
     fn a_segment_of_dots_alone_is_refused_since_a_parser_steps_through_it_however_encoded() {
         for folded in ["%2E%2E", "%2e%2e", ".%2E", "%2E", "."] {
-            let parsed = url::Url::parse(&format!("https://h.example/a/{folded}/b")).unwrap();
+            let parsed =
+                lunarlight_url::Url::parse(&format!("https://h.example/a/{folded}/b")).unwrap();
             assert_ne!(parsed.path(), format!("/a/{folded}/b"), "{folded}");
         }
         for refused in ["", ".", ".."] {
@@ -121,7 +122,8 @@ mod tests {
         ] {
             let encoded = segment(id).unwrap();
             assert_eq!(encoded, sent);
-            let parsed = url::Url::parse(&format!("https://h.example/a/{encoded}/b")).unwrap();
+            let parsed =
+                lunarlight_url::Url::parse(&format!("https://h.example/a/{encoded}/b")).unwrap();
             assert_eq!(parsed.path(), format!("/a/{sent}/b"), "{id}");
         }
     }

@@ -54,7 +54,7 @@ impl Bot {
         Ok((
             Self {
                 api: Api::new(&base)?.bearer(token.expose())?,
-                room: url::form_urlencoded::byte_serialize(env.var(ROOM)?.as_bytes()).collect(),
+                room: lunarlight_http::percent::form(env.var(ROOM)?.as_bytes()),
             },
             token,
         ))
@@ -154,7 +154,7 @@ impl Bot {
 }
 
 fn encoded(id: &str) -> String {
-    url::form_urlencoded::byte_serialize(id.as_bytes()).collect()
+    lunarlight_http::percent::form(id.as_bytes())
 }
 
 fn body(event: &Value) -> &str {

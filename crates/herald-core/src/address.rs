@@ -4,7 +4,8 @@
 
 use std::ops::RangeInclusive;
 
-use url::{Position, Url};
+use lunarlight_http::percent;
+use lunarlight_url::{Position, Url};
 
 /// The schemes a web address is written with.
 pub(crate) const WEB_SCHEMES: [&str; 2] = ["https://", "http://"];
@@ -19,7 +20,7 @@ impl Address {
     pub fn parse(text: &str) -> Option<Self> {
         Url::parse(text)
             .ok()
-            .filter(|url| url.host().is_some())
+            .filter(|url| url.host_str().is_some_and(|host| !host.is_empty()))
             .map(Self)
     }
 
@@ -61,13 +62,15 @@ impl Address {
     /// Its path and query: what a request line names.
     #[must_use]
     pub fn target(&self) -> &str {
-        &self.0[Position::BeforePath..Position::AfterQuery]
+        self.0
+            .slice(Position::BeforePath..Position::AfterQuery)
+            .unwrap_or_default()
     }
 
     /// Whether it names a user or a password before its host.
     #[must_use]
     pub fn names_a_user(&self) -> bool {
-        !self.0.username().is_empty() || self.0.password().is_some()
+        self.0.userinfo().is_some()
     }
 
     /// Its path alone.
@@ -79,9 +82,9 @@ impl Address {
     /// Each name and value of its query, decoded, in order.
     #[must_use]
     pub fn query_pairs(&self) -> Vec<(String, String)> {
-        self.0
-            .query_pairs()
-            .map(|(name, value)| (name.into_owned(), value.into_owned()))
+        self.query_parts()
+            .into_iter()
+            .map(|(name, value)| (form_decoded(name), form_decoded(value.unwrap_or_default())))
             .collect()
     }
 
@@ -89,14 +92,17 @@ impl Address {
     /// names none.
     #[must_use]
     pub fn username(&self) -> &str {
-        self.0.username()
+        self.0
+            .userinfo()
+            .map(|login| login.expose_username())
+            .unwrap_or_default()
     }
 
     /// The password it names before its host, as written, where it names
     /// one.
     #[must_use]
     pub fn password(&self) -> Option<&str> {
-        self.0.password()
+        self.0.userinfo().and_then(|login| login.expose_password())
     }
 
     /// Each name of its query and its value where it gives one, as
@@ -124,7 +130,7 @@ impl Address {
     /// It as WHATWG writes it.
     #[must_use]
     pub fn written(&self) -> &str {
-        self.0.as_str()
+        self.0.expose_href()
     }
 
     /// Whether it is `https`, names no user, and carries no query or
@@ -136,6 +142,13 @@ impl Address {
             && self.0.query().is_none()
             && self.0.fragment().is_none()
     }
+}
+
+/// `text` as a form writes a name or a value, decoded: each `+` a space and
+/// each escape the byte it names, read as UTF-8 with what is no UTF-8
+/// replaced.
+fn form_decoded(text: &str) -> String {
+    String::from_utf8_lossy(&percent::decode(&text.replace('+', " "))).into_owned()
 }
 
 /// Whether `url` is a web address: `https://` or `http://`, in any case,

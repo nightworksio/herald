@@ -108,6 +108,7 @@ const CORE: &[&str] = &[
     "lunarlight-lines",
     "lunarlight-token",
     "lunarlight-units",
+    "lunarlight-url",
     "lunarlight-version",
     "lunarlight-webhook",
     "lunarlight-xml",
@@ -120,7 +121,6 @@ const CORE: &[&str] = &[
     "sha2",
     "toml_datetime",
     "unicode-segmentation",
-    "url",
 ];
 
 /// The outside crates the ports layer may name.
@@ -167,9 +167,9 @@ const COMPOSITION: &[&str] = &[
     "lunarlight-secret",
     "lunarlight-socket",
     "lunarlight-store",
+    "lunarlight-url",
     "lunarlight-xml",
     "serde_json",
-    "url",
 ];
 
 /// The outside crates the testing layer may name.
@@ -235,11 +235,11 @@ const DESTINATIONS: &[&str] = &[
     "lunarlight-http",
     "lunarlight-secret",
     "lunarlight-socket",
+    "lunarlight-url",
     "lunarlight-xml",
     "schemars",
     "serde",
     "serde_json",
-    "url",
 ];
 
 /// The outside crates the stores layer may name.
@@ -385,7 +385,7 @@ mod tests {
         assert!(Layer::Flows.allows_outside("jiff"));
         assert!(!Layer::Flows.allows_outside("reqwest"));
         assert!(Layer::Kits.allows_outside("serde_json"));
-        assert!(!Layer::Kits.allows_outside("url"));
+        assert!(!Layer::Kits.allows_outside("lunarlight-url"));
         assert!(Layer::Testing < Layer::Kits && Layer::Kits < Layer::Sources);
     }
 

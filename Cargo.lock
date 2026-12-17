@@ -1192,10 +1192,10 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-socket",
  "lunarlight-store",
+ "lunarlight-url",
  "lunarlight-xml",
  "pollster",
  "serde_json",
- "url",
 ]
 
 [[package]]
@@ -1262,6 +1262,7 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-token",
  "lunarlight-units",
+ "lunarlight-url",
  "lunarlight-version",
  "lunarlight-webhook",
  "lunarlight-xml",
@@ -1274,7 +1275,6 @@ dependencies = [
  "serde_json",
  "toml_datetime",
  "unicode-segmentation",
- "url",
 ]
 
 [[package]]
@@ -1329,13 +1329,13 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-secret",
  "lunarlight-socket",
+ "lunarlight-url",
  "lunarlight-xml",
  "pollster",
  "proptest",
  "schemars",
  "serde",
  "serde_json",
- "url",
 ]
 
 [[package]]
@@ -1350,11 +1350,11 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-http",
  "lunarlight-secret",
+ "lunarlight-url",
  "pollster",
  "schemars",
  "serde",
  "serde_json",
- "url",
 ]
 
 [[package]]
@@ -1408,7 +1408,6 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
- "url",
 ]
 
 [[package]]
@@ -1423,11 +1422,11 @@ dependencies = [
  "jiff",
  "lunarlight-http",
  "lunarlight-secret",
+ "lunarlight-url",
  "pollster",
  "schemars",
  "serde",
  "serde_json",
- "url",
 ]
 
 [[package]]
@@ -1519,7 +1518,6 @@ dependencies = [
  "pollster",
  "serde_json",
  "tokio",
- "url",
 ]
 
 [[package]]
@@ -1555,13 +1553,14 @@ dependencies = [
  "jiff",
  "libtest-mimic",
  "lunarlight-crypto",
+ "lunarlight-http",
+ "lunarlight-url",
  "rcgen",
  "reqwest",
  "ring",
  "rustls",
  "serde_json",
  "tempfile",
- "url",
  "webpki-roots",
 ]
 
@@ -1603,6 +1602,7 @@ dependencies = [
  "lunarlight-store",
  "lunarlight-store-postgres",
  "lunarlight-store-sqlite",
+ "lunarlight-url",
  "pollster",
  "rcgen",
  "rusqlite",
@@ -1612,7 +1612,6 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "tokio-tungstenite",
- "url",
 ]
 
 [[package]]
