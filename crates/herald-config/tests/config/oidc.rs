@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use herald_config::{Config, Oidc, Replay, Taking, load};
 use herald_core::{ClaimPattern, TokenAlgorithm};
-use herald_peers::multibase::ed25519_public;
+use herald_peers::keys::ed25519_public;
 use jiff::SignedDuration;
 
 const ISSUER: &str = "https://token.actions.githubusercontent.com";

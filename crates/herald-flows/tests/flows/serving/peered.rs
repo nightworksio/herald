@@ -156,7 +156,7 @@ fn an_answer_is_held_to_the_config_s_fields_skew_and_the_longest_signature() {
     let (config, _) = served();
     let held = bounds(&config, at());
     assert_eq!(held.fields, config.federation.fields);
-    assert_eq!(held.now, at().as_second());
+    assert_eq!(held.now, at());
     assert_eq!(held.skew, 300);
     assert_eq!(held.longest, 1200);
 }

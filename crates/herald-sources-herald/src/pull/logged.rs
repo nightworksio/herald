@@ -7,7 +7,6 @@
 use herald_core::itself::USER_AGENT;
 use herald_core::{Cursor, Polled, media, status};
 use herald_kinds::{Pulling, Trust, Unpulled};
-use herald_peers::digest::content_digest;
 use herald_peers::keys::{WELL_KNOWN, method};
 use herald_peers::pages::{self, Log, signature_of};
 use herald_peers::reading;
@@ -15,6 +14,7 @@ use herald_ports::{Answering as _, verified};
 use lunarlight_crypto::Algorithm;
 use lunarlight_http::Method;
 use lunarlight_secret::SecretText;
+use lunarlight_signature::digest::Hash;
 
 use super::{Pulled, Shares, unreadable};
 
@@ -43,7 +43,7 @@ impl Pulled {
         let mut shares = Shares::of(cursor, self.0.peer_share);
         for (url, digest) in listing.pages.iter().take(self.0.pages) {
             let read = got(pulling, trust, url).await?;
-            if content_digest(&read) != *digest {
+            if Hash::Sha256.field(&read) != *digest {
                 return Err(Unpulled::Unreadable(format!(
                     "the page {url} is not the one the static log lists; its host may be serving another copy"
                 )));
@@ -89,14 +89,14 @@ impl Pulled {
         let key = trust
             .keys
             .iter()
-            .find(|key| method(&trust.domain, key) == shown.method)
-            .ok_or_else(|| Unpulled::Stranger(shown.method.clone()))?;
+            .find(|key| method(&trust.domain, key) == shown.method())
+            .ok_or_else(|| Unpulled::Stranger(shown.method().to_owned()))?;
         if !verified(
             pulling.verifier,
             Algorithm::Ed25519,
             key,
-            &shown.message,
-            &shown.signature,
+            shown.message(),
+            shown.signature(),
         )
         .await
         {

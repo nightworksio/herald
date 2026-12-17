@@ -6,9 +6,12 @@
 
 use std::fmt;
 
-use crate::digest::{CONTENT_DIGEST, digest_names};
+use jiff::{SignedDuration, Timestamp};
+use lunarlight_signature::digest::{CONTENT_DIGEST, check};
+use lunarlight_signature::message::Component;
+
 use crate::keys::{Key, method};
-use crate::message::{Component, Demands, Message, Presented, Refusal, presented};
+use crate::message::{Message, Presented, Refusal, demands, joined, presented};
 
 /// The header naming what a body is.
 pub const CONTENT_TYPE: &str = "content-type";
@@ -36,8 +39,8 @@ pub struct Answer<'a> {
 pub struct Bounds {
     /// The most bytes a signature field or a digest may hold.
     pub fields: usize,
-    /// Now, in seconds since the Unix epoch.
-    pub now: i64,
+    /// Now.
+    pub now: Timestamp,
     /// How many seconds its creation may lie ahead of now, or its expiry
     /// behind.
     pub skew: i64,
@@ -81,9 +84,9 @@ impl fmt::Display for Unanswered {
 pub fn demanded() -> [Component; 4] {
     [
         Component::Status,
-        Component::Field(CONTENT_TYPE.to_owned()),
-        Component::Field(CONTENT_DIGEST.to_owned()),
-        Component::Request(Box::new(Component::TargetUri)),
+        Component::field(CONTENT_TYPE),
+        Component::field(CONTENT_DIGEST),
+        Component::TargetUri.of_request(),
     ]
 }
 
@@ -93,8 +96,8 @@ pub fn demanded() -> [Component; 4] {
 pub fn demanded_unchanged() -> [Component; 3] {
     [
         Component::Status,
-        Component::Field(ETAG.to_owned()),
-        Component::Request(Box::new(Component::TargetUri)),
+        Component::field(ETAG),
+        Component::TargetUri.of_request(),
     ]
 }
 
@@ -114,13 +117,8 @@ pub fn checked<'k>(
     bounds: Bounds,
 ) -> Result<(&'k Key, Presented), Unanswered> {
     let shown = met(answer, &demanded(), bounds)?;
-    let digests: Vec<&str> = answer
-        .fields
-        .iter()
-        .filter(|(name, _)| name.eq_ignore_ascii_case(CONTENT_DIGEST))
-        .map(|(_, field)| field.as_str())
-        .collect();
-    if !digest_names(&digests.join(", "), answer.body, bounds.fields) {
+    let digests = joined(answer.fields, CONTENT_DIGEST).unwrap_or_default();
+    if check(&digests, answer.body, bounds.fields).is_err() {
         return Err(Unanswered::Undigested);
     }
     Ok((trusted(keys, domain, &shown)?, shown))
@@ -153,11 +151,10 @@ pub fn unchanged<'k>(
 /// The entity tag `answer` carries, where its signature `shown` covers it.
 #[must_use]
 pub fn entity_tag(answer: &Answer<'_>, shown: &Presented) -> Option<String> {
-    let tag = Component::Field(ETAG.to_owned());
-    if !shown.covered.components.contains(&tag) {
+    if !shown.input().components().contains(&Component::field(ETAG)) {
         return None;
     }
-    message(answer).value(&tag).ok()
+    message(answer).field(ETAG)
 }
 
 /// `answer` as a message whose signature is read.
@@ -177,14 +174,14 @@ fn met(
     bounds: Bounds,
 ) -> Result<Presented, Unanswered> {
     let shown = presented(&message(answer), bounds.fields).map_err(Unanswered::Refused)?;
+    let demands = demands(
+        components,
+        false,
+        SignedDuration::from_secs(bounds.skew),
+        SignedDuration::from_secs(bounds.longest),
+    );
     shown
-        .meets(Demands {
-            components,
-            single_use: false,
-            now: bounds.now,
-            skew: bounds.skew,
-            longest: bounds.longest,
-        })
+        .meets(&demands, bounds.now)
         .map_err(Unanswered::Refused)?;
     Ok(shown)
 }
@@ -193,8 +190,8 @@ fn met(
 /// names.
 fn trusted<'k>(keys: &'k [Key], domain: &str, shown: &Presented) -> Result<&'k Key, Unanswered> {
     keys.iter()
-        .find(|key| method(domain, key) == shown.covered.keyid)
-        .ok_or_else(|| Unanswered::Stranger(shown.covered.keyid.clone()))
+        .find(|key| method(domain, key) == shown.keyid())
+        .ok_or_else(|| Unanswered::Stranger(shown.keyid().to_owned()))
 }
 
 #[cfg(test)]

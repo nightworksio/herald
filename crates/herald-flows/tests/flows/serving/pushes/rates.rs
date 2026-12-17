@@ -281,7 +281,11 @@ fn a_peer_past_its_refused_nonces_is_held_until_its_requests_expire() {
     assert_eq!(expired.reply.status, 401);
     assert_eq!(
         expired.refused.as_deref(),
-        Some(herald_peers::message::Refusal::Expired.to_string().as_str())
+        Some(
+            lunarlight_signature::message::Refused::Expired
+                .to_string()
+                .as_str()
+        )
     );
     assert!(!kept_nonce(&world, "upstream", &unkept));
     let fresh = release("github.com/1/v5");

@@ -7,15 +7,10 @@ use lunarlight_crypto::{PrivateKey, SigningKey, encode_base64};
 
 use super::*;
 
-/// The PKCS#8 of an Ed25519 key before its 32-byte seed (RFC 8410).
-const ED25519_PKCS8: [u8; 16] = [
-    0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20,
-];
-
 /// The PEM of the Ed25519 key whose seed is 32 sevens, in a secret named
 /// `ED`.
 pub(crate) fn ed25519() -> Secret<String> {
-    let der = [&ED25519_PKCS8[..], &[7; 32]].concat();
+    let der = [&lunarlight_crypto::ED25519_PKCS8_PREFIX[..], &[7; 32]].concat();
     Secret::named(
         "ED",
         format!(
@@ -124,7 +119,7 @@ fn a_shared_secret_signs_as_its_text_and_an_empty_one_is_no_key() {
 
 #[test]
 fn a_private_key_signs_as_the_pkcs8_its_pem_holds_and_text_is_no_key() {
-    let der = [&ED25519_PKCS8[..], &[7; 32]].concat();
+    let der = [&lunarlight_crypto::ED25519_PKCS8_PREFIX[..], &[7; 32]].concat();
     assert_eq!(
         pollster::block_on(signature(&Echo, Algorithm::Ed25519, &ed25519(), b"m")),
         Ok([b"Ed25519".as_slice(), &der, b"m"].concat())

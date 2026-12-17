@@ -67,10 +67,7 @@ fn logged(pages: &[Written], log: Log, (keyid, by): (&PublicKey, &PublicKey)) ->
     )
     .unwrap();
     let signature = fake_ed25519(by, unproved.message());
-    [
-        plain(discovery),
-        plain(unproved.proved(&signature).to_string()),
-    ]
+    [plain(discovery), plain(unproved.proved(&signature))]
 }
 
 fn log(sequence: u64) -> Log {

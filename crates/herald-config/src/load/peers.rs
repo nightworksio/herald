@@ -9,8 +9,7 @@ use herald_kinds::{Peering, Source};
 
 use herald_core::{Grant, Size, kind_name};
 use herald_peers::discovery;
-use herald_peers::keys::Key;
-use herald_peers::multibase::{ed25519_key, ed25519_public};
+use herald_peers::keys::{Key, ed25519_key, ed25519_public};
 
 use super::oidc::Standing;
 use super::{Loader, Value};

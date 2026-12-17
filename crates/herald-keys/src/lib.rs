@@ -5,13 +5,10 @@
 
 use herald_core::der::{BIT_STRING, NULL, RSA_ENCRYPTION, SEQUENCE};
 use lunarlight_crypto::der::{Tag, integer, write};
-use lunarlight_crypto::{Material, PublicKey, decode_base64url};
+use lunarlight_crypto::{ED25519_LENGTH, Material, PublicKey, decode_base64url};
 
 /// The DER `AlgorithmIdentifier` of Ed25519.
 const ED25519: [u8; 7] = [0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70];
-
-/// The bytes of an Ed25519 public key.
-pub const ED25519_LENGTH: usize = 32;
 
 /// A kind of public key a `SubjectPublicKeyInfo` holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

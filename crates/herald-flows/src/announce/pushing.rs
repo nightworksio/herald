@@ -9,7 +9,6 @@ use herald_core::{
 };
 use herald_kinds::{IdTokens, Presented, Proving, Pushed};
 use herald_peers::answer::CONTENT_TYPE;
-use herald_peers::digest::{CONTENT_DIGEST, content_digest};
 use herald_peers::discovery::Instance;
 use herald_peers::feed::{Envelope, identity};
 use herald_peers::jcs::canonical;
@@ -19,11 +18,13 @@ use herald_peers::request::demanded;
 use herald_ports::{
     Answered as _, Answering as _, Asking as _, Ledger, Store, Versioned, signature,
 };
+use jiff::Timestamp;
 use lunarlight_ci::{Ask, Asking, IdTokenKind};
 use lunarlight_clock::Clock;
 use lunarlight_crypto::{Algorithm, Signer};
 use lunarlight_http::{Http, Method, Request};
 use lunarlight_secret::{Secret, SecretText};
+use lunarlight_signature::digest::{CONTENT_DIGEST, Hash};
 
 use super::feeding::unprovable;
 use super::{Outcome, Run, Stop, stopped, stored};
@@ -264,15 +265,16 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Run<'_, S, C, G, H> {
         let proved = self.proved((secret, &public), instance, envelope).await?;
         let body = proved.to_string().into_bytes();
         let now = self.ports.clock.now();
-        let created = now.as_second();
         let mut fields = vec![
             (CONTENT_TYPE.to_owned(), JSON.to_owned()),
-            (CONTENT_DIGEST.to_owned(), content_digest(&body)),
+            (CONTENT_DIGEST.to_owned(), Hash::Sha256.field(&body)),
         ];
         let covered = Covered {
             components: demanded().to_vec(),
-            created,
-            expires: created.saturating_add(self.route.signed_for.as_secs()),
+            created: now,
+            expires: now
+                .saturating_add(self.route.signed_for)
+                .unwrap_or(Timestamp::MAX),
             nonce: Some(
                 key.revised(&format!("{}.{}", self.holder, now.as_nanosecond()))
                     .to_string(),
@@ -289,7 +291,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Run<'_, S, C, G, H> {
         let signature = signature(self.ports.signer, Algorithm::Ed25519, secret, &base)
             .await
             .map_err(unprovable)?;
-        fields.extend(covered.fields(&signature));
+        fields.extend(covered.fields(&signature).map_err(unprovable)?);
         let request = fields.into_iter().fold(
             Request::new(Method::Post, SecretText::plain(inbox)),
             |request, (name, value)| request.header(name, SecretText::plain(&value)),

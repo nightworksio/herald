@@ -4,12 +4,12 @@
 
 use herald_core::{Publication, status};
 use herald_kinds::GITHUB_REPOSITORY;
-use herald_peers::digest::content_digest;
 use herald_peers::pages::Log;
 use herald_ports::{Answered as _, Answering as _};
 use herald_wire::git::{self, Branch, Entry};
 use herald_wire::github::GITHUB;
 use lunarlight_http::{Http, Request, Response};
+use lunarlight_signature::digest::Hash;
 
 use crate::announce::Stop;
 use crate::prepare::PreparedPages;
@@ -60,7 +60,7 @@ pub(super) async fn committed<H: Http>(
     let mut entries: Vec<Entry<'_>> = files
         .iter()
         .filter(|(path, body)| {
-            !kept || held.files.get(path) != Some(&content_digest(body.as_bytes()))
+            !kept || held.files.get(path) != Some(&Hash::Sha256.field(body.as_bytes()))
         })
         .map(|(path, body)| Entry {
             path,

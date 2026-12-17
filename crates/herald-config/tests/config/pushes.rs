@@ -5,7 +5,7 @@
 
 use herald_config::{Config, Uses, load};
 use herald_core::SecretRef;
-use herald_peers::multibase::ed25519_public;
+use herald_peers::keys::ed25519_public;
 use lunarlight_secret::Secret;
 
 const FEDERATION: &str = r#"

@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroUsize;
 
 use herald_kinds::{Instance, Peering, Polling, SourceConfig};
-use herald_peers::multibase::ed25519_public;
+use herald_peers::keys::ed25519_public;
 
 use super::*;
 

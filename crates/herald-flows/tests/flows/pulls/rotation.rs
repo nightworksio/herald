@@ -4,8 +4,7 @@
 
 use herald_core::PeerKeys;
 use herald_flows::{Stop, Sweep};
-use herald_peers::keys::{KeySet, method};
-use herald_peers::multibase::ed25519_public;
+use herald_peers::keys::{KeySet, ed25519_public, method};
 use herald_ports::{Answered as _, Published};
 use jiff::SignedDuration;
 use lunarlight_http::Headers;

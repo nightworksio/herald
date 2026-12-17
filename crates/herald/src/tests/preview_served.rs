@@ -41,7 +41,7 @@ sources = ["cli"]
 destination = "tokened"
 "#,
         wired(),
-        herald_peers::multibase::ed25519_public(&[5; 32])
+        herald_peers::keys::ed25519_public(&[5; 32])
     )
 }
 

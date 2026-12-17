@@ -33,6 +33,7 @@ lunarlight-http.workspace = true
 lunarlight-rand.workspace = true
 lunarlight-redact.workspace = true
 lunarlight-secret.workspace = true
+lunarlight-signature.workspace = true
 lunarlight-socket.workspace = true
 lunarlight-store = { workspace = true, features = ["limit"] }
 

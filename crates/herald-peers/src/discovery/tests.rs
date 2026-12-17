@@ -243,11 +243,11 @@ fn a_discovery_document_s_key_set_reads_as_a_rotation_statement() {
         jiff::Timestamp::UNIX_EPOCH,
     )
     .unwrap();
-    let proved = unproved.clone().proved(&[1; 64]);
+    let proved = crate::proof::proved(&unproved, &[1; 64]).unwrap();
     let document = INSTANCE.document(&proved, &[]);
     let rotated = handed_over(document.as_bytes(), &held, "herald.example").unwrap();
     assert_eq!((rotated.set, rotated.by), (next, [5; 32]));
-    assert_eq!(rotated.proof.message, unproved.message());
+    assert_eq!(rotated.proof.message(), unproved.message());
     assert_eq!(
         handed_over(b"<html>", &held, "herald.example"),
         Err(Unrotated::Unkeyed(Unkeyed::Shape("it is no JSON")))

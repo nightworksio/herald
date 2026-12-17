@@ -206,12 +206,9 @@ fn an_envelope_too_long_without_its_body_is_refused() {
     };
     assert_eq!(most, 2048 - PROOF_ROOM);
     assert!(bytes > 3000 && bytes < 3400, "{bytes}");
-    let inexact = crate::jcs::Uncanonical::Inexact {
-        number: "1e400".to_owned(),
-    };
     assert_eq!(
-        Unenveloped::Uncanonical(inexact.clone()).to_string(),
-        inexact.to_string()
+        Unenveloped::Uncanonical(lunarlight_json::Kind::Inexact).to_string(),
+        "the event has no canonical JSON form: an integer reads as a double written otherwise"
     );
     assert!(
         Unenveloped::Oversized { bytes: 9, most: 4 }

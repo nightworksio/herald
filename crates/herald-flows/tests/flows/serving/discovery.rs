@@ -2,7 +2,7 @@
 //! key set under a sequence the store keeps, its WebFinger account, and
 //! NodeInfo.
 
-use herald_peers::multibase::ed25519_public;
+use herald_peers::keys::ed25519_public;
 use herald_ports::Published as _;
 
 use super::*;
@@ -260,6 +260,7 @@ fn the_key_set_is_proved_by_its_oldest_key_so_a_peer_pinning_it_takes_the_set() 
         herald_peers::keys::method("herald.example", &OLD_KEY)
     );
     let signature =
-        herald_peers::multibase::decode(proof["proofValue"].as_str().unwrap(), 4096).unwrap();
+        lunarlight_signature::multibase::decode(proof["proofValue"].as_str().unwrap(), 4096)
+            .unwrap();
     assert!(signature.starts_with(&[b"Ed25519|".as_slice(), OLD_KEY.as_slice(), b"|"].concat()));
 }

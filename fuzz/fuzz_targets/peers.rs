@@ -1,6 +1,5 @@
-//! Whatever arrives from another instance, reading it never panics: a
-//! structured field's items write back to what they read as, canonical
-//! JSON is its own canonical form, a key set reads back as it writes, and
+//! Whatever arrives from another instance, reading it never panics:
+//! canonical JSON is its own canonical form, a key set reads back as it writes, and
 //! an answer, a discovery document, a feed's page, a static log's listing
 //! or signature, or an envelope is checked or read without panicking.
 
@@ -8,36 +7,21 @@
 
 use herald_core::Visibility;
 use herald_peers::answer::{Answer, Bounds, CONTENT_TYPE, checked};
-use herald_peers::digest::CONTENT_DIGEST;
 use herald_peers::discovery::{handed_over, key_set};
 use herald_peers::jcs::canonical;
 use herald_peers::keys::{KeySet, rotation};
-use herald_peers::message::{FIELD_MOST, Message, SIGNATURE, SIGNATURE_INPUT, presented};
+use herald_peers::message::{Message, presented};
 use herald_peers::pages::{Log, listing, signed};
 use herald_peers::proof::shown;
 use herald_peers::reading::{carried, page};
-use herald_peers::structured::{Item, Member, dictionary, written};
 use libfuzzer_sys::fuzz_target;
+use lunarlight_signature::digest::CONTENT_DIGEST;
+use lunarlight_signature::message::{MOST_FIELD_BYTES, SIGNATURE, SIGNATURE_INPUT};
 
 const DOMAIN: &str = "herald.example";
 
 fuzz_target!(|bytes: &[u8]| {
     let text = String::from_utf8_lossy(bytes);
-    for (_, member) in dictionary(&text).unwrap_or_default() {
-        if let Member::Item(Item { bare, .. }) = member {
-            let field = format!("a={}", written(&bare));
-            assert_eq!(
-                dictionary(&field),
-                Some(vec![(
-                    "a".to_owned(),
-                    Member::Item(Item {
-                        bare,
-                        parameters: Vec::new()
-                    })
-                )])
-            );
-        }
-    }
     let fields = vec![
         (SIGNATURE_INPUT.to_owned(), text.to_string()),
         (SIGNATURE.to_owned(), text.to_string()),
@@ -49,7 +33,7 @@ fuzz_target!(|bytes: &[u8]| {
             status: Some(200),
             fields: &fields,
         },
-        FIELD_MOST,
+        MOST_FIELD_BYTES,
     );
     let answered = vec![
         (CONTENT_TYPE.to_owned(), text.to_string()),
@@ -65,8 +49,8 @@ fuzz_target!(|bytes: &[u8]| {
         body: bytes,
     };
     let bounds = Bounds {
-        fields: FIELD_MOST,
-        now: 1_800_000_000,
+        fields: MOST_FIELD_BYTES,
+        now: jiff::Timestamp::from_second(1_800_000_000).unwrap_or_default(),
         skew: 300,
         longest: 1200,
     };

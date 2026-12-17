@@ -21,7 +21,7 @@ use herald_kinds::{Pulling, Receive, Trust};
 pub(super) use herald_peers::discovery::INBOX;
 use herald_peers::request::{Request, checked};
 use herald_ports::{Admitted, Cursors, Deliveries, Published, Store, Versioned, Written, verified};
-use jiff::Timestamp;
+use jiff::{SignedDuration, Timestamp};
 use lunarlight_crypto::{Algorithm, DynVerifier, Signer, Verifier};
 use lunarlight_http::Http;
 use lunarlight_store::{Starts, Tally};
@@ -297,9 +297,15 @@ async fn judged<S: Store, C, G, V: Verifier, H, P: Http, K>(
         );
     }
     let nonce = signed.nonce().to_owned();
-    let skew = config.server.inbound.replay_window.as_secs();
-    let dead = signed.expires().saturating_add(skew).saturating_add(1);
-    let live = Timestamp::from_second(dead).unwrap_or(Timestamp::MAX);
+    let held = config
+        .server
+        .inbound
+        .replay_window
+        .saturating_add(SignedDuration::from_secs(1));
+    let live = signed
+        .expires()
+        .saturating_add(held)
+        .unwrap_or(Timestamp::MAX);
     let shown = match signed.digested() {
         Ok(shown) => shown,
         Err(why) => return (Sender::Unknown, Verdict::Unsigned(why.to_string())),
@@ -308,8 +314,8 @@ async fn judged<S: Store, C, G, V: Verifier, H, P: Http, K>(
         verifier,
         Algorithm::Ed25519,
         &key,
-        &shown.base,
-        &shown.signature,
+        shown.base(),
+        shown.signature(),
     )
     .await
     {

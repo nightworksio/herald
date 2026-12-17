@@ -5,8 +5,7 @@
 use herald_config::{Config, Federation, Peer, Rotation};
 use herald_core::{Cursor, PeerKeys, SourceName};
 use herald_kinds::{Origin, Peering, PublicKey, Pull, Pulling, Trust, Unpulled};
-use herald_peers::keys::KeySet;
-use herald_peers::multibase::{ed25519_key, ed25519_public};
+use herald_peers::keys::{KeySet, ed25519_key, ed25519_public};
 use herald_ports::{Published, Store, Versioned, Written};
 use jiff::Timestamp;
 use lunarlight_clock::Clock;

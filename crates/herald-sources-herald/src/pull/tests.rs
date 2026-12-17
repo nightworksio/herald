@@ -4,12 +4,13 @@ use herald_core::{Cursor, Identity, KindSpecs, Size};
 use herald_kinds::{Origin as Trusted, Pull, Pulling, Trust, Unpulled};
 use herald_kinds::{Permit, declares};
 use herald_peers::answer::{CONTENT_TYPE, ETAG, demanded, demanded_unchanged};
-use herald_peers::digest::{CONTENT_DIGEST, content_digest};
 use herald_peers::keys::method;
-use herald_peers::message::{Component, Covered, Message};
+use herald_peers::message::{Covered, Message};
 use herald_testing::{FakeVerifier, ScriptedHttp, fake_ed25519, undeclared, unwritten};
 use jiff::Timestamp;
 use lunarlight_http::{Headers, Response};
+use lunarlight_signature::digest::{CONTENT_DIGEST, Hash};
+use lunarlight_signature::message::Component;
 use serde_json::{Value, json};
 
 use super::*;
@@ -69,7 +70,7 @@ fn proved(envelope: &Value, domain: &str, key: &PublicKey) -> Value {
     )
     .unwrap();
     let signature = fake_ed25519(key, unproved.message());
-    unproved.proved(&signature)
+    proof::proved(&unproved, &signature).unwrap()
 }
 
 fn bare(identity: &str) -> Value {
@@ -95,7 +96,7 @@ fn envelope(identity: &str) -> Value {
 
 fn signed(url: &str, body: Vec<u8>, keyid: &PublicKey, by: &PublicKey) -> Response {
     let mut components = demanded().to_vec();
-    components.push(Component::Field(ETAG.to_owned()));
+    components.push(Component::field(ETAG));
     answered((url, 200, body), components, keyid, by)
 }
 
@@ -110,13 +111,13 @@ fn answered(
 ) -> Response {
     let mut headers = vec![
         (CONTENT_TYPE.to_owned(), "application/json".to_owned()),
-        (CONTENT_DIGEST.to_owned(), content_digest(&body)),
+        (CONTENT_DIGEST.to_owned(), Hash::Sha256.field(&body)),
         (ETAG.to_owned(), "\"9.0.20\"".to_owned()),
     ];
     let covered = Covered {
         components,
-        created: NOW,
-        expires: NOW + 300,
+        created: Timestamp::from_second(NOW).unwrap(),
+        expires: Timestamp::from_second(NOW + 300).unwrap(),
         nonce: None,
         keyid: method(DOMAIN, keyid),
     };
@@ -127,7 +128,7 @@ fn answered(
         fields: &headers,
     };
     let base = covered.base(&message).unwrap();
-    headers.extend(covered.fields(&fake_ed25519(by, &base)));
+    headers.extend(covered.fields(&fake_ed25519(by, &base)).unwrap());
     Response::new(status, Headers::received(headers), body)
 }
 
@@ -532,7 +533,7 @@ fn an_envelope_is_taken_only_once_its_proof_holds_for_the_instance_that_made_it(
     );
     assert_eq!(
         refused(bare("a/1")),
-        Unpulled::Unreadable("the object carries no proof".to_owned())
+        Unpulled::Unreadable("the document carries no proof".to_owned())
     );
     assert_eq!(
         refused(proved(&bare("a/1"), DOMAIN, &STRANGER)),

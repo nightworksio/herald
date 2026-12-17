@@ -1,7 +1,10 @@
 use serde_json::json;
 
+use lunarlight_signature::multibase::encode;
+use lunarlight_signature::proof::SIGNATURE_LENGTH;
+
 use super::*;
-use crate::proof::unproved;
+use crate::proof::{proved, unproved};
 
 const DOMAIN: &str = "herald.example";
 const OLD: Key = [1; 32];
@@ -137,13 +140,13 @@ fn a_set_of_another_shape_or_instance_is_refused_by_what_is_wrong() {
 }
 
 fn statement(next: &KeySet, by: &Key) -> Value {
-    unproved(
+    let ready = unproved(
         &next.document(DOMAIN),
         &method(DOMAIN, by),
         jiff::Timestamp::UNIX_EPOCH,
     )
-    .unwrap()
-    .proved(&[7; crate::proof::SIGNATURE_LENGTH])
+    .unwrap();
+    proved(&ready, &[7; SIGNATURE_LENGTH]).unwrap()
 }
 
 #[test]
@@ -198,7 +201,7 @@ fn every_refusal_reads_as_a_sentence() {
     for (refused, text) in [
         (
             Unrotated::Unproven(Unproven::Unproved),
-            "the object carries no proof",
+            "the document carries no proof",
         ),
         (
             Unrotated::Unkeyed(Unkeyed::Shape("it lists no keys")),
@@ -231,4 +234,24 @@ fn a_key_s_fingerprint_is_the_sha_256_of_its_bytes() {
         "sha256:66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
     );
     assert_ne!(fingerprint(&[1; 32]), fingerprint(&[0; 32]));
+}
+
+#[test]
+fn an_ed25519_key_is_a_multikey_starting_z6mk() {
+    let written = ed25519_public(&OLD);
+    assert!(written.starts_with("z6Mk"), "{written}");
+    assert_eq!(ed25519_key(&written), Some(OLD));
+}
+
+#[test]
+fn a_multikey_of_another_codec_or_length_is_no_ed25519_key() {
+    assert_eq!(
+        ed25519_key(&encode(&[&[0xe7, 0x01][..], &OLD].concat())),
+        None
+    );
+    assert_eq!(
+        ed25519_key(&encode(&[&[0xed, 0x01][..], &OLD[1..]].concat())),
+        None
+    );
+    assert_eq!(ed25519_key("nope"), None);
 }

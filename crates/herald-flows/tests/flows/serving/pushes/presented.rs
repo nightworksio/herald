@@ -172,7 +172,7 @@ fn a_run_s_push_is_taken_as_its_name_proved_by_this_herald_and_audited_with_its_
     assert_eq!(audited[2].identity.as_deref(), Some("github.com/42/v1"));
     assert_eq!(
         entry.digest,
-        Some(herald_peers::digest::content_digest(&body))
+        Some(lunarlight_signature::digest::Hash::Sha256.field(&body))
     );
     let written = serde_json::to_string(&audited).unwrap();
     assert!(!written.contains(&token), "{written}");

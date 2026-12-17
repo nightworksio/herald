@@ -533,7 +533,7 @@ async fn fetched(
     };
     let bounds = Bounds {
         fields: trust.fields,
-        now: pulling.now.as_second(),
+        now: pulling.now,
         skew: trust.skew,
         longest: trust.longest,
     };
@@ -546,8 +546,8 @@ async fn fetched(
         pulling.verifier,
         Algorithm::Ed25519,
         by,
-        &shown.base,
-        &shown.signature,
+        shown.base(),
+        shown.signature(),
     )
     .await
     {
@@ -571,19 +571,19 @@ async fn proved(
     let shown = proof::shown(envelope).map_err(unreadable)?;
     let key = keys
         .iter()
-        .find(|key| method(domain, key) == shown.method)
+        .find(|key| method(domain, key) == shown.method())
         .ok_or_else(|| {
             Unpulled::Unreadable(format!(
                 "an envelope is proved by {}, a key not trusted for {domain}",
-                shown.method
+                shown.method()
             ))
         })?;
     if !verified(
         pulling.verifier,
         Algorithm::Ed25519,
         key,
-        &shown.message,
-        &shown.signature,
+        shown.message(),
+        shown.signature(),
     )
     .await
     {
@@ -591,10 +591,10 @@ async fn proved(
             "an envelope's proof does not hold".to_owned(),
         ));
     }
-    let created: Timestamp = shown.created.parse().map_err(|_| {
+    let written = shown.created().unwrap_or_default();
+    let created: Timestamp = written.parse().map_err(|_| {
         Unpulled::Unreadable(format!(
-            "an envelope's proof was made at {}, which is no time",
-            shown.created
+            "an envelope's proof was made at {written}, which is no time"
         ))
     })?;
     Ok((created.as_second() <= pulling.now.as_second().saturating_add(skew)).then_some(created))
