@@ -1,4 +1,4 @@
-use herald_crypto::RingSigner;
+use herald_crypto::{RingSigner, SystemRandom};
 use herald_ports::signature;
 use lunarlight_crypto::Algorithm;
 use lunarlight_secret::Secret;
@@ -39,7 +39,7 @@ fn function(config: &str, handing: bool) -> Setup {
 
 fn webhook() -> Value {
     let signature = on_tokio(signature(
-        &RingSigner::default(),
+        &RingSigner::new(SystemRandom),
         Algorithm::HmacSha256,
         &Secret::named("HERALD_WEBHOOK", "hook-secret"),
         EVENT.as_bytes(),

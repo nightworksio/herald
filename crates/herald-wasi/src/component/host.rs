@@ -5,7 +5,7 @@ use std::future::{Future, ready};
 use herald_compose::{
     EGRESS_GUARDED, Host, KvAt, Reached, Reaching, SqlAt, UNOFFERED, Unoffered, plain,
 };
-use herald_crypto::{RingSigner, RingVerifier};
+use herald_crypto::{RingSigner, RingVerifier, SystemRandom};
 use herald_environment::{EnvSecrets, SystemClock};
 
 use herald_ports::{Base, Outbound};
@@ -98,6 +98,7 @@ pub(super) struct WasiHost {
     variables: Option<Variables>,
     secrets: WasiSecrets,
     signer: RingSigner,
+    verifier: RingVerifier,
 }
 
 impl WasiHost {
@@ -110,7 +111,8 @@ impl WasiHost {
                 held,
                 environment: EnvSecrets::from_vars(vars.clone()),
             },
-            signer: RingSigner::default(),
+            signer: RingSigner::new(SystemRandom),
+            verifier: RingVerifier::verifying(),
             variables: held.variables,
             vars,
         }
@@ -186,7 +188,7 @@ impl Host for WasiHost {
     }
 
     fn verifier(&self) -> &RingVerifier {
-        &RingVerifier
+        &self.verifier
     }
 
     #[cfg(feature = "spin-postgres")]

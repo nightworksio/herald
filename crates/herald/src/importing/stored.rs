@@ -414,7 +414,7 @@ async fn github(
     let (api, repository) = (storing.api.as_str(), storing.repository.as_str());
     let assertion = github_app::assertion(issuer, jiff::Timestamp::now());
     let signature = signature(
-        &RingSigner::default(),
+        &RingSigner::new(SystemRandom),
         Algorithm::RsaPkcs1Sha256,
         key,
         assertion.as_bytes(),

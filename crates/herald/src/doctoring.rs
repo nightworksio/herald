@@ -12,7 +12,7 @@ use clap::{Args, ValueEnum};
 use herald_compose::{Composed, Host, Hosting, ServingOn, Through, told};
 use herald_config::{Config, Rotation, Uses};
 use herald_core::{Facts, Lines, web_url};
-use herald_crypto::RingSigner;
+use herald_crypto::{RingSigner, SystemRandom};
 use herald_environment::{EnvSecrets, SystemClock};
 use herald_flows::{
     EGRESS_GUARDED, Federation, Findings, Gap, Here, Outcome, Tier, Tried, Workflow, Wrangler,
@@ -428,7 +428,7 @@ async fn findings(
     let mut findings = doctor(config, &asked.layer.0.layer(), &Hosting::layers(), &here);
     findings.notes.insert(0, deadlined(config));
     findings.extend(herald_flows::secrets(config, &secrets, &here).await);
-    findings.extend(keys(config, &secrets, &RingSigner::default()).await);
+    findings.extend(keys(config, &secrets, &RingSigner::new(SystemRandom)).await);
     findings.extend(herald_flows::granted(config, SystemClock.now()));
     if asked.online {
         let dry = |uses| {
@@ -452,7 +452,7 @@ async fn findings(
                 findings.extend(
                     online(
                         composed.connected(),
-                        (&RingSigner::default(), SystemClock.now()),
+                        (&RingSigner::new(SystemRandom), SystemClock.now()),
                         composed.streams(),
                         running(vars).as_ref(),
                     )
@@ -683,7 +683,7 @@ pub(crate) async fn doctoring(
     let mut shown = herald_flows::federation(
         config,
         &asked.layer.0.layer(),
-        (&secrets, &RingSigner::default()),
+        (&secrets, &RingSigner::new(SystemRandom)),
         &findings.gaps,
     )
     .await;

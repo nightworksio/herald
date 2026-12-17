@@ -612,6 +612,12 @@ the decisions above say:
   keeps the count of the window before it as `past`, and a record over
   its rate written before this change says its first refusal once more.
   Accepted by the owner (2026-12-17).
+- **herald signs and verifies with Lunarlight's Ring.** An RSA key is
+  read at each signing, so a key changed under one name signs at once;
+  an Ed25519 signature by a key of small order is refused; HMAC with
+  SHA-384 and SHA-512 and EC keys are taken; a failure of the system's
+  randomness is said in Lunarlight's words. Accepted by the owner
+  (2026-12-17).
 
 ## Alternatives
 

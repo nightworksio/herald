@@ -1294,7 +1294,6 @@ dependencies = [
  "lunarlight-rand",
  "lunarlight-secret",
  "pollster",
- "ring",
  "serde_json",
  "zeroize",
 ]
@@ -2795,6 +2794,7 @@ dependencies = [
  "lunarlight-crypto-rustcrypto",
  "lunarlight-rand",
  "lunarlight-secret",
+ "ring",
  "zeroize",
 ]
 

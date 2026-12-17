@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use herald_crypto::RingSigner;
 use herald_crypto::keygen::Bits;
+use herald_crypto::{RingSigner, SystemRandom};
 use herald_ports::public_half;
 use lunarlight_crypto::Algorithm;
 use lunarlight_secret::Secret;
@@ -42,7 +42,7 @@ fn public_of(file: &Path) -> String {
     let private = std::fs::read_to_string(file).unwrap();
     let secret = Secret::named("KEY", private.as_str());
     let der = pollster::block_on(public_half(
-        &RingSigner::default(),
+        &RingSigner::new(SystemRandom),
         Algorithm::RsaPkcs1Sha256,
         &secret,
     ))
