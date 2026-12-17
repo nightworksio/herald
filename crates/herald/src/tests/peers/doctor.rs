@@ -100,7 +100,7 @@ fn shown(key: &Key) -> Value {
 fn doctor_shows_the_instance_among_its_peers_as_json() {
     let (setup, world) = federated();
     let run = herald(&setup, &world, &["doctor", "--format", "json"]);
-    let report: Value = serde_json::from_str(run.out.trim_end()).unwrap();
+    let report = super::super::doctoring::reported(&run);
     let federation = &report["federation"];
     assert_eq!(federation["domain"], "herald.example", "{report}");
     assert_eq!(
@@ -181,7 +181,7 @@ fn doctor_shows_the_instance_among_its_peers_as_json() {
     let mut stored_vars = stored;
     stored_vars.vars.clone_from(&setup.vars);
     let unkept = herald(&stored_vars, &world, &["doctor", "--format", "json"]);
-    let report: Value = serde_json::from_str(unkept.out.trim_end()).unwrap();
+    let report = super::super::doctoring::reported(&unkept);
     assert!(
         report["gaps"].to_string().contains("store.kind"),
         "{report}"
@@ -193,7 +193,7 @@ fn doctor_shows_the_instance_among_its_peers_as_json() {
         "{report}"
     );
     let unfederated = herald(&setup_of(CONFIG), &world, &["doctor", "--format", "json"]);
-    let report: Value = serde_json::from_str(unfederated.out.trim_end()).unwrap();
+    let report = super::super::doctoring::reported(&unfederated);
     assert_eq!(report["federation"], Value::Null);
 }
 
@@ -261,7 +261,7 @@ fn doctor_shows_the_instance_among_its_peers_as_lines_and_reads_each_peer_online
         online.out
     );
     let json = herald(&setup, &world, &["doctor", "--online", "--format", "json"]);
-    let report: Value = serde_json::from_str(json.out.trim_end()).unwrap();
+    let report = super::super::doctoring::reported(&json);
     assert_eq!(
         report["federation"]["peers"][0]["discovery"],
         json!({ "read": true, "why": null })
@@ -299,7 +299,7 @@ fn doctor_shows_where_the_static_log_is_written() {
         seeded(NEWER).expose().to_owned(),
     );
     let json = herald(&setup, &World::default(), &["doctor", "--format", "json"]);
-    let report: Value = serde_json::from_str(json.out.trim_end()).unwrap();
+    let report = super::super::doctoring::reported(&json);
     assert_eq!(
         report["federation"]["pages"],
         json!({ "url": "https://herald.example/log", "branch": "pages", "artifact": "_site", "refresh": 86_400 })

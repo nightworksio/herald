@@ -1100,6 +1100,7 @@ dependencies = [
  "lunarlight-config",
  "lunarlight-crypto",
  "lunarlight-crypto-rustcrypto",
+ "lunarlight-doctor",
  "lunarlight-gitconfig",
  "lunarlight-http",
  "lunarlight-json",
@@ -2851,6 +2852,20 @@ version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?rev=ab2f7b32bcd1eb7b36016eb33926f81475397b38#ab2f7b32bcd1eb7b36016eb33926f81475397b38"
 dependencies = [
  "lunarlight-lines",
+]
+
+[[package]]
+name = "lunarlight-doctor"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=ab2f7b32bcd1eb7b36016eb33926f81475397b38#ab2f7b32bcd1eb7b36016eb33926f81475397b38"
+dependencies = [
+ "lunarlight-json",
+ "lunarlight-lines",
+ "lunarlight-port",
+ "lunarlight-secret",
+ "lunarlight-shown",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

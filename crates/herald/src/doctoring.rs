@@ -23,6 +23,7 @@ use herald_native::{NativeSockets, TokioTimer};
 use herald_ports::{Keyring, Store};
 use lunarlight_ci::{Ci, Job};
 use lunarlight_clock::Clock as _;
+use lunarlight_doctor::{Finding, Report, Status};
 use lunarlight_secret::Secrets as _;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -42,7 +43,9 @@ mod wrangler;
 pub(crate) enum Format {
     /// One line per finding.
     Text,
-    /// One JSON document, as `herald-doctor.schema.json` describes it.
+    /// One JSON document in the shared doctor report format, version 1,
+    /// with herald's own section as `herald-doctor.schema.json` describes
+    /// it.
     Json,
 }
 
@@ -254,23 +257,19 @@ struct Gapped<'a> {
     first_layer: Option<FirstLayer>,
 }
 
-/// What `herald doctor --format json` prints.
+/// The name herald's doctor report is written under.
+const DOCTOR: &str = "herald doctor";
+
+/// herald's own section of the doctor report, beside its checks.
 #[derive(Debug, Serialize, JsonSchema)]
-#[schemars(title = "herald doctor")]
-struct Report<'a> {
+#[schemars(title = "herald doctor extension")]
+struct Extension<'a> {
     /// The layer the config is checked for, as `--layer` names it.
     layer: &'a str,
     /// Whether every secret was read and each destination asked.
     online: bool,
-    /// The features that cannot be served.
+    /// The features that cannot be served, each a `gap` check.
     gaps: Vec<Gapped<'a>>,
-    /// What holds, at a cost worth knowing.
-    notes: &'a [String],
-    /// What no run could get past.
-    mistakes: &'a [String],
-    /// Each value still to fill, as a placeholder holds its place, with
-    /// what no run reads until it is filled.
-    unfilled: &'a [String],
     /// The instance among other heralds; null where the config takes no
     /// part among them.
     #[schemars(required)]
@@ -287,11 +286,11 @@ fn gapped_json(gap: &Gap) -> Gapped<'_> {
     }
 }
 
-/// The JSON Schema of what `herald doctor --format json` prints, as
-/// committed in `herald-doctor.schema.json`.
+/// The JSON Schema of herald's own section of what `herald doctor --format
+/// json` prints, its `extension`, as committed in `herald-doctor.schema.json`.
 #[must_use]
 pub fn schema() -> String {
-    let schema = schemars::schema_for!(Report<'static>);
+    let schema = schemars::schema_for!(Extension<'static>);
     format!(
         "{}\n",
         serde_json::to_string_pretty(&schema).unwrap_or_default()
@@ -605,16 +604,8 @@ fn printed(
 ) -> u8 {
     match asked.format {
         Format::Json => {
-            let report = Report {
-                layer: asked.layer.0.name(),
-                online: asked.online,
-                gaps: findings.gaps.iter().map(gapped_json).collect(),
-                notes: &findings.notes,
-                mistakes: &findings.mistakes,
-                unfilled: &findings.unfilled,
-                federation: shown.map(federation::FederationJson::from),
-            };
-            say_json(out, &serde_json::to_string(&report).unwrap_or_default());
+            let report = reported(asked, (findings, shown));
+            say_json(out, &report.json().to_string());
         }
         Format::Text => {
             say(
@@ -635,6 +626,108 @@ fn printed(
         }
     }
     code(findings, asked.strict)
+}
+
+/// `findings` as the shared doctor report: each note a warning, each gap
+/// and each mistake a failure, and each value still to fill a warning, or
+/// a failure where `asked` is strict; herald's own section beside them.
+fn reported(asked: DoctorArgs, (findings, shown): (&Findings, Option<&Federation>)) -> Report {
+    let unfilled = if asked.strict {
+        Status::Fail
+    } else {
+        Status::Warn
+    };
+    let checks = findings
+        .notes
+        .iter()
+        .map(|note| (Said::Note, Status::Warn, note.clone()))
+        .chain(
+            findings
+                .gaps
+                .iter()
+                .map(|gap| (Said::Gap, Status::Fail, gapped(gap))),
+        )
+        .chain(
+            findings
+                .unfilled
+                .iter()
+                .map(|line| (Said::Unfilled, unfilled, line.clone())),
+        )
+        .chain(
+            findings
+                .mistakes
+                .iter()
+                .map(|mistake| (Said::Mistake, Status::Fail, mistake.clone())),
+        );
+    let mut report = Report::new(DOCTOR);
+    for (said, status, sentence) in checks {
+        report.push(said.id(), said.title(), Finding::said(status, sentence));
+    }
+    let extension = Extension {
+        layer: asked.layer.0.name(),
+        online: asked.online,
+        gaps: findings.gaps.iter().map(gapped_json).collect(),
+        federation: shown.map(federation::FederationJson::from),
+    };
+    extended(
+        &mut report,
+        &serde_json::to_string(&extension).unwrap_or_default(),
+    );
+    report
+}
+
+/// `report` with `extension` as herald's own section, or with a failing
+/// check that says why it could not be.
+fn extended(report: &mut Report, extension: &str) {
+    if let Err(why) = report.set_extension(extension) {
+        report.push(
+            Said::Unwritten.id(),
+            Said::Unwritten.title(),
+            Finding::said(
+                Status::Fail,
+                format!("herald's own section of the report could not be written: {why}."),
+            ),
+        );
+    }
+}
+
+/// What a check of herald's doctor report says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Said {
+    /// Something that holds, at a cost worth knowing.
+    Note,
+    /// A feature the layer cannot serve.
+    Gap,
+    /// A value still to fill.
+    Unfilled,
+    /// Something no run gets past.
+    Mistake,
+    /// herald's own section of the report could not be written.
+    Unwritten,
+}
+
+impl Said {
+    /// The check's id, the same in every report.
+    const fn id(self) -> &'static str {
+        match self {
+            Self::Note => "note",
+            Self::Gap => "gap",
+            Self::Unfilled => "unfilled",
+            Self::Mistake => "mistake",
+            Self::Unwritten => "extension",
+        }
+    }
+
+    /// The check's title.
+    const fn title(self) -> &'static str {
+        match self {
+            Self::Note => "What holds, at a cost worth knowing",
+            Self::Gap => "A feature the layer cannot serve",
+            Self::Unfilled => "A value still to fill",
+            Self::Mistake => "What no run gets past",
+            Self::Unwritten => "herald's own section of the report",
+        }
+    }
 }
 
 /// How long a poll takes work, as `[run] deadline` says (ADR-0133).
@@ -757,103 +850,4 @@ pub(crate) fn unread(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_test_message_is_named_by_its_link_else_by_its_id() {
-        let facts = |message: Option<&str>, permalink: Option<&str>| Facts {
-            message: message.map(ToOwned::to_owned),
-            thread: None,
-            permalink: permalink.map(ToOwned::to_owned),
-        };
-        assert_eq!(
-            at(Some(&facts(Some("1"), Some("https://chat.example/p/1")))),
-            ": https://chat.example/p/1"
-        );
-        assert_eq!(
-            at(Some(&facts(Some("1"), Some("javascript:alert(1)")))),
-            " as message 1, its destination answering no link"
-        );
-        assert_eq!(
-            at(Some(&facts(Some("1"), None))),
-            " as message 1, its destination answering no link"
-        );
-        assert_eq!(
-            at(Some(&facts(None, None))),
-            ", its destination answering no link or id"
-        );
-        assert_eq!(at(None), ", its destination answering no link or id");
-    }
-
-    #[test]
-    fn a_gap_note_and_mistake_name_the_key_a_stand_in_holds_in_text_and_json() {
-        let text = "version = 1\n[store]\nkind = \"sqlite\"\n[github_apps.herald]\nclient_id = \"<the App's client id>\"\nprivate_key = { secret = \"HERALD_APP_KEY\" }\n";
-        let config = crate::loaded("herald.toml", text, &BTreeMap::new()).unwrap();
-        let stand_in = config.unfilled[0].stand_in.clone().unwrap();
-        let findings = Findings {
-            gaps: vec![Gap {
-                feature: format!("signing in through the GitHub App {stand_in}"),
-                key: "github_apps.herald".to_owned(),
-                why: format!("{stand_in} is installed on no account"),
-                first_layer: None,
-            }],
-            notes: vec![format!("The App {stand_in} reads the repository.")],
-            mistakes: vec![format!("The App {stand_in} is refused.")],
-            unfilled: vec!["the line still to fill".to_owned()],
-        };
-        let shown = unstood(&config, findings);
-        let app = "github_apps.herald.client_id, still to fill";
-        let asked = |format| DoctorArgs {
-            layer: Layer(Hosting::Actions),
-            format,
-            online: false,
-            post: false,
-            permissions: false,
-            strict: false,
-            job: None,
-        };
-        let mut out = Vec::new();
-        printed("herald.toml", asked(Format::Text), (&shown, None), &mut out);
-        assert_eq!(
-            String::from_utf8(out).unwrap(),
-            format!(
-                "herald.toml reads, its names resolve and its templates render.\nThe App {app} reads the repository.\ngithub_apps.herald: signing in through the GitHub App {app} cannot be served: {app} is installed on no account.\nthe line still to fill\nThe App {app} is refused.\n"
-            )
-        );
-        let mut out = Vec::new();
-        printed("herald.toml", asked(Format::Json), (&shown, None), &mut out);
-        let report: serde_json::Value = serde_json::from_slice(&out).unwrap();
-        assert_eq!(
-            report["gaps"][0]["feature"],
-            format!("signing in through the GitHub App {app}")
-        );
-        assert_eq!(
-            report["gaps"][0]["why"],
-            format!("{app} is installed on no account")
-        );
-        assert_eq!(report["gaps"][0]["key"], "github_apps.herald");
-        assert_eq!(
-            report["notes"],
-            serde_json::json!([format!("The App {app} reads the repository.")])
-        );
-        assert_eq!(
-            report["mistakes"],
-            serde_json::json!([format!("The App {app} is refused.")])
-        );
-        assert_eq!(
-            report["unfilled"],
-            serde_json::json!(["the line still to fill"])
-        );
-    }
-
-    #[test]
-    fn each_first_layer_is_named_in_json_as_its_tier_is() {
-        for tier in [Tier::Actions, Tier::Serverless, Tier::Container] {
-            assert_eq!(
-                serde_json::to_value(FirstLayer::from(tier)).unwrap(),
-                tier.name()
-            );
-        }
-    }
-}
+mod tests;

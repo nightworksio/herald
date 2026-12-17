@@ -49,6 +49,7 @@ lunarlight-clock.workspace = true
 lunarlight-config.workspace = true
 lunarlight-crypto.workspace = true
 lunarlight-crypto-rustcrypto = { workspace = true, features = ["sealed-box"] }
+lunarlight-doctor.workspace = true
 lunarlight-gitconfig.workspace = true
 lunarlight-http.workspace = true
 lunarlight-json.workspace = true

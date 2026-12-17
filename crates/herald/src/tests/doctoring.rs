@@ -5,8 +5,26 @@ use super::setup_queue::DEFAULTS;
 use super::world::*;
 use crate::*;
 
-fn reported(run: &Run) -> Value {
-    serde_json::from_str(run.out.trim_end()).unwrap_or(Value::Null)
+/// The doctor report `run` printed, as herald's own section with each
+/// note, mistake and value still to fill its checks say beside it.
+pub(super) fn reported(run: &Run) -> Value {
+    let report: Value = serde_json::from_str(run.out.trim_end()).unwrap_or(Value::Null);
+    assert_eq!(report["version"], 1, "{}{}", run.out, run.err);
+    assert_eq!(report["name"], "herald doctor", "{report}");
+    let said = |id: &str| -> Value {
+        report["checks"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|check| check["id"] == id)
+            .map(|check| check["what"].clone())
+            .collect()
+    };
+    let mut view = report["extension"].clone();
+    view["notes"] = said("note");
+    view["mistakes"] = said("mistake");
+    view["unfilled"] = said("unfilled");
+    view
 }
 
 #[test]

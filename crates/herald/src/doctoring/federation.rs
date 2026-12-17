@@ -112,8 +112,8 @@ pub(super) struct PushJson<'a> {
     inbox: &'a str,
     /// Whether private events go to the peer.
     private: bool,
-    /// Whether it presents a CI run's ID token in place of the instance's
-    /// key.
+    /// Whether it proves itself by a CI run's ID token in place of the
+    /// instance's key.
     id_token: bool,
 }
 

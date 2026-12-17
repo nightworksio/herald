@@ -74,6 +74,7 @@ lunarlight-crypto-native = { git = "https://github.com/nightworksio/lunarlight",
 lunarlight-crypto-rustcrypto = { git = "https://github.com/nightworksio/lunarlight", rev = "ab2f7b32bcd1eb7b36016eb33926f81475397b38", default-features = false }
 lunarlight-crypto-webcrypto = { git = "https://github.com/nightworksio/lunarlight", rev = "ab2f7b32bcd1eb7b36016eb33926f81475397b38" }
 lunarlight-csv = { git = "https://github.com/nightworksio/lunarlight", rev = "ab2f7b32bcd1eb7b36016eb33926f81475397b38" }
+lunarlight-doctor = { git = "https://github.com/nightworksio/lunarlight", rev = "ab2f7b32bcd1eb7b36016eb33926f81475397b38", default-features = false }
 lunarlight-egress = { git = "https://github.com/nightworksio/lunarlight", rev = "ab2f7b32bcd1eb7b36016eb33926f81475397b38" }
 lunarlight-egress-reqwest = { git = "https://github.com/nightworksio/lunarlight", rev = "ab2f7b32bcd1eb7b36016eb33926f81475397b38" }
 lunarlight-egress-spin = { git = "https://github.com/nightworksio/lunarlight", rev = "ab2f7b32bcd1eb7b36016eb33926f81475397b38" }

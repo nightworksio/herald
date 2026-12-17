@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "herald doctor",
-  "description": "What `herald doctor --format json` prints.",
+  "title": "herald doctor extension",
+  "description": "herald's own section of the doctor report, beside its checks.",
   "type": "object",
   "properties": {
     "federation": {
@@ -126,7 +126,7 @@
       ]
     },
     "gaps": {
-      "description": "The features that cannot be served.",
+      "description": "The features that cannot be served, each a `gap` check.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/Gapped"
@@ -136,39 +136,15 @@
       "description": "The layer the config is checked for, as `--layer` names it.",
       "type": "string"
     },
-    "mistakes": {
-      "description": "What no run could get past.",
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
-    },
-    "notes": {
-      "description": "What holds, at a cost worth knowing.",
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
-    },
     "online": {
       "description": "Whether every secret was read and each destination asked.",
       "type": "boolean"
-    },
-    "unfilled": {
-      "description": "Each value still to fill, as a placeholder holds its place, with\nwhat no run reads until it is filled.",
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
     }
   },
   "required": [
     "layer",
     "online",
     "gaps",
-    "notes",
-    "mistakes",
-    "unfilled",
     "federation"
   ],
   "$defs": {
@@ -390,7 +366,7 @@
       "type": "object",
       "properties": {
         "id_token": {
-          "description": "Whether it presents a CI run's ID token in place of the instance's\nkey.",
+          "description": "Whether it proves itself by a CI run's ID token in place of the\ninstance's key.",
           "type": "boolean"
         },
         "inbox": {

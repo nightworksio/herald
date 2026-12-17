@@ -647,6 +647,14 @@ the decisions above say:
   committed lockfile, as herald's own walk read it. No rule or layer
   changes; `sha2`, which no crate of the core or kits layers names, is
   gone from their allow lists. Accepted by the owner (2026-12-17).
+- **`herald doctor --format json` writes the shared doctor report.** The
+  JSON is version 1 of Lunarlight's doctor report: each note is a `warn`
+  check with the id `note`, each gap and each mistake a `fail` check
+  (`gap`, `mistake`), and each value still to fill a `warn` check
+  (`unfilled`), `fail` with `--strict`. herald's `layer`, `online`,
+  `gaps` and `federation` are under `extension`, which
+  `herald-doctor.schema.json` describes; the exit code is herald's.
+  Decided by the owner (2026-12-16).
 
 ## Alternatives
 
