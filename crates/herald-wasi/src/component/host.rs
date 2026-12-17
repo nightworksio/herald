@@ -130,7 +130,7 @@ type Database = Unoffered;
 /// of its total, and sent direct.
 pub(super) fn direct(policy: Policy) -> Policy {
     Policy {
-        connect: policy.total,
+        connect: policy.total.unwrap_or(policy.idle),
         proxy: Proxy::Direct,
         ..policy
     }

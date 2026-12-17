@@ -582,6 +582,11 @@ the decisions above say:
   they were; and a `GITHUB_WORKFLOW_REF` naming no ref after its
   `@refs/`, or an empty `GITHUB_API_URL`, names no workflow doctor runs
   from. Accepted by the owner (2026-12-16).
+- **A client's quiet bound is its whole bound.** Lunarlight's egress
+  holds each request to an idle bound beside its total one; herald sets
+  both to the request's own bound, `[http] timeout` or the longer one a
+  call is given, so a request is given up on when it was before.
+  Accepted by the owner (2026-12-17).
 
 ## Alternatives
 

@@ -120,15 +120,26 @@ impl Outbound {
         }
     }
 
+    /// How long a request may take as a whole: [`total`](Self::total), or
+    /// the standard egress wait where it is no time at all, which no config
+    /// gives.
+    #[must_use]
+    pub fn lasting(&self) -> Timeout {
+        timeout(self.total, Policy::STANDARD.longest_wait())
+    }
+
     /// The egress policy these settings hold a request to: their bounds,
     /// proxy and roots, internal addresses allowed, as the bases a config
     /// names are its own to choose, and no redirect followed (ADR-0007). A
-    /// length of no time, which no config gives, is the standard one.
+    /// request may go quiet for as long as it may take as a whole. A length
+    /// of no time, which no config gives, is the standard one.
     #[must_use]
     pub fn policy(&self) -> Policy {
+        let lasting = self.lasting();
         Policy {
             connect: timeout(self.connect, Policy::STANDARD.connect),
-            total: timeout(self.total, Policy::STANDARD.total),
+            idle: lasting,
+            total: Some(lasting),
             body_most: self.body,
             proxy: self.proxy.clone(),
             roots: self.roots.clone(),
@@ -229,7 +240,8 @@ mod tests {
             configured.policy(),
             Policy {
                 connect: Timeout::seconds::<3>(),
-                total: Timeout::seconds::<7>(),
+                idle: Timeout::seconds::<7>(),
+                total: Some(Timeout::seconds::<7>()),
                 body_most: 1024,
                 proxy: Proxy::At(SecretText::plain("https://proxy.example")),
                 roots: Some(roots),
@@ -244,6 +256,7 @@ mod tests {
         };
         assert_eq!(timeless.policy().connect, Policy::STANDARD.connect);
         assert_eq!(timeless.policy().total, Policy::STANDARD.total);
+        assert_eq!(timeless.policy().idle, Policy::STANDARD.idle);
         assert_eq!(
             Outbound {
                 total: SignedDuration::from_secs(-4),
@@ -251,7 +264,7 @@ mod tests {
             }
             .policy()
             .total,
-            Timeout::seconds::<4>()
+            Some(Timeout::seconds::<4>())
         );
     }
 
