@@ -591,6 +591,12 @@ the decisions above say:
   is read four characters at a time into one buffer by
   `lunarlight_crypto::decode_base64_into`, with no change to what is
   read or refused. Accepted by the owner (2026-12-17).
+- **A Teams text's escapes are read by CommonMark's rule.** The gallery
+  reads a Teams text's backslash escapes through
+  `lunarlight_markdown::unescaped`: a `\` before a character that is not
+  punctuation, and a `\` at the end, are kept as written, where herald
+  dropped them. The committed gallery holds neither, and is unchanged.
+  Accepted by the owner (2026-12-17).
 
 ## Alternatives
 

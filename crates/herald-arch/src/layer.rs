@@ -159,6 +159,7 @@ const COMPOSITION: &[&str] = &[
     "lunarlight-crypto",
     "lunarlight-egress",
     "lunarlight-http",
+    "lunarlight-markdown",
     "lunarlight-pace",
     "lunarlight-rand",
     "lunarlight-redact",

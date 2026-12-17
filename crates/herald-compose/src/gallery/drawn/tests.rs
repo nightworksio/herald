@@ -1,8 +1,8 @@
 use serde_json::{Value, json};
 
 use super::{
-    Look, SHOWN_LINES, SHOWN_MESSAGES, WRAP, drawn, drawn_lines, looks, unescaped, unlinked,
-    unmarked, unquoted, wrapped,
+    Look, SHOWN_LINES, SHOWN_MESSAGES, WRAP, drawn, drawn_lines, looks, unlinked, unmarked,
+    unquoted, wrapped,
 };
 
 fn sent(bodies: &[Value]) -> Value {
@@ -173,7 +173,6 @@ fn a_served_document_shows_its_content_as_text() {
 fn text_helpers_undo_each_format_s_markup() {
     assert_eq!(unlinked("a <b"), "a <b");
     assert_eq!(unlinked("<x|y><z>"), "yz");
-    assert_eq!(unescaped("a\\\\b\\"), "a\\b");
     assert_eq!(unquoted("=4"), "=4");
     assert_eq!(unquoted("a=\r\nb\r\nc"), "ab\nc");
     assert_eq!(unmarked("a</h2>b"), "a\nb");

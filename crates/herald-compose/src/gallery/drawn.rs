@@ -5,6 +5,7 @@
 use std::fmt::Write as _;
 
 use lunarlight_crypto::decode_base64;
+use lunarlight_markdown::unescaped;
 use lunarlight_xml::HtmlEscape;
 use lunarlight_xml::html::unescape;
 use serde_json::Value;
@@ -240,7 +241,7 @@ fn teams(body: &Value) -> Option<Look> {
 fn blocks(elements: &Value, look: &mut Look) {
     for element in elements.as_array().into_iter().flatten() {
         if element["type"] == "TextBlock" {
-            let shown = unescaped(text(&element["text"]));
+            let shown = unescaped(text(&element["text"])).into_owned();
             if element["weight"] == "Bolder" && look.title.is_none() {
                 look.title = Some(shown);
             } else {
@@ -251,20 +252,6 @@ fn blocks(elements: &Value, look: &mut Look) {
             blocks(&element[nested], look);
         }
     }
-}
-
-/// `text` with each Markdown escape's backslash dropped.
-fn unescaped(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut chars = text.chars();
-    while let Some(char) = chars.next() {
-        if char == '\\' {
-            out.extend(chars.next());
-        } else {
-            out.push(char);
-        }
-    }
-    out
 }
 
 /// An email: its subject as the title and its plain text part.
