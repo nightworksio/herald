@@ -6,7 +6,9 @@ use herald_config::Preset;
 use herald_core::Signal;
 use herald_kinds::{Key, Lands, Written};
 use herald_sources_forge::Forge;
-use toml_edit::{Array, DocumentMut, InlineTable, Item, Table, Value, value};
+use lunarlight_config::toml::Value;
+
+use crate::edited::{listed, put, read, secret, table, text};
 
 /// The line that names the schema the config is checked against.
 pub(crate) const SCHEMA: &str =
@@ -65,16 +67,15 @@ impl Kept {
     }
 
     /// The `[store]` table that keeps the records here.
-    pub(crate) fn table(&self) -> Table {
-        let mut store = Table::new();
-        store.insert("kind", value(self.kind()));
+    pub(crate) fn table(&self) -> Value {
+        let mut store = vec![("kind", text(self.kind()))];
         if self.sealed() {
-            store.insert("key", value(secret(STORE_KEY)));
+            store.push(("key", secret(STORE_KEY)));
         }
         if let Self::Branch { token, .. } = self {
-            store.insert("token", value(secret(token)));
+            store.push(("token", secret(token)));
         }
-        store
+        table(store)
     }
 
     /// Whether it is sealed with [`STORE_KEY`].
@@ -130,63 +131,53 @@ impl First<'_> {
     }
 
     /// The config's text.
-    pub(crate) fn text(&self) -> String {
-        let mut document = DocumentMut::new();
-        document.insert("version", value(1));
-        document.insert("store", Item::Table(self.stored()));
-        let mut destination = Table::new();
-        destination.insert("kind", value(self.kind));
+    ///
+    /// # Errors
+    ///
+    /// Where a name the answers give cannot be written as a key.
+    pub(crate) fn text(&self) -> Result<String, String> {
+        let mut file = read("")?;
+        put(&mut file, &["version"], &Value::Integer(1))?;
+        put(&mut file, &["store"], &self.store.table())?;
+        let mut destination = vec![("kind", text(self.kind))];
         let mut routed = Vec::new();
         for key in self.keys {
             let written = match &key.value {
                 Written::Secret(name) => secret(name),
-                Written::Text(text) => Value::from(text.as_str()),
+                Written::Text(written) => text(written),
             };
             match key.lands {
-                Lands::Destination => {
-                    destination.insert(key.key, value(written));
-                }
+                Lands::Destination => destination.push((key.key, written)),
                 Lands::Route => routed.push((key.key, written)),
             }
         }
-        document.insert(
-            "destinations",
-            Item::Table(implicit(self.kind, destination)),
-        );
+        put(&mut file, &["destinations", self.kind], &table(destination))?;
         let source = self.source();
-        let mut sourced = Table::new();
-        sourced.insert("kind", value(self.forge.kind()));
-        sourced.insert("repository", value(self.repository));
+        let mut sourced = vec![
+            ("kind", text(self.forge.kind())),
+            ("repository", text(self.repository)),
+        ];
         if let Some(api) = self.api {
-            sourced.insert("api", value(api));
+            sourced.push(("api", text(api)));
         }
         if let Some(token) = self.token {
-            sourced.insert("token", value(secret(token)));
+            sourced.push(("token", secret(token)));
         }
         let signals = self.signals();
         if !signals.is_empty() && signals != Signal::DEFAULT.map(Signal::name) {
-            sourced.insert("signals", value(Value::Array(Array::from_iter(signals))));
+            sourced.push(("signals", listed(signals)));
         }
-        document.insert("sources", Item::Table(implicit(&source, sourced)));
-        if !self.presets.is_empty() {
-            let mut presets = Table::new();
-            presets.set_implicit(true);
-            for preset in self.presets {
-                let mut adopted = Table::new();
-                adopted.insert("use", value(preset.name));
-                adopted.insert("destination", value(self.kind));
-                adopted.insert(
-                    "sources",
-                    value(Value::Array(Array::from_iter([source.as_str()]))),
-                );
-                for (key, written) in &routed {
-                    adopted.insert(key, value(written.clone()));
-                }
-                presets.insert(table_name(preset), Item::Table(adopted));
-            }
-            document.insert("presets", Item::Table(presets));
+        put(&mut file, &["sources", &source], &table(sourced))?;
+        for preset in self.presets {
+            let mut adopted = vec![
+                ("use", text(preset.name)),
+                ("destination", text(self.kind)),
+                ("sources", listed([source.as_str()])),
+            ];
+            adopted.extend(routed.iter().cloned());
+            put(&mut file, &["presets", table_name(preset)], &table(adopted))?;
         }
-        format!("{SCHEMA}\n{document}")
+        Ok(format!("{SCHEMA}\n{}", file.text()))
     }
 
     /// The signals the source announces: for each kind a route of a
@@ -219,11 +210,6 @@ impl First<'_> {
         signals.dedup();
         signals.into_iter().map(Signal::name).collect()
     }
-
-    /// The `[store]` table.
-    fn stored(&self) -> Table {
-        self.store.table()
-    }
 }
 
 /// The last segment of `path`, as a name herald takes: lowercase, each run
@@ -251,19 +237,6 @@ pub(crate) fn table_name(preset: &Preset) -> &'static str {
         .name
         .strip_prefix(herald_config::SHIPPED_PREFIX)
         .unwrap_or(preset.name)
-}
-
-/// `{ secret = "<name>" }`.
-fn secret(name: &str) -> Value {
-    Value::InlineTable(InlineTable::from_iter([("secret", Value::from(name))]))
-}
-
-/// A table holding `table` as `name`, written under `name`'s own header.
-fn implicit(name: &str, table: Table) -> Table {
-    let mut parent = Table::new();
-    parent.set_implicit(true);
-    parent.insert(name, Item::Table(table));
-    parent
 }
 
 #[cfg(test)]

@@ -1,6 +1,6 @@
 [package]
 name = "herald-crypto"
-description = "herald's signing and verifying on ring, for each driver that compiles it"
+description = "herald's signing and verifying on Lunarlight's Ring, for each driver that compiles ring"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,15 +12,12 @@ publish.workspace = true
 [features]
 # Makes new RSA keys, as `herald activitypub keygen` does: the native CLI
 # alone builds it, so no component or Compute service links AWS-LC.
-keygen = ["dep:lunarlight-crypto-native"]
+keygen = ["lunarlight-crypto-native/aws-lc", "dep:zeroize"]
 
 [dependencies]
-lunarlight-crypto.workspace = true
-lunarlight-crypto-native = { workspace = true, optional = true, features = ["aws-lc"] }
-lunarlight-rand.workspace = true
-lunarlight-secret.workspace = true
-ring.workspace = true
-zeroize.workspace = true
+lunarlight-crypto-native = { workspace = true, features = ["ring"] }
+lunarlight-rand = { workspace = true, features = ["system"] }
+zeroize = { workspace = true, optional = true }
 
 [dev-dependencies]
 # Its own tests take the keygen feature, so a test run of the crate alone, as
@@ -32,6 +29,8 @@ herald-peers.workspace = true
 herald-ports.workspace = true
 herald-testing.workspace = true
 jiff.workspace = true
+lunarlight-crypto.workspace = true
+lunarlight-secret.workspace = true
 pollster.workspace = true
 serde_json.workspace = true
 

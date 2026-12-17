@@ -2,7 +2,9 @@
 //! an HTML page under herald's own stylesheet, holding no script, no
 //! analytics and no third-party asset, and each drawing as it is.
 
-use pulldown_cmark::{CowStr, Event, Options, Parser, Tag, html};
+use std::borrow::Cow;
+
+use lunarlight_markdown::html::{Options, Raw, Schemes, render};
 
 use super::{INDEX, Page};
 
@@ -25,63 +27,62 @@ const DECISIONS: &str = "<p><a href=\"decisions.html\">herald's decisions</a>: e
 /// its links to pages as links to theirs, the index as `index.html`,
 /// ending in a link to the decisions' index; each other file as it is;
 /// and the stylesheet.
-#[must_use]
-pub fn site(pages: &[Page]) -> Vec<Page> {
+///
+/// # Errors
+///
+/// Where a page's Markdown cannot be read, naming the page and why.
+pub fn site(pages: &[Page]) -> Result<Vec<Page>, String> {
     let mut built: Vec<Page> = pages
         .iter()
-        .map(|page| match page.path.strip_suffix(".md") {
-            Some(stem) if page.path == INDEX => Page {
-                path: "index.html".to_owned(),
-                text: html_page(stem, &page.text, DECISIONS),
-            },
-            Some(stem) => Page {
-                path: format!("{stem}.html"),
-                text: html_page(stem, &page.text, ""),
-            },
-            None => page.clone(),
+        .map(|page| {
+            let Some(stem) = page.path.strip_suffix(".md") else {
+                return Ok(page.clone());
+            };
+            let (path, after) = if page.path == INDEX {
+                ("index.html".to_owned(), DECISIONS)
+            } else {
+                (format!("{stem}.html"), "")
+            };
+            let text = html_page(stem, &page.text, after)
+                .map_err(|error| format!("{}: {error}", page.path))?;
+            Ok(Page { path, text })
         })
-        .collect();
+        .collect::<Result<_, String>>()?;
     built.push(Page {
         path: STYLESHEET.to_owned(),
         text: STYLE.to_owned(),
     });
-    built
+    Ok(built)
 }
 
 /// The page `markdown` holds as HTML, titled by `stem`, its body ending
-/// in `after`.
-fn html_page(stem: &str, markdown: &str, after: &str) -> String {
-    let events = Parser::new_ext(markdown, Options::empty()).map(|event| match event {
-        Event::Start(Tag::Link {
-            link_type,
-            dest_url,
-            title,
-            id,
-        }) => Event::Start(Tag::Link {
-            link_type,
-            dest_url: relinked(dest_url),
-            title,
-            id,
-        }),
-        other => other,
-    });
-    let mut body = String::new();
-    html::push_html(&mut body, events);
+/// in `after`. The gallery's Markdown is herald's own, so its HTML is
+/// written as it is and its links kept whatever their scheme.
+fn html_page(
+    stem: &str,
+    markdown: &str,
+    after: &str,
+) -> Result<String, lunarlight_markdown::Error> {
+    let options = Options::new()
+        .raw(Raw::Kept)
+        .schemes(Schemes::Any)
+        .links(relinked);
+    let mut body = render(markdown, options)?;
     body.push_str(after);
     let title = if stem == "README" {
         "herald gallery".to_owned()
     } else {
         format!("herald gallery: {stem}")
     };
-    format!(
+    Ok(format!(
         "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{title}</title>\n<link rel=\"stylesheet\" href=\"{STYLESHEET}\">\n</head>\n<body>\n{body}</body>\n</html>\n"
-    )
+    ))
 }
 
 /// `url` naming a page's HTML where it names its Markdown.
-fn relinked(url: CowStr<'_>) -> CowStr<'_> {
+fn relinked(url: &str) -> Cow<'_, str> {
     match url.strip_suffix(".md") {
-        Some(stem) if !url.contains("://") => CowStr::from(format!("{stem}.html")),
-        _ => url,
+        Some(stem) if !url.contains("://") => Cow::Owned(format!("{stem}.html")),
+        _ => Cow::Borrowed(url),
     }
 }

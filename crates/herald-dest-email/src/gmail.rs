@@ -42,7 +42,7 @@ pub const GMAIL_BYTES: usize = 36_700_160;
 /// Google's sign-in, its token named as the Gmail sender's.
 const SERVICE: Service = Service {
     name: google::SIGN_IN,
-    token: "the Gmail sender's token",
+    token: "GMAIL_SENDER_TOKEN",
     longest: google::LIFETIME,
 };
 

@@ -3,43 +3,38 @@
 
 use std::num::NonZeroU64;
 
-use toml_edit::{Item, TableLike, Value};
+use lunarlight_config::toml::Value;
 
-use super::table::{Keys, inline};
-use super::{Answers, Sourced, asking_of, merged, question, was};
+use super::table::Keys;
+use super::{Answers, Sourced, asking_of, merged, question};
 use crate::asking::{Asking, NONE};
+use crate::edited::{inline, secret, was};
 use herald_config::Config;
 use herald_core::merging::Write;
+use lunarlight_redact::reference::{MOST_BYTES, MOST_WORD_BYTES, is_reference};
 
 /// Why a secret's name was refused, never repeating what was typed.
-const UNNAMED_SECRET: &str = "answer the name the platform keeps the token under, never the token: capital letters, digits and '_', not starting with a digit, at most 64; what was typed is not repeated";
-
-/// The longest secret's name taken.
-const SECRET_NAME_MOST: usize = 64;
+fn unnamed_secret() -> String {
+    format!(
+        "answer the name the platform keeps the token under, never the token: words of capital letters, each with digits after it or none, or of digits, joined by '_' and starting with a capital, each word at most {MOST_WORD_BYTES} and the name at most {MOST_BYTES}; what was typed is not repeated"
+    )
+}
 
 /// What a write credential is, as the wizard asks for it.
 const WRITE_KINDS: [&str; 2] = ["token", "app"];
 
 /// `answer` as a secret's name, refused without repeating it.
 fn secret_name(answer: &str) -> Result<String, String> {
-    let named = answer.len() <= SECRET_NAME_MOST
-        && answer
-            .bytes()
-            .next()
-            .is_some_and(|first| !first.is_ascii_digit())
-        && answer
-            .bytes()
-            .all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit() || byte == b'_');
-    named
+    is_reference(answer)
         .then(|| answer.to_owned())
-        .ok_or_else(|| UNNAMED_SECRET.to_owned())
+        .ok_or_else(unnamed_secret)
 }
 
 /// The write credential asked, by a secret's name or an App's, and added
 /// to `keys`; the secret's name, where it is one.
 pub(super) async fn written(
     (config, sourced, repository): (&Config, &Sourced<'_>, Option<&str>),
-    (was_here, asked): (Option<&dyn TableLike>, &Answers),
+    (was_here, asked): (Option<&Value>, &Answers),
     asking: &mut Asking<'_>,
     keys: &mut Keys,
 ) -> Result<Option<String>, String> {
@@ -101,8 +96,7 @@ pub(super) async fn written(
                 secret_name,
             )
             .await?;
-        let secret = inline(vec![("secret", Value::from(name.as_str()))]);
-        keys.push(("write", Item::Value(inline(vec![("token", secret)]))));
+        keys.push(("write", inline([("token", secret(&name))])));
         return Ok(Some(name));
     }
     by_app((&apps, was_app), (was_here, asked), asking, keys).await
@@ -112,7 +106,7 @@ pub(super) async fn written(
 /// added to `keys`.
 async fn by_app(
     (apps, was_app): (&[String], Option<String>),
-    (was_here, asked): (Option<&dyn TableLike>, &Answers),
+    (was_here, asked): (Option<&Value>, &Answers),
     asking: &mut Asking<'_>,
     keys: &mut Keys,
 ) -> Result<Option<String>, String> {
@@ -150,13 +144,13 @@ async fn by_app(
             },
         )
         .await?;
-    let mut pairs = vec![("app", Value::from(app.as_str()))];
+    let mut pairs = vec![("app", Value::Text(app.clone()))];
     if let Some(installation) = installation {
         pairs.push((
             "installation",
-            Value::from(i64::try_from(installation.get()).unwrap_or(i64::MAX)),
+            Value::Integer(i64::try_from(installation.get()).unwrap_or(i64::MAX)),
         ));
     }
-    keys.push(("write", Item::Value(inline(pairs))));
+    keys.push(("write", inline(pairs)));
     Ok(None)
 }

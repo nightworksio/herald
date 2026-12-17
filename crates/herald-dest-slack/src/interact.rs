@@ -11,6 +11,7 @@ use herald_core::{
     Place, Pressed, SecretRef, Stage, Worded, Wording, worded,
 };
 use herald_ports::Answered as _;
+use lunarlight_http::form::{Form, Limits};
 use lunarlight_http::{Method, Request, Response};
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::{Map, Value, json};
@@ -219,8 +220,10 @@ impl Interacting {
         destination: &DestinationName,
         body: &[u8],
     ) -> Result<Received, UnreadCommand> {
-        let fields: BTreeMap<String, String> = url::form_urlencoded::parse(body)
-            .map(|(name, value)| (name.into_owned(), value.into_owned()))
+        let form = Form::read(body, Limits::new()).map_err(|_| UnreadCommand::NotACommand)?;
+        let fields: BTreeMap<String, String> = form
+            .fields()
+            .map(|(name, value)| (name.to_owned(), value.expose().clone()))
             .collect();
         if fields.get("ssl_check").map(String::as_str) == Some("1") {
             return Ok(Received::Ignored);

@@ -24,6 +24,7 @@ use herald_ports::{Admitted, Cursors, Deliveries, Published, Store, Versioned, W
 use jiff::Timestamp;
 use lunarlight_crypto::{Algorithm, DynVerifier, Signer, Verifier};
 use lunarlight_http::Http;
+use lunarlight_store::{Starts, Tally};
 
 use super::discovery::instance;
 use super::jobs::Job;
@@ -416,7 +417,6 @@ async fn standing<S: Store, C, G, V, H, P, K>(
     live: Timestamp,
     now: Timestamp,
 ) -> Result<Standing, Verdict> {
-    let (most, seconds) = (rate.count.get(), rate.per.length().as_secs());
     let refused = (
         serving.config.federation.refused_nonces,
         Federation::SIGNED_FOR_ALLOWED.as_secs(),
@@ -426,14 +426,15 @@ async fn standing<S: Store, C, G, V, H, P, K>(
             let next = held.holding(live);
             return ((next != held).then_some(next), Standing::Held);
         }
-        let next = held.counted(now, seconds);
-        match next.count.checked_sub(most) {
-            None | Some(0) => (Some(next), Standing::Within),
-            Some(past) => {
-                let (after, refusing) = next.refusing(now, refused, live);
-                (Some(after), Standing::Past(refusing, past == 1))
-            }
+        let (next, counted) = taken(held, rate, now);
+        if counted == Counted::Within {
+            return (Some(next), Standing::Within);
         }
+        let (after, refusing) = next.refusing(now, refused, live);
+        (
+            Some(after),
+            Standing::Past(refusing, counted == Counted::FirstPast),
+        )
     })
     .await
 }
@@ -465,7 +466,7 @@ async fn replayed<S: Store, C, G, V, H, P, K>(
     )
 }
 
-/// Where one more request of `peer` stands against its `rate`.
+/// Where one more request stands against a rate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Counted {
     /// Within it.
@@ -476,6 +477,18 @@ enum Counted {
     Past,
 }
 
+impl From<lunarlight_store::Counted> for Counted {
+    fn from(counted: lunarlight_store::Counted) -> Self {
+        if counted.admitted() {
+            Self::Within
+        } else if counted.first() {
+            Self::FirstPast
+        } else {
+            Self::Past
+        }
+    }
+}
+
 /// Where one more request stands against `rate`, counted in the window
 /// `name` the store keeps; one past the rate after the first is not
 /// written.
@@ -484,16 +497,29 @@ async fn counted<S: Store, C, G, V, H, P, K>(
     (name, rate): (&str, Rate),
     now: Timestamp,
 ) -> Result<Counted, Verdict> {
-    let (most, seconds) = (rate.count.get(), rate.per.length().as_secs());
     windowed(serving, name, |held| {
-        let next = held.counted(now, seconds);
-        match next.count.checked_sub(most) {
-            None | Some(0) => (Some(next), Counted::Within),
-            Some(1) => (Some(next), Counted::FirstPast),
-            Some(_) => (None, Counted::Past),
-        }
+        let (next, counted) = taken(held, rate, now);
+        ((next != held).then_some(next), counted)
     })
     .await
+}
+
+/// `held` after one more request at `now` held to `rate`, in windows that
+/// each start at the first request after the last one ended, and what came
+/// of it.
+fn taken(held: Window, rate: Rate, now: Timestamp) -> (Window, Counted) {
+    let window = lunarlight_store::Window::of(rate.per.length().unsigned_abs())
+        .holds(rate.count.get())
+        .starting(Starts::AtFirst);
+    let mut tally = Tally::new(held.start, held.count, held.past);
+    let counted = tally.take(window, now, 1).into();
+    let next = Window {
+        start: tally.start(),
+        count: tally.count(),
+        past: tally.refused(),
+        ..held
+    };
+    (next, counted)
 }
 
 /// What `step` makes of the window `name` the store keeps, an empty one
@@ -719,3 +745,5 @@ async fn audited<S: Store, C, G, V, H, P, K>(
 }
 
 mod presented;
+#[cfg(test)]
+mod tests;

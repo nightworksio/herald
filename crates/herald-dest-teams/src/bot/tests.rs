@@ -152,3 +152,8 @@ fn a_sign_in_that_gave_no_token_says_why_an_answer_goes_unsent() {
         "Microsoft's sign-in service answered with no token herald can send"
     );
 }
+
+#[test]
+fn the_bot_s_token_is_named_as_the_scrubber_leaves_a_name() {
+    assert!(lunarlight_redact::reference::is_reference(SERVICE.token));
+}

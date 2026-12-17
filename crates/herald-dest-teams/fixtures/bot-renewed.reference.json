@@ -29,7 +29,7 @@
         "method": "POST",
         "url": "https://smba.example/teams/v3/conversations/19%3Aabc%40thread.tacv2/activities",
         "headers": {
-          "Authorization": "Bearer [REDACTED:the Microsoft Teams bot's token]",
+          "Authorization": "Bearer [REDACTED:TEAMS_BOT_TOKEN]",
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)",
           "Content-Type": "application/json; charset=utf-8"
         },
@@ -89,7 +89,7 @@
         "method": "POST",
         "url": "https://smba.example/teams/v3/conversations/19%3Aabc%40thread.tacv2/activities",
         "headers": {
-          "Authorization": "Bearer [REDACTED:the Microsoft Teams bot's token]",
+          "Authorization": "Bearer [REDACTED:TEAMS_BOT_TOKEN]",
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)",
           "Content-Type": "application/json; charset=utf-8"
         },
@@ -173,7 +173,7 @@
         "method": "POST",
         "url": "https://smba.example/teams/v3/conversations/19%3Aabc%40thread.tacv2/activities",
         "headers": {
-          "Authorization": "Bearer [REDACTED:the Microsoft Teams bot's token]",
+          "Authorization": "Bearer [REDACTED:TEAMS_BOT_TOKEN]",
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)",
           "Content-Type": "application/json; charset=utf-8"
         },
@@ -257,7 +257,7 @@
         "method": "POST",
         "url": "https://smba.example/teams/v3/conversations/19%3Aabc%40thread.tacv2/activities",
         "headers": {
-          "Authorization": "Bearer [REDACTED:the Microsoft Teams bot's token]",
+          "Authorization": "Bearer [REDACTED:TEAMS_BOT_TOKEN]",
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)",
           "Content-Type": "application/json; charset=utf-8"
         },
@@ -317,7 +317,7 @@
         "method": "POST",
         "url": "https://smba.example/teams/v3/conversations/19%3Aabc%40thread.tacv2/activities",
         "headers": {
-          "Authorization": "Bearer [REDACTED:the Microsoft Teams bot's token]",
+          "Authorization": "Bearer [REDACTED:TEAMS_BOT_TOKEN]",
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)",
           "Content-Type": "application/json; charset=utf-8"
         },
@@ -401,7 +401,7 @@
         "method": "POST",
         "url": "https://smba.example/teams/v3/conversations/19%3Aabc%40thread.tacv2/activities",
         "headers": {
-          "Authorization": "Bearer [REDACTED:the Microsoft Teams bot's token]",
+          "Authorization": "Bearer [REDACTED:TEAMS_BOT_TOKEN]",
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)",
           "Content-Type": "application/json; charset=utf-8"
         },

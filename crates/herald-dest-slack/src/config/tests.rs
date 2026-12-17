@@ -449,12 +449,10 @@ fn a_press_posted_or_heard_over_socket_mode_is_taken_up_and_said_nothing_at_once
         .with("HERALD_SLACK_SIGNING", "signing")
         .with("HERALD_SLACK_APP", "xapp-1");
     let posting = interacted(&bot(&posted()), &secrets);
-    let body = url::form_urlencoded::Serializer::new(String::new())
-        .append_pair(
-            "payload",
-            &press("https://hooks.slack.com/actions/T1/2/abc").to_string(),
-        )
-        .finish();
+    let body = herald_testing::form(&[(
+        "payload",
+        &press("https://hooks.slack.com/actions/T1/2/abc").to_string(),
+    )]);
     let read = Interacts::read(
         &posting,
         &DestinationName::new("slack"),

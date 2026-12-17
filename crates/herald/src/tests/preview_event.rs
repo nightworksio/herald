@@ -230,7 +230,7 @@ fn preview_reads_an_event_from_standard_input_for_a_dash() {
     let code = on_tokio(crate::preview::previewing(
         &config,
         &flags,
-        &mut payload.as_bytes(),
+        (&mut payload.as_bytes(), &crate::NATIVE),
         (&mut out, &mut err),
     ));
     assert_eq!(

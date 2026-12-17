@@ -53,16 +53,16 @@ lunarlight-clock.workspace = true
 lunarlight-crypto.workspace = true
 lunarlight-egress.workspace = true
 lunarlight-http.workspace = true
+lunarlight-markdown = { workspace = true, features = ["html", "parse"] }
 lunarlight-pace.workspace = true
 lunarlight-rand.workspace = true
 lunarlight-redact.workspace = true
 lunarlight-secret.workspace = true
 lunarlight-socket.workspace = true
 lunarlight-store.workspace = true
+lunarlight-url.workspace = true
 lunarlight-xml.workspace = true
-pulldown-cmark.workspace = true
 serde_json.workspace = true
-url.workspace = true
 
 [dev-dependencies]
 futures-util.workspace = true

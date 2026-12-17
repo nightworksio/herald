@@ -16,15 +16,16 @@ use herald_core::{Duration, Lasting, Lines, Permission, Printed, kind_name};
 use herald_flows::BranchSaid;
 use herald_kinds::{MergeAsked, Merging, Source};
 use jiff::SignedDuration;
+use lunarlight_config::toml::Value;
 use schemars::JsonSchema;
 use serde::de::DeserializeOwned;
 use tokio::io::AsyncBufRead;
-use toml_edit::{Item, TableLike, Value};
 
 use self::forge::{forge_said, offered_methods};
-use self::table::{Keys, inline, listed, text};
+use self::table::Keys;
 use super::{Connect, DONE, STOPPED};
 use crate::asking::{Asking, NONE, Question, choices, default_name};
+use crate::edited::{at, inline, listed, text, was, was_listed};
 
 mod credential;
 mod forge;
@@ -211,40 +212,6 @@ fn named(source: &str, branch: &str) -> String {
         .join("-")
 }
 
-/// The value `table` writes at `path`, as text.
-fn was(table: Option<&dyn TableLike>, path: &[&str]) -> Option<String> {
-    let (last, parents) = path.split_last()?;
-    let mut at = table?;
-    for parent in parents {
-        at = at.get(parent)?.as_table_like()?;
-    }
-    let item = at.get(last)?;
-    item.as_str()
-        .map(ToOwned::to_owned)
-        .or_else(|| item.as_integer().map(|number| number.to_string()))
-}
-
-/// The names `table` lists at `path`.
-fn was_listed(table: Option<&dyn TableLike>, path: &[&str]) -> Vec<String> {
-    listed_at(table, path).unwrap_or_default()
-}
-
-/// The names `table` lists at `path`, where it lists any.
-fn listed_at(table: Option<&dyn TableLike>, path: &[&str]) -> Option<Vec<String>> {
-    let (last, parents) = path.split_last()?;
-    let mut at = table?;
-    for parent in parents {
-        at = at.get(parent)?.as_table_like()?;
-    }
-    let names = at.get(last)?.as_array()?;
-    Some(
-        names
-            .iter()
-            .filter_map(|name| name.as_str().map(ToOwned::to_owned))
-            .collect(),
-    )
-}
-
 /// Where a merge queue merges, as answered.
 struct Sourced<'c> {
     /// The source, by name.
@@ -260,17 +227,14 @@ struct Sourced<'c> {
 }
 
 /// The table of the merge queue `name` among `queues`, where written.
-fn table_in<'d>(
-    queues: Option<&'d dyn TableLike>,
-    name: Option<&str>,
-) -> Option<&'d dyn TableLike> {
-    queues?.get(name?)?.as_table_like()
+fn table_in<'d>(queues: Option<&'d Value>, name: Option<&str>) -> Option<&'d Value> {
+    at(queues, &[name?])
 }
 
 /// The source, repository and branch asked, each defaulting to `was_here`'s.
 async fn sourced<'c>(
     config: &'c Config,
-    was_here: Option<&dyn TableLike>,
+    was_here: Option<&Value>,
     asked: &Answers,
     asking: &mut Asking<'_>,
 ) -> Result<Sourced<'c>, String> {
@@ -419,7 +383,7 @@ async fn naming(
 async fn running(
     (vars, connect): (&BTreeMap<String, String>, Connect<'_>),
     (candidate, name, sourced): (&Config, &str, &Sourced<'_>),
-    (was_here, asked, printed): (Option<&dyn TableLike>, &Answers, Printed),
+    (was_here, asked, printed): (Option<&Value>, &Answers, Printed),
     asking: &mut Asking<'_>,
 ) -> Result<(String, Runs, Option<BranchSaid>), String> {
     let merging = &sourced.merging;
@@ -476,7 +440,7 @@ async fn running(
 /// default `was_here`'s at `key`, else `T`'s own, added to `keys`.
 async fn chosen<T: JsonSchema + DeserializeOwned + Default + PartialEq>(
     (asked, flag, given): (&str, &'static str, Option<&str>),
-    (was_here, key): (Option<&dyn TableLike>, &'static str),
+    (was_here, key): (Option<&Value>, &'static str),
     asking: &mut Asking<'_>,
     keys: &mut Keys,
 ) -> Result<T, String> {
@@ -491,7 +455,7 @@ async fn chosen<T: JsonSchema + DeserializeOwned + Default + PartialEq>(
 /// The gesture that queues a pull request, the least role of who makes
 /// it, the head it vouches for and the skew, asked and added to `keys`.
 async fn gestured(
-    (was_here, asked): (Option<&dyn TableLike>, &Answers),
+    (was_here, asked): (Option<&Value>, &Answers),
     asking: &mut Asking<'_>,
     keys: &mut Keys,
 ) -> Result<(), String> {
@@ -540,10 +504,7 @@ async fn gestured(
             },
         )
         .await?;
-    keys.push((
-        "enter",
-        Item::Value(inline(vec![(kind.as_str(), Value::from(gesture))])),
-    ));
+    keys.push(("enter", inline([(kind.as_str(), Value::Text(gesture))])));
     let least = (
         "The least role of who queues",
         "least",
@@ -580,8 +541,7 @@ pub(crate) async fn setting_up(
     out: &mut dyn std::io::Write,
 ) -> Result<u8, Lines> {
     let file = super::text(path)?;
-    let document = crate::edited::document(&file)?;
-    let queues = document.get("merge_queues").and_then(Item::as_table_like);
+    let queues = crate::edited::read(&file)?.get(&[table::QUEUES]);
     let editing = asked
         .name
         .as_deref()
@@ -594,7 +554,7 @@ pub(crate) async fn setting_up(
     };
     let sourced = sourced(
         config,
-        table_in(queues, editing.as_deref()),
+        table_in(queues.as_ref(), editing.as_deref()),
         asked,
         &mut asking,
     )
@@ -606,7 +566,7 @@ pub(crate) async fn setting_up(
         &mut asking,
     )
     .await?;
-    let was_here = table_in(queues, Some(&name));
+    let was_here = table_in(queues.as_ref(), Some(&name));
     let mut keys: Keys = vec![("source", text(sourced.name))];
     if let Some(repository) = &sourced.repository {
         keys.push(("repository", text(repository)));
@@ -681,7 +641,7 @@ pub(crate) async fn setting_up(
 async fn ran_by(
     runs: Runs,
     (sourced, repository): (&Sourced<'_>, Option<&str>),
-    (was_here, asked): (Option<&dyn TableLike>, &Answers),
+    (was_here, asked): (Option<&Value>, &Answers),
     asking: &mut Asking<'_>,
     keys: &mut Keys,
 ) -> Result<(), String> {
@@ -715,7 +675,7 @@ async fn ran_by(
 /// takes them.
 async fn herald_keys(
     (sourced, repository): (&Sourced<'_>, Option<&str>),
-    (was_here, asked): (Option<&dyn TableLike>, &Answers),
+    (was_here, asked): (Option<&Value>, &Answers),
     asking: &mut Asking<'_>,
     keys: &mut Keys,
 ) -> Result<(), String> {
@@ -732,7 +692,7 @@ async fn herald_keys(
         )
         .await?;
     if !may_fail.is_empty() {
-        keys.push(("may_fail", Item::Value(listed(&may_fail))));
+        keys.push(("may_fail", listed(&may_fail)));
     }
     let wait = asking
         .answer(
@@ -783,10 +743,10 @@ async fn herald_keys(
         .await?;
     keys.push((
         "retries",
-        Item::Value(inline(vec![
+        inline([
             ("checks", listed(&checks)),
-            ("times", Value::from(i64::from(times.get()))),
-        ])),
+            ("times", Value::Integer(i64::from(times.get()))),
+        ]),
     ));
     Ok(())
 }
@@ -799,7 +759,7 @@ async fn herald_keys(
 /// `keys`.
 async fn updating(
     merging: &Merging,
-    (was_here, asked): (Option<&dyn TableLike>, &Answers),
+    (was_here, asked): (Option<&Value>, &Answers),
     asking: &mut Asking<'_>,
     keys: &mut Keys,
 ) -> Result<(), String> {

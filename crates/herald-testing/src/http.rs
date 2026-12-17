@@ -3,11 +3,28 @@
 use std::collections::VecDeque;
 use std::sync::Mutex;
 
-use lunarlight_http::{Http, HttpError, Request, Response, UnansweredKind};
+use lunarlight_http::{Http, HttpError, Request, Response, UnansweredKind, percent};
 use lunarlight_secret::SecretText;
 use serde_json::Value;
 
 use crate::lock;
+
+/// `pairs` written as a form posts them: each name and value as
+/// `application/x-www-form-urlencoded` writes it, joined by `&`.
+#[must_use]
+pub fn form(pairs: &[(&str, &str)]) -> String {
+    pairs
+        .iter()
+        .map(|(name, value)| {
+            format!(
+                "{}={}",
+                percent::form(name.as_bytes()),
+                percent::form(value.as_bytes())
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("&")
+}
 
 /// An `Http` answering each request with the next scripted response, and
 /// keeping each request; a request past the last answer times out, as
@@ -128,6 +145,11 @@ mod tests {
     use lunarlight_secret::SecretText;
 
     use super::*;
+
+    #[test]
+    fn a_form_writes_each_name_and_value_as_a_form_posts_them() {
+        assert_eq!(form(&[("a b", "c&d"), ("e", "/")]), "a+b=c%26d&e=%2F");
+    }
 
     #[test]
     fn a_scripted_http_answers_in_order_keeps_each_request_and_then_times_out() {

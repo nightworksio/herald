@@ -14,7 +14,7 @@ use lunarlight_redact::Gate;
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_xml::HtmlEscape;
 
-use crate::html::{plain, within};
+use crate::html::{one_line, plain, within};
 use crate::options::{FeedOptions, FeedUrl};
 
 /// What a feed is called in an error.
@@ -249,11 +249,7 @@ fn html(text: &Text) -> String {
 /// The title `text` names: plain text on one line.
 fn titled(text: &Text) -> String {
     match text.markup() {
-        Markup::Plain => text
-            .as_str()
-            .split_whitespace()
-            .collect::<Vec<_>>()
-            .join(" "),
+        Markup::Plain => one_line(text.as_str()),
         _ => plain(text.as_str()),
     }
 }

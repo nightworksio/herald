@@ -179,7 +179,7 @@ pub(crate) async fn initialising(
         store: &store,
         token: ran.token(),
     };
-    let text = first.text();
+    let text = first.text()?;
     let (config, granted) = first_config(path, &text, trying.vars)?;
     let secrets = first.secrets();
     let trigger = triggered.as_ref().map(|(trigger, _)| *trigger);

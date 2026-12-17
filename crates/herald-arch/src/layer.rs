@@ -98,7 +98,6 @@ fn outside_allowed(layer: Layer) -> &'static [&'static str] {
 
 /// The outside crates the core layer may name.
 const CORE: &[&str] = &[
-    "base64",
     "jiff",
     "lunarlight-clock",
     "lunarlight-codeowners",
@@ -109,6 +108,7 @@ const CORE: &[&str] = &[
     "lunarlight-lines",
     "lunarlight-token",
     "lunarlight-units",
+    "lunarlight-url",
     "lunarlight-version",
     "lunarlight-webhook",
     "lunarlight-xml",
@@ -118,10 +118,8 @@ const CORE: &[&str] = &[
     "schemars",
     "serde",
     "serde_json",
-    "sha2",
     "toml_datetime",
     "unicode-segmentation",
-    "url",
 ];
 
 /// The outside crates the ports layer may name.
@@ -151,26 +149,26 @@ const FLOWS: &[&str] = &[
     "lunarlight-redact",
     "lunarlight-secret",
     "lunarlight-socket",
+    "lunarlight-store",
 ];
 
 /// The outside crates the composition layer may name.
 const COMPOSITION: &[&str] = &[
-    "base64",
     "jiff",
     "lunarlight-clock",
     "lunarlight-crypto",
     "lunarlight-egress",
     "lunarlight-http",
+    "lunarlight-markdown",
     "lunarlight-pace",
     "lunarlight-rand",
     "lunarlight-redact",
     "lunarlight-secret",
     "lunarlight-socket",
     "lunarlight-store",
+    "lunarlight-url",
     "lunarlight-xml",
-    "pulldown-cmark",
     "serde_json",
-    "url",
 ];
 
 /// The outside crates the testing layer may name.
@@ -190,7 +188,6 @@ const TESTING: &[&str] = &[
 
 /// The outside crates the kits layer may name.
 const KITS: &[&str] = &[
-    "base64",
     "jiff",
     "lunarlight-aws",
     "lunarlight-clock",
@@ -206,7 +203,6 @@ const KITS: &[&str] = &[
     "lunarlight-yaml",
     "serde",
     "serde_json",
-    "sha2",
 ];
 
 /// The outside crates the sources layer may name.
@@ -237,16 +233,15 @@ const DESTINATIONS: &[&str] = &[
     "lunarlight-http",
     "lunarlight-secret",
     "lunarlight-socket",
+    "lunarlight-url",
     "lunarlight-xml",
     "schemars",
     "serde",
     "serde_json",
-    "url",
 ];
 
 /// The outside crates the stores layer may name.
 const STORES: &[&str] = &[
-    "base64",
     "jiff",
     "lunarlight-clock",
     "lunarlight-crypto",
@@ -369,10 +364,9 @@ mod tests {
 
     #[test]
     fn a_layer_before_the_io_layers_names_only_its_allowed_outside_crates() {
-        assert!(Layer::Core.allows_outside("sha2"));
-        assert!(Layer::Core.allows_outside("base64"));
+        assert!(Layer::Core.allows_outside("lunarlight-url"));
         assert!(!Layer::Core.allows_outside("tokio"));
-        assert!(!Layer::Ports.allows_outside("sha2"));
+        assert!(!Layer::Ports.allows_outside("lunarlight-url"));
         assert!(Layer::Sources.allows_outside("serde_json"));
         assert!(!Layer::Sources.allows_outside("reqwest"));
         assert!(Layer::Sources.allows_outside("quick-xml"));
@@ -384,14 +378,12 @@ mod tests {
         assert!(Layer::Composition.allows_outside("lunarlight-pace"));
         assert!(!Layer::Composition.allows_outside("async-lock"));
         assert!(!Layer::Composition.allows_outside("tokio"));
-        assert!(Layer::Stores.allows_outside("base64"));
         assert!(!Layer::Stores.allows_outside("rusqlite"));
         assert!(!Layer::Config.allows_outside("tokio"));
         assert!(Layer::Flows.allows_outside("jiff"));
         assert!(!Layer::Flows.allows_outside("reqwest"));
         assert!(Layer::Kits.allows_outside("serde_json"));
-        assert!(Layer::Kits.allows_outside("base64"));
-        assert!(!Layer::Kits.allows_outside("url"));
+        assert!(!Layer::Kits.allows_outside("lunarlight-url"));
         assert!(Layer::Testing < Layer::Kits && Layer::Kits < Layer::Sources);
     }
 
@@ -400,7 +392,7 @@ mod tests {
         assert!(Layer::Native.allows_outside("tokio"));
         assert!(Layer::Serving.allows_outside("hyper"));
         assert!(Layer::Drivers.allows_outside("axum"));
-        assert!(Layer::Tooling.allows_outside("cargo_metadata"));
+        assert!(Layer::Tooling.allows_outside("lunarlight-arch"));
         for layer in [
             Layer::Native,
             Layer::Serving,

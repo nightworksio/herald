@@ -7,7 +7,7 @@ use herald_ports::{Base, Outbound, out_of_reach};
 use lunarlight_egress::{Outward, Policy};
 use lunarlight_http::HttpError;
 use lunarlight_secret::SecretText;
-use url::Url;
+use lunarlight_url::Url;
 
 pub use herald_flows::EGRESS_GUARDED;
 use herald_flows::egress_guarded;
@@ -155,7 +155,7 @@ mod tests {
         assert_eq!(
             reaching
                 .admitted(&plain("https://discord.com/api/v10/users/@me"))
-                .map(String::from),
+                .map(|url| url.expose_href().to_owned()),
             Ok("https://discord.com/api/v10/users/@me".to_owned())
         );
         assert_eq!(
@@ -185,7 +185,9 @@ mod tests {
             "https://packagist.org/packages/list.json",
         ] {
             assert_eq!(
-                reaching.admitted(&plain(url)).map(String::from),
+                reaching
+                    .admitted(&plain(url))
+                    .map(|url| url.expose_href().to_owned()),
                 Ok(url.to_owned())
             );
         }

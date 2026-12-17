@@ -1,5 +1,6 @@
 use herald_kinds::{Answer, Ask, FirstRun, Lands, Variant, Written};
-use toml_edit::{InlineTable, Table, Value};
+
+use crate::edited::{put, read, secret, table, text};
 
 const ROUTE: &str = "[[routes]]\nid = \"first\"\nsources = [\"app\"]\nkinds = [\"release\"]\ndestination = \"chat\"\ntemplate = \"release\"\n";
 const REST: &str = "[sources.app]\nkind = \"github\"\nrepository = \"owner/app\"\n\n[templates.release]\ntitle = \"{{ event.project }} {{ event.attributes.version }}\"\nbody = \"{{ event.body }}\"\n";
@@ -14,26 +15,23 @@ fn answered(ask: &Ask) -> String {
 
 fn config(kind: &str, variant: &Variant) -> String {
     let answers: Vec<String> = variant.asks.iter().map(answered).collect();
-    let mut destination = Table::new();
-    destination.insert("kind", toml_edit::value(kind));
-    let mut route = Table::new();
+    let mut file = read(&format!(
+        "version = 1\n\n[store]\nkind = \"markers\"\n\n{ROUTE}\n{REST}"
+    ))
+    .unwrap();
+    let mut destination = vec![("kind", text(kind))];
     for key in variant.written(&answers) {
-        let value: Value = match key.value {
-            Written::Secret(name) => {
-                let mut secret = InlineTable::new();
-                secret.insert("secret", name.into());
-                secret.into()
-            }
-            Written::Text(text) => text.into(),
+        let value = match &key.value {
+            Written::Secret(name) => secret(name),
+            Written::Text(written) => text(written),
         };
         match key.lands {
-            Lands::Destination => destination.insert(key.key, toml_edit::value(value)),
-            Lands::Route => route.insert(key.key, toml_edit::value(value)),
-        };
+            Lands::Destination => destination.push((key.key, value)),
+            Lands::Route => put(&mut file, &["routes", "0", key.key], &value).unwrap(),
+        }
     }
-    format!(
-        "version = 1\n\n[store]\nkind = \"markers\"\n\n[destinations.chat]\n{destination}\n{ROUTE}{route}\n{REST}"
-    )
+    put(&mut file, &["destinations", "chat"], &table(destination)).unwrap();
+    file.text().to_owned()
 }
 
 #[test]

@@ -2,7 +2,7 @@
 //! W3C's `eddsa-jcs-2022`, and herald's own signatures and proofs checked
 //! by its verifier.
 
-use herald_crypto::{RingSigner, RingVerifier};
+use herald_crypto::{RingSigner, RingVerifier, SystemRandom};
 use herald_peers::digest::{CONTENT_DIGEST, content_digest};
 use herald_peers::keys::{KeySet, method, rotation};
 use herald_peers::message::{Component, Covered, Demands, FIELD_MOST, Message, presented};
@@ -40,7 +40,7 @@ fn seeded(name: &str, seed: &[u8]) -> Secret<String> {
 
 fn sign(key: &Secret<String>, message: &[u8]) -> Vec<u8> {
     pollster::block_on(herald_ports::signature(
-        &RingSigner::default(),
+        &RingSigner::new(SystemRandom),
         Algorithm::Ed25519,
         key,
         message,
@@ -50,7 +50,7 @@ fn sign(key: &Secret<String>, message: &[u8]) -> Vec<u8> {
 
 fn public(key: &Secret<String>) -> [u8; 32] {
     pollster::block_on(herald_ports::public_half(
-        &RingSigner::default(),
+        &RingSigner::new(SystemRandom),
         Algorithm::Ed25519,
         key,
     ))
@@ -61,7 +61,7 @@ fn public(key: &Secret<String>) -> [u8; 32] {
 
 fn verify(key: &[u8], message: &[u8], signature: &[u8]) -> bool {
     pollster::block_on(herald_ports::verified(
-        &RingVerifier,
+        &RingVerifier::verifying(),
         Algorithm::Ed25519,
         key,
         message,

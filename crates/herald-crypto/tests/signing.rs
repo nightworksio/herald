@@ -1,9 +1,15 @@
-use herald_keys::{Public, subject};
-use lunarlight_crypto::Curve;
-use lunarlight_crypto::der::{Reader, Tag, whole};
-use lunarlight_crypto::encode_base64;
+//! herald's signing, verifying and sealing through its ports on
+//! Lunarlight's Ring: the keys and the documented signatures herald reads,
+//! and a value sealed on the web opened here.
 
-use super::*;
+use herald_crypto::{RingSigner, RingVerifier, SystemRandom};
+use lunarlight_crypto::der::{Reader, Tag, whole};
+use lunarlight_crypto::{
+    Algorithm, Cipher, CryptoError, KeyKind, Material, PrivateKey, Sealing, SharedKey, Signer as _,
+    SigningKey, encode_base64,
+};
+use lunarlight_rand::Random as _;
+use lunarlight_secret::Secret;
 
 /// A scheme as its crate writes it, for these tests.
 const GITHUB: herald_core::Scheme = herald_core::Scheme {
@@ -23,7 +29,6 @@ const ACTIVITYPUB: herald_core::Scheme = herald_core::Scheme {
 };
 
 const RSA: &str = include_str!("../fixtures/rsa-2048-pkcs8.test.hex");
-const ROTATED: &str = include_str!("../fixtures/rsa-2048-pkcs8-rotated.test.hex");
 
 fn pem(der: &[u8]) -> String {
     format!(
@@ -33,7 +38,7 @@ fn pem(der: &[u8]) -> String {
 }
 
 fn unhex(text: &str) -> Vec<u8> {
-    lunarlight_crypto::decode_hex(text.trim()).unwrap()
+    lunarlight_crypto::decode_hex(text.trim()).unwrap_or_default()
 }
 
 fn sign(
@@ -41,17 +46,12 @@ fn sign(
     key: &Secret<String>,
     message: &[u8],
 ) -> Result<Vec<u8>, CryptoError> {
-    pollster::block_on(herald_ports::signature(
-        &RingSigner::default(),
-        algorithm,
-        key,
-        message,
-    ))
+    pollster::block_on(herald_ports::signature(&signer(), algorithm, key, message))
 }
 
 fn verify(algorithm: Algorithm, key: &[u8], message: &[u8], signature: &[u8]) -> bool {
     pollster::block_on(herald_ports::verified(
-        &RingVerifier,
+        &RingVerifier::verifying(),
         algorithm,
         key,
         message,
@@ -59,8 +59,34 @@ fn verify(algorithm: Algorithm, key: &[u8], message: &[u8], signature: &[u8]) ->
     ))
 }
 
-fn private(key: &Secret<String>) -> PrivateKey {
-    PrivateKey::from_pem(key).unwrap()
+fn signer() -> RingSigner {
+    RingSigner::new(SystemRandom)
+}
+
+/// A new Ed25519 key, named `name`, and its public key's 32 bytes.
+fn ed25519(name: &str) -> (Secret<String>, Vec<u8>) {
+    let key = signer().drawn(KeyKind::Ed25519).ok();
+    let raw = key
+        .as_ref()
+        .and_then(|key| signer().public_half(key).ok())
+        .and_then(|public| match public.material() {
+            Material::Ed25519(raw) => Some(raw.to_vec()),
+            _ => None,
+        })
+        .unwrap_or_default();
+    let pem = key
+        .map(|key| key.to_pem().expose().clone())
+        .unwrap_or_default();
+    (Secret::named(name, pem), raw)
+}
+
+/// The PKCS#1 public key of the RSA key `der` holds.
+fn rsa_public(der: &[u8]) -> Vec<u8> {
+    PrivateKey::from_pkcs8(Secret::new(der.to_vec()))
+        .ok()
+        .and_then(|key| signer().public_half(&key).ok())
+        .and_then(|public| public.to_pkcs1())
+        .unwrap_or_default()
 }
 
 #[test]
@@ -93,22 +119,10 @@ fn an_hmac_is_rfc_4231_s_and_verifies_only_for_its_message_and_key() {
 
 #[test]
 fn an_ed25519_signature_verifies_under_its_public_key_only() {
-    let document = Ed25519KeyPair::generate_pkcs8(&SystemRandom::new()).unwrap();
-    let pair = Ed25519KeyPair::from_pkcs8(document.as_ref()).unwrap();
-    let key = Secret::named("ED", pem(document.as_ref()));
+    let (key, public) = ed25519("ED");
     let signature = sign(Algorithm::Ed25519, &key, b"hello").unwrap();
-    assert!(verify(
-        Algorithm::Ed25519,
-        pair.public_key().as_ref(),
-        b"hello",
-        &signature
-    ));
-    assert!(!verify(
-        Algorithm::Ed25519,
-        pair.public_key().as_ref(),
-        b"other",
-        &signature
-    ));
+    assert!(verify(Algorithm::Ed25519, &public, b"hello", &signature));
+    assert!(!verify(Algorithm::Ed25519, &public, b"other", &signature));
 }
 
 #[test]
@@ -133,18 +147,18 @@ fn an_rsa_key_github_hands_out_as_pkcs1_signs_as_its_pkcs8_does() {
 #[test]
 fn an_rsa_signature_verifies_under_its_public_key_only() {
     let der = unhex(RSA);
-    let pair = RsaKeyPair::from_pkcs8(&der).unwrap();
+    let public = rsa_public(&der);
     let key = Secret::named("RSA", pem(&der));
     let signature = sign(Algorithm::RsaPkcs1Sha256, &key, b"hello").unwrap();
     assert!(verify(
         Algorithm::RsaPkcs1Sha256,
-        pair.public().as_ref(),
+        &public,
         b"hello",
         &signature
     ));
     assert!(!verify(
         Algorithm::RsaPkcs1Sha256,
-        pair.public().as_ref(),
+        &public,
         b"other",
         &signature
     ));
@@ -175,78 +189,39 @@ fn a_secret_that_holds_no_key_is_unread_and_named() {
 }
 
 #[test]
-fn a_key_of_another_kind_than_the_algorithm_takes_is_a_wrong_key_and_another_algorithm_is_unsupported()
- {
-    let signer = RingSigner::default();
+fn a_key_of_another_kind_than_the_algorithm_takes_is_a_wrong_key() {
     let shared = SharedKey::from_text(&Secret::named("HMAC", "shared")).unwrap();
     let wrong = Err(CryptoError::WrongKey {
         algorithm: Algorithm::Ed25519,
         name: Some("HMAC".to_owned()),
     });
     assert_eq!(
-        pollster::block_on(signer.sign(Algorithm::Ed25519, SigningKey::Shared(&shared), b"m")),
+        pollster::block_on(signer().sign(Algorithm::Ed25519, SigningKey::Shared(&shared), b"m")),
         wrong
     );
-    let unsupported = Err(CryptoError::Unsupported {
-        algorithm: Algorithm::HmacSha512,
-    });
-    assert_eq!(
-        pollster::block_on(signer.sign(Algorithm::HmacSha512, SigningKey::Shared(&shared), b"m")),
-        unsupported
-    );
-    let verify = |algorithm| {
-        pollster::block_on(RingVerifier.verify(
-            algorithm,
-            VerifyingKey::Shared(&shared),
-            b"m",
-            b"s",
-        ))
-    };
-    assert_eq!(
-        verify(Algorithm::Ed25519),
-        Err(CryptoError::WrongKey {
-            algorithm: Algorithm::Ed25519,
-            name: Some("HMAC".to_owned()),
-        })
-    );
-    assert_eq!(
-        verify(Algorithm::HmacSha512),
-        Err(CryptoError::Unsupported {
-            algorithm: Algorithm::HmacSha512,
-        })
-    );
+    assert!(!pollster::block_on(herald_ports::verified(
+        &RingVerifier::verifying(),
+        Algorithm::Ed25519,
+        b"shared",
+        b"m",
+        b"s",
+    )));
 }
 
 #[test]
 fn a_key_ring_reads_no_pair_of_is_refused() {
-    let refused = |name: &str| {
-        Some(CryptoError::Refused {
-            name: Some(name.to_owned()),
-        })
-    };
-    let rsa = private(&herald_testing::rsa_key("FAKE", 4));
-    let signer = RingSigner::default();
+    let rsa = PrivateKey::from_pem(&herald_testing::rsa_key("FAKE", 4)).unwrap();
+    let refused = Some(CryptoError::Refused {
+        name: Some("FAKE".to_owned()),
+    });
     assert_eq!(
-        pollster::block_on(signer.sign(Algorithm::RsaPkcs1Sha256, SigningKey::Private(&rsa), b"m"))
-            .err(),
-        refused("FAKE")
-    );
-    assert_eq!(
-        pollster::block_on(signer.public(&rsa)).err(),
-        refused("FAKE")
-    );
-    let ec = ring::signature::EcdsaKeyPair::generate_pkcs8(
-        &ring::signature::ECDSA_P256_SHA256_FIXED_SIGNING,
-        &SystemRandom::new(),
-    )
-    .unwrap();
-    let ec = PrivateKey::from_pkcs8(Secret::named("EC", ec.as_ref().to_vec())).unwrap();
-    assert_eq!(
-        pollster::block_on(signer.public(&ec)).err(),
-        Some(CryptoError::UnsupportedKey {
-            kind: KeyKind::Ec(Curve::P256),
-            name: Some("EC".to_owned())
-        })
+        pollster::block_on(signer().sign(
+            Algorithm::RsaPkcs1Sha256,
+            SigningKey::Private(&rsa),
+            b"m"
+        ))
+        .err(),
+        refused
     );
 }
 
@@ -323,11 +298,7 @@ fn an_activity_signed_by_its_actors_key_verifies_through_the_pem_it_publishes() 
 }
 
 fn public(algorithm: Algorithm, key: &Secret<String>) -> Result<Vec<u8>, CryptoError> {
-    pollster::block_on(herald_ports::public_half(
-        &RingSigner::default(),
-        algorithm,
-        key,
-    ))
+    pollster::block_on(herald_ports::public_half(&signer(), algorithm, key))
 }
 
 #[test]
@@ -339,16 +310,15 @@ fn a_public_key_is_published_as_a_subject_public_key_info() {
         herald_keys::pem(SPKI, herald_keys::PUBLIC_KEY).unwrap(),
         "the key's own published PEM"
     );
-    let seed = Ed25519KeyPair::generate_pkcs8(&SystemRandom::new()).unwrap();
-    let ed = Ed25519KeyPair::from_pkcs8(seed.as_ref()).unwrap();
-    let published = public(Algorithm::Ed25519, &Secret::named("ED", pem(seed.as_ref()))).unwrap();
+    let (ed, raw) = ed25519("ED");
+    let published = public(Algorithm::Ed25519, &ed).unwrap();
     assert_eq!(
         published,
         [
             &[
                 0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00
             ][..],
-            ed.public_key().as_ref()
+            &raw
         ]
         .concat()
     );
@@ -374,39 +344,8 @@ fn a_public_key_is_published_as_a_subject_public_key_info() {
 }
 
 #[test]
-fn an_rsa_key_is_parsed_once_per_name_and_read_again_by_a_new_signer() {
-    let signer = RingSigner::default();
-    let key = private(&Secret::named("RSA", pem(&unhex(RSA))));
-    let rotated = private(&Secret::named("RSA", pem(&unhex(ROTATED))));
-    let first = signer.rsa_pair(&key).unwrap();
-    assert!(Arc::ptr_eq(&first, &signer.rsa_pair(&key).unwrap()));
-    assert!(Arc::ptr_eq(&first, &signer.rsa_pair(&rotated).unwrap()));
-    let published = |signer: &RingSigner, key: &PrivateKey| {
-        pollster::block_on(signer.public(key)).unwrap().to_spki()
-    };
-    let fresh = RingSigner::default();
-    assert_ne!(published(&fresh, &rotated), published(&signer, &rotated));
-    assert_eq!(
-        published(&fresh, &rotated),
-        subject(
-            Public::Rsa,
-            RsaKeyPair::from_pkcs8(&unhex(ROTATED))
-                .unwrap()
-                .public()
-                .as_ref()
-        )
-    );
-    assert!(
-        fresh
-            .rsa_pair(&private(&herald_testing::rsa_key("UNPARSED", 4)))
-            .is_none()
-    );
-    assert!(format!("{signer:?}").contains("RSA"));
-}
-
-#[test]
 fn a_sealed_value_opens_only_under_its_key_purpose_and_bound_data_unchanged() {
-    let signer = RingSigner::default();
+    let signer = signer();
     let key = Secret::named("APP", "the App's key");
     let with = Sealing::new;
     let seal = |key: &Secret<String>, sealing: Sealing<'_>, plain: &[u8]| {
@@ -453,19 +392,9 @@ const SEALED_ON_THE_WEB: &str =
 
 #[test]
 fn random_bytes_are_drawn_anew_each_time_as_many_as_asked() {
-    let signer = RingSigner::default();
+    let signer = signer();
     let first = signer.bytes(16).unwrap();
     assert_eq!(first.len(), 16);
     assert_ne!(signer.bytes(16).unwrap(), first);
     assert_eq!(signer.bytes(0), Ok(Vec::new()));
-}
-
-#[test]
-fn a_draw_ring_cannot_make_says_ring_gave_no_bytes() {
-    assert_eq!(
-        unavailable(ring::error::Unspecified),
-        RandomError::Unavailable {
-            detail: "ring's SystemRandom gave no bytes".to_owned()
-        }
-    );
 }

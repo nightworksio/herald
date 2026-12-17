@@ -144,7 +144,7 @@ fn the_site_is_each_page_as_html_under_herald_s_stylesheet_its_links_to_pages_re
             text: "<svg/>".to_owned(),
         },
     ];
-    let built = site(&pages);
+    let built = site(&pages).unwrap();
     let paths: Vec<&str> = built.iter().map(|page| page.path.as_str()).collect();
     assert_eq!(
         paths,
@@ -176,7 +176,7 @@ fn the_site_is_each_page_as_html_under_herald_s_stylesheet_its_links_to_pages_re
             .text
             .contains("<img src=\"slack/a.svg\" alt=\"a drawing\" />")
     );
-    assert!(built[1].text.contains("&lt;b&gt;"));
+    assert!(built[1].text.contains("&lt;b>"));
     assert_eq!(built[2], pages[2]);
     assert!(!built.iter().any(|page| page.text.contains("<script")));
 }
@@ -193,9 +193,21 @@ fn the_site_s_index_alone_ends_in_a_link_to_the_decisions() {
             text: "# slack\n".to_owned(),
         },
     ];
-    let built = site(&pages);
+    let built = site(&pages).unwrap();
     assert!(built[0].text.ends_with(
         "<p><a href=\"decisions.html\">herald's decisions</a>: every architecture decision record, by number, title and status.</p>\n</body>\n</html>\n"
     ));
     assert!(!built[1].text.contains("decisions.html"));
+}
+
+#[test]
+fn a_page_its_markdown_cannot_be_read_from_is_named_with_why() {
+    let refused = site(&[Page {
+        path: "broken.md".to_owned(),
+        text: "[a]: b\n---\ntext\n---\n".to_owned(),
+    }]);
+    assert_eq!(
+        refused,
+        Err("broken.md: line 2: a line that underlines nothing comes before text with an underline of its own".to_owned())
+    );
 }

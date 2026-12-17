@@ -5,7 +5,7 @@ use herald_ports::out_of_reach;
 use lunarlight_http::{HttpError, UnansweredKind};
 use lunarlight_secret::SecretText;
 use lunarlight_socket::Handshake;
-use url::{Host, Url};
+use lunarlight_url::{Host, Url};
 
 /// Why a handshake herald's sockets cannot send as it is written is
 /// refused.
@@ -23,7 +23,7 @@ impl Origin {
     fn of(url: &Url) -> Option<Self> {
         Some(Self {
             scheme: url.scheme().to_owned(),
-            host: url.host_str()?.to_owned(),
+            host: url.host_str().filter(|host| !host.is_empty())?.to_owned(),
             port: url.port_or_known_default(),
         })
     }
@@ -162,6 +162,7 @@ fn loopback(url: &Url) -> bool {
         Host::Domain(domain) => domain == "localhost",
         Host::Ipv4(address) => address.is_loopback(),
         Host::Ipv6(address) => address.is_loopback(),
+        Host::Opaque(_) | Host::Empty => false,
     })
 }
 
@@ -171,6 +172,13 @@ mod tests {
 
     fn url(text: &str) -> Url {
         Url::parse(text).unwrap()
+    }
+
+    #[test]
+    fn an_opaque_or_empty_host_is_no_loopback_host() {
+        assert!(loopback(&url("http://localhost:9")));
+        assert!(!loopback(&url("opaque://localhost/")));
+        assert!(!loopback(&url("file:///x")));
     }
 
     #[test]
@@ -253,7 +261,7 @@ mod tests {
         assert_eq!(
             reach
                 .admitted(&handshake("wss://gateway.discord.gg/?v=10"))
-                .map(String::from),
+                .map(|url| url.expose_href().to_owned()),
             Ok("wss://gateway.discord.gg/?v=10".to_owned())
         );
     }

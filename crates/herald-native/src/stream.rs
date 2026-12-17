@@ -29,11 +29,10 @@ impl NativeStreams {
     ///
     /// When TLS cannot be set up with its roots, saying why.
     pub fn new(outbound: &Outbound) -> Result<Self, String> {
-        let policy = outbound.policy();
-        let total = policy.total.get();
+        let total = outbound.lasting().get();
         let streams = lunarlight_egress_tokio::client(Policy {
             proxy: Proxy::Direct,
-            ..policy
+            ..outbound.policy()
         })
         .map_err(|error| format!("TLS for outbound connections could not be set up: {error}"))?;
         Ok(Self { streams, total })

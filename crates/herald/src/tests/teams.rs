@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use herald_config::{Uses, load};
 use herald_crypto::keygen::{Bits, rsa_key};
-use herald_crypto::{RingSigner, RingVerifier};
+use herald_crypto::{RingSigner, RingVerifier, SystemRandom};
 use herald_flows::{Admission, Answered, Budget, Inbound, Keys, Ports, Serving, Webhooks};
 use herald_ports::signature;
 use herald_records::MemoryKeyring;
@@ -76,7 +76,7 @@ fn token(kid: &str, pair: &Pair, now: Timestamp) -> String {
         }))
     );
     let signature = pollster::block_on(signature(
-        &RingSigner::default(),
+        &RingSigner::new(SystemRandom),
         Algorithm::RsaPkcs1Sha256,
         &pair.private,
         signed.as_bytes(),
@@ -142,7 +142,7 @@ issuer = "{ISSUER}"
                 signer: &FakeSigner,
                 budget: Budget::UNBOUNDED,
             },
-            verifier: &RingVerifier,
+            verifier: &RingVerifier::verifying(),
             public: published,
             keys: &Keys {
                 keyring: &keyring,

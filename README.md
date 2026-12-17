@@ -61,7 +61,9 @@ cannot serve, before anything posts, with the first layer that serves it.
 `worker`, `deno`, `node`, `wasi`, `spin`, `spin-postgres` or `fastly`. It
 says what asks each host for rounds, and where `[schedule]` disagrees with the
 cron its deploy files ship. `--format json` prints the same findings as one
-JSON document, which [`herald-doctor.schema.json`](herald-doctor.schema.json)
+JSON document in the shared doctor report format, version 1: each note, gap,
+value still to fill and mistake is a check, and herald's own section, its
+`extension`, is as [`herald-doctor.schema.json`](herald-doctor.schema.json)
 describes. Both show the instance among other heralds
 ([federation](.docs/federation.md)). `--online` also reads every secret, asks each source what it checks of what it reaches (or says why no source is asked, such as a source's token that cannot be read), and
 asks each destination, with nothing posted, whether it takes its credential and

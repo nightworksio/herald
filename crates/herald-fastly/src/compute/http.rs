@@ -75,7 +75,7 @@ impl FastlyHttp {
         };
         let method = Method::from_bytes(request.method.as_str().as_bytes())
             .map_err(|error| broken(&error))?;
-        let mut asked = fastly::Request::new(method, url.as_str());
+        let mut asked = fastly::Request::new(method, url.expose_href());
         for (name, value) in &request.headers {
             asked.append_header(name.as_str(), value.expose().as_str());
         }

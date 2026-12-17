@@ -104,10 +104,11 @@ async fn destination_pages(destination: &str, config: &Config) -> Vec<Page> {
         let svg = format!("{destination}/{route}-{name}.svg");
         let wire = preview::wire_lines(config, &shown)
             .await
+            .0
             .into_iter()
             .map(unversioned_line)
             .collect();
-        let json = preview::as_json(config, &shown).await;
+        let (json, _) = preview::as_json(config, &shown).await;
         let all = command(destination, &shown);
         let _ = write!(
             page,

@@ -8,8 +8,8 @@ use herald_ports::{Answered as _, Answering as _, Base, Unread};
 use jiff::Timestamp;
 use lunarlight_http::{DynHttp, Response};
 use lunarlight_secret::Secret;
+use lunarlight_url::Url;
 use serde_json::Value;
-use url::Url;
 
 use crate::bot::Bot;
 use crate::request::request;
@@ -104,7 +104,7 @@ impl Teams {
         let origin = Url::parse(webhook.expose())
             .ok()
             .filter(|url| url.scheme() == "https" && url.host_str().is_some())
-            .map(|url| url.origin().ascii_serialization());
+            .map(|url| url.origin().to_string());
         Self {
             way: Way::Webhook { webhook, origin },
             waits: Waits::DEFAULT,

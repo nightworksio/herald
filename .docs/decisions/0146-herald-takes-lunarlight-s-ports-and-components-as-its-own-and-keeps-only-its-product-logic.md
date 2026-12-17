@@ -582,6 +582,102 @@ the decisions above say:
   they were; and a `GITHUB_WORKFLOW_REF` naming no ref after its
   `@refs/`, or an empty `GITHUB_API_URL`, names no workflow doctor runs
   from. Accepted by the owner (2026-12-16).
+- **A client's quiet bound is its whole bound.** Lunarlight's egress
+  holds each request to an idle bound beside its total one; herald sets
+  both to the request's own bound, `[http] timeout` or the longer one a
+  call is given, so a request is given up on when it was before.
+  Accepted by the owner (2026-12-17).
+- **A PEM block is decoded by Lunarlight's base64.** A private key's PEM
+  is read four characters at a time into one buffer by
+  `lunarlight_crypto::decode_base64_into`, with no change to what is
+  read or refused. Accepted by the owner (2026-12-17).
+- **A Teams text's escapes are read by CommonMark's rule.** The gallery
+  reads a Teams text's backslash escapes through
+  `lunarlight_markdown::unescaped`: a `\` before a character that is not
+  punctuation, and a `\` at the end, are kept as written, where herald
+  dropped them. The committed gallery holds neither, and is unchanged.
+  Accepted by the owner (2026-12-17).
+- **A feed entry past the limits keeps its lines.** An entry's plain
+  text is read by `lunarlight_markdown::text_flattened`; where an entry
+  is past the reader's limits and is read as text alone, its paragraphs
+  and list items keep their own lines, where herald joined them into
+  one. Accepted by the owner (2026-12-17).
+- **The gallery's site writes `>` as it is.** The site's pages are
+  written by Lunarlight's Markdown render, which escapes `<` and `&` in
+  text and leaves `>`, where herald wrote `&gt;`; a browser shows the
+  same page. Accepted by the owner (2026-12-17).
+- **A peer's window is Lunarlight's tally.** The count of what a peer
+  sent in its window is stepped by `lunarlight_store::Tally`: a window
+  whose start is ahead of the clock is judged as it is written, a record
+  keeps the count of the window before it as `past`, and a record over
+  its rate written before this change says its first refusal once more.
+  Accepted by the owner (2026-12-17).
+- **herald signs and verifies with Lunarlight's Ring.** An RSA key is
+  read at each signing, so a key changed under one name signs at once;
+  an Ed25519 signature by a key of small order is refused; HMAC with
+  SHA-384 and SHA-512 and EC keys are taken; a failure of the system's
+  randomness is said in Lunarlight's words. Accepted by the owner
+  (2026-12-17).
+- **herald.toml is edited by Lunarlight's Toml.** `herald import`,
+  `herald init`, `herald queue setup`, `herald peers` and `herald preset
+  eject` write through `lunarlight_config::Toml`. A file that defines a
+  key twice is refused, as TOML refuses it; an import checks that each
+  section it writes into is a table, and `routes` an array of tables,
+  before it writes anything; an eject splices a preset's expanded
+  sections as the expansion writes them, a list of tables or a table of
+  tables, each over a table of its name as before, and refuses a section
+  the file writes inline and a name the file gives a value that is no
+  table, which it wrote over. Accepted by the owner (2026-12-17).
+- **A base's client is Lunarlight's reqwest egress.** Each native client
+  is `lunarlight_egress_reqwest::client` under herald's policy. The
+  Lambda extension's long poll of `/next` is given up on after 900
+  seconds without a byte and asked again, where it waited without bound,
+  and a client that cannot be set up, or a request that fails, is said
+  in Lunarlight's words. Accepted by the owner (2026-12-17).
+- **Every URL is read by lunarlight-url.** A URL that names a login
+  shows the login as `[REDACTED]` wherever herald writes the URL through
+  its `Display`; a URL with an empty host, as `file:///x`, is no URL
+  with a host; an origin is written as Lunarlight writes it; and a Slack
+  slash command's form is read by `lunarlight_http::form`, which refuses
+  a form over 1 MiB or 1000 fields as no command. Accepted by the owner
+  (2026-12-17).
+- **herald-arch reads the workspace through lunarlight-arch.** What a
+  crate reaches is the graph a build of it alone holds through its
+  normal and build dependencies, read by Lunarlight against the
+  committed lockfile, as herald's own walk read it. No rule or layer
+  changes; `sha2`, which no crate of the core or kits layers names, is
+  gone from their allow lists. Accepted by the owner (2026-12-17).
+- **`herald doctor --format json` writes the shared doctor report.** The
+  JSON is version 1 of Lunarlight's doctor report: each note is a `warn`
+  check with the id `note`, each gap and each mistake a `fail` check
+  (`gap`, `mistake`), and each value still to fill a `warn` check
+  (`unfilled`), `fail` with `--strict`. herald's `layer`, `online`,
+  `gaps` and `federation` are under `extension`, which
+  `herald-doctor.schema.json` describes; the exit code is herald's.
+  Decided by the owner (2026-12-16).
+- **The scrubber also withholds what a key or a shape shows to be a
+  credential.** Beside each value herald knows, a value under a key that
+  names a credential (`password=`, `"token":`, `HERALD_ROUND_SECRET: x`)
+  and one of a shape a credential takes (`ghs_…`, `xoxb-…`) are written
+  as `[REDACTED]`. A JSON `true`, `false` or `null` under such a key is
+  left as it is, and a number, a list or an object there is written as a
+  quoted `[REDACTED]`, so JSON stays JSON. The name under a `secret`
+  key, and a `[REDACTED:NAME]` marker, are left where they stand alone,
+  where the name is words of capitals, each with digits after it or
+  none, or of digits, joined by `_`, each at most 15 bytes and the whole
+  at most 64, as `lunarlight_redact::reference::is_reference` says; a
+  name of another form is withheld where it is shown. `herald queue
+  setup` takes only such a name; `herald import` writes only such names,
+  splitting a word where digits are followed by a letter or past 15
+  bytes and leaving out the words past 64; and the tokens herald signs
+  in for are named `TEAMS_BOT_TOKEN`, `GMAIL_SENDER_TOKEN` and
+  `GRAPH_SENDER_TOKEN`. A status link, a Matrix registration's tokens,
+  the value of each header `herald preview` shows and the ARN
+  `HERALD_SECRETS_ARN` names are shown on purpose, and left where they
+  stand alone. A gap and a note that a feature is served only where its
+  setting is made name their key after the feature (`keeping records in
+  sqlite, which store.kind asks for, cannot be served: …`), so no key
+  stands where a credential's would. Decided by the owner (2026-12-16).
 
 ## Alternatives
 

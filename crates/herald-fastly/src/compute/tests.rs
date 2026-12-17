@@ -49,7 +49,8 @@ fn the_service_reads_each_variable_from_its_config_store_and_not_an_empty_one() 
     let unopened = FastlyHost {
         config: None,
         secrets: StoreSecrets,
-        signer: herald_crypto::RingSigner::default(),
+        signer: herald_crypto::RingSigner::new(herald_crypto::SystemRandom),
+        verifier: herald_crypto::RingVerifier::verifying(),
     };
     assert_eq!(unopened.var("GITHUB_REPOSITORY"), None);
 }
@@ -68,7 +69,8 @@ fn each_nonce_the_service_gives_is_new() {
     let host = FastlyHost {
         config: None,
         secrets: StoreSecrets,
-        signer: herald_crypto::RingSigner::default(),
+        signer: herald_crypto::RingSigner::new(herald_crypto::SystemRandom),
+        verifier: herald_crypto::RingVerifier::verifying(),
     };
     assert_ne!(host.nonce(), host.nonce());
 }

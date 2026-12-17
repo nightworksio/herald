@@ -16,9 +16,9 @@ use herald_ports::{Answered as _, Asking as _, Base, Boxed};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_http::{DynHttp, Method, Request, Response};
 use lunarlight_secret::{Secret, SecretText};
+use lunarlight_url::Url;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use url::Url;
 
 use crate::bot::{BOT_MESSAGE, Bot};
 use crate::card::{self, Measured, answer};
@@ -589,7 +589,7 @@ fn origin(url: &str) -> Option<String> {
     Url::parse(url)
         .ok()
         .filter(|url| url.scheme() == "https" && url.host_str().is_some())
-        .map(|url| url.origin().ascii_serialization())
+        .map(|url| url.origin().to_string())
 }
 
 impl Interacts for Interacting {

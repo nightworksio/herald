@@ -12,7 +12,7 @@ use std::process::ExitCode;
 use herald_compose::Reach;
 use herald_core::{Chore, Entry, Facts, Sent, Step};
 use herald_dest_discord::{Credential, Discord, DiscordMarkers, RouteOptions};
-use herald_native::NativeHttp;
+use herald_native::{NativeHttp, native_http};
 use herald_ports::{Markers, Unread};
 use herald_testing::sample::{announcement, delivery, marker, route_marker};
 use herald_testing::{Ids, Recorder, Scrub};
@@ -115,7 +115,7 @@ async fn post(
 async fn record(setup: &Setup) -> Result<Vec<(&'static str, Recorder<NativeHttp>)>, String> {
     let bot = setup.bot(&setup.channel, false);
     let reach = Reach::new([bot.api()]).map_err(|error| error.to_string())?;
-    let http = NativeHttp::new(reach, &herald_ports::Outbound::default())
+    let http = native_http(reach, &herald_ports::Outbound::default())
         .map_err(|error| error.to_string())?;
     let mut recordings = Vec::new();
 
@@ -221,7 +221,7 @@ fn scrub(setup: &Setup, bot: String) -> Scrub {
 /// Every fixture recorded and scrubbed, with the path it is written to.
 async fn run() -> Result<Vec<(PathBuf, String)>, String> {
     let setup = Setup::from_env()?;
-    let recorded = record(&setup).await?;
+    let recorded = Box::pin(record(&setup)).await?;
     let scrub = scrub(&setup, bot_id(&recorded)?);
     let directory =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../herald-dest-discord/fixtures");

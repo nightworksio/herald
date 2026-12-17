@@ -379,3 +379,27 @@ fn each_value_still_to_fill_is_said_once_before_what_the_run_did() {
     );
     assert_eq!(log.lines([Told::info("ran")]), ["ran"]);
 }
+
+#[test]
+fn a_value_handed_to_the_log_is_left_where_it_stands_alone() {
+    let shown = format!("ghs_{}", "h8Kp".repeat(9));
+    let handed = herald_ports::Handed::default();
+    handed.hand(&shown);
+    let lines = |handing: bool| {
+        let log = Log::of(
+            &configured(Level::Info, LogFormat::Json),
+            |_| None,
+            scrubber(),
+            clock(),
+        )
+        .unwrap();
+        let log = if handing {
+            log.handing(handed.clone())
+        } else {
+            log
+        };
+        log.lines([Told::info(format!("shown {shown}"))]).join("\n")
+    };
+    assert!(lines(true).contains(&shown), "{}", lines(true));
+    assert!(!lines(false).contains(&shown), "{}", lines(false));
+}

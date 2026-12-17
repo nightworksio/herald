@@ -5,8 +5,26 @@ use super::setup_queue::DEFAULTS;
 use super::world::*;
 use crate::*;
 
-fn reported(run: &Run) -> Value {
-    serde_json::from_str(run.out.trim_end()).unwrap_or(Value::Null)
+/// The doctor report `run` printed, as herald's own section with each
+/// note, mistake and value still to fill its checks say beside it.
+pub(super) fn reported(run: &Run) -> Value {
+    let report: Value = serde_json::from_str(run.out.trim_end()).unwrap_or(Value::Null);
+    assert_eq!(report["version"], 1, "{}{}", run.out, run.err);
+    assert_eq!(report["name"], "herald doctor", "{report}");
+    let said = |id: &str| -> Value {
+        report["checks"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|check| check["id"] == id)
+            .map(|check| check["what"].clone())
+            .collect()
+    };
+    let mut view = report["extension"].clone();
+    view["notes"] = said("note");
+    view["mistakes"] = said("mistake");
+    view["unfilled"] = said("unfilled");
+    view
 }
 
 #[test]
@@ -97,7 +115,7 @@ fn each_layer_is_its_own_and_the_hosts_settings_are_read_here() {
     let every = Hosting::layers();
     assert!(every.windows(2).all(|pair| pair[0].tier <= pair[1].tier));
     let mut fastly = setup(CONFIG);
-    let rounds = "HERALD_ROUND_SECRET: rounds of polling and housekeeping is served only where its setting is made";
+    let rounds = "rounds of polling and housekeeping, which HERALD_ROUND_SECRET asks for, is served only where its setting is made";
     let run = herald(&fastly, &world, &["doctor", "--layer", "fastly"]);
     assert!(run.out.contains(rounds), "{}", run.out);
     let online = herald(
@@ -229,7 +247,7 @@ fn online_doctor_reads_the_secrets_the_secret_herald_secrets_arn_names_holds() {
     assert_eq!(refused.code, STOPPED, "{}", refused.out);
     assert!(
         refused.out.contains(&format!(
-            "HERALD_SECRETS_ARN: reading the secrets Secrets Manager holds cannot be served: the secret {ARN} could not be read: Secrets Manager answered 400, AccessDeniedException."
+            "reading the secrets Secrets Manager holds, which HERALD_SECRETS_ARN asks for, cannot be served: the secret {ARN} could not be read: Secrets Manager answered 400, AccessDeniedException."
         )),
         "{}",
         refused.out
@@ -265,7 +283,7 @@ fn online_doctor_asks_each_destination_and_reads_every_secret() {
     let refused = herald(&setup(CONFIG), &world, &["doctor", "--online"]);
     assert_eq!(refused.code, STOPPED, "{}", refused.out);
     assert!(
-        refused.out.contains("destinations.discord: posting through the destination \"discord\" cannot be served: Discord refuses its credential, answering 401."),
+        refused.out.contains("posting through the destination \"discord\", which destinations.discord asks for, cannot be served: Discord refuses its credential, answering 401."),
         "{}",
         refused.out
     );
@@ -275,7 +293,7 @@ fn online_doctor_asks_each_destination_and_reads_every_secret() {
     assert_eq!(unread.code, STOPPED, "{}", unread.out);
     assert!(
         unread.out.contains(
-            "destinations.discord.token: reading the secret HERALD_DISCORD_TOKEN cannot be served"
+            "reading the secret HERALD_DISCORD_TOKEN, which destinations.discord.token asks for, cannot be served"
         ),
         "{}",
         unread.out
@@ -452,7 +470,7 @@ fn online_doctor_opens_each_session_and_names_an_app_token_slack_refuses() {
     );
     let run = herald(&setup(&socketed), &world, &["doctor", "--online"]);
     assert!(
-        run.out.contains("destinations.slack.interactions: carrying commands over the session of the destination \"slack\" cannot be served: Slack's Socket Mode could not be opened: Slack opened no Socket Mode connection: missing_scope."),
+        run.out.contains("carrying commands over the session of the destination \"slack\", which destinations.slack.interactions asks for, cannot be served: Slack's Socket Mode could not be opened: Slack opened no Socket Mode connection: missing_scope."),
         "{}",
         run.out
     );
@@ -488,7 +506,7 @@ fn an_actor_on_fastly_is_noted_until_its_egress_is_said_to_be_guarded() {
     let mut fastly = setup(&format!(
         "{CONFIG}[destinations.fedi]\nkind = \"activitypub\"\ndomain = \"herald.example\"\nkey = {{ secret = \"HERALD_ACTIVITYPUB_KEY\" }}\n"
     ));
-    let guard = "destinations.fedi: herald's own ActivityPub actor is served only where its setting is made";
+    let guard = "herald's own ActivityPub actor, which destinations.fedi asks for, is served only where its setting is made";
     let unguarded = herald(&fastly, &World::default(), &["doctor", "--layer", "fastly"]);
     assert!(unguarded.out.contains(guard), "{}", unguarded.out);
     fastly
@@ -512,7 +530,7 @@ fn an_azure_server_warns_of_what_the_azure_layer_cannot_serve() {
     azure
         .vars
         .insert("FUNCTIONS_CUSTOMHANDLER_PORT".to_owned(), "0".to_owned());
-    let warned = "warning: destinations.discord.interactions.via: a session carrying commands cannot be served: a session is held open only on the worker or server layer";
+    let warned = "warning: a session carrying commands, which destinations.discord.interactions.via asks for, cannot be served: a session is held open only on the worker or server layer";
     let served = herald_until(
         &azure,
         &World::default(),
@@ -574,7 +592,7 @@ fn post_sends_one_test_message_per_route_and_keeps_no_record() {
     assert!(
         stopped
             .out
-            .contains("routes[0]: posting a test message on the route releases cannot be served: releases: stopped: "),
+            .contains("posting a test message on the route releases, which routes[0] asks for, cannot be served: releases: stopped: "),
         "{}",
         stopped.out
     );
@@ -605,8 +623,9 @@ fn a_test_message_that_did_not_land_is_named_at_its_own_route() {
     let run = herald(&again, &world, &["doctor", "--online", "--post"]);
     assert_eq!(run.code, STOPPED, "{}", run.out);
     assert!(
-        run.out
-            .contains("routes[1]: posting a test message on the route again cannot be served"),
+        run.out.contains(
+            "posting a test message on the route again, which routes[1] asks for, cannot be served"
+        ),
         "{}",
         run.out
     );
@@ -643,7 +662,7 @@ fn online_doctor_says_where_the_store_does_not_keep_an_app_s_tokens() {
             ),
         );
     }
-    let gap = "github_apps.herald.store_token: keeping the GitHub App herald's installation tokens cannot be served";
+    let gap = "keeping the GitHub App herald's installation tokens, which github_apps.herald.store_token asks for, cannot be served";
     world.state.lock().unwrap().failing = Some(lunarlight_http::Method::Put);
     let refused = herald(&kept, &world, &["doctor", "--online"]);
     assert_eq!(refused.code, STOPPED, "{}", refused.out);
@@ -713,7 +732,7 @@ fn doctor_names_each_signed_peer_and_the_keys_it_handed_over_to() {
     let unread = herald(&setup, &world, &["doctor", "--online"]);
     assert!(
         unread.out.contains(
-            "peers.org.rotation: reading the key set the peer org handed over to cannot be served"
+            "reading the key set the peer org handed over to, which peers.org.rotation asks for, cannot be served"
         ),
         "{}",
         unread.out
@@ -771,7 +790,7 @@ fn online_doctor_names_the_permission_a_channel_withholds_from_the_bot_s_role() 
     let run = herald(&setup(CONFIG), &world, &["doctor", "--online"]);
     assert_eq!(run.code, STOPPED, "{}", run.out);
     assert!(
-        run.out.contains("routes[0].channel: announcing on the route releases cannot be served: the bot lacks Send Messages in the channel, so herald cannot post each announcement; give the bot's role Send Messages there"),
+        run.out.contains("announcing on the route releases, which routes[0].channel asks for, cannot be served: the bot lacks Send Messages in the channel, so herald cannot post each announcement; give the bot's role Send Messages there"),
         "{}",
         run.out
     );

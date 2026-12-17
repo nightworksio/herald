@@ -152,17 +152,33 @@ fn printed_wire(shown: &Previewed, wire: &Wire) -> Vec<String> {
 }
 
 /// The lines of `shown` as `herald preview --format wire` prints it: the
-/// requests it sends or the document it serves, or why it shows none.
-pub async fn wire_lines(config: &Config, shown: &Previewed) -> Vec<String> {
+/// requests it sends or the document it serves, or why it shows none; with
+/// the value of each header of those requests, as [`headers_shown`] has it.
+pub async fn wire_lines(config: &Config, shown: &Previewed) -> (Vec<String>, Vec<String>) {
     match wire_of(config, shown).await {
-        Ok((wire, _)) => printed_wire(shown, &wire),
-        Err(reason) => vec![unrendered(shown, reason)],
+        Ok((wire, _)) => (printed_wire(shown, &wire), headers_shown(&wire)),
+        Err(reason) => (vec![unrendered(shown, reason)], Vec::new()),
     }
 }
 
+/// The value of each header of the requests `wire` holds, as a dry run
+/// shows it, each secret by its name: what a preview shows on purpose.
+fn headers_shown(wire: &Wire) -> Vec<String> {
+    let Wire::Sent(steps) = wire else {
+        return Vec::new();
+    };
+    steps
+        .iter()
+        .flat_map(|stepped| &stepped.requests)
+        .flat_map(|request| request.headers.iter().map(|(_, value)| value.to_string()))
+        .collect()
+}
+
 /// `shown` as JSON: what it renders against, its text, and the requests its
-/// first post sends; or why its templates cannot render the event.
-pub async fn as_json(config: &Config, shown: &Previewed) -> Value {
+/// first post sends; or why its templates cannot render the event; with
+/// the value of each header of those requests, as [`headers_shown`] has
+/// it.
+pub async fn as_json(config: &Config, shown: &Previewed) -> (Value, Vec<String>) {
     let against = match &shown.against {
         None => Value::Null,
         Some(Against::Sample(kind, sample)) => {
@@ -175,15 +191,17 @@ pub async fn as_json(config: &Config, shown: &Previewed) -> Value {
     fields.insert("route".to_owned(), json!(shown.route.as_str()));
     fields.insert("destination".to_owned(), json!(shown.destination.as_str()));
     fields.insert("against".to_owned(), against);
-    match wire_of(config, shown).await {
+    let headers = match wire_of(config, shown).await {
         Ok((wire, announcement)) => {
             fields.extend(text_json(announcement, &wire));
+            headers_shown(&wire)
         }
         Err(reason) => {
             fields.insert("error".to_owned(), json!(reason));
+            Vec::new()
         }
-    }
-    Value::Object(fields)
+    };
+    (Value::Object(fields), headers)
 }
 
 /// The text of `announcement` and the requests `wire` holds, as JSON

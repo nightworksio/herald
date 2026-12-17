@@ -1,7 +1,7 @@
 use std::sync::Mutex;
 
 use herald_core::{Addressed, Entry, Sent, Step, activity_claim, key, public_pem};
-use herald_crypto::{RingSigner, RingVerifier};
+use herald_crypto::{RingSigner, RingVerifier, SystemRandom};
 use herald_dest_fediverse::{ActivityPub, ActorRouteOptions};
 use herald_ports::{public_half, signature, verified};
 use herald_testing::sample;
@@ -61,7 +61,7 @@ fn a_delivery_herald_signs_is_one_its_own_inbox_takes_under_the_key_its_actor_pu
     let kept = Kept::default();
     let sent = pollster::block_on(actor.send(
         &kept,
-        &RingSigner::default(),
+        &RingSigner::new(SystemRandom),
         now,
         &Step::Deliver("https://social.example:8443/inbox".to_owned()),
         &announcement,
@@ -97,7 +97,7 @@ fn a_delivery_herald_signs_is_one_its_own_inbox_takes_under_the_key_its_actor_pu
         Some("https://herald.example/users/php-mutation-gate#main-key")
     );
     let published = pollster::block_on(public_half(
-        &RingSigner::default(),
+        &RingSigner::new(SystemRandom),
         Algorithm::RsaPkcs1Sha256,
         &secret,
     ))
@@ -106,7 +106,7 @@ fn a_delivery_herald_signs_is_one_its_own_inbox_takes_under_the_key_its_actor_pu
     let holds = |body: &[u8]| {
         claim.signatures.iter().any(|signature| {
             pollster::block_on(verified(
-                &RingVerifier,
+                &RingVerifier::verifying(),
                 Algorithm::RsaPkcs1Sha256,
                 &public,
                 &claim.message,
@@ -221,7 +221,7 @@ fn doctor_loads_the_actor_s_key_where_it_is_set() {
     );
     let public = public_pem(
         &pollster::block_on(public_half(
-            &herald_crypto::RingSigner::default(),
+            &herald_crypto::RingSigner::new(SystemRandom),
             Algorithm::RsaPkcs1Sha256,
             &Secret::named("HERALD_ACTIVITYPUB_KEY", pkcs8()),
         ))
@@ -268,7 +268,7 @@ fn each_composition_signs_with_the_key_its_config_names_when_it_is_composed() {
     let holds = |published: &[u8]| {
         let key = key(herald_dest_fediverse::ACTOR_SCHEME, &public_pem(published)).unwrap();
         pollster::block_on(verified(
-            &RingVerifier,
+            &RingVerifier::verifying(),
             Algorithm::RsaPkcs1Sha256,
             &key,
             b"note",

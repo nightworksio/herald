@@ -5,7 +5,7 @@ use herald_kinds::{
 };
 use lunarlight_secret::Secret;
 use lunarlight_socket::Dial;
-use url::Url;
+use lunarlight_url::Url;
 
 use herald_oauth::microsoft::Cloud;
 
@@ -958,8 +958,7 @@ pub(crate) fn base_url(base: &str) -> bool {
     Url::parse(base).is_ok_and(|url| {
         url.scheme() == "https"
             && url.host_str().is_some()
-            && url.username().is_empty()
-            && url.password().is_none()
+            && url.userinfo().is_none()
             && url.query().is_none()
             && url.fragment().is_none()
     })

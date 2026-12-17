@@ -4,8 +4,8 @@ use herald_core::ACTIVITY_JSON;
 use herald_core::itself::USER_AGENT;
 use lunarlight_http::{Method, Request};
 use lunarlight_secret::SecretText;
+use lunarlight_url::{Host, Url};
 use serde_json::Value;
-use url::{Host, Url};
 
 use crate::activitypub::STREAMS;
 
@@ -100,10 +100,9 @@ pub fn origin(id: &str) -> Option<String> {
         return None;
     };
     let sound = url.scheme() == "https"
-        && url.as_str() == id
+        && url.expose_href() == id
         && url.port().is_none()
-        && url.username().is_empty()
-        && url.password().is_none()
+        && url.userinfo().is_none()
         && host.split('.').all(|label| !label.is_empty());
     sound.then(|| format!("https://{host}"))
 }

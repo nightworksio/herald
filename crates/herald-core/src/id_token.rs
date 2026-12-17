@@ -773,12 +773,14 @@ pub fn discovery_of(issuer: &str) -> String {
 /// Whether `url` is `https` on the origin of `issuer`.
 #[must_use]
 pub fn same_origin(url: &str, issuer: &str) -> bool {
-    match (url::Url::parse(url), url::Url::parse(issuer)) {
+    match (
+        lunarlight_url::Url::parse(url),
+        lunarlight_url::Url::parse(issuer),
+    ) {
         (Ok(url), Ok(issuer)) => {
             url.scheme() == "https"
-                && url.origin() == issuer.origin()
-                && url.username().is_empty()
-                && url.password().is_none()
+                && url.origin().same_origin(&issuer.origin())
+                && url.userinfo().is_none()
         }
         _ => false,
     }

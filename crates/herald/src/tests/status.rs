@@ -269,7 +269,7 @@ fn opens(world: &World, link: &herald_pages::Link) -> bool {
         .unwrap()
         .value;
     pollster::block_on(herald_flows::opens(
-        &herald_crypto::RingVerifier,
+        &herald_crypto::RingVerifier::verifying(),
         &key,
         link,
         jiff::Timestamp::now(),

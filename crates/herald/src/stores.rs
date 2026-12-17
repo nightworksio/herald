@@ -10,7 +10,7 @@ use std::io::Write;
 use herald_compose::{Composed, Host, Hosting, KvAt, SqlAt, UNOFFERED, Unoffered};
 use herald_config::{Config, Uses};
 use herald_core::{Lines, digest};
-use herald_crypto::{RingSigner, RingVerifier};
+use herald_crypto::{RingSigner, RingVerifier, SystemRandom};
 use herald_environment::{EnvSecrets, SystemClock};
 use herald_native::{NativeSql, NativeStreams, Timeouts};
 use herald_ports::{Base, Outbound};
@@ -24,6 +24,7 @@ pub(crate) struct Native<'a> {
     vars: &'a BTreeMap<String, String>,
     secrets: EnvSecrets,
     signer: RingSigner,
+    verifier: RingVerifier,
     connect: Connect<'a>,
 }
 
@@ -32,7 +33,8 @@ impl<'a> Native<'a> {
         Self {
             vars,
             secrets: EnvSecrets::from_vars(vars.clone()),
-            signer: RingSigner::default(),
+            signer: RingSigner::new(SystemRandom),
+            verifier: RingVerifier::verifying(),
             connect,
         }
     }
@@ -107,7 +109,7 @@ impl Host for Native<'_> {
     }
 
     fn verifier(&self) -> &RingVerifier {
-        &RingVerifier
+        &self.verifier
     }
 
     async fn sql(&self, at: SqlAt<'_>) -> Result<NativeSql, String> {

@@ -284,9 +284,11 @@ fn a_secret_no_variable_holds_is_joined_from_its_pieces_before_the_environment()
 #[test]
 fn a_component_s_connection_opens_within_its_whole_total_and_goes_direct() {
     let standard = Policy::STANDARD;
-    assert_ne!(standard.connect, standard.total);
+    assert_ne!(Some(standard.connect), standard.total);
     let held = direct(standard.clone());
-    assert_eq!(held.connect, standard.total);
+    assert_eq!(Some(held.connect), standard.total);
+    let idle = Policy::STANDARD.idle(lunarlight_clock::Timeout::seconds::<90>());
+    assert_eq!(direct(idle.clone().without_total()).connect, idle.idle);
     assert_eq!(held.proxy, Proxy::Direct);
     assert_eq!(
         Policy {

@@ -6,11 +6,12 @@ use std::io::Write;
 use std::path::Path;
 
 use herald_core::Lines;
+use lunarlight_config::toml::Value;
 use tokio::io::AsyncBufRead;
-use toml_edit::{ArrayOfTables, Item, Table};
 
 use crate::asking::Asking;
 use crate::cli::Presetting;
+use crate::edited::read;
 use crate::{Beside, DONE, STOPPED};
 
 /// What `herald preset` was asked, answered against the config at `path`.
@@ -72,42 +73,100 @@ fn expanded(
 }
 
 /// The config `text` with `[presets.<name>]` taken out and the tables it
-/// expanded to, `expanded`, written in its place.
+/// expanded to, `expanded`, written in its place as the expansion writes
+/// them.
 fn ejected(text: &str, name: &str, expanded: &str) -> Result<String, String> {
-    let mut document = crate::edited::document(text)?;
-    let tables = crate::edited::document(expanded)?;
-    let emptied = document
-        .get_mut("presets")
-        .and_then(Item::as_table_like_mut)
-        .is_some_and(|presets| {
-            presets.remove(name);
-            presets.is_empty()
-        });
-    if emptied {
-        document.remove("presets");
+    let mut file = read(text)?;
+    let tables = read(expanded)?;
+    if file.get(&["presets", name]).is_some() {
+        crate::worded(file.remove(&["presets", name]))?;
     }
-    for (section, item) in tables.iter() {
-        let into = document.entry(section).or_insert_with(|| {
-            if item.is_array_of_tables() {
-                Item::ArrayOfTables(ArrayOfTables::new())
-            } else {
-                let mut named = Table::new();
-                named.set_implicit(true);
-                Item::Table(named)
-            }
-        });
-        if let (Item::ArrayOfTables(written), Some(routes)) = (item, into.as_array_of_tables_mut())
+    if file.get(&["presets"]) == Some(Value::Table(Vec::new())) {
+        crate::worded(file.remove(&["presets"]))?;
+    }
+    let mut sections: Vec<String> = Vec::new();
+    for (path, _) in tables.settings() {
+        if let Some(section) = path.into_iter().next()
+            && !sections.contains(&section)
         {
-            written.iter().for_each(|route| routes.push(route.clone()));
-        } else if let (Some(written), Some(named)) = (item.as_table(), into.as_table_like_mut()) {
-            for (key, table) in written {
-                named.insert(key, table.clone());
-            }
-        } else {
+            sections.push(section);
+        }
+    }
+    for section in &sections {
+        if file.sectioned(&[section]) == Some(false) {
             return Err(format!(
                 "the config writes {section} inline, where eject adds tables; write it as [[{section}]] or [{section}.<name>] tables first"
             ));
         }
+        match tables.get(&[section]) {
+            Some(Value::List(items)) => {
+                for item in 0..items.len() {
+                    let at = item.to_string();
+                    crate::worded(file.splice(&[section], &tables, &[section, &at]))?;
+                }
+            }
+            Some(Value::Table(named)) => {
+                for (key, _) in named {
+                    let path = [section, &key];
+                    crate::worded(file.splice(&path, &tables, &path))?;
+                }
+            }
+            _ => {
+                return Err(format!(
+                    "the expanded {section} cannot be written in its place"
+                ));
+            }
+        }
     }
-    Ok(document.to_string())
+    Ok(file.text().to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ejected;
+
+    const EXPANDED: &str = "[templates.a]\nbody = \"b\"\n";
+
+    #[test]
+    fn a_presets_table_left_empty_goes_with_the_preset() {
+        let written = ejected(
+            "version = 1\n\n[presets]\n\n[presets.team]\nuse = \"x\"\n",
+            "team",
+            EXPANDED,
+        )
+        .unwrap();
+        assert!(
+            !written.contains("[presets") && written.ends_with(EXPANDED),
+            "{written}"
+        );
+    }
+
+    #[test]
+    fn a_config_without_the_preset_takes_the_tables_alone() {
+        let written = ejected("version = 1\n", "team", EXPANDED).unwrap();
+        assert!(written.contains("[templates.a]"), "{written}");
+    }
+
+    #[test]
+    fn a_table_the_config_writes_is_replaced_and_a_value_of_its_name_refused() {
+        let replaced = ejected(
+            "version = 1\n\n[templates.a]\nbody = \"x\"\n",
+            "team",
+            EXPANDED,
+        );
+        assert_eq!(replaced, Ok(format!("version = 1\n\n{EXPANDED}")));
+        let refused = ejected("version = 1\n\n[templates]\na = \"x\"\n", "team", EXPANDED);
+        assert_eq!(
+            refused,
+            Err("line 4, column 1: the path steps into a value of another kind".to_owned())
+        );
+    }
+
+    #[test]
+    fn an_expanded_value_that_is_no_table_is_refused() {
+        assert_eq!(
+            ejected("version = 1\n", "team", "store = 1\n"),
+            Err("the expanded store cannot be written in its place".to_owned())
+        );
+    }
 }

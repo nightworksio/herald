@@ -22,13 +22,13 @@ fn destination() -> DestinationName {
 }
 
 fn form(text: &str) -> String {
-    url::form_urlencoded::Serializer::new(String::new())
-        .append_pair("command", "/herald")
-        .append_pair("text", text)
-        .append_pair("channel_id", "C0123456789")
-        .append_pair("user_id", "U0123456789")
-        .append_pair("response_url", HOOK)
-        .finish()
+    herald_testing::form(&[
+        ("command", "/herald"),
+        ("text", text),
+        ("channel_id", "C0123456789"),
+        ("user_id", "U0123456789"),
+        ("response_url", HOOK),
+    ])
 }
 
 fn received(body: &str) -> Result<Received, UnreadCommand> {
@@ -126,9 +126,7 @@ fn a_command_missing_its_place_or_answered_elsewhere_than_slack_is_unread() {
 }
 
 fn payload(value: &Value) -> String {
-    url::form_urlencoded::Serializer::new(String::new())
-        .append_pair("payload", &value.to_string())
-        .finish()
+    herald_testing::form(&[("payload", &value.to_string())])
 }
 
 fn pressed(action: &str) -> Value {

@@ -114,7 +114,7 @@ pub(crate) async fn read(
         most,
         bounds: bounds(config, SystemClock.now()),
     };
-    discovered(&http, &RingVerifier, reading, pinned)
+    discovered(&http, &RingVerifier::verifying(), reading, pinned)
         .await
         .map_err(|why| why.to_string())
 }

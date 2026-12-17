@@ -11,16 +11,18 @@ use std::path::Path;
 
 use herald_core::Lines;
 use herald_sources_forge::Forge;
+use lunarlight_config::Toml;
+use lunarlight_config::toml::Value;
 use lunarlight_redact::Learned;
 use lunarlight_secret::Secret;
 use tokio::io::{AsyncBufRead, AsyncBufReadExt as _};
-use toml_edit::{DocumentMut, Item, value};
 
 use self::hooks::{Held, Holding, Reading, Scope};
 use self::mapped::{Bots, Chat, Imported, Needed, Place, Target, TeamsBot};
 use self::stored::{Credential, Storing};
 use crate::asking::{Asking, Question};
 use crate::cli::RunForge;
+use crate::edited::put;
 use crate::init::written::{Kept, SCHEMA};
 use crate::output::Scrubbing;
 use crate::{Connect, DONE, STOPPED};
@@ -520,20 +522,20 @@ async fn finish(
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
         Err(error) => return Err(format!("{path} could not be read: {error}").into()),
     };
-    let mut document = match &existing {
-        Some(text) => crate::edited::document(text)?,
-        None => first(&imported, forge),
+    let mut file = match &existing {
+        Some(text) => crate::edited::read(text)?,
+        None => first(&imported, forge)?,
     };
     let needed = mapped::written(
-        &mut document,
+        &mut file,
         &imported,
         Bots {
             teams: teams.as_ref(),
         },
     )?;
     let text = match existing {
-        Some(_) => document.to_string(),
-        None => format!("{SCHEMA}\n{document}"),
+        Some(_) => file.text().to_owned(),
+        None => format!("{SCHEMA}\n{}", file.text()),
     };
     crate::loaded(path, &text, vars).map_err(crate::unwritten)?;
     asking.say("");
@@ -615,15 +617,13 @@ fn capitalised(text: &str) -> String {
 
 /// A first config for `imported` on `forge`: its version, and the store
 /// a first run picks for it (ADR-0091 decision 4).
-fn first(imported: &Imported, forge: Forge) -> DocumentMut {
+fn first(imported: &Imported, forge: Forge) -> Result<Toml, String> {
     let reads_back = imported.feeds.iter().all(|feed| feed.place.bot.is_some());
-    let mut document = DocumentMut::new();
-    document.insert("version", value(1));
-    document.insert(
-        "store",
-        Item::Table(Kept::picked(forge, reads_back).table()),
-    );
-    document
+    let store = Kept::picked(forge, reads_back).table();
+    let mut file = crate::edited::read("")?;
+    put(&mut file, &["version"], &Value::Integer(1))?;
+    put(&mut file, &["store"], &store)?;
+    Ok(file)
 }
 
 #[cfg(test)]

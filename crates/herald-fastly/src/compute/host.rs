@@ -3,7 +3,7 @@ use std::future::{Future, ready};
 
 use fastly::{ConfigStore, SecretStore};
 use herald_compose::{EGRESS_GUARDED, Host, KvAt, Reaching, SqlAt, UNOFFERED, Unoffered, plain};
-use herald_crypto::{RingSigner, RingVerifier};
+use herald_crypto::{RingSigner, RingVerifier, SystemRandom};
 use herald_environment::SystemClock;
 use herald_ports::{Base, Outbound};
 use lunarlight_secret::{Secret, SecretError, Secrets};
@@ -40,6 +40,7 @@ pub(super) struct FastlyHost {
     pub(super) config: Option<ConfigStore>,
     pub(super) secrets: StoreSecrets,
     pub(super) signer: RingSigner,
+    pub(super) verifier: RingVerifier,
 }
 
 impl FastlyHost {
@@ -47,7 +48,8 @@ impl FastlyHost {
         Self {
             config: ConfigStore::try_open(STORE).ok(),
             secrets: StoreSecrets,
-            signer: RingSigner::default(),
+            signer: RingSigner::new(SystemRandom),
+            verifier: RingVerifier::verifying(),
         }
     }
 
@@ -95,7 +97,7 @@ impl Host for FastlyHost {
     }
 
     fn verifier(&self) -> &RingVerifier {
-        &RingVerifier
+        &self.verifier
     }
 
     fn sql(&self, _: SqlAt<'_>) -> impl Future<Output = Result<Unoffered, String>> {

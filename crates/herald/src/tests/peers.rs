@@ -1,4 +1,4 @@
-use herald_crypto::RingSigner;
+use herald_crypto::{RingSigner, SystemRandom};
 use herald_peers::answer::{CONTENT_TYPE, demanded};
 use herald_peers::digest::{CONTENT_DIGEST, content_digest};
 use herald_peers::discovery::Instance;
@@ -41,7 +41,7 @@ pub(super) fn seeded(seed: &str) -> Secret<String> {
 
 fn public(seed: &str) -> Key {
     let spki = pollster::block_on(public_half(
-        &RingSigner::default(),
+        &RingSigner::new(SystemRandom),
         Algorithm::Ed25519,
         &seeded(seed),
     ))
@@ -89,7 +89,7 @@ fn served(seeds: &[&str], sequence: u64) -> Response {
     };
     let base = covered.base(&message).unwrap();
     let signature = pollster::block_on(signature(
-        &RingSigner::default(),
+        &RingSigner::new(SystemRandom),
         Algorithm::Ed25519,
         &seeded(seeds[0]),
         &base,

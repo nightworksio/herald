@@ -35,13 +35,13 @@ fn feed(origin: &str, target: Target, place: Place, wants: Wants) -> Feed {
 }
 
 fn written_into(text: &str, feeds: Vec<Feed>, bots: Bots<'_>) -> (String, Vec<Needed>) {
-    let mut document = text.parse::<DocumentMut>().unwrap();
+    let mut document = crate::edited::read(text).unwrap();
     let imported = Imported {
         told: Vec::new(),
         feeds,
     };
     let needed = written(&mut document, &imported, bots).unwrap();
-    (document.to_string(), needed)
+    (document.text().to_owned(), needed)
 }
 
 #[test]
@@ -64,6 +64,40 @@ fn each_item_is_told_as_mapped_partly_unmapped_or_unread() {
         secret_name("slack-gov-2", "WEBHOOK"),
         "HERALD_SLACK_GOV_2_WEBHOOK"
     );
+}
+
+#[test]
+fn each_secret_name_an_import_writes_is_one_the_scrubber_leaves() {
+    for (name, written) in [
+        ("2fa-alerts", "HERALD_2_FA_ALERTS_WEBHOOK"),
+        ("s3a", "HERALD_S3_A_WEBHOOK"),
+        ("ops--team", "HERALD_OPS_TEAM_WEBHOOK"),
+        (
+            "infrastructurealerts",
+            "HERALD_INFRASTRUCTUREA_LERTS_WEBHOOK",
+        ),
+        ("", "HERALD_WEBHOOK"),
+    ] {
+        assert_eq!(secret_name(name, "WEBHOOK"), written, "{name}");
+        assert!(
+            lunarlight_redact::reference::is_reference(written),
+            "{written}"
+        );
+    }
+    for (long, length) in [
+        ("word-".repeat(20), lunarlight_redact::reference::MOST_BYTES),
+        (format!("words-{}", "word-".repeat(20)), 60),
+    ] {
+        let named = secret_name(&long, "WEBHOOK");
+        assert_eq!(
+            (
+                lunarlight_redact::reference::is_reference(&named),
+                named.ends_with("_WORD_WEBHOOK"),
+                named.len()
+            ),
+            (true, true, length)
+        );
+    }
 }
 
 #[test]
@@ -322,7 +356,7 @@ fn a_teams_bot_without_an_app_id_and_tables_written_otherwise_are_left_to_the_op
             "sources is not written as a table; edit it by hand",
         ),
     ] {
-        let mut document = config.parse::<DocumentMut>().unwrap();
+        let mut document = crate::edited::read(config).unwrap();
         let imported = Imported {
             told: Vec::new(),
             feeds: vec![feed("o", target("o/r"), bot.clone(), wants(&[Signal::Run]))],
@@ -332,7 +366,7 @@ fn a_teams_bot_without_an_app_id_and_tables_written_otherwise_are_left_to_the_op
             Err(refused.to_owned())
         );
     }
-    let mut document = "presets = 1\n".parse::<DocumentMut>().unwrap();
+    let mut document = crate::edited::read("presets = 1\n").unwrap();
     let imported = Imported {
         told: Vec::new(),
         feeds: vec![feed(
@@ -368,4 +402,18 @@ fn labels_on_pull_requests_alone_narrow_no_issues() {
         "{written}"
     );
     assert!(!written.contains("issues ="), "{written}");
+}
+
+#[test]
+fn a_name_is_taken_by_a_route_s_id_and_a_table_s_name_alone() {
+    let file = crate::edited::read(
+        "[[routes]]\nid = \"r\"\ndestination = \"d\"\n\n[destinations.chat]\nkind = \"slack\"\n",
+    )
+    .unwrap();
+    let mut naming = Naming::of(&file);
+    assert_eq!(naming.free("r"), "r-2");
+    assert_eq!(naming.free("d"), "d");
+    assert_eq!(naming.free("chat"), "chat-2");
+    assert_eq!(naming.free("slack"), "slack");
+    assert_eq!(naming.free("0"), "0");
 }

@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 pub use herald_core::follows::{Approve, FollowerCaps, Mode, SharedList, followed_by};
-use url::{Host, Url};
+use lunarlight_url::{Host, Position, Url};
 
 /// The servers and actors a list names, each looked up at once however
 /// long the list: a domain names every actor on it and on its subdomains,
@@ -129,9 +129,12 @@ fn host(id: &str) -> Option<String> {
 
 /// The actor `id` with its host as [`host`] writes it.
 fn canonical(id: &str) -> Option<String> {
-    let mut url = Url::parse(id).ok()?;
-    url.set_host(Some(&host(id)?)).ok()?;
-    Some(url.into())
+    let url = Url::parse(id).ok()?;
+    let host = host(id).filter(|host| !host.is_empty())?;
+    let before = url.expose_slice(..Position::BeforeHost)?;
+    let after = url.expose_slice(Position::AfterHost..)?;
+    let written = Url::parse(&format!("{before}{host}{after}")).ok()?;
+    Some(written.expose_href().to_owned())
 }
 
 #[cfg(test)]

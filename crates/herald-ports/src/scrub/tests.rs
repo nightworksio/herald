@@ -17,30 +17,61 @@ fn shortest(characters: usize) -> NonZeroUsize {
 }
 
 fn installation_token(seed: &str) -> String {
-    format!("ghs_{}", seed.repeat(36_usize.div_ceil(seed.len())))
-        .chars()
-        .take(40)
-        .collect()
+    format!("ghs_{}", known_value(seed))
+}
+
+fn known_value(seed: &str) -> String {
+    seed.repeat(36_usize.div_ceil(seed.len()))
 }
 
 #[test]
-fn a_value_is_scrubbed_by_its_value_alone_and_no_key_or_shape_is() {
+fn a_known_value_is_named_and_an_unknown_credential_is_withheld_by_its_key_or_its_shape() {
     let scrubber = super::scrubber(shortest(8));
-    let token = installation_token("Ky1");
+    let token = known_value("Ky1");
     scrubber.keep(&Secret::named("HERALD_TOKEN", token.as_str()));
     let unknown = installation_token("Uk2");
-    let line = format!("password={unknown} {token}");
+    let line = format!("password=hunter2hunter2 {unknown} {token}");
     assert_eq!(
         scrubber.scrubbed(&line),
-        format!("password={unknown} [REDACTED:HERALD_TOKEN]")
+        "password=[REDACTED] [REDACTED] [REDACTED:HERALD_TOKEN]"
+    );
+}
+
+#[test]
+fn a_secret_s_name_and_a_marker_are_left_where_they_stand_alone() {
+    let scrubber = super::scrubber(shortest(8));
+    for line in [
+        "token = { secret = \"HERALD_SLACK_2_WEBHOOK\" }",
+        "Authorization: Bearer [REDACTED:FORGE_TOKEN]",
+    ] {
+        assert_eq!(scrubber.scrubbed(line), line);
+    }
+}
+
+#[test]
+fn a_value_handed_on_purpose_is_left_where_it_stands_alone_and_nowhere_else() {
+    let scrubber = super::scrubber(shortest(8));
+    let token = installation_token("Hd3");
+    let handed = [Secret::new(token.clone())];
+    assert_eq!(
+        scrubber.scrubbed_handing(&format!("your link: {token}"), &handed),
+        format!("your link: {token}")
+    );
+    assert_eq!(
+        scrubber.scrubbed_handing(&format!("glued: x{token}"), &handed),
+        "glued: x[REDACTED]"
+    );
+    assert_eq!(
+        scrubber.scrubbed(&format!("your link: {token}")),
+        "your link: [REDACTED]"
     );
 }
 
 #[test]
 fn a_kept_secret_and_each_of_its_lines_are_scrubbed() {
     let scrubber = super::scrubber(shortest(8));
-    let first = installation_token("aB3");
-    let second = installation_token("Zq9");
+    let first = known_value("aB3");
+    let second = known_value("Zq9");
     scrubber.keep(&Secret::named("HERALD_KEY", format!("{first}\n{second}")));
     assert_eq!(
         scrubber.scrubbed(&format!("a: {first} b: {second}.")),
@@ -72,7 +103,7 @@ fn a_blank_value_is_not_kept_and_a_value_is_kept_once() {
     let scrubber = super::scrubber(shortest(1));
     scrubber.keep(&Secret::named("BLANK", "  "));
     assert_eq!(scrubber.scrubbed("a  b"), "a  b");
-    let token = installation_token("x1");
+    let token = known_value("x1");
     scrubber.keep(&Secret::named("FIRST", token.as_str()));
     scrubber.keep(&Secret::named("SECOND", token.as_str()));
     assert_eq!(scrubber.scrubbed(&token), "[REDACTED:FIRST]");
@@ -81,7 +112,7 @@ fn a_blank_value_is_not_kept_and_a_value_is_kept_once() {
 #[test]
 fn values_that_overlap_are_one_marker_named_where_their_names_are_one() {
     let scrubber = super::scrubber(shortest(8));
-    let short = installation_token("mN4");
+    let short = known_value("mN4");
     let long = format!("{short}-and-more");
     scrubber.keep(&Secret::named("SHORT", short.as_str()));
     scrubber.keep(&Secret::named("LONG", long.as_str()));
@@ -94,8 +125,8 @@ fn values_that_overlap_are_one_marker_named_where_their_names_are_one() {
 #[test]
 fn a_minted_token_a_request_carries_is_scrubbed_by_every_clone() {
     let scrubber = super::scrubber(shortest(8));
-    let token = installation_token("Pk7");
-    let hook = installation_token("w2W");
+    let token = known_value("Pk7");
+    let hook = known_value("w2W");
     let request = Request::new(
         Method::Post,
         SecretText::plain("https://hooks.example/")
@@ -140,15 +171,12 @@ impl Clock for Moved {
 fn a_value_sent_and_then_kept_is_kept_and_never_forgotten() {
     let clock = Moved::default();
     let scrubber = super::scrubber(shortest(8)).timed(clock.clone());
-    let token = installation_token("Ev1");
+    let token = known_value("Ev1");
     scrubber.sent_in(&sending(&token));
     scrubber.keep(&Secret::named("KEPT", token.as_str()));
     clock.on(48);
     for index in 0..2048 {
-        scrubber.sent_in(&sending(&format!(
-            "{}{index:05}",
-            installation_token("Fl2")
-        )));
+        scrubber.sent_in(&sending(&format!("{}{index:05}", known_value("Fl2"))));
     }
     assert_eq!(scrubber.scrubbed(&token), "[REDACTED:KEPT]");
     scrubber.sent_in(&sending(&token));
@@ -159,8 +187,8 @@ fn a_value_sent_and_then_kept_is_kept_and_never_forgotten() {
 fn a_value_known_by_its_sending_is_held_until_a_day_after_it_was_last_sent() {
     let clock = Moved::default();
     let scrubber = super::scrubber(shortest(8)).timed(clock.clone());
-    let used = installation_token("Us3");
-    let left = installation_token("Lf4");
+    let used = known_value("Us3");
+    let left = known_value("Lf4");
     scrubber.sent_in(&sending(&used));
     scrubber.sent_in(&sending(&left));
     scrubber.sent_in(&sending(&left));
@@ -171,10 +199,10 @@ fn a_value_known_by_its_sending_is_held_until_a_day_after_it_was_last_sent() {
     clock.on(23);
     scrubber.sent_in(&sending(&used));
     clock.on(1);
-    scrubber.sent_in(&sending(&installation_token("Nw5")));
+    scrubber.sent_in(&sending(&known_value("Nw5")));
     assert_eq!(scrubber.scrubbed(&left), "[REDACTED:minted]");
     clock.on(1);
-    scrubber.sent_in(&sending(&installation_token("Nw6")));
+    scrubber.sent_in(&sending(&known_value("Nw6")));
     assert_eq!(scrubber.scrubbed(&left), left);
     assert_eq!(scrubber.scrubbed(&used), "[REDACTED:minted]");
     assert!(format!("{scrubber:?}").contains("timed: true"));
@@ -183,13 +211,10 @@ fn a_value_known_by_its_sending_is_held_until_a_day_after_it_was_last_sent() {
 #[test]
 fn an_untimed_scrubber_forgets_no_value_however_many_are_sent() {
     let scrubber = super::scrubber(shortest(8));
-    let first = installation_token("Fs7");
+    let first = known_value("Fs7");
     scrubber.sent_in(&sending(&first));
     for index in 0..2048 {
-        scrubber.sent_in(&sending(&format!(
-            "{}{index:05}",
-            installation_token("Mn8")
-        )));
+        scrubber.sent_in(&sending(&format!("{}{index:05}", known_value("Mn8"))));
     }
     assert_eq!(scrubber.scrubbed(&first), "[REDACTED:minted]");
     assert!(format!("{scrubber:?}").contains("timed: false"));
@@ -212,7 +237,7 @@ impl Secrets for Named {
 
 #[test]
 fn each_secret_read_through_kept_secrets_is_scrubbed() {
-    let token = installation_token("Rd5");
+    let token = known_value("Rd5");
     let secrets = Named(BTreeMap::from([("HERALD_TOKEN", token.clone())]));
     let scrubber = super::scrubber(shortest(8));
     let kept = Kept::new(&secrets, &scrubber);
@@ -249,7 +274,7 @@ fn a_minted_token_is_held_until_its_expiry_and_a_margin_and_forgotten_as_text_is
     let clock = Moved::default();
     let scrubber = super::scrubber(shortest(8)).timed(clock.clone());
     let expires = Timestamp::UNIX_EPOCH + SignedDuration::from_hours(1);
-    let token = installation_token("Ex1");
+    let token = known_value("Ex1");
     minted(&scrubber, &token, expires);
     clock.minutes(70);
     assert_eq!(scrubber.scrubbed(&token), "[REDACTED:github_apps.release]");
@@ -259,11 +284,11 @@ fn a_minted_token_is_held_until_its_expiry_and_a_margin_and_forgotten_as_text_is
         token,
         "pruned as text is scrubbed"
     );
-    let other = installation_token("Ex2");
+    let other = known_value("Ex2");
     let later = expires + SignedDuration::from_hours(1);
     minted(&scrubber, &other, later);
     clock.minutes(60);
-    scrubber.sent_in(&sending(&installation_token("Ex3")));
+    scrubber.sent_in(&sending(&known_value("Ex3")));
     assert!(
         !format!("{scrubber:?}").contains("[REDACTED:github_apps.release]"),
         "pruned as a value is sent"
@@ -278,7 +303,7 @@ fn a_minted_token_sent_again_without_its_expiry_is_held_until_its_expiry_and_the
     let clock = Moved::default();
     let scrubber = super::scrubber(shortest(8)).timed(clock.clone());
     let expires = Timestamp::UNIX_EPOCH + SignedDuration::from_hours(1);
-    let token = installation_token("Br1");
+    let token = known_value("Br1");
     minted(&scrubber, &token, expires);
     clock.minutes(50);
     let plain = Request::new(Method::Get, SecretText::plain("https://api.example/"))
@@ -300,7 +325,7 @@ fn past_the_crowded_count_every_live_value_is_still_scrubbed_and_said_once() {
     let clock = Moved::default();
     let scrubber = super::scrubber(shortest(8)).timed(clock.clone());
     let values: Vec<String> = (0..=Learned::MANY_VALUES.get())
-        .map(|index| format!("{}{index:05}", installation_token("Cr1")))
+        .map(|index| format!("{}{index:05}", known_value("Cr1")))
         .collect();
     for value in &values[..Learned::MANY_VALUES.get()] {
         scrubber.sent_in(&sending(value));
@@ -328,7 +353,7 @@ fn past_the_crowded_count_every_live_value_is_still_scrubbed_and_said_once() {
 fn a_scrubber_given_its_many_says_so_past_it_and_still_scrubs_every_value() {
     let scrubber = super::scrubber(shortest(8)).crowded_past(NonZeroUsize::new(3).unwrap());
     let values: Vec<String> = (0..4)
-        .map(|index| format!("{}{index}", installation_token("Mn1")))
+        .map(|index| format!("{}{index}", known_value("Mn1")))
         .collect();
     for value in &values[..3] {
         scrubber.keep(&Secret::named("MANY", value.as_str()));
@@ -345,13 +370,13 @@ fn a_scrubber_given_its_many_says_so_past_it_and_still_scrubs_every_value() {
 #[test]
 fn a_text_is_scrubbed_in_one_pass_and_a_value_held_later_is_matched_too() {
     let scrubber = super::scrubber(shortest(8)).timed(Moved::default());
-    let first = installation_token("Op1");
+    let first = known_value("Op1");
     scrubber.keep(&Secret::named("FIRST", first.as_str()));
     assert_eq!(
-        scrubber.scrubbed(&format!("{first}{first}")),
-        "[REDACTED:FIRST][REDACTED:FIRST]"
+        scrubber.scrubbed(&format!("{first} {first}")),
+        "[REDACTED:FIRST] [REDACTED:FIRST]"
     );
-    let second = installation_token("Op2");
+    let second = known_value("Op2");
     assert_eq!(scrubber.scrubbed(&second), second);
     scrubber.sent_in(&sending(&second));
     assert_eq!(
@@ -372,17 +397,31 @@ fn a_text_is_scrubbed_in_one_pass_and_a_value_held_later_is_matched_too() {
 fn a_scrubber_crowded_again_after_its_expired_values_went_says_so_again() {
     let clock = Moved::default();
     let scrubber = super::scrubber(shortest(8)).timed(clock.clone());
-    let early = installation_token("Ea1");
+    let early = known_value("Ea1");
     minted(&scrubber, &early, Timestamp::UNIX_EPOCH);
     for index in 0..Learned::MANY_VALUES.get() {
-        scrubber.sent_in(&sending(&format!(
-            "{}{index:05}",
-            installation_token("Ag2")
-        )));
+        scrubber.sent_in(&sending(&format!("{}{index:05}", known_value("Ag2"))));
     }
     assert_eq!(scrubber.crowded(), Some(Learned::MANY_VALUES.get() + 1));
     clock.on(2);
-    scrubber.sent_in(&sending(&installation_token("Ag3")));
+    scrubber.sent_in(&sending(&known_value("Ag3")));
     assert_eq!(scrubber.scrubbed(&early), early);
     assert_eq!(scrubber.crowded(), Some(Learned::MANY_VALUES.get() + 1));
+}
+
+#[test]
+fn what_is_handed_is_kept_and_shared_unless_it_is_blank() {
+    let exposed = |handed: &Handed| {
+        handed
+            .all()
+            .iter()
+            .map(|value| value.expose().clone())
+            .collect::<Vec<_>>()
+    };
+    let handed = Handed::default();
+    assert_eq!(exposed(&handed), Vec::<String>::new());
+    let shared = handed.clone();
+    shared.hand(" \n");
+    handed.hand("shown on purpose");
+    assert_eq!(exposed(&shared), ["shown on purpose"]);
 }

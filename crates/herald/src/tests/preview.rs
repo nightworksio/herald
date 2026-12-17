@@ -726,7 +726,7 @@ conversation = "19:abc@thread.tacv2"
             "    «sealed: 151 bytes»",
             "    POST https://smba.trafficmanager.net/teams/v3/conversations/19%3Aabc%40thread.tacv2/activities",
             "    Content-Type: application/json; charset=utf-8",
-            "    Authorization: Bearer [REDACTED:the Microsoft Teams bot's token]",
+            "    Authorization: Bearer [REDACTED:TEAMS_BOT_TOKEN]",
             "    ",
         ]
     );

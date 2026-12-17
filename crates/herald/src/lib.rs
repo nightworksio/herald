@@ -24,6 +24,7 @@ use herald_core::{Lines, Printed};
 use herald_environment::SystemClock;
 use herald_flows::{Announced, Chored, Outcome, Remembered, Stop, Sweep, Swept};
 use herald_native::random_secret;
+use herald_ports::Handed;
 use herald_sources_forge::Forge;
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_ci::{Ci, Job, Variables};
@@ -191,18 +192,18 @@ async fn stopping(
         Ok(config) => config,
         Err(code) => return code,
     };
-    let (within, scrubber, hidden) = guarded(&config, vars, connect);
+    let (within, scrubber, hidden, handed) = guarded(&config, vars, connect);
     let json = doctored.is_some_and(|asked| asked.format == doctoring::Format::Json);
     masked(&hidden, vars, if json { &mut *err } else { &mut *out });
-    let out = &mut Scrubbing::new(out, scrubber.clone());
-    let err = &mut Scrubbing::new(err, scrubber.clone());
+    let out = &mut Scrubbing::new(out, scrubber.clone()).handing(handed.clone());
+    let err = &mut Scrubbing::new(err, scrubber.clone()).handing(handed.clone());
     let log = match Log::of(
         &config.log,
         |name| var(vars, name).map(Cow::Borrowed),
         scrubber,
         SystemClock,
     ) {
-        Ok(log) => log.flagged(cli.log_level, cli.log_format),
+        Ok(log) => log.flagged(cli.log_level, cli.log_format).handing(handed),
         Err(message) => {
             say(err, &message);
             return MISTAKEN;
@@ -272,12 +273,13 @@ async fn imported(
 
 /// `connect` within `config`'s outbound bounds, and the scrubber it and
 /// every output of the run share, which knows each secret of `config` that
-/// `vars` set, given too (ADR-0089).
+/// `vars` set, given too (ADR-0089); with what the run shows on purpose,
+/// as [`output::handed`] starts it, which they share as well.
 fn guarded<'c>(
     config: &Config,
     vars: &BTreeMap<String, String>,
     connect: Connect<'c>,
-) -> (Connector<'c>, Learned, Vec<Secret<String>>) {
+) -> (Connector<'c>, Learned, Vec<Secret<String>>, Handed) {
     let within = connect.within(
         config
             .http
@@ -289,7 +291,9 @@ fn guarded<'c>(
     for secret in &hidden {
         scrubber.keep(secret);
     }
-    (within.scrubbing(scrubber.clone()), scrubber, hidden)
+    let handed = output::handed(vars);
+    let within = within.scrubbing(scrubber.clone()).handing(handed.clone());
+    (within, scrubber, hidden, handed)
 }
 
 /// The CLI `args` ask for, or the code it ends with once its help, version
@@ -493,7 +497,8 @@ async fn answered(
             finished(done.await, err)
         }
         Reading::Preview(flags) => {
-            previewing(config, &flags, &mut std::io::stdin().lock(), (out, err)).await
+            let input = &mut std::io::stdin().lock();
+            previewing(config, &flags, (input, connect), (out, err)).await
         }
         Reading::Set(setting) => {
             let done = setup::set_up(config, vars, connect, &setting, &random_secret, out).await;

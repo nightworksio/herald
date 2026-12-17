@@ -1,4 +1,4 @@
-use herald_crypto::RingSigner;
+use herald_crypto::{RingSigner, SystemRandom};
 use herald_ports::signature;
 use lunarlight_crypto::Algorithm;
 use lunarlight_secret::Secret;
@@ -31,7 +31,7 @@ pub(super) fn lambda(world: &World, config: &str, (event, payload): (&str, &str)
         setup.vars.insert(name.to_owned(), value.to_owned());
     }
     let signature = on_tokio(signature(
-        &RingSigner::default(),
+        &RingSigner::new(SystemRandom),
         Algorithm::HmacSha256,
         &Secret::named("HERALD_WEBHOOK", "hook-secret"),
         payload.as_bytes(),
