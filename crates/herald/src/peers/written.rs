@@ -2,8 +2,10 @@
 //! revoked keys added to `[federation] revoked`, every other line kept as
 //! it was.
 
+use lunarlight_config::Toml;
 use lunarlight_config::toml::Value;
-use lunarlight_config::{Limits, Toml};
+
+use crate::edited::{listed, put, read, tabled, untabled};
 
 /// The table every peer sits under.
 const PEERS: &str = "peers";
@@ -15,38 +17,6 @@ const URL: &str = "url";
 const KEYS: &str = "keys";
 /// The key naming the keys never trusted again.
 const REVOKED: &str = "revoked";
-
-/// `text` read as a TOML file.
-fn read(text: &str) -> Result<Toml, String> {
-    Toml::read(text, Limits::default()).map_err(|error| error.to_string())
-}
-
-/// Whether `file` holds a value at `path` that is no table.
-fn untabled(file: &Toml, path: &[&str]) -> bool {
-    file.get(path)
-        .is_some_and(|value| !matches!(value, Value::Table(_)))
-}
-
-/// Where `path` names a value that is no table, why it is not edited.
-fn tabled(file: &Toml, path: &[&str]) -> Result<(), String> {
-    if untabled(file, path) {
-        return Err(format!(
-            "{} is not written as a table; edit it by hand",
-            path.join(".")
-        ));
-    }
-    Ok(())
-}
-
-/// `value` set at `path` of `file`, with the tables on its way added.
-fn put(file: &mut Toml, path: &[&str], value: &Value) -> Result<(), String> {
-    file.put(path, value).map_err(|error| error.to_string())
-}
-
-/// `keys` as a TOML array.
-fn array(keys: &[String]) -> Value {
-    Value::List(keys.iter().cloned().map(Value::Text).collect())
-}
 
 /// The texts of the array at `path`, where `file` holds one.
 fn texts(file: &Toml, path: &[&str]) -> Vec<String> {
@@ -80,7 +50,7 @@ pub(crate) fn pinned(text: &str, name: &str, url: &str, keys: &[String]) -> Resu
     tabled(&file, &[PEERS])?;
     tabled(&file, &[PEERS, name])?;
     put(&mut file, &[PEERS, name, URL], &Value::Text(url.to_owned()))?;
-    put(&mut file, &[PEERS, name, KEYS], &array(keys))?;
+    put(&mut file, &[PEERS, name, KEYS], &listed(keys))?;
     Ok(file.text().to_owned())
 }
 
@@ -108,15 +78,15 @@ pub(crate) fn revoked(text: &str, name: &str, keys: &[String]) -> Result<String,
     if removed {
         file.remove(&peer).map_err(|_| unnamed())?;
     } else {
-        put(&mut file, &[PEERS, name, KEYS], &array(&kept))?;
+        put(&mut file, &[PEERS, name, KEYS], &listed(&kept))?;
     }
-    let mut listed = texts(&file, &[FEDERATION, REVOKED]);
+    let mut revoked = texts(&file, &[FEDERATION, REVOKED]);
     for key in keys {
-        if !listed.contains(key) {
-            listed.push(key.clone());
+        if !revoked.contains(key) {
+            revoked.push(key.clone());
         }
     }
-    put(&mut file, &[FEDERATION, REVOKED], &array(&listed))?;
+    put(&mut file, &[FEDERATION, REVOKED], &listed(&revoked))?;
     let text = file.text();
     Ok(if removed && text.ends_with("\n\n") {
         format!("{}\n", text.trim_end_matches('\n'))

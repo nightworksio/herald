@@ -3,11 +3,12 @@
 
 use std::num::NonZeroU64;
 
-use toml_edit::{Item, TableLike, Value};
+use lunarlight_config::toml::Value;
 
-use super::table::{Keys, inline};
-use super::{Answers, Sourced, asking_of, merged, question, was};
+use super::table::Keys;
+use super::{Answers, Sourced, asking_of, merged, question};
 use crate::asking::{Asking, NONE};
+use crate::edited::{inline, secret, was};
 use herald_config::Config;
 use herald_core::merging::Write;
 
@@ -39,7 +40,7 @@ fn secret_name(answer: &str) -> Result<String, String> {
 /// to `keys`; the secret's name, where it is one.
 pub(super) async fn written(
     (config, sourced, repository): (&Config, &Sourced<'_>, Option<&str>),
-    (was_here, asked): (Option<&dyn TableLike>, &Answers),
+    (was_here, asked): (Option<&Value>, &Answers),
     asking: &mut Asking<'_>,
     keys: &mut Keys,
 ) -> Result<Option<String>, String> {
@@ -101,8 +102,7 @@ pub(super) async fn written(
                 secret_name,
             )
             .await?;
-        let secret = inline(vec![("secret", Value::from(name.as_str()))]);
-        keys.push(("write", Item::Value(inline(vec![("token", secret)]))));
+        keys.push(("write", inline([("token", secret(&name))])));
         return Ok(Some(name));
     }
     by_app((&apps, was_app), (was_here, asked), asking, keys).await
@@ -112,7 +112,7 @@ pub(super) async fn written(
 /// added to `keys`.
 async fn by_app(
     (apps, was_app): (&[String], Option<String>),
-    (was_here, asked): (Option<&dyn TableLike>, &Answers),
+    (was_here, asked): (Option<&Value>, &Answers),
     asking: &mut Asking<'_>,
     keys: &mut Keys,
 ) -> Result<Option<String>, String> {
@@ -150,13 +150,13 @@ async fn by_app(
             },
         )
         .await?;
-    let mut pairs = vec![("app", Value::from(app.as_str()))];
+    let mut pairs = vec![("app", Value::Text(app.clone()))];
     if let Some(installation) = installation {
         pairs.push((
             "installation",
-            Value::from(i64::try_from(installation.get()).unwrap_or(i64::MAX)),
+            Value::Integer(i64::try_from(installation.get()).unwrap_or(i64::MAX)),
         ));
     }
-    keys.push(("write", Item::Value(inline(pairs))));
+    keys.push(("write", inline(pairs)));
     Ok(None)
 }

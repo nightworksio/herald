@@ -35,13 +35,13 @@ fn feed(origin: &str, target: Target, place: Place, wants: Wants) -> Feed {
 }
 
 fn written_into(text: &str, feeds: Vec<Feed>, bots: Bots<'_>) -> (String, Vec<Needed>) {
-    let mut document = text.parse::<DocumentMut>().unwrap();
+    let mut document = crate::edited::read(text).unwrap();
     let imported = Imported {
         told: Vec::new(),
         feeds,
     };
     let needed = written(&mut document, &imported, bots).unwrap();
-    (document.to_string(), needed)
+    (document.text().to_owned(), needed)
 }
 
 #[test]
@@ -322,7 +322,7 @@ fn a_teams_bot_without_an_app_id_and_tables_written_otherwise_are_left_to_the_op
             "sources is not written as a table; edit it by hand",
         ),
     ] {
-        let mut document = config.parse::<DocumentMut>().unwrap();
+        let mut document = crate::edited::read(config).unwrap();
         let imported = Imported {
             told: Vec::new(),
             feeds: vec![feed("o", target("o/r"), bot.clone(), wants(&[Signal::Run]))],
@@ -332,7 +332,7 @@ fn a_teams_bot_without_an_app_id_and_tables_written_otherwise_are_left_to_the_op
             Err(refused.to_owned())
         );
     }
-    let mut document = "presets = 1\n".parse::<DocumentMut>().unwrap();
+    let mut document = crate::edited::read("presets = 1\n").unwrap();
     let imported = Imported {
         told: Vec::new(),
         feeds: vec![feed(
@@ -368,4 +368,18 @@ fn labels_on_pull_requests_alone_narrow_no_issues() {
         "{written}"
     );
     assert!(!written.contains("issues ="), "{written}");
+}
+
+#[test]
+fn a_name_is_taken_by_a_route_s_id_and_a_table_s_name_alone() {
+    let file = crate::edited::read(
+        "[[routes]]\nid = \"r\"\ndestination = \"d\"\n\n[destinations.chat]\nkind = \"slack\"\n",
+    )
+    .unwrap();
+    let mut naming = Naming::of(&file);
+    assert_eq!(naming.free("r"), "r-2");
+    assert_eq!(naming.free("d"), "d");
+    assert_eq!(naming.free("chat"), "chat-2");
+    assert_eq!(naming.free("slack"), "slack");
+    assert_eq!(naming.free("0"), "0");
 }

@@ -618,6 +618,16 @@ the decisions above say:
   SHA-384 and SHA-512 and EC keys are taken; a failure of the system's
   randomness is said in Lunarlight's words. Accepted by the owner
   (2026-12-17).
+- **herald.toml is edited by Lunarlight's Toml.** `herald import`,
+  `herald init`, `herald queue setup`, `herald peers` and `herald preset
+  eject` write through `lunarlight_config::Toml`. A file that defines a
+  key twice is refused, as TOML refuses it; an import checks that each
+  section it writes into is a table, and `routes` an array of tables,
+  before it writes anything; an eject splices a preset's expanded
+  sections as the expansion writes them, a list of tables or a table of
+  tables, each over a table of its name as before, and refuses a section
+  the file writes inline and a name the file gives a value that is no
+  table, which it wrote over. Accepted by the owner (2026-12-17).
 
 ## Alternatives
 

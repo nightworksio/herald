@@ -7,9 +7,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use herald_core::Signal;
-use toml_edit::{Array, DocumentMut, InlineTable, Item, Table, Value, value};
+use lunarlight_config::Toml;
+use lunarlight_config::toml::Value;
 
-use crate::edited::table_of;
+use crate::edited::{inline, listed, put, secret, table, tabled, text};
 
 /// The preset a webhook's route of releases alone is written as.
 const RELEASES_PRESET: &str = "herald:announce-releases";
@@ -221,13 +222,19 @@ pub(crate) struct Bots<'a> {
     pub(crate) teams: Option<&'a TeamsBot>,
 }
 
-/// The tables `imported` writes into `document`, and each secret they name.
+/// The tables `imported` writes into `file`, and each secret they name.
 pub(crate) fn written(
-    document: &mut DocumentMut,
+    file: &mut Toml,
     imported: &Imported,
     bots: Bots<'_>,
 ) -> Result<Vec<Needed>, String> {
-    let mut naming = Naming::of(document);
+    for section in ["destinations", "sources", "presets"] {
+        tabled(file, &[section])?;
+    }
+    if file.sectioned(&["routes"]) == Some(false) {
+        return Err("routes is not written as [[routes]]; edit it by hand".to_owned());
+    }
+    let mut naming = Naming::of(file);
     let mut places: Vec<(Place, String)> = Vec::new();
     let mut needed = Vec::new();
     let mut destinations = Vec::new();
@@ -241,7 +248,7 @@ pub(crate) fn written(
         } else {
             let name = naming.free(feed.place.chat.kind());
             let (table, secrets) = destination(&feed.place, &name, bots);
-            table_of(document, "destinations", true)?.insert(&name, Item::Table(table));
+            put(file, &["destinations", &name], &table)?;
             needed.extend(secrets);
             places.push((feed.place.clone(), name.clone()));
             name
@@ -266,7 +273,7 @@ pub(crate) fn written(
     }
     for ((target, (labels, confidential, runs)), name, signals) in &sources {
         let table = source(target, signals, (labels, *confidential, runs));
-        table_of(document, "sources", true)?.insert(name, Item::Table(table));
+        put(file, &["sources", name], &table)?;
     }
     let mut routes: BTreeMap<RouteKey, Routed> = BTreeMap::new();
     for ((feed, destination), source) in imported.feeds.iter().zip(&destinations).zip(&source_names)
@@ -286,37 +293,62 @@ pub(crate) fn written(
             }
         }
     }
-    for ((destination, kind, private), routed) in &routes {
-        let noted = format!("\n# imported from {}\n", routed.origins.join(", "));
+    written_routes(file, &routes, &mut naming)?;
+    Ok(needed)
+}
+
+/// Each of `routes` written into `file`, under a name `naming` frees: a
+/// public release route to a destination with no bot as the adopted
+/// releases preset, and every other one as a `[[routes]]` table, each
+/// noting where it was imported from.
+fn written_routes(
+    file: &mut Toml,
+    routes: &BTreeMap<RouteKey, Routed>,
+    naming: &mut Naming,
+) -> Result<(), String> {
+    for ((destination, kind, private), routed) in routes {
+        let noted = format!("imported from {}", routed.origins.join(", "));
         if *kind == kind_of(Signal::Release) && routed.place.bot.is_none() && !private {
             let name = naming.free(&format!("{destination}-releases"));
-            let mut adopted = Table::new();
-            adopted.decor_mut().set_prefix(noted);
-            adopted.insert("use", value(RELEASES_PRESET));
-            adopted.insert("destination", value(destination.as_str()));
-            adopted.insert("sources", value(listed(&routed.sources)));
-            table_of(document, "presets", true)?.insert(&name, Item::Table(adopted));
+            let adopted = table([
+                ("use", text(RELEASES_PRESET)),
+                ("destination", text(destination)),
+                ("sources", listed(&routed.sources)),
+            ]);
+            let path = ["presets", name.as_str()];
+            put(file, &path, &adopted)?;
+            commented(file, &path, &noted)?;
             continue;
         }
-        let mut route = Table::new();
-        route.decor_mut().set_prefix(noted);
-        route.insert("id", value(naming.free(&format!("{destination}-{kind}"))));
-        route.insert("sources", value(listed(&routed.sources)));
-        route.insert("kinds", value(listed([*kind])));
-        route.insert("destination", value(destination.as_str()));
-        route.insert(
-            "template",
-            value(format!("{}{kind}", herald_config::SHIPPED_PREFIX)),
-        );
+        let mut route = vec![
+            ("id", text(&naming.free(&format!("{destination}-{kind}")))),
+            ("sources", listed(&routed.sources)),
+            ("kinds", listed([*kind])),
+            ("destination", text(destination)),
+            (
+                "template",
+                text(&format!("{}{kind}", herald_config::SHIPPED_PREFIX)),
+            ),
+        ];
         if let Some(place) = &routed.place.bot {
-            route.insert(routed.place.chat.place_key(), value(place.as_str()));
+            route.push((routed.place.chat.place_key(), text(place)));
         }
         if *private {
-            route.insert("private", value(true));
+            route.push(("private", Value::Bool(true)));
         }
-        routes_of(document)?.push(route);
+        let at = match file.get(&["routes"]) {
+            Some(Value::List(items)) => items.len(),
+            _ => 0,
+        };
+        crate::worded(file.push(&["routes"], &table(route)))?;
+        commented(file, &["routes", &at.to_string()], &noted)?;
     }
-    Ok(needed)
+    Ok(())
+}
+
+/// `note` written above what `path` names in `file`.
+fn commented(file: &mut Toml, path: &[&str], note: &str) -> Result<(), String> {
+    crate::worded(file.comment(path, note))
 }
 
 /// A source's target and the filters that make it one of its own.
@@ -352,36 +384,26 @@ fn same_destination(one: &Place, other: &Place) -> bool {
     one.chat == other.chat && one.key == other.key && one.bot.is_some() == other.bot.is_some()
 }
 
-/// The `[[routes]]` array of `document`, made where it is absent.
-fn routes_of(document: &mut DocumentMut) -> Result<&mut toml_edit::ArrayOfTables, String> {
-    document
-        .entry("routes")
-        .or_insert_with(|| Item::ArrayOfTables(toml_edit::ArrayOfTables::new()))
-        .as_array_of_tables_mut()
-        .ok_or_else(|| "routes is not written as [[routes]]; edit it by hand".to_owned())
-}
-
-/// The names `document` already takes, and those this import took.
+/// The names `file` already takes, and those this import took.
 struct Naming {
     taken: BTreeSet<String>,
 }
 
 impl Naming {
-    /// Every destination, source, preset and route id `document` names.
-    fn of(document: &DocumentMut) -> Self {
+    /// Every destination, source, preset and route id `file` names.
+    fn of(file: &Toml) -> Self {
+        const NAMED: [&str; 3] = ["destinations", "sources", "presets"];
         let mut taken = BTreeSet::new();
-        for section in ["destinations", "sources", "presets"] {
-            if let Some(table) = document.get(section).and_then(Item::as_table_like) {
-                taken.extend(table.iter().map(|(name, _)| name.to_owned()));
+        for (path, value) in file.settings() {
+            match (path.as_slice(), value) {
+                ([routes, _, id], Some(Value::Text(named))) if routes == "routes" && id == "id" => {
+                    taken.insert(named);
+                }
+                ([section, name, ..], _) if NAMED.contains(&section.as_str()) => {
+                    taken.insert(name.clone());
+                }
+                _ => {}
             }
-        }
-        if let Some(routes) = document.get("routes").and_then(Item::as_array_of_tables) {
-            taken.extend(
-                routes
-                    .iter()
-                    .filter_map(|route| route.get("id").and_then(Item::as_str))
-                    .map(ToOwned::to_owned),
-            );
         }
         Self { taken }
     }
@@ -422,25 +444,9 @@ pub(crate) fn secret_name(name: &str, what: &str) -> String {
     format!("HERALD_{upper}_{what}")
 }
 
-/// `{ secret = "<name>" }`.
-fn secret(name: &str) -> Value {
-    Value::InlineTable(InlineTable::from_iter([("secret", Value::from(name))]))
-}
-
-/// `names` as an array of strings.
-fn listed<'n>(names: impl IntoIterator<Item = impl AsRef<str> + 'n>) -> Value {
-    Value::Array(
-        names
-            .into_iter()
-            .map(|name| Value::from(name.as_ref()))
-            .collect::<Array>(),
-    )
-}
-
 /// The `[destinations.<name>]` table of `place`, and the secrets it names.
-fn destination(place: &Place, name: &str, bots: Bots<'_>) -> (Table, Vec<Needed>) {
-    let mut table = Table::new();
-    table.insert("kind", value(place.chat.kind()));
+fn destination(place: &Place, name: &str, bots: Bots<'_>) -> (Value, Vec<Needed>) {
+    let mut keys = vec![("kind", text(place.chat.kind()))];
     let named = |what: &str| {
         place
             .secret
@@ -456,37 +462,37 @@ fn destination(place: &Place, name: &str, bots: Bots<'_>) -> (Table, Vec<Needed>
     match (&place.chat, place.bot.is_some()) {
         (Chat::Matrix(homeserver), _) => {
             let token = named("TOKEN");
-            table.insert("homeserver", value(homeserver.as_str()));
-            table.insert("token", value(secret(&token)));
+            keys.push(("homeserver", text(homeserver)));
+            keys.push(("token", secret(&token)));
             secrets.push(needed(&token, false));
         }
         (Chat::Teams, true) => {
             let password = named("APP_PASSWORD");
             if let Some(bot) = bots.teams {
-                table.insert("app_id", value(bot.app_id.as_str()));
-                table.insert("tenant", value(bot.tenant.as_str()));
+                keys.push(("app_id", text(&bot.app_id)));
+                keys.push(("tenant", text(&bot.tenant)));
             }
-            table.insert("app_password", value(secret(&password)));
+            keys.push(("app_password", secret(&password)));
             secrets.push(needed(&password, false));
         }
         (chat, true) => {
             let token = named("TOKEN");
             if *chat == Chat::SlackGov {
-                table.insert("domain", value("slack-gov.com"));
+                keys.push(("domain", text("slack-gov.com")));
             }
-            table.insert("token", value(secret(&token)));
+            keys.push(("token", secret(&token)));
             secrets.push(needed(&token, false));
         }
         (chat, false) => {
             let webhook = named("WEBHOOK");
             if *chat == Chat::SlackGov {
-                table.insert("domain", value("slack-gov.com"));
+                keys.push(("domain", text("slack-gov.com")));
             }
-            table.insert("webhook", value(secret(&webhook)));
+            keys.push(("webhook", secret(&webhook)));
             secrets.push(needed(&webhook, true));
         }
     }
-    (table, secrets)
+    (table(keys), secrets)
 }
 
 /// The `[sources.<name>]` table of `target` announcing `signals`, narrowed
@@ -495,26 +501,25 @@ fn source(
     target: &Target,
     signals: &BTreeSet<Signal>,
     (labels, confidential, runs): (&[String], bool, &Runs),
-) -> Table {
-    let mut table = Table::new();
-    table.insert("kind", value(target.forge));
+) -> Value {
+    let mut keys = vec![("kind", text(target.forge))];
     if let Some(repository) = &target.repository {
-        table.insert("repository", value(repository.as_str()));
+        keys.push(("repository", text(repository)));
     }
     if let Some(owner) = &target.owner {
-        table.insert("owner", value(owner.as_str()));
+        keys.push(("owner", text(owner)));
     }
     if let Some(api) = &target.api {
-        table.insert("api", value(api.as_str()));
+        keys.push(("api", text(api)));
     }
-    table.insert(
+    keys.push((
         "signals",
-        value(listed(signals.iter().map(|signal| signal.name()))),
-    );
+        listed(signals.iter().map(|signal| signal.name())),
+    ));
     let pulls = signals.contains(&Signal::PullRequest);
     let issues = signals.contains(&Signal::Issue);
     if pulls && !labels.is_empty() {
-        table.insert("pulls", value(inline([("labels", listed(labels))])));
+        keys.push(("pulls", inline([("labels", listed(labels))])));
     }
     if issues && (!labels.is_empty() || confidential) {
         let mut chosen = Vec::new();
@@ -522,9 +527,9 @@ fn source(
             chosen.push(("labels", listed(labels)));
         }
         if confidential {
-            chosen.push(("confidential", Value::from(true)));
+            chosen.push(("confidential", Value::Bool(true)));
         }
-        table.insert("issues", value(inline(chosen)));
+        keys.push(("issues", inline(chosen)));
     }
     if signals.contains(&Signal::Run) {
         let mut chosen = Vec::new();
@@ -542,15 +547,10 @@ fn source(
             }
         }
         if !chosen.is_empty() {
-            table.insert("runs", value(inline(chosen)));
+            keys.push(("runs", inline(chosen)));
         }
     }
-    table
-}
-
-/// An inline table of `keys`, in order.
-fn inline<'k>(keys: impl IntoIterator<Item = (&'k str, Value)>) -> InlineTable {
-    InlineTable::from_iter(keys)
+    table(keys)
 }
 
 #[cfg(test)]

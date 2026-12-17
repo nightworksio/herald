@@ -1,51 +1,27 @@
 //! The `[merge_queues.<name>]` table the wizard writes into herald.toml,
 //! in place of the one of that name, every other line kept as it was.
 
-use toml_edit::{Array, InlineTable, Item, Table, Value, value};
+use lunarlight_config::toml::Value;
 
-use crate::edited::{document, table_of};
+use crate::edited::{put, read, table, tabled};
 
 /// The table every merge queue sits under.
-const QUEUES: &str = "merge_queues";
+pub(super) const QUEUES: &str = "merge_queues";
 
 /// A queue's keys, in the order they are written.
-pub(super) type Keys = Vec<(&'static str, Item)>;
-
-/// `text` as a key's value.
-pub(super) fn text(text: &str) -> Item {
-    value(text)
-}
-
-/// `names` as a key's list.
-pub(super) fn listed(names: &[String]) -> Value {
-    Value::Array(names.iter().collect::<Array>())
-}
-
-/// `pairs` as one inline table.
-pub(super) fn inline(pairs: Vec<(&str, Value)>) -> Value {
-    Value::InlineTable(pairs.into_iter().collect::<InlineTable>())
-}
+pub(super) type Keys = Vec<(&'static str, Value)>;
 
 /// The config `text` with `keys` as the merge queue `name`, its table
 /// emptied and refilled in place where it was written already.
 pub(super) fn placed(text: &str, name: &str, keys: &Keys) -> Result<String, String> {
-    let mut written = document(text)?;
-    let queues = table_of(written.as_table_mut(), QUEUES, true)?;
-    let mut fresh = Table::new();
-    let table = match queues.get_mut(name).and_then(Item::as_table_mut) {
-        Some(table) => {
-            table.clear();
-            table
-        }
-        None => &mut fresh,
-    };
-    for (key, item) in keys {
-        table.insert(key, item.clone());
+    let mut file = read(text)?;
+    tabled(&file, &[QUEUES])?;
+    let path = [QUEUES, name];
+    if matches!(file.get(&path), Some(Value::Table(_))) {
+        crate::worded(file.clear(&path))?;
     }
-    if !fresh.is_empty() {
-        queues.insert(name, Item::Table(fresh));
-    }
-    Ok(written.to_string())
+    put(&mut file, &path, &table(keys.iter().cloned()))?;
+    Ok(file.text().to_owned())
 }
 
 /// `keys` as the table of the merge queue `name`, alone.
