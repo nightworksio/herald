@@ -32,11 +32,6 @@ pub const MOST_TOKENS: u32 = 4096;
 /// The name the JSON schema an answer holds to is sent under.
 const SCHEMA_NAME: &str = "decisions";
 
-/// The base a chat server's and Bedrock's API is first made at, whose own
-/// constructor takes no base over plain HTTP away from this machine: each
-/// is moved to its model's base at once, which the config allowed.
-const MADE_AT: &str = "https://127.0.0.1";
-
 /// How a model is spoken to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Speaks {
@@ -287,11 +282,11 @@ impl Model {
     /// fragment, or its key is one no header carries as it is.
     pub fn api(&self) -> Result<Api, Error> {
         let api = match self.speaks {
-            Speaks::TypeSafe => self.reached(Api::typesafe())?,
-            Speaks::OpenAi => self.reached(Api::chat(MADE_AT)?)?,
-            Speaks::Anthropic => self.reached(Api::anthropic())?,
-            Speaks::Gemini => self.reached(Api::gemini())?,
-            Speaks::Bedrock => self.reached(Api::bedrock(MADE_AT)?)?,
+            Speaks::TypeSafe => self.keyed(Api::typesafe().at_allowing_http(&self.base)?)?,
+            Speaks::OpenAi => self.keyed(Api::chat_allowing_http(&self.base)?)?,
+            Speaks::Anthropic => self.keyed(Api::anthropic().at_allowing_http(&self.base)?)?,
+            Speaks::Gemini => self.keyed(Api::gemini().at_allowing_http(&self.base)?)?,
+            Speaks::Bedrock => self.keyed(Api::bedrock_allowing_http(&self.base)?)?,
             Speaks::WorkersAi => Api::workers_ai(),
             Speaks::Spin => Api::spin(),
         };
@@ -302,9 +297,8 @@ impl Model {
         })
     }
 
-    /// `api` at its base, with its key in its header.
-    fn reached(&self, api: Api) -> Result<Api, Error> {
-        let api = api.at_allowing_http(&self.base)?;
+    /// `api` with its key in its header.
+    fn keyed(&self, api: Api) -> Result<Api, Error> {
         let api = match &self.key {
             Some(key) => api.key(key.clone())?,
             None => api,
