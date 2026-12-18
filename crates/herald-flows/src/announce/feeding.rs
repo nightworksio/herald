@@ -273,7 +273,7 @@ impl<S: Store, C: lunarlight_clock::Clock, G: Signer, H> Run<'_, S, C, G, H> {
         let signature = signature(self.ports.signer, Algorithm::Ed25519, key, ready.message())
             .await
             .map_err(unprovable)?;
-        proved(&ready, &signature).map_err(unprovable)
+        Ok(proved(envelope.clone(), &ready, &signature))
     }
 }
 

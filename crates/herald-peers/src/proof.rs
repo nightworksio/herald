@@ -5,7 +5,7 @@
 
 use jiff::Timestamp;
 use lunarlight_json::Limits;
-use lunarlight_signature::proof::{self, Options, Shown, Unproved, Unproven};
+use lunarlight_signature::proof::{self, Options, PROOF, Shown, Unproved, Unproven};
 use serde_json::Value;
 
 /// How a value herald already holds is read back: whole, however long or
@@ -29,13 +29,14 @@ pub fn unproved(document: &Value, method: &str, created: Timestamp) -> Result<Un
     proof::unproved(&document.to_string(), &options, HELD)
 }
 
-/// `ready` carrying its proof, completed by `signature`, as a value.
-///
-/// # Errors
-///
-/// The proved text is deeper than `serde_json` reads.
-pub fn proved(ready: &Unproved, signature: &[u8]) -> Result<Value, serde_json::Error> {
-    serde_json::from_str(&ready.proved(signature))
+/// `document`, made ready as `ready`, carrying the proof `signature`
+/// completes in place of any it carried.
+#[must_use]
+pub fn proved(mut document: Value, ready: &Unproved, signature: &[u8]) -> Value {
+    if let Some(members) = document.as_object_mut() {
+        members.insert(PROOF.to_owned(), ready.proof(signature).to_serde());
+    }
+    document
 }
 
 /// The proof `document` carries, with the bytes its signature must be of:
