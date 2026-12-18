@@ -711,8 +711,8 @@ the decisions above say:
   covered twice are refused; `;key`, `;bs` and a field marked `;req` are
   read (a field of the request a response answers is missing, so such a
   signature has no base); a folded field line is unfolded; the target
-  URI's path and query are signed as sent, where `Address` read them,
-  and one naming a user is refused. A field `fields` cannot write in a
+  URI's path and query are signed as sent, its host and port as the URL
+  Standard writes them, and one naming a user or no host is refused. A field `fields` cannot write in a
   structured field (a key id past ASCII) is refused where it was
   written. The refusals are Lunarlight's words, but for `the message
   carries no signature tagged herald` and `the signature names no key`,
@@ -752,9 +752,11 @@ the decisions above say:
   the configured model's. Accepted by the owner (2026-12-17).
 - **Why a model gave no answer is `lunarlight_llm`'s.** It is a
   `lunarlight_llm::Error`, whose `Kind` names a refused key, a rate limit, a refusal, a cut-off answer and the rest in
-  Lunarlight's words. The `Infer` port takes a `lunarlight_llm::Inference`
-  and answers the bytes the host handed back or that error, a host's
-  thrown words read by `Inference::failed`. Nothing shows the words: the
+  Lunarlight's words. The `Infer` port is `lunarlight_llm`'s: it takes a
+  `lunarlight_llm::Inference` and answers the model's `Answer`, read within
+  the inference's limits and held to the schema by the host's adapter,
+  `lunarlight_llm_workers::WorkersAi` or `lunarlight_llm_spin::SpinLlm`,
+  or that error, a host's thrown words read by `Inference::failed`. Nothing shows the words: the
   board says `no model it asked answered` for every one. Accepted by the
   owner (2026-12-17).
 - **A base or a key no request can carry is refused before any run.** A
@@ -800,6 +802,60 @@ the decisions above say:
   cannot read (a block left open across a list item, an underline with
   no heading) is written as its literal text, every mark escaped, rather
   than as Markdown. Accepted by the owner (2026-12-18).
+- **A host's model is asked through Lunarlight's adapters.** Spin's
+  model is asked at the ask's temperature where it sets one, else at
+  `lunarlight_llm_spin::Sampling`'s 0.8, where herald always asked at
+  0.8; the tokens Spin counted are read; an error of Spin's interface
+  is written in its kebab-case name (`model-not-supported`,
+  `runtime-error: …`, `invalid-input: …`). An inference for Workers AI
+  that carries no inputs is refused as `unsupported`, where herald
+  refused it as a server error. Accepted by the owner (2026-12-18).
+- **Every AWS region is held to `lunarlight_aws::is_region`.** A
+  Bedrock model's region is checked by it when the config loads, as
+  `models.<name>.region: "<region>" is no region`, and herald-aws's
+  `region_refused`, which a DynamoDB store's region and the region herald
+  reads on AWS Lambda are checked by when they are read, is it too: the
+  signer at this pin refuses what `is_region` refuses. A region in upper
+  case, ending in `-` or longer than 63 bytes is refused, and the refusal
+  says to write it as AWS names it, in lower-case ASCII letters, digits
+  and `-`; before, such a region was taken there and every request for
+  it failed. Accepted by the owner (2026-12-18).
+- **A field's value is read as a signature covers it.** `Message::field`
+  (the entity tag an answer saying nothing changed is held to) and the
+  `Content-Digest` a request's and an answer's body is checked against
+  are read by `lunarlight_signature::message::combined`, which unfolds an
+  obsolete folded line into one space, where herald kept the line break.
+  The value then matches what the signature covers. A conforming HTTP
+  client sends no folded line. Accepted by the owner (2026-12-18).
+- **Spin's model with no prompt.** An inference for Spin's model that
+  carries no prompt is refused as `unsupported`, where herald refused it
+  as a server error, as it now refuses one for Workers AI that carries
+  no inputs. herald asks Spin's model only with a prompt. Accepted by the owner
+  (2026-12-18).
+
+- **A signature base names the host and port as a client sends them.**
+  `@target-uri` and `@authority` write the host as the URL Standard
+  does and leave out the scheme's default port, read as a number. The
+  signatures herald made at Lunarlight ab2f7b32 are kept in
+  `crates/herald-crypto/fixtures/signatures-made-at-lunarlight-ab2f7b32.test.json`
+  and read back by `crates/herald-crypto/tests/across_pins.rs`: Ed25519
+  requests and answers over URLs herald's config writes through
+  `Address` (a host, a port, a punycode host, an IPv6 host) and URLs
+  built from a `Host` header (with a query, a port, an upper-case host,
+  `:443`, a punycode host, an IPv6 host), and RSA ActivityPub
+  deliveries to inboxes `Address` reads. Every one of them verifies at
+  this pin, and this pin signs each byte for byte as ab2f7b32 did, so a
+  peer on older herald and one on this herald accept each other's
+  signatures over them. Two Ed25519 forms are signed otherwise:
+  `https://Bücher.example/…`, signed as `https://bücher.example/…`
+  before and as `https://xn--bcher-kva.example/…` here, and
+  `https://herald.example:0443/…`, signed with `:0443` before and with
+  no port here. A signature made before over either is refused here,
+  and one made here verifies here. An RSA delivery to either inbox is
+  signed as before, since `Address` wrote both hosts so at ab2f7b32
+  too. Those two forms reach a base only through a `Host` header holding
+  a non-ASCII host or `0443`. Accepted by the owner (2026-12-18),
+  after the cross-version test.
 
 - **Email boundaries are Lunarlight's.** A message's parts are divided
   by `=_alternative` where herald wrote `=_herald`, and Mailgun's form by
@@ -890,6 +946,12 @@ the decisions above say:
    Teams shows link targets raw; waits on Lunarlight owe 43, an option of
    `chat::Profile` that leaves the target as written, which herald takes
    at the next re-pin.
+2. **NodeInfo stays sorted.** `/nodeinfo/2.1` is written by herald
+   with `serde_json`, its members sorted, as before; Lunarlight's
+   `NodeInfo::to_json_with` writes them in the order NodeInfo's schema
+   lists them, so owe 36 is not taken. Decided by the owner (2026-12-18):
+   NodeInfo stays sorted; Lunarlight owes a sorted option. It waits on
+   Lunarlight owe 47, which herald takes at the next re-pin.
 
 ## Alternatives
 
