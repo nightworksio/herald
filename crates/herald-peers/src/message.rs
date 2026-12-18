@@ -5,7 +5,6 @@
 
 use std::fmt;
 
-use herald_core::Address;
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_crypto::Algorithm;
 use lunarlight_http::Headers;
@@ -48,12 +47,9 @@ impl Message<'_> {
     ///
     /// # Errors
     ///
-    /// As [`Input::base`], and [`BaseError::Target`] where a part derived
-    /// from the URL is covered and the URL is no address with a host.
+    /// As [`Input::base`]: [`BaseError::Target`] where a part derived from
+    /// the URL is covered and the URL names no host.
     pub fn base(&self, input: &Input) -> Result<Vec<u8>, BaseError> {
-        if input.components().iter().any(addressed) && Address::parse(self.url).is_none() {
-            return Err(BaseError::Target);
-        }
         let headers = Headers::received(self.fields.iter().cloned());
         let unsent = Headers::new();
         let request = |headers| Request {
@@ -70,19 +66,6 @@ impl Message<'_> {
             None => message::Message::Request(request(&headers)),
         };
         Ok(input.base(&message)?.expose().clone())
-    }
-}
-
-/// Whether `component` is derived from the request's URL.
-fn addressed(component: &Component) -> bool {
-    match component {
-        Component::Request(component) => addressed(component),
-        Component::TargetUri
-        | Component::Authority
-        | Component::Scheme
-        | Component::Path
-        | Component::Query => true,
-        _ => false,
     }
 }
 
