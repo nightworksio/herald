@@ -11,7 +11,7 @@ use lunarlight_signature::digest::{CONTENT_DIGEST, check};
 use lunarlight_signature::message::Component;
 
 use crate::answer::{Bounds, CONTENT_TYPE};
-use crate::message::{Message, Presented, Refusal, demands, joined, presented};
+use crate::message::{Message, Presented, Refusal, demands, presented};
 
 /// A peer's request.
 #[derive(Debug, Clone, Copy)]
@@ -90,7 +90,9 @@ impl Signed<'_> {
     ///
     /// Its digest is missing or of another body.
     pub fn digested(self) -> Result<Presented, Unrequested> {
-        let digests = joined(self.request.fields, CONTENT_DIGEST).unwrap_or_default();
+        let digests = message(&self.request)
+            .field(CONTENT_DIGEST)
+            .unwrap_or_default();
         if check(&digests, self.request.body, self.fields).is_err() {
             return Err(Unrequested::Undigested);
         }
@@ -106,13 +108,7 @@ impl Signed<'_> {
 /// Its signature is missing, unreadable, covers too little, carries no
 /// nonce or is not live.
 pub fn checked<'a>(request: &Request<'a>, bounds: Bounds) -> Result<Signed<'a>, Unrequested> {
-    let message = Message {
-        method: request.method,
-        url: request.url,
-        status: None,
-        fields: request.fields,
-    };
-    let shown = presented(&message, bounds.fields).map_err(Unrequested::Refused)?;
+    let shown = presented(&message(request), bounds.fields).map_err(Unrequested::Refused)?;
     let demanded = demanded();
     let demands = demands(
         &demanded,
@@ -128,6 +124,16 @@ pub fn checked<'a>(request: &Request<'a>, bounds: Bounds) -> Result<Signed<'a>, 
         fields: bounds.fields,
         shown,
     })
+}
+
+/// `request` as a message whose signature is read.
+const fn message<'a>(request: &Request<'a>) -> Message<'a> {
+    Message {
+        method: request.method,
+        url: request.url,
+        status: None,
+        fields: request.fields,
+    }
 }
 
 #[cfg(test)]
