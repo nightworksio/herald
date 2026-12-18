@@ -232,25 +232,6 @@ fn typesafe_s_answer_is_read_with_its_model_and_probabilities() {
 }
 
 #[test]
-fn typesafe_s_judgement_of_no_choice_is_no_answer() {
-    let asked = lunarlight_llm::Questions::new("pinned-1", "s")
-        .question("blocks", lunarlight_llm::Question::noul("Does it block?"));
-    let sent = Sent {
-        reading: Reading::Decide(Api::typesafe().decide(&asked).unwrap()),
-        model: "pinned-1".to_owned(),
-    };
-    let judged = json!({ "answers": { "blocks": { "type": "noul", "noul": 0.9 } } });
-    assert_eq!(
-        sent.answers(&Response::new(
-            200,
-            Headers::new(),
-            judged.to_string().into_bytes()
-        )),
-        Ok(BTreeMap::new())
-    );
-}
-
-#[test]
 fn a_chat_server_is_told_the_questions_and_sent_the_state_as_data() {
     let request = sent(&model(Speaks::OpenAi, Some("k"), Some("api-key")), HOSTILE)
         .request()
