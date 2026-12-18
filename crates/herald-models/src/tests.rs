@@ -303,14 +303,14 @@ fn a_chat_server_and_workers_ai_are_asked_in_the_format_their_config_names() {
 }
 
 #[test]
-fn only_a_chat_server_and_workers_ai_take_a_format() {
+fn only_a_chat_server_is_given_a_format_of_herald_s_own() {
     assert_eq!(Speaks::OpenAi.format(), Some(ChatFormat::JsonSchema));
-    assert_eq!(Speaks::WorkersAi.format(), Some(ChatFormat::SchemaAlone));
     for speaks in [
         Speaks::TypeSafe,
         Speaks::Anthropic,
         Speaks::Gemini,
         Speaks::Bedrock,
+        Speaks::WorkersAi,
         Speaks::Spin,
     ] {
         assert_eq!(speaks.format(), None, "{speaks:?}");
