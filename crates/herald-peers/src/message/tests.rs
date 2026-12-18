@@ -94,6 +94,11 @@ fn a_field_s_values_are_trimmed_and_joined_in_order_whatever_its_case() {
     let held = fields(&[("X-A", " one\t"), ("x-b", "other"), ("x-a", "two ")]);
     assert_eq!(request(&held).field("x-a").as_deref(), Some("one, two"));
     assert_eq!(request(&held).field("x-c"), None);
+    let folded = fields(&[("X-A", "one,\r\n two"), ("x-a", "three")]);
+    assert_eq!(
+        request(&folded).field("x-a").as_deref(),
+        Some("one, two, three")
+    );
 }
 
 #[test]

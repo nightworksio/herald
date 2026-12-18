@@ -36,11 +36,12 @@ pub struct Message<'a> {
 }
 
 impl Message<'_> {
-    /// Every line of the field `name`, each trimmed, joined by `, `, as a
-    /// signature covers it; nothing where it was not sent.
+    /// The field `name` as a signature covers it, as
+    /// [`message::combined`] reads it; nothing where it was not sent.
     #[must_use]
     pub fn field(&self, name: &str) -> Option<String> {
-        joined(self.fields, name)
+        let headers = Headers::received(self.fields.iter().cloned());
+        message::combined(&headers, name).map(|value| value.expose().to_string())
     }
 
     /// The signature base of the message `input` covers.
@@ -83,17 +84,6 @@ fn addressed(component: &Component) -> bool {
         | Component::Query => true,
         _ => false,
     }
-}
-
-/// Every value of the field `name` among `fields`, each trimmed, joined by
-/// `, `; nothing where it was not sent.
-pub(crate) fn joined(fields: &[(String, String)], name: &str) -> Option<String> {
-    let values: Vec<&str> = fields
-        .iter()
-        .filter(|(held, _)| held.eq_ignore_ascii_case(name))
-        .map(|(_, value)| value.trim_matches([' ', '\t']))
-        .collect();
-    (!values.is_empty()).then(|| values.join(", "))
 }
 
 /// What one of herald's signatures covers: the parts of the message, when
