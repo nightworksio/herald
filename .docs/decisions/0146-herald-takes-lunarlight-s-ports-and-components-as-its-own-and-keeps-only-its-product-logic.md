@@ -840,8 +840,8 @@ the decisions above say:
    reason (`Gmail refused it with 400: invalidArgument`, where herald
    named none), and a code may hold `_` where herald repeated letters and
    digits alone. Recommended: accept; a code is never a sentence.
-7. **Requests are written by Lunarlight.** Amazon SES is sent `Accept:
-   application/json`, so its signature signs
+7. **Requests are written by Lunarlight.** Every API is sent `Accept:
+   application/json`, so Amazon SES's signature signs
    `accept;content-type;host;x-amz-date`; Postmark is sent no `TextBody`
    where the text is empty beside HTML; JSON members stand in Lunarlight's
    order; Resend's idempotency key holds at most 255 bytes, where herald
