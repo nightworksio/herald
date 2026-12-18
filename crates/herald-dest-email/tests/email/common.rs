@@ -102,14 +102,8 @@ pub fn announced() -> Announcement {
     let mut announcement = sample::announcement();
     announcement.link = None;
     announcement.parts = vec![
-        Text {
-            body: "Added the gate".to_owned(),
-            html: None,
-        },
-        Text {
-            body: "more".to_owned(),
-            html: None,
-        },
+        Text::from_parts("Added the gate".to_owned(), None),
+        Text::from_parts("more".to_owned(), None),
     ];
     announcement
 }

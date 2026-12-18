@@ -161,7 +161,7 @@ pub(crate) fn announced(announcement: &Announcement, offers: Offers<'_>) -> Valu
     let wording = Wording::default();
     let mut body = vec![json!({
         "type": "TextBlock",
-        "text": announcement.title.shown(MARKUP).body,
+        "text": announcement.title.shown(MARKUP).body(),
         "size": "Large",
         "weight": "Bolder",
         "wrap": true,
@@ -170,8 +170,8 @@ pub(crate) fn announced(announcement: &Announcement, offers: Offers<'_>) -> Valu
         announcement
             .parts
             .first()
-            .filter(|part| !part.body.is_empty())
-            .map(|part| text(&part.body)),
+            .filter(|part| !part.body().is_empty())
+            .map(|part| text(part.body())),
     );
     let mut actions: Vec<Value> = announcement
         .buttons
@@ -244,7 +244,7 @@ pub(crate) fn chunk(announcement: &Announcement, index: u32, offers: Offers<'_>)
     }
     let part = announcement
         .part(index)
-        .map(|part| part.body.as_str())
+        .map(herald_core::Text::body)
         .unwrap_or_default();
     card(&[text(part)], Vec::new(), Vec::new())
 }

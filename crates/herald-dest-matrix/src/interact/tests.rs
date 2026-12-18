@@ -252,14 +252,8 @@ fn an_answer_is_threaded_under_the_command_unless_public_once_per_part() {
         named: Named::Carried,
     };
     let parts = [
-        Text {
-            body: "one".to_owned(),
-            html: Some("<p>one</p>".to_owned()),
-        },
-        Text {
-            body: "two".to_owned(),
-            html: None,
-        },
+        Text::from_parts("one".to_owned(), Some("<p>one</p>".to_owned())),
+        Text::from_parts("two".to_owned(), None),
     ];
     let threaded = interacting("").answered(&replying, &parts, false);
     assert_eq!(threaded.len(), 2);
@@ -310,10 +304,7 @@ fn an_answer_to_a_command_given_in_a_thread_replies_to_it_in_that_thread_public_
         thread: Some("$root".to_owned()),
         named: Named::Carried,
     };
-    let parts = [Text {
-        body: "one".to_owned(),
-        html: None,
-    }];
+    let parts = [Text::from_parts("one".to_owned(), None)];
     for public in [false, true] {
         let answered = interacting("").answered(&replying, &parts, public);
         assert_eq!(

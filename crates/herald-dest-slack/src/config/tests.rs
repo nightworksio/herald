@@ -304,10 +304,7 @@ fn commands_are_answered_through_the_response_url_they_came_with() {
     let reply = Reply {
         url: Secret::named("response", "https://hooks.slack.test/1"),
     };
-    let parts = [Text {
-        body: "one".to_owned(),
-        html: None,
-    }];
+    let parts = [Text::from_parts("one".to_owned(), None)];
     assert_eq!(Interacts::api(&interacting), interacting.hooks());
     assert_eq!(Interacts::api(&interacting), "https://slack.test");
     assert_eq!(

@@ -57,10 +57,7 @@ fn refused() -> Response {
 }
 
 fn text() -> Text {
-    Text {
-        body: LINE.to_owned(),
-        html: None,
-    }
+    Text::from_parts(LINE.to_owned(), None)
 }
 
 fn telling<'a>(text: &'a Text, post: &'a str, line: ActLine) -> Telling<'a> {

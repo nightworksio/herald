@@ -154,14 +154,14 @@ fn type_named(named: &str) -> [(&'static str, &str); 1] {
 fn announced() -> Announcement {
     let mut announcement = sample::announcement();
     announcement.parts = vec![
-        Text {
-            body: "Added the gate".to_owned(),
-            html: Some("<p>Added the gate</p>".to_owned()),
-        },
-        Text {
-            body: "- more".to_owned(),
-            html: Some("<ul><li>more</li></ul>".to_owned()),
-        },
+        Text::from_parts(
+            "Added the gate".to_owned(),
+            Some("<p>Added the gate</p>".to_owned()),
+        ),
+        Text::from_parts(
+            "- more".to_owned(),
+            Some("<ul><li>more</li></ul>".to_owned()),
+        ),
     ];
     announcement
 }
@@ -244,10 +244,7 @@ fn a_link_that_is_no_web_address_is_left_out_and_an_ampersand_is_written_for_htm
     announcement.link = Some("javascript:alert(1)".to_owned());
     sent(&email(), &http, &Step::Post, &announcement);
     announcement.link = Some("https://example.org/?a=1&b=2".to_owned());
-    announcement.parts[0] = Text {
-        body: String::new(),
-        html: Some(String::new()),
-    };
+    announcement.parts[0] = Text::from_parts(String::new(), Some(String::new()));
     sent(&email(), &http, &Step::Post, &announcement);
     let bodies = http.bodies();
     assert_eq!(

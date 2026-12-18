@@ -73,13 +73,13 @@ fn content(announcement: &Announcement) -> String {
     let title = announcement.title.shown(super::deliver::ACTOR_MARKUP);
     let mut html = vec![format!(
         "<p><strong>{}</strong></p>",
-        title.html.as_deref().unwrap_or_default().trim_end()
+        title.html().unwrap_or_default().trim_end()
     )];
     html.extend(
         announcement
             .parts
             .iter()
-            .filter_map(|part| part.html.clone())
+            .filter_map(|part| part.html().map(str::to_owned))
             .filter(|part| !part.is_empty()),
     );
     if let Some(link) = &announcement.link {

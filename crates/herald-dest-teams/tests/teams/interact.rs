@@ -490,10 +490,7 @@ fn a_message_not_addressed_to_the_bot_or_from_no_member_it_can_name_asks_nothing
 }
 
 fn part(body: &str) -> Text {
-    Text {
-        body: body.to_owned(),
-        html: None,
-    }
+    Text::from_parts(body.to_owned(), None)
 }
 
 #[test]

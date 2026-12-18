@@ -113,7 +113,7 @@ fn an_event_is_announced_with_its_key_title_parts_thread_and_link() {
         announcement
             .parts
             .iter()
-            .map(|part| part.body.as_str())
+            .map(Text::body)
             .collect::<Vec<_>>(),
         ["Added\n\n- the gate"]
     );
@@ -247,7 +247,7 @@ fn a_part_is_cut_where_its_destination_says_it_no_longer_fits() {
             candidate.link.map(ToOwned::to_owned),
             candidate.first,
         ));
-        !candidate.text.body.contains("\n\n")
+        !candidate.text.body().contains("\n\n")
     };
     let announcement = announce(
         (&event()).into(),
@@ -263,7 +263,7 @@ fn a_part_is_cut_where_its_destination_says_it_no_longer_fits() {
         announcement
             .parts
             .iter()
-            .map(|part| part.body.as_str())
+            .map(Text::body)
             .collect::<Vec<_>>(),
         ["Added", "- the gate"]
     );
@@ -288,10 +288,7 @@ fn a_profile_fits_a_first_part_to_its_text_and_a_later_one_to_its_followup() {
         ..WIDE
     };
     let marks = marks();
-    let text = Text {
-        body: "four".to_owned(),
-        html: None,
-    };
+    let text = Text::from_parts("four".to_owned(), None);
     let candidate = |first| Candidate {
         title: "",
         marks: &marks,
@@ -323,7 +320,7 @@ fn an_announcement_is_written_with_its_destination_s_symbols() {
         &links(),
     )
     .unwrap();
-    assert_eq!(announcement.parts[0].body, "Added\n\n* the gate");
+    assert_eq!(announcement.parts[0].body(), "Added\n\n* the gate");
 }
 
 #[test]

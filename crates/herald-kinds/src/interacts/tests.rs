@@ -166,10 +166,7 @@ fn where_an_answer_goes_is_its_kinds_own_and_equal_only_to_the_same_place() {
     assert_eq!(replying.of::<u8>(), None);
     assert_eq!(format!("{replying:?}"), "\"https://answers.example\"");
     let interacted = Interacted::new(Plain("https://plain.example"));
-    let parts = [Text {
-        body: "said".to_owned(),
-        html: None,
-    }];
+    let parts = [Text::from_parts("said".to_owned(), None)];
     assert_eq!(interacted.answered(&replying, &parts, false).len(), 1);
     assert_eq!(interacted.answered(&Replying::new(7_u8), &parts, false), []);
     let asked = Asked {
@@ -230,10 +227,7 @@ fn an_optional_secret_is_read_only_where_one_is_named() {
 #[test]
 fn an_answer_to_a_press_with_a_button_is_answered_as_any_where_answers_carry_none() {
     let place = Replying::new("https://plain.example/answer");
-    let parts = [Text {
-        body: "one".to_owned(),
-        html: None,
-    }];
+    let parts = [Text::from_parts("one".to_owned(), None)];
     let button = AnswerButton {
         id: "herald:rerun:x:done".to_owned(),
         label: "Done".to_owned(),

@@ -18,6 +18,7 @@ lunarlight-csv.workspace = true
 lunarlight-glob.workspace = true
 lunarlight-http.workspace = true
 lunarlight-lines.workspace = true
+lunarlight-markdown = { workspace = true, features = ["parse"] }
 lunarlight-token.workspace = true
 lunarlight-units.workspace = true
 lunarlight-url.workspace = true
@@ -25,7 +26,6 @@ lunarlight-version.workspace = true
 lunarlight-webhook = { workspace = true, features = ["id-token"] }
 lunarlight-xml.workspace = true
 minijinja.workspace = true
-pulldown-cmark.workspace = true
 regex.workspace = true
 schemars.workspace = true
 serde.workspace = true

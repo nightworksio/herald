@@ -14,7 +14,7 @@ fn each_route_renders_the_event_as_its_destination_would_show_it() {
     let announcement = previewed[0].rendered.as_ref().unwrap();
     assert_eq!(announcement.title.plain(), "📦 php-mutation-gate v1");
     assert_eq!(announcement.thread.as_deref(), Some("v1"));
-    assert_eq!(announcement.parts[0].body, "## Added");
+    assert_eq!(announcement.parts[0].body(), "## Added");
     assert_eq!(
         preview(&config, &event("v1"), Some(&RouteId::new("elsewhere"))),
         []
@@ -32,7 +32,7 @@ fn a_route_whose_destination_cannot_be_reached_is_cut_by_its_own_profile() {
     unreached.destinations.clear();
     let previewed = preview(&unreached, &event("v1"), None);
     assert_eq!(
-        previewed[0].rendered.as_ref().unwrap().parts[0].body,
+        previewed[0].rendered.as_ref().unwrap().parts[0].body(),
         "## Added"
     );
     assert_eq!(previewed, preview(&config, &event("v1"), None));
@@ -58,10 +58,10 @@ fn each_route_that_groups_renders_the_events_as_one_group_led_by_its_lead() {
     assert_eq!(announcement.project, "core");
     assert!(
         announcement.parts[0]
-            .body
+            .body()
             .starts_with("core with notes and cli with notes"),
         "{}",
-        announcement.parts[0].body
+        announcement.parts[0].body()
     );
     let only = Some(RouteId::new("train"));
     assert_eq!(

@@ -29,7 +29,7 @@
   <text x="32" y="400" xml:space="preserve">- a sample change</text>
   <text x="32" y="420" xml:space="preserve">- a sample change</text>
   <text x="32" y="440" xml:space="preserve">- a sample change</text>
-  <text x="32" y="460" xml:space="preserve">… 204 more lines</text>
+  <text x="32" y="460" xml:space="preserve">… 209 more lines</text>
   <rect x="32" y="476" width="104" height="20" rx="4" fill="#ffffff" stroke="#8c959f"/>
   <text x="84" y="491" class="button" text-anchor="middle">milestone</text>
   <rect x="16" y="528" width="688" height="412" rx="6" fill="#ffffff" stroke="#d0d7de"/>
@@ -95,5 +95,5 @@
   <text x="32" y="1740" xml:space="preserve">- a sample change</text>
   <text x="32" y="1760" xml:space="preserve">- a sample change</text>
   <text x="32" y="1780" xml:space="preserve">… 93 more lines</text>
-  <text x="16" y="1832" class="cut">… 14 more messages</text>
+  <text x="16" y="1832" class="cut">… 13 more messages</text>
 </svg>

@@ -564,8 +564,8 @@ const fn cannot(step: &Step) -> Declined {
 /// message's plain text and HTML: the first part followed by the web link,
 /// which the HTML links and shows.
 fn bodies(text: Option<&Text>, part: u32, link: Option<&str>) -> (String, Option<String>) {
-    let mut plain = text.map(|text| text.body.clone()).unwrap_or_default();
-    let mut html = text.and_then(|text| text.html.clone());
+    let mut plain = text.map(|text| text.body().to_owned()).unwrap_or_default();
+    let mut html = text.and_then(|text| text.html().map(str::to_owned));
     if let Some(link) = link.filter(|link| part == 0 && web_url(link)) {
         let safe = safe_url(link);
         let shown = xml::Escape::new()

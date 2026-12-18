@@ -99,22 +99,19 @@ fn text_of(announcement: &Announcement, part: u32) -> String {
         0 => first(announcement),
         chunk => announcement
             .part(chunk)
-            .map(|part| part.body.clone())
+            .map(|part| part.body().to_owned())
             .unwrap_or_default(),
     }
 }
 
 fn first(announcement: &Announcement) -> String {
-    let title = announcement
-        .title
-        .shown(crate::mastodon::MASTODON_MARKUP)
-        .body;
-    let text = announcement.parts.first().map(|part| part.body.as_str());
+    let title = announcement.title.shown(crate::mastodon::MASTODON_MARKUP);
+    let text = announcement.parts.first().map(herald_core::Text::body);
     let link = announcement
         .link
         .as_deref()
         .map(|link| announcement.marks.on(link));
-    [Some(title.as_str()), text, link.as_deref()]
+    [Some(title.body()), text, link.as_deref()]
         .into_iter()
         .flatten()
         .filter(|part| !part.is_empty())

@@ -255,10 +255,7 @@ fn commands_are_answered_in_the_room_they_were_given_in() {
         thread: None,
         named: interact::Named::Answer("$answer".to_owned()),
     };
-    let parts = [Text {
-        body: "one".to_owned(),
-        html: None,
-    }];
+    let parts = [Text::from_parts("one".to_owned(), None)];
     let answered = Interacts::answered(&pushed, &Replying::new(replying.clone()), &parts, true);
     assert_eq!(
         answered,

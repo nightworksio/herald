@@ -165,10 +165,7 @@ fn a_card_past_what_a_message_holds_is_refused_before_it_is_sent() {
 fn a_card_with_no_button_shows_its_link_and_an_empty_part_writes_no_text() {
     let mut announcement = sample::announcement();
     announcement.buttons = Vec::new();
-    announcement.parts = vec![Text {
-        body: String::new(),
-        html: None,
-    }];
+    announcement.parts = vec![Text::from_parts(String::new(), None)];
     let recorder = Recorder::new(Answering);
     assert_eq!(
         send(&teams(), &recorder, &Step::Post, &announcement),

@@ -40,10 +40,10 @@ fn a_step_is_told_as_a_notice_in_the_post_s_thread_its_html_beside_its_text() {
         headers: lunarlight_http::Headers::new(),
         body: Some(json!({ "event_id": "$told" }).to_string().into_bytes()),
     }]);
-    let text = Text {
-        body: "o/r#7 was re-run by ada".to_owned(),
-        html: Some("<p>o/r#7 was re-run by ada</p>".to_owned()),
-    };
+    let text = Text::from_parts(
+        "o/r#7 was re-run by ada".to_owned(),
+        Some("<p>o/r#7 was re-run by ada</p>".to_owned()),
+    );
     let sent = pollster::block_on(
         matrix()
             .tell(&http, telling(&text, POST, ActLine::Thread))
@@ -79,10 +79,7 @@ fn a_step_is_told_as_a_notice_in_the_post_s_thread_its_html_beside_its_text() {
 #[test]
 fn a_line_matrix_has_none_of_is_not_tried_and_an_unusable_post_is_refused() {
     let http = ScriptedHttp::new(Vec::new());
-    let text = Text {
-        body: "line".to_owned(),
-        html: None,
-    };
+    let text = Text::from_parts("line".to_owned(), None);
     for line in [ActLine::Channel, ActLine::Reply, ActLine::None] {
         assert!(matrix().tell(&http, telling(&text, POST, line)).is_none());
     }

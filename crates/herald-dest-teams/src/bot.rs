@@ -297,7 +297,7 @@ impl Bot {
         };
         Some(
             url.map_err(|declined| declined.to_string())
-                .and_then(|url| Self::sent(Method::Post, url, Some(&answer(&telling.text.body)))),
+                .and_then(|url| Self::sent(Method::Post, url, Some(&answer(telling.text.body())))),
         )
     }
 

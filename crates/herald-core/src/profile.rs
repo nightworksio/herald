@@ -1,3 +1,8 @@
+use lunarlight_markdown::chat;
+pub use lunarlight_markdown::chat::{Escape, Fences, Links, Measure};
+
+use crate::symbols::Symbols;
+
 /// The markup a destination renders, as data: how its text is escaped,
 /// how links, headings, emphasis, code and list items are written, and
 /// whether HTML is written beside a plain body.
@@ -22,32 +27,49 @@ pub struct Markup {
     pub pills: Option<&'static str>,
 }
 
-/// How text is escaped, and inline code written.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Escape {
-    /// Every ASCII punctuation mark but `@` behind a backslash, each sigil
-    /// broken from what follows; inline code fenced in backticks.
-    Backslash,
-    /// `&`, `<` and `>` written as entities; inline code fenced in one
-    /// backtick where it holds none.
-    Entities,
-    /// Nothing escaped and nothing fenced: every mention and markup
-    /// character neutralised.
-    Neutral,
-}
-
-/// How a link is written.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Links {
-    /// Its text, then its target in parentheses and angle brackets.
-    Bracketed,
-    /// Its target and its text in angle brackets, split by a pipe.
-    Piped,
-    /// Its text, then its target spelled out in parentheses.
-    Spelled,
-    /// Its text, then in parentheses its target, linked under its own
-    /// target as Markdown writes a link.
-    Shown,
+impl Markup {
+    /// The markup as Lunarlight writes it, with `symbols` where it has
+    /// none of its own; a piece no part holds is cut rather than refused.
+    /// A markup that escapes entities writes its mentions in angle
+    /// brackets, which it escapes, so it breaks no sigil.
+    #[must_use]
+    pub fn chat(&self, symbols: Symbols) -> chat::Profile {
+        let heading = match self.heading {
+            Heading::Hashes(most) => chat::Heading::Hashes(most),
+            Heading::Wrapped(mark) => chat::Heading::Wrapped(mark.to_owned()),
+            Heading::Bare => chat::Heading::Bare,
+        };
+        let bullet = match self.bullet {
+            Bullet::Fixed(marker) => marker.to_owned(),
+            Bullet::Symbol(bullet) => format!("{} ", symbols.bullet.unwrap_or(bullet)),
+        };
+        let mut profile = chat::Profile::new(self.escape, self.links)
+            .heading(heading)
+            .fences(self.fences)
+            .bullet(&bullet)
+            .tasks(&symbols.done.to_string(), &symbols.todo.to_string())
+            .rule(&symbols.rule.to_string().repeat(3))
+            .last_resort(chat::LastResort::Cut);
+        if !self.marks.emphasis.is_empty() {
+            profile = profile.emphasis(self.marks.emphasis);
+        }
+        if !self.marks.strong.is_empty() {
+            profile = profile.strong(self.marks.strong);
+        }
+        if !self.marks.strike.is_empty() {
+            profile = profile.strike(self.marks.strike);
+        }
+        if let Some(pills) = self.pills {
+            profile = profile.mentions(pills);
+        }
+        if self.html {
+            profile = profile.html();
+        }
+        if self.escape == Escape::Entities {
+            profile = profile.sigils(&[]);
+        }
+        profile
+    }
 }
 
 /// How a heading is written.
@@ -61,7 +83,8 @@ pub enum Heading {
     Bare,
 }
 
-/// The marks around emphasis, strong text and struck text.
+/// The marks around emphasis, strong text and struck text; an empty mark
+/// writes none.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Emphases {
     /// Around emphasis.
@@ -72,17 +95,6 @@ pub struct Emphases {
     pub strike: &'static str,
 }
 
-/// How a code block is fenced.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Fences {
-    /// In backticks, naming its language.
-    Labelled,
-    /// In backticks.
-    Bare,
-    /// Not at all.
-    None,
-}
-
 /// How a list item without a number starts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Bullet {
@@ -90,15 +102,6 @@ pub enum Bullet {
     Fixed(&'static str),
     /// With the symbols' bullet, else this one.
     Symbol(char),
-}
-
-/// How a destination counts the length of a text.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Measure {
-    /// In characters.
-    Chars,
-    /// In bytes of UTF-8.
-    Bytes,
 }
 
 /// How long the parts of an announcement may be on a destination.
@@ -231,7 +234,7 @@ pub struct Profile {
     /// What it can do beyond posting.
     pub features: Features,
     /// The characters it writes where its markup has none.
-    pub symbols: crate::symbols::Symbols,
+    pub symbols: Symbols,
 }
 
 impl Features {

@@ -649,7 +649,7 @@ impl Interacts for Interacting {
             .iter()
             .filter_map(|part| {
                 Measured::Utf16(BOT_MESSAGE)
-                    .fitted(answer(&part.body).to_string())
+                    .fitted(answer(part.body()).to_string())
                     .ok()
             })
             .map(|body| {

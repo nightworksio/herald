@@ -81,7 +81,7 @@ pub(super) fn entries(out: &mut String, told: &[Told]) {
             HTML.escape(&entry.feed),
         );
         if let Some(notes) = convert(&entry.notes, NOTES)
-            .html
+            .html()
             .filter(|notes| !notes.is_empty())
         {
             let open = if at == 0 { " open" } else { "" };

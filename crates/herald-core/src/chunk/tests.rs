@@ -12,7 +12,7 @@ fn room(first: usize, rest: usize) -> Room {
 }
 
 fn bodies(parts: &[Text]) -> Vec<&str> {
-    parts.iter().map(|part| part.body.as_str()).collect()
+    parts.iter().map(Text::body).collect()
 }
 
 #[test]
@@ -36,6 +36,18 @@ fn blocks_are_packed_into_parts_with_the_first_part_roomier() {
         bodies(&chunk(markdown, PLAIN, room(10, 4))),
         ["aaaa\n\nbbbb", "cccc", "dddd"]
     );
+}
+
+#[test]
+fn a_fit_told_apart_for_the_first_part_gives_it_its_own_room() {
+    let fits = |text: &Text, first: bool| text.size(Measure::Chars) <= if first { 10 } else { 4 };
+    let parts = chunk_in(
+        "aaaa\n\nbbbb\n\ncccc",
+        PLAIN,
+        crate::Symbols::DEFAULT,
+        &fits,
+    );
+    assert_eq!(bodies(&parts), ["aaaa\n\nbbbb", "cccc"]);
 }
 
 #[test]
@@ -70,7 +82,7 @@ fn a_grapheme_longer_than_a_part_is_cut_between_its_characters() {
     assert_eq!(
         parts
             .iter()
-            .map(|part| part.body.chars().count())
+            .map(|part| part.body().chars().count())
             .collect::<Vec<_>>(),
         [4, 4, 2]
     );
@@ -96,14 +108,14 @@ fn a_code_block_whose_opening_fits_only_with_no_code_loses_its_language() {
     let parts = chunk(&markdown, MATRIX, room(64, 64));
     assert_eq!(bodies(&parts), ["let a = 1;", "let b = 2;"]);
     assert_eq!(
-        parts[0].html.as_deref(),
+        parts[0].html(),
         Some("<pre><code>let a = 1;\n</code></pre>")
     );
-    assert!(parts.iter().all(|part| size(part, Measure::Chars) <= 64));
+    assert!(parts.iter().all(|part| part.size(Measure::Chars) <= 64));
     let markdown = format!("```{}\na\n<\n```", "x".repeat(18));
     let parts = chunk(&markdown, MATRIX, room(64, 64));
     assert_eq!(bodies(&parts), ["a\n<"]);
-    assert!(parts.iter().all(|part| size(part, Measure::Chars) <= 64));
+    assert!(parts.iter().all(|part| part.size(Measure::Chars) <= 64));
 }
 
 #[test]
@@ -145,20 +157,11 @@ fn a_rule_between_blocks_is_a_block_of_its_own() {
 
 #[test]
 fn length_is_counted_as_the_destination_counts_it_html_included() {
-    let text = Text {
-        body: "é".to_owned(),
-        html: Some("<p>é</p>".to_owned()),
-    };
-    assert_eq!(size(&text, Measure::Chars), 1 + 8);
-    assert_eq!(size(&text, Measure::Bytes), 2 + 9);
+    let text = Text::from_parts("é".to_owned(), Some("<p>é</p>".to_owned()));
+    assert_eq!(text.size(Measure::Chars), 1 + 8);
+    assert_eq!(text.size(Measure::Bytes), 2 + 9);
     assert_eq!(
-        size(
-            &Text {
-                body: "é".to_owned(),
-                html: None
-            },
-            Measure::Bytes
-        ),
+        Text::from_parts("é".to_owned(), None).size(Measure::Bytes),
         2
     );
 }
@@ -175,7 +178,7 @@ fn matrix_parts_are_measured_with_their_html() {
         },
     );
     assert_eq!(bodies(&parts), ["one", "two"]);
-    assert_eq!(parts[0].html.as_deref(), Some("<p>one</p>"));
+    assert_eq!(parts[0].html(), Some("<p>one</p>"));
 }
 
 fn word() -> impl Strategy<Value = String> {
@@ -197,9 +200,9 @@ proptest! {
         let parts = chunk(&markdown, PLAIN, room(first, rest));
         for (index, part) in parts.iter().enumerate() {
             let limit = if index == 0 { first } else { rest };
-            prop_assert!(size(part, Measure::Chars) <= limit, "part {} is {:?}", index, part.body);
+            prop_assert!(part.size(Measure::Chars) <= limit, "part {} is {:?}", index, part.body());
         }
-        let words: Vec<&str> = parts.iter().flat_map(|part| part.body.split_whitespace()).collect();
+        let words: Vec<&str> = parts.iter().flat_map(|part| part.body().split_whitespace()).collect();
         let expected: Vec<&str> = paragraphs.iter().flatten().map(String::as_str).collect();
         prop_assert_eq!(words, expected);
     }
@@ -211,8 +214,8 @@ proptest! {
     ) {
         let markdown = format!("```\n{}\n```", lines.join("\n"));
         for part in chunk(&markdown, DISCORD, room(limit, limit)) {
-            prop_assert!(part.body.starts_with("```\n") && part.body.ends_with("\n```"), "{:?}", part.body);
-            prop_assert!(size(&part, Measure::Chars) <= limit, "{:?}", part.body);
+            prop_assert!(part.body().starts_with("```\n") && part.body().ends_with("\n```"), "{:?}", part.body());
+            prop_assert!(part.size(Measure::Chars) <= limit, "{:?}", part.body());
         }
     }
 }
@@ -227,7 +230,7 @@ fn a_paragraph_that_only_looks_like_a_fence_is_cut_as_a_paragraph() {
     };
     for (index, part) in chunk(text, MATRIX, room).iter().enumerate() {
         let limit = if index == 0 { room.first } else { room.rest };
-        assert!(size(part, room.measure) <= limit, "part {index}: {part:?}");
+        assert!(part.size(room.measure) <= limit, "part {index}: {part:?}");
     }
 }
 
@@ -243,34 +246,10 @@ fn a_long_body_on_one_line_is_cut_in_time_near_linear_in_its_length() {
         let parts = cut
             .recv_timeout(std::time::Duration::from_secs(10))
             .unwrap();
-        assert!(parts.iter().all(|part| part.body.chars().count() <= 2_000));
-    }
-}
-
-#[test]
-fn the_longest_count_that_fits_is_found_whatever_the_count() {
-    for fitting in 0..=9 {
-        assert_eq!(longest(9, &|count| count <= fitting), fitting);
-    }
-    assert_eq!(longest(0, &|_| false), 0);
-}
-
-#[test]
-fn the_longest_count_is_found_in_tries_logarithmic_in_the_count() {
-    for available in [1, 9, 1_000, 1 << 40] {
-        for fitting in [0, 1, available / 3, available - 1, available] {
-            let tries = std::cell::Cell::new(0);
-            let found = longest(available, &|count| {
-                tries.set(tries.get() + 1);
-                count <= fitting
-            });
-            assert_eq!(found, fitting);
-            let bits = available.bit_width();
-            assert!(
-                tries.get() <= 2 * bits + 1,
-                "{available} {fitting}: {}",
-                tries.get()
-            );
-        }
+        assert!(
+            parts
+                .iter()
+                .all(|part| part.body().chars().count() <= 2_000)
+        );
     }
 }

@@ -945,6 +945,7 @@ deployment to matrix, sample deployment (long):
   chunk 3: no request
   chunk 4: no request
   chunk 5: no request
+  chunk 6: no request
 … cut here; `herald preview --destination matrix --kind deployment --sample long --format wire` prints it all
 ```
 

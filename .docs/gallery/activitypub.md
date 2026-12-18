@@ -1123,7 +1123,7 @@ deployment to activitypub, sample deployment (long):
       "cc": [
         "https://herald.example/users/herald/followers"
       ],
-      "content": "<p><strong>sample-project: Deployment of v1.2.0 to production succeeded</strong></p>\n<ul>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</…
+      "content": "<p><strong>sample-project: Deployment of v1.2.0 to production succeeded</strong></p>\n<ul>\n<li><p>a sample change</p></li>\n<li><p>a sample change</p></li>\n<li><p>a sample change</p></li>\n<li><p>a sample change</p></li>\n<li><p>a sample change</p></li>\n<li><p>a sample change</p></li>\n<li><p>a sample change</p></li>\n<li><p>a sample change</p></li>\n<li><p>a sample change</p></li>\n<li><p>a sample change</p></li>\n<li><p>a sample change</p></li>\n<li><p>a sample change</p></li>\n<li><p>a sample change</p></li>\n<li><p>a sample change</p></li>\n<li><p>a sample change</p></…
       "id": "https://herald.example/users/herald/notes/40d6bc55f3bcba2818880ffcc505c4cdc67aa6c444776ba2f5687096529668a3",
       "published": "2026-10-31T12:00:00Z",
       "sensitive": false,

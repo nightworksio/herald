@@ -106,7 +106,7 @@ pub use bump::{
     Bump, BumpPattern, BumpSize, Bumped, Bumper, Moved, bumped, dependabot, read_bump, read_moved,
 };
 pub use chosen::{Chosen, Matches};
-pub use chunk::{Room, chunk, size};
+pub use chunk::{Room, chunk};
 pub use claim_pattern::ClaimPattern;
 pub use credentials::{basic, bot_or_webhook};
 pub use cursor::{Cursor, Polled, Proof, Tombstone, Unheld, fresh, fresh_since};
@@ -161,7 +161,7 @@ pub use lines::Lines;
 pub use link_key::LinkKey;
 pub use listing::quoted_list;
 pub use marker::{Marker, Marks};
-pub use markup::{LINK_SCHEMES, Text, convert, escaped, literal};
+pub use markup::{Text, convert, escaped, literal};
 pub use matching::Match;
 pub use members::{
     Delivered, EventsRead, KEEP_MEMBERS, Listed, Listing, MOST_LISTED, MOST_MEMBERS,

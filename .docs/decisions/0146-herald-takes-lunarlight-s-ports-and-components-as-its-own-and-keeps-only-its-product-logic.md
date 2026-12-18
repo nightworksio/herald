@@ -776,6 +776,40 @@ the decisions above say:
   absent; `json_object`; or `told`. Every other kind holds the answer
   its own way, and a config giving it `response_format` does not load.
   Decided by the owner (2026-12-17).
+- **A chat's Markdown is written by `lunarlight_markdown::chat`.** Each
+  destination's `Markup` is described to Lunarlight's `Profile`, with the
+  destination's symbols, and a piece no part holds is cut rather than
+  refused (`LastResort::Cut`). A markup that escapes entities, Slack's,
+  breaks no sigil, as herald's did not. The Markdown is read by
+  Lunarlight's parser in place of `pulldown-cmark`.
+- **HTML is written as Lunarlight's renderer writes it.** In Matrix's
+  `formatted_body` and an ActivityPub note's `content`, a code block's
+  last line has no line end before `</code>`, and a nested list closes
+  as `</ul></li>` on one line. Accepted by the owner (2026-12-18).
+- **A long text is cut where Lunarlight cuts it.** A list or a quote too
+  long for one part is cut between its items, and each part holds as
+  much as fits, so a long text is sent in other parts than before, and
+  sometimes in more or fewer: the gallery's long deployment fills each
+  Mastodon reply with 27 list items where it held 20, and is sent to
+  Matrix in one message more. A list is read as one list across its
+  parts, so a list with a blank line between any two items is a loose
+  list, and its HTML writes each item in a paragraph. Accepted by the
+  owner (2026-12-18).
+- **Markdown Lunarlight refuses is shown as it is.** A body over 256 KiB,
+  nested deeper than 128, or holding one of the two shapes its parser
+  cannot read (a block left open across a list item, an underline with
+  no heading) is written as its literal text, every mark escaped, rather
+  than as Markdown. Accepted by the owner (2026-12-18).
+
+### Open for the owner
+
+1. **Teams shows a link's target escaped.** Under `Links::Shown` with
+   backslash escapes, a link's shown target is escaped as text is:
+   `([https\:\/\/example\.org\/a\_b](https://example.org/a_b))`,
+   where herald wrote the target raw. Decided by the owner (2026-12-18):
+   Teams shows link targets raw; waits on Lunarlight owe 43, an option of
+   `chat::Profile` that leaves the target as written, which herald takes
+   at the next re-pin.
 
 ## Alternatives
 
