@@ -258,6 +258,7 @@ dependencies = [
  "herald-store-git-branch",
  "herald-wire",
  "jiff",
+ "lunarlight-aws",
  "lunarlight-egress",
  "lunarlight-files",
  "lunarlight-http",

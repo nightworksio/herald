@@ -270,6 +270,7 @@ const STORES: &[&str] = &[
 /// The outside crates the config layer may name.
 const CONFIG: &[&str] = &[
     "jiff",
+    "lunarlight-aws",
     "lunarlight-egress",
     "lunarlight-files",
     "lunarlight-http",

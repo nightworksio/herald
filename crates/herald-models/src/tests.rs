@@ -770,20 +770,3 @@ fn every_preset_is_named_once() {
     assert_eq!(named("openai").and_then(|preset| preset.header), None);
     assert_eq!(named("nothing"), None);
 }
-
-#[test]
-fn a_region_is_written_as_aws_writes_its_name() {
-    for region in ["eu-west-1", "us-gov-west-1", "cn-north-1", "eusc-de-east-1"] {
-        assert!(bedrock::region(region), "{region}");
-    }
-    for region in [
-        "",
-        "EU-west-1",
-        "1-west",
-        "eu/west",
-        "eu_west",
-        "eu-west-1.",
-    ] {
-        assert!(!bedrock::region(region), "{region}");
-    }
-}
