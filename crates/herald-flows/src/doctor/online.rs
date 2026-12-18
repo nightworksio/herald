@@ -18,12 +18,13 @@ use crate::Connected;
 use crate::acting::{Claim, Claimant, Claimed};
 use crate::installations::{Kept, refreshed_by};
 use crate::prepare::PreparedSource;
-use crate::prepare::signs_as_actor;
+use crate::prepare::{signs_as_actor, unsendable};
 
-/// Each ActivityPub actor's key and each of the instance's keys in `config`
-/// that is set here, read through `secrets` and loaded through `signer`: a
-/// mistake where an instance key is no Ed25519 key, or where an actor's
-/// cannot sign as the actor.
+/// Each ActivityPub actor's key, each of the instance's keys and each
+/// model's key in `config` that is set here, read through `secrets` and
+/// loaded through `signer`: a mistake where an instance key is no Ed25519
+/// key, where an actor's cannot sign as the actor, or where a model's is
+/// one no header carries as it is.
 pub async fn keys<S: Secrets, G: Signer>(config: &Config, secrets: &S, signer: &G) -> Findings {
     let mut findings = Findings::default();
     for (name, destination) in &config.destinations {
@@ -47,6 +48,17 @@ pub async fn keys<S: Secrets, G: Signer>(config: &Config, secrets: &S, signer: &
                 "federation.keys[{index}]: the secret {} is not an Ed25519 private key; give one as PKCS#8 PEM, such as openssl genpkey -algorithm ed25519 writes",
                 reference.secret
             ));
+        }
+    }
+    for (name, model) in &config.models {
+        let Some(reference) = &model.key else {
+            continue;
+        };
+        let Ok(key) = secrets.get(&reference.secret).await else {
+            continue;
+        };
+        if let Some(unsendable) = unsendable(name, &reference.secret, &key) {
+            findings.mistakes.push(unsendable.to_string());
         }
     }
     findings

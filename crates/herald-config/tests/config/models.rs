@@ -5,6 +5,7 @@
 use herald_config::{Config, MOST_ASKED, Uses, load};
 use herald_core::{SecretRef, Slot};
 use herald_models::{MOST_ANSWER, MOST_TOKENS, Speaks};
+use lunarlight_llm::ChatFormat;
 
 const EXAMPLE: &str = r#"version = 1
 
@@ -493,5 +494,154 @@ key = { secret = "K" }
         "models.spin.key: a model its host runs through a binding takes no key",
     ] {
         assert!(error.contains(wanted), "{wanted}\n{error}");
+    }
+}
+
+#[test]
+fn a_model_s_base_with_a_login_query_or_fragment_is_refused_without_repeating_it() {
+    let error = errors(&with(
+        r#"[models.login]
+kind = "openai-compatible"
+model = "m"
+base = "https://user:hunter2@models.example/v1"
+
+[models.query]
+kind = "openai-compatible"
+model = "m"
+base = "https://models.example/v1?key=hunter2"
+
+[models.fragment]
+kind = "anthropic"
+model = "m"
+base = "https://models.example/v1#hunter2"
+
+[models.plain]
+kind = "openai-compatible"
+model = "m"
+base = "http://user:hunter2@10.0.0.2/v1"
+insecure = true
+"#,
+    ));
+    let refused = "; a model's base is a URL with no login, query or fragment, its key written as key = { secret = \"NAME\" }";
+    for wanted in [
+        format!("models.login.base: the URL has a login in it{refused}"),
+        format!("models.query.base: the URL has a query{refused}"),
+        format!("models.fragment.base: the URL has a fragment{refused}"),
+        format!("models.plain.base: the URL has a login in it{refused}"),
+    ] {
+        assert!(error.contains(&wanted), "{wanted}\n{error}");
+    }
+    assert!(!error.contains("hunter2"), "{error}");
+}
+
+#[test]
+fn a_chat_server_and_workers_ai_are_asked_in_their_format_or_the_one_they_name() {
+    let config = loaded(&with(
+        r#"[models.ai]
+kind = "workers-ai"
+binding = "AI"
+model = "@cf/meta/llama-x"
+
+[models.ai-named]
+kind = "workers-ai"
+binding = "AI"
+model = "@cf/openai/gpt-oss-x"
+response_format = "json_schema"
+
+[models.local]
+kind = "ollama"
+model = "qwen3:8b"
+
+[models.object]
+kind = "openai-compatible"
+base = "https://models.example/v1"
+model = "m"
+response_format = "json_object"
+
+[models.told]
+kind = "llama-cpp"
+model = "m"
+response_format = "told"
+
+[models.alone]
+kind = "vllm"
+model = "m"
+response_format = "schema_alone"
+
+[models.claude]
+kind = "anthropic"
+model = "claude-x"
+
+[models.spin]
+kind = "spin"
+model = "llama2-chat"
+"#,
+    ));
+    let formats: Vec<(&str, Option<ChatFormat>)> = config
+        .models
+        .iter()
+        .map(|(name, model)| (name.as_str(), model.format))
+        .collect();
+    assert_eq!(
+        formats,
+        [
+            ("ai", Some(ChatFormat::SchemaAlone)),
+            ("ai-named", Some(ChatFormat::JsonSchema)),
+            ("alone", Some(ChatFormat::SchemaAlone)),
+            ("claude", None),
+            ("local", Some(ChatFormat::JsonSchema)),
+            ("object", Some(ChatFormat::JsonObject)),
+            ("spin", None),
+            ("told", Some(ChatFormat::Told)),
+        ]
+    );
+}
+
+#[test]
+fn a_response_format_no_format_names_or_its_kind_does_not_take_is_named() {
+    let error = errors(&with(
+        r#"[models.odd]
+kind = "ollama"
+model = "m"
+response_format = "xml"
+
+[models.jev]
+kind = "typesafe"
+model = "jev-1.14.0"
+response_format = "json_schema"
+
+[models.claude]
+kind = "anthropic"
+model = "claude-x"
+response_format = "told"
+
+[models.gemini]
+kind = "gemini"
+model = "gemini-x"
+response_format = "json_object"
+
+[models.bedrock]
+kind = "bedrock"
+region = "eu-west-1"
+model = "m"
+response_format = "json_schema"
+
+[models.spin]
+kind = "spin"
+model = "llama2-chat"
+response_format = "told"
+"#,
+    ));
+    assert!(
+        error.contains(
+            "models.odd.response_format: there is no response format \"xml\"; the formats are \"json_schema\", \"schema_alone\", \"json_object\", \"told\""
+        ),
+        "{error}"
+    );
+    for model in ["jev", "claude", "gemini", "bedrock", "spin"] {
+        let wanted = format!(
+            "models.{model}.response_format: only an \"openai-compatible\" model, a preset of it, or a \"workers-ai\" model with a binding takes response_format"
+        );
+        assert!(error.contains(&wanted), "{wanted}\n{error}");
     }
 }

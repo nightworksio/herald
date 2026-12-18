@@ -41,6 +41,7 @@ decide = { priority = "urgency" }
 | `base` | the API's base | the kind's; the region's endpoint for `bedrock`; required for `openai-compatible`, `azure` and `workers-ai` over REST |
 | `key` | its key, as a secret; a Bedrock API key for `bedrock`, sent in place of a signature | none |
 | `header` | the header the key goes in | `Authorization: Bearer`; `api-key` for `azure`, `x-api-key` for `anthropic`, `x-goog-api-key` for `gemini` |
+| `response_format` | how an `openai-compatible` model, a preset of it, or a `workers-ai` model with a `binding` is asked to hold its answer to the schema: `json_schema` (the schema under its name, strictly), `schema_alone` (the schema alone, as Workers AI's JSON Mode takes it), `json_object` (any JSON object, the model told the schema) or `told` (nothing asked of the server, the model told the schema); every other kind takes none | `json_schema`; `schema_alone` for `workers-ai` with a `binding` |
 | `private` | whether it may be shown private and internal repositories' pull requests | `false` |
 | `insecure` | whether it may be reached over plain HTTP away from this machine | `false` |
 | `most` | the most bytes of its answer read | `65536` |
@@ -50,7 +51,10 @@ decide = { priority = "urgency" }
 | `binding` | the Worker's binding a `workers-ai` model is reached through, in place of Workers AI's REST API | none |
 
 A base is HTTPS, or plain HTTP on this machine (`localhost`, `127.0.0.1`,
-`[::1]`), or plain HTTP elsewhere with `insecure = true`.
+`[::1]`), or plain HTTP elsewhere with `insecure = true`, and has no
+login, query or fragment; a config whose base has one does not load. A
+key that is empty, or holds a character its header cannot carry as it is,
+stops every run before it starts, and doctor names it.
 
 ### Amazon Bedrock
 

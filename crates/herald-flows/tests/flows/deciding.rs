@@ -5,7 +5,7 @@
 
 use herald_config::{Config, Uses, load};
 use herald_core::{Board, Reason, Slot, Turn};
-use herald_flows::{Connected, Ports, Stop, prepare, queue, report};
+use herald_flows::{Connected, Ports, PrepareError, Stop, keys, prepare, queue, report};
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
 use serde_json::json;
 
@@ -217,6 +217,44 @@ fn a_sure_answer_among_the_options_moves_the_row_and_an_unsure_or_unknown_one_do
         unhad(&["urgency"], UNANSWERED),
         "an unsure answer is had; an unread one is said, never its words"
     );
+}
+
+#[test]
+fn a_model_whose_key_no_header_carries_stops_every_run_before_it_starts_and_doctor_names_it() {
+    let doctored = |secrets: &FakeSecrets| {
+        pollster::block_on(keys(&config(false, ""), secrets, &FakeSigner)).mistakes
+    };
+    assert_eq!(
+        doctored(&FakeSecrets::default().with("HERALD_TYPESAFE_KEY", "ts_x")),
+        Vec::<String>::new()
+    );
+    assert_eq!(doctored(&FakeSecrets::default()), Vec::<String>::new());
+    for written in ["", "ts_x\n", " ts_x", "ts_\u{e9}"] {
+        let secrets = FakeSecrets::default()
+            .with("HERALD_GITHUB_TOKEN", "ghp_x")
+            .with("HERALD_TYPESAFE_KEY", written);
+        let Err(unsendable) = pollster::block_on(prepare(
+            &config(false, ""),
+            &secrets,
+            &FakeSigner,
+            Uses::Polls,
+        )) else {
+            panic!("the run stops");
+        };
+        assert_eq!(
+            unsendable,
+            PrepareError::Unsendable {
+                model: "jev".to_owned(),
+                secret: "HERALD_TYPESAFE_KEY".to_owned(),
+            },
+            "{written:?}"
+        );
+        assert_eq!(
+            unsendable.to_string(),
+            "the model \"jev\" reads its key from HERALD_TYPESAFE_KEY, and the credential is empty, or holds a character its header cannot carry as it is written; give the key as it was issued"
+        );
+        assert_eq!(doctored(&secrets), [unsendable.to_string()], "{written:?}");
+    }
 }
 
 #[test]

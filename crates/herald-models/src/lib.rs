@@ -81,6 +81,19 @@ impl Speaks {
     pub const fn bound(self) -> bool {
         self.provider().bound()
     }
+
+    /// How it is asked to hold its answer to the schema where its config
+    /// names no `response_format`: a chat server the schema under its
+    /// name, strictly, and Workers AI's binding the schema alone; none
+    /// where its API holds the answer its own way.
+    #[must_use]
+    pub const fn format(self) -> Option<ChatFormat> {
+        match self {
+            Self::OpenAi => Some(ChatFormat::JsonSchema),
+            Self::WorkersAi => Some(ChatFormat::SchemaAlone),
+            Self::TypeSafe | Self::Anthropic | Self::Gemini | Self::Bedrock | Self::Spin => None,
+        }
+    }
 }
 
 /// A model herald may ask, as the config names it.
@@ -98,6 +111,9 @@ pub struct Model {
     pub key: Option<Secret<String>>,
     /// The header the key is sent in alone, where not its API's own way.
     pub header: Option<String>,
+    /// How it is asked to hold its answer to the schema, where its API
+    /// takes a format: a chat server and Workers AI's binding.
+    pub format: Option<ChatFormat>,
     /// The most bytes of its answer read.
     pub most: usize,
     /// The most tokens it answers within, where its API takes a cap.
@@ -262,28 +278,33 @@ impl Model {
     }
 
     /// Its API: at its base, with its key, its answers read within its
-    /// cap; or the binding its host runs it through.
+    /// cap and held to the schema in its format; or the binding its host
+    /// runs it through.
     ///
     /// # Errors
     ///
     /// Where its base is no URL of a host with no login, query or
     /// fragment, or its key is one no header carries as it is.
     pub fn api(&self) -> Result<Api, Error> {
-        let limits = Limits::new().answer(self.most);
         let api = match self.speaks {
-            Speaks::TypeSafe => Api::typesafe(),
-            Speaks::OpenAi => Api::chat(MADE_AT)?,
-            Speaks::Anthropic => Api::anthropic(),
-            Speaks::Gemini => Api::gemini(),
-            Speaks::Bedrock => Api::bedrock(MADE_AT)?,
-            Speaks::WorkersAi => {
-                return Ok(Api::workers_ai()
-                    .chat_format(ChatFormat::SchemaAlone)
-                    .limits(limits));
-            }
-            Speaks::Spin => return Ok(Api::spin().limits(limits)),
+            Speaks::TypeSafe => self.reached(Api::typesafe())?,
+            Speaks::OpenAi => self.reached(Api::chat(MADE_AT)?)?,
+            Speaks::Anthropic => self.reached(Api::anthropic())?,
+            Speaks::Gemini => self.reached(Api::gemini())?,
+            Speaks::Bedrock => self.reached(Api::bedrock(MADE_AT)?)?,
+            Speaks::WorkersAi => Api::workers_ai(),
+            Speaks::Spin => Api::spin(),
         };
-        let api = api.at_allowing_http(&self.base)?.limits(limits);
+        let api = api.limits(Limits::new().answer(self.most));
+        Ok(match self.format {
+            Some(format) => api.chat_format(format),
+            None => api,
+        })
+    }
+
+    /// `api` at its base, with its key in its header.
+    fn reached(&self, api: Api) -> Result<Api, Error> {
+        let api = api.at_allowing_http(&self.base)?;
         let api = match &self.key {
             Some(key) => api.key(key.clone())?,
             None => api,

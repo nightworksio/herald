@@ -686,7 +686,7 @@ the decisions above say:
   config stays the policy for plain HTTP: a base it allows (HTTPS, plain
   HTTP on this machine, or elsewhere with `insecure = true`) is taken as
   it is. A Bedrock request is signed with the `Content-Type` the request
-  already names. The differences are listed under "Open for the owner".
+  already names.
 - **Canonical JSON breaks a tie as RFC 8785 does.** herald's canonical
   JSON is `lunarlight_json`'s: a double that lies halfway between two
   shortest decimals is written with its last digit even, as RFC 8785
@@ -731,65 +731,51 @@ the decisions above say:
   `nodeinfo::links`: the same members, written subject, aliases, links,
   and each link's `rel`, `type`, `href`, in RFC 7033's order, where
   `serde_json` wrote them sorted. Accepted by the owner (2026-12-17).
-
-### Open for the owner
-
-Each of these is a difference a swap makes that the owner has not yet
-decided on; each says what herald now does, and the recommendation.
-
-5. **A model is asked as `lunarlight_llm` writes the request.** Every
-   request names `Accept: application/json`; a chat server is sent
-   `max_tokens`, the model's `tokens` (4096 where the config names
-   none), where herald sent none; Anthropic's user message is a list of
-   one text block, where herald sent a string; Spin's prompt is the
-   questions, then `Answer with one JSON value, and nothing else, that
-   meets this JSON Schema:` and the schema's canonical form on the next
-   line, then the state's JSON string alone, where herald wrote `Answer
-   with one JSON object alone, holding to this JSON schema:` with the
-   schema on the same line and `The user's message:` before the state.
-   TypeSafe's body, Gemini's and Workers AI's, and Bedrock's schema text
-   are written as before. Recommended: accept.
-6. **Every answer is held to the schema of the options.** An answer that
-   names an option not offered, a member the schema does not name, or no
-   answer to a question is refused, and the task's next model is asked,
-   where herald kept an option not offered as a decision that reads as
-   unknown and left out a question not answered; an answer the model
-   declined, that was cut off at its tokens, or that filled the model's
-   context, as the provider's stop reason says, is refused likewise,
-   where herald read what text came; JSON that writes a key twice is
-   refused. TypeSafe's answer to each question is held to its kind: a
-   `choice` among the options with a `confidence` and the probability of
-   each option offered, each from 0 to 1. An answer that names no model
-   is kept as the configured model's, where herald refused one from
-   Anthropic, a chat server or TypeSafe. Recommended: accept; it is what
-   ADR-0057 asks of an answer.
-7. **Why a model gave no answer is `lunarlight_llm`'s.** herald-models'
-   `Unanswered` (`Refused(status)`, `TooLarge`, `Unreadable`) and the
-   inference port's `InferError` (`TooLarge`, `Failed`) are
-   `lunarlight_llm::Error`, whose `Kind` names a refused key, a rate
-   limit, a refusal, a cut-off answer and the rest in Lunarlight's
-   words. The `Infer` port takes a `lunarlight_llm::Inference` and
-   answers the bytes the host handed back or that error, a host's thrown
-   words read by `Inference::failed`. Nothing shows the words: the board
-   says `no model it asked answered` for every one, as it did.
-   Recommended: accept.
-8. **A base or a key no request can carry is refused before it is
-   sent.** A model's base with a login, a query or a fragment, and a key
-   that is empty, holds a byte that is not printable ASCII, or a space at
-   an end, are refused by `lunarlight_llm` when the model is asked, so
-   the model gives no answer, where herald sent them. Recommended:
-   accept, and refuse such a base when the config is loaded, where the
-   other checks of a model's base are.
-9. **Workers AI is asked with the schema alone.** A model Workers AI
-   runs is asked with `response_format` holding the schema alone, as
-   herald asked it (`lunarlight_llm::ChatFormat::SchemaAlone`), where
-   Lunarlight's default is the schema under its name, strictly, which
-   the models in OpenAI's shape it runs, such as `gpt-oss`, take; a chat
-   server is asked with the latter, as herald asked it. Neither is a
-   setting. Recommended: keep both now, and add a model setting naming
-   the format (`json_schema`, `schema_alone`, `json_object` or `told`)
-   for a chat server and Workers AI in 0.2.0, so a server that holds no
-   schema is asked too.
+- **A model is asked as `lunarlight_llm` writes the request.** Every
+  request names `Accept: application/json`; a chat server is sent
+  `max_tokens`, the model's `tokens` (4096 where the config names none);
+  Anthropic's user message is a list of one text block; Spin's prompt is
+  the questions, then `Answer with one JSON value, and nothing else, that
+  meets this JSON Schema:` and the schema's canonical form on the next
+  line, then the state's JSON string alone. TypeSafe's body, Gemini's and
+  Workers AI's, and Bedrock's schema text are written as herald wrote
+  them. Accepted by the owner (2026-12-17).
+- **Every answer is held to the schema of the options.** An answer that
+  names an option not offered, a member the schema does not name, or no
+  answer to a question is refused, and the task's next model is asked;
+  an answer the model declined, that was cut off at its tokens, or that
+  filled the model's context, as the provider's stop reason says, is
+  refused likewise; JSON that writes a key twice is refused. TypeSafe's
+  answer to each question is held to its kind: a `choice` among the
+  options with a `confidence` and the probability of each option
+  offered, each from 0 to 1. An answer that names no model is kept as
+  the configured model's. Accepted by the owner (2026-12-17).
+- **Why a model gave no answer is `lunarlight_llm`'s.** It is a
+  `lunarlight_llm::Error`, whose `Kind` names a refused key, a rate limit, a refusal, a cut-off answer and the rest in
+  Lunarlight's words. The `Infer` port takes a `lunarlight_llm::Inference`
+  and answers the bytes the host handed back or that error, a host's
+  thrown words read by `Inference::failed`. Nothing shows the words: the
+  board says `no model it asked answered` for every one. Accepted by the
+  owner (2026-12-17).
+- **A base or a key no request can carry is refused before any run.** A
+  model's base is held to `lunarlight_http::Base`: one with a login, a
+  query or a fragment, or one no reader of a URL finds the same host in,
+  fails the config's load, naming the model's `base` and the fault in
+  Lunarlight's words, never the base itself. A key, which the config
+  names only as a secret, that is empty, holds a byte that is not
+  printable ASCII, or a space at an end, as
+  `lunarlight_http::Credential` checks one, stops every run before it
+  starts (`the model "<name>" reads its key from <secret>, and …`), and
+  doctor names it. Decided by the owner (2026-12-17); the key refused
+  when a run reads its secrets, decided by the owner (2026-12-18).
+- **A model's `response_format` is a setting.** An `openai-compatible`
+  model, a preset of it, and a `workers-ai` model with a binding take
+  `response_format`, one of `lunarlight_llm::ChatFormat`'s names:
+  `json_schema`, the schema under its name, strictly, a chat server's
+  where absent; `schema_alone`, the schema alone, a binding's where
+  absent; `json_object`; or `told`. Every other kind holds the answer
+  its own way, and a config giving it `response_format` does not load.
+  Decided by the owner (2026-12-17).
 
 ## Alternatives
 
