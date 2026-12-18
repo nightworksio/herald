@@ -19,12 +19,13 @@ release to email, sample release (plain):
 release to email, sample release (plain):
   post:
     POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
+    Accept: application/json
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
+    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=
     
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
+    {"FromEmailAddress":"releases@example.org","Destination":{"ToAddresses":["team@example.org"]},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind release --sample plain --format wire` prints it all
 ```
 
@@ -45,12 +46,13 @@ release to email, sample release (pre-release):
 release to email, sample release (pre-release):
   post:
     POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
+    Accept: application/json
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
+    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=
     
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
+    {"FromEmailAddress":"releases@example.org","Destination":{"ToAddresses":["team@example.org"]},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind release --sample pre-release --format wire` prints it all
 ```
 
@@ -106,12 +108,13 @@ release to email, sample release (long):
 release to email, sample release (long):
   post:
     POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
+    Accept: application/json
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
+    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=
     
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
+    {"FromEmailAddress":"releases@example.org","Destination":{"ToAddresses":["team@example.org"]},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind release --sample long --format wire` prints it all
 ```
 
@@ -129,12 +132,13 @@ release to email, sample release (no-body):
 release to email, sample release (no-body):
   post:
     POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
+    Accept: application/json
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
+    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=
     
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
+    {"FromEmailAddress":"releases@example.org","Destination":{"ToAddresses":["team@example.org"]},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind release --sample no-body --format wire` prints it all
 ```
 
@@ -157,12 +161,13 @@ package-version to email, sample package-version (plain):
 package-version to email, sample package-version (plain):
   post:
     POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
+    Accept: application/json
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
+    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=
     
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
+    {"FromEmailAddress":"releases@example.org","Destination":{"ToAddresses":["team@example.org"]},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind package-version --sample plain --format wire` prints it all
 ```
 
@@ -183,12 +188,13 @@ package-version to email, sample package-version (pre-release):
 package-version to email, sample package-version (pre-release):
   post:
     POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
+    Accept: application/json
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
+    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=
     
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogPT9VVEYtOD9RP3NhbXBsZS1wcm9qZWN0X3NhbXBsZV9wYWNrYWdlX3YxPTJFMj0yRTAtcmM9MkUxXz1DMj1CN18/PQ0KID0/VVRGLTg/…
+    {"FromEmailAddress":"releases@example.org","Destination":{"ToAddresses":["team@example.org"]},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogPT9VVEYtOD9RP3NhbXBsZS1wcm9qZWN0X3NhbXBsZV9wYWNrYWdlX3YxPTJFMj0yRTAtcmM9MkUxXz1DMj1CN18/PQ0KID0/VVRGLTg/…
 … cut here; `herald preview --destination email --kind package-version --sample pre-release --format wire` prints it all
 ```
 
@@ -244,12 +250,13 @@ package-version to email, sample package-version (long):
 package-version to email, sample package-version (long):
   post:
     POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
+    Accept: application/json
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
+    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=
     
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
+    {"FromEmailAddress":"releases@example.org","Destination":{"ToAddresses":["team@example.org"]},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind package-version --sample long --format wire` prints it all
 ```
 
@@ -267,12 +274,13 @@ package-version to email, sample package-version (no-body):
 package-version to email, sample package-version (no-body):
   post:
     POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
+    Accept: application/json
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
+    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=
     
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
+    {"FromEmailAddress":"releases@example.org","Destination":{"ToAddresses":["team@example.org"]},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind package-version --sample no-body --format wire` prints it all
 ```
 
@@ -293,12 +301,13 @@ feed-entry to email, sample feed-entry (plain):
 feed-entry to email, sample feed-entry (plain):
   post:
     POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
+    Accept: application/json
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
+    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=
     
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
+    {"FromEmailAddress":"releases@example.org","Destination":{"ToAddresses":["team@example.org"]},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind feed-entry --sample plain --format wire` prints it all
 ```
 
@@ -354,12 +363,13 @@ feed-entry to email, sample feed-entry (long):
 feed-entry to email, sample feed-entry (long):
   post:
     POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
+    Accept: application/json
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
+    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=
     
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
+    {"FromEmailAddress":"releases@example.org","Destination":{"ToAddresses":["team@example.org"]},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind feed-entry --sample long --format wire` prints it all
 ```
 
@@ -380,12 +390,13 @@ message to email, sample message (plain):
 message to email, sample message (plain):
   post:
     POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
+    Accept: application/json
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
+    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=
     
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogc2FtcGxlLXByb2plY3Q6IEEgc2FtcGxlIG1lc3NhZ2UNCk1lc3NhZ2UtSUQ6DQogPDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDBAZXhhbXBsZS5vcmc+…
+    {"FromEmailAddress":"releases@example.org","Destination":{"ToAddresses":["team@example.org"]},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogc2FtcGxlLXByb2plY3Q6IEEgc2FtcGxlIG1lc3NhZ2UNCk1lc3NhZ2UtSUQ6DQogPDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDBAZXhhbXBsZS5vcmc+…
 … cut here; `herald preview --destination email --kind message --sample plain --format wire` prints it all
 ```
 
@@ -441,12 +452,13 @@ message to email, sample message (long):
 message to email, sample message (long):
   post:
     POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
+    Accept: application/json
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
+    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=
     
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogc2FtcGxlLXByb2plY3Q6IEEgc2FtcGxlIG1lc3NhZ2UNCk1lc3NhZ2UtSUQ6DQogPDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDBAZXhhbXBsZS5vcmc+…
+    {"FromEmailAddress":"releases@example.org","Destination":{"ToAddresses":["team@example.org"]},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogc2FtcGxlLXByb2plY3Q6IEEgc2FtcGxlIG1lc3NhZ2UNCk1lc3NhZ2UtSUQ6DQogPDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDBAZXhhbXBsZS5vcmc+…
 … cut here; `herald preview --destination email --kind message --sample long --format wire` prints it all
 ```
 
@@ -467,12 +479,13 @@ run to email, sample run (plain):
 run to email, sample run (plain):
   post:
     POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
+    Accept: application/json
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
+    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=
     
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
+    {"FromEmailAddress":"releases@example.org","Destination":{"ToAddresses":["team@example.org"]},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind run --sample plain --format wire` prints it all
 ```
 
@@ -528,12 +541,13 @@ run to email, sample run (long):
 run to email, sample run (long):
   post:
     POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
+    Accept: application/json
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
+    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=
     
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
+    {"FromEmailAddress":"releases@example.org","Destination":{"ToAddresses":["team@example.org"]},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind run --sample long --format wire` prints it all
 ```
 
@@ -551,12 +565,13 @@ run to email, sample run (no-body):
 run to email, sample run (no-body):
   post:
     POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
+    Accept: application/json
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
+    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=
     
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
+    {"FromEmailAddress":"releases@example.org","Destination":{"ToAddresses":["team@example.org"]},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind run --sample no-body --format wire` prints it all
 ```
 
@@ -577,12 +592,13 @@ alert to email, sample alert (plain):
 alert to email, sample alert (plain):
   post:
     POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
+    Accept: application/json
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
+    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=
     
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
+    {"FromEmailAddress":"releases@example.org","Destination":{"ToAddresses":["team@example.org"]},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind alert --sample plain --format wire` prints it all
 ```
 
@@ -601,12 +617,13 @@ alert to email, sample alert (long):
 alert to email, sample alert (long):
   post:
     POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
+    Accept: application/json
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
+    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=
     
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
+    {"FromEmailAddress":"releases@example.org","Destination":{"ToAddresses":["team@example.org"]},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind alert --sample long --format wire` prints it all
 ```
 
@@ -629,12 +646,13 @@ pull-request to email, sample pull-request (plain):
 pull-request to email, sample pull-request (plain):
   post:
     POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
+    Accept: application/json
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
+    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=
     
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
+    {"FromEmailAddress":"releases@example.org","Destination":{"ToAddresses":["team@example.org"]},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind pull-request --sample plain --format wire` prints it all
 ```
 
@@ -655,12 +673,13 @@ pull-request to email, sample pull-request (long):
 pull-request to email, sample pull-request (long):
   post:
     POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
+    Accept: application/json
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
+    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=
     
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
+    {"FromEmailAddress":"releases@example.org","Destination":{"ToAddresses":["team@example.org"]},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind pull-request --sample long --format wire` prints it all
 ```
 
@@ -682,12 +701,13 @@ issue to email, sample issue (plain):
 issue to email, sample issue (plain):
   post:
     POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
+    Accept: application/json
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
+    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=
     
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogc2FtcGxlLXByb2plY3Q6IElzc3VlICMzIGNsb3NlZDogQSBzYW1wbGUgaXNzdWUNCk1lc3NhZ2UtSUQ6DQogPDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDBAZXhhbXBsZS5vcmc+…
+    {"FromEmailAddress":"releases@example.org","Destination":{"ToAddresses":["team@example.org"]},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogc2FtcGxlLXByb2plY3Q6IElzc3VlICMzIGNsb3NlZDogQSBzYW1wbGUgaXNzdWUNCk1lc3NhZ2UtSUQ6DQogPDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDBAZXhhbXBsZS5vcmc+…
 … cut here; `herald preview --destination email --kind issue --sample plain --format wire` prints it all
 ```
 
@@ -707,12 +727,13 @@ issue to email, sample issue (long):
 issue to email, sample issue (long):
   post:
     POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
+    Accept: application/json
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
+    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=
     
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogc2FtcGxlLXByb2plY3Q6IElzc3VlICMzIGNsb3NlZDogQSBzYW1wbGUgaXNzdWUNCk1lc3NhZ2UtSUQ6DQogPDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDBAZXhhbXBsZS5vcmc+…
+    {"FromEmailAddress":"releases@example.org","Destination":{"ToAddresses":["team@example.org"]},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogc2FtcGxlLXByb2plY3Q6IElzc3VlICMzIGNsb3NlZDogQSBzYW1wbGUgaXNzdWUNCk1lc3NhZ2UtSUQ6DQogPDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDBAZXhhbXBsZS5vcmc+…
 … cut here; `herald preview --destination email --kind issue --sample long --format wire` prints it all
 ```
 
@@ -733,12 +754,13 @@ milestone to email, sample milestone (plain):
 milestone to email, sample milestone (plain):
   post:
     POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
+    Accept: application/json
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
+    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=
     
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
+    {"FromEmailAddress":"releases@example.org","Destination":{"ToAddresses":["team@example.org"]},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind milestone --sample plain --format wire` prints it all
 ```
 
@@ -757,12 +779,13 @@ milestone to email, sample milestone (pre-release):
 milestone to email, sample milestone (pre-release):
   post:
     POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
+    Accept: application/json
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
+    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=
     
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
+    {"FromEmailAddress":"releases@example.org","Destination":{"ToAddresses":["team@example.org"]},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind milestone --sample pre-release --format wire` prints it all
 ```
 
@@ -818,12 +841,13 @@ milestone to email, sample milestone (long):
 milestone to email, sample milestone (long):
   post:
     POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
+    Accept: application/json
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
+    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=
     
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
+    {"FromEmailAddress":"releases@example.org","Destination":{"ToAddresses":["team@example.org"]},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind milestone --sample long --format wire` prints it all
 ```
 
@@ -841,12 +865,13 @@ milestone to email, sample milestone (no-body):
 milestone to email, sample milestone (no-body):
   post:
     POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
+    Accept: application/json
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
+    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=
     
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
+    {"FromEmailAddress":"releases@example.org","Destination":{"ToAddresses":["team@example.org"]},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind milestone --sample no-body --format wire` prints it all
 ```
 
@@ -870,12 +895,13 @@ deployment to email, sample deployment (plain):
 deployment to email, sample deployment (plain):
   post:
     POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
+    Accept: application/json
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
+    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=
     
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
+    {"FromEmailAddress":"releases@example.org","Destination":{"ToAddresses":["team@example.org"]},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind deployment --sample plain --format wire` prints it all
 ```
 
@@ -931,12 +957,13 @@ deployment to email, sample deployment (long):
 deployment to email, sample deployment (long):
   post:
     POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
+    Accept: application/json
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
+    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=
     
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
+    {"FromEmailAddress":"releases@example.org","Destination":{"ToAddresses":["team@example.org"]},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind deployment --sample long --format wire` prints it all
 ```
 
@@ -956,12 +983,13 @@ deployment to email, sample deployment (no-body):
 deployment to email, sample deployment (no-body):
   post:
     POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
+    Accept: application/json
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
+    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=
     
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
+    {"FromEmailAddress":"releases@example.org","Destination":{"ToAddresses":["team@example.org"]},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind deployment --sample no-body --format wire` prints it all
 ```
 
@@ -1001,12 +1029,13 @@ report to email, report daily (sample view):
 report to email, report daily (sample view):
   post:
     POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
+    Accept: application/json
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
+    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=
     
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
+    {"FromEmailAddress":"releases@example.org","Destination":{"ToAddresses":["team@example.org"]},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --report daily --format wire` prints it all
 ```
 
@@ -1027,12 +1056,13 @@ nudge to email, sample nudge (plain):
 nudge to email, sample nudge (plain):
   post:
     POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
+    Accept: application/json
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
+    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=
     
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
+    {"FromEmailAddress":"releases@example.org","Destination":{"ToAddresses":["team@example.org"]},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind nudge --sample plain --format wire` prints it all
 ```
 
@@ -1051,12 +1081,13 @@ nudge to email, sample nudge (long):
 nudge to email, sample nudge (long):
   post:
     POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
+    Accept: application/json
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
+    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=
     
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
+    {"FromEmailAddress":"releases@example.org","Destination":{"ToAddresses":["team@example.org"]},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind nudge --sample long --format wire` prints it all
 ```
 
@@ -1077,12 +1108,13 @@ rerun to email, sample rerun (plain):
 rerun to email, sample rerun (plain):
   post:
     POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
+    Accept: application/json
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
+    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=
     
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
+    {"FromEmailAddress":"releases@example.org","Destination":{"ToAddresses":["team@example.org"]},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind rerun --sample plain --format wire` prints it all
 ```
 
@@ -1101,12 +1133,13 @@ rerun to email, sample rerun (long):
 rerun to email, sample rerun (long):
   post:
     POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
+    Accept: application/json
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
+    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=
     
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
+    {"FromEmailAddress":"releases@example.org","Destination":{"ToAddresses":["team@example.org"]},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind rerun --sample long --format wire` prints it all
 ```
 
@@ -1127,12 +1160,13 @@ dequeued to email, sample dequeued (plain):
 dequeued to email, sample dequeued (plain):
   post:
     POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
+    Accept: application/json
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
+    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=
     
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogc2FtcGxlLW93bmVyL3NhbXBsZS1wcm9qZWN0IzEgbGVmdCB0aGUgbWVyZ2UgcXVldWUNCk1lc3NhZ2UtSUQ6DQogPDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDBAZXhhbXBsZS5vcmc+…
+    {"FromEmailAddress":"releases@example.org","Destination":{"ToAddresses":["team@example.org"]},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogc2FtcGxlLW93bmVyL3NhbXBsZS1wcm9qZWN0IzEgbGVmdCB0aGUgbWVyZ2UgcXVldWUNCk1lc3NhZ2UtSUQ6DQogPDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDBAZXhhbXBsZS5vcmc+…
 … cut here; `herald preview --destination email --kind dequeued --sample plain --format wire` prints it all
 ```
 
@@ -1151,12 +1185,13 @@ dequeued to email, sample dequeued (long):
 dequeued to email, sample dequeued (long):
   post:
     POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
+    Accept: application/json
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
+    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=
     
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogc2FtcGxlLW93bmVyL3NhbXBsZS1wcm9qZWN0IzEgbGVmdCB0aGUgbWVyZ2UgcXVldWUNCk1lc3NhZ2UtSUQ6DQogPDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDBAZXhhbXBsZS5vcmc+…
+    {"FromEmailAddress":"releases@example.org","Destination":{"ToAddresses":["team@example.org"]},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogc2FtcGxlLW93bmVyL3NhbXBsZS1wcm9qZWN0IzEgbGVmdCB0aGUgbWVyZ2UgcXVldWUNCk1lc3NhZ2UtSUQ6DQogPDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDBAZXhhbXBsZS5vcmc+…
 … cut here; `herald preview --destination email --kind dequeued --sample long --format wire` prints it all
 ```
 
@@ -1177,12 +1212,13 @@ readiness to email, sample readiness (plain):
 readiness to email, sample readiness (plain):
   post:
     POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
+    Accept: application/json
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
+    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=
     
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
+    {"FromEmailAddress":"releases@example.org","Destination":{"ToAddresses":["team@example.org"]},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind readiness --sample plain --format wire` prints it all
 ```
 
@@ -1201,11 +1237,12 @@ readiness to email, sample readiness (long):
 readiness to email, sample readiness (long):
   post:
     POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
+    Accept: application/json
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=
+    Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261031/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=
     
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
+    {"FromEmailAddress":"releases@example.org","Destination":{"ToAddresses":["team@example.org"]},"Content":{"Raw":{"Data":"…
 … cut here; `herald preview --destination email --kind readiness --sample long --format wire` prints it all
 ```

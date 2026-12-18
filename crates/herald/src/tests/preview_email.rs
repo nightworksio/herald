@@ -47,12 +47,13 @@ bcc = ["hidden@example.org"]
             "mailed to mail, sample release (plain):",
             "  post:",
             "    POST https://api.au.mailgun.net/v3/mg.example.org/messages.mime",
-            "    Authorization: Basic [REDACTED:MAILGUN_API_KEY]",
-            "    Content-Type: multipart/form-data; boundary=\"=_herald_form\"",
+            "    Content-Type: multipart/form-data; boundary=\"=_form:\"",
+            "    Accept: application/json",
         ]
     );
     let form = mailed.join("\n");
     for field in [
+        "\n    Authorization: Basic [REDACTED:MAILGUN_API_KEY]\n",
         "Content-Disposition: form-data; name=\"to\"\n    \n    team@example.org\n",
         "Content-Disposition: form-data; name=\"to\"\n    \n    hidden@example.org\n",
         "\n    To: \"Team\" <team@example.org>\n",
