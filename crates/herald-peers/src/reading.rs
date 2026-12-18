@@ -7,11 +7,10 @@ use std::fmt;
 
 use herald_core::Visibility;
 use jiff::Timestamp;
-use lunarlight_json::Kind;
+use lunarlight_json::{Integers, Kind, canonical};
 use serde_json::{Map, Value};
 
 use crate::feed::{ENVELOPE_MOST, EVENT, IDENTITY_MOST, Long, PAGE_MOST, PROJECT_MOST, TOMBSTONE};
-use crate::jcs::canonical;
 
 /// One page of a peer's feed, read back.
 #[derive(Debug, Clone, PartialEq)]
@@ -121,7 +120,9 @@ pub fn page(body: &[u8], asked: &str) -> Result<Page, Unread> {
             .get("envelope")
             .filter(|envelope| envelope.is_object())
             .ok_or(Unread::Shape("an item holds no envelope"))?;
-        let bytes = canonical(envelope).map_err(Unread::Uncanonical)?.len();
+        let bytes = canonical(envelope, Integers::Exact)
+            .map_err(Unread::Uncanonical)?
+            .len();
         if bytes > ENVELOPE_MOST {
             return Err(Unread::Oversized(bytes));
         }

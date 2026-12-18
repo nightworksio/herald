@@ -11,7 +11,6 @@
 pub mod answer;
 pub mod discovery;
 pub mod feed;
-pub mod jcs;
 pub mod keys;
 pub mod message;
 pub mod pages;
