@@ -810,6 +810,65 @@ the decisions above say:
    Teams shows link targets raw; waits on Lunarlight owe 43, an option of
    `chat::Profile` that leaves the target as written, which herald takes
    at the next re-pin.
+2. **Email boundaries are Lunarlight's.** A message's parts are divided
+   by `=_alternative` where herald wrote `=_herald`, and Mailgun's form by
+   `=_form:` where herald wrote `=_herald_form`. Recommended: accept; no
+   reader depends on a boundary's name.
+3. **An empty subject writes no `Subject`.** A title of nothing or of
+   whitespace alone wrote `Subject:` with no value; it writes no field,
+   which RFC 5322 (section 3.6) allows. Recommended: accept.
+4. **A parent is a Message-ID Lunarlight reads.** herald took any
+   `<…>` of up to 900 printable ASCII bytes as a parent; Lunarlight's
+   `MessageId::parse` takes `left@domain`, a dot-atom at a host name, up
+   to 960 bytes, in angle brackets or not. A Resend Message-ID read back
+   as `a2@example.org` is kept as `<a2@example.org>` and threads the next
+   part, where it was dropped; `<aaa>`, with no `@`, threads nothing.
+   Recommended: accept.
+5. **More refusals of an email API wait.** Read by
+   `lunarlight_mail::vendors`, where herald refused or waited its own
+   length:
+
+   | Answer | herald | Lunarlight |
+   | --- | --- | --- |
+   | Amazon SES `ThrottlingException`, Mailgun 420 | `limited` | `Retry-After`, else `limited` |
+   | Amazon SES 400 `TooManyRequestsException` | refused | `limited` |
+   | Gmail 403 `rateLimitExceeded`, `userRateLimitExceeded`, `dailyLimitExceeded` | refused, naming the credential | `limited` |
+   | 408 from any API; Resend 409 `concurrent_idempotent_requests` | refused | `outage` |
+
+   Recommended: accept; each is a wait its provider documents.
+6. **A refusal names more codes.** Gmail's refusal names its error's
+   reason (`Gmail refused it with 400: invalidArgument`, where herald
+   named none), and a code may hold `_` where herald repeated letters and
+   digits alone. Recommended: accept; a code is never a sentence.
+7. **Requests are written by Lunarlight.** Amazon SES is sent `Accept:
+   application/json`, so its signature signs
+   `accept;content-type;host;x-amz-date`; Postmark is sent no `TextBody`
+   where the text is empty beside HTML; JSON members stand in Lunarlight's
+   order; Resend's idempotency key holds at most 255 bytes, where herald
+   sent 256 (herald's keys are far shorter); and a provider's empty id
+   for a message is not kept, where herald kept it. Recommended: accept.
+8. **An SMTP session refuses earlier.** A password PLAIN cannot carry (a
+   NUL), an empty LOGIN credential and an XOAUTH2 token holding `\x01` are
+   refused before herald dials ("the user name or the password holds a
+   character its mechanism cannot carry"), where herald sent them; a reply
+   the server sends before herald asks ends the session ("the SMTP server
+   sent a reply nothing asked for"), where herald read it as the next
+   command's answer. Recommended: accept.
+9. **herald holds Lunarlight's SMTP dialogue itself.**
+   `lunarlight_mail::deliver` takes a `Clock` and a `Timer`, which
+   herald's `Signing` and `Probing` do not carry, so
+   `herald-dest-email/src/smtp.rs` reads and writes for Lunarlight's
+   `Dialogue`, bounding no reply by a time, as herald's own dialogue did.
+   Recommended: give `Signing` and `Probing` the runtime's clock and timer
+   and call `deliver`, which bounds each reply by `lunarlight_mail::Waits`.
+10. **herald keeps two pieces Lunarlight lacks.** Whether a domain is a
+    host name (`herald-dest-email/src/address.rs:51`, for an SMTP host
+    and a route), where Lunarlight keeps its own `host_name` private; and
+    reading back the Message-ID Resend gave a message
+    (`herald-dest-email/src/resend.rs:103`), which
+    `lunarlight_mail::vendors` does not ask. Recommended: Lunarlight makes
+    `host_name` public and gives Resend's `Api` a read-back request and
+    reader; herald drops both at the next re-pin.
 
 ## Alternatives
 
