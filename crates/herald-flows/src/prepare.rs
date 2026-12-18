@@ -10,7 +10,6 @@ use herald_core::{DestinationName, Edits, Lines, RouteId, SourceName, itself};
 use herald_kinds::{
     Credential, Expand, Interacted, Polling, Posts, Queue, Reached, Recorded, Registering, Vouching,
 };
-use herald_models::{Model, bedrock};
 use herald_peers::discovery::Instance;
 use herald_ports::{Base, Binding, DynInfer, Heard, public_half, signature};
 use herald_store_markers::{MarkedRoute, MarkersStore};
@@ -22,6 +21,12 @@ use lunarlight_secret::{Secret, SecretError, Secrets};
 use crate::acting::Projects;
 use crate::installations::{Minting, Mintings};
 use crate::serving::{HOOKS, Webhooks};
+
+mod models;
+
+pub use models::PreparedModel;
+use models::prepared_models;
+pub(crate) use models::unsendable;
 
 /// What a marker key is derived from a credential under (ADR-0011).
 const DERIVATION: &[u8] = b"herald/marker-key/v1";
@@ -44,6 +49,13 @@ pub enum PrepareError {
     NoDestination {
         /// The route.
         route: String,
+    },
+    /// A model's key is one no header carries as it is.
+    Unsendable {
+        /// The model.
+        model: String,
+        /// The secret its key is read from.
+        secret: String,
     },
     /// An ActivityPub destination's key cannot sign as its actor.
     Unkeyed {
@@ -71,6 +83,11 @@ impl fmt::Display for PrepareError {
                     "the route \"{route}\" names a destination the config does not have, or one of another kind; run herald doctor and fix what it names"
                 )
             }
+            Self::Unsendable { model, secret } => write!(
+                f,
+                "the model \"{model}\" reads its key from {secret}, and {}; give the key as it was issued",
+                lunarlight_http::Credential::REFUSED
+            ),
             Self::Unkeyed {
                 destination,
                 secret,
@@ -341,15 +358,6 @@ impl Prepared {
             ..self
         }
     }
-}
-
-/// A model a task may ask, its key read, and whether it may be given a
-/// private repository's data (ADR-0057).
-#[derive(Debug, Clone)]
-pub struct PreparedModel {
-    pub(crate) name: String,
-    pub(crate) model: Model,
-    pub(crate) private: bool,
 }
 
 /// How a run reaches a model a task may ask (ADR-0059).
@@ -681,45 +689,6 @@ async fn destination_secrets<'c, G: Signer>(
         );
     }
     Ok(resolved)
-}
-
-/// Each model of `config` a run that `uses` it asks, its key or the access
-/// key a request to Amazon Bedrock is signed with read from `read`, and a
-/// session token from `secrets` where it is set (ADR-0057, ADR-0059).
-async fn prepared_models<S: Secrets>(
-    config: &Config,
-    (read, secrets): (&ReadSecrets, &S),
-    uses: Uses,
-) -> Result<Vec<PreparedModel>, PrepareError> {
-    let mut models = Vec::new();
-    for (name, model) in config.models.iter().filter(|_| uses.asks()) {
-        let key = herald_kinds::optional(read, model.key.as_ref()).await?;
-        let aws = match (&model.bedrock, &key) {
-            (Some(reached), None) => Some(bedrock::Keys {
-                region: reached.region.clone(),
-                access_key_id: read.get(&reached.access_key_id.secret).await?,
-                secret_access_key: read.get(&reached.secret_access_key.secret).await?,
-                session_token: secrets.get(&reached.session_token.secret).await.ok(),
-            }),
-            _ => None,
-        };
-        models.push(PreparedModel {
-            name: name.clone(),
-            model: Model {
-                speaks: model.speaks,
-                base: model.base.clone(),
-                model: model.model.clone(),
-                key,
-                header: model.header.clone(),
-                most: model.most,
-                tokens: model.tokens,
-                aws,
-                binding: model.binding.clone(),
-            },
-            private: model.private,
-        });
-    }
-    Ok(models)
 }
 
 /// The `[federation]` keys a run that `uses` `config` signs with, and where

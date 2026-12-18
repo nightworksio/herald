@@ -6,6 +6,7 @@ use std::num::{NonZeroU32, NonZeroUsize};
 
 use herald_core::{Options, SecretRef};
 use herald_models::Speaks;
+use lunarlight_llm::ChatFormat;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use toml::Spanned;
@@ -27,6 +28,9 @@ pub struct ModelConfig {
     pub key: Option<SecretRef>,
     /// The header its key is sent in alone, where not its kind's own.
     pub header: Option<String>,
+    /// How it is asked to hold its answer to the schema, where its kind
+    /// takes a format.
+    pub format: Option<ChatFormat>,
     /// Whether it may be given a private or internal repository's data.
     pub private: bool,
     /// Whether it is reached over plain HTTP at an address not this
@@ -109,19 +113,31 @@ pub(crate) struct ModelFile {
     /// The model's id, pinned rather than an alias such as `jev-latest`.
     #[schemars(with = "String", example = &"jev-1.14.0")]
     pub(crate) model: Spanned<String>,
-    /// Its API's base, such as `http://127.0.0.1:11434/v1`; the preset's
-    /// where absent, and required where it has none. A "bedrock" model's
-    /// is its region's endpoint where absent.
+    /// Its API's base, such as `http://127.0.0.1:11434/v1`, with no login,
+    /// query or fragment; the preset's where absent, and required where it
+    /// has none. A "bedrock" model's is its region's endpoint where absent.
     #[schemars(with = "Option<String>")]
     pub(crate) base: Option<Spanned<String>>,
     /// Its key, where it takes one; a "bedrock" model's is a Bedrock API
-    /// key, sent in place of a signature.
+    /// key, sent in place of a signature. A key that is empty, or holds a
+    /// character its header cannot carry as it is, stops every run before
+    /// it starts, and doctor names it.
     pub(crate) key: Option<SecretRef>,
     /// The header its key is sent in alone, such as "api-key"; where
     /// absent, the preset's, or else its kind's own: `x-api-key` for
     /// "anthropic", `x-goog-api-key` for "gemini", and `Authorization:
     /// Bearer` for the others.
     pub(crate) header: Option<String>,
+    /// How an "openai-compatible" model, a preset of it, or a "workers-ai"
+    /// model with a binding is asked to hold its answer to the schema:
+    /// `json_schema`, the schema under its name, strictly, a chat server's
+    /// where absent; `schema_alone`, the schema alone, as Workers AI's JSON
+    /// Mode takes it, a binding's where absent; `json_object`, any JSON
+    /// object, the model told the schema; or `told`, nothing asked of the
+    /// server, the model told the schema. Every answer is held to the
+    /// schema all the same.
+    #[schemars(with = "Option<ResponseFormat>")]
+    pub(crate) response_format: Option<Spanned<String>>,
     /// Whether it may be given a private or internal repository's data,
     /// which no model is, on this machine or elsewhere, unless it says
     /// `private = true`.
@@ -155,6 +171,24 @@ pub(crate) struct ModelFile {
     /// nor a key.
     #[schemars(example = &"AI")]
     pub(crate) binding: Option<String>,
+}
+
+/// How a model is asked to hold its answer to the schema, by the name
+/// `lunarlight_llm::ChatFormat` gives each format.
+pub(crate) struct ResponseFormat;
+
+impl JsonSchema for ResponseFormat {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        "ResponseFormat".into()
+    }
+
+    fn json_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        schemars::json_schema!({
+            "description": "How a model is asked to hold its answer to the schema.",
+            "type": "string",
+            "enum": ChatFormat::ALL.map(ChatFormat::name)
+        })
+    }
 }
 
 /// `[tasks.<name>]`: one closed-set question, asked of its models in

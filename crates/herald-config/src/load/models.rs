@@ -9,7 +9,8 @@ use std::ops::Range;
 use herald_aws::{ACCESS_KEY_ID, SECRET_ACCESS_KEY, SESSION_TOKEN, endpoint};
 use herald_core::{Address, Options, SecretRef};
 use herald_models::{MOST_ANSWER, MOST_TOKENS, Speaks, WORKERS_AI, bedrock, named};
-use lunarlight_llm::{ANTHROPIC_API, BEDROCK_ENDPOINT, GEMINI_API, TYPESAFE_API};
+use lunarlight_http::{Base, Plain};
+use lunarlight_llm::{ANTHROPIC_API, BEDROCK_ENDPOINT, ChatFormat, GEMINI_API, TYPESAFE_API};
 
 use super::{Loader, Value, list};
 use crate::models::{BedrockConfig, MOST_ASKED, ModelConfig, ModelFile, Task, TaskFile};
@@ -85,7 +86,8 @@ impl Loader<'_> {
 
     /// The base the model `file` at `path`, its table at `span`, is reached
     /// at: its own or its kind's, HTTPS, or plain HTTP on this machine or
-    /// where it says `insecure = true`.
+    /// where it says `insecure = true`, with no login, query or fragment,
+    /// as `lunarlight_http::Base` takes a base.
     fn model_base(
         &mut self,
         file: &ModelFile,
@@ -119,7 +121,60 @@ impl Loader<'_> {
             );
             return None;
         }
+        if let Err(refused) = Base::new(written, Plain::Allowed) {
+            self.error(
+                &at,
+                &key,
+                format!(
+                    "{refused}; a model's base is a URL with no login, query or fragment, its key written as key = {{ secret = \"NAME\" }}"
+                ),
+            );
+            return None;
+        }
         Some(written.trim_end_matches('/').to_owned())
+    }
+
+    /// How the model `file` at `path` is asked to hold its answer to the
+    /// schema where it `speaks` an API that takes a format: its
+    /// `response_format`, one of `lunarlight_llm::ChatFormat`'s, or else
+    /// its API's own; none where its API takes none.
+    fn response_format(
+        &mut self,
+        file: &ModelFile,
+        path: &str,
+        speaks: Speaks,
+    ) -> Result<Option<ChatFormat>, ()> {
+        let Some(written) = &file.response_format else {
+            return Ok(speaks.format());
+        };
+        let key = format!("{path}.response_format");
+        let name = written.get_ref().as_str();
+        let Some(format) = ChatFormat::ALL
+            .into_iter()
+            .find(|format| format.name() == name)
+        else {
+            let names: Vec<&str> = ChatFormat::ALL.map(ChatFormat::name).to_vec();
+            self.error(
+                &written.span(),
+                &key,
+                format!(
+                    "there is no response format \"{name}\"; the formats are {}",
+                    list(&names)
+                ),
+            );
+            return Err(());
+        };
+        if speaks.format().is_none() {
+            self.error(
+                &written.span(),
+                &key,
+                format!(
+                    "only an \"{OPENAI_COMPATIBLE}\" model, a preset of it, or a \"{WORKERS_AI}\" model with a binding takes response_format"
+                ),
+            );
+            return Err(());
+        }
+        Ok(Some(format))
     }
 
     /// How the model `file` at `path`, its table at `span`, is reached
@@ -232,7 +287,9 @@ impl Loader<'_> {
                 continue;
             };
             let reached = self.bedrock(&file, (&path, &span), speaks);
-            let (Ok(reached), true) = (reached, self.bound(&file, (&path, &span), speaks)) else {
+            let bound = self.bound(&file, (&path, &span), speaks);
+            let format = self.response_format(&file, &path, speaks);
+            let (Ok(reached), true, Ok(format)) = (reached, bound, format) else {
                 continue;
             };
             let shipped = reached.as_ref().map_or(shipped, |(_, base)| base.as_str());
@@ -253,6 +310,7 @@ impl Loader<'_> {
                     model: file.model.into_inner(),
                     key: file.key,
                     header: file.header.or_else(|| header.map(str::to_owned)),
+                    format,
                     private: file.private,
                     insecure: file.insecure,
                     most: file.most.map_or(MOST_ANSWER, NonZeroUsize::get),

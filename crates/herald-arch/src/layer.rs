@@ -270,6 +270,7 @@ const CONFIG: &[&str] = &[
     "jiff",
     "lunarlight-egress",
     "lunarlight-files",
+    "lunarlight-http",
     "lunarlight-llm",
     "lunarlight-redact",
     "lunarlight-secret",

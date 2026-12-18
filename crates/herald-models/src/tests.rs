@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use herald_core::{Options, Question};
 use lunarlight_http::{Headers, Response};
-use lunarlight_llm::Kind;
+use lunarlight_llm::{Kind, SCHEMA_TOLD};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
@@ -37,6 +37,7 @@ fn model(speaks: Speaks, key: Option<&str>, header: Option<&str>) -> Model {
         model: "pinned-1".to_owned(),
         key: key.map(|key| Secret::named("HERALD_MODEL_KEY", key)),
         header: header.map(str::to_owned),
+        format: speaks.format(),
         most: 1_000,
         tokens: 512,
         aws: None,
@@ -282,6 +283,57 @@ fn a_chat_server_is_told_the_questions_and_sent_the_state_as_data() {
     );
     let keyless = sent(&model(Speaks::OpenAi, None, None), "s");
     assert_eq!(headers(keyless.request()).len(), 2);
+}
+
+#[test]
+fn a_chat_server_and_workers_ai_are_asked_in_the_format_their_config_names() {
+    for format in [ChatFormat::JsonObject, ChatFormat::Told] {
+        let local = Model {
+            format: Some(format),
+            ..model(Speaks::OpenAi, None, None)
+        };
+        let asked = body(sent(&local, "s").request());
+        assert_eq!(
+            asked.get("response_format"),
+            (format == ChatFormat::JsonObject)
+                .then(|| json!({ "type": "json_object" }))
+                .as_ref(),
+            "{format:?}"
+        );
+        assert!(
+            asked["messages"][0]["content"]
+                .as_str()
+                .unwrap()
+                .contains(SCHEMA_TOLD),
+            "{format:?}"
+        );
+    }
+    let ai = Model {
+        format: Some(ChatFormat::JsonSchema),
+        ..bound(Speaks::WorkersAi)
+    };
+    let asked = inference(&ai, "s");
+    assert_eq!(
+        asked.inference().inputs().unwrap()["response_format"],
+        json!({ "type": "json_schema", "json_schema": {
+            "name": "decisions", "strict": true, "schema": schema()
+        } })
+    );
+}
+
+#[test]
+fn only_a_chat_server_and_workers_ai_take_a_format() {
+    assert_eq!(Speaks::OpenAi.format(), Some(ChatFormat::JsonSchema));
+    assert_eq!(Speaks::WorkersAi.format(), Some(ChatFormat::SchemaAlone));
+    for speaks in [
+        Speaks::TypeSafe,
+        Speaks::Anthropic,
+        Speaks::Gemini,
+        Speaks::Bedrock,
+        Speaks::Spin,
+    ] {
+        assert_eq!(speaks.format(), None, "{speaks:?}");
+    }
 }
 
 #[test]

@@ -42,6 +42,7 @@ fuzz_target!(|bytes: &[u8]| {
             model: "pinned-1".to_owned(),
             key: None,
             header: None,
+            format: speaks.format(),
             most: 4_096,
             tokens: 512,
             aws: Some(bedrock::Keys {

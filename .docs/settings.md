@@ -2161,17 +2161,18 @@ The models tasks ask, by name: each a decision model or a server speaking OpenAI
 |---------|------|--------------|
 | `models.<name>.access_key_id` | table | The secret holding the access key's id a "bedrock" model's requests are signed with where it names no key; `AWS_ACCESS_KEY_ID` where absent, as a Lambda's role provides it. |
 | `models.<name>.access_key_id.secret` | string | The secret's name. |
-| `models.<name>.base` | string | Its API's base, such as `http://127.0.0.1:11434/v1`; the preset's where absent, and required where it has none. A "bedrock" model's is its region's endpoint where absent. |
+| `models.<name>.base` | string | Its API's base, such as `http://127.0.0.1:11434/v1`, with no login, query or fragment; the preset's where absent, and required where it has none. A "bedrock" model's is its region's endpoint where absent. |
 | `models.<name>.binding` | string | The Worker's binding a "workers-ai" model is reached through, such as "AI", in place of Workers AI's REST API; it takes neither a base nor a key. |
 | `models.<name>.header` | string | The header its key is sent in alone, such as "api-key"; where absent, the preset's, or else its kind's own: `x-api-key` for "anthropic", `x-goog-api-key` for "gemini", and `Authorization: Bearer` for the others. |
 | `models.<name>.insecure` | boolean | Whether it may be reached over plain HTTP at an address that is not this machine's, which doctor names. |
-| `models.<name>.key` | table | Its key, where it takes one; a "bedrock" model's is a Bedrock API key, sent in place of a signature. |
+| `models.<name>.key` | table | Its key, where it takes one; a "bedrock" model's is a Bedrock API key, sent in place of a signature. A key that is empty, or holds a character its header cannot carry as it is, stops every run before it starts, and doctor names it. |
 | `models.<name>.key.secret` | string | The secret's name. |
 | `models.<name>.kind` | string | How it is spoken to: "typesafe" for TypeSafe's Jev, "openai-compatible" for any server speaking OpenAI's chat completions, or a preset of it, such as "ollama" or "mistral", "anthropic" for Anthropic's Messages API, "gemini" for Gemini's, "bedrock" for Amazon Bedrock's Converse API, or "spin" for a model Spin runs; "workers-ai" with a binding is a model Workers AI runs. |
 | `models.<name>.model` | string | The model's id, pinned rather than an alias such as `jev-latest`. |
 | `models.<name>.most` | integer | The most bytes of its answer read: 65536 where absent. |
 | `models.<name>.private` | boolean | Whether it may be given a private or internal repository's data, which no model is, on this machine or elsewhere, unless it says `private = true`. |
 | `models.<name>.region` | string | The region a "bedrock" model is reached in, such as "eu-west-1", in any partition, such as "us-gov-west-1" or "cn-north-1". |
+| `models.<name>.response_format` | [ResponseFormat](#responseformat) | How an "openai-compatible" model, a preset of it, or a "workers-ai" model with a binding is asked to hold its answer to the schema: `json_schema`, the schema under its name, strictly, a chat server's where absent; `schema_alone`, the schema alone, as Workers AI's JSON Mode takes it, a binding's where absent; `json_object`, any JSON object, the model told the schema; or `told`, nothing asked of the server, the model told the schema. Every answer is held to the schema all the same. |
 | `models.<name>.secret_access_key` | table | The secret holding the secret access key; `AWS_SECRET_ACCESS_KEY` where absent. |
 | `models.<name>.secret_access_key.secret` | string | The secret's name. |
 | `models.<name>.session_token` | table | The secret holding a session token, sent where it is set; `AWS_SESSION_TOKEN` where absent. |
@@ -4789,6 +4790,10 @@ Who may see a repository.
 ### RerunMode
 
 How a rule acts on a flaky check.
+
+### ResponseFormat
+
+How a model is asked to hold its answer to the schema.
 
 ### RoleLost
 

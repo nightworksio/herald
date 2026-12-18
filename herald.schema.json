@@ -8902,7 +8902,7 @@
           "$ref": "#/$defs/SecretRef"
         },
         "base": {
-          "description": "Its API's base, such as `http://127.0.0.1:11434/v1`; the preset's\nwhere absent, and required where it has none. A \"bedrock\" model's\nis its region's endpoint where absent.",
+          "description": "Its API's base, such as `http://127.0.0.1:11434/v1`, with no login,\nquery or fragment; the preset's where absent, and required where it\nhas none. A \"bedrock\" model's is its region's endpoint where absent.",
           "type": [
             "string",
             "object"
@@ -8949,7 +8949,7 @@
           "default": false
         },
         "key": {
-          "description": "Its key, where it takes one; a \"bedrock\" model's is a Bedrock API\nkey, sent in place of a signature.",
+          "description": "Its key, where it takes one; a \"bedrock\" model's is a Bedrock API\nkey, sent in place of a signature. A key that is empty, or holds a\ncharacter its header cannot carry as it is, stops every run before\nit starts, and doctor names it.",
           "$ref": "#/$defs/SecretRef"
         },
         "kind": {
@@ -9001,6 +9001,10 @@
           "then": {
             "$ref": "#/$defs/Variable"
           }
+        },
+        "response_format": {
+          "description": "How an \"openai-compatible\" model, a preset of it, or a \"workers-ai\"\nmodel with a binding is asked to hold its answer to the schema:\n`json_schema`, the schema under its name, strictly, a chat server's\nwhere absent; `schema_alone`, the schema alone, as Workers AI's JSON\nMode takes it, a binding's where absent; `json_object`, any JSON\nobject, the model told the schema; or `told`, nothing asked of the\nserver, the model told the schema. Every answer is held to the\nschema all the same.",
+          "$ref": "#/$defs/ResponseFormat"
         },
         "secret_access_key": {
           "description": "The secret holding the secret access key; `AWS_SECRET_ACCESS_KEY`\nwhere absent.",
@@ -10744,6 +10748,27 @@
           "$ref": "#/$defs/Variable"
         }
       ]
+    },
+    "ResponseFormat": {
+      "description": "How a model is asked to hold its answer to the schema.",
+      "type": [
+        "string",
+        "object"
+      ],
+      "else": {
+        "enum": [
+          "json_schema",
+          "schema_alone",
+          "json_object",
+          "told"
+        ]
+      },
+      "if": {
+        "type": "object"
+      },
+      "then": {
+        "$ref": "#/$defs/Variable"
+      }
     },
     "Retries": {
       "description": "The failed checks a queue re-runs before a pull request leaves.",
