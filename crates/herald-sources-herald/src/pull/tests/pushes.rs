@@ -71,7 +71,7 @@ fn proved_at(envelope: &Value, second: i64) -> Value {
     )
     .unwrap();
     let signature = fake_ed25519(&KEY, unproved.message());
-    proof::proved(&unproved, &signature).unwrap()
+    proof::proved(envelope.clone(), &unproved, &signature)
 }
 
 #[test]

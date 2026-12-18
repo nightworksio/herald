@@ -98,9 +98,8 @@ pub(crate) async fn proved_set<G: Signer>(
         && let Ok(unproved) = proof::unproved(&keys, &method(domain, public), now)
         && let Ok(signature) =
             signature(signer, Algorithm::Ed25519, secret, unproved.message()).await
-        && let Ok(proved) = proof::proved(&unproved, &signature)
     {
-        keys = proved;
+        keys = proof::proved(keys, &unproved, &signature);
     }
     keys
 }

@@ -3276,6 +3276,7 @@ dependencies = [
  "lunarlight-named",
  "lunarlight-secret",
  "lunarlight-url",
+ "serde_json",
 ]
 
 [[package]]
