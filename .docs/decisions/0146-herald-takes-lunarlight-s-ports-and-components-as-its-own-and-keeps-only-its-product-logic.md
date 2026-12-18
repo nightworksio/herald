@@ -869,6 +869,13 @@ the decisions above say:
     `lunarlight_mail::vendors` does not ask. Recommended: Lunarlight makes
     `host_name` public and gives Resend's `Api` a read-back request and
     reader; herald drops both at the next re-pin.
+11. **A credential no header carries is refused as Lunarlight says it.**
+    A Postmark, Resend or Mailgun credential holding a line break is
+    refused before any request is written ("Postmark: the credential
+    is empty, or holds a character its header cannot carry as it is
+    written"). herald wrote Postmark's and Resend's request with a header
+    `lunarlight-http` holds unsendable, and sent Mailgun's, the key in
+    base64 in its `Authorization`. Recommended: accept.
 
 ## Alternatives
 
