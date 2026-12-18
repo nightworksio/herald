@@ -13,7 +13,7 @@ use lunarlight_mail::vendors::{Api, Extras};
 use lunarlight_secret::Secret;
 use serde_json::Value;
 
-use crate::answered::{refused, sent};
+use crate::answered::posted;
 
 /// Microsoft Graph, as herald names it.
 pub(crate) const GRAPH: &str = "Microsoft Graph";
@@ -127,12 +127,7 @@ impl Graph {
                 .most(most);
             Ok((api.request(message, &Extras::new())?, api))
         });
-        let (request, api) = match written {
-            Ok(written) => written,
-            Err(error) => return Ok(refused(&error, waits)),
-        };
-        let answer = http.send_boxed(request).await?;
-        Ok(sent(&api, &answer, waits))
+        posted(http, written, waits).await
     }
 
     /// Whether Microsoft's sign-in gives its app a token, sending nothing.

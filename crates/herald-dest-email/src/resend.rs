@@ -8,7 +8,7 @@ use lunarlight_mail::{Message, MessageId};
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::Value;
 
-use crate::answered::{refused, sent};
+use crate::answered::posted;
 use crate::email::repeatable;
 
 /// Resend, as herald names it.
@@ -81,12 +81,7 @@ impl Resend {
         let written = self
             .api()
             .and_then(|api| Ok((api.request(message, &extras)?, api)));
-        let (request, api) = match written {
-            Ok(written) => written,
-            Err(error) => return Ok(refused(&error, waits)),
-        };
-        let answer = http.send_boxed(request).await?;
-        let facts = match sent(&api, &answer, waits) {
+        let facts = match posted(http, written, waits).await? {
             Sent::Landed(facts) => facts,
             failed => return Ok(failed),
         };

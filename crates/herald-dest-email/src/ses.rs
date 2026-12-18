@@ -192,12 +192,11 @@ impl Ses {
         now: Timestamp,
         waits: Waits,
     ) -> Result<Sent, Unread> {
-        let api = match self.api(most) {
-            Ok(api) => api,
-            Err(error) => return Ok(refused(&error, waits)),
-        };
-        let request = match api.request(message, &Extras::new()) {
-            Ok(request) => request,
+        let written = self
+            .api(most)
+            .and_then(|api| Ok((api.request(message, &Extras::new())?, api)));
+        let (request, api) = match written {
+            Ok(written) => written,
             Err(error) => return Ok(refused(&error, waits)),
         };
         let request = match self.signed(request, None, now) {

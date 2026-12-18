@@ -22,6 +22,12 @@ pub const STRIPPED: &str = "the SMTP server does not offer STARTTLS, which tls =
 /// server's codes, and a recipient by its place, never by the server's
 /// words.
 pub(crate) fn refused(error: &Error, mechanism: Mechanism, places: &[Position]) -> String {
+    if let (Kind::TooLarge, Some((length, most))) = (error.reason(), error.sizes()) {
+        return format!(
+            "{SMTP} takes messages of at most {most} bytes, and this one is {length}; set \
+             max_bytes to at most {most}"
+        );
+    }
     match error.reason() {
         Kind::UnreadableReply | Kind::NoSmtpUtf8 => error.reason().to_string(),
         Kind::ReplyTooLong => LONGER.to_owned(),
@@ -31,13 +37,6 @@ pub(crate) fn refused(error: &Error, mechanism: Mechanism, places: &[Position]) 
             "{SMTP} does not offer AUTH {}; set auth to a mechanism it offers",
             mechanism.name()
         ),
-        Kind::TooLarge => match error.sizes() {
-            Some((length, most)) => format!(
-                "{SMTP} takes messages of at most {most} bytes, and this one is {length}; set \
-                 max_bytes to at most {most}"
-            ),
-            None => error.to_string(),
-        },
         Kind::Refused | Kind::Transient => {
             let what = match (error.stage(), error.recipient()) {
                 (Some(Stage::Recipient), Some(index)) => {

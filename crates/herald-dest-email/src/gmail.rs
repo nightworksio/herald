@@ -14,7 +14,7 @@ use lunarlight_mail::vendors::{Api, Extras, GMAIL_API};
 use lunarlight_secret::Secret;
 use serde_json::Value;
 
-use crate::answered::{refused, sent};
+use crate::answered::posted;
 
 /// Gmail, as herald names it.
 pub(crate) const GMAIL: &str = "Gmail";
@@ -162,12 +162,7 @@ impl Gmail {
             let api = api.identified(USER_AGENT).most(most);
             Ok((api.request(message, &Extras::new())?, api))
         });
-        let (request, api) = match written {
-            Ok(written) => written,
-            Err(error) => return Ok(refused(&error, waits)),
-        };
-        let answer = http.send_boxed(request).await?;
-        Ok(sent(&api, &answer, waits))
+        posted(http, written, waits).await
     }
 
     /// Whether Google gives its grant a token, asked at `now`, sending

@@ -1,7 +1,28 @@
 use herald_core::{Facts, Sent, Waits, status};
+use herald_ports::Unread;
 use jiff::SignedDuration;
-use lunarlight_http::Response;
+use lunarlight_http::{DynHttp, Request, Response};
 use lunarlight_mail::vendors::{Api, Error, Kind, Provider};
+
+/// Sends the request `written` holds through `http`, and reads the answer
+/// as the API that wrote it reads it; why it was not written, as herald
+/// says a refusal, otherwise.
+///
+/// # Errors
+///
+/// When the request got no response at all.
+pub(crate) async fn posted(
+    http: &dyn DynHttp,
+    written: Result<(Request, Api), Error>,
+    waits: Waits,
+) -> Result<Sent, Unread> {
+    let (request, api) = match written {
+        Ok(written) => written,
+        Err(error) => return Ok(refused(&error, waits)),
+    };
+    let answer = http.send_boxed(request).await?;
+    Ok(sent(&api, &answer, waits))
+}
 
 /// What `answer`, to a request `api` wrote, says, as herald records it:
 /// landed, the provider's id for the message kept, where it took it; a

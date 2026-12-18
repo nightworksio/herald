@@ -361,10 +361,6 @@ impl Smtp {
         let mut step = heard((&mut *stream, &place), &mut dialogue).await?;
         loop {
             step = match step {
-                Ok(Step::Send(said)) => {
-                    stream.write(said).await?;
-                    heard((&mut *stream, &place), &mut dialogue).await?
-                }
                 Ok(Step::StartTls) => {
                     stream.start_tls().await?;
                     dialogue.secured()
@@ -373,6 +369,10 @@ impl Smtp {
                     quit(&mut *stream).await;
                     return Ok(outcome.map(drop));
                 }
+                Ok(Step::Send(said)) => {
+                    stream.write(said).await?;
+                    heard((&mut *stream, &place), &mut dialogue).await?
+                }
                 Ok(_) => heard((&mut *stream, &place), &mut dialogue).await?,
                 Err(error) => return Ok(Err(error)),
             };
@@ -380,7 +380,7 @@ impl Smtp {
     }
 }
 
-/// What `dialogue` asks for once `stream` sent it a whole reply.
+/// What `dialogue` asks for once it took the next bytes `stream` sent.
 ///
 /// # Errors
 ///
@@ -390,28 +390,21 @@ async fn heard(
     dialogue: &mut Dialogue,
 ) -> Result<Result<Step, Error>, HttpError> {
     let mut buffer = vec![0; MOST_READ];
-    loop {
-        let read = stream.read(&mut buffer).await?;
-        let Some(bytes) = buffer.get(..read).filter(|bytes| !bytes.is_empty()) else {
-            return Err(HttpError::new(
-                UnansweredKind::Broken,
-                place,
-                format!("{SMTP} closed the connection before its reply"),
-            ));
-        };
-        match dialogue.receive(bytes) {
-            Ok(Step::Receive) => {}
-            asked => return Ok(asked),
-        }
-    }
+    let read = stream.read(&mut buffer).await?;
+    let Some(bytes) = buffer.get(..read).filter(|bytes| !bytes.is_empty()) else {
+        return Err(HttpError::new(
+            UnansweredKind::Broken,
+            place,
+            format!("{SMTP} closed the connection before its reply"),
+        ));
+    };
+    Ok(dialogue.receive(bytes))
 }
 
 /// `QUIT` said on `stream`, and its reply read, whatever it is: the
 /// outcome is known, and nothing the server says now changes it.
 async fn quit(stream: &mut dyn DynStream) {
-    if stream.write(SecretText::plain(QUIT)).await.is_err() {
-        return;
-    }
+    drop(stream.write(SecretText::plain(QUIT)).await);
     let mut replies = Replies::default();
     let mut buffer = vec![0; MOST_READ];
     while let Ok(read @ 1..) = stream.read(&mut buffer).await {

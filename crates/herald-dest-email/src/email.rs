@@ -7,7 +7,7 @@ use herald_kinds::{Probe, Probing, Signing};
 use herald_ports::{Base, Unread};
 use jiff::Timestamp;
 use lunarlight_http::{DynHttp, Response};
-use lunarlight_mail::{Address, Mailbox, MessageId, Recipients, Written};
+use lunarlight_mail::{Address, Mailbox, Message, MessageId, Recipients, Written};
 use lunarlight_socket::Dial;
 use lunarlight_xml as xml;
 
@@ -197,32 +197,36 @@ impl Carrier {
         }
     }
 
+    /// The message a later part replies to: `root`, the first part's id
+    /// herald gave it, or, through a provider that writes the message from
+    /// its parts, `parent`, the Message-ID that provider gave the first,
+    /// which Postmark is never told.
+    const fn replying<'a>(
+        &self,
+        root: Option<&'a MessageId>,
+        parent: Option<&'a MessageId>,
+    ) -> Option<&'a MessageId> {
+        match self {
+            Self::Postmark(_) => None,
+            Self::Resend(_) => parent,
+            _ => root,
+        }
+    }
+
     /// Sends the message `ready` holds, of at most `most` bytes, as
     /// `signing` says, or its parts where its provider writes the message,
-    /// once for the key `key` where it takes one, a later part replying to
-    /// `parent`, the Message-ID that provider gave the first, and reads the
-    /// answer.
+    /// once for the key `key` where it takes one, and reads the answer.
     async fn send(
         &self,
         http: &dyn DynHttp,
         (ready, most): (&Ready<'_>, usize),
-        (key, parent): (&str, Option<&MessageId>),
+        key: &str,
         signing: Signing<'_>,
         waits: Waits,
     ) -> Result<Sent, Unread> {
-        let now = signing.now;
-        let replying = match self {
-            Self::Postmark(_) => None,
-            Self::Resend(_) => parent,
-            _ => ready.letter.replying,
-        };
-        let message = Letter {
-            replying,
-            ..ready.letter
-        }
-        .message();
-        match (self, message) {
-            (Self::Smtp(smtp), _) => {
+        let (message, now) = (&ready.message, signing.now);
+        match self {
+            Self::Smtp(smtp) => {
                 smtp.send(
                     (http, signing.streams),
                     (&ready.written, &ready.mailing.reaches),
@@ -231,21 +235,16 @@ impl Carrier {
                 )
                 .await
             }
-            (_, Err(error)) => Ok(Sent::Refused(error.to_string())),
-            (Self::Ses(ses), Ok(message)) => ses.send(http, (&message, most), now, waits).await,
-            (Self::Mailgun(mailgun), Ok(message)) => {
-                mailgun.send(http, (&message, most), waits).await
-            }
-            (Self::Gmail(gmail), Ok(message)) => {
+            Self::Ses(ses) => ses.send(http, (message, most), now, waits).await,
+            Self::Mailgun(mailgun) => mailgun.send(http, (message, most), waits).await,
+            Self::Gmail(gmail) => {
                 gmail
-                    .send(http, (&message, most), (signing.signer, now), waits)
+                    .send(http, (message, most), (signing.signer, now), waits)
                     .await
             }
-            (Self::Graph(graph), Ok(message)) => {
-                graph.send(http, (&message, most), now, waits).await
-            }
-            (Self::Postmark(postmark), Ok(message)) => postmark.send(http, &message, waits).await,
-            (Self::Resend(resend), Ok(message)) => resend.send(http, (&message, key), waits).await,
+            Self::Graph(graph) => graph.send(http, (message, most), now, waits).await,
+            Self::Postmark(postmark) => postmark.send(http, message, waits).await,
+            Self::Resend(resend) => resend.send(http, (message, key), waits).await,
         }
     }
 
@@ -455,6 +454,9 @@ impl Email {
             part,
             date: signing.now,
         };
+        let parent = thread
+            .filter(|_| part > 0)
+            .and_then(|thread| MessageId::parse(thread).ok());
         let mentioned = match mentioned(announcement) {
             Ok(mentioned) => mentioned,
             Err(why) => return Ok(Sent::Refused(why)),
@@ -468,18 +470,23 @@ impl Email {
                 return Ok(Sent::Refused(UNNAMED_BLIND.to_owned()));
             }
             let letter = self.letter(mailing, &writing);
-            match letter.written(self.addressing.most) {
-                Ok(message) => written.push(Ready {
-                    letter,
-                    written: message,
+            let letter = Letter {
+                replying: self.carrier.replying(letter.replying, parent.as_ref()),
+                ..letter
+            };
+            let ready = letter.message().and_then(|message| {
+                let written = message.written(self.addressing.most)?;
+                Ok(Ready {
+                    message,
+                    written,
                     mailing,
-                }),
+                })
+            });
+            match ready {
+                Ok(ready) => written.push(ready),
                 Err(error) => return Ok(Sent::Refused(oversized(&error))),
             }
         }
-        let parent = thread
-            .filter(|_| part > 0)
-            .and_then(|thread| MessageId::parse(thread).ok());
         let mut landed = None;
         for (at, ready) in written.iter().enumerate() {
             let key = format!("{marker}.{part}.{at}");
@@ -488,7 +495,7 @@ impl Email {
                 .send(
                     http,
                     (ready, self.addressing.most),
-                    (&key, parent.as_ref()),
+                    &key,
                     signing,
                     self.waits,
                 )
@@ -541,11 +548,11 @@ fn mentioned(announcement: &Announcement) -> Result<Vec<Mailing>, String> {
         .collect()
 }
 
-/// A message of a step, ready to send: the letter it is written from,
-/// as it is written, and whom it goes to.
+/// A message of a step, ready to send: the message, as it is written,
+/// and whom it goes to.
 struct Ready<'a> {
-    /// The letter.
-    letter: Letter<'a>,
+    /// The message.
+    message: Message,
     /// The message as it is written.
     written: Written,
     /// Whom it goes to.

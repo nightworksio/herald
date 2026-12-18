@@ -8,7 +8,7 @@ use lunarlight_mail::vendors::{Api, Extras, MAILGUN_API, MAILGUN_AU_API, MAILGUN
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::Value;
 
-use crate::answered::{refused, sent};
+use crate::answered::posted;
 
 /// Mailgun, as herald names it.
 pub(crate) const MAILGUN: &str = "Mailgun";
@@ -136,12 +136,7 @@ impl Mailgun {
         let written = self
             .api(most)
             .and_then(|api| Ok((api.request(message, &Extras::new())?, api)));
-        let (request, api) = match written {
-            Ok(written) => written,
-            Err(error) => return Ok(refused(&error, waits)),
-        };
-        let answer = http.send_boxed(request).await?;
-        Ok(sent(&api, &answer, waits))
+        posted(http, written, waits).await
     }
 
     /// What Mailgun says of its domain, asked with its key, sending

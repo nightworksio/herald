@@ -8,7 +8,7 @@ use lunarlight_mail::vendors::{Api, Extras};
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::Value;
 
-use crate::answered::{refused, sent};
+use crate::answered::posted;
 
 /// Postmark, as herald names it.
 pub(crate) const POSTMARK: &str = "Postmark";
@@ -87,12 +87,7 @@ impl Postmark {
         let written = self
             .api()
             .and_then(|api| Ok((api.request(message, &Extras::new())?, api)));
-        let (request, api) = match written {
-            Ok(written) => written,
-            Err(error) => return Ok(refused(&error, waits)),
-        };
-        let answer = http.send_boxed(request).await?;
-        Ok(sent(&api, &answer, waits))
+        posted(http, written, waits).await
     }
 
     /// What Postmark says of its server, asked with its token, sending
