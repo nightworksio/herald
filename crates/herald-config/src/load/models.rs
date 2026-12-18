@@ -8,7 +8,8 @@ use std::ops::Range;
 
 use herald_aws::{ACCESS_KEY_ID, SECRET_ACCESS_KEY, SESSION_TOKEN, endpoint};
 use herald_core::{Address, Options, SecretRef};
-use herald_models::{MOST_ANSWER, MOST_TOKENS, Speaks, WORKERS_AI, bedrock, named};
+use herald_models::{MOST_ANSWER, MOST_TOKENS, Speaks, WORKERS_AI, named};
+use lunarlight_aws::is_region;
 use lunarlight_http::{Base, Plain};
 use lunarlight_llm::{ANTHROPIC_API, BEDROCK_ENDPOINT, ChatFormat, GEMINI_API, TYPESAFE_API};
 
@@ -216,7 +217,7 @@ impl Loader<'_> {
             );
             return Err(());
         };
-        if !bedrock::region(region) {
+        if !is_region(region) {
             self.error(
                 span,
                 &key,

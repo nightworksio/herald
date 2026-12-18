@@ -344,7 +344,7 @@ fn a_dynamodb_store_s_region_and_endpoint_are_ones_a_request_can_be_signed_for()
     for (options, expected) in [
         (
             "region = \"eu_west_1\"\n",
-            "store.region: it is no AWS region; write it with ASCII letters, digits and `-` alone, such as \"eu-west-1\"",
+            "store.region: it is no AWS region; write it as AWS names it, in lower-case ASCII letters, digits and `-`, such as \"eu-west-1\"",
         ),
         (
             "endpoint = \"localhost:8000\"\n",
