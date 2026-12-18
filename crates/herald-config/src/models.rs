@@ -29,7 +29,7 @@ pub struct ModelConfig {
     /// The header its key is sent in alone, where not its kind's own.
     pub header: Option<String>,
     /// How it is asked to hold its answer to the schema, where its kind
-    /// takes a format.
+    /// takes a format and it is not asked in its API's own.
     pub format: Option<ChatFormat>,
     /// Whether it may be given a private or internal repository's data.
     pub private: bool,

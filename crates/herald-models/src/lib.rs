@@ -78,15 +78,19 @@ impl Speaks {
     }
 
     /// How it is asked to hold its answer to the schema where its config
-    /// names no `response_format`: a chat server the schema under its
-    /// name, strictly, and Workers AI's binding the schema alone; none
-    /// where its API holds the answer its own way.
+    /// names no `response_format` and herald's default is not its API's:
+    /// a chat server the schema under its name, strictly. Workers AI's
+    /// binding is asked as `Api::workers_ai` asks it, the schema alone.
     #[must_use]
     pub const fn format(self) -> Option<ChatFormat> {
         match self {
             Self::OpenAi => Some(ChatFormat::JsonSchema),
-            Self::WorkersAi => Some(ChatFormat::SchemaAlone),
-            Self::TypeSafe | Self::Anthropic | Self::Gemini | Self::Bedrock | Self::Spin => None,
+            Self::TypeSafe
+            | Self::Anthropic
+            | Self::Gemini
+            | Self::Bedrock
+            | Self::WorkersAi
+            | Self::Spin => None,
         }
     }
 }
@@ -107,7 +111,8 @@ pub struct Model {
     /// The header the key is sent in alone, where not its API's own way.
     pub header: Option<String>,
     /// How it is asked to hold its answer to the schema, where its API
-    /// takes a format: a chat server and Workers AI's binding.
+    /// takes a format (a chat server and Workers AI's binding) and it is
+    /// not asked in its API's own.
     pub format: Option<ChatFormat>,
     /// The most bytes of its answer read.
     pub most: usize,

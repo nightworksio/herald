@@ -562,7 +562,7 @@ insecure = true
 }
 
 #[test]
-fn a_chat_server_and_workers_ai_are_asked_in_their_format_or_the_one_they_name() {
+fn a_chat_server_and_workers_ai_are_asked_in_herald_s_format_their_api_s_or_the_one_they_name() {
     let config = loaded(&with(
         r#"[models.ai]
 kind = "workers-ai"
@@ -612,7 +612,7 @@ model = "llama2-chat"
     assert_eq!(
         formats,
         [
-            ("ai", Some(ChatFormat::SchemaAlone)),
+            ("ai", None),
             ("ai-named", Some(ChatFormat::JsonSchema)),
             ("alone", Some(ChatFormat::SchemaAlone)),
             ("claude", None),
