@@ -13,8 +13,8 @@ use herald_core::{Answer, Question};
 use herald_ports::Binding;
 use lunarlight_http::{Request, Response};
 use lunarlight_llm::{
-    Api, Ask, Call, ChatFormat, Decide, Error, Inference, Judgement, Limits, Message, Provider,
-    Questions, Schema,
+    Api, Ask, Call, ChatFormat, Decide, Error, Inference, Limits, Message, Provider, Questions,
+    Schema,
 };
 use lunarlight_secret::Secret;
 
@@ -173,20 +173,16 @@ impl Sent {
                 Ok(decision
                     .answers()
                     .iter()
-                    .filter_map(|(id, judgement)| match judgement {
-                        Judgement::Choice {
-                            choice,
-                            probabilities,
-                            ..
-                        } => Some((
+                    .filter_map(|(id, judgement)| {
+                        let chosen = judgement.choice()?;
+                        Some((
                             id.clone(),
                             Answer {
                                 model: model.to_owned(),
-                                choice: Some(choice.clone()),
-                                probabilities: probabilities.clone(),
+                                choice: Some(chosen.choice.to_owned()),
+                                probabilities: chosen.probabilities.clone(),
                             },
-                        )),
-                        _ => None,
+                        ))
                     })
                     .collect())
             }
