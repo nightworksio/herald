@@ -11,7 +11,6 @@ use herald_kinds::{IdTokens, Presented, Proving, Pushed};
 use herald_peers::answer::CONTENT_TYPE;
 use herald_peers::discovery::Instance;
 use herald_peers::feed::{Envelope, identity};
-use herald_peers::jcs::canonical;
 use herald_peers::keys::method;
 use herald_peers::message::{Covered, Message};
 use herald_peers::request::demanded;
@@ -23,6 +22,7 @@ use lunarlight_ci::{Ask, Asking, IdTokenKind};
 use lunarlight_clock::Clock;
 use lunarlight_crypto::{Algorithm, Signer};
 use lunarlight_http::{Http, Method, Request};
+use lunarlight_json::{Integers, canonical};
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_signature::digest::{CONTENT_DIGEST, Hash};
 
@@ -65,8 +65,12 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Run<'_, S, C, G, H> {
             Ok(envelope) => envelope,
             Err(why) => return stopped(Stop::Refused(why.to_string())),
         };
-        let revision =
-            Revision::rendered(event, [canonical(&envelope).unwrap_or_default().as_str()]);
+        let revision = Revision::rendered(
+            event,
+            [canonical(&envelope, Integers::Exact)
+                .unwrap_or_default()
+                .as_str()],
+        );
         if let Some(unrevised) = self.unrevised(entry.as_ref(), event, &revision) {
             return unrevised;
         }

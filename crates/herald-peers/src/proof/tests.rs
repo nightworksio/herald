@@ -1,11 +1,10 @@
 use lunarlight_crypto::Hash;
-use lunarlight_json::Kind;
+use lunarlight_json::{Integers, Kind, canonical};
 use lunarlight_signature::multibase;
 use lunarlight_signature::proof::{PROOF, SIGNATURE_LENGTH, Shape};
 use serde_json::{Map, json};
 
 use super::*;
-use crate::jcs::canonical;
 
 const KEY_ID: &str = "https://herald.example/.well-known/herald#z6Mkkey";
 
@@ -38,8 +37,16 @@ fn options() -> Value {
 fn the_message_is_the_hash_of_the_proof_options_with_the_object_s_context_then_of_the_object() {
     let ready = unproved(&event(), KEY_ID, at());
     let expected = [
-        Hash::Sha256.digest(canonical(&options()).unwrap_or_default().as_bytes()),
-        Hash::Sha256.digest(canonical(&event()).unwrap_or_default().as_bytes()),
+        Hash::Sha256.digest(
+            canonical(&options(), Integers::Exact)
+                .unwrap_or_default()
+                .as_bytes(),
+        ),
+        Hash::Sha256.digest(
+            canonical(&event(), Integers::Exact)
+                .unwrap_or_default()
+                .as_bytes(),
+        ),
     ]
     .concat();
     assert_eq!(ready.map(|ready| ready.message().to_vec()), Ok(expected));

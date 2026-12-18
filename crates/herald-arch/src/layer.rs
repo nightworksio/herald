@@ -147,6 +147,7 @@ const FLOWS: &[&str] = &[
     "lunarlight-clock",
     "lunarlight-crypto",
     "lunarlight-http",
+    "lunarlight-json",
     "lunarlight-llm",
     "lunarlight-rand",
     "lunarlight-redact",

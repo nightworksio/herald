@@ -4,10 +4,13 @@
 //! unchanged by whoever passes the object on.
 
 use jiff::Timestamp;
+use lunarlight_json::Limits;
 use lunarlight_signature::proof::{self, Options, Shown, Unproved, Unproven};
 use serde_json::Value;
 
-use crate::jcs::HELD;
+/// How a value herald already holds is read back: whole, however long or
+/// deep, as it was bounded where it was read in.
+const HELD: Limits = Limits::new().bytes(usize::MAX).depth(usize::MAX);
 
 /// What herald's proofs assert.
 pub const PURPOSE: &str = "assertionMethod";

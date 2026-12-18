@@ -11,9 +11,9 @@ use herald_core::{
 };
 use herald_kinds::{Proving, Reached, Signing};
 use herald_peers::discovery::Instance;
-use herald_peers::jcs::canonical;
 use lunarlight_crypto::{Algorithm, CryptoError, PrivateKey, PublicKey, Signer, SigningKey};
 use lunarlight_http::{Headers, Http, HttpError, Request, Response};
+use lunarlight_json::{Integers, canonical};
 use lunarlight_secret::Secret;
 
 use crate::announce::{PRIVATE, UNSHARED};
@@ -308,7 +308,7 @@ fn enveloped_as(
     let envelope = instance
         .envelope((event, seen), config.kinds.get(event.kind()), most)
         .ok()?;
-    canonical(&envelope).ok()
+    canonical(&envelope, Integers::Exact).ok()
 }
 
 /// `document`, published by `by` and proved by `proof`; or why none is,

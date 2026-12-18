@@ -1,14 +1,13 @@
-//! Whatever arrives from another instance, reading it never panics:
-//! canonical JSON is its own canonical form, a key set reads back as it writes, and
-//! an answer, a discovery document, a feed's page, a static log's listing
-//! or signature, or an envelope is checked or read without panicking.
+//! Whatever arrives from another instance, reading it never panics: a key
+//! set reads back as it writes, and an answer, a discovery document, a
+//! feed's page, a static log's listing or signature, or an envelope is
+//! checked or read without panicking.
 
 #![no_main]
 
 use herald_core::Visibility;
 use herald_peers::answer::{Answer, Bounds, CONTENT_TYPE, checked};
 use herald_peers::discovery::{handed_over, key_set};
-use herald_peers::jcs::canonical;
 use herald_peers::keys::{KeySet, rotation};
 use herald_peers::message::{Message, presented};
 use herald_peers::pages::{Log, listing, signed};
@@ -85,10 +84,6 @@ fuzz_target!(|bytes: &[u8]| {
     let Ok(value) = serde_json::from_slice::<serde_json::Value>(bytes) else {
         return;
     };
-    if let Ok(written) = canonical(&value) {
-        let read: serde_json::Value = serde_json::from_str(&written).expect("canonical JSON reads");
-        assert_eq!(canonical(&read).as_deref(), Ok(written.as_str()));
-    }
     let _ = shown(&value);
     let _ = carried(&value, Visibility::Private);
     if let Ok(set) = KeySet::read(&value, DOMAIN) {
