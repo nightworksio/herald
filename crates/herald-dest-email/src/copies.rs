@@ -1,17 +1,20 @@
-use lunarlight_mail::{Mailbox, Recipients};
+use lunarlight_mail::{Error, Mailbox, Recipients};
 
 use crate::message::{List, Position};
 
 /// `mailbox` alone, in `list`: the person a route mentions stands in `to`.
-#[must_use]
-pub(crate) fn alone(list: List, mailbox: &Mailbox) -> Option<Recipients> {
+///
+/// # Errors
+///
+/// Where Lunarlight takes no such recipients.
+pub(crate) fn alone(list: List, mailbox: &Mailbox) -> Result<Recipients, Error> {
     let only = || vec![mailbox.clone()];
     let (to, cc, bcc) = match list {
         List::To | List::Mentioned => (only(), Vec::new(), Vec::new()),
         List::Cc => (Vec::new(), only(), Vec::new()),
         List::Bcc => (Vec::new(), Vec::new(), only()),
     };
-    Recipients::new(to, cc, bcc).ok()
+    Recipients::new(to, cc, bcc)
 }
 
 /// Those `recipients` writes in its `To` and `Cc` fields, where it names
@@ -83,7 +86,7 @@ impl Copying {
             Self::Separately => places(recipients)
                 .filter_map(|(place, mailbox)| {
                     Some(Mailing::of(
-                        alone(place.list, mailbox)?,
+                        alone(place.list, mailbox).ok()?,
                         fields_alone && place.list == List::Bcc,
                         [place].into_iter(),
                     ))
@@ -102,7 +105,7 @@ impl Copying {
                     .filter(|(place, _)| place.list == List::Bcc)
                     .filter_map(|(place, mailbox)| {
                         Some(Mailing::of(
-                            alone(List::Bcc, mailbox)?,
+                            alone(List::Bcc, mailbox).ok()?,
                             true,
                             [place].into_iter(),
                         ))

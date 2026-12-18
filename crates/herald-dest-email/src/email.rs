@@ -534,8 +534,7 @@ fn mentioned(announcement: &Announcement) -> Result<Vec<Mailing>, String> {
             };
             let mailbox =
                 Mailbox::new(None, Address::parse(address).map_err(unmailed)?).map_err(unmailed)?;
-            let recipients = alone(List::Mentioned, &mailbox)
-                .ok_or_else(|| "the person mentions.people names cannot be mailed".to_owned())?;
+            let recipients = alone(List::Mentioned, &mailbox).map_err(unmailed)?;
             Ok(Mailing {
                 recipients,
                 blind: false,
