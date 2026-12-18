@@ -13,8 +13,8 @@ use herald_core::{Answer, Question};
 use herald_ports::Binding;
 use lunarlight_http::{Request, Response};
 use lunarlight_llm::{
-    Api, Ask, Call, ChatFormat, Decide, Error, Inference, Judgement, Limits, Message, Provider,
-    Questions, Schema,
+    Api, Ask, Call, ChatFormat, Decide, Error, Inference, Limits, Message, Provider, Questions,
+    Schema,
 };
 use lunarlight_secret::Secret;
 
@@ -31,11 +31,6 @@ pub const MOST_TOKENS: u32 = 4096;
 
 /// The name the JSON schema an answer holds to is sent under.
 const SCHEMA_NAME: &str = "decisions";
-
-/// The base a chat server's and Bedrock's API is first made at, whose own
-/// constructor takes no base over plain HTTP away from this machine: each
-/// is moved to its model's base at once, which the config allowed.
-const MADE_AT: &str = "https://127.0.0.1";
 
 /// How a model is spoken to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -83,15 +78,19 @@ impl Speaks {
     }
 
     /// How it is asked to hold its answer to the schema where its config
-    /// names no `response_format`: a chat server the schema under its
-    /// name, strictly, and Workers AI's binding the schema alone; none
-    /// where its API holds the answer its own way.
+    /// names no `response_format` and herald's default is not its API's:
+    /// a chat server the schema under its name, strictly. Workers AI's
+    /// binding is asked as `Api::workers_ai` asks it, the schema alone.
     #[must_use]
     pub const fn format(self) -> Option<ChatFormat> {
         match self {
             Self::OpenAi => Some(ChatFormat::JsonSchema),
-            Self::WorkersAi => Some(ChatFormat::SchemaAlone),
-            Self::TypeSafe | Self::Anthropic | Self::Gemini | Self::Bedrock | Self::Spin => None,
+            Self::TypeSafe
+            | Self::Anthropic
+            | Self::Gemini
+            | Self::Bedrock
+            | Self::WorkersAi
+            | Self::Spin => None,
         }
     }
 }
@@ -112,7 +111,8 @@ pub struct Model {
     /// The header the key is sent in alone, where not its API's own way.
     pub header: Option<String>,
     /// How it is asked to hold its answer to the schema, where its API
-    /// takes a format: a chat server and Workers AI's binding.
+    /// takes a format (a chat server and Workers AI's binding) and it is
+    /// not asked in its API's own.
     pub format: Option<ChatFormat>,
     /// The most bytes of its answer read.
     pub most: usize,
@@ -178,20 +178,16 @@ impl Sent {
                 Ok(decision
                     .answers()
                     .iter()
-                    .filter_map(|(id, judgement)| match judgement {
-                        Judgement::Choice {
-                            choice,
-                            probabilities,
-                            ..
-                        } => Some((
+                    .filter_map(|(id, judgement)| {
+                        let chosen = judgement.choice()?;
+                        Some((
                             id.clone(),
                             Answer {
                                 model: model.to_owned(),
-                                choice: Some(choice.clone()),
-                                probabilities: probabilities.clone(),
+                                choice: Some(chosen.choice.to_owned()),
+                                probabilities: chosen.probabilities.clone(),
                             },
-                        )),
-                        _ => None,
+                        ))
                     })
                     .collect())
             }
@@ -213,19 +209,11 @@ impl Bound {
         &self.inference
     }
 
-    /// The answer `answered`, what the binding handed back, holds to each
-    /// question asked, by its id.
-    ///
-    /// # Errors
-    ///
-    /// Where it is longer than is read, not what the host's model answers
-    /// with, a refusal, cut off, or not one of each question's options, as
-    /// `lunarlight_llm` reads it.
-    pub fn answers(&self, answered: &[u8]) -> Result<BTreeMap<String, Answer>, Error> {
-        Ok(chosen(
-            &self.inference.read(answered)?,
-            self.inference.model(),
-        ))
+    /// The option `answered`, what the host's model answered as
+    /// `lunarlight_llm` read it, chose for each question asked, by its id.
+    #[must_use]
+    pub fn answers(&self, answered: &lunarlight_llm::Answer) -> BTreeMap<String, Answer> {
+        chosen(answered, self.inference.model())
     }
 }
 
@@ -287,11 +275,11 @@ impl Model {
     /// fragment, or its key is one no header carries as it is.
     pub fn api(&self) -> Result<Api, Error> {
         let api = match self.speaks {
-            Speaks::TypeSafe => self.reached(Api::typesafe())?,
-            Speaks::OpenAi => self.reached(Api::chat(MADE_AT)?)?,
-            Speaks::Anthropic => self.reached(Api::anthropic())?,
-            Speaks::Gemini => self.reached(Api::gemini())?,
-            Speaks::Bedrock => self.reached(Api::bedrock(MADE_AT)?)?,
+            Speaks::TypeSafe => self.keyed(Api::typesafe().at_allowing_http(&self.base)?)?,
+            Speaks::OpenAi => self.keyed(Api::chat_allowing_http(&self.base)?)?,
+            Speaks::Anthropic => self.keyed(Api::anthropic().at_allowing_http(&self.base)?)?,
+            Speaks::Gemini => self.keyed(Api::gemini().at_allowing_http(&self.base)?)?,
+            Speaks::Bedrock => self.keyed(Api::bedrock_allowing_http(&self.base)?)?,
             Speaks::WorkersAi => Api::workers_ai(),
             Speaks::Spin => Api::spin(),
         };
@@ -302,9 +290,8 @@ impl Model {
         })
     }
 
-    /// `api` at its base, with its key in its header.
-    fn reached(&self, api: Api) -> Result<Api, Error> {
-        let api = api.at_allowing_http(&self.base)?;
+    /// `api` with its key in its header.
+    fn keyed(&self, api: Api) -> Result<Api, Error> {
         let api = match &self.key {
             Some(key) => api.key(key.clone())?,
             None => api,

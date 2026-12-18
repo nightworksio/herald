@@ -242,3 +242,24 @@ fn a_connection_scrubbing_holds_its_scrubber() {
     let scrubbing = connected.scrubbing(scrubber);
     assert!(scrubbing.scrubber.is_some());
 }
+
+struct Refusing;
+
+impl lunarlight_llm::Infer for Refusing {
+    fn infer(
+        &self,
+        inference: &lunarlight_llm::Inference,
+    ) -> impl Future<Output = Result<lunarlight_llm::Answer, lunarlight_llm::Error>> + Send {
+        std::future::ready(Err(inference.failed("down")))
+    }
+}
+
+#[test]
+fn asking_shows_its_http_and_names_a_bound_model_alone() {
+    assert_eq!(format!("{:?}", Asking::Http("http")), r#"Http("http")"#);
+    assert_eq!(
+        format!("{:?}", Asking::<&str>::Bound(Arc::new(Refusing))),
+        "Bound"
+    );
+    assert_eq!(format!("{:?}", Asking::<&str>::Unbound), "Unbound");
+}

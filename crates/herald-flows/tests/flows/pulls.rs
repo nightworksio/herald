@@ -198,7 +198,7 @@ pub(crate) fn proved_at(
 ) -> Value {
     let unproved = proof::unproved(envelope, &method(domain, key), created).unwrap();
     let signature = fake_ed25519(key, unproved.message());
-    proof::proved(&unproved, &signature).unwrap()
+    proof::proved(envelope.clone(), &unproved, &signature)
 }
 
 /// The envelope of the release `identity`, made by the instance whose

@@ -133,7 +133,7 @@ mod tests {
             options(r#"{"region": "eu_west_1"}"#).checked(),
             Err((
                 "region",
-                "it is no AWS region; write it with ASCII letters, digits and `-` alone, such as \"eu-west-1\"".to_owned()
+                "it is no AWS region; write it as AWS names it, in lower-case ASCII letters, digits and `-`, such as \"eu-west-1\"".to_owned()
             ))
         );
         assert_eq!(

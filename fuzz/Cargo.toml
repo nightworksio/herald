@@ -31,9 +31,9 @@ herald-wire = { path = "../crates/herald-wire" }
 serde_json = "1"
 jiff = { version = "1.0", default-features = false, features = ["std"] }
 libfuzzer-sys = "0.4"
-lunarlight-http = { git = "https://github.com/nightworksio/lunarlight", rev = "ab2f7b32bcd1eb7b36016eb33926f81475397b38" }
-lunarlight-secret = { git = "https://github.com/nightworksio/lunarlight", rev = "ab2f7b32bcd1eb7b36016eb33926f81475397b38" }
-lunarlight-signature = { git = "https://github.com/nightworksio/lunarlight", rev = "ab2f7b32bcd1eb7b36016eb33926f81475397b38" }
+lunarlight-http = { git = "https://github.com/nightworksio/lunarlight", rev = "d3baa0e5397bc0777eaaf86dc653415047418def" }
+lunarlight-secret = { git = "https://github.com/nightworksio/lunarlight", rev = "d3baa0e5397bc0777eaaf86dc653415047418def" }
+lunarlight-signature = { git = "https://github.com/nightworksio/lunarlight", rev = "d3baa0e5397bc0777eaaf86dc653415047418def" }
 pollster = "1"
 pulldown-cmark = { version = "0.13", default-features = false }
 

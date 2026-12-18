@@ -167,6 +167,10 @@ fn nodeinfo_links_its_document_and_names_activitypub_only_where_actors_are_serve
             },
         })
     );
+    assert_eq!(
+        INSTANCE.nodeinfo(3, &["releases"]),
+        r#"{"metadata":{"discovery":"https://herald.example/herald/.well-known/herald","feeds":["https://herald.example/herald/v1/feeds/releases"]},"openRegistrations":false,"protocols":["activitypub"],"services":{"inbound":[],"outbound":[]},"software":{"name":"herald","repository":"https://github.com/nightworksio/herald","version":"1.2.3"},"usage":{"users":{"total":3}},"version":"2.1"}"#
+    );
     let none = read(&INSTANCE.nodeinfo(0, &[]));
     assert_eq!(none["protocols"], json!([]));
     assert_eq!(none["usage"]["users"]["total"], json!(0));
@@ -238,13 +242,14 @@ fn a_discovery_document_s_key_set_reads_as_a_rotation_statement() {
         refresh: 60,
         keys: vec![[6; 32], [5; 32]],
     };
+    let written = next.document("herald.example");
     let unproved = crate::proof::unproved(
-        &next.document("herald.example"),
+        &written,
         &crate::keys::method("herald.example", &[5; 32]),
         jiff::Timestamp::UNIX_EPOCH,
     )
     .unwrap();
-    let proved = crate::proof::proved(&unproved, &[1; 64]).unwrap();
+    let proved = crate::proof::proved(written, &unproved, &[1; 64]);
     let document = INSTANCE.document(&proved, &[]);
     let rotated = handed_over(document.as_bytes(), &held, "herald.example").unwrap();
     assert_eq!((rotated.set, rotated.by), (next, [5; 32]));

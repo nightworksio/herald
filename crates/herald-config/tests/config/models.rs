@@ -498,6 +498,33 @@ key = { secret = "K" }
 }
 
 #[test]
+fn a_bedrock_region_is_held_to_how_aws_writes_one_when_the_config_loads() {
+    let longest = format!("a{}", "1".repeat(62));
+    let past = format!("{longest}1");
+    for region in ["eu-west-", "-eu-west-1", "eu_west_1", past.as_str()] {
+        let error = errors(&with(&format!(
+            "[models.odd]\nkind = \"bedrock\"\nregion = \"{region}\"\nmodel = \"m\"\n"
+        )));
+        assert!(
+            error.contains(&format!("models.odd.region: \"{region}\" is no region")),
+            "{region}\n{error}"
+        );
+    }
+    for region in ["eu-west-1", "us-gov-west-1", "auto", longest.as_str()] {
+        let text = with(&format!(
+            "[models.odd]\nkind = \"bedrock\"\nregion = \"{region}\"\nmodel = \"m\"\n"
+        ));
+        let read = load("herald.toml", &text, &nothing, &crate::common::kinds());
+        assert!(
+            read.as_ref()
+                .is_ok_and(|config| config.models.contains_key("odd")),
+            "{region}\n{:?}",
+            read.err()
+        );
+    }
+}
+
+#[test]
 fn a_model_s_base_with_a_login_query_or_fragment_is_refused_without_repeating_it() {
     let error = errors(&with(
         r#"[models.login]
@@ -535,7 +562,7 @@ insecure = true
 }
 
 #[test]
-fn a_chat_server_and_workers_ai_are_asked_in_their_format_or_the_one_they_name() {
+fn a_chat_server_and_workers_ai_are_asked_in_herald_s_format_their_api_s_or_the_one_they_name() {
     let config = loaded(&with(
         r#"[models.ai]
 kind = "workers-ai"
@@ -585,7 +612,7 @@ model = "llama2-chat"
     assert_eq!(
         formats,
         [
-            ("ai", Some(ChatFormat::SchemaAlone)),
+            ("ai", None),
             ("ai-named", Some(ChatFormat::JsonSchema)),
             ("alone", Some(ChatFormat::SchemaAlone)),
             ("claude", None),

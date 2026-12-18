@@ -231,9 +231,11 @@ impl Host for WasiHost {
     fn inference(
         &self,
         binding: herald_ports::Binding<'_>,
-    ) -> Result<std::sync::Arc<dyn herald_ports::DynInfer>, String> {
+    ) -> Result<std::sync::Arc<dyn lunarlight_llm::DynInfer + Send>, String> {
         match binding {
-            herald_ports::Binding::SpinLlm => Ok(std::sync::Arc::new(super::spin::SpinLlm)),
+            herald_ports::Binding::SpinLlm => {
+                Ok(std::sync::Arc::new(lunarlight_llm_spin::SpinLlm::new()))
+            }
             herald_ports::Binding::WorkersAi(_) => Err(herald_compose::unbound(binding)),
         }
     }

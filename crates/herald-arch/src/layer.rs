@@ -129,7 +129,6 @@ const PORTS: &[&str] = &[
     "lunarlight-crypto",
     "lunarlight-egress",
     "lunarlight-http",
-    "lunarlight-llm",
     "lunarlight-pace",
     "lunarlight-redact",
     "lunarlight-secret",
@@ -147,6 +146,7 @@ const FLOWS: &[&str] = &[
     "lunarlight-clock",
     "lunarlight-crypto",
     "lunarlight-http",
+    "lunarlight-json",
     "lunarlight-llm",
     "lunarlight-rand",
     "lunarlight-redact",
@@ -268,6 +268,7 @@ const STORES: &[&str] = &[
 /// The outside crates the config layer may name.
 const CONFIG: &[&str] = &[
     "jiff",
+    "lunarlight-aws",
     "lunarlight-egress",
     "lunarlight-files",
     "lunarlight-http",

@@ -19,6 +19,7 @@ herald-peers.workspace = true
 herald-store-git-branch.workspace = true
 herald-wire.workspace = true
 jiff.workspace = true
+lunarlight-aws.workspace = true
 lunarlight-egress.workspace = true
 lunarlight-files.workspace = true
 lunarlight-http.workspace = true

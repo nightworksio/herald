@@ -5,13 +5,13 @@
 //! A driver on a single-threaded platform wraps its platform's futures to say
 //! so.
 
+mod binding;
 mod credential;
 mod crypto;
 mod dyn_store;
 mod erased;
 mod heard;
 mod http;
-mod infer;
 mod keyring;
 mod learned;
 mod markers;
@@ -23,6 +23,7 @@ mod sql;
 mod store;
 mod stream;
 
+pub use binding::Binding;
 pub use credential::Credential;
 pub use crypto::{opened_with, public_half, sealed_with, signature, verified};
 pub use dyn_store::{DynActions, DynActivity, DynLinkKeys, DynPulls, DynRecalls, DynStore};
@@ -32,7 +33,6 @@ pub use http::{
     ADDRESSED, Answered, Answering, Asking, Base, LATE, OUT_OF_REACH, Unread, out_of_reach, signed,
     whole,
 };
-pub use infer::{Binding, DynInfer, Infer};
 pub use keyring::{Keyring, KnownKey};
 pub use learned::Learned;
 pub use markers::{MarkedThread, Markers, MarkersError, marker};

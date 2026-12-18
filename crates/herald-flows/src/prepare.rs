@@ -11,10 +11,11 @@ use herald_kinds::{
     Credential, Expand, Interacted, Polling, Posts, Queue, Reached, Recorded, Registering, Vouching,
 };
 use herald_peers::discovery::Instance;
-use herald_ports::{Base, Binding, DynInfer, Heard, public_half, signature};
+use herald_ports::{Base, Binding, Heard, public_half, signature};
 use herald_store_markers::{MarkedRoute, MarkersStore};
 use lunarlight_crypto::{Algorithm, CryptoError, Signer, encode_hex};
 use lunarlight_http::Http;
+use lunarlight_llm::DynInfer;
 use lunarlight_redact::Learned;
 use lunarlight_secret::{Secret, SecretError, Secrets};
 
@@ -361,14 +362,23 @@ impl Prepared {
 }
 
 /// How a run reaches a model a task may ask (ADR-0059).
-#[derive(Debug)]
 pub enum Asking<H> {
     /// Through its API, over this `Http`.
     Http(H),
     /// Through its host's binding.
-    Bound(Arc<dyn DynInfer>),
+    Bound(Arc<dyn DynInfer + Send>),
     /// Through a binding the run was given nothing for, so it is not asked.
     Unbound,
+}
+
+impl<H: fmt::Debug> fmt::Debug for Asking<H> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Http(http) => f.debug_tuple("Http").field(http).finish(),
+            Self::Bound(_) => f.write_str("Bound"),
+            Self::Unbound => f.write_str("Unbound"),
+        }
+    }
 }
 
 /// A destination that takes commands, by name, with the `Http` its
@@ -427,7 +437,7 @@ impl<H> Connected<H> {
     /// The first error `bind` gives.
     pub fn bind<E>(
         mut self,
-        mut bind: impl FnMut(&str, Binding<'_>) -> Result<Arc<dyn DynInfer>, E>,
+        mut bind: impl FnMut(&str, Binding<'_>) -> Result<Arc<dyn DynInfer + Send>, E>,
     ) -> Result<Self, E> {
         for (prepared, asking) in &mut self.models {
             if matches!(asking, Asking::Unbound)

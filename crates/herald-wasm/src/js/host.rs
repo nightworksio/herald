@@ -3,16 +3,18 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use herald_compose::{Host, KvAt, Reaching, SqlAt, plain, unbound};
-use herald_ports::{Base, Binding, DynInfer, Outbound, Unstreamed};
+use herald_ports::{Base, Binding, Outbound, Unstreamed};
 use jiff::SignedDuration;
 use lunarlight_clock::DynTimer;
+use lunarlight_llm::DynInfer;
+use lunarlight_llm_workers::WorkersAi;
 use lunarlight_socket::DynDialer;
 use send_wrapper::SendWrapper;
 use wasm_bindgen::{JsCast as _, JsValue};
 
 use super::bindings::HostObject;
 use super::crypto::WorkerCrypto;
-use super::ports::{DenoStore, JsAi, JsClock, JsDatabase, JsHttp, JsSecrets, deno_store};
+use super::ports::{DenoStore, JsClock, JsDatabase, JsHttp, JsSecrets, deno_store};
 use super::sessions::JsTimer;
 use super::streams::JsStreams;
 use super::{entries, error_message, object, settled};
@@ -163,11 +165,11 @@ impl Host for JsHost {
         Ok(deno_store(settled(self.host.kv(&kv_at(at))).await?))
     }
 
-    fn inference(&self, binding: Binding<'_>) -> Result<Arc<dyn DynInfer>, String> {
+    fn inference(&self, binding: Binding<'_>) -> Result<Arc<dyn DynInfer + Send>, String> {
         let Binding::WorkersAi(name) = binding else {
             return Err(unbound(binding));
         };
         let ai = self.host.ai(name).map_err(|error| error_message(&error))?;
-        Ok(Arc::new(JsAi(SendWrapper::new(ai))))
+        Ok(Arc::new(WorkersAi::new(ai)))
     }
 }
