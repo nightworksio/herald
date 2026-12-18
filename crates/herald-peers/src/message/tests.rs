@@ -227,13 +227,26 @@ fn a_part_of_a_url_that_is_no_address_has_no_base() {
     };
     for component in [
         Component::TargetUri,
-        Component::Authority.of_request(),
+        Component::Authority,
         Component::Scheme,
         Component::Path,
         Component::Query,
     ] {
         assert_eq!(
-            covered(vec![component]).base(&unaddressed),
+            covered(vec![component.clone()]).base(&unaddressed),
+            Err(BaseError::Target)
+        );
+        assert_eq!(
+            covered(vec![component.clone().of_request()])
+                .base(&response(&held))
+                .map(|_| ()),
+            Ok(())
+        );
+        assert_eq!(
+            covered(vec![component.of_request()]).base(&Message {
+                status: Some(200),
+                ..unaddressed
+            }),
             Err(BaseError::Target)
         );
     }
@@ -242,4 +255,79 @@ fn a_part_of_a_url_that_is_no_address_has_no_base() {
             .base(&unaddressed)
             .is_ok()
     );
+}
+
+const SIGNED_AT: [(&str, &str); 8] = [
+    (
+        "https://herald.example/api/inbox/news",
+        "https://herald.example/api/inbox/news",
+    ),
+    (
+        "https://HERALD.Example/api/inbox/news",
+        "https://herald.example/api/inbox/news",
+    ),
+    (
+        "https://herald.example:443/api/inbox/news",
+        "https://herald.example/api/inbox/news",
+    ),
+    (
+        "https://herald.example:8443/api/inbox/news",
+        "https://herald.example:8443/api/inbox/news",
+    ),
+    (
+        "https://xn--bcher-kva.example/api/inbox/news",
+        "https://xn--bcher-kva.example/api/inbox/news",
+    ),
+    (
+        "https://Bücher.example/api/inbox/news",
+        "https://xn--bcher-kva.example/api/inbox/news",
+    ),
+    (
+        "https://herald.example:0443/api/inbox/news",
+        "https://herald.example/api/inbox/news",
+    ),
+    (
+        "https://[::1]:8443/api/inbox/news",
+        "https://[::1]:8443/api/inbox/news",
+    ),
+];
+
+const DIGEST: &str = "sha-256=:e30=:";
+
+#[test]
+fn herald_s_request_and_answer_bases_name_the_host_and_port_a_client_sends() {
+    let held = fields(&[
+        ("Content-Type", "application/json"),
+        ("Content-Digest", DIGEST),
+    ]);
+    for (url, target) in SIGNED_AT {
+        let pushed = Message {
+            method: "POST",
+            url,
+            status: None,
+            fields: &held,
+        };
+        let answered = Message {
+            method: "GET",
+            status: Some(200),
+            ..pushed
+        };
+        let base = |components: &[Component], message: &Message<'_>| {
+            String::from_utf8(covered(components.to_vec()).base(message).unwrap()).unwrap()
+        };
+        assert_eq!(
+            base(&crate::request::demanded(), &pushed),
+            format!(
+                "\"@method\": POST\n\"@target-uri\": {target}\n\"content-type\": application/json\n\"content-digest\": {DIGEST}\n\"@signature-params\": (\"@method\" \"@target-uri\" \"content-type\" \"content-digest\");{PARAMS}"
+            ),
+            "{url}"
+        );
+        assert_eq!(
+            base(&crate::answer::demanded(), &answered),
+            format!(
+                "\"@status\": 200\n\"content-type\": application/json\n\"content-digest\": {DIGEST}\n\"@target-uri\";req: {target}\n\"@signature-params\": (\"@status\" \"content-type\" \"content-digest\" \"@target-uri\";req);{PARAMS}"
+            ),
+            "{url}"
+        );
+    }
 }
