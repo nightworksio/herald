@@ -208,19 +208,11 @@ impl Bound {
         &self.inference
     }
 
-    /// The answer `answered`, what the binding handed back, holds to each
-    /// question asked, by its id.
-    ///
-    /// # Errors
-    ///
-    /// Where it is longer than is read, not what the host's model answers
-    /// with, a refusal, cut off, or not one of each question's options, as
-    /// `lunarlight_llm` reads it.
-    pub fn answers(&self, answered: &[u8]) -> Result<BTreeMap<String, Answer>, Error> {
-        Ok(chosen(
-            &self.inference.read(answered)?,
-            self.inference.model(),
-        ))
+    /// The option `answered`, what the host's model answered as
+    /// `lunarlight_llm` read it, chose for each question asked, by its id.
+    #[must_use]
+    pub fn answers(&self, answered: &lunarlight_llm::Answer) -> BTreeMap<String, Answer> {
+        chosen(answered, self.inference.model())
     }
 }
 

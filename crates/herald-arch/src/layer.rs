@@ -129,7 +129,6 @@ const PORTS: &[&str] = &[
     "lunarlight-crypto",
     "lunarlight-egress",
     "lunarlight-http",
-    "lunarlight-llm",
     "lunarlight-pace",
     "lunarlight-redact",
     "lunarlight-secret",

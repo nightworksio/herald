@@ -1,3 +1,5 @@
+package fermyon:spin@2.0.0;
+
 interface key-value {
   /// An open key-value store
   resource store {

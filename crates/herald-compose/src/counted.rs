@@ -2,11 +2,11 @@ use std::fmt;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use herald_ports::{Binding, DynInfer, Heard, Infer, Outbound, Scrubs as _};
+use herald_ports::{Binding, Heard, Outbound, Scrubs as _};
 use jiff::Timestamp;
 use lunarlight_clock::{Clock, DynTimer};
 use lunarlight_http::{Http, HttpError, Request, Response};
-use lunarlight_llm::{Error, Inference};
+use lunarlight_llm::{Answer, DynInfer, Error, Infer, Inference};
 use lunarlight_pace::{Decision, Hint, Retry, Wait};
 use lunarlight_redact::Learned;
 
@@ -273,25 +273,25 @@ impl<H: Http> Http for Counted<H> {
 pub(crate) fn binding<'h, H: Host>(
     host: &'h H,
     made: &'h Arc<AtomicUsize>,
-) -> impl FnMut(&str, Binding<'_>) -> Result<Arc<dyn DynInfer>, String> + 'h {
+) -> impl FnMut(&str, Binding<'_>) -> Result<Arc<dyn DynInfer + Send>, String> + 'h {
     move |name, binding| bound(host.inference(binding), name, made)
 }
 
 /// `infer`, the model `name` its host runs, each inference counted on
 /// `made`; or why its host runs no such model (ADR-0059).
 pub(crate) fn bound(
-    infer: Result<Arc<dyn DynInfer>, String>,
+    infer: Result<Arc<dyn DynInfer + Send>, String>,
     name: &str,
     made: &Arc<AtomicUsize>,
-) -> Result<Arc<dyn DynInfer>, String> {
+) -> Result<Arc<dyn DynInfer + Send>, String> {
     let infer = infer.map_err(|why| format!("the model {name} is not run here: {why}"))?;
     Ok(Arc::new(Counted::new(infer, Arc::clone(made))))
 }
 
-impl Infer for Counted<Arc<dyn DynInfer>> {
-    async fn infer(&self, inference: &Inference) -> Result<Vec<u8>, Error> {
+impl Infer for Counted<Arc<dyn DynInfer + Send>> {
+    async fn infer(&self, inference: &Inference) -> Result<Answer, Error> {
         self.made.fetch_add(1, Ordering::Relaxed);
-        self.http.infer_boxed(inference).await
+        self.http.infer(inference).await
     }
 }
 
@@ -683,15 +683,15 @@ mod tests {
         fn infer(
             &self,
             inference: &Inference,
-        ) -> impl Future<Output = Result<Vec<u8>, Error>> + Send {
-            std::future::ready(Ok(inference.model().as_bytes().to_vec()))
+        ) -> impl Future<Output = Result<Answer, Error>> + Send {
+            std::future::ready(inference.read(b"{}"))
         }
     }
 
     #[test]
     fn each_inference_of_a_bound_model_is_counted_and_an_unbound_one_refused() {
         let made = Arc::new(AtomicUsize::new(1));
-        let running: Arc<dyn DynInfer> = Arc::new(Running);
+        let running: Arc<dyn DynInfer + Send> = Arc::new(Running);
         let infer = bound(Ok(running), "ai", &made).unwrap();
         let schema = lunarlight_llm::Schema::new(serde_json::json!({
             "type": "object",
@@ -706,8 +706,11 @@ mod tests {
                     .message(lunarlight_llm::Message::user("asked")),
             )
             .unwrap();
-        let answered = pollster::block_on(infer.infer_boxed(&asked));
-        assert_eq!(answered, Ok(b"m".to_vec()));
+        let answered = pollster::block_on(infer.infer(&asked));
+        assert_eq!(
+            answered.map(|answer| answer.value().clone()),
+            Ok(serde_json::json!({}))
+        );
         assert_eq!(made.load(Ordering::Relaxed), 2);
         assert_eq!(
             bound(Err("no AI".to_owned()), "ai", &made).err().as_deref(),
