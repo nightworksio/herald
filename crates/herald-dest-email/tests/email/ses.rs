@@ -5,15 +5,14 @@
 use std::fmt::Debug;
 
 use herald_core::{Announcement, Chore, Delivery, Entry, Facts, Sent, Step, Text, Waits};
-use herald_dest_email::{
-    Addressing, Credentials, Email, Letter, Mailbox, MessageId, Recipients, Ses, regional,
-};
+use herald_dest_email::{Addressing, Credentials, Email, Letter, Ses, message_id, regional};
 use herald_kinds::{Audience, Probe, Probing, Reach, Recorded, Signing};
 use herald_ports::Base;
 use herald_testing::{FakeSigner, ScriptedHttp, sample};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_crypto::encode_base64;
 use lunarlight_http::{Headers, Method, Request, Response};
+use lunarlight_mail::{Mailbox, Recipients};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
@@ -122,8 +121,8 @@ fn expected(part: usize, (text, html): (&str, &str)) -> String {
     let from = mailbox("herald <releases@example.org>");
     let reply_to = mailbox("desk@example.org");
     let recipients = recipients();
-    let first = MessageId::of(&sample::marker(), 0, from.address());
-    let id = MessageId::of(&sample::marker(), part, from.address());
+    let first = message_id(&sample::marker(), 0, from.address()).unwrap();
+    let id = message_id(&sample::marker(), part, from.address()).unwrap();
     Letter {
         from: &from,
         reply_to: Some(&reply_to),
@@ -138,7 +137,8 @@ fn expected(part: usize, (text, html): (&str, &str)) -> String {
     }
     .written(262_144)
     .unwrap()
-    .message
+    .text()
+    .to_owned()
 }
 
 fn data(body: &Value) -> &str {
@@ -225,11 +225,12 @@ fn a_later_part_replies_to_the_first_and_carries_no_link() {
     let bodies = http.bodies();
     let later = expected(1, ("- more", "<ul><li>more</li></ul>"));
     assert_eq!(data(&bodies[1]), encode_base64(later.as_bytes()));
-    let first = MessageId::of(
+    let first = message_id(
         &sample::marker(),
         0,
         mailbox("releases@example.org").address(),
-    );
+    )
+    .unwrap();
     assert!(
         later.contains(&format!("In-Reply-To:\r\n {first}\r\n")),
         "{later}"
@@ -291,6 +292,7 @@ fn a_request_is_signed_for_the_region_s_ses_with_the_key_s_id_alone_shown() {
         header(plain, "Content-Type").as_deref(),
         Some("application/json")
     );
+    assert_eq!(header(plain, "Accept").as_deref(), Some("application/json"));
     assert_eq!(
         header(plain, "X-Amz-Date").as_deref(),
         Some("20261128T120000Z")
@@ -298,14 +300,15 @@ fn a_request_is_signed_for_the_region_s_ses_with_the_key_s_id_alone_shown() {
     let authorization = header(plain, "Authorization").unwrap();
     assert!(
         authorization.starts_with(
-            "AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261128/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature="
+            "AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261128/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature="
         ),
         "{authorization}"
     );
     assert_eq!(header(plain, "X-Amz-Security-Token"), None);
     let authorization = header(signed, "Authorization").unwrap();
     assert!(
-        authorization.contains("SignedHeaders=content-type;host;x-amz-date;x-amz-security-token,"),
+        authorization
+            .contains("SignedHeaders=accept;content-type;host;x-amz-date;x-amz-security-token,"),
         "{authorization}"
     );
     assert_eq!(
@@ -378,6 +381,39 @@ fn each_answer_is_read_as_amazon_ses_names_it_and_no_message_of_it_is_repeated()
         let http = ScriptedHttp::new(vec![answer]);
         assert_eq!(sent(&email, &http, &Step::Post, &announced()), said);
         assert_eq!(http.requests().len(), 1);
+    }
+}
+
+#[test]
+fn a_throttle_waits_as_it_asks_and_a_timed_out_request_waits_out_an_outage() {
+    let waits = Waits {
+        outage: SignedDuration::from_secs(11),
+        limited: SignedDuration::from_secs(13),
+    };
+    let email = email().waiting(waits);
+    for (answer, said) in [
+        (
+            refused(
+                400,
+                &[
+                    ("x-amzn-ErrorType", "ThrottlingException"),
+                    ("Retry-After", "5"),
+                ],
+                "",
+            ),
+            Sent::RetryAfter(SignedDuration::from_secs(5)),
+        ),
+        (
+            refused(400, &type_named("TooManyRequestsException"), ""),
+            Sent::RetryAfter(SignedDuration::from_secs(13)),
+        ),
+        (
+            refused(408, &[], ""),
+            Sent::RetryAfter(SignedDuration::from_secs(11)),
+        ),
+    ] {
+        let http = ScriptedHttp::new(vec![answer]);
+        assert_eq!(sent(&email, &http, &Step::Post, &announced()), said);
     }
 }
 

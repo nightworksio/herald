@@ -5,13 +5,12 @@
 //! names by place alone who received it and who missed it.
 
 use herald_core::{Sent, Step};
-use herald_dest_email::{
-    Copying, Email, Gmail, Grant, List, Mailgun, Position, Recipients, hosted,
-};
+use herald_dest_email::{Copying, Email, Gmail, Grant, List, Mailgun, Position, hosted};
 use herald_ports::Unread;
 use herald_testing::ScriptedHttp;
 use jiff::SignedDuration;
 use lunarlight_http::{Request, UnansweredKind};
+use lunarlight_mail::Recipients;
 use lunarlight_secret::Secret;
 use serde_json::json;
 

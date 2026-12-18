@@ -3,52 +3,27 @@ use herald_core::{Sent, Waits, status};
 use herald_kinds::Probe;
 use herald_ports::{Answered as _, Unread};
 use lunarlight_http::{DynHttp, Method, Request, Response};
+use lunarlight_mail::Message;
+use lunarlight_mail::vendors::{Api, Extras, MAILGUN_API, MAILGUN_AU_API, MAILGUN_EU_API};
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::Value;
 
-use crate::email::landed;
-use crate::message::Written;
+use crate::answered::{refused, sent};
 
 /// Mailgun, as herald names it.
 pub(crate) const MAILGUN: &str = "Mailgun";
 
 /// The base URL of Mailgun in each region a domain is made in, as its
-/// region's value names it
-/// (<https://documentation.mailgun.com/docs/mailgun/api-reference/api-overview>,
-/// "Base URL").
+/// region's value names it.
 const REGIONS: [(&str, &str); 3] = [
-    ("us", "https://api.mailgun.net"),
-    ("eu", "https://api.eu.mailgun.net"),
-    ("au", "https://api.au.mailgun.net"),
+    ("us", MAILGUN_API),
+    ("eu", MAILGUN_EU_API),
+    ("au", MAILGUN_AU_API),
 ];
-
-/// The most bytes of one message Mailgun takes: 25 MB, read as 25,000,000
-/// bytes, the smaller reading
-/// (<https://documentation.mailgun.com/docs/mailgun/user-manual/sending-messages/send-http>).
-pub const MAILGUN_BYTES: usize = 25_000_000;
-
-/// The status Mailgun answers where a domain sends to more recipients than
-/// its rate allows (same overview page, "Rate Limits").
-const RECIPIENTS_LIMITED: u16 = 420;
 
 /// The user Mailgun takes an API key as the password of
 /// (<https://documentation.mailgun.com/docs/mailgun/api-reference/authentication>).
 const USER: &str = "api";
-
-/// The delimiter of the form a message is sent in: `=_` stands in no
-/// quoted-printable body and no header line starts with `--`, so no line
-/// of the message is taken for it.
-const FORM: &str = "=_herald_form";
-
-/// Each option sent with every message: open and click tracking off,
-/// whatever the domain says (`POST /v3/{domain_name}/messages.mime`,
-/// `o:tracking-clicks` and `o:tracking-opens`).
-const UNTRACKED: [(&str, &str); 2] = [("o:tracking-clicks", "no"), ("o:tracking-opens", "no")];
-
-/// The option sent with every message where TLS is required: Mailgun
-/// delivers it over TLS alone, or not at all (same request,
-/// `o:require-tls`).
-const TLS_REQUIRED: (&str, &str) = ("o:require-tls", "yes");
 
 /// Each region's value, as a key's error lists them: `"us", "eu" or
 /// "au"`.
@@ -132,52 +107,22 @@ impl Mailgun {
             )
     }
 
-    /// The `messages.mime` request carrying `written`: the whole message as
-    /// a file of a form, each address of its envelope, `bcc` among them, as
-    /// a `to` beside it, tracking off, and TLS required where it says so.
-    #[must_use]
-    pub fn request(&self, written: &Written) -> Request {
-        let mut form = String::new();
-        let fields = written
-            .to
-            .iter()
-            .map(|address| ("to", address.to_string()))
-            .chain(
-                UNTRACKED
-                    .iter()
-                    .chain(self.tls_required.then_some(&TLS_REQUIRED))
-                    .map(|(name, value)| (*name, (*value).to_owned())),
-            );
-        for (name, value) in fields {
-            form.extend([
-                "--",
-                FORM,
-                "\r\nContent-Disposition: form-data; name=\"",
-                name,
-                "\"\r\n\r\n",
-                &value,
-                "\r\n",
-            ]);
-        }
-        form.extend([
-            "--",
-            FORM,
-            "\r\nContent-Disposition: form-data; name=\"message\"; filename=\"message.mime\"\r\n",
-            "Content-Type: message/rfc822\r\n\r\n",
-            &written.message,
-            "\r\n--",
-            FORM,
-            "--\r\n",
-        ]);
-        self.authorised(Method::Post, &format!("/v3/{}/messages.mime", self.domain))
-            .header(
-                "Content-Type",
-                SecretText::plain(format!("multipart/form-data; boundary=\"{FORM}\"")),
-            )
-            .body(form)
+    /// Its API, sending messages of at most `most` bytes with tracking off,
+    /// and TLS required where it says so.
+    fn api(&self, most: usize) -> Result<Api, lunarlight_mail::vendors::Error> {
+        let api = Api::mailgun(&self.domain, &self.key)?
+            .at(&self.url)?
+            .identified(USER_AGENT)
+            .most(most)
+            .tracking(false);
+        Ok(if self.tls_required {
+            api.requiring_tls()
+        } else {
+            api
+        })
     }
 
-    /// Sends `written`, and reads the answer.
+    /// Sends `message`, of at most `most` bytes, and reads the answer.
     ///
     /// # Errors
     ///
@@ -185,11 +130,18 @@ impl Mailgun {
     pub async fn send(
         &self,
         http: &dyn DynHttp,
-        written: &Written,
+        (message, most): (&Message, usize),
         waits: Waits,
     ) -> Result<Sent, Unread> {
-        let answer = http.send_boxed(self.request(written)).await?;
-        Ok(sent(&answer, waits))
+        let written = self
+            .api(most)
+            .and_then(|api| Ok((api.request(message, &Extras::new())?, api)));
+        let (request, api) = match written {
+            Ok(written) => written,
+            Err(error) => return Ok(refused(&error, waits)),
+        };
+        let answer = http.send_boxed(request).await?;
+        Ok(sent(&api, &answer, waits))
     }
 
     /// What Mailgun says of its domain, asked with its key, sending
@@ -247,18 +199,6 @@ fn domain(answer: &Response) -> Vec<Probe> {
         )));
     }
     probes
-}
-
-/// What a `messages.mime` answer says: landed, its message id kept, where
-/// Mailgun took the message; a wait, or that it refused it, otherwise. No
-/// message Mailgun writes is repeated.
-fn sent(answer: &Response, waits: Waits) -> Sent {
-    if answer.status == RECIPIENTS_LIMITED {
-        return Sent::RetryAfter(waits.limited);
-    }
-    answer
-        .failure(waits, None, MAILGUN, String::new)
-        .unwrap_or_else(|| landed(answer, "id"))
 }
 
 /// Whether `answer`, a client error, is Mailgun's own: a JSON object

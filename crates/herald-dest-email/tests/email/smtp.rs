@@ -1,7 +1,6 @@
 use herald_core::{Delivery, Entry, Facts, Sent, Step, Waits};
 use herald_dest_email::{
-    Auth, EXCHANGE, Email, Garbled, INJECTED, LINE_MOST, Login, Oauth, REPLY_LINES, REPLY_MOST,
-    Registered, Replies, STRIPPED, Smtp, port, stuffed,
+    EXCHANGE, Email, INJECTED, Login, Oauth, Registered, STRIPPED, Smtp, UNREADABLE, port,
 };
 use herald_kinds::{Probe, Probing, Reach, Recorded, Signing};
 use herald_oauth::microsoft::Cloud;
@@ -9,6 +8,10 @@ use herald_ports::{Opening, Unread};
 use herald_testing::{FakeSigner, ScriptedHttp, ScriptedStreams};
 use lunarlight_crypto::decode_base64;
 use lunarlight_http::{Headers, HttpError, Response, UnansweredKind};
+use lunarlight_mail::{
+    Kind, MOST_REPLY as REPLY_MOST, MOST_REPLY_LINE as LINE_MOST, MOST_REPLY_LINES as REPLY_LINES,
+    Mechanism, Replies, stuffed,
+};
 use lunarlight_secret::{Secret, SecretText};
 
 use crate::common::{announced, body, dial, email_through, field, minted, now, token};
@@ -22,21 +25,27 @@ pub(crate) fn password() -> Secret<String> {
     Secret::named("SMTP_PASSWORD", "value")
 }
 
-pub(crate) fn plain() -> Auth {
-    Auth::Plain {
+pub(crate) fn plain() -> Login {
+    Login::Password {
+        mechanism: Mechanism::Plain,
         username: "herald".to_owned(),
         password: password(),
     }
 }
 
-pub(crate) fn server(opening: Opening, auth: Auth) -> Smtp {
+pub(crate) fn server(opening: Opening, login: Login) -> Smtp {
     Smtp::new(
         "smtp.example.org",
         port(opening),
         opening,
         "example.org",
-        Login::Password(auth),
+        login,
     )
+}
+
+/// Why `replies` holds no reply, by its kind.
+fn garbled(read: Result<Option<lunarlight_mail::Reply>, lunarlight_mail::Error>) -> Option<Kind> {
+    read.err().map(|error| error.reason())
 }
 
 pub(crate) fn sent_through(email: &Email, streams: &ScriptedStreams, http: &ScriptedHttp) -> Sent {
@@ -186,7 +195,8 @@ fn starttls_is_required_where_named_and_herald_greets_again_after_it() {
 
 #[test]
 fn login_sends_its_user_name_and_password_each_when_asked() {
-    let login = Auth::Login {
+    let login = Login::Password {
+        mechanism: Mechanism::Login,
         username: "herald".to_owned(),
         password: password(),
     };
@@ -317,7 +327,7 @@ fn an_answer_that_is_no_smtp_reply_or_a_closed_connection_sends_nothing_more() {
         server(Opening::Tls, plain()),
         &["HTTP/1.1 400 Bad Request\r\n"],
     );
-    assert_eq!(sent, Sent::Refused(Garbled::Unreadable.why().to_owned()));
+    assert_eq!(sent, Sent::Refused(UNREADABLE.to_owned()));
     let streams = ScriptedStreams::new(&[GREETED]);
     let email = email_through(server(Opening::Tls, plain()));
     let announcement = announced();
@@ -345,16 +355,16 @@ fn an_answer_that_is_no_smtp_reply_or_a_closed_connection_sends_nothing_more() {
 fn replies_are_read_whole_across_reads_and_bounded() {
     let mut replies = Replies::default();
     replies.take(b"250-first\r\n250-SIZE 10");
-    assert_eq!(replies.reply(), Ok(None));
+    assert!(matches!(replies.reply(), Ok(None)));
     replies.take(b"\r\n250 last\r\n354 go\r\n");
     let reply = replies.reply().unwrap().unwrap();
-    assert_eq!((reply.code, reply.lines.len()), (250, 3));
-    assert_eq!(replies.reply().unwrap().unwrap().code, 354);
+    assert_eq!((reply.code(), reply.lines().len()), (250, 3));
+    assert_eq!(replies.reply().unwrap().unwrap().code(), 354);
     replies.take(b"250-one\r\n251 two\r\n");
-    assert_eq!(replies.reply(), Err(Garbled::Unreadable));
+    assert_eq!(garbled(replies.reply()), Some(Kind::UnreadableReply));
     let mut long = Replies::default();
     long.take(&vec![b'2'; 4_096]);
-    assert_eq!(long.reply(), Err(Garbled::Longer));
+    assert_eq!(garbled(long.reply()), Some(Kind::ReplyTooLong));
     let mut named = Replies::default();
     named.take(b"535 5.7.8 Error: authentication failed: secret\r\n");
     assert_eq!(named.reply().unwrap().unwrap().named(), "535 5.7.8");
@@ -364,8 +374,11 @@ fn replies_are_read_whole_across_reads_and_bounded() {
 
 #[test]
 fn a_line_starting_with_a_dot_is_written_with_one_more_and_the_message_ends_in_a_dot() {
-    assert_eq!(stuffed("a\r\n.b\r\n..c\r\n"), "a\r\n..b\r\n...c\r\n.\r\n");
-    assert_eq!(stuffed("a"), "a\r\n.\r\n");
+    assert_eq!(
+        stuffed("a\r\n.b\r\n..c\r\n").expect("stuffed"),
+        "a\r\n..b\r\n...c\r\n.\r\n"
+    );
+    assert_eq!(stuffed("a").expect("stuffed"), "a\r\n.\r\n");
 }
 
 pub(crate) fn microsoft(cloud: Cloud, resource: &str) -> Smtp {
@@ -552,13 +565,7 @@ fn a_destination_by_smtp_connects_to_its_own_host_and_port_and_reaches_no_url_wi
 
 #[test]
 fn a_host_no_connection_is_made_to_is_dialled_by_no_destination_and_unreached_at_each_send() {
-    let smtp = Smtp::new(
-        "mail.123",
-        465,
-        Opening::Tls,
-        "example.org",
-        Login::Password(plain()),
-    );
+    let smtp = Smtp::new("mail.123", 465, Opening::Tls, "example.org", plain());
     let email = email_through(smtp);
     assert_eq!(Reach::streams_to(&email), None);
     let streams = ScriptedStreams::new(&[]);
@@ -591,7 +598,8 @@ fn a_host_no_connection_is_made_to_is_dialled_by_no_destination_and_unreached_at
 
 #[test]
 fn a_server_asking_again_after_the_password_is_refused_rather_than_answered_forever() {
-    let login = Auth::Login {
+    let login = Login::Password {
+        mechanism: Mechanism::Login,
         username: "herald".to_owned(),
         password: password(),
     };
@@ -630,34 +638,36 @@ fn bytes_after_the_answer_to_starttls_before_tls_began_end_the_session_unsecured
 fn a_reply_is_bounded_by_its_lines_and_by_every_byte_of_them() {
     let mut many = Replies::default();
     many.take("250-\r\n".repeat(REPLY_LINES).as_bytes());
-    assert_eq!(many.reply(), Ok(None));
+    assert!(matches!(many.reply(), Ok(None)));
     many.take(b"250-\r\n");
-    assert_eq!(many.reply(), Err(Garbled::Longer));
+    assert_eq!(garbled(many.reply()), Some(Kind::ReplyTooLong));
     let text = "x".repeat(125);
     let lines = REPLY_MOST / (text.len() + 6) + 1;
     assert!(lines <= REPLY_LINES && lines * text.len() <= REPLY_MOST);
     let mut long = Replies::default();
     long.take(format!("250-{text}\r\n").repeat(lines).as_bytes());
-    assert_eq!(long.reply(), Err(Garbled::Longer));
+    assert_eq!(garbled(long.reply()), Some(Kind::ReplyTooLong));
     let mut whole = Replies::default();
     whole.take(format!("250-{text}\r\n").repeat(lines - 2).as_bytes());
     whole.take(b"250 last\r\n");
     assert_eq!(
         whole
             .reply()
-            .map(|reply| reply.map(|reply| reply.lines.len())),
-        Ok(Some(lines - 1))
+            .map(|reply| reply.map(|reply| reply.lines().len()))
+            .ok(),
+        Some(Some(lines - 1))
     );
     assert!(!whole.pending());
 }
 
 /// The one reply `bytes` hold, or why they are none.
-fn read_whole(bytes: &[u8]) -> Result<Option<usize>, Garbled> {
+fn read_whole(bytes: &[u8]) -> Result<Option<usize>, Kind> {
     let mut replies = Replies::default();
     replies.take(bytes);
     replies
         .reply()
-        .map(|reply| reply.map(|reply| reply.lines.len()))
+        .map(|reply| reply.map(|reply| reply.lines().len()))
+        .map_err(|error| error.reason())
 }
 
 #[test]
@@ -666,10 +676,13 @@ fn a_reply_at_each_bound_is_read_and_one_byte_past_it_is_not() {
     assert_eq!(read_whole(line("250 ", LINE_MOST).as_bytes()), Ok(Some(1)));
     assert_eq!(
         read_whole(line("250 ", LINE_MOST + 1).as_bytes()),
-        Err(Garbled::Longer)
+        Err(Kind::ReplyTooLong)
     );
     assert_eq!(read_whole(&vec![b'2'; LINE_MOST]), Ok(None));
-    assert_eq!(read_whole(&vec![b'2'; LINE_MOST + 1]), Err(Garbled::Longer));
+    assert_eq!(
+        read_whole(&vec![b'2'; LINE_MOST + 1]),
+        Err(Kind::ReplyTooLong)
+    );
     let lines = REPLY_MOST / LINE_MOST;
     let most = format!(
         "{}{}",
@@ -683,11 +696,11 @@ fn a_reply_at_each_bound_is_read_and_one_byte_past_it_is_not() {
         line("250-", LINE_MOST - 2).repeat(lines - 1),
         line("250 ", LINE_MOST - 1)
     );
-    assert_eq!(read_whole(over.as_bytes()), Err(Garbled::Longer));
+    assert_eq!(read_whole(over.as_bytes()), Err(Kind::ReplyTooLong));
     let counted = format!("{}250 \r\n", "250-\r\n".repeat(REPLY_LINES - 1));
     assert_eq!(read_whole(counted.as_bytes()), Ok(Some(REPLY_LINES)));
     let more = format!("{}250 \r\n", "250-\r\n".repeat(REPLY_LINES));
-    assert_eq!(read_whole(more.as_bytes()), Err(Garbled::Longer));
+    assert_eq!(read_whole(more.as_bytes()), Err(Kind::ReplyTooLong));
 }
 
 #[test]

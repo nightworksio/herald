@@ -3,7 +3,7 @@
 //! and the answers it scripts.
 
 use herald_core::{Announcement, Delivery, Entry, Sent, Step, Text};
-use herald_dest_email::{Addressing, Carrier, Email, EmailKind, Mailbox, Recipients};
+use herald_dest_email::{Addressing, Carrier, Email, EmailKind};
 use herald_kinds::{
     DestinationKind, Permit, Probe, Probing, Reach, Recorded, Setting, Signing, declares,
 };
@@ -11,6 +11,7 @@ use herald_ports::Opening;
 use herald_testing::{FakeSigner, ScriptedHttp, path_of, sample, undeclared};
 use jiff::Timestamp;
 use lunarlight_http::{Headers, Request, Response};
+use lunarlight_mail::{Mailbox, Recipients};
 use lunarlight_socket::Dial;
 use serde_json::Value;
 

@@ -9,19 +9,24 @@ use lunarlight_url::Url;
 
 use herald_oauth::microsoft::Cloud;
 
-use crate::address::{AddrSpec, Mailbox, host_name};
+use lunarlight_mail::vendors::{
+    GMAIL_API, MOST_GMAIL_BYTES, MOST_GRAPH_BYTES, MOST_MAILGUN_BYTES, MOST_POSTMARK_BYTES,
+    MOST_POSTMARK_RECIPIENTS, MOST_RESEND_BYTES, MOST_RESEND_TO, MOST_SES_BYTES,
+    MOST_SES_RECIPIENTS, POSTMARK_API, RESEND_API,
+};
+use lunarlight_mail::{Address, Mailbox, Recipients};
+
+use crate::address::{host_name, unparsed};
 use crate::copies::Copying;
 use crate::email::{self, Addressing, Carrier, EMAIL, Email, UNCHECKED};
-use crate::gmail::{GMAIL, GMAIL_BYTES, Gmail, Grant, SEND_SCOPE};
-use crate::graph::{GRAPH, GRAPH_BYTES, GRAPH_MOST, Graph, Registered};
-use crate::mailgun::{MAILGUN, MAILGUN_BYTES, Mailgun, hosted, regions};
-use crate::message::{MOST_BYTES, Recipients};
+use crate::gmail::{GMAIL, Gmail, Grant, SEND_SCOPE};
+use crate::graph::{GRAPH, GRAPH_MOST, Graph, Registered};
+use crate::mailgun::{MAILGUN, Mailgun, hosted, regions};
+use crate::message::MOST_BYTES;
 use crate::options::{BlindCopies, DestinationOptions, GraphCloud, RouteOptions, Transport};
-use crate::postmark::{
-    POSTMARK, POSTMARK_BYTES, POSTMARK_NOTE, POSTMARK_RECIPIENTS, POSTMARK_URL, Postmark,
-};
-use crate::resend::{RESEND, RESEND_BYTES, RESEND_NOTE, RESEND_RECIPIENTS, RESEND_URL, Resend};
-use crate::ses::{Credentials, SES, SES_BYTES, SES_RECIPIENTS, Ses, regional};
+use crate::postmark::{POSTMARK, POSTMARK_NOTE, Postmark};
+use crate::resend::{RESEND, RESEND_NOTE, Resend};
+use crate::ses::{Credentials, SES, Ses, regional};
 use crate::smtp::{MAIL_SCOPE, SMTP_BYTES, SMTP_PROVIDER, SMTPUTF8};
 
 /// The kind of an email destination, as the config spells it.
@@ -130,12 +135,12 @@ impl Transport {
     #[must_use]
     pub const fn most_bytes(self) -> usize {
         match self {
-            Self::Ses => SES_BYTES,
-            Self::Mailgun => MAILGUN_BYTES,
-            Self::Gmail => GMAIL_BYTES,
-            Self::Graph => GRAPH_BYTES,
-            Self::Postmark => POSTMARK_BYTES,
-            Self::Resend => RESEND_BYTES,
+            Self::Ses => MOST_SES_BYTES,
+            Self::Mailgun => MOST_MAILGUN_BYTES,
+            Self::Gmail => MOST_GMAIL_BYTES,
+            Self::Graph => MOST_GRAPH_BYTES,
+            Self::Postmark => MOST_POSTMARK_BYTES,
+            Self::Resend => MOST_RESEND_BYTES,
             Self::Smtp => SMTP_BYTES,
         }
     }
@@ -145,9 +150,9 @@ impl Transport {
     #[must_use]
     pub const fn most_recipients(self) -> Option<usize> {
         match self {
-            Self::Ses => Some(SES_RECIPIENTS),
-            Self::Postmark => Some(POSTMARK_RECIPIENTS),
-            Self::Resend => Some(RESEND_RECIPIENTS),
+            Self::Ses => Some(MOST_SES_RECIPIENTS),
+            Self::Postmark => Some(MOST_POSTMARK_RECIPIENTS),
+            Self::Resend => Some(MOST_RESEND_TO),
             Self::Mailgun | Self::Gmail | Self::Graph | Self::Smtp => None,
         }
     }
@@ -180,10 +185,10 @@ impl DestinationOptions {
         match self.transport {
             Transport::Smtp => Ok(self.smtp_base().unwrap_or_default()),
             Transport::Ses => self.ses_url(),
-            Transport::Gmail => Ok(crate::gmail::ORIGIN.to_owned()),
+            Transport::Gmail => Ok(GMAIL_API.to_owned()),
             Transport::Graph => Ok(self.cloud().graph().to_owned()),
-            Transport::Postmark => self.endpointed(POSTMARK_URL),
-            Transport::Resend => self.endpointed(RESEND_URL),
+            Transport::Postmark => self.endpointed(POSTMARK_API),
+            Transport::Resend => self.endpointed(RESEND_API),
             Transport::Mailgun => {
                 let region = self.region.as_deref().ok_or((
                     "region",
@@ -468,14 +473,17 @@ impl DestinationOptions {
                         ));
                     }
                 }
-                match self.service_account.as_deref().map(AddrSpec::parse) {
+                match self.service_account.as_deref().map(Address::parse) {
                     None => faults.push(Fault::at(
                         "service_account",
                         "give the service account's address, such as \
                          \"herald@project.iam.gserviceaccount.com\"",
                     )),
                     Some(Err(why)) => {
-                        faults.push(Fault::at("service_account", format!("the address {why}")));
+                        faults.push(Fault::at(
+                            "service_account",
+                            format!("the address {}", unparsed(&why)),
+                        ));
                     }
                     Some(Ok(_)) => {}
                 }
@@ -547,8 +555,8 @@ impl DestinationOptions {
 
     /// The fault of `user`, where it is no address.
     fn user_fault(&self) -> Option<Fault> {
-        let why = AddrSpec::parse(self.user.as_deref()?).err()?;
-        Some(Fault::at("user", format!("the address {why}")))
+        let why = Address::parse(self.user.as_deref()?).err()?;
+        Some(Fault::at("user", format!("the address {}", unparsed(&why))))
     }
 
     /// The fault of an Amazon SES configuration set it names, where its
@@ -658,7 +666,7 @@ impl RouteOptions {
     /// # Errors
     ///
     /// Why they are not recipients herald sends to.
-    pub fn recipients(&self) -> Result<Recipients, crate::message::Unrecipiented> {
+    pub fn recipients(&self) -> Result<Recipients, lunarlight_mail::Error> {
         Recipients::new(self.to.0.clone(), self.cc.0.clone(), self.bcc.0.clone())
     }
 }
@@ -669,9 +677,9 @@ impl DestinationConfig for DestinationOptions {
     }
 
     fn person(&self, id: &str) -> Result<(), String> {
-        crate::address::AddrSpec::parse(id)
+        Address::parse(id)
             .map(|_| ())
-            .map_err(|unparsed| format!("a person is mailed at their address: {unparsed}"))
+            .map_err(|why| format!("a person is mailed at their address: {}", unparsed(&why)))
     }
 
     fn symbols_written(&self) -> Option<Symbols> {
@@ -910,7 +918,7 @@ impl DestinationKind for EmailKind {
     fn placed(options: &DestinationOptions, route: &RouteOptions, _: Placing<'_>) -> Vec<Fault> {
         let transport = options.transport;
         let mut faults = match (route.recipients(), transport.most_recipients()) {
-            (Err(why), _) => vec![Fault::here(format!("the route {why}"))],
+            (Err(why), _) => vec![Fault::here(format!("the route {}", unparsed(&why)))],
             (Ok(recipients), Some(most)) if recipients.envelope().count() > most => {
                 vec![Fault::here(format!(
                     "the route names more than the {most} recipients {} takes in one message, \

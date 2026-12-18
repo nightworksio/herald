@@ -4,10 +4,9 @@
 //! fuzz target `email` judge through this file.
 
 use herald_core::Marker;
-use herald_dest_email::{
-    AddrSpec, Letter, Mailbox, MessageId, NAME_MOST, Recipients, subject_line,
-};
+use herald_dest_email::{Letter, message_id as id_of};
 use jiff::Timestamp;
+use lunarlight_mail::{Address, MOST_NAME, Mailbox, Recipients, one_line};
 
 use crate::read::{Seen, as_lines, mailboxes, message_id, read, read_utf8, unstructured};
 
@@ -56,8 +55,8 @@ pub fn judge(given: &Given<'_>) {
     )
     .expect("four distinct recipients");
     let marker = Marker::of(&[0xa5; 32]);
-    let root = MessageId::of(&marker, 0, from.address());
-    let id = MessageId::of(&marker, 1, from.address());
+    let root = id_of(&marker, 0, from.address()).expect("an id");
+    let id = id_of(&marker, 1, from.address()).expect("an id");
     let letter = Letter {
         from: &from,
         reply_to: Some(&reply_to),
@@ -72,20 +71,16 @@ pub fn judge(given: &Given<'_>) {
     };
     let written = letter.written(usize::MAX).expect("no bound");
     let message = if given.utf8 {
-        read_utf8(&written.message)
+        read_utf8(written.text())
     } else {
-        read(&written.message)
+        read(written.text())
     };
 
-    let mut names = vec![
-        "Date",
-        "From",
-        "Reply-To",
-        "To",
-        "Cc",
-        "Subject",
-        "Message-ID",
-    ];
+    let mut names = vec!["Date", "From", "Reply-To", "To", "Cc"];
+    if !one_line(given.subject).is_empty() {
+        names.push("Subject");
+    }
+    names.push("Message-ID");
     if given.replying {
         names.extend(["In-Reply-To", "References"]);
     }
@@ -95,21 +90,23 @@ pub fn judge(given: &Given<'_>) {
     }
     assert_eq!(message.names(), names);
 
-    assert_eq!(
-        unstructured(message.value("Subject")),
-        subject_line(given.subject)
-    );
+    if names.contains(&"Subject") {
+        assert_eq!(
+            unstructured(message.value("Subject")),
+            one_line(given.subject)
+        );
+    }
     assert_eq!(mailboxes(message.value("From")), [seen(&from)]);
     assert_eq!(mailboxes(message.value("Reply-To")), [seen(&reply_to)]);
     assert_eq!(mailboxes(message.value("To")), [seen(&to), seen(&named_to)]);
     assert_eq!(mailboxes(message.value("Cc")), [seen(&cc)]);
     assert!(
-        !written.message.contains(HIDDEN),
+        !written.text().contains(HIDDEN),
         "a blind copy stands in no field"
     );
-    assert_eq!(written.sender, *from.address());
+    assert_eq!(*written.envelope().from(), *from.address());
     assert_eq!(
-        written.to,
+        written.envelope().to(),
         [
             to.address(),
             named_to.address(),
@@ -137,11 +134,11 @@ pub fn judge(given: &Given<'_>) {
 /// The address `text` writes where herald takes it, beyond ASCII where
 /// `utf8` says so, checked to hold nothing but what an address may; another
 /// address where it is refused.
-fn address(text: &str, utf8: bool) -> AddrSpec {
+fn address(text: &str, utf8: bool) -> Address {
     let parsed = if utf8 {
-        AddrSpec::parse_utf8(text)
+        Address::parse_utf8(text)
     } else {
-        AddrSpec::parse(text)
+        Address::parse(text)
     };
     match parsed {
         Ok(address) => {
@@ -162,20 +159,20 @@ fn address(text: &str, utf8: bool) -> AddrSpec {
     }
 }
 
-fn fallback() -> AddrSpec {
-    AddrSpec::parse("to@example.org").expect("an address")
+fn fallback() -> Address {
+    Address::parse("to@example.org").expect("an address")
 }
 
 /// `address` shown as `name` where herald takes the name, else unnamed, the
 /// name checked to be refused only where it holds what a name may not.
 fn named(name: &str, address: &str) -> Mailbox {
-    let address = AddrSpec::parse(address).expect("an address");
+    let address = Address::parse(address).expect("an address");
     if let Ok(mailbox) = Mailbox::new(Some(name), address.clone()) {
         return mailbox;
     }
     let name = name.trim();
     assert!(
-        name.len() > NAME_MOST
+        name.len() > MOST_NAME
             || name.chars().any(|character| character.is_control()
                 || matches!(character, '\u{2028}' | '\u{2029}' | '"' | '\\' | '<' | '>')),
         "a name is refused only for what it holds"

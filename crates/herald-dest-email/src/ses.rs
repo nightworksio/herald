@@ -1,48 +1,28 @@
 use herald_aws::{Endpoint, Signing, Unsigned, signed};
 use herald_core::itself::USER_AGENT;
-use herald_core::{Sent, Waits, media};
+use herald_core::{Sent, Waits};
 use herald_kinds::Probe;
 use herald_ports::{Answered as _, Unread};
 use jiff::Timestamp;
-use lunarlight_crypto::encode_base64;
 use lunarlight_http::{DynHttp, Method, Request, Response};
+use lunarlight_mail::Message;
+use lunarlight_mail::vendors::{Api, Extras, SES_SERVICE};
 use lunarlight_secret::{Secret, SecretText};
-use serde_json::{Map, Value, json};
+use serde_json::Value;
 
-use crate::email::{landed, repeatable};
-use crate::message::{Recipients, Written};
+use crate::answered::{refused, sent};
+use crate::email::repeatable;
 
 /// Amazon SES, as herald names it.
 pub(crate) const SES: &str = "Amazon SES";
-
-/// The service a request to Amazon SES is signed for: the `service` its
-/// SMTP passwords are derived under
-/// (<https://docs.aws.amazon.com/ses/latest/dg/smtp-credentials.html>).
-const SERVICE: &str = "ses";
-
-/// Where `SendEmail` of the API version 2 is reached
-/// (<https://docs.aws.amazon.com/ses/latest/APIReference-V2/API_SendEmail.html>).
-const SEND: &str = "/v2/email/outbound-emails";
 
 /// Where `GetAccount` is reached
 /// (<https://docs.aws.amazon.com/ses/latest/APIReference-V2/API_GetAccount.html>).
 const ACCOUNT: &str = "/v2/email/account";
 
-/// The most recipients of one message, `To`, `Cc` and `Bcc` together
-/// (<https://docs.aws.amazon.com/ses/latest/dg/quotas.html>, "Sender and
-/// recipient quotas").
-pub const SES_RECIPIENTS: usize = 50;
-
-/// The most bytes of one message: 40 MB once in base64, read as
-/// 40,000,000 bytes, the smaller reading (same page, "Message quotas").
-pub const SES_BYTES: usize = 30_000_000;
-
-/// The error Amazon SES answers 400 with where herald sends too often
-/// (<https://docs.aws.amazon.com/ses/latest/APIReference-V2/CommonErrors.html>).
-const THROTTLED: &str = "ThrottlingException";
-
 /// The error Amazon SES answers 403 with where the credential is taken but
-/// may not do what it asks (same page).
+/// may not do what it asks
+/// (<https://docs.aws.amazon.com/ses/latest/APIReference-V2/CommonErrors.html>).
 const DENIED: &str = "AccessDeniedException";
 
 /// Each region AWS lists an Amazon SES API endpoint for, and whether it
@@ -152,7 +132,7 @@ impl Ses {
         configuration_set: Option<String>,
     ) -> Self {
         Self {
-            endpoint: Endpoint::new(SERVICE, region, Some(url)),
+            endpoint: Endpoint::new(SES_SERVICE, region, Some(url)),
             region: region.to_owned(),
             credentials,
             configuration_set,
@@ -182,56 +162,25 @@ impl Ses {
             secret_access_key: &self.credentials.secret_access_key,
             session_token: self.credentials.session_token.as_ref(),
             region: &self.region,
-            service: SERVICE,
+            service: SES_SERVICE,
         };
         signed(request, kind, &[], &signing, now)
     }
 
-    /// The `SendEmail` request carrying `written` to `recipients`, signed at
-    /// `now`: the whole message in base64, its sender, its recipients each
-    /// in the list it stands in, `bcc` among them outside the message, and
-    /// open and click tracking off.
-    ///
-    /// # Errors
-    ///
-    /// Why it cannot be signed, so that it is not sent.
-    pub fn request(
-        &self,
-        written: &Written,
-        recipients: &Recipients,
-        now: Timestamp,
-    ) -> Result<Request, Unsigned> {
-        let mut destination = Map::new();
-        for (field, listed) in [
-            ("ToAddresses", recipients.to()),
-            ("CcAddresses", recipients.cc()),
-            ("BccAddresses", recipients.bcc()),
-        ] {
-            if !listed.is_empty() {
-                let addresses = listed
-                    .iter()
-                    .map(|mailbox| Value::String(mailbox.address().to_string()));
-                destination.insert(field.to_owned(), Value::Array(addresses.collect()));
-            }
-        }
-        let mut body = json!({
-            "Content": { "Raw": { "Data": encode_base64(written.message.as_bytes()) } },
-            "Destination": destination,
-            "FromEmailAddress": written.sender.to_string(),
-            "ConfigurationOverrides": {
-                "Tracking": { "ClickTrackingEnabled": "DISABLED", "OpenTrackingEnabled": "DISABLED" }
-            },
-        });
-        if let (Some(set), Some(fields)) = (&self.configuration_set, body.as_object_mut()) {
-            fields.insert("ConfigurationSetName".to_owned(), json!(set));
-        }
-        let request = Request::new(Method::Post, SecretText::plain(self.endpoint.at(SEND)))
+    /// Its API, sending messages of at most `most` bytes with tracking off.
+    fn api(&self, most: usize) -> Result<Api, lunarlight_mail::vendors::Error> {
+        let api = Api::ses(self.url())?
             .identified(USER_AGENT)
-            .body(body.to_string());
-        self.signed(request, Some(media::JSON), now)
+            .most(most)
+            .tracking(false);
+        Ok(match &self.configuration_set {
+            Some(set) => api.configuration_set(set),
+            None => api,
+        })
     }
 
-    /// Sends `written` to `recipients` at `now`, and reads the answer.
+    /// Sends `message`, of at most `most` bytes, signed at `now`, and reads
+    /// the answer.
     ///
     /// # Errors
     ///
@@ -239,11 +188,19 @@ impl Ses {
     pub async fn send(
         &self,
         http: &dyn DynHttp,
-        (written, recipients): (&Written, &Recipients),
+        (message, most): (&Message, usize),
         now: Timestamp,
         waits: Waits,
     ) -> Result<Sent, Unread> {
-        let request = match self.request(written, recipients, now) {
+        let api = match self.api(most) {
+            Ok(api) => api,
+            Err(error) => return Ok(refused(&error, waits)),
+        };
+        let request = match api.request(message, &Extras::new()) {
+            Ok(request) => request,
+            Err(error) => return Ok(refused(&error, waits)),
+        };
+        let request = match self.signed(request, None, now) {
             Ok(request) => request,
             Err(unsigned) => {
                 return Ok(Sent::Refused(format!(
@@ -252,7 +209,7 @@ impl Ses {
             }
         };
         let answer = http.send_boxed(request).await?;
-        Ok(sent(&answer, waits))
+        Ok(sent(&api, &answer, waits))
     }
 
     /// What Amazon SES says, asked at `now` for the account its
@@ -338,18 +295,6 @@ pub(crate) fn error(answer: &Response) -> Option<String> {
     let named = named.split(':').next().unwrap_or_default();
     let named = named.split_once('#').map_or(named, |(_, shape)| shape);
     repeatable(named).then(|| named.to_owned())
-}
-
-/// What a `SendEmail` answer says: landed, its message id kept, where
-/// Amazon SES took the message; a wait, or why it refused it, otherwise.
-fn sent(answer: &Response, waits: Waits) -> Sent {
-    let named = error(answer);
-    if named.as_deref() == Some(THROTTLED) {
-        return Sent::RetryAfter(waits.limited);
-    }
-    answer
-        .failure(waits, None, SES, || named.unwrap_or_default())
-        .unwrap_or_else(|| landed(answer, "MessageId"))
 }
 
 /// Whether `answer`, a client error, is Amazon SES's own: it names an

@@ -4,14 +4,15 @@
 
 use herald_core::{Delivery, Facts, Sent};
 use herald_dest_email::{
-    Addresses, Addressing, Auth, DestinationOptions, EXCHANGE, Email, EmailKind, GRAPH_NOTE,
-    Garbled, Mailbox, Recipients, RouteOptions,
+    Addresses, Addressing, DestinationOptions, EXCHANGE, Email, EmailKind, GRAPH_NOTE, LONGER,
+    Login, RouteOptions, UNREADABLE,
 };
 use herald_kinds::{DestinationConfig, DestinationKind, Placed, Probe, Probing, Reach, Recorded};
 use herald_oauth::microsoft::Cloud;
 use herald_ports::Opening;
 use herald_testing::{FakeSigner, ScriptedHttp, ScriptedStreams};
 use lunarlight_http::{Headers, Response};
+use lunarlight_mail::{Mailbox, Mechanism, Recipients};
 use lunarlight_secret::Secret;
 use serde_json::json;
 
@@ -22,8 +23,9 @@ use crate::smtp::{
     GREETED, OFFERS, OK, decoded, microsoft, password, plain, sent_through, server, session,
 };
 
-fn login() -> Auth {
-    Auth::Login {
+fn login() -> Login {
+    Login::Password {
+        mechanism: Mechanism::Login,
         username: "herald".to_owned(),
         password: password(),
     }
@@ -31,6 +33,32 @@ fn login() -> Auth {
 
 fn refused(why: &str) -> Sent {
     Sent::Refused(why.to_owned())
+}
+
+#[test]
+fn a_password_plain_cannot_carry_is_refused_before_any_connection() {
+    let held = Login::Password {
+        mechanism: Mechanism::Plain,
+        username: "herald".to_owned(),
+        password: Secret::named("SMTP_PASSWORD", "va\0lue"),
+    };
+    let (sent, kept) = session(server(Opening::Tls, held), &[]);
+    assert_eq!(
+        sent,
+        refused("the user name or the password holds a character its mechanism cannot carry")
+    );
+    assert_eq!(kept, [] as [String; 0]);
+}
+
+#[test]
+fn a_reply_sent_before_herald_asked_for_it_ends_the_session() {
+    let early = format!("{GREETED}{OFFERS}");
+    let (sent, kept) = session(server(Opening::Tls, plain()), &[&early, "221\r\n"]);
+    assert_eq!(
+        sent,
+        refused("the SMTP server sent a reply nothing asked for")
+    );
+    assert_eq!(kept, ["open smtp.example.org:465 Tls"]);
 }
 
 #[test]
@@ -44,12 +72,12 @@ fn each_answer_out_of_turn_ends_the_session_named_by_its_stage() {
         refused("the SMTP server answered EHLO, answering 502 5.5.1")
     );
     let (sent, _) = session(server(Opening::Tls, plain()), &[GREETED, "250x\r\n"]);
-    assert_eq!(sent, refused(Garbled::Unreadable.why()));
+    assert_eq!(sent, refused(UNREADABLE));
     let (sent, kept) = session(
         server(Opening::Tls, plain()),
         &[GREETED, OFFERS, "HTTP/1.1 400\r\n"],
     );
-    assert_eq!(sent, refused(Garbled::Unreadable.why()));
+    assert_eq!(sent, refused(UNREADABLE));
     assert!(kept[2].starts_with("C: AUTH PLAIN "), "{kept:?}");
     let (sent, _) = session(
         server(Opening::Tls, login()),
@@ -73,9 +101,9 @@ fn each_answer_out_of_turn_ends_the_session_named_by_its_stage() {
         server(Opening::Tls, plain()),
         &[&String::from_utf8(long).unwrap()],
     );
-    assert_eq!(sent, refused(Garbled::Longer.why()));
+    assert_eq!(sent, refused(LONGER));
     assert_eq!(
-        Garbled::Longer.why(),
+        LONGER,
         "the SMTP server answered with a reply longer than herald reads"
     );
 }

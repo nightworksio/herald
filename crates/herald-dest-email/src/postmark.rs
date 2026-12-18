@@ -3,32 +3,19 @@ use herald_core::{Sent, Waits};
 use herald_kinds::Probe;
 use herald_ports::{Answered as _, Unread};
 use lunarlight_http::{DynHttp, Method, Request, Response};
+use lunarlight_mail::Message;
+use lunarlight_mail::vendors::{Api, Extras};
 use lunarlight_secret::{Secret, SecretText};
-use serde_json::{Value, json};
+use serde_json::Value;
 
-use crate::email::landed;
-use crate::parts::Parts;
+use crate::answered::{refused, sent};
 
 /// Postmark, as herald names it.
 pub(crate) const POSTMARK: &str = "Postmark";
 
-/// Postmark's API (<https://postmarkapp.com/developer/api/email-api>).
-pub const POSTMARK_URL: &str = "https://api.postmarkapp.com";
-
-/// The most bytes of a request Postmark's Email API takes: 10 MB, read as
-/// 10,000,000 bytes, the smaller reading
-/// (<https://postmarkapp.com/developer/api/overview>, the 413 answer).
-pub const POSTMARK_BYTES: usize = 10_000_000;
-
-/// The most recipients of one message Postmark takes, across `To`, `Cc`
-/// and `Bcc` (<https://postmarkapp.com/developer/api/email-api>).
-pub const POSTMARK_RECIPIENTS: usize = 50;
-
-/// The header Postmark takes a server token in (same page).
+/// The header Postmark takes a server token in
+/// (<https://postmarkapp.com/developer/api/email-api>).
 const TOKEN: &str = "X-Postmark-Server-Token";
-
-/// The value of `TrackLinks` that tracks no link (same page).
-const UNTRACKED_LINKS: &str = "None";
 
 /// What doctor says of a Postmark destination (ADR-0094 decision 4).
 pub const POSTMARK_NOTE: &str = "sends each message's parts, from which Postmark writes the message, so the message sent is Postmark's rather than herald's; Postmark threads no message, so each later part of an announcement is a message of its own; each is sent with open and link tracking off";
@@ -73,40 +60,20 @@ impl Postmark {
             .header(TOKEN, SecretText::secret(self.token.clone()))
     }
 
-    /// The `POST /email` request carrying `parts`, tracking off.
-    #[must_use]
-    pub fn request(&self, parts: &Parts) -> Request {
-        let mut body = json!({
-            "From": parts.from,
-            "To": parts.to.join(", "),
-            "Subject": parts.subject,
-            "TextBody": parts.text,
-            "Headers": parts
-                .headers
-                .iter()
-                .map(|(name, value)| json!({ "Name": name, "Value": value }))
-                .collect::<Vec<_>>(),
-            "TrackOpens": false,
-            "TrackLinks": UNTRACKED_LINKS,
-        });
-        let fields = [
-            ("Cc", (!parts.cc.is_empty()).then(|| parts.cc.join(", "))),
-            ("Bcc", (!parts.bcc.is_empty()).then(|| parts.bcc.join(", "))),
-            ("ReplyTo", parts.reply_to.clone()),
-            ("HtmlBody", parts.html.clone()),
-            ("MessageStream", self.stream.clone()),
-        ];
-        for (name, value) in fields {
-            if let (Some(value), Some(fields)) = (value, body.as_object_mut()) {
-                fields.insert(name.to_owned(), Value::String(value));
-            }
-        }
-        self.authorised(Method::Post, "/email")
-            .header("Content-Type", SecretText::plain("application/json"))
-            .body(body.to_string())
+    /// Its API, tracking off, through its stream where it names one.
+    fn api(&self) -> Result<Api, lunarlight_mail::vendors::Error> {
+        let api = Api::postmark(self.token.clone())?
+            .at(&self.url)?
+            .identified(USER_AGENT)
+            .tracking(false);
+        Ok(match &self.stream {
+            Some(stream) => api.stream(stream),
+            None => api,
+        })
     }
 
-    /// Sends `parts`, and reads the answer.
+    /// Sends `message`'s parts, from which Postmark writes the message, and
+    /// reads the answer.
     ///
     /// # Errors
     ///
@@ -114,13 +81,18 @@ impl Postmark {
     pub async fn send(
         &self,
         http: &dyn DynHttp,
-        parts: &Parts,
+        message: &Message,
         waits: Waits,
     ) -> Result<Sent, Unread> {
-        let answer = http.send_boxed(self.request(parts)).await?;
-        Ok(answer
-            .failure(waits, None, POSTMARK, || code(&answer))
-            .unwrap_or_else(|| landed(&answer, "MessageID")))
+        let written = self
+            .api()
+            .and_then(|api| Ok((api.request(message, &Extras::new())?, api)));
+        let (request, api) = match written {
+            Ok(written) => written,
+            Err(error) => return Ok(refused(&error, waits)),
+        };
+        let answer = http.send_boxed(request).await?;
+        Ok(sent(&api, &answer, waits))
     }
 
     /// What Postmark says of its server, asked with its token, sending
@@ -137,16 +109,6 @@ impl Postmark {
             ))],
         }
     }
-}
-
-/// The error code a Postmark answer names, as it repeats it; none where it
-/// names no number (<https://postmarkapp.com/developer/api/overview>).
-fn code(answer: &Response) -> String {
-    serde_json::from_slice::<Value>(answer.whole())
-        .ok()
-        .and_then(|said| said.get("ErrorCode")?.as_u64())
-        .map(|code| format!("error code {code}"))
-        .unwrap_or_default()
 }
 
 /// What a `GET /server` answer says

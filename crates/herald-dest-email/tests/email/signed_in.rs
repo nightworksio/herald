@@ -4,11 +4,12 @@
 //! it reads, how a route's messages are copied, and what doctor says of it.
 
 use herald_dest_email::{
-    Carrier, DELEGATED_NOTE, DestinationOptions, Email, EmailKind, FEWEST_BYTES, GMAIL_BYTES,
-    GRAPH_BYTES, GRAPH_MOST, GRAPH_NOTE, HEADER_NOTE, MOST_BYTES, RouteOptions, Transport,
+    Carrier, DELEGATED_NOTE, DestinationOptions, Email, EmailKind, FEWEST_BYTES, GRAPH_MOST,
+    GRAPH_NOTE, HEADER_NOTE, MOST_BYTES, RouteOptions, Transport,
 };
 use herald_kinds::{DestinationConfig, DestinationKind, Fault, Placed, Placing};
 use lunarlight_crypto::decode_base64url;
+use lunarlight_mail::vendors::{MOST_GMAIL_BYTES as GMAIL_BYTES, MOST_GRAPH_BYTES as GRAPH_BYTES};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 

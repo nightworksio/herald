@@ -3,10 +3,12 @@
 //! place, the secret it reads and what doctor says of it.
 
 use herald_dest_email::{
-    DestinationOptions, EmailKind, POSTMARK_BYTES, POSTMARK_NOTE, RESEND_BYTES, RESEND_NOTE,
-    RouteOptions, Transport,
+    DestinationOptions, EmailKind, POSTMARK_NOTE, RESEND_NOTE, RouteOptions, Transport,
 };
 use herald_kinds::{DestinationConfig, DestinationKind, Fault, Placed};
+use lunarlight_mail::vendors::{
+    MOST_POSTMARK_BYTES as POSTMARK_BYTES, MOST_RESEND_BYTES as RESEND_BYTES,
+};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 

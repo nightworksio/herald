@@ -1,23 +1,23 @@
 use herald_core::{
-    Announcement, Bullet, Candidate, Declined, Emphases, Escape, Facts, Features, Fences, Heading,
-    Limits, Links, Marker, Markup, Measure, MentionStyle, Pins, Profile, Sent, Step, Symbols, Text,
+    Announcement, Bullet, Candidate, Declined, Emphases, Escape, Features, Fences, Heading, Limits,
+    Links, Marker, Markup, Measure, MentionStyle, Pins, Profile, Sent, Step, Symbols, Text,
     Threads, Waits, safe_url, web_url,
 };
 use herald_kinds::{Probe, Probing, Signing};
-use herald_ports::{Answered as _, Base, Unread};
+use herald_ports::{Base, Unread};
 use jiff::Timestamp;
 use lunarlight_http::{DynHttp, Response};
+use lunarlight_mail::{Address, Mailbox, MessageId, Recipients, Written};
 use lunarlight_socket::Dial;
 use lunarlight_xml as xml;
 
-use crate::address::{AddrSpec, Mailbox, Unparsed};
-use crate::copies::{Copying, Mailing};
+use crate::address::unparsed;
+use crate::copies::{Copying, Mailing, alone};
 use crate::gmail::{self, Gmail};
 use crate::graph::{self, Graph};
 use crate::mailgun::{self, Mailgun};
-use crate::message::{Letter, List, MessageId, Position, Recipients, Written};
+use crate::message::{Letter, List, Position, message_id, oversized};
 use crate::options::Transport;
-use crate::parts::Parts;
 use crate::postmark::{self, Postmark};
 use crate::resend::{self, Resend};
 use crate::ses::{self, Ses};
@@ -46,9 +46,6 @@ pub const MARKUP: Markup = Markup {
 
 /// The longest subject, in bytes.
 const TITLE: usize = 256;
-
-/// The longest message id herald keeps of an answer.
-const ID: usize = 256;
 
 /// The longest error name herald repeats.
 const NAMED: usize = 64;
@@ -200,40 +197,55 @@ impl Carrier {
         }
     }
 
-    /// Sends `written` to the recipients of `mailing` as `signing` says,
-    /// or its `parts` where its provider writes the message, once for the
-    /// key `key` where it takes one, and reads the answer.
+    /// Sends the message `ready` holds, of at most `most` bytes, as
+    /// `signing` says, or its parts where its provider writes the message,
+    /// once for the key `key` where it takes one, a later part replying to
+    /// `parent`, the Message-ID that provider gave the first, and reads the
+    /// answer.
     async fn send(
         &self,
         http: &dyn DynHttp,
-        (written, parts, mailing, key): (&Written, &Parts, &Mailing, &str),
+        (ready, most): (&Ready<'_>, usize),
+        (key, parent): (&str, Option<&MessageId>),
         signing: Signing<'_>,
         waits: Waits,
     ) -> Result<Sent, Unread> {
         let now = signing.now;
-        match self {
-            Self::Ses(ses) => {
-                ses.send(http, (written, &mailing.recipients), now, waits)
-                    .await
-            }
-            Self::Mailgun(mailgun) => mailgun.send(http, written, waits).await,
-            Self::Gmail(gmail) => {
-                gmail
-                    .send(http, written, (signing.signer, now), waits)
-                    .await
-            }
-            Self::Graph(graph) => graph.send(http, written, now, waits).await,
-            Self::Postmark(postmark) => postmark.send(http, parts, waits).await,
-            Self::Resend(resend) => resend.send(http, (parts, key), waits).await,
-            Self::Smtp(smtp) => {
+        let replying = match self {
+            Self::Postmark(_) => None,
+            Self::Resend(_) => parent,
+            _ => ready.letter.replying,
+        };
+        let message = Letter {
+            replying,
+            ..ready.letter
+        }
+        .message();
+        match (self, message) {
+            (Self::Smtp(smtp), _) => {
                 smtp.send(
                     (http, signing.streams),
-                    (written, &mailing.reaches),
+                    (&ready.written, &ready.mailing.reaches),
                     (signing.signer, now),
                     waits,
                 )
                 .await
             }
+            (_, Err(error)) => Ok(Sent::Refused(error.to_string())),
+            (Self::Ses(ses), Ok(message)) => ses.send(http, (&message, most), now, waits).await,
+            (Self::Mailgun(mailgun), Ok(message)) => {
+                mailgun.send(http, (&message, most), waits).await
+            }
+            (Self::Gmail(gmail), Ok(message)) => {
+                gmail
+                    .send(http, (&message, most), (signing.signer, now), waits)
+                    .await
+            }
+            (Self::Graph(graph), Ok(message)) => {
+                graph.send(http, (&message, most), now, waits).await
+            }
+            (Self::Postmark(postmark), Ok(message)) => postmark.send(http, &message, waits).await,
+            (Self::Resend(resend), Ok(message)) => resend.send(http, (&message, key), waits).await,
         }
     }
 
@@ -339,7 +351,9 @@ impl Email {
     pub fn fits(&self, candidate: Candidate<'_>) -> bool {
         let part = if candidate.first { 0 } else { u32::MAX };
         let (text, html) = bodies(Some(candidate.text), part, candidate.link);
-        let ids = self.ids(&candidate.marks.announcement, part);
+        let Ok(ids) = self.ids(&candidate.marks.announcement, part) else {
+            return false;
+        };
         let writing = Writing {
             subject: candidate.title,
             text: &text,
@@ -357,12 +371,20 @@ impl Email {
 
     /// The id of the first part of the announcement `marker` marks, and
     /// of its part `part`.
-    fn ids(&self, marker: &Marker, part: u32) -> (MessageId, MessageId) {
+    ///
+    /// # Errors
+    ///
+    /// Where the marker writes no id.
+    fn ids(
+        &self,
+        marker: &Marker,
+        part: u32,
+    ) -> Result<(MessageId, MessageId), lunarlight_mail::Error> {
         let from = self.addressing.from.address();
-        (
-            MessageId::of(marker, 0, from),
-            MessageId::of(marker, usize::try_from(part).unwrap_or(usize::MAX), from),
-        )
+        Ok((
+            message_id(marker, 0, from)?,
+            message_id(marker, usize::try_from(part).unwrap_or(usize::MAX), from)?,
+        ))
     }
 
     /// The message `writing` says, to the recipients of `mailing`.
@@ -421,7 +443,10 @@ impl Email {
         };
         let (text, html) = bodies(announcement.part(part), part, announcement.link.as_deref());
         let marker = &announcement.marks.announcement;
-        let ids = self.ids(marker, part);
+        let ids = match self.ids(marker, part) {
+            Ok(ids) => ids,
+            Err(error) => return Ok(Sent::Refused(error.to_string())),
+        };
         let writing = Writing {
             subject: announcement.title.plain(),
             text: &text,
@@ -443,18 +468,30 @@ impl Email {
                 return Ok(Sent::Refused(UNNAMED_BLIND.to_owned()));
             }
             let letter = self.letter(mailing, &writing);
-            let parent = thread.filter(|_| part > 0);
             match letter.written(self.addressing.most) {
-                Ok(message) => written.push((message, letter.parts(parent), mailing)),
-                Err(oversized) => return Ok(Sent::Refused(oversized.to_string())),
+                Ok(message) => written.push(Ready {
+                    letter,
+                    written: message,
+                    mailing,
+                }),
+                Err(error) => return Ok(Sent::Refused(oversized(&error))),
             }
         }
+        let parent = thread
+            .filter(|_| part > 0)
+            .and_then(|thread| MessageId::parse(thread).ok());
         let mut landed = None;
-        for (at, (message, parts, mailing)) in written.iter().enumerate() {
+        for (at, ready) in written.iter().enumerate() {
             let key = format!("{marker}.{part}.{at}");
             let sent = self
                 .carrier
-                .send(http, (message, parts, mailing, &key), signing, self.waits)
+                .send(
+                    http,
+                    (ready, self.addressing.most),
+                    (&key, parent.as_ref()),
+                    signing,
+                    self.waits,
+                )
                 .await;
             let why = match sent {
                 Ok(Sent::Landed(facts)) => {
@@ -482,13 +519,18 @@ fn mentioned(announcement: &Announcement) -> Result<Vec<Mailing>, String> {
         .iter()
         .enumerate()
         .map(|(at, address)| {
-            let unmailed = |unparsed: Unparsed| {
-                format!("the person mentions.people names cannot be mailed: {unparsed}")
+            let unmailed = |why: lunarlight_mail::Error| {
+                format!(
+                    "the person mentions.people names cannot be mailed: {}",
+                    unparsed(&why)
+                )
             };
-            let mailbox = Mailbox::new(None, AddrSpec::parse(address).map_err(unmailed)?)
-                .map_err(unmailed)?;
+            let mailbox =
+                Mailbox::new(None, Address::parse(address).map_err(unmailed)?).map_err(unmailed)?;
+            let recipients = alone(List::Mentioned, &mailbox)
+                .ok_or_else(|| "the person mentions.people names cannot be mailed".to_owned())?;
             Ok(Mailing {
-                recipients: Recipients::alone(List::Mentioned, &mailbox),
+                recipients,
                 blind: false,
                 reaches: vec![Position {
                     list: List::Mentioned,
@@ -497,6 +539,17 @@ fn mentioned(announcement: &Announcement) -> Result<Vec<Mailing>, String> {
             })
         })
         .collect()
+}
+
+/// A message of a step, ready to send: the letter it is written from,
+/// as it is written, and whom it goes to.
+struct Ready<'a> {
+    /// The letter.
+    letter: Letter<'a>,
+    /// The message as it is written.
+    written: Written,
+    /// Whom it goes to.
+    mailing: &'a Mailing,
 }
 
 /// What each message of a part says beside whom it goes to.
@@ -522,11 +575,11 @@ const UNNAMED_BLIND: &str = "the route names bcc, which this transport sends onl
 /// Why a step stopped at its message `at`, for `why`, naming each
 /// recipient of the messages before it as reached and every later one as
 /// missed, by place alone.
-fn stopped(written: &[(Written, Parts, &Mailing)], at: usize, why: &str) -> String {
-    let places = |mailings: &[(Written, Parts, &Mailing)]| {
+fn stopped(written: &[Ready<'_>], at: usize, why: &str) -> String {
+    let places = |mailings: &[Ready<'_>]| {
         let places: Vec<String> = mailings
             .iter()
-            .flat_map(|(_, _, mailing)| &mailing.reaches)
+            .flat_map(|ready| &ready.mailing.reaches)
             .map(Position::to_string)
             .collect();
         places.join(", ")
@@ -585,25 +638,6 @@ fn appended(body: &mut String, line: &str) {
         body.push_str("\n\n");
     }
     body.push_str(line);
-}
-
-/// Landed, keeping the message id the JSON body of `answer` names at
-/// `field` where herald keeps it: at most [`ID`] bytes of printable ASCII.
-pub(crate) fn landed(answer: &Response, field: &str) -> Sent {
-    Sent::Landed(Facts {
-        message: kept(answer, field),
-        thread: None,
-        permalink: None,
-    })
-}
-
-/// The message id the JSON body of `answer` names at `field`, where herald
-/// keeps it: at most [`ID`] bytes of printable ASCII.
-pub(crate) fn kept(answer: &Response, field: &str) -> Option<String> {
-    serde_json::from_slice::<serde_json::Value>(answer.whole())
-        .ok()
-        .and_then(|body| body.get(field)?.as_str().map(str::to_owned))
-        .filter(|id| id.len() <= ID && id.bytes().all(|byte| byte.is_ascii_graphic()))
 }
 
 /// Whether herald repeats the error name `named` a provider answers with:

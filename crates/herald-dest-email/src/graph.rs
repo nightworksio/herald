@@ -1,28 +1,22 @@
 use std::sync::Arc;
 
 use herald_core::itself::USER_AGENT;
-use herald_core::{Declined, Facts, Sent, Waits};
+use herald_core::{Declined, Sent, Waits};
 use herald_kinds::Probe;
 use herald_oauth::microsoft::{self, App, Cloud};
 use herald_oauth::{Held, Service};
-use herald_ports::{Answered as _, Answering as _, Asking as _, Unread};
+use herald_ports::{Answered as _, Answering as _, Unread};
 use jiff::Timestamp;
-use lunarlight_crypto::encode_base64;
-use lunarlight_http::{DynHttp, Method, Request, Response};
-use lunarlight_secret::{Secret, SecretText};
+use lunarlight_http::{DynHttp, Request, Response};
+use lunarlight_mail::Message;
+use lunarlight_mail::vendors::{Api, Extras};
+use lunarlight_secret::Secret;
 use serde_json::Value;
 
-use crate::email::repeatable;
-use crate::message::Written;
+use crate::answered::{refused, sent};
 
 /// Microsoft Graph, as herald names it.
 pub(crate) const GRAPH: &str = "Microsoft Graph";
-
-/// The most bytes of one message herald sends through Microsoft Graph
-/// where `request_bytes` is unset: a file "under 3 MB" goes in a single
-/// request, read as 3,000,000 bytes, the smaller reading
-/// (<https://learn.microsoft.com/en-us/graph/outlook-large-attachments>).
-pub const GRAPH_BYTES: usize = 3_000_000;
 
 /// The most bytes `request_bytes` may give: an Exchange Online
 /// administrator sets a message size limit "between 1 MB and 150 MB",
@@ -103,31 +97,9 @@ impl Graph {
         .signing_in("app's tenant")
     }
 
-    /// The request sending `written` from its user's mailbox with `token`:
-    /// the message in base64, as `text/plain`
-    /// (<https://learn.microsoft.com/en-us/graph/api/user-sendmail?view=graph-rest-1.0&tabs=http>).
-    ///
-    /// # Errors
-    ///
-    /// Where its user is no path segment.
-    pub fn request(&self, written: &Written, token: Secret<String>) -> Result<Request, Declined> {
-        let user = Declined::segment(&self.user, "sending mailbox")?;
-        Ok(Request::new(
-            Method::Post,
-            SecretText::plain(format!(
-                "{}/v1.0/users/{user}/sendMail",
-                self.app.cloud.graph()
-            )),
-        )
-        .identified(USER_AGENT)
-        .header("Content-Type", SecretText::plain("text/plain"))
-        .bearing(token)
-        .body(encode_base64(written.message.as_bytes())))
-    }
-
-    /// Sends `written` at `now`, signing in first where it holds no token,
-    /// and reads the answer: 202, with no body, where Microsoft Graph took
-    /// it.
+    /// Sends `message`, of at most `most` bytes, at `now`, signing in
+    /// first where it holds no token, and reads the answer: 202, with no
+    /// body, where Microsoft Graph took it.
     ///
     /// # Errors
     ///
@@ -135,7 +107,7 @@ impl Graph {
     pub async fn send(
         &self,
         http: &dyn DynHttp,
-        written: &Written,
+        (message, most): (&Message, usize),
         now: Timestamp,
         waits: Waits,
     ) -> Result<Sent, Unread> {
@@ -148,14 +120,19 @@ impl Graph {
             Ok(token) => token,
             Err(unsigned) => return Ok(Sent::Refused(SERVICE.unsigned(unsigned))),
         };
-        let request = match self.request(written, token) {
-            Ok(request) => request,
-            Err(declined) => return Ok(Sent::Refused(declined.to_string())),
+        let written = Api::graph(&self.user, token).and_then(|api| {
+            let api = api
+                .at(self.app.cloud.graph())?
+                .identified(USER_AGENT)
+                .most(most);
+            Ok((api.request(message, &Extras::new())?, api))
+        });
+        let (request, api) = match written {
+            Ok(written) => written,
+            Err(error) => return Ok(refused(&error, waits)),
         };
         let answer = http.send_boxed(request).await?;
-        Ok(answer
-            .failure(waits, None, GRAPH, || said(&answer))
-            .unwrap_or(Sent::Landed(Facts::default())))
+        Ok(sent(&api, &answer, waits))
     }
 
     /// Whether Microsoft's sign-in gives its app a token, sending nothing.
@@ -171,14 +148,6 @@ impl Graph {
             Err(error) => Probe::credential(microsoft::SIGN_IN, &Err(error)),
         }
     }
-}
-
-/// The code a Microsoft Graph error names, never its message, where it
-/// names one herald repeats.
-fn said(answer: &Response) -> String {
-    code(answer)
-        .filter(|code| repeatable(code))
-        .unwrap_or_default()
 }
 
 /// The code a Microsoft Graph error envelope names

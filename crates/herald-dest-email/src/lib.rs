@@ -24,9 +24,13 @@
 //! Resend a later part replies to the Message-ID Resend gave the first,
 //! read back after it is sent, and tracking is the sending domain's
 //! setting, which no message can turn off.
+//!
+//! Lunarlight's mail crate reads the addresses, writes each message, holds
+//! each SMTP dialogue, and writes each provider's request and reads its
+//! answer; herald says what each refusal means.
 
 mod address;
-mod body;
+mod answered;
 mod config;
 mod copies;
 mod declared;
@@ -34,11 +38,9 @@ mod email;
 mod first_run;
 mod gmail;
 mod graph;
-mod header;
 mod mailgun;
 mod message;
 mod options;
-mod parts;
 mod postmark;
 mod reach;
 mod resend;
@@ -46,29 +48,22 @@ mod ses;
 mod smtp;
 mod stand_ins;
 
-pub use address::{ADDRESS_MOST, AddrSpec, LABEL_MOST, LOCAL_MOST, Mailbox, NAME_MOST, Unparsed};
-pub use body::QUOTED_LINE;
+pub use address::unparsed;
 pub use config::{DELEGATED_NOTE, EmailKind, FEWEST_BYTES, GRAPH_NOTE, HEADER_NOTE, KIND};
 pub use copies::{Copying, Mailing};
 pub use email::{Addressing, Carrier, Email, MARKUP, UNCHECKED, profile};
-pub use gmail::{GMAIL_BYTES, Gmail, Grant, SEND_SCOPE};
-pub use graph::{GRAPH_BYTES, GRAPH_MOST, Graph, Registered};
-pub use header::{ENCODED_LINE, ENCODED_WORD, LINE};
-pub use mailgun::{MAILGUN_BYTES, Mailgun, hosted};
-pub use message::{
-    AUTO_SUBMITTED, BOUNDARY, Letter, List, MOST_BYTES, MOST_RECIPIENTS, MessageId, Oversized,
-    Position, Recipients, Unrecipiented, Written, subject_line,
-};
+pub use gmail::{Gmail, Grant, SEND_SCOPE};
+pub use graph::{GRAPH_MOST, Graph, Registered};
+pub use mailgun::{Mailgun, hosted};
+pub use message::{AUTO_SUBMITTED, Letter, List, MOST_BYTES, Position, message_id, oversized};
 pub use options::{
     Addresses, BlindCopies, DestinationOptions, GraphCloud, RouteOptions, SmtpAuth, SmtpOauth,
     SmtpTls, Transport,
 };
-pub use parts::{Parts, parental};
-pub use postmark::{POSTMARK_BYTES, POSTMARK_NOTE, POSTMARK_RECIPIENTS, POSTMARK_URL, Postmark};
-pub use resend::{RESEND_BYTES, RESEND_NOTE, RESEND_RECIPIENTS, RESEND_URL, Resend};
-pub use ses::{Credentials, SES_BYTES, SES_RECIPIENTS, Ses, regional};
+pub use postmark::{POSTMARK_NOTE, Postmark};
+pub use resend::{RESEND_NOTE, Resend};
+pub use ses::{Credentials, Ses, regional};
 pub use smtp::{
-    Act, Auth, EXCHANGE, Errand, Garbled, INJECTED, LINE_MOST, Login, MAIL_SCOPE, Oauth,
-    REPLY_LINES, REPLY_MOST, Replies, Reply, SEND_AS_APP_NOTE, SMTP, SMTP_BYTES, SMTPUTF8,
-    STRIPPED, Session, Smtp, USERNAME_MOST, port, stuffed,
+    EXCHANGE, INJECTED, LONGER, Login, MAIL_SCOPE, Oauth, SEND_AS_APP_NOTE, SMTP, SMTP_BYTES,
+    SMTPUTF8, STRIPPED, Smtp, UNREADABLE, USERNAME_MOST, port,
 };

@@ -4,11 +4,12 @@ use herald_core::SecretRef;
 use herald_kinds::Fault;
 use herald_oauth::google;
 use herald_ports::{Opening, loopback};
+use lunarlight_mail::{Address, Mechanism};
 use lunarlight_secret::Secret;
 use lunarlight_socket::Dial;
 
-use super::{Auth, EXCHANGE, Login, Oauth, Smtp, port};
-use crate::address::{AddrSpec, host_name};
+use super::{EXCHANGE, Login, Oauth, Smtp, port};
+use crate::address::{host_name, unparsed};
 use crate::config::{DOMAIN_MOST, base_url};
 use crate::gmail::Grant;
 use crate::graph::Registered;
@@ -207,11 +208,14 @@ impl DestinationOptions {
             ));
         }
         if let Some(username) = &self.username
-            && let Err(why) = AddrSpec::parse(username)
+            && let Err(why) = Address::parse(username)
         {
             faults.push(Fault::at(
                 "username",
-                format!("xoauth2 signs in as a mailbox, and the address {why}"),
+                format!(
+                    "xoauth2 signs in as a mailbox, and the address {}",
+                    unparsed(&why)
+                ),
             ));
         }
         let (own, foreign): (Vec<Fault>, &[&str]) = match self.oauth {
@@ -289,14 +293,16 @@ impl DestinationOptions {
     ) -> Option<Smtp> {
         let (host, port, opening) = self.smtp_place()?;
         let login = match self.auth.unwrap_or_default() {
-            SmtpAuth::Plain => Login::Password(Auth::Plain {
+            SmtpAuth::Plain => Login::Password {
+                mechanism: Mechanism::Plain,
                 username: self.username.clone()?,
                 password: secret,
-            }),
-            SmtpAuth::Login => Login::Password(Auth::Login {
+            },
+            SmtpAuth::Login => Login::Password {
+                mechanism: Mechanism::Login,
                 username: self.username.clone()?,
                 password: secret,
-            }),
+            },
             SmtpAuth::Xoauth2 => Login::Oauth {
                 username: self.mailbox(),
                 oauth: match self.oauth? {
