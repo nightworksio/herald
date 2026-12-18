@@ -1,5 +1,7 @@
 use herald_dest_email::{Addresses, unparsed};
-use lunarlight_mail::{Address, Kind, MOST_ADDRESS, MOST_LABEL, MOST_LOCAL, MOST_NAME, Mailbox};
+use lunarlight_mail::{
+    Address, Kind, MOST_ADDRESS, MOST_LABEL, MOST_LOCAL, MOST_NAME, Mailbox, MessageId,
+};
 
 fn address(text: &str) -> Address {
     Address::parse(text).expect("an address")
@@ -297,4 +299,10 @@ fn the_config_reads_an_address_beyond_ascii_and_leaves_its_refusal_to_the_load()
             .starts_with("the address has a local part"),
         "{refused}"
     );
+}
+
+#[test]
+fn an_error_no_address_gives_is_said_as_lunarlight_says_it() {
+    let error = MessageId::new("", "example.org").unwrap_err();
+    assert_eq!(unparsed(&error), error.to_string());
 }

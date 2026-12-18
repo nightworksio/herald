@@ -2,7 +2,7 @@
 //! within the route's most bytes: the largest part that fits is sent, and
 //! one byte more does not fit (ADR-0137).
 
-use herald_core::{Candidate, Delivery, Entry, Marks, Sent, Step, Text};
+use herald_core::{Candidate, Delivery, Entry, Marker, Marks, Sent, Step, Text};
 use herald_dest_email::{Addressing, Copying, Email, Mailgun, hosted};
 use herald_kinds::{Reach, Signing};
 use herald_testing::{FakeSigner, ScriptedHttp};
@@ -131,4 +131,35 @@ fn the_longest_part_that_fits_is_sent_and_one_character_more_does_not_fit() {
             other => panic!("{copying:?}: {other:?}"),
         }
     }
+}
+
+#[test]
+fn an_announcement_whose_marker_writes_no_message_id_fits_nothing_and_is_refused() {
+    let email = email(Copying::Together);
+    let mut marks = announced().marks;
+    marks.announcement = Marker::of(&[]);
+    assert!(!fits(&email, &marks, (&text(10), true)));
+    let mut announcement = announced();
+    announcement.marks = marks;
+    let entry = Entry::new(announcement.key);
+    let http = ScriptedHttp::new(Vec::new());
+    let sent = pollster::block_on(Reach::send(
+        &email,
+        &http,
+        Signing {
+            streams: &herald_ports::Unstreamed,
+            signer: &FakeSigner,
+            now: now(),
+        },
+        &Step::Post,
+        &announcement,
+        &Delivery::default(),
+        &entry,
+    ))
+    .unwrap();
+    assert_eq!(
+        sent,
+        Sent::Refused("the message id is not a dot-atom, @ and a domain".to_owned())
+    );
+    assert_eq!(http.requests().len(), 0);
 }

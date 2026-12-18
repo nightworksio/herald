@@ -624,3 +624,9 @@ fn each_line_folds_at_its_exact_limit_and_an_encoded_word_fills_its_room_exactly
         ]
     );
 }
+
+#[test]
+fn an_error_of_no_size_is_said_as_lunarlight_says_it() {
+    let error = MessageId::new("", "example.org").unwrap_err();
+    assert_eq!(oversized(&error), error.to_string());
+}

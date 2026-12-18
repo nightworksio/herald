@@ -5,7 +5,7 @@
 use herald_core::{Delivery, Facts, Sent};
 use herald_dest_email::{
     Addresses, Addressing, DestinationOptions, EXCHANGE, Email, EmailKind, GRAPH_NOTE, LONGER,
-    Login, RouteOptions,
+    Login, RouteOptions, Smtp, port,
 };
 use herald_kinds::{DestinationConfig, DestinationKind, Placed, Probe, Probing, Reach, Recorded};
 use herald_oauth::microsoft::Cloud;
@@ -159,14 +159,81 @@ fn a_refusal_of_the_greeting_starttls_mail_from_or_data_is_named_by_its_stage() 
         sent,
         refused("the SMTP server answered MAIL FROM, answering 550 5.7.1")
     );
+    let (sent, _) = session(
+        server(Opening::Tls, plain()),
+        &[
+            GREETED,
+            OFFERS,
+            "235\r\n",
+            OK,
+            OK,
+            OK,
+            OK,
+            OK,
+            "354\r\n",
+            "554 5.7.1 no\r\n",
+            "221\r\n",
+        ],
+    );
+    assert_eq!(
+        sent,
+        refused("the SMTP server answered the message, answering 554 5.7.1")
+    );
 }
 
 #[test]
-fn a_session_reads_the_answer_to_quit_before_the_next_session_is_greeted() {
+fn a_reply_read_in_pieces_is_read_whole() {
+    let (sent, _) = session(
+        server(Opening::Tls, plain()),
+        &[
+            "220 smtp.exam",
+            "ple.org ESMTP\r\n",
+            OFFERS,
+            "235\r\n",
+            OK,
+            OK,
+            OK,
+            OK,
+            OK,
+            "354\r\n",
+            OK,
+            "221\r\n",
+        ],
+    );
+    assert_eq!(sent, Sent::Landed(Facts::default()));
+}
+
+#[test]
+fn a_greeting_no_server_takes_sends_nothing_and_probes_nothing() {
+    const GREETS: &str =
+        "the name the client greets with is neither a host name nor an address literal";
+    let smtp = Smtp::new(
+        "smtp.example.org",
+        port(Opening::Tls),
+        Opening::Tls,
+        "not a host",
+        plain(),
+    );
+    let email = email_through(smtp);
+    let streams = ScriptedStreams::new(&[]);
+    assert_eq!(
+        sent_through(&email, &streams, &ScriptedHttp::new(Vec::new())),
+        refused(GREETS)
+    );
+    assert_eq!(
+        probed(&email, &streams, &ScriptedHttp::new(Vec::new())),
+        [Probe::Credential(GREETS.to_owned())]
+    );
+    assert_eq!(streams.kept(), [] as [String; 0]);
+}
+
+#[test]
+fn a_session_reads_the_whole_answer_to_quit_before_the_next_session_is_greeted() {
     let streams = ScriptedStreams::new(&[
         GREETED,
         "502 5.5.1 no\r\n",
-        "221\r\n",
+        "22",
+        "1\r\n",
         "554 5.3.2 busy\r\n",
         "221\r\n",
     ]);
