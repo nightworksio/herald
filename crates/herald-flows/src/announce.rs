@@ -606,7 +606,7 @@ impl<'a, S: Store, C: Clock, G: Signer + Random, H: Http> Run<'a, S, C, G, H> {
         let revision = Revision::rendered(
             subject.event,
             std::iter::once(announcement.title.plain())
-                .chain(announcement.parts.iter().map(|part| part.body.as_str()))
+                .chain(announcement.parts.iter().map(herald_core::Text::body))
                 .chain(link),
         );
         Ok((announcement, wanted, (revision, parts)))

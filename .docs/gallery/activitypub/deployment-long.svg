@@ -12,12 +12,9 @@
   <rect x="16" y="44" width="4" height="412" fill="#57606a"/>
   <text x="32" y="80" xml:space="preserve">sample-project: Deployment of v1.2.0 to production succeeded</text>
   <text x="32" y="140" xml:space="preserve">a sample change</text>
-  <text x="32" y="180" xml:space="preserve">a sample change</text>
-  <text x="32" y="220" xml:space="preserve">a sample change</text>
+  <text x="32" y="200" xml:space="preserve">a sample change</text>
   <text x="32" y="260" xml:space="preserve">a sample change</text>
-  <text x="32" y="300" xml:space="preserve">a sample change</text>
-  <text x="32" y="340" xml:space="preserve">a sample change</text>
+  <text x="32" y="320" xml:space="preserve">a sample change</text>
   <text x="32" y="380" xml:space="preserve">a sample change</text>
-  <text x="32" y="420" xml:space="preserve">a sample change</text>
-  <text x="32" y="440" xml:space="preserve">… 4437 more lines</text>
+  <text x="32" y="440" xml:space="preserve">… 6003 more lines</text>
 </svg>

@@ -198,10 +198,7 @@ fn a_reached_destination_is_its_kind_equal_only_to_the_same_and_keeps_every_defa
     assert!(reached.admits("https://anyone.example/users/a"));
     assert!(reached.federates().is_none());
     assert!(reached.pushes().is_none());
-    let line = Text {
-        body: "line".to_owned(),
-        html: None,
-    };
+    let line = Text::from_parts("line".to_owned(), None);
     let telling = Telling {
         post: "1",
         text: &line,
@@ -211,10 +208,7 @@ fn a_reached_destination_is_its_kind_equal_only_to_the_same_and_keeps_every_defa
     };
     assert!(reached.tell(&Silent, telling).is_none());
     let marks = announcement.marks.clone();
-    let two = Text {
-        body: "two".to_owned(),
-        html: None,
-    };
+    let two = Text::from_parts("two".to_owned(), None);
     let candidate = |first| herald_core::Candidate {
         title: "",
         marks: &marks,

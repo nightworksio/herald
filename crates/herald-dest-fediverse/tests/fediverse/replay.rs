@@ -144,7 +144,7 @@ fn a_status_with_no_text_holds_its_title_and_link_alone() {
     assert_eq!(body["status"], format!("{}\n\n{link}", bare.title.plain()));
     let mut blank = announcement();
     blank.parts.truncate(1);
-    blank.parts[0].body.clear();
+    blank.parts[0] = herald_core::Text::from_parts(String::new(), None);
     let request = mastodon(RouteOptions::default())
         .request(&Step::Post, &blank, &Entry::new(blank.key))
         .unwrap();

@@ -152,14 +152,14 @@ pub(crate) fn announcement_content(matrix: &Matrix, announcement: &Announcement)
         .as_deref()
         .map(|link| announcement.marks.on(link));
     let mentioned = mentionable(&announcement.mentioned);
-    let mut body = vec![title.body.clone()];
+    let mut body = vec![title.body().to_owned()];
     let mut html = vec![format!(
         "<h4>{}</h4>",
-        title.html.as_deref().unwrap_or_default().trim_end()
+        title.html().unwrap_or_default().trim_end()
     )];
-    if let Some(text) = first.filter(|text| !text.body.is_empty()) {
-        body.push(text.body.clone());
-        html.push(text.html.clone().unwrap_or_default());
+    if let Some(text) = first.filter(|text| !text.body().is_empty()) {
+        body.push(text.body().to_owned());
+        html.push(text.html().map(str::to_owned).unwrap_or_default());
     }
     if let Some(link) = &link {
         body.push(link.clone());
@@ -175,9 +175,9 @@ pub(crate) fn announcement_content(matrix: &Matrix, announcement: &Announcement)
         let told = commanding
             .wording
             .act_commands(&commands(acts, &commanding.prefix));
-        let told = convert(&told, crate::matrix::MARKUP);
-        body.push(told.body);
-        html.push(told.html.unwrap_or_default());
+        let (told, shown) = convert(&told, crate::matrix::MARKUP).into_parts();
+        body.push(told);
+        html.push(shown.unwrap_or_default());
     }
     let mut content = Map::new();
     content.insert("msgtype".to_owned(), json!("m.text"));
@@ -225,8 +225,9 @@ pub(crate) fn chunk_content(
     let (body, html) = if mentioned.is_empty() {
         let part = announcement.part(index);
         (
-            part.map(|part| part.body.clone()).unwrap_or_default(),
-            part.and_then(|part| part.html.clone()).unwrap_or_default(),
+            part.map(|part| part.body().to_owned()).unwrap_or_default(),
+            part.and_then(|part| part.html().map(str::to_owned))
+                .unwrap_or_default(),
         )
     } else {
         mentions(&mentioned)
@@ -285,7 +286,7 @@ pub(crate) fn told(matrix: &Matrix, telling: &Telling<'_>) -> Option<Result<Requ
     };
     let mut content = Map::new();
     content.insert("msgtype".to_owned(), json!("m.notice"));
-    content.insert("body".to_owned(), json!(telling.text.body));
+    content.insert("body".to_owned(), json!(telling.text.body()));
     content.insert("m.mentions".to_owned(), json!({}));
     content.insert(
         "m.relates_to".to_owned(),
@@ -296,11 +297,11 @@ pub(crate) fn told(matrix: &Matrix, telling: &Telling<'_>) -> Option<Result<Requ
             "m.in_reply_to": { "event_id": post },
         }),
     );
-    if let Some(html) = &telling.text.html {
+    if let Some(html) = &telling.text.html() {
         content.insert("format".to_owned(), json!(HTML));
         content.insert("formatted_body".to_owned(), json!(html));
     }
-    let drawn: String = digest(&format!("{post}/{}/{}", telling.now, telling.text.body))
+    let drawn: String = digest(&format!("{post}/{}/{}", telling.now, telling.text.body()))
         .chars()
         .take(32)
         .collect();

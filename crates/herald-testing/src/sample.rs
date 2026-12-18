@@ -37,14 +37,8 @@ pub fn announcement() -> Announcement {
         project: "php-mutation-gate".to_owned(),
         title: Title::new("📦 php-mutation-gate v0.1.0"),
         parts: vec![
-            Text {
-                body: "## Added".to_owned(),
-                html: None,
-            },
-            Text {
-                body: "- the gate".to_owned(),
-                html: None,
-            },
+            Text::from_parts("## Added".to_owned(), None),
+            Text::from_parts("- the gate".to_owned(), None),
         ],
         thread: Some("php-mutation-gate v0.1.0".to_owned()),
         link: Some(

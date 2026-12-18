@@ -1073,14 +1073,14 @@ report to teams, report daily (sample view):
   part 1:
     **release\: not ready**
     
-    - sample\-owner\/sample\-project\#​1 ([https://github.com/sample-owner/sample-project/pull/1](https://github.com/sample-owner/sample-project/pull/1)) failed\: sample\-check and 1 more
+    - sample\-owner\/sample\-project\#​1 ([https\:\/\/github\.com\/sample\-owner\/sample\-project\/pull\/1](https://github.com/sample-owner/sample-project/pull/1)) failed\: sample\-check and 1 more
     - base branch main of sample\-owner\/sample\-project failed\: sample\-check
     - \(private\)
     - and 1 more
     
     **waiting\-on\-review**
     
-    - sample\-owner\/sample\-project\#​1 ([https://github.com/sample-owner/sample-project/pull/1](https://github.com/sample-owner/sample-project/pull/1)) Add a sample\: review\-requested\, 15d\, stale
+    - sample\-owner\/sample\-project\#​1 ([https\:\/\/github\.com\/sample\-owner\/sample\-project\/pull\/1](https://github.com/sample-owner/sample-project/pull/1)) Add a sample\: review\-requested\, 15d\, stale
     
     **bumps**
     
@@ -1090,7 +1090,7 @@ report to teams, report daily (sample view):
     - sample\-area \(paths\)\: 1 requested\, 1 reviewed
     - other\: 1 requested\, 1 reviewed
     **advisories**\: 1 open
-    - sample\-owner\/sample\-project ([https://github.com/sample-owner/sample-project/security/dependabot/1](https://github.com/sample-owner/sample-project/security/dependabot/1)) dependency\-scanning high\: A sample advisory\, open\, 0m old
+    - sample\-owner\/sample\-project ([https\:\/\/github\.com\/sample\-owner\/sample\-project\/security\/dependabot\/1](https://github.com/sample-owner/sample-project/security/dependabot/1)) dependency\-scanning high\: A sample advisory\, open\, 0m old
 ```
 
 ```text
@@ -1100,7 +1100,7 @@ report to teams, report daily (sample view):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"size":"Large","text":"queue\\: 2 open pull requests\\, 2 stale","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"**release\\: not ready**\n\n- sample\\-owner\\/sample\\-project\\#​1 ([https://github.com/sample-owner/sample-project/pull/1](https://github.com/sample-owner/sample-project/pull/1)) failed\\: sample\\-check and 1 more\n- base branch main of sample\\-owner\\/sample\\-project failed\\: sample\\-check\n- \\(private\\)\n- and 1 more\n\n**waiting\\-on\\-review**\n\n- sample\…
+    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"size":"Large","text":"queue\\: 2 open pull requests\\, 2 stale","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"**release\\: not ready**\n\n- sample\\-owner\\/sample\\-project\\#​1 ([https\\:\\/\\/github\\.com\\/sample\\-owner\\/sample\\-project\\/pull\\/1](https://github.com/sample-owner/sample-project/pull/1)) failed\\: sample\\-check and 1 more\n- base branch main of sample\\-owner\\/sample\\-project failed\\: sample\\-check\n- \\(private\\)\n- and 1 more\n\n**waiting\\-on\\-…
 … cut here; `herald preview --destination teams --report daily --format wire` prints it all
 ```
 

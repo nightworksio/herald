@@ -580,10 +580,10 @@ impl Interacting {
             .map(|(index, part)| {
                 let mut content = Map::new();
                 content.insert("msgtype".to_owned(), json!("m.notice"));
-                content.insert("body".to_owned(), json!(part.body));
+                content.insert("body".to_owned(), json!(part.body()));
                 content.insert("m.mentions".to_owned(), json!({}));
                 content.insert("m.relates_to".to_owned(), relates.clone());
-                if let Some(html) = &part.html {
+                if let Some(html) = &part.html() {
                     content.insert("format".to_owned(), json!(HTML));
                     content.insert("formatted_body".to_owned(), json!(html));
                 }

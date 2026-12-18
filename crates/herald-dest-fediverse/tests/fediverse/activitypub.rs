@@ -131,10 +131,10 @@ fn an_actor_served_under_a_base_names_every_id_under_it_and_keeps_its_handle() {
 
 fn announcement() -> herald_core::Announcement {
     let mut announcement = sample::announcement();
-    announcement.parts = vec![Text {
-        body: "Added".to_owned(),
-        html: Some("<h2>Added</h2>\n<ul>\n<li>the gate</li>\n</ul>".to_owned()),
-    }];
+    announcement.parts = vec![Text::from_parts(
+        "Added".to_owned(),
+        Some("<h2>Added</h2>\n<ul>\n<li>the gate</li>\n</ul>".to_owned()),
+    )];
     announcement
 }
 
@@ -339,10 +339,8 @@ fn its_documents_name_the_actor_its_key_and_its_inboxes() {
     let mut bare = announcement();
     bare.link = None;
     bare.title = herald_core::Title::new("a <b> & c");
-    bare.parts.push(Text {
-        body: String::new(),
-        html: Some(String::new()),
-    });
+    bare.parts
+        .push(Text::from_parts(String::new(), Some(String::new())));
     let plain = note(DOMAIN, &bare, &plain_route());
     assert_eq!(
         plain["content"],
@@ -748,7 +746,7 @@ fn a_note_keeps_every_web_link_as_a_link_matrix_s_pills_included() {
         herald_dest_fediverse::ACTOR_MARKUP,
     );
     assert_eq!(
-        note.html.as_deref(),
+        note.html(),
         Some(
             "<p>the room (<a href=\"https://matrix.to/#/#herald:example.org\">https://matrix.to/#\u{200b}/#\u{200b}herald:example.org</a>)</p>"
         )

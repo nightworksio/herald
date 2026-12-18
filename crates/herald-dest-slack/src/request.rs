@@ -124,7 +124,7 @@ fn announcement_body(
     let first = announcement
         .parts
         .first()
-        .map(|part| part.body.as_str())
+        .map(herald_core::Text::body)
         .filter(|text| !text.is_empty());
     let link = announcement.link.as_deref().map(link);
     let mentions = mentioning(&announcement.mentioned);
@@ -132,7 +132,13 @@ fn announcement_body(
         "type": "header",
         "text": { "type": "plain_text", "text": announcement.title.plain(), "emoji": true },
     })];
-    let mut fallback = vec![announcement.title.shown(crate::slack::MARKUP).body];
+    let mut fallback = vec![
+        announcement
+            .title
+            .shown(crate::slack::MARKUP)
+            .into_parts()
+            .0,
+    ];
     for text in first
         .map(ToOwned::to_owned)
         .into_iter()
@@ -177,7 +183,7 @@ fn chunk_body(announcement: &Announcement, index: u32) -> Value {
         || {
             announcement
                 .part(index)
-                .map(|part| part.body.clone())
+                .map(|part| part.body().to_owned())
                 .unwrap_or_default()
         },
         |users| mentioning(users).unwrap_or_default(),
@@ -236,7 +242,7 @@ pub(crate) fn told(slack: &Slack, telling: &Telling<'_>) -> Option<Request> {
     let mut body = Map::new();
     body.insert("channel".to_owned(), json!(channel(slack).ok()?));
     body.insert("thread_ts".to_owned(), json!(telling.post));
-    body.insert("text".to_owned(), json!(telling.text.body));
+    body.insert("text".to_owned(), json!(telling.text.body()));
     body.extend(broadcast.then(|| ("reply_broadcast".to_owned(), json!(true))));
     Some(call(slack, CHAT_POST_MESSAGE, &Value::Object(body)))
 }

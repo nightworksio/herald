@@ -157,7 +157,7 @@ pub(crate) fn message(
             announcement
                 .parts
                 .first()
-                .map(|part| part.body.as_str())
+                .map(herald_core::Text::body)
                 .unwrap_or_default()
         ),
     );
@@ -263,7 +263,7 @@ pub(crate) fn chunk(announcement: &Announcement, index: u32, entry: Option<&Entr
     let mut body = Map::new();
     body.insert(
         "content".to_owned(),
-        json!(part.map(|part| part.body.as_str()).unwrap_or_default()),
+        json!(part.map(herald_core::Text::body).unwrap_or_default()),
     );
     body.insert("allowed_mentions".to_owned(), json!({ "parse": [] }));
     if let Some(entry) = entry {

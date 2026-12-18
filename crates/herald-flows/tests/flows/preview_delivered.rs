@@ -73,7 +73,7 @@ fn a_route_renders_a_delivered_event_only_from_a_source_it_takes() {
                 shown
                     .rendered
                     .as_ref()
-                    .map(|announced| announced.parts[0].body.clone())
+                    .map(|announced| announced.parts[0].body().to_owned())
             ))
             .collect::<Vec<_>>(),
         [("clis", Ok("1".to_owned()))]

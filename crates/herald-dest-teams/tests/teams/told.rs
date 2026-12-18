@@ -35,10 +35,7 @@ fn telling<'a>(text: &'a Text, post: &'a str, line: ActLine) -> Telling<'a> {
 }
 
 fn text() -> Text {
-    Text {
-        body: LINE.to_owned(),
-        html: None,
-    }
+    Text::from_parts(LINE.to_owned(), None)
 }
 
 /// The line told as `line` on a route threading where `threads` says,

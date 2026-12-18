@@ -53,10 +53,7 @@ fn told(line: ActLine) -> serde_json::Value {
                 .into_bytes(),
         ),
     }]);
-    let text = Text {
-        body: LINE.to_owned(),
-        html: None,
-    };
+    let text = Text::from_parts(LINE.to_owned(), None);
     let sent =
         pollster::block_on(bot(Some("C01")).tell(&http, telling(&text, line)).unwrap()).unwrap();
     assert!(matches!(sent, Sent::Landed(_)), "{sent:?}");
@@ -88,10 +85,7 @@ fn a_bot_whose_route_says_channel_also_sends_the_line_to_the_channel() {
 #[test]
 fn a_webhook_a_bot_with_no_channel_or_a_line_slack_has_none_of_tells_nothing() {
     let http = ScriptedHttp::new(Vec::new());
-    let text = Text {
-        body: LINE.to_owned(),
-        html: None,
-    };
+    let text = Text::from_parts(LINE.to_owned(), None);
     let hook = slack(
         Credential::Webhook(Secret::named(
             "HERALD_SLACK_WEBHOOK",

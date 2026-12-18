@@ -45,14 +45,11 @@ fn matrix() -> Matrix {
 fn announcement() -> Announcement {
     let mut announcement = sample::announcement();
     announcement.parts = vec![
-        Text {
-            body: "Added".to_owned(),
-            html: Some("<h2>Added</h2>".to_owned()),
-        },
-        Text {
-            body: "- the gate".to_owned(),
-            html: Some("<ul>\n<li>the gate</li>\n</ul>".to_owned()),
-        },
+        Text::from_parts("Added".to_owned(), Some("<h2>Added</h2>".to_owned())),
+        Text::from_parts(
+            "- the gate".to_owned(),
+            Some("<ul>\n<li>the gate</li>\n</ul>".to_owned()),
+        ),
     ];
     announcement.mentioned = vec!["@ana:matrix.example".to_owned(), "ana".to_owned()];
     announcement.replaces = Some("$old".to_owned());

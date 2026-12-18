@@ -17,7 +17,7 @@ use crate::request::{channel, endpoint, json, open_thread, recorded};
 /// a reply to the post where `reply` says.
 fn body(telling: &Telling<'_>, reply: bool) -> Value {
     let mut body = Map::new();
-    body.insert("content".to_owned(), json!(telling.text.body));
+    body.insert("content".to_owned(), json!(telling.text.body()));
     body.insert("allowed_mentions".to_owned(), json!({ "parse": [] }));
     body.extend(reply.then(|| {
         (

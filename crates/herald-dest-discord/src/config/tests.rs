@@ -297,14 +297,8 @@ fn commands_are_answered_through_the_interaction_they_came_with() {
     let interacting = interacting(&posted());
     let replying = Replying::new(reply());
     let parts = [
-        Text {
-            body: "one".to_owned(),
-            html: None,
-        },
-        Text {
-            body: "two".to_owned(),
-            html: None,
-        },
+        Text::from_parts("one".to_owned(), None),
+        Text::from_parts("two".to_owned(), None),
     ];
     assert_eq!(Interacts::api(&interacting), "https://discord.test/api");
     assert_eq!(

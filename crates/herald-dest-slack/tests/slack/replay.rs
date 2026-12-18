@@ -59,14 +59,8 @@ fn hook() -> Slack {
 fn announcement() -> Announcement {
     let mut announcement = sample::announcement();
     announcement.parts = vec![
-        Text {
-            body: "*Added*".to_owned(),
-            html: None,
-        },
-        Text {
-            body: "• the gate".to_owned(),
-            html: None,
-        },
+        Text::from_parts("*Added*".to_owned(), None),
+        Text::from_parts("• the gate".to_owned(), None),
     ];
     announcement.mentioned = vec!["U0123ABCD".to_owned(), "ana".to_owned()];
     announcement.replaces = Some(OLD.to_owned());
@@ -408,7 +402,7 @@ fn only_a_user_written_as_a_slack_user_id_is_mentioned_and_a_link_is_read_whole(
     let mut quiet = announcement();
     quiet.mentioned = Vec::new();
     quiet.link = None;
-    quiet.parts[0].body = String::new();
+    quiet.parts[0] = herald_core::Text::from_parts(String::new(), None);
     quiet.title = herald_core::Title::new("a <b> & c");
     let content = body(&bot(), &quiet);
     assert_eq!(content["blocks"].as_array().unwrap().len(), 1);

@@ -10,15 +10,15 @@ const SCHEMES: [&str; 3] = ["https://", "http://", "mailto:"];
 /// Why `text`, converted to `markup`, is not inert.
 pub fn inert(text: &Text, markup: Markup) -> Result<(), String> {
     if markup.html {
-        let markup = text.html.as_deref().unwrap_or_default();
-        breaks(&outside_urls(&text.body), &MENTIONS)?;
+        let markup = text.html().unwrap_or_default();
+        breaks(&outside_urls(text.body()), &MENTIONS)?;
         html(markup)?;
-        return hrefs_shown_in(markup, &text.body);
+        return hrefs_shown_in(markup, text.body());
     }
     match markup.escape {
-        Escape::Backslash => backslashed(&text.body, markup.links),
-        Escape::Entities => slack(&text.body),
-        Escape::Neutral => plain(&text.body),
+        Escape::Backslash => backslashed(text.body(), markup.links),
+        Escape::Entities => slack(text.body()),
+        Escape::Neutral => plain(text.body()),
     }
 }
 
@@ -28,21 +28,21 @@ pub fn literal_inert(text: &Text, markup: Markup) -> Result<(), String> {
     inert(text, markup)?;
     match markup.escape {
         Escape::Backslash => {
-            let mut characters = text.body.chars();
+            let mut characters = text.body().chars();
             while let Some(character) = characters.next() {
                 if character == '\\' {
                     characters.next();
                 } else if character.is_ascii_punctuation() && character != '@' {
-                    return Err(format!("{character:?} is unescaped in {:?}", text.body));
+                    return Err(format!("{character:?} is unescaped in {:?}", text.body()));
                 }
             }
             Ok(())
         }
-        Escape::Entities if text.body.contains('<') => {
-            Err(format!("a link or mention in {:?}", text.body))
+        Escape::Entities if text.body().contains('<') => {
+            Err(format!("a link or mention in {:?}", text.body()))
         }
-        _ if markup.html && text.html.as_deref().unwrap_or_default().contains('<') => {
-            Err(format!("a tag in {:?}", text.html))
+        _ if markup.html && text.html().unwrap_or_default().contains('<') => {
+            Err(format!("a tag in {:?}", text.html()))
         }
         _ => Ok(()),
     }
@@ -127,16 +127,35 @@ fn link_span(rest: &str) -> Option<usize> {
     (allowed && !url.contains(char::is_whitespace)).then_some(end + 1)
 }
 
+/// `shown` as a reader sees it: each backslash before ASCII punctuation
+/// and each break after a sigil left out.
+fn read_escapes(shown: &str) -> String {
+    let mut read = String::with_capacity(shown.len());
+    let mut characters = shown.chars().peekable();
+    while let Some(character) = characters.next() {
+        match character {
+            '\\' if characters.peek().is_some_and(char::is_ascii_punctuation) => {
+                read.extend(characters.next());
+            }
+            BREAK => {}
+            other => read.push(other),
+        }
+    }
+    read
+}
+
 fn shown_link_span(rest: &str) -> Option<usize> {
     let inner = rest.strip_prefix('[')?;
     let close = inner.find("](")?;
-    let url = inner.get(..close)?;
-    let after = inner
-        .get(close + 2..)?
-        .strip_prefix(url)?
-        .strip_prefix(')')?;
-    let allowed = SCHEMES.iter().any(|scheme| url.starts_with(scheme))
-        && !url.contains(|character: char| character.is_whitespace() || "[]()".contains(character));
+    let url = read_escapes(inner.get(..close)?);
+    let destination = inner.get(close + 2..)?;
+    let end = destination.find(')')?;
+    let target = destination.get(..end)?;
+    let after = destination.get(end + 1..)?;
+    let allowed = read_escapes(target) == url
+        && SCHEMES.iter().any(|scheme| url.starts_with(scheme))
+        && !target
+            .contains(|character: char| character.is_whitespace() || "[]()<>".contains(character));
     allowed.then_some(rest.len() - after.len())
 }
 
@@ -298,10 +317,6 @@ fn html(markup: &str) -> Result<(), String> {
                                 && !href.starts_with("https://matrix.to/")
                         }))
             }
-            "input" => {
-                tag == "input disabled=\"\" type=\"checkbox\"/"
-                    || tag == "input disabled=\"\" type=\"checkbox\" checked=\"\"/"
-            }
             "code" => tag == "code" || tag == "/code" || tag.starts_with("code class=\"language-"),
             "ol" => tag == "ol" || tag == "/ol" || numbered(tag),
             _ => TAGS.contains(&name) && !tag.contains('='),
@@ -312,4 +327,17 @@ fn html(markup: &str) -> Result<(), String> {
         index += open + close + 1;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_shown_target_is_read_without_its_escapes_and_breaks() {
+        assert_eq!(
+            read_escapes("https\\:\\/\\/a\\.example\\/@\u{200B}x\\\\"),
+            "https://a.example/@x\\"
+        );
+    }
 }

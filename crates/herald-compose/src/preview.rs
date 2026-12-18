@@ -55,7 +55,7 @@ pub fn rendered(shown: &Previewed) -> Vec<String> {
             }
             for (index, part) in announcement.parts.iter().enumerate() {
                 lines.push(format!("  part {}:", index + 1));
-                lines.extend(part.body.lines().map(|line| format!("    {line}")));
+                lines.extend(part.body().lines().map(|line| format!("    {line}")));
             }
             lines
         }
@@ -233,7 +233,7 @@ fn text_json(announcement: Option<&Announcement>, wire: &Wire) -> Map<String, Va
         announcement
             .parts
             .iter()
-            .map(|part| part.body.as_str())
+            .map(herald_core::Text::body)
             .collect()
     });
     Map::from_iter([

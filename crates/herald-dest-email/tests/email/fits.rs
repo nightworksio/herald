@@ -36,10 +36,8 @@ fn text(length: usize) -> Text {
         .cycle()
         .take(length)
         .collect();
-    Text {
-        html: Some(format!("<p>{body}</p>")),
-        body,
-    }
+    let html = format!("<p>{body}</p>");
+    Text::from_parts(body, Some(html))
 }
 
 fn fits(email: &Email, marks: &Marks, (text, first): (&Text, bool)) -> bool {

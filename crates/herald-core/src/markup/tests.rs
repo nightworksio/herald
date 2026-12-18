@@ -7,10 +7,7 @@ const SAMPLE: &str = "# Added\n\nSome **bold**, *em*, ~~gone~~ and `code`.\n\n- 
 fn markdown_becomes_discord_markdown_with_its_text_escaped() {
     assert_eq!(
         convert(SAMPLE, DISCORD),
-        Text {
-            body: "# Added\n\nSome **bold**\\, *em*\\, ~~gone~~ and `code`\\.\n\n- one\n- two\n  - nested\n\n1. first\n2. second\n\n> quoted\n> line\n\n```rust\nlet x = 1 < 2;\n```\n\nthe release (<https://example.org/r>) and <https://example.org/auto>\n\n\\<b\\>raw\\<\\/b\\> bad a\\_b\\*c\n\n───\n\nend".to_owned(),
-            html: None,
-        }
+        Text::from_parts("# Added\n\nSome **bold**\\, *em*\\, ~~gone~~ and `code`\\.\n\n- one\n- two\n  - nested\n\n1. first\n2. second\n\n> quoted\n> line\n\n```rust\nlet x = 1 < 2;\n```\n\nthe release (<https://example.org/r>) and <https://example.org/auto>\n\n\\<b\\>raw\\<\\/b\\> bad a\\_b\\*c\n\n───\n\nend".to_owned(), None)
     );
 }
 
@@ -18,10 +15,7 @@ fn markdown_becomes_discord_markdown_with_its_text_escaped() {
 fn markdown_becomes_slack_mrkdwn_with_its_control_characters_escaped() {
     assert_eq!(
         convert(SAMPLE, SLACK),
-        Text {
-            body: "*Added*\n\nSome *bold*, _em_, ~gone~ and `code`.\n\n• one\n• two\n  • nested\n\n1. first\n2. second\n\n> quoted\n> line\n\n```\nlet x = 1 &lt; 2;\n```\n\n<https://example.org/r|the release> and <https://example.org/auto>\n\n&lt;b&gt;raw&lt;/b&gt; bad a_b*c\n\n───\n\nend".to_owned(),
-            html: None,
-        }
+        Text::from_parts("*Added*\n\nSome *bold*, _em_, ~gone~ and `code`.\n\n• one\n• two\n  • nested\n\n1. first\n2. second\n\n> quoted\n> line\n\n```\nlet x = 1 &lt; 2;\n```\n\n<https://example.org/r|the release> and <https://example.org/auto>\n\n&lt;b&gt;raw&lt;/b&gt; bad a_b*c\n\n───\n\nend".to_owned(), None)
     );
 }
 
@@ -29,10 +23,7 @@ fn markdown_becomes_slack_mrkdwn_with_its_control_characters_escaped() {
 fn markdown_becomes_plain_text_with_links_spelled_out() {
     assert_eq!(
         convert(SAMPLE, PLAIN),
-        Text {
-            body: "Added\n\nSome bold, em, gone and code.\n\n- one\n- two\n  - nested\n\n1. first\n2. second\n\n> quoted\n> line\n\nlet x = 1 < 2;\n\nthe release (https://example.org/r) and https://example.org/auto\n\n<b>raw</b> bad a_b*c\n\n───\n\nend".to_owned(),
-            html: None,
-        }
+        Text::from_parts("Added\n\nSome bold, em, gone and code.\n\n- one\n- two\n  - nested\n\n1. first\n2. second\n\n> quoted\n> line\n\nlet x = 1 < 2;\n\nthe release (https://example.org/r) and https://example.org/auto\n\n<b>raw</b> bad a_b*c\n\n───\n\nend".to_owned(), None)
     );
 }
 
@@ -40,56 +31,47 @@ fn markdown_becomes_plain_text_with_links_spelled_out() {
 fn markdown_becomes_card_markdown_its_code_shown_as_text_and_each_link_under_its_own_target() {
     assert_eq!(
         convert(SAMPLE, TEAMS),
-        Text {
-            body: "**Added**\n\nSome **bold**\\, _em_\\, gone and code\\.\n\n- one\n- two\n  - nested\n\n1. first\n2. second\n\n> quoted\n> line\n\nlet x \\= 1 \\< 2\\;\n\nthe release ([https://example.org/r](https://example.org/r)) and [https://example.org/auto](https://example.org/auto)\n\n\\<b\\>raw\\<\\/b\\> bad a\\_b\\*c\n\n───\n\nend".to_owned(),
-            html: None,
-        }
+        Text::from_parts("**Added**\n\nSome **bold**\\, _em_\\, gone and code\\.\n\n- one\n- two\n  - nested\n\n1. first\n2. second\n\n> quoted\n> line\n\nlet x \\= 1 \\< 2\\;\n\nthe release ([https\\:\\/\\/example\\.org\\/r](https://example.org/r)) and [https\\:\\/\\/example\\.org\\/auto](https://example.org/auto)\n\n\\<b\\>raw\\<\\/b\\> bad a\\_b\\*c\n\n───\n\nend".to_owned(), None)
     );
     assert_eq!(
         convert(
             "[a](https://example.org/a_b) <https://example.org/c>",
             TEAMS
         )
-        .body,
-        "a ([https://example.org/a_b](https://example.org/a_b)) [https://example.org/c](https://example.org/c)"
+        .body(),
+        "a ([https\\:\\/\\/example\\.org\\/a\\_b](https://example.org/a_b)) [https\\:\\/\\/example\\.org\\/c](https://example.org/c)"
     );
 }
 
 #[test]
 fn markdown_becomes_matrix_html_beside_a_plain_body() {
     let text = convert(SAMPLE, MATRIX);
-    assert_eq!(text.body, convert(SAMPLE, PLAIN).body);
+    assert_eq!(text.body(), convert(SAMPLE, PLAIN).body());
     assert_eq!(
-        text.html.as_deref(),
+        text.html(),
         Some(
-            "<h1>Added</h1>\n<p>Some <strong>bold</strong>, <em>em</em>, <del>gone</del> and <code>code</code>.</p>\n<ul>\n<li>one</li>\n<li>two\n<ul>\n<li>nested</li>\n</ul>\n</li>\n</ul>\n<ol>\n<li>first</li>\n<li>second</li>\n</ol>\n<blockquote>\n<p>quoted\nline</p>\n</blockquote>\n<pre><code class=\"language-rust\">let x = 1 &lt; 2;\n</code></pre>\n<p>the release (<a href=\"https://example.org/r\">https://example.org/r</a>) and <a href=\"https://example.org/auto\">https://example.org/auto</a></p>\n<p>&lt;b&gt;raw&lt;/b&gt; bad a_b*c</p>\n<hr />\n<p>end</p>"
+            "<h1>Added</h1>\n<p>Some <strong>bold</strong>, <em>em</em>, <del>gone</del> and <code>code</code>.</p>\n<ul>\n<li>one</li>\n<li>two\n<ul>\n<li>nested</li>\n</ul></li>\n</ul>\n<ol>\n<li>first</li>\n<li>second</li>\n</ol>\n<blockquote>\n<p>quoted\nline</p>\n</blockquote>\n<pre><code class=\"language-rust\">let x = 1 &lt; 2;</code></pre>\n<p>the release (<a href=\"https://example.org/r\">https://example.org/r</a>) and <a href=\"https://example.org/auto\">https://example.org/auto</a></p>\n<p>&lt;b&gt;raw&lt;/b&gt; bad a_b*c</p>\n<hr />\n<p>end</p>"
         )
     );
 }
 
 #[test]
 fn discord_headings_stop_at_its_third_level() {
-    assert_eq!(convert("##### deep", DISCORD).body, "### deep");
-    assert_eq!(convert("## two", DISCORD).body, "## two");
+    assert_eq!(convert("##### deep", DISCORD).body(), "### deep");
+    assert_eq!(convert("## two", DISCORD).body(), "## two");
 }
 
 #[test]
 fn discord_inline_code_holding_a_backtick_takes_a_double_fence() {
-    assert_eq!(convert("``a`b``", DISCORD).body, "``a`b``");
-    assert_eq!(convert("`` `a ``", DISCORD).body, "`` `a ``");
+    assert_eq!(convert("``a`b``", DISCORD).body(), "``a`b``");
+    assert_eq!(convert("`` `a ``", DISCORD).body(), "`` `a ``");
 }
 
 #[test]
 fn the_oracle_refuses_what_could_mention_or_link() {
     use super::inert::{inert, literal_inert};
-    let text = |body: &str| Text {
-        body: body.to_owned(),
-        html: None,
-    };
-    let matrix = |html: &str| Text {
-        body: String::new(),
-        html: Some(html.to_owned()),
-    };
+    let text = |body: &str| Text::from_parts(body.to_owned(), None);
+    let matrix = |html: &str| Text::from_parts(String::new(), Some(html.to_owned()));
     assert!(inert(&text("@everyone"), PLAIN).is_err());
     assert!(inert(&text("[x"), DISCORD).is_err());
     assert!(inert(&text("`x"), DISCORD).is_err());
@@ -109,15 +91,15 @@ fn the_oracle_refuses_what_could_mention_or_link() {
         inert(&text("[https://a.example](https://a.example) b"), TEAMS),
         Ok(())
     );
-    let masked = Text {
-        body: "https://a.example".to_owned(),
-        html: Some("<a href=\"https://a.example\">b</a>".to_owned()),
-    };
+    let masked = Text::from_parts(
+        "https://a.example".to_owned(),
+        Some("<a href=\"https://a.example\">b</a>".to_owned()),
+    );
     assert!(inert(&masked, MATRIX).is_err());
-    let unshown = Text {
-        body: "nothing".to_owned(),
-        html: Some("<a href=\"https://a.example\">https://a.example</a>".to_owned()),
-    };
+    let unshown = Text::from_parts(
+        "nothing".to_owned(),
+        Some("<a href=\"https://a.example\">https://a.example</a>".to_owned()),
+    );
     assert!(inert(&unshown, MATRIX).is_err());
     assert!(inert(&text("a > b"), SLACK).is_err());
     assert!(inert(&text("<!channel>"), SLACK).is_err());
@@ -140,26 +122,26 @@ fn the_oracle_refuses_what_could_mention_or_link() {
 #[test]
 fn a_slack_link_cannot_end_early_or_split_on_its_url() {
     assert_eq!(
-        convert("[x](https://example.org/a|b>c)", SLACK).body,
+        convert("[x](https://example.org/a|b>c)", SLACK).body(),
         "<https://example.org/a%7Cb%3Ec|x>"
     );
     let quoted = convert("> [a\nb](https://example.org)", SLACK);
-    assert_eq!(quoted.body, "> <https://example.org|a b>");
+    assert_eq!(quoted.body(), "> <https://example.org|a b>");
     assert_eq!(inert::inert(&quoted, SLACK), Ok(()));
 }
 
 #[test]
 fn a_mail_link_is_kept_and_an_image_becomes_its_link() {
     assert_eq!(
-        convert("[mail](mailto:a@example.org)", PLAIN).body,
+        convert("[mail](mailto:a@example.org)", PLAIN).body(),
         "mail (mailto:a@example.org)"
     );
     assert_eq!(
-        convert("![logo](https://example.org/logo.png)", DISCORD).body,
+        convert("![logo](https://example.org/logo.png)", DISCORD).body(),
         "logo (<https://example.org/logo.png>)"
     );
     assert_eq!(
-        convert("![](https://example.org/logo.png)", PLAIN).body,
+        convert("![](https://example.org/logo.png)", PLAIN).body(),
         "https://example.org/logo.png"
     );
 }
@@ -171,14 +153,13 @@ fn matrix_html_shows_each_links_url_once_and_keeps_its_formatting() {
             "[![i](https://img.example/i.png) **docs**](https://example.org/d)",
             MATRIX
         )
-        .html
-        .as_deref(),
+        .html(),
         Some(
             "<p>i <strong>docs</strong> (<a href=\"https://example.org/d\">https://example.org/d</a>)</p>"
         )
     );
     assert_eq!(
-        convert("3. three", MATRIX).html.as_deref(),
+        convert("3. three", MATRIX).html(),
         Some("<ol start=\"3\">\n<li>three</li>\n</ol>")
     );
 }
@@ -186,11 +167,11 @@ fn matrix_html_shows_each_links_url_once_and_keeps_its_formatting() {
 #[test]
 fn a_bare_url_in_plain_text_is_kept_apart_from_what_follows() {
     assert_eq!(
-        convert("<https://a.example>@x and more", PLAIN).body,
+        convert("<https://a.example>@x and more", PLAIN).body(),
         "https://a.example @\u{200B}x and more"
     );
     assert_eq!(
-        convert("<https://a.example> then", PLAIN).body,
+        convert("<https://a.example> then", PLAIN).body(),
         "https://a.example then"
     );
 }
@@ -198,22 +179,22 @@ fn a_bare_url_in_plain_text_is_kept_apart_from_what_follows() {
 #[test]
 fn only_a_bare_url_in_plain_text_or_matrix_is_kept_apart_from_what_follows() {
     assert_eq!(
-        convert("[docs](https://a.example)x", PLAIN).body,
+        convert("[docs](https://a.example)x", PLAIN).body(),
         "docs (https://a.example)x"
     );
     assert_eq!(
-        convert("<https://a.example>x", DISCORD).body,
+        convert("<https://a.example>x", DISCORD).body(),
         "<https://a.example>x"
     );
     assert_eq!(
-        convert("<https://a.example>x", MATRIX).body,
+        convert("<https://a.example>x", MATRIX).body(),
         "https://a.example x"
     );
 }
 
 #[test]
 fn backticks_outside_code_reach_slack_unbroken() {
-    assert_eq!(convert("a ``` b", SLACK).body, "a ``` b");
+    assert_eq!(convert("a ``` b", SLACK).body(), "a ``` b");
 }
 
 #[test]
@@ -223,38 +204,41 @@ fn a_link_inside_a_link_is_its_text_alone() {
             "[![logo](https://example.org/i.png) docs](https://example.org/d)",
             SLACK
         )
-        .body,
+        .body(),
         "<https://example.org/d|logo docs>"
     );
 }
 
 #[test]
 fn a_quote_inside_a_list_is_quoted_inside_its_item() {
-    assert_eq!(convert("- item\n\n  > said", PLAIN).body, "- item\n> said");
+    assert_eq!(
+        convert("- item\n\n  > said", PLAIN).body(),
+        "- item\n> said"
+    );
 }
 
 #[test]
 fn a_loose_list_keeps_its_items_on_lines_of_their_own() {
-    assert_eq!(convert("- one\n\n- two", PLAIN).body, "- one\n- two");
+    assert_eq!(convert("- one\n\n- two", PLAIN).body(), "- one\n- two");
 }
 
 #[test]
 fn an_ordered_list_counts_from_where_it_starts() {
     assert_eq!(
-        convert("3. three\n4. four", SLACK).body,
+        convert("3. three\n4. four", SLACK).body(),
         "3. three\n4. four"
     );
 }
 
 #[test]
 fn a_hard_break_is_a_new_line() {
-    assert_eq!(convert("one  \ntwo", DISCORD).body, "one\ntwo");
+    assert_eq!(convert("one  \ntwo", DISCORD).body(), "one\ntwo");
 }
 
 #[test]
 fn a_task_list_shows_its_boxes() {
     assert_eq!(
-        convert("- [x] done\n- [ ] open", PLAIN).body,
+        convert("- [x] done\n- [ ] open", PLAIN).body(),
         "- ☑ done\n- ☐ open"
     );
 }
@@ -262,7 +246,7 @@ fn a_task_list_shows_its_boxes() {
 #[test]
 fn an_html_block_is_shown_as_its_text() {
     assert_eq!(
-        convert("<div>\nhi\n</div>", SLACK).body,
+        convert("<div>\nhi\n</div>", SLACK).body(),
         "&lt;div&gt;\nhi\n&lt;/div&gt;"
     );
 }
@@ -270,7 +254,7 @@ fn an_html_block_is_shown_as_its_text() {
 #[test]
 fn a_quote_keeps_its_heading_list_and_code_inside_it() {
     assert_eq!(
-        convert("> # Title\n>\n> - one\n>\n> ```\n> code\n> ```", DISCORD).body,
+        convert("> # Title\n>\n> - one\n>\n> ```\n> code\n> ```", DISCORD).body(),
         "> # Title\n>\n> - one\n>\n> ```\n> code\n> ```"
     );
 }
@@ -408,17 +392,17 @@ mod hostile {
 #[test]
 fn an_at_sign_cannot_start_a_mention() {
     assert_eq!(
-        convert("@everyone `@here`", DISCORD).body,
+        convert("@everyone `@here`", DISCORD).body(),
         "@\u{200B}everyone `@\u{200B}here`"
     );
     assert_eq!(
-        convert("@user@example.social", PLAIN).body,
+        convert("@user@example.social", PLAIN).body(),
         "@\u{200B}user@\u{200B}example.social"
     );
     let matrix = convert("@room `@room`", MATRIX);
-    assert_eq!(matrix.body, "@\u{200B}room @\u{200B}room");
+    assert_eq!(matrix.body(), "@\u{200B}room @\u{200B}room");
     assert_eq!(
-        matrix.html.as_deref(),
+        matrix.html(),
         Some("<p>@\u{200B}room <code>@\u{200B}room</code></p>")
     );
 }
@@ -427,13 +411,13 @@ fn an_at_sign_cannot_start_a_mention() {
 fn a_matrix_pill_link_is_its_text_alone_and_an_image_a_link() {
     let markdown = "[pill](https://matrix.to/#/@a:b) ![logo](https://example.org/i.png)";
     assert_eq!(
-        convert(markdown, MATRIX).html.as_deref(),
+        convert(markdown, MATRIX).html(),
         Some(
             "<p>pill logo (<a href=\"https://example.org/i.png\">https://example.org/i.png</a>)</p>"
         )
     );
     assert_eq!(
-        convert("[pill](https://matrix.to/#/@a:b)", DISCORD).body,
+        convert("[pill](https://matrix.to/#/@a:b)", DISCORD).body(),
         "pill (<https://matrix.to/#/@a:b>)"
     );
 }
@@ -441,7 +425,7 @@ fn a_matrix_pill_link_is_its_text_alone_and_an_image_a_link() {
 #[test]
 fn a_url_is_encoded_past_anything_that_could_close_it() {
     assert_eq!(
-        convert("[x](<https://a.example/b c\"d>)", PLAIN).body,
+        convert("[x](<https://a.example/b c\"d>)", PLAIN).body(),
         "x (https://a.example/b%20c%22d)"
     );
 }
@@ -449,41 +433,41 @@ fn a_url_is_encoded_past_anything_that_could_close_it() {
 #[test]
 fn a_code_language_that_is_no_language_is_dropped() {
     assert_eq!(
-        convert("```@everyone\ncode\n```", DISCORD).body,
+        convert("```@everyone\ncode\n```", DISCORD).body(),
         "```\ncode\n```"
     );
     assert_eq!(
-        convert("```rust extra\ncode\n```", DISCORD).body,
+        convert("```rust extra\ncode\n```", DISCORD).body(),
         "```rust\ncode\n```"
     );
     assert_eq!(
-        convert("```a\"b\ncode\n```", MATRIX).html.as_deref(),
-        Some("<pre><code>code\n</code></pre>")
+        convert("```a\"b\ncode\n```", MATRIX).html(),
+        Some("<pre><code>code</code></pre>")
     );
 }
 
 #[test]
 fn code_cannot_close_its_own_fence() {
     assert_eq!(
-        convert("~~~\na```b\n~~~", DISCORD).body,
+        convert("~~~\na```b\n~~~", DISCORD).body(),
         "```\na`\u{200B}`\u{200B}`b\n```"
     );
     assert_eq!(
-        convert("~~~\na```b\n~~~", SLACK).body,
+        convert("~~~\na```b\n~~~", SLACK).body(),
         "```\na`\u{200B}`\u{200B}`b\n```"
     );
-    assert_eq!(convert("``a`b``", SLACK).body, "a`b");
+    assert_eq!(convert("``a`b``", SLACK).body(), "a`b");
 }
 
 #[test]
 fn literal_text_is_escaped_for_each_dialect() {
     let text = "a*b @c <d>";
-    assert_eq!(literal(text, DISCORD).body, "a\\*b @\u{200B}c \\<d\\>");
-    assert_eq!(literal(text, SLACK).body, "a*b @c &lt;d&gt;");
-    assert_eq!(literal(text, PLAIN).body, "a*b @\u{200B}c <d>");
+    assert_eq!(literal(text, DISCORD).body(), "a\\*b @\u{200B}c \\<d\\>");
+    assert_eq!(literal(text, SLACK).body(), "a*b @c &lt;d&gt;");
+    assert_eq!(literal(text, PLAIN).body(), "a*b @\u{200B}c <d>");
     let matrix = literal(text, MATRIX);
-    assert_eq!(matrix.body, "a*b @\u{200B}c <d>");
-    assert_eq!(matrix.html.as_deref(), Some("a*b @\u{200B}c &lt;d&gt;"));
+    assert_eq!(matrix.body(), "a*b @\u{200B}c <d>");
+    assert_eq!(matrix.html(), Some("a*b @\u{200B}c &lt;d&gt;"));
 }
 
 #[test]
@@ -496,23 +480,27 @@ fn a_destination_s_symbols_mark_tasks_draw_rules_and_bullet_its_text_lists() {
         bullet: Some('*'),
     };
     assert_eq!(
-        convert_in(markdown, PLAIN, symbols).body,
+        PLAIN.chat(symbols).convert(markdown).unwrap().body(),
         "* v done\n* o open\n\n===\n\n* one"
     );
     assert_eq!(
-        convert_in(markdown, SLACK, symbols).body,
+        SLACK.chat(symbols).convert(markdown).unwrap().body(),
         "* v done\n* o open\n\n===\n\n* one"
     );
     assert_eq!(
-        convert_in(markdown, DISCORD, symbols).body,
+        DISCORD.chat(symbols).convert(markdown).unwrap().body(),
         "- v done\n- o open\n\n===\n\n- one"
     );
     assert_eq!(
-        convert_in(markdown, SLACK, crate::Symbols::DEFAULT).body,
-        convert(markdown, SLACK).body
+        SLACK
+            .chat(crate::Symbols::DEFAULT)
+            .convert(markdown)
+            .unwrap()
+            .body(),
+        convert(markdown, SLACK).body()
     );
     assert_eq!(
-        convert(markdown, PLAIN).body,
+        convert(markdown, PLAIN).body(),
         "- ☑ done\n- ☐ open\n\n───\n\n- one"
     );
 }

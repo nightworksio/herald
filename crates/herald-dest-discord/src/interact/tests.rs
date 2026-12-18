@@ -653,10 +653,7 @@ fn an_answer_to_a_press_carries_its_button_on_the_answer_in_place_of_the_deferra
         json!({ "content": "two", "flags": 64, "allowed_mentions": { "parse": [] } })
     );
     let kinds = herald_kinds::Replying::new(replying);
-    let texts = [herald_core::Text {
-        body: "one".to_owned(),
-        html: None,
-    }];
+    let texts = [herald_core::Text::from_parts("one".to_owned(), None)];
     let interacting = interacting("");
     assert_eq!(
         herald_kinds::Interacts::answered_with(&interacting, &kinds, &texts, &button).len(),

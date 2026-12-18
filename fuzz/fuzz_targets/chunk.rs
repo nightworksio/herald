@@ -2,7 +2,7 @@
 
 #![no_main]
 
-use herald_core::{Markup, Measure, Room, chunk, size};
+use herald_core::{Markup, Measure, Room, chunk};
 use libfuzzer_sys::fuzz_target;
 
 const MARKUPS: [Markup; 5] = [
@@ -24,9 +24,9 @@ fuzz_target!(|input: (u8, u8, &str)| {
         for (index, part) in chunk(text, markup, room).iter().enumerate() {
             let limit = if index == 0 { room.first } else { room.rest };
             assert!(
-                size(part, room.measure) <= limit,
+                part.size(room.measure) <= limit,
                 "{markup:?} part {index}: {:?}",
-                part.body
+                part.body()
             );
         }
     }

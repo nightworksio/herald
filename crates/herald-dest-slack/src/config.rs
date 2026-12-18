@@ -307,7 +307,7 @@ impl Interacts for Interacting {
         let Some(replying) = replying.of::<interact::Replying>() else {
             return Vec::new();
         };
-        let bodies: Vec<String> = parts.iter().map(|part| part.body.clone()).collect();
+        let bodies: Vec<String> = parts.iter().map(|part| part.body().to_owned()).collect();
         vec![Self::answered(self, replying, &bodies, public)]
     }
 
@@ -320,7 +320,7 @@ impl Interacts for Interacting {
         let Some(replying) = replying.of::<interact::Replying>() else {
             return Vec::new();
         };
-        let bodies: Vec<String> = parts.iter().map(|part| part.body.clone()).collect();
+        let bodies: Vec<String> = parts.iter().map(|part| part.body().to_owned()).collect();
         vec![Self::answered_with(self, replying, &bodies, button)]
     }
 

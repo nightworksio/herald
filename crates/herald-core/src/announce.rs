@@ -311,26 +311,19 @@ pub fn announce(
     })
 }
 
-fn length(text: &str, measure: Measure) -> usize {
-    match measure {
-        Measure::Chars => text.chars().count(),
-        Measure::Bytes => text.len(),
-    }
-}
-
 /// `text` within `limit`, cut between graphemes and ended with an ellipsis
 /// where it was cut.
 #[must_use]
 pub fn shortened(text: &str, limit: usize, measure: Measure) -> String {
-    if length(text, measure) <= limit {
+    if measure.count(text) <= limit {
         return text.to_owned();
     }
-    let Some(room) = limit.checked_sub(length(ELLIPSIS, measure)) else {
+    let Some(room) = limit.checked_sub(measure.count(ELLIPSIS)) else {
         return String::new();
     };
     let mut kept = String::new();
     for grapheme in text.graphemes(true) {
-        if length(&kept, measure) + length(grapheme, measure) > room {
+        if measure.count(&kept) + measure.count(grapheme) > room {
             break;
         }
         kept.push_str(grapheme);

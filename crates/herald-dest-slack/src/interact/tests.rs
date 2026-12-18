@@ -512,10 +512,7 @@ fn an_answer_to_a_press_carries_its_button_after_its_sections_for_the_presser_al
         }] })
     );
     let kinds = herald_kinds::Replying::new(replying);
-    let parts = [herald_core::Text {
-        body: "one".to_owned(),
-        html: None,
-    }];
+    let parts = [herald_core::Text::from_parts("one".to_owned(), None)];
     let sent = herald_kinds::Interacts::answered_with(&interacting(""), &kinds, &parts, &button);
     assert_eq!(sent.len(), 1);
     let foreign = herald_kinds::Replying::new(0_u8);

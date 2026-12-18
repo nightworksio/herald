@@ -117,7 +117,7 @@ release to mastodon, sample release (long):
     Content-Type: application/json
     Idempotency-Key: 3f349f539b5b55c15cef45a1c6a43e895a53dd8077076661cd0ea4ac88d9d381.1
     
-    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
+    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 2:
     POST https://mastodon.social/api/v1/statuses
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
@@ -125,7 +125,7 @@ release to mastodon, sample release (long):
     Content-Type: application/json
     Idempotency-Key: 3f349f539b5b55c15cef45a1c6a43e895a53dd8077076661cd0ea4ac88d9d381.2
     
-    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
+    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 3:
     POST https://mastodon.social/api/v1/statuses
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
@@ -133,7 +133,7 @@ release to mastodon, sample release (long):
     Content-Type: application/json
     Idempotency-Key: 3f349f539b5b55c15cef45a1c6a43e895a53dd8077076661cd0ea4ac88d9d381.3
     
-    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
+    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 4:
     POST https://mastodon.social/api/v1/statuses
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
@@ -283,7 +283,7 @@ package-version to mastodon, sample package-version (long):
     Content-Type: application/json
     Idempotency-Key: 3b2ead08095adee70948816235305f71cc325619d879ae8fc40c7ab5ec55e8c3.1
     
-    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
+    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 2:
     POST https://mastodon.social/api/v1/statuses
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
@@ -291,7 +291,7 @@ package-version to mastodon, sample package-version (long):
     Content-Type: application/json
     Idempotency-Key: 3b2ead08095adee70948816235305f71cc325619d879ae8fc40c7ab5ec55e8c3.2
     
-    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
+    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 3:
     POST https://mastodon.social/api/v1/statuses
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
@@ -299,7 +299,7 @@ package-version to mastodon, sample package-version (long):
     Content-Type: application/json
     Idempotency-Key: 3b2ead08095adee70948816235305f71cc325619d879ae8fc40c7ab5ec55e8c3.3
     
-    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
+    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 4:
     POST https://mastodon.social/api/v1/statuses
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
@@ -422,7 +422,7 @@ feed-entry to mastodon, sample feed-entry (long):
     Content-Type: application/json
     Idempotency-Key: 9d6654370516ca94c232594d0c48085c74609bc8bfc761f3a938487eef7f963e.1
     
-    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
+    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 2:
     POST https://mastodon.social/api/v1/statuses
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
@@ -430,7 +430,7 @@ feed-entry to mastodon, sample feed-entry (long):
     Content-Type: application/json
     Idempotency-Key: 9d6654370516ca94c232594d0c48085c74609bc8bfc761f3a938487eef7f963e.2
     
-    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
+    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 3:
     POST https://mastodon.social/api/v1/statuses
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
@@ -438,7 +438,7 @@ feed-entry to mastodon, sample feed-entry (long):
     Content-Type: application/json
     Idempotency-Key: 9d6654370516ca94c232594d0c48085c74609bc8bfc761f3a938487eef7f963e.3
     
-    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
+    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 4:
     POST https://mastodon.social/api/v1/statuses
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
@@ -539,7 +539,7 @@ message to mastodon, sample message (long):
     Content-Type: application/json
     Idempotency-Key: c53f6820fd4b175013bad24c1257f124c5768ea2637b414204a38f5cc3123552.1
     
-    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
+    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 2:
     POST https://mastodon.social/api/v1/statuses
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
@@ -547,7 +547,7 @@ message to mastodon, sample message (long):
     Content-Type: application/json
     Idempotency-Key: c53f6820fd4b175013bad24c1257f124c5768ea2637b414204a38f5cc3123552.2
     
-    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
+    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 3:
     POST https://mastodon.social/api/v1/statuses
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
@@ -555,7 +555,7 @@ message to mastodon, sample message (long):
     Content-Type: application/json
     Idempotency-Key: c53f6820fd4b175013bad24c1257f124c5768ea2637b414204a38f5cc3123552.3
     
-    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
+    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 4:
     POST https://mastodon.social/api/v1/statuses
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
@@ -656,7 +656,7 @@ run to mastodon, sample run (long):
     Content-Type: application/json
     Idempotency-Key: 491e33daddfa07946894fdb400773b8af21b57296b820c5a2f4d82390d6fc2ad.1
     
-    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
+    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 2:
     POST https://mastodon.social/api/v1/statuses
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
@@ -664,7 +664,7 @@ run to mastodon, sample run (long):
     Content-Type: application/json
     Idempotency-Key: 491e33daddfa07946894fdb400773b8af21b57296b820c5a2f4d82390d6fc2ad.2
     
-    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
+    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 3:
     POST https://mastodon.social/api/v1/statuses
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
@@ -672,7 +672,7 @@ run to mastodon, sample run (long):
     Content-Type: application/json
     Idempotency-Key: 491e33daddfa07946894fdb400773b8af21b57296b820c5a2f4d82390d6fc2ad.3
     
-    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
+    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 4:
     POST https://mastodon.social/api/v1/statuses
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
@@ -968,7 +968,7 @@ milestone to mastodon, sample milestone (long):
     Content-Type: application/json
     Idempotency-Key: 6edf9a4aecddff39bc7e599ee6159bebdfc710ced9981825e84352e8c451362a.1
     
-    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
+    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 2:
     POST https://mastodon.social/api/v1/statuses
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
@@ -976,7 +976,7 @@ milestone to mastodon, sample milestone (long):
     Content-Type: application/json
     Idempotency-Key: 6edf9a4aecddff39bc7e599ee6159bebdfc710ced9981825e84352e8c451362a.2
     
-    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
+    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 3:
     POST https://mastodon.social/api/v1/statuses
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
@@ -984,7 +984,7 @@ milestone to mastodon, sample milestone (long):
     Content-Type: application/json
     Idempotency-Key: 6edf9a4aecddff39bc7e599ee6159bebdfc710ced9981825e84352e8c451362a.3
     
-    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
+    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 4:
     POST https://mastodon.social/api/v1/statuses
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
@@ -1110,7 +1110,7 @@ deployment to mastodon, sample deployment (long):
     Content-Type: application/json
     Idempotency-Key: 40d6bc55f3bcba2818880ffcc505c4cdc67aa6c444776ba2f5687096529668a3.1
     
-    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
+    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 2:
     POST https://mastodon.social/api/v1/statuses
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
@@ -1118,7 +1118,7 @@ deployment to mastodon, sample deployment (long):
     Content-Type: application/json
     Idempotency-Key: 40d6bc55f3bcba2818880ffcc505c4cdc67aa6c444776ba2f5687096529668a3.2
     
-    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
+    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 3:
     POST https://mastodon.social/api/v1/statuses
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
@@ -1126,7 +1126,7 @@ deployment to mastodon, sample deployment (long):
     Content-Type: application/json
     Idempotency-Key: 40d6bc55f3bcba2818880ffcc505c4cdc67aa6c444776ba2f5687096529668a3.3
     
-    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
+    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 4:
     POST https://mastodon.social/api/v1/statuses
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)

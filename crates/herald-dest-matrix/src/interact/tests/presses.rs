@@ -355,10 +355,7 @@ fn an_answer_carrying_a_button_carries_its_id_and_says_how_to_reply_to_it() {
         named: Named::Carried,
         ..named("$answer")
     };
-    let parts = [Text {
-        body: "Sign in".to_owned(),
-        html: None,
-    }];
+    let parts = [Text::from_parts("Sign in".to_owned(), None)];
     let button = AnswerButton {
         id: done_id(),
         label: "Done".to_owned(),
