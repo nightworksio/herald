@@ -242,6 +242,7 @@ const DESTINATIONS: &[&str] = &[
     "lunarlight-ci",
     "lunarlight-crypto",
     "lunarlight-http",
+    "lunarlight-mail",
     "lunarlight-secret",
     "lunarlight-socket",
     "lunarlight-url",

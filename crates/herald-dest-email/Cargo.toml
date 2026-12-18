@@ -18,6 +18,7 @@ herald-ports.workspace = true
 jiff.workspace = true
 lunarlight-crypto.workspace = true
 lunarlight-http.workspace = true
+lunarlight-mail.workspace = true
 lunarlight-secret.workspace = true
 lunarlight-socket.workspace = true
 lunarlight-url.workspace = true
