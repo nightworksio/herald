@@ -89,6 +89,8 @@ lunarlight-http = { git = "https://github.com/nightworksio/lunarlight", rev = "d
 lunarlight-json = { git = "https://github.com/nightworksio/lunarlight", rev = "d3baa0e5397bc0777eaaf86dc653415047418def" }
 lunarlight-lines = { git = "https://github.com/nightworksio/lunarlight", rev = "d3baa0e5397bc0777eaaf86dc653415047418def" }
 lunarlight-llm = { git = "https://github.com/nightworksio/lunarlight", rev = "d3baa0e5397bc0777eaaf86dc653415047418def" }
+lunarlight-llm-spin = { git = "https://github.com/nightworksio/lunarlight", rev = "d3baa0e5397bc0777eaaf86dc653415047418def" }
+lunarlight-llm-workers = { git = "https://github.com/nightworksio/lunarlight", rev = "d3baa0e5397bc0777eaaf86dc653415047418def" }
 lunarlight-mail = { git = "https://github.com/nightworksio/lunarlight", rev = "d3baa0e5397bc0777eaaf86dc653415047418def", features = ["vendors"] }
 lunarlight-markdown = { git = "https://github.com/nightworksio/lunarlight", rev = "d3baa0e5397bc0777eaaf86dc653415047418def", default-features = false }
 lunarlight-native = { git = "https://github.com/nightworksio/lunarlight", rev = "d3baa0e5397bc0777eaaf86dc653415047418def" }

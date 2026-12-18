@@ -4,8 +4,3 @@ world spin {
   import fermyon:spin/variables@2.0.0;
   import fermyon:spin/key-value@2.0.0;
 }
-
-world spin-llm {
-  include spin;
-  import fermyon:spin/llm@2.0.0;
-}

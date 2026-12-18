@@ -65,7 +65,9 @@ fuzz_target!(|bytes: &[u8]| {
                     |inputs| Some(inputs.to_string().len()),
                 );
                 assert!(asked.is_some_and(|asked| asked > state.len()));
-                bound.answers(bytes)
+                inference
+                    .read(bytes)
+                    .map(|answered| bound.answers(&answered))
             }
         };
         if let Ok(answers) = answers {

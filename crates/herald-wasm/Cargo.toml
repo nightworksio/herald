@@ -38,6 +38,7 @@ lunarlight-crypto-webcrypto.workspace = true
 lunarlight-egress.workspace = true
 lunarlight-egress-workers.workspace = true
 lunarlight-llm.workspace = true
+lunarlight-llm-workers.workspace = true
 lunarlight-rand = { workspace = true, features = ["system"] }
 lunarlight-store-d1.workspace = true
 lunarlight-store-deno-kv.workspace = true

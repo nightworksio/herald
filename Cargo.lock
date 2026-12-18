@@ -1699,7 +1699,6 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-egress",
  "lunarlight-http",
- "lunarlight-llm",
  "lunarlight-pace",
  "lunarlight-redact",
  "lunarlight-secret",
@@ -2115,6 +2114,7 @@ dependencies = [
  "lunarlight-egress-spin",
  "lunarlight-http",
  "lunarlight-llm",
+ "lunarlight-llm-spin",
  "lunarlight-secret",
  "lunarlight-store",
  "lunarlight-store-spin",
@@ -2143,6 +2143,7 @@ dependencies = [
  "lunarlight-egress-workers",
  "lunarlight-http",
  "lunarlight-llm",
+ "lunarlight-llm-workers",
  "lunarlight-rand",
  "lunarlight-secret",
  "lunarlight-socket",
@@ -3094,6 +3095,27 @@ dependencies = [
  "lunarlight-secret",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "lunarlight-llm-spin"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=d3baa0e5397bc0777eaaf86dc653415047418def#d3baa0e5397bc0777eaaf86dc653415047418def"
+dependencies = [
+ "lunarlight-llm",
+ "wit-bindgen 0.64.0",
+]
+
+[[package]]
+name = "lunarlight-llm-workers"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=d3baa0e5397bc0777eaaf86dc653415047418def#d3baa0e5397bc0777eaaf86dc653415047418def"
+dependencies = [
+ "js-sys",
+ "lunarlight-llm",
+ "send_wrapper",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
 ]
 
 [[package]]

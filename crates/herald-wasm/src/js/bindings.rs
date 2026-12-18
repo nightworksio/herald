@@ -128,7 +128,7 @@ extern "C" {
     pub(crate) fn kv(this: &HostObject, at: &JsValue) -> Result<Promise, JsValue>;
 
     #[wasm_bindgen(method, catch)]
-    pub(crate) fn ai(this: &HostObject, binding: &str) -> Result<AiObject, JsValue>;
+    pub(crate) fn ai(this: &HostObject, binding: &str) -> Result<JsValue, JsValue>;
 
     #[wasm_bindgen(method, getter)]
     pub(crate) fn streams(this: &HostObject) -> JsValue;
@@ -160,12 +160,6 @@ extern "C" {
 
     #[wasm_bindgen(method, catch)]
     pub(crate) fn close(this: &StreamObject) -> Result<JsValue, JsValue>;
-
-    #[derive(Clone)]
-    pub(crate) type AiObject;
-
-    #[wasm_bindgen(method, catch)]
-    pub(crate) fn run(this: &AiObject, model: &str, inputs: &JsValue) -> Result<Promise, JsValue>;
 
     #[derive(Clone)]
     pub(crate) type SqlObject;

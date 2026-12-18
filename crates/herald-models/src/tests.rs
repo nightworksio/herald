@@ -684,25 +684,34 @@ fn workers_ai_is_told_the_questions_and_given_the_state_as_data() {
     assert_eq!(inputs["max_tokens"], 512);
 }
 
+/// What `bound` answers for `answered`, the bytes its host handed back,
+/// read as its inference reads them.
+fn read(bound: &Bound, answered: &[u8]) -> Result<BTreeMap<String, Answer>, Error> {
+    Ok(bound.answers(&bound.inference().read(answered)?))
+}
+
 #[test]
 fn workers_ai_s_response_is_its_answer_as_an_object_or_a_text() {
     let ai = inference(&bound(Speaks::WorkersAi), "s");
     assert_eq!(
-        ai.answers(br#"{"response": {"priority": "high"}}"#),
+        read(&ai, br#"{"response": {"priority": "high"}}"#),
         Ok(chosen("@cf/meta/llama-x", "high"))
     );
     assert_eq!(
-        ai.answers(br#"{"response": "{\"priority\":\"low\"}"}"#),
+        read(&ai, br#"{"response": "{\"priority\":\"low\"}"}"#),
         Ok(chosen("@cf/meta/llama-x", "low"))
     );
     assert_eq!(
-        ai.answers(br#"{"response": {"priority": "high", "other": "low"}}"#)
-            .unwrap_err()
-            .reason(),
+        read(
+            &ai,
+            br#"{"response": {"priority": "high", "other": "low"}}"#
+        )
+        .unwrap_err()
+        .reason(),
         Kind::OffSchema
     );
     assert_eq!(
-        ai.answers(&[b' '; 1_001]).unwrap_err().reason(),
+        read(&ai, &[b' '; 1_001]).unwrap_err().reason(),
         Kind::TooLong
     );
 }
@@ -725,22 +734,19 @@ fn spin_is_asked_in_one_prompt_with_the_state_last_and_as_data() {
 fn spin_s_answer_is_the_object_its_text_holds() {
     let spin = inference(&bound(Speaks::Spin), "s");
     assert_eq!(
-        spin.answers(b"Sure:\n```json\n{\"priority\": \"high\"}\n```"),
+        read(&spin, b"Sure:\n```json\n{\"priority\": \"high\"}\n```"),
         Ok(chosen("@cf/meta/llama-x", "high"))
     );
     let padded = format!("{:<1000}", "{\"priority\": \"low\"}");
     assert_eq!(
-        spin.answers(padded.as_bytes()),
+        read(&spin, padded.as_bytes()),
         Ok(chosen("@cf/meta/llama-x", "low"))
     );
     for unanswered in [&b"no braces"[..], b"} backwards {", b""] {
-        assert_eq!(
-            spin.answers(unanswered).unwrap_err().reason(),
-            Kind::NotJson
-        );
+        assert_eq!(read(&spin, unanswered).unwrap_err().reason(), Kind::NotJson);
     }
     assert_eq!(
-        spin.answers(&[b'{'; 1_001]).unwrap_err().reason(),
+        read(&spin, &[b'{'; 1_001]).unwrap_err().reason(),
         Kind::TooLong
     );
 }
