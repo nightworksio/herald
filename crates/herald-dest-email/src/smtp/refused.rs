@@ -5,9 +5,6 @@ use crate::message::Position;
 /// An SMTP server, as a refusal names it.
 pub const SMTP: &str = "the SMTP server";
 
-/// Why a server whose bytes are no SMTP reply is sent nothing more.
-pub const UNREADABLE: &str = "the SMTP server answered with something that is no SMTP reply";
-
 /// Why a server whose reply is longer than herald reads is sent nothing
 /// more.
 pub const LONGER: &str = "the SMTP server answered with a reply longer than herald reads";
@@ -26,7 +23,7 @@ pub const STRIPPED: &str = "the SMTP server does not offer STARTTLS, which tls =
 /// words.
 pub(crate) fn refused(error: &Error, mechanism: Mechanism, places: &[Position]) -> String {
     match error.reason() {
-        Kind::UnreadableReply => UNREADABLE.to_owned(),
+        Kind::UnreadableReply | Kind::NoSmtpUtf8 => error.reason().to_string(),
         Kind::ReplyTooLong => LONGER.to_owned(),
         Kind::Injected => INJECTED.to_owned(),
         Kind::NoStartTls => STRIPPED.to_owned(),
@@ -34,11 +31,6 @@ pub(crate) fn refused(error: &Error, mechanism: Mechanism, places: &[Position]) 
             "{SMTP} does not offer AUTH {}; set auth to a mechanism it offers",
             mechanism.name()
         ),
-        Kind::NoSmtpUtf8 => {
-            format!(
-                "{SMTP} does not offer SMTPUTF8, which an address beyond ASCII needs (RFC 6531)"
-            )
-        }
         Kind::TooLarge => match error.sizes() {
             Some((length, most)) => format!(
                 "{SMTP} takes messages of at most {most} bytes, and this one is {length}; set \

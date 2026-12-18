@@ -1,6 +1,6 @@
 use herald_core::{Delivery, Entry, Facts, Sent, Step, Waits};
 use herald_dest_email::{
-    EXCHANGE, Email, INJECTED, Login, Oauth, Registered, STRIPPED, Smtp, UNREADABLE, port,
+    EXCHANGE, Email, INJECTED, Login, Oauth, Registered, STRIPPED, Smtp, port,
 };
 use herald_kinds::{Probe, Probing, Reach, Recorded, Signing};
 use herald_oauth::microsoft::Cloud;
@@ -20,6 +20,7 @@ pub(crate) const GREETED: &str = "220 smtp.example.org ESMTP\r\n";
 pub(crate) const OFFERS: &str =
     "250-smtp.example.org\r\n250-AUTH PLAIN LOGIN XOAUTH2\r\n250 8BITMIME\r\n";
 pub(crate) const OK: &str = "250 2.0.0 ok\r\n";
+pub(crate) const UNREADABLE: &str = "the SMTP server answered with something that is no SMTP reply";
 
 pub(crate) fn password() -> Secret<String> {
     Secret::named("SMTP_PASSWORD", "value")

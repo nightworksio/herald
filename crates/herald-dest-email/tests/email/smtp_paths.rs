@@ -5,7 +5,7 @@
 use herald_core::{Delivery, Facts, Sent};
 use herald_dest_email::{
     Addresses, Addressing, DestinationOptions, EXCHANGE, Email, EmailKind, GRAPH_NOTE, LONGER,
-    Login, RouteOptions, UNREADABLE,
+    Login, RouteOptions,
 };
 use herald_kinds::{DestinationConfig, DestinationKind, Placed, Probe, Probing, Reach, Recorded};
 use herald_oauth::microsoft::Cloud;
@@ -20,7 +20,8 @@ use crate::common::{
     addressed, body, dial, email_through, field, mailbox, minted, named, now, token, undeclared_by,
 };
 use crate::smtp::{
-    GREETED, OFFERS, OK, decoded, microsoft, password, plain, sent_through, server, session,
+    GREETED, OFFERS, OK, UNREADABLE, decoded, microsoft, password, plain, sent_through, server,
+    session,
 };
 
 fn login() -> Login {
@@ -106,6 +107,91 @@ fn each_answer_out_of_turn_ends_the_session_named_by_its_stage() {
         LONGER,
         "the SMTP server answered with a reply longer than herald reads"
     );
+}
+
+#[test]
+fn a_refusal_of_the_greeting_starttls_mail_from_or_data_is_named_by_its_stage() {
+    let (sent, _) = session(
+        server(Opening::Tls, plain()),
+        &["554 5.3.2 busy\r\n", "221\r\n"],
+    );
+    assert_eq!(
+        sent,
+        refused("the SMTP server greeted herald, answering 554 5.3.2")
+    );
+    let (sent, _) = session(
+        server(Opening::StartTls, plain()),
+        &[
+            GREETED,
+            "250-smtp.example.org\r\n250 STARTTLS\r\n",
+            "501 5.5.4 no\r\n",
+            "221\r\n",
+        ],
+    );
+    assert_eq!(
+        sent,
+        refused("the SMTP server answered STARTTLS, answering 501 5.5.4")
+    );
+    let (sent, _) = session(
+        server(Opening::Tls, plain()),
+        &[
+            GREETED,
+            OFFERS,
+            "235\r\n",
+            OK,
+            OK,
+            OK,
+            OK,
+            OK,
+            "554 5.3.4 no\r\n",
+            "221\r\n",
+        ],
+    );
+    assert_eq!(
+        sent,
+        refused("the SMTP server answered DATA, answering 554 5.3.4")
+    );
+    let (sent, _) = session(
+        server(Opening::Tls, plain()),
+        &[GREETED, OFFERS, "235\r\n", "550 5.7.1 no\r\n", "221\r\n"],
+    );
+    assert_eq!(
+        sent,
+        refused("the SMTP server answered MAIL FROM, answering 550 5.7.1")
+    );
+}
+
+#[test]
+fn a_session_reads_the_answer_to_quit_before_the_next_session_is_greeted() {
+    let streams = ScriptedStreams::new(&[
+        GREETED,
+        "502 5.5.1 no\r\n",
+        "221\r\n",
+        "554 5.3.2 busy\r\n",
+        "221\r\n",
+    ]);
+    let email = email_through(server(Opening::Tls, plain()));
+    let http = ScriptedHttp::new(Vec::new());
+    assert_eq!(
+        sent_through(&email, &streams, &http),
+        refused("the SMTP server answered EHLO, answering 502 5.5.1")
+    );
+    assert_eq!(
+        sent_through(&email, &streams, &http),
+        refused("the SMTP server greeted herald, answering 554 5.3.2")
+    );
+}
+
+#[test]
+fn a_plain_session_signs_in_without_tls() {
+    let (sent, kept) = session(
+        server(Opening::Plain, plain()),
+        &[
+            GREETED, OFFERS, "235\r\n", OK, OK, OK, OK, OK, "354\r\n", OK, "221\r\n",
+        ],
+    );
+    assert_eq!(sent, Sent::Landed(Facts::default()));
+    assert!(kept[2].starts_with("C: AUTH PLAIN "), "{kept:?}");
 }
 
 #[test]

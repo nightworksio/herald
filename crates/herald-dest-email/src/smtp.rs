@@ -16,7 +16,7 @@ use lunarlight_secret::{Secret, SecretText};
 use lunarlight_socket::{Dial, Dialer as _, DynDialer, DynStream, Stream as _};
 
 pub use config::{SEND_AS_APP_NOTE, USERNAME_MOST};
-pub use refused::{INJECTED, LONGER, SMTP, STRIPPED, UNREADABLE};
+pub use refused::{INJECTED, LONGER, SMTP, STRIPPED};
 
 use crate::gmail::Grant;
 use crate::graph::{GRAPH_MOST, Registered};

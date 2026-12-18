@@ -56,7 +56,7 @@ fn email_through(ses: Ses, most: usize) -> Email {
     )
 }
 
-fn email() -> Email {
+pub(crate) fn email() -> Email {
     email_through(regional_ses(), 262_144)
 }
 
@@ -72,7 +72,7 @@ fn ok(body: &Value) -> Response {
     }
 }
 
-fn refused(status: u16, headers: &[(&str, &str)], body: &str) -> Response {
+pub(crate) fn refused(status: u16, headers: &[(&str, &str)], body: &str) -> Response {
     Response::new(
         status,
         Headers::received(headers.iter().copied()),
@@ -80,7 +80,12 @@ fn refused(status: u16, headers: &[(&str, &str)], body: &str) -> Response {
     )
 }
 
-fn sent(email: &Email, http: &ScriptedHttp, step: &Step, announcement: &Announcement) -> Sent {
+pub(crate) fn sent(
+    email: &Email,
+    http: &ScriptedHttp,
+    step: &Step,
+    announcement: &Announcement,
+) -> Sent {
     let signer = FakeSigner;
     let entry = Entry::new(announcement.key);
     pollster::block_on(Reach::send(
@@ -147,11 +152,11 @@ fn data(body: &Value) -> &str {
 
 const LINK: &str = "https://github.com/nightworksio/php-mutation-gate/releases/tag/v0.1.0";
 
-fn type_named(named: &str) -> [(&'static str, &str); 1] {
+pub(crate) fn type_named(named: &str) -> [(&'static str, &str); 1] {
     [("x-amzn-ErrorType", named)]
 }
 
-fn announced() -> Announcement {
+pub(crate) fn announced() -> Announcement {
     let mut announcement = sample::announcement();
     announcement.parts = vec![
         Text::from_parts(
@@ -381,39 +386,6 @@ fn each_answer_is_read_as_amazon_ses_names_it_and_no_message_of_it_is_repeated()
         let http = ScriptedHttp::new(vec![answer]);
         assert_eq!(sent(&email, &http, &Step::Post, &announced()), said);
         assert_eq!(http.requests().len(), 1);
-    }
-}
-
-#[test]
-fn a_throttle_waits_as_it_asks_and_a_timed_out_request_waits_out_an_outage() {
-    let waits = Waits {
-        outage: SignedDuration::from_secs(11),
-        limited: SignedDuration::from_secs(13),
-    };
-    let email = email().waiting(waits);
-    for (answer, said) in [
-        (
-            refused(
-                400,
-                &[
-                    ("x-amzn-ErrorType", "ThrottlingException"),
-                    ("Retry-After", "5"),
-                ],
-                "",
-            ),
-            Sent::RetryAfter(SignedDuration::from_secs(5)),
-        ),
-        (
-            refused(400, &type_named("TooManyRequestsException"), ""),
-            Sent::RetryAfter(SignedDuration::from_secs(13)),
-        ),
-        (
-            refused(408, &[], ""),
-            Sent::RetryAfter(SignedDuration::from_secs(11)),
-        ),
-    ] {
-        let http = ScriptedHttp::new(vec![answer]);
-        assert_eq!(sent(&email, &http, &Step::Post, &announced()), said);
     }
 }
 

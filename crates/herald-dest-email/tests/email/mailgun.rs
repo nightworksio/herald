@@ -59,11 +59,11 @@ fn email_through(mailgun: Mailgun) -> Email {
     )
 }
 
-fn email() -> Email {
+pub(crate) fn email() -> Email {
     email_through(mailgun("eu"))
 }
 
-fn answer(status: u16, headers: &[(&str, &str)], body: &str) -> Response {
+pub(crate) fn answer(status: u16, headers: &[(&str, &str)], body: &str) -> Response {
     Response::new(
         status,
         Headers::received(headers.iter().copied()),
@@ -89,7 +89,7 @@ fn announced() -> Announcement {
     announcement
 }
 
-fn sent(email: &Email, http: &ScriptedHttp, step: &Step) -> Sent {
+pub(crate) fn sent(email: &Email, http: &ScriptedHttp, step: &Step) -> Sent {
     let announcement = announced();
     let entry = Entry::new(announcement.key);
     pollster::block_on(Reach::send(
@@ -337,19 +337,6 @@ fn each_answer_is_read_by_its_status_and_no_message_of_it_is_repeated() {
         assert_eq!(sent(&email, &http, &Step::Post), said);
         assert_eq!(http.requests().len(), 1);
     }
-}
-
-#[test]
-fn a_sending_limit_waits_as_it_asks() {
-    let waits = Waits {
-        outage: SignedDuration::from_secs(11),
-        limited: SignedDuration::from_secs(13),
-    };
-    let http = ScriptedHttp::new(vec![answer(420, &[("Retry-After", "5")], "")]);
-    assert_eq!(
-        sent(&email().waiting(waits), &http, &Step::Post),
-        Sent::RetryAfter(SignedDuration::from_secs(5))
-    );
 }
 
 #[test]
