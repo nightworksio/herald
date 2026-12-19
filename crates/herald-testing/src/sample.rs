@@ -36,6 +36,7 @@ pub fn announcement() -> Announcement {
         route: RouteId::new(ROUTE),
         project: "php-mutation-gate".to_owned(),
         title: Title::new("📦 php-mutation-gate v0.1.0"),
+        markdown: "## Added\n\n- the gate\n".to_owned(),
         parts: vec![
             Text::from_parts("## Added".to_owned(), None),
             Text::from_parts("- the gate".to_owned(), None),
