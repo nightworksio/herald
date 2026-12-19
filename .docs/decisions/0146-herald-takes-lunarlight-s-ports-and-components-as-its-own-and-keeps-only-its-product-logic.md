@@ -779,11 +779,19 @@ the decisions above say:
   its own way, and a config giving it `response_format` does not load.
   Decided by the owner (2026-12-17).
 - **A chat's Markdown is written by `lunarlight_markdown::chat`.** Each
-  destination's `Markup` is described to Lunarlight's `Profile`, with the
+  destination's `Markup` is a constant Lunarlight `Profile` and whether
+  its list items take a config's bullet; `Markup::spelled` adds the
   destination's symbols, and a piece no part holds is cut rather than
   refused (`LastResort::Cut`). A markup that escapes entities, Slack's,
   breaks no sigil, as herald's did not. The Markdown is read by
-  Lunarlight's parser in place of `pulldown-cmark`.
+  Lunarlight's parser in place of `pulldown-cmark`. herald's tests and
+  its markup fuzz target judge each text by Lunarlight's oracle,
+  `chat::inert`, and a title is shortened by `Measure::shortened`, the
+  ellipsis alone where no grapheme fits beside it, as before.
+- **Teams shows a link's target as it is written.** Teams' profile sets
+  `targets_as_written`: `([https://example.org/a_b](https://example.org/a_b))`,
+  with a backslash only before what Teams could read as a mark. Decided
+  by the owner (2026-12-18).
 - **HTML is written as Lunarlight's renderer writes it.** In Matrix's
   `formatted_body` and an ActivityPub note's `content`, a code block's
   last line has no line end before `</code>`, and a nested list closes
@@ -936,17 +944,19 @@ the decisions above say:
   (`herald-dest-email/src/resend.rs`), which `lunarlight_mail::vendors`
   does not ask. herald keeps both until Lunarlight owes 48 and 49, a
   public `host_name` and Resend's read-back, land.
+- **herald keeps its own reader of Dependabot's commit metadata.** A
+  merge rule judges every package a bot's commit message bumps, and
+  `lunarlight_version::Bumps::read` leaves an entry out of its list
+  without saying so (one with no `dependency-version` the text does not
+  name, or whose name holds a space or a comma): a rule allowing patch
+  bumps would then judge a group by the packages left. herald's reader
+  keeps every entry, unsized where it reads no size, so the rule
+  refuses. herald takes `Bumps::read` once it says what it left out
+  (Lunarlight owe 52).
 
 ### Open for the owner
 
-1. **Teams shows a link's target escaped.** Under `Links::Shown` with
-   backslash escapes, a link's shown target is escaped as text is:
-   `([https\:\/\/example\.org\/a\_b](https://example.org/a_b))`,
-   where herald wrote the target raw. Decided by the owner (2026-12-18):
-   Teams shows link targets raw; waits on Lunarlight owe 43, an option of
-   `chat::Profile` that leaves the target as written, which herald takes
-   at the next re-pin.
-2. **NodeInfo stays sorted.** `/nodeinfo/2.1` is written by herald
+1. **NodeInfo stays sorted.** `/nodeinfo/2.1` is written by herald
    with `serde_json`, its members sorted, as before; Lunarlight's
    `NodeInfo::to_json_with` writes them in the order NodeInfo's schema
    lists them, so owe 36 is not taken. Decided by the owner (2026-12-18):
