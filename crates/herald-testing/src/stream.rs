@@ -1,7 +1,7 @@
 //! A scripted `Dialer`: each connection reads the replies it was given,
 //! in order, and keeps what herald does over it.
 
-use std::future::{Future, ready};
+use std::future::{Future, pending, ready};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use herald_ports::{Opening, handed_out};
@@ -10,17 +10,18 @@ use lunarlight_secret::SecretText;
 use lunarlight_socket::{Dial, Dialer, DynStream, Stream};
 
 /// A dialer whose connections answer each read with the next of its
-/// replies, as much of it as the read takes, and an empty read, a closed
-/// connection, once they run out. It keeps, in order, each connection it
-/// made as `open host:port opening`, each write as `C: ` and its text,
-/// secrets as their values, each upgrade as `TLS` and each close as
-/// `closed`.
+/// replies, as much of it as the read takes, and once they run out an
+/// empty read, a closed connection, or, where it is silent, no answer at
+/// all. It keeps, in order, each connection it made as
+/// `open host:port opening`, each write as `C: ` and its text, secrets as
+/// their values, each upgrade as `TLS` and each close as `closed`.
 #[derive(Debug, Clone, Default)]
 pub struct ScriptedStreams {
     replies: Arc<Mutex<Vec<Vec<u8>>>>,
     kept: Arc<Mutex<Vec<String>>>,
     refused: Option<HttpError>,
     secured: bool,
+    silent: bool,
 }
 
 impl ScriptedStreams {
@@ -36,6 +37,16 @@ impl ScriptedStreams {
                     .collect(),
             )),
             ..Self::default()
+        }
+    }
+
+    /// Streams answering with `replies`, each a whole reply, and then
+    /// saying nothing, the connection held open.
+    #[must_use]
+    pub fn silent(replies: &[&str]) -> Self {
+        Self {
+            silent: true,
+            ..Self::new(replies)
         }
     }
 
@@ -85,12 +96,19 @@ impl Dialer for ScriptedStreams {
 impl Stream for ScriptedStreams {
     fn read(&mut self, buffer: &mut [u8]) -> impl Future<Output = Result<usize, HttpError>> + Send {
         let mut replies = self.replies.lock().unwrap_or_else(PoisonError::into_inner);
-        let Some(mut next) = replies.pop() else {
-            return ready(Ok(0));
-        };
-        let taken = handed_out(&mut next, buffer);
-        replies.extend((!next.is_empty()).then_some(next));
-        ready(Ok(taken))
+        let taken = replies.pop().map(|mut next| {
+            let taken = handed_out(&mut next, buffer);
+            replies.extend((!next.is_empty()).then_some(next));
+            taken
+        });
+        let silent = self.silent;
+        async move {
+            match taken {
+                Some(taken) => Ok(taken),
+                None if silent => pending().await,
+                None => Ok(0),
+            }
+        }
     }
 
     fn write(&mut self, text: SecretText) -> impl Future<Output = Result<(), HttpError>> + Send {
@@ -156,6 +174,18 @@ mod tests {
             pollster::block_on(streams.dial(Opening::Tls.dial("smtp.example.org", 465).unwrap()))
                 .unwrap();
         assert!(secured.secured());
+    }
+
+    #[test]
+    fn silent_streams_answer_their_replies_and_then_nothing() {
+        let streams = ScriptedStreams::silent(&["220 one\r\n"]);
+        let dial = Opening::Tls.dial("smtp.example.org", 465).unwrap();
+        let mut stream = pollster::block_on(streams.dial(dial)).unwrap();
+        assert_eq!(read(&mut *stream, 64), b"220 one\r\n");
+        let mut buffer = [0; 8];
+        let mut silence = std::pin::pin!(stream.read(&mut buffer));
+        let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+        assert!(silence.as_mut().poll(&mut context).is_pending());
     }
 
     #[test]
