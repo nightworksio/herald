@@ -8,6 +8,7 @@ use herald_keys::ed25519_of;
 use herald_kinds::{Expand, Expanded, Polling, Probe, Probing, Standing, Unlisted};
 use herald_ports::{Fenced, Tokens, public_half};
 use jiff::Timestamp;
+use lunarlight_clock::{Clock, DynTimer};
 use lunarlight_crypto::{Algorithm, Sealer, Signer};
 use lunarlight_http::{DynHttp, Http};
 use lunarlight_secret::{SecretError, Secrets};
@@ -101,12 +102,13 @@ pub async fn secrets<S: Secrets>(config: &Config, secrets: &S, here: &Here) -> F
 
 /// What each route's platform says of it, asked through the `Http`
 /// `connected` gives the route and the connections `streams` opens to what
-/// it names, with nothing posted, `running` the workflow file doctor runs
-/// from (ADR-0002, ADR-0087, ADR-0094).
+/// it names, each wait on them measured by `clock` and bounded by `timer`
+/// where the host has one, with nothing posted, `running` the workflow
+/// file doctor runs from (ADR-0002, ADR-0087, ADR-0094).
 pub async fn online<H: Http, G: Signer + Sealer>(
     connected: &Connected<H>,
     (signer, now): (&G, Timestamp),
-    streams: &dyn DynDialer,
+    (streams, clock, timer): (&dyn DynDialer, &dyn Clock, Option<&dyn DynTimer>),
     running: Option<&super::merging::Workflow>,
 ) -> Findings {
     let mut findings = Findings::default();
@@ -127,6 +129,8 @@ pub async fn online<H: Http, G: Signer + Sealer>(
                     now,
                     signer,
                     streams: &fenced,
+                    clock,
+                    timer,
                 },
             )
             .await

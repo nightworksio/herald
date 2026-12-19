@@ -34,6 +34,8 @@ fn probed(held: &str) -> Vec<Probe> {
             signer: &herald_testing::FakeSigner,
             recorded: Recorded::Kept,
             now: Timestamp::UNIX_EPOCH,
+            clock: &herald_testing::FakeClock::at(Timestamp::UNIX_EPOCH),
+            timer: None,
         },
     ));
     replay.finish().unwrap();

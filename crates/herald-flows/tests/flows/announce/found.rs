@@ -30,6 +30,7 @@ fn announced_under(
     let clock = FakeClock::at(later(days));
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store,
         clock: &clock,

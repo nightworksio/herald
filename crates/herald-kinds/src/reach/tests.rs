@@ -228,6 +228,8 @@ fn a_reached_destination_is_its_kind_equal_only_to_the_same_and_keeps_every_defa
                 signer: &herald_testing::FakeSigner,
                 recorded: Recorded::Kept,
                 now: Timestamp::UNIX_EPOCH,
+                clock: &herald_testing::FakeClock::at(Timestamp::UNIX_EPOCH),
+                timer: None,
             },
         )),
         Vec::new()
@@ -306,6 +308,8 @@ fn a_reached_destination_sends_and_keeps_house_through_the_ports_it_is_handed() 
         streams: &herald_ports::Unstreamed,
         signer: &herald_testing::FakeSigner,
         now: Timestamp::UNIX_EPOCH,
+        clock: &herald_testing::FakeClock::at(Timestamp::UNIX_EPOCH),
+        timer: None,
     };
     let sent = pollster::block_on(reached.send(
         &Silent,

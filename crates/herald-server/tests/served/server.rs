@@ -187,6 +187,7 @@ impl World {
     ) {
         let ports = Ports {
             streams: &herald_ports::Unstreamed,
+            timer: None,
             recorded: None,
             store: &self.store,
             clock: &self.clock,

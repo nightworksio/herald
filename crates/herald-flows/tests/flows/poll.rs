@@ -95,6 +95,7 @@ fn swept_within(
     let clock = FakeClock::at(NOON);
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store,
         clock: &clock,
@@ -415,7 +416,11 @@ fn doctor_online_notes_the_repository_a_waiting_source_finds_not_found() {
     let findings = pollster::block_on(herald_flows::online(
         &connected,
         (&FakeSigner, NOON),
-        &herald_ports::Unstreamed,
+        (
+            &herald_ports::Unstreamed,
+            &herald_testing::FakeClock::at(NOON),
+            None,
+        ),
         None,
     ));
     assert!(

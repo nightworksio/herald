@@ -139,6 +139,7 @@ fn announced_by<G: Signer + Random>(
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store,
         clock: &FakeClock::at(NOON),
@@ -309,6 +310,7 @@ fn pressing(store: &Failing, people: &str, pressed: &Pressed, at: jiff::Timestam
         .unwrap();
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store,
         clock: &FakeClock::at(at),
@@ -442,6 +444,7 @@ fn pressed_entry(store: &Failing, people: &str, pressed: &Pressed) -> herald_cor
     let missed = herald_flows::Missed::default();
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         store,
         clock: &FakeClock::at(NOON),
         signer: &FakeSigner,
@@ -558,6 +561,7 @@ body = "{{ event.body }}"
     let store = healthy();
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store: &store,
         clock: &FakeClock::at(NOON),

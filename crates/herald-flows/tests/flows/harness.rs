@@ -188,6 +188,7 @@ pub(crate) async fn run_within<S: Store, H: Http + Clone>(
     let connected = prepared.connect(|_| Ok::<_, ()>(http.clone())).unwrap();
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store,
         clock,

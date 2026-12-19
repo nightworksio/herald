@@ -197,6 +197,7 @@ impl World {
         let entries = herald_flows::Entries::default();
         let ports = Ports {
             streams: &herald_ports::Unstreamed,
+            timer: None,
             recorded: self.missed.as_ref().map(|missed| herald_flows::Recorded {
                 run: herald_core::RunKind::Server,
                 entries: &entries,
@@ -383,6 +384,7 @@ fn an_actor_whose_key_cannot_be_read_is_not_served() {
     let clock = FakeClock::at(at());
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store: &world.store,
         clock: &clock,

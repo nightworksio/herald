@@ -65,5 +65,5 @@ pub use resend::{RESEND_NOTE, Resend};
 pub use ses::{Credentials, Ses, regional};
 pub use smtp::{
     EXCHANGE, INJECTED, LONGER, Login, MAIL_SCOPE, Oauth, SEND_AS_APP_NOTE, SMTP, SMTP_BYTES,
-    SMTPUTF8, STRIPPED, Smtp, USERNAME_MOST, port,
+    SMTPUTF8, STRIPPED, Smtp, UNTIMED, USERNAME_MOST, port,
 };

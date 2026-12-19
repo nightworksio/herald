@@ -44,6 +44,8 @@ impl<S: Store, C: Clock, G: Signer + Random, H: Http> Run<'_, S, C, G, H> {
                 signer: self.ports.signer,
                 now,
                 streams: &streams,
+                clock: self.ports.clock,
+                timer: self.ports.timer,
             };
             self.route
                 .reached

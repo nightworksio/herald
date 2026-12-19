@@ -99,6 +99,8 @@ pub(crate) fn sent(email: &Email, http: &ScriptedHttp, step: &Step) -> Sent {
             streams: &herald_ports::Unstreamed,
             signer: &FakeSigner,
             now: now(),
+            clock: &herald_testing::FakeClock::at(now()),
+            timer: None,
         },
         step,
         &announcement,
@@ -394,6 +396,8 @@ fn probed(answers: Vec<Response>) -> (Vec<Probe>, Vec<Request>) {
             signer: &herald_testing::FakeSigner,
             recorded: Recorded::Kept,
             now: now(),
+            clock: &herald_testing::FakeClock::at(now()),
+            timer: None,
         },
     ));
     (probes, http.requests())

@@ -58,6 +58,8 @@ pub(crate) fn sent_through(email: &Email, streams: &ScriptedStreams, http: &Scri
         Signing {
             signer: &FakeSigner,
             now: now(),
+            clock: &herald_testing::FakeClock::at(now()),
+            timer: Some(&herald_testing::FakeTimer::default()),
             streams,
         },
         &Step::Post,
@@ -128,7 +130,8 @@ fn a_message_goes_over_tls_from_the_first_byte_signed_in_with_its_password_to_ev
             "C: RCPT TO:<lead@example.org>\r\n",
             "C: RCPT TO:<hidden@example.org>\r\n",
             "C: DATA\r\n",
-            "C: QUIT\r\n"
+            "C: QUIT\r\n",
+            "closed"
         ]
     );
     let message = kept
@@ -189,7 +192,8 @@ fn starttls_is_required_where_named_and_herald_greets_again_after_it() {
         [
             "open smtp.example.org:587 StartTls",
             "C: EHLO example.org\r\n",
-            "C: QUIT\r\n"
+            "C: QUIT\r\n",
+            "closed"
         ]
     );
 }
@@ -240,7 +244,7 @@ fn a_refused_sign_in_is_named_by_its_codes_alone_and_nothing_is_sent() {
         sent,
         Sent::Refused("the SMTP server refused herald's sign-in, answering 535 5.7.8".to_owned())
     );
-    assert_eq!(kept.last().map(String::as_str), Some("C: QUIT\r\n"));
+    assert_eq!(kept[kept.len() - 2..], ["C: QUIT\r\n", "closed"]);
     assert!(!kept.iter().any(|said| said.starts_with("C: MAIL")));
     let unoffered = "250-smtp.example.org\r\n250 AUTH CRAM-MD5\r\n";
     let (sent, _) = session(
@@ -339,6 +343,8 @@ fn an_answer_that_is_no_smtp_reply_or_a_closed_connection_sends_nothing_more() {
         Signing {
             signer: &FakeSigner,
             now: now(),
+            clock: &herald_testing::FakeClock::at(now()),
+            timer: Some(&herald_testing::FakeTimer::default()),
             streams: &streams,
         },
         &Step::Post,
@@ -514,13 +520,15 @@ fn a_probe_signs_in_and_quits_before_mail_from() {
         Probing {
             recorded: Recorded::Kept,
             now: now(),
+            clock: &herald_testing::FakeClock::at(now()),
+            timer: Some(&herald_testing::FakeTimer::default()),
             signer: &FakeSigner,
             streams: &streams,
         },
     ));
     assert_eq!(probes, [Probe::Taken]);
     let kept = streams.kept();
-    assert_eq!(kept.last().map(String::as_str), Some("C: QUIT\r\n"));
+    assert_eq!(kept[kept.len() - 2..], ["C: QUIT\r\n", "closed"]);
     assert!(!kept.iter().any(|said| said.starts_with("C: MAIL")));
     let unreached = ScriptedStreams::refusing(HttpError::new(
         UnansweredKind::Unconnected,
@@ -533,6 +541,8 @@ fn a_probe_signs_in_and_quits_before_mail_from() {
         Probing {
             recorded: Recorded::Kept,
             now: now(),
+            clock: &herald_testing::FakeClock::at(now()),
+            timer: Some(&herald_testing::FakeTimer::default()),
             signer: &FakeSigner,
             streams: &unreached,
         },
@@ -578,6 +588,8 @@ fn a_host_no_connection_is_made_to_is_dialled_by_no_destination_and_unreached_at
         Signing {
             signer: &FakeSigner,
             now: now(),
+            clock: &herald_testing::FakeClock::at(now()),
+            timer: Some(&herald_testing::FakeTimer::default()),
             streams: &streams,
         },
         &Step::Post,
@@ -614,7 +626,7 @@ fn a_server_asking_again_after_the_password_is_refused_rather_than_answered_fore
         sent,
         Sent::Refused("the SMTP server refused herald's sign-in, answering 334".to_owned())
     );
-    assert_eq!(kept.len(), 6, "{kept:?}");
+    assert_eq!(kept.len(), 7, "{kept:?}");
 }
 
 #[test]
@@ -630,7 +642,8 @@ fn bytes_after_the_answer_to_starttls_before_tls_began_end_the_session_unsecured
         [
             "open smtp.example.org:587 StartTls",
             "C: EHLO example.org\r\n",
-            "C: STARTTLS\r\n"
+            "C: STARTTLS\r\n",
+            "closed"
         ]
     );
 }

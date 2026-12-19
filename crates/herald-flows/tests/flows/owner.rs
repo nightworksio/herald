@@ -101,12 +101,12 @@ fn polled_within(
     let prepared =
         pollster::block_on(prepare(config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
-    let clock = FakeClock::at(at);
     let ports = herald_flows::Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store,
-        clock: &clock,
+        clock: &FakeClock::at(at),
         signer: &FakeSigner,
         budget: Budget {
             requests: most.map(|most| Requests {

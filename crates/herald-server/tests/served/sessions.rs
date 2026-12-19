@@ -246,6 +246,7 @@ impl World {
         let clock = FakeClock::at("2027-01-15T08:00:00Z".parse().unwrap());
         let ports = Ports {
             streams: &herald_ports::Unstreamed,
+            timer: None,
             recorded: None,
             store: &self.store,
             clock: &clock,

@@ -1,10 +1,13 @@
 //! The sessions a route that sends over a connection of its own would
 //! hold, kept line by line and sent nowhere (ADR-0094, ADR-0095).
 
-use std::future::{Future, ready};
+use std::future::{Future, pending, ready};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use herald_ports::{Opening, handed_out};
+use jiff::Timestamp;
+use lunarlight_clock::{Clock, Timer};
 use lunarlight_http::HttpError;
 use lunarlight_secret::SecretText;
 use lunarlight_socket::{Dial, Dialer, DynStream, Stream};
@@ -25,6 +28,28 @@ pub struct Conversation {
 
 /// How a conversation shows its upgrade to TLS in place.
 pub const UPGRADED: &str = "(the connection is upgraded to TLS here)";
+
+/// The time of a session [`Talking`] holds: the instant it is told,
+/// through the whole session, as every answer comes at once.
+#[derive(Debug)]
+pub(crate) struct Stopped(pub(crate) Timestamp);
+
+impl Clock for Stopped {
+    fn now(&self) -> Timestamp {
+        self.0
+    }
+}
+
+/// The waits of a session [`Talking`] holds: none ever passes, as every
+/// answer comes at once.
+#[derive(Debug)]
+pub(crate) struct Unwaited;
+
+impl Timer for Unwaited {
+    fn sleep(&self, _: Duration) -> impl Future<Output = ()> + Send {
+        pending()
+    }
+}
 
 /// A `Dialer` that connects nowhere: each connection answers as a server
 /// that offers everything herald asks for and takes all it is sent, and

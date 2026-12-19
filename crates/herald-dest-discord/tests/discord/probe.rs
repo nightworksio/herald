@@ -50,6 +50,8 @@ fn a_bot_that_cannot_see_its_route_s_channel_is_told_so() {
             signer: &herald_testing::FakeSigner,
             recorded: Recorded::Kept,
             now: Timestamp::UNIX_EPOCH,
+            clock: &herald_testing::FakeClock::at(Timestamp::UNIX_EPOCH),
+            timer: None,
         },
     ));
     http.finish().unwrap();
@@ -80,6 +82,8 @@ fn a_webhook_is_asked_for_itself_and_nothing_else() {
             signer: &herald_testing::FakeSigner,
             recorded: Recorded::Kept,
             now: Timestamp::UNIX_EPOCH,
+            clock: &herald_testing::FakeClock::at(Timestamp::UNIX_EPOCH),
+            timer: None,
         },
     ));
     http.finish().unwrap();
@@ -112,6 +116,8 @@ fn a_refused_bot_is_not_asked_for_its_channel_nor_one_with_none() {
             signer: &herald_testing::FakeSigner,
             recorded: Recorded::Kept,
             now: Timestamp::UNIX_EPOCH,
+            clock: &herald_testing::FakeClock::at(Timestamp::UNIX_EPOCH),
+            timer: None,
         },
     ));
     refused.finish().unwrap();
@@ -130,6 +136,8 @@ fn a_refused_bot_is_not_asked_for_its_channel_nor_one_with_none() {
             signer: &herald_testing::FakeSigner,
             recorded: Recorded::Kept,
             now: Timestamp::UNIX_EPOCH,
+            clock: &herald_testing::FakeClock::at(Timestamp::UNIX_EPOCH),
+            timer: None,
         },
     ));
     taken.finish().unwrap();

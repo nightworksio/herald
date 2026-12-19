@@ -128,6 +128,7 @@ fn announced(config: &Config, store: &Failing, http: &ByPath) -> Vec<Announced> 
     let clock = FakeClock::at(NOON);
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store,
         clock: &clock,
@@ -242,6 +243,7 @@ body = "{{{{ event.body }}}}"
     let clock = FakeClock::at(NOON);
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store,
         clock: &clock,

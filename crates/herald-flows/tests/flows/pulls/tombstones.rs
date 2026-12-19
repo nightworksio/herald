@@ -363,6 +363,7 @@ fn shared(config: &herald_config::Config, store: &Failing, event: &herald_core::
         .unwrap();
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store,
         clock: &FakeClock::at(NOON),

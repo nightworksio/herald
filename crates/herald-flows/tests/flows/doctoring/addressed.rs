@@ -71,7 +71,11 @@ body = "{{ event.body }}"
     let findings = pollster::block_on(online(
         &connected,
         (&FakeSigner, crate::harness::NOON),
-        &herald_ports::Unstreamed,
+        (
+            &herald_ports::Unstreamed,
+            &herald_testing::FakeClock::at(crate::harness::NOON),
+            None,
+        ),
         None,
     ));
     assert_eq!(script.seen().len(), 8, "{:?}", script.seen());

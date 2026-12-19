@@ -1331,6 +1331,7 @@ dependencies = [
  "herald-ports",
  "herald-testing",
  "jiff",
+ "lunarlight-clock",
  "lunarlight-crypto",
  "lunarlight-http",
  "lunarlight-mail",

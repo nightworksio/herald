@@ -70,6 +70,7 @@ fn round_signed<G: Signer + Sealer + Random>(
     let clock = FakeClock::at(at);
     let ports = herald_flows::Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store,
         clock: &clock,
@@ -231,7 +232,11 @@ fn doctor_online_mints_the_app_s_token_before_it_lists_the_owner() {
         let found = pollster::block_on(herald_flows::online(
             &connected(&config, &script),
             (&FakeSigner, NOON),
-            &herald_ports::Unstreamed,
+            (
+                &herald_ports::Unstreamed,
+                &herald_testing::FakeClock::at(NOON),
+                None,
+            ),
             None,
         ));
         (found, script)

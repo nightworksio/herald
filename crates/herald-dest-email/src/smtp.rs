@@ -4,16 +4,17 @@ mod refused;
 use std::sync::Arc;
 
 use herald_core::{Facts, Sent, Waits};
-use herald_kinds::Probe;
+use herald_kinds::{Probe, Probing, Signing};
 use herald_oauth::microsoft::{self, App};
 use herald_oauth::{Held, Service, google};
 use herald_ports::{Opening, Unread};
 use jiff::Timestamp;
+use lunarlight_clock::{Clock, DynTimer};
 use lunarlight_crypto::DynSigner;
 use lunarlight_http::{DynHttp, HttpError, Request, UnansweredKind};
-use lunarlight_mail::{Auth, Dialogue, Error, MOST_READ, Mechanism, QUIT, Replies, Step, Written};
+use lunarlight_mail::{Auth, Dialogue, Error, Mechanism, Written, deliver};
 use lunarlight_secret::{Secret, SecretText};
-use lunarlight_socket::{Dial, Dialer as _, DynDialer, DynStream, Stream as _};
+use lunarlight_socket::{Dial, DynDialer};
 
 pub use config::{SEND_AS_APP_NOTE, USERNAME_MOST};
 pub use refused::{INJECTED, LONGER, SMTP, STRIPPED};
@@ -24,6 +25,9 @@ use crate::message::Position;
 
 /// An SMTP server, as a fault of its keys names the transport.
 pub(crate) const SMTP_PROVIDER: &str = "SMTP";
+
+/// Why a host with no timer refuses each SMTP connection.
+pub const UNTIMED: &str = "this host has no timer to bound each wait for an SMTP server's reply, so it sends no email by SMTP; herald doctor --layer names the hosts that do, and every host sends through ses, mailgun, gmail, graph, postmark or resend";
 
 /// Where SMTPUTF8 is defined, which a server offers in its `EHLO` answer
 /// where it takes addresses beyond ASCII; herald asks for it before
@@ -282,19 +286,24 @@ impl Smtp {
     }
 
     /// Sends `written`, its recipients at `places`, in one session through
-    /// `streams`, signing in as it does at `now`, and reads each reply.
+    /// `signing`'s streams, each reply waited for within RFC 5321's waits,
+    /// signing in as it does at `signing`'s time, and reads each reply.
     ///
     /// # Errors
     ///
-    /// When a connection could not be made, or broke.
+    /// When a connection could not be made, broke, or the server said
+    /// nothing within a wait.
     pub async fn send(
         &self,
-        (http, streams): (&dyn DynHttp, &dyn DynDialer),
+        http: &dyn DynHttp,
         (written, places): (&Written, &[Position]),
-        signing: (&dyn DynSigner, Timestamp),
+        signing: Signing<'_>,
         waits: Waits,
     ) -> Result<Sent, Unread> {
-        let auth = match self.auth(http, signing, waits).await? {
+        let auth = match self
+            .auth(http, (signing.signer, signing.now), waits)
+            .await?
+        {
             Ok(auth) => auth,
             Err(why) => return Ok(Sent::Refused(why)),
         };
@@ -307,7 +316,8 @@ impl Smtp {
                     return Ok(Sent::Refused(refused::refused(&error, mechanism, places)));
                 }
             };
-        let outcome = self.converse(streams, dialogue).await?;
+        let lines = (signing.streams, signing.clock, signing.timer);
+        let outcome = self.converse(lines, dialogue).await?;
         Ok(match outcome {
             Ok(()) => Sent::Landed(Facts::default()),
             Err(error) if error.transient() => Sent::RetryAfter(waits.outage),
@@ -315,14 +325,11 @@ impl Smtp {
         })
     }
 
-    /// Whether the server takes herald's sign-in, asked at `now` through
-    /// `streams`: it connects, secures the session, greets the server,
-    /// signs in and says `QUIT` before any `MAIL FROM`, sending nothing.
-    pub async fn probe(
-        &self,
-        (http, streams): (&dyn DynHttp, &dyn DynDialer),
-        signing: (&dyn DynSigner, Timestamp),
-    ) -> Probe {
+    /// Whether the server takes herald's sign-in, asked as `probing` says:
+    /// it connects, secures the session, greets the server, signs in and
+    /// says `QUIT` before any `MAIL FROM`, sending nothing.
+    pub async fn probe(&self, http: &dyn DynHttp, probing: Probing<'_>) -> Probe {
+        let signing = (probing.signer, probing.now);
         let auth = match self.auth(http, signing, Waits::DEFAULT).await {
             Ok(Ok(auth)) => auth,
             Ok(Err(why)) => return Probe::Credential(why),
@@ -333,7 +340,8 @@ impl Smtp {
             Ok(dialogue) => self.signed(dialogue, auth),
             Err(error) => return Probe::Credential(refused::refused(&error, mechanism, &[])),
         };
-        match self.converse(streams, dialogue).await {
+        let lines = (probing.streams, probing.clock, probing.timer);
+        match self.converse(lines, dialogue).await {
             Ok(Ok(())) => Probe::Taken,
             Ok(Err(error)) if error.transient() => Probe::Credential(format!(
                 "{SMTP} asked herald to wait {:#}",
@@ -345,72 +353,41 @@ impl Smtp {
     }
 
     /// One session with the server through `streams`, carrying `dialogue`
-    /// to its end: what the server did of what it was asked, or why not.
+    /// to its end, each reply waited for within RFC 5321's waits, measured
+    /// by `clock` and bounded by `timer`: what the server did of what it
+    /// was asked, or why not.
     ///
     /// # Errors
     ///
-    /// When a connection could not be made, or broke.
+    /// When its host is neither a host name nor an address; when the host
+    /// herald runs on has no timer, which no connection is opened without;
+    /// and when a connection could not be made, broke, or the server said
+    /// nothing within a wait.
     async fn converse(
         &self,
-        streams: &dyn DynDialer,
-        mut dialogue: Dialogue,
+        (streams, clock, timer): (&dyn DynDialer, &dyn Clock, Option<&dyn DynTimer>),
+        dialogue: Dialogue,
     ) -> Result<Result<(), Error>, Unread> {
-        let dial = self.dial()?;
-        let place = dial.place();
-        let mut stream = streams.dial(dial).await?;
-        let mut step = heard((&mut *stream, &place), &mut dialogue).await?;
-        loop {
-            step = match step {
-                Ok(Step::StartTls) => {
-                    stream.start_tls().await?;
-                    dialogue.secured()
-                }
-                Ok(Step::Quit(outcome)) => {
-                    quit(&mut *stream).await;
-                    return Ok(outcome.map(drop));
-                }
-                Ok(Step::Send(said)) => {
-                    stream.write(said).await?;
-                    heard((&mut *stream, &place), &mut dialogue).await?
-                }
-                Ok(_) => heard((&mut *stream, &place), &mut dialogue).await?,
-                Err(error) => return Ok(Err(error)),
-            };
-        }
-    }
-}
-
-/// What `dialogue` asks for once it took the next bytes `stream` sent.
-///
-/// # Errors
-///
-/// When the connection broke or closed before a whole reply.
-async fn heard(
-    (stream, place): (&mut dyn DynStream, &SecretText),
-    dialogue: &mut Dialogue,
-) -> Result<Result<Step, Error>, HttpError> {
-    let mut buffer = vec![0; MOST_READ];
-    let read = stream.read(&mut buffer).await?;
-    let Some(bytes) = buffer.get(..read).filter(|bytes| !bytes.is_empty()) else {
-        return Err(HttpError::new(
-            UnansweredKind::Broken,
-            place,
-            format!("{SMTP} closed the connection before its reply"),
-        ));
-    };
-    Ok(dialogue.receive(bytes))
-}
-
-/// `QUIT` said on `stream`, and its reply read, whatever it is: the
-/// outcome is known, and nothing the server says now changes it.
-async fn quit(stream: &mut dyn DynStream) {
-    drop(stream.write(SecretText::plain(QUIT)).await);
-    let mut replies = Replies::default();
-    let mut buffer = vec![0; MOST_READ];
-    while let Ok(read @ 1..) = stream.read(&mut buffer).await {
-        replies.take(buffer.get(..read).unwrap_or_default());
-        if !matches!(replies.reply(), Ok(None)) {
-            break;
+        let place = self.dial()?.place();
+        let Some(timer) = timer else {
+            return Err(HttpError::new(UnansweredKind::Unconnected, &place, UNTIMED).into());
+        };
+        let delivered = deliver(
+            streams,
+            &self.host,
+            self.port,
+            dialogue,
+            lunarlight_mail::Waits::new(),
+            clock,
+            timer,
+        )
+        .await;
+        match delivered {
+            Ok(_) => Ok(Ok(())),
+            Err(error) => match error.connection() {
+                Some(connection) => Err(connection.clone().into()),
+                None => Ok(Err(error)),
+            },
         }
     }
 }

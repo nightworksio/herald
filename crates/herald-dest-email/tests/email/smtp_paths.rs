@@ -59,7 +59,7 @@ fn a_reply_sent_before_herald_asked_for_it_ends_the_session() {
         sent,
         refused("the SMTP server sent a reply nothing asked for")
     );
-    assert_eq!(kept, ["open smtp.example.org:465 Tls"]);
+    assert_eq!(kept, ["open smtp.example.org:465 Tls", "closed"]);
 }
 
 #[test]
@@ -355,6 +355,8 @@ fn probed(email: &Email, streams: &ScriptedStreams, http: &ScriptedHttp) -> Vec<
         Probing {
             recorded: Recorded::Kept,
             now: now(),
+            clock: &herald_testing::FakeClock::at(now()),
+            timer: Some(&herald_testing::FakeTimer::default()),
             signer: &FakeSigner,
             streams,
         },
@@ -467,6 +469,8 @@ fn a_table_reaches_its_server_signing_in_by_login_or_by_google_s_token() {
         herald_kinds::Signing {
             signer: &FakeSigner,
             now: now(),
+            clock: &herald_testing::FakeClock::at(now()),
+            timer: Some(&herald_testing::FakeTimer::default()),
             streams: &streams,
         },
         &herald_core::Step::Post,

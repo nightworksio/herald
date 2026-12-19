@@ -95,6 +95,8 @@ pub(crate) fn sent(
             streams: &herald_ports::Unstreamed,
             signer: &signer,
             now: now(),
+            clock: &herald_testing::FakeClock::at(now()),
+            timer: None,
         },
         step,
         announcement,
@@ -516,6 +518,8 @@ fn probed(answers: Vec<Response>) -> (Vec<Probe>, Vec<Request>) {
             signer: &herald_testing::FakeSigner,
             recorded: Recorded::Kept,
             now: now(),
+            clock: &herald_testing::FakeClock::at(now()),
+            timer: None,
         },
     ));
     (probes, http.requests())
@@ -662,6 +666,8 @@ fn a_key_id_no_header_can_carry_sends_nothing_and_says_why() {
             signer: &herald_testing::FakeSigner,
             recorded: Recorded::Kept,
             now: now(),
+            clock: &herald_testing::FakeClock::at(now()),
+            timer: None,
         },
     ));
     assert_eq!(probes, [Probe::Credential(why.to_owned())]);

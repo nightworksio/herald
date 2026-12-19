@@ -12,6 +12,7 @@ use herald_ports::{
     Answered as _, Base, Boxed, DynMarkers, MarkedThread, Markers, MarkersError, Unread,
 };
 use jiff::Timestamp;
+use lunarlight_clock::{Clock, DynTimer};
 use lunarlight_crypto::DynSigner;
 use lunarlight_http::{DynHttp, Response};
 use lunarlight_socket::{Dial, DynDialer};
@@ -28,6 +29,10 @@ pub struct Signing<'a> {
     pub now: Timestamp,
     /// What opens the connections its destination names (ADR-0094).
     pub streams: &'a dyn DynDialer,
+    /// The time each wait on those connections is measured by.
+    pub clock: &'a dyn Clock,
+    /// What bounds each wait on those connections, where the host has one.
+    pub timer: Option<&'a dyn DynTimer>,
 }
 
 /// A press's step, told in one line (ADR-0108).
@@ -222,6 +227,10 @@ pub struct Probing<'a> {
     pub signer: &'a dyn DynSigner,
     /// What opens the connections its destination names (ADR-0094).
     pub streams: &'a dyn DynDialer,
+    /// The time each wait on those connections is measured by.
+    pub clock: &'a dyn Clock,
+    /// What bounds each wait on those connections, where the host has one.
+    pub timer: Option<&'a dyn DynTimer>,
 }
 
 /// What a platform answers when asked whether it serves a route

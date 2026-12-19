@@ -17,7 +17,7 @@ use lunarlight_http::{Headers, Http, HttpError, Request, Response};
 use lunarlight_secret::Secret;
 
 use crate::announce::{PRIVATE, UNSHARED};
-use crate::preview::talking::{Conversation, Talking};
+use crate::preview::talking::{Conversation, Stopped, Talking, Unwaited};
 
 /// The id a run that sends nothing reads from every answer: of the post,
 /// its thread and each message a step made.
@@ -209,6 +209,8 @@ pub async fn wired(
             signer: &Unsigning,
             now: announcement.occurred,
             streams: &talking,
+            clock: &Stopped(announcement.occurred),
+            timer: Some(&Unwaited),
         };
         if step != Step::Unpin || delivery.pin != Some(Pinning::Store) {
             drop(

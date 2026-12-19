@@ -228,9 +228,9 @@ impl Carrier {
         match self {
             Self::Smtp(smtp) => {
                 smtp.send(
-                    (http, signing.streams),
+                    http,
                     (&ready.written, &ready.mailing.reaches),
-                    (signing.signer, now),
+                    signing,
                     waits,
                 )
                 .await
@@ -265,7 +265,7 @@ impl Carrier {
             Self::Graph(graph) => vec![graph.probe(http).await],
             Self::Postmark(postmark) => postmark.probe(http).await,
             Self::Resend(resend) => resend.probe(http, domain).await,
-            Self::Smtp(smtp) => vec![smtp.probe((http, probing.streams), (signer, now)).await],
+            Self::Smtp(smtp) => vec![smtp.probe(http, probing).await],
         }
     }
 

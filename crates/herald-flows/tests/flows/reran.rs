@@ -244,6 +244,7 @@ fn applied_from(
     let clock = FakeClock::at(NOON);
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store,
         clock: &clock,
@@ -362,6 +363,7 @@ fn a_plan_names_each_job_and_its_call_without_reading_the_write_credential() {
     let clock = FakeClock::at(NOON);
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store: &store,
         clock: &clock,

@@ -118,6 +118,7 @@ fn told_beside(withheld: &str, draft: bool, open: bool) -> Vec<String> {
     let clock = FakeClock::at(NOON);
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store: &store,
         clock: &clock,
@@ -206,6 +207,7 @@ fn queued(draft: bool, open: bool) -> herald_core::Board {
     let clock = FakeClock::at(NOON);
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store: &store,
         clock: &clock,

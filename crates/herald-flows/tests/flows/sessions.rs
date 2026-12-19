@@ -310,6 +310,7 @@ impl World {
         let clock = FakeClock::at(NOW.parse().unwrap());
         let ports = Ports {
             streams: &herald_ports::Unstreamed,
+            timer: None,
             recorded: None,
             store: &self.store,
             clock: &clock,

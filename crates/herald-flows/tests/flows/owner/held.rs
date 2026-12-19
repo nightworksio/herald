@@ -144,6 +144,7 @@ fn swept_held(config: &Config, store: &Failing, script: &Script) -> Vec<Swept> {
     let clock = FakeClock::at(NOON);
     let ports = herald_flows::Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store,
         clock: &clock,
@@ -337,6 +338,7 @@ fn a_member_s_event_saying_nothing_of_who_may_see_it_reaches_only_the_private_ro
     let clock = FakeClock::at(NOON);
     let ports = herald_flows::Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store: &store,
         clock: &clock,

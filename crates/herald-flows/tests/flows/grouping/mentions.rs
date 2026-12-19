@@ -79,6 +79,7 @@ fn slacked(config: &Config, store: &Failing, script: &Script, event: &Event) -> 
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store,
         clock: &FakeClock::at(NOON),

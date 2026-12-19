@@ -170,6 +170,7 @@ fn queued(config: &Config, script: &Script, private: bool) -> herald_core::Board
     let clock = FakeClock::at(NOON);
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store: &store,
         clock: &clock,
@@ -202,6 +203,7 @@ pub(crate) fn round(
     let clock = FakeClock::at(at);
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store,
         clock: &clock,

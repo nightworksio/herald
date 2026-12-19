@@ -679,6 +679,7 @@ fn a_source_taking_only_pushes_is_never_polled() {
     let store = crate::harness::healthy();
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store: &store,
         clock: &clock,
