@@ -21,8 +21,6 @@ exclude_globs = [
 # A host's clock and verifier hold nothing, and its signer holds only the key pairs it parsed, so a fresh one signs the same.
 exclude_re = [
     "impl Host for (Native<'_>|JsHost|WasiHost|FastlyHost)>::(clock|signer|verifier) ",
-    # A preview's session waits for nothing, as its timer's waits never pass, so the time its clock says changes nothing.
-    "impl Clock for Stopped>::now -> Timestamp with Default::default\\(\\)",
     # Each kind a store keeps none of is answered by herald-ports' `Unkept` whatever the store, so no store fails the probes of them; the probes themselves are judged by the suite's tests.
     "herald-testing/src/conformance/unkept\\.rs:\\d+:\\d+: replace unkept with \\(\\)",
     # A component reaches Spin's llm only in its `spin` build, which cargo-mutants does not build, so no test can see a mutant of it.

@@ -134,6 +134,9 @@ impl Stream for ScriptedStreams {
 
 #[cfg(test)]
 mod tests {
+    use std::pin::pin;
+    use std::task::{Context, Poll, Waker};
+
     use lunarlight_http::UnansweredKind;
     use lunarlight_secret::Secret;
 
@@ -144,6 +147,16 @@ mod tests {
         let read = pollster::block_on(stream.read(&mut buffer)).unwrap();
         buffer.truncate(read);
         buffer
+    }
+
+    /// What one read of `stream` answers when first asked, without
+    /// waiting for an answer that does not come.
+    fn polled(stream: &mut dyn DynStream) -> Poll<Result<usize, HttpError>> {
+        let mut buffer = [0; 8];
+        let mut reading = pin!(stream.read(&mut buffer));
+        reading
+            .as_mut()
+            .poll(&mut Context::from_waker(Waker::noop()))
     }
 
     #[test]
@@ -159,7 +172,7 @@ mod tests {
         assert!(stream.secured());
         assert_eq!(read(&mut *stream, 4), b"250 ");
         assert_eq!(read(&mut *stream, 64), b"two\r\n");
-        assert_eq!(read(&mut *stream, 64), b"");
+        assert_eq!(polled(&mut *stream), Poll::Ready(Ok(0)));
         pollster::block_on(stream.close());
         assert_eq!(
             streams.kept(),
@@ -182,10 +195,7 @@ mod tests {
         let dial = Opening::Tls.dial("smtp.example.org", 465).unwrap();
         let mut stream = pollster::block_on(streams.dial(dial)).unwrap();
         assert_eq!(read(&mut *stream, 64), b"220 one\r\n");
-        let mut buffer = [0; 8];
-        let mut silence = std::pin::pin!(stream.read(&mut buffer));
-        let mut context = std::task::Context::from_waker(std::task::Waker::noop());
-        assert!(silence.as_mut().poll(&mut context).is_pending());
+        assert_eq!(polled(&mut *stream), Poll::Pending);
     }
 
     #[test]

@@ -176,7 +176,19 @@ impl Stream for Talked {
 
 #[cfg(test)]
 mod tests {
+    use std::pin::pin;
+    use std::task::{Context, Waker};
+
     use super::*;
+
+    #[test]
+    fn a_session_s_clock_stays_where_it_is_told_and_no_wait_of_it_passes() {
+        let at = Timestamp::from_second(1_700_000_000).unwrap();
+        assert_eq!(Stopped(at).now(), at);
+        let mut waiting = pin!(Unwaited.sleep(Duration::ZERO));
+        let mut context = Context::from_waker(Waker::noop());
+        assert!(waiting.as_mut().poll(&mut context).is_pending());
+    }
 
     #[test]
     fn a_connection_says_whether_it_is_secured_and_hands_out_its_answer_as_read() {
