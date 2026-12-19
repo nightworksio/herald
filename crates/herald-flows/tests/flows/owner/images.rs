@@ -115,6 +115,7 @@ fn posted(config: &Config, answers: Vec<(&str, u16, String)>) -> usize {
     let clock = FakeClock::at(NOON);
     let ports = herald_flows::Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store: &store,
         clock: &clock,
@@ -281,7 +282,11 @@ fn an_oci_source_whose_registry_sends_its_tokens_from_an_untrusted_realm_is_a_ga
     let findings = pollster::block_on(herald_flows::online(
         &connected,
         (&FakeSigner, NOON),
-        &herald_ports::Unstreamed,
+        (
+            &herald_ports::Unstreamed,
+            &herald_testing::FakeClock::at(NOON),
+            None,
+        ),
         None,
     ));
     assert_eq!(

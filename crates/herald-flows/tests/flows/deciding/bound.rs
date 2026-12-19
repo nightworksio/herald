@@ -65,6 +65,7 @@ fn decided_of(config: &Config, connected: &Connected<Script>) -> Vec<(Slot, Stri
     let clock = FakeClock::at(NOON);
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store: &healthy(),
         clock: &clock,

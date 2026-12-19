@@ -701,6 +701,10 @@ fn a_bot_whose_tenant_names_nothing_asks_nobody_and_sends_nothing() {
     replay.finish().unwrap();
 }
 
+/// The clock each probe here is asked by, at the epoch.
+static EPOCH: std::sync::LazyLock<herald_testing::FakeClock> =
+    std::sync::LazyLock::new(|| herald_testing::FakeClock::at(Timestamp::UNIX_EPOCH));
+
 /// How each probe here asks: at the epoch, the records kept in a store.
 fn probing() -> Probing<'static> {
     Probing {
@@ -708,5 +712,7 @@ fn probing() -> Probing<'static> {
         signer: &herald_testing::FakeSigner,
         recorded: Recorded::Kept,
         now: Timestamp::UNIX_EPOCH,
+        clock: &*EPOCH,
+        timer: None,
     }
 }

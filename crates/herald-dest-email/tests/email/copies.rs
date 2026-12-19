@@ -5,13 +5,12 @@
 //! names by place alone who received it and who missed it.
 
 use herald_core::{Sent, Step};
-use herald_dest_email::{
-    Copying, Email, Gmail, Grant, List, Mailgun, Position, Recipients, hosted,
-};
+use herald_dest_email::{Copying, Email, Gmail, Grant, List, Mailgun, Position, hosted};
 use herald_ports::Unread;
 use herald_testing::ScriptedHttp;
 use jiff::SignedDuration;
 use lunarlight_http::{Request, UnansweredKind};
+use lunarlight_mail::Recipients;
 use lunarlight_secret::Secret;
 use serde_json::json;
 
@@ -258,6 +257,8 @@ fn a_step_failing_at_its_first_message_is_answered_as_one_message_is() {
             streams: &herald_ports::Unstreamed,
             signer: &herald_testing::FakeSigner,
             now: crate::common::now(),
+            clock: &herald_testing::FakeClock::at(crate::common::now()),
+            timer: None,
         },
         &Step::Post,
         &announcement,
@@ -303,6 +304,8 @@ fn sent_mentioning(email: &Email, http: &ScriptedHttp, mentioned: &[&str]) -> Se
             streams: &herald_ports::Unstreamed,
             signer: &herald_testing::FakeSigner,
             now: crate::common::now(),
+            clock: &herald_testing::FakeClock::at(crate::common::now()),
+            timer: None,
         },
         &Step::Post,
         &announcement,

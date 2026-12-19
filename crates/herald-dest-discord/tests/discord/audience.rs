@@ -279,6 +279,8 @@ fn doctor_names_the_roles_that_withhold_a_channel_its_section() {
             signer: &herald_testing::FakeSigner,
             recorded: Recorded::Kept,
             now: Timestamp::UNIX_EPOCH,
+            clock: &herald_testing::FakeClock::at(Timestamp::UNIX_EPOCH),
+            timer: None,
         },
     ));
     assert_eq!(
@@ -362,6 +364,8 @@ fn doctor_names_a_channel_that_is_no_path_segment_and_says_nothing_of_a_private_
                 signer: &herald_testing::FakeSigner,
                 recorded: Recorded::Kept,
                 now: Timestamp::UNIX_EPOCH,
+                clock: &herald_testing::FakeClock::at(Timestamp::UNIX_EPOCH),
+                timer: None,
             },
         ));
         (probes, http.asked().len())

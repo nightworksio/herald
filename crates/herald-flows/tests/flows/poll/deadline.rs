@@ -38,6 +38,7 @@ fn polled_with(
     );
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: Some(Recorded {
             run: RunKind::Poll,
             entries: &entries,

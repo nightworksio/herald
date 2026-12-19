@@ -140,6 +140,7 @@ fn queued(config: &Config, store: &Failing, answers: &[(String, u16, String)]) -
     let clock = FakeClock::at(NOON);
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store,
         clock: &clock,
@@ -228,6 +229,7 @@ fn read_with(config: &Config, forge: &Script, store: &Failing) -> Board {
     let clock = FakeClock::at(NOON);
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store,
         clock: &clock,

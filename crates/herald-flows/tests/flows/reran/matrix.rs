@@ -123,6 +123,7 @@ fn pushed(store: &Failing, script: &Script, transaction: &str, event: &Value) ->
     let clock = FakeClock::at(NOON);
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store,
         clock: &clock,

@@ -375,6 +375,7 @@ fn releasing_what_is_due_announces_what_quiet_hours_held() {
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store: &store,
         clock: &FakeClock::at(at(60)),
@@ -458,6 +459,7 @@ fn next(store: &Failing, when: jiff::Timestamp) -> Option<jiff::Timestamp> {
         signer: &FakeSigner,
         budget: Budget::UNBOUNDED,
         streams: &herald_ports::Unstreamed,
+        timer: None,
     };
     pollster::block_on(next_due(&ports))
 }

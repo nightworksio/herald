@@ -1,4 +1,39 @@
-use crate::message::{List, Position, Recipients};
+use lunarlight_mail::{Error, Mailbox, Recipients};
+
+use crate::message::{List, Position};
+
+/// `mailbox` alone, in `list`: the person a route mentions stands in `to`.
+///
+/// # Errors
+///
+/// Where Lunarlight takes no such recipients.
+pub(crate) fn alone(list: List, mailbox: &Mailbox) -> Result<Recipients, Error> {
+    let only = || vec![mailbox.clone()];
+    let (to, cc, bcc) = match list {
+        List::To | List::Mentioned => (only(), Vec::new(), Vec::new()),
+        List::Cc => (Vec::new(), only(), Vec::new()),
+        List::Bcc => (Vec::new(), Vec::new(), only()),
+    };
+    Recipients::new(to, cc, bcc)
+}
+
+/// Those `recipients` writes in its `To` and `Cc` fields, where it names
+/// any.
+fn named(recipients: &Recipients) -> Option<Recipients> {
+    Recipients::new(
+        recipients.to().to_vec(),
+        recipients.cc().to_vec(),
+        Vec::new(),
+    )
+    .ok()
+}
+
+/// Each recipient of `recipients`, by its place in the route's lists.
+fn places(recipients: &Recipients) -> impl Iterator<Item = (Position, &Mailbox)> {
+    recipients
+        .positioned()
+        .map(|(place, mailbox)| (Position::from(place), mailbox))
+}
 
 /// How each step's recipients are sent its messages.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -44,38 +79,36 @@ impl Copying {
     /// `fields_alone`.
     #[must_use]
     pub fn mailings(self, recipients: &Recipients, fields_alone: bool) -> Vec<Mailing> {
-        let all = || recipients.positioned().map(|(place, _)| place);
+        let all = || places(recipients).map(|(place, _)| place);
         match self {
             Self::Together => vec![Mailing::of(recipients.clone(), false, all())],
             Self::BlindNamed => vec![Mailing::of(recipients.clone(), true, all())],
-            Self::Separately => recipients
-                .positioned()
-                .map(|(place, mailbox)| {
-                    Mailing::of(
-                        Recipients::alone(place.list, mailbox),
+            Self::Separately => places(recipients)
+                .filter_map(|(place, mailbox)| {
+                    Some(Mailing::of(
+                        alone(place.list, mailbox).ok()?,
                         fields_alone && place.list == List::Bcc,
                         [place].into_iter(),
-                    )
+                    ))
                 })
                 .collect(),
             Self::BlindApart => {
-                let named = recipients.named().map(|named| {
-                    let places = named.positioned().map(|(place, _)| place).collect();
+                let named = named(recipients).map(|named| {
+                    let reaches = places(&named).map(|(place, _)| place).collect();
                     Mailing {
                         recipients: named,
                         blind: false,
-                        reaches: places,
+                        reaches,
                     }
                 });
-                let blind = recipients
-                    .positioned()
+                let blind = places(recipients)
                     .filter(|(place, _)| place.list == List::Bcc)
-                    .map(|(place, mailbox)| {
-                        Mailing::of(
-                            Recipients::alone(List::Bcc, mailbox),
+                    .filter_map(|(place, mailbox)| {
+                        Some(Mailing::of(
+                            alone(List::Bcc, mailbox).ok()?,
                             true,
                             [place].into_iter(),
-                        )
+                        ))
                     });
                 named.into_iter().chain(blind).collect()
             }

@@ -22,6 +22,7 @@ fn round(store: &Failing, sweeps: Vec<Swept>) -> Vec<Sweep> {
     let clock = FakeClock::at(NOON);
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store,
         clock: &clock,

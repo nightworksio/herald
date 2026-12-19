@@ -452,7 +452,7 @@ async fn findings(
                     online(
                         composed.connected(),
                         (&RingSigner::new(SystemRandom), SystemClock.now()),
-                        composed.streams(),
+                        (composed.streams(), &SystemClock, Some(&TokioTimer)),
                         running(vars).as_ref(),
                     )
                     .await,

@@ -3,22 +3,20 @@
 //! records, and what the doctor's probe asks and makes of it.
 
 use herald_core::{Announcement, Delivery, Entry, Facts, Sent, Step, Text, Waits};
-use herald_dest_email::{
-    Addressing, Email, Letter, MAILGUN_BYTES, Mailbox, Mailgun, MessageId, Recipients, hosted,
-};
+use herald_dest_email::{Addressing, Email, Letter, Mailgun, hosted, message_id};
 use herald_kinds::{Probe, Probing, Reach, Recorded, Signing};
 use herald_ports::Base;
 use herald_testing::{FakeSigner, ScriptedHttp, sample};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_http::{Headers, Method, Request, Response};
+use lunarlight_mail::vendors::{FORM_BOUNDARY as FORM, MOST_MAILGUN_BYTES as MAILGUN_BYTES};
+use lunarlight_mail::{Mailbox, Recipients};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 use crate::common::undeclared_by;
 
 const NOW: &str = "2026-11-28T12:00:00Z";
-
-const FORM: &str = "=_herald_form";
 
 fn now() -> Timestamp {
     NOW.parse().unwrap()
@@ -61,11 +59,11 @@ fn email_through(mailgun: Mailgun) -> Email {
     )
 }
 
-fn email() -> Email {
+pub(crate) fn email() -> Email {
     email_through(mailgun("eu"))
 }
 
-fn answer(status: u16, headers: &[(&str, &str)], body: &str) -> Response {
+pub(crate) fn answer(status: u16, headers: &[(&str, &str)], body: &str) -> Response {
     Response::new(
         status,
         Headers::received(headers.iter().copied()),
@@ -85,13 +83,13 @@ fn announced() -> Announcement {
     let mut announcement = sample::announcement();
     announcement.link = None;
     announcement.parts = vec![
-        Text::from_parts("-- Added the gate\n--=_herald_form".to_owned(), None),
+        Text::from_parts("-- Added the gate\n--=_form:".to_owned(), None),
         Text::from_parts("more".to_owned(), None),
     ];
     announcement
 }
 
-fn sent(email: &Email, http: &ScriptedHttp, step: &Step) -> Sent {
+pub(crate) fn sent(email: &Email, http: &ScriptedHttp, step: &Step) -> Sent {
     let announcement = announced();
     let entry = Entry::new(announcement.key);
     pollster::block_on(Reach::send(
@@ -101,6 +99,8 @@ fn sent(email: &Email, http: &ScriptedHttp, step: &Step) -> Sent {
             streams: &herald_ports::Unstreamed,
             signer: &FakeSigner,
             now: now(),
+            clock: &herald_testing::FakeClock::at(now()),
+            timer: None,
         },
         step,
         &announcement,
@@ -126,8 +126,8 @@ fn body(request: &Request) -> String {
 fn expected(part: usize, text: &str) -> String {
     let from = mailbox("herald <releases@example.org>");
     let recipients = recipients();
-    let first = MessageId::of(&sample::marker(), 0, from.address());
-    let id = MessageId::of(&sample::marker(), part, from.address());
+    let first = message_id(&sample::marker(), 0, from.address()).unwrap();
+    let id = message_id(&sample::marker(), part, from.address()).unwrap();
     Letter {
         from: &from,
         reply_to: None,
@@ -142,7 +142,8 @@ fn expected(part: usize, text: &str) -> String {
     }
     .written(262_144)
     .unwrap()
-    .message
+    .text()
+    .to_owned()
 }
 
 /// The form fields of `form`, each its name and value, split at the form's
@@ -188,10 +189,10 @@ fn a_part_is_sent_whole_as_a_form_with_every_recipient_beside_it_and_tracking_of
     );
     assert_eq!(
         header(request, "Content-Type").as_deref(),
-        Some("multipart/form-data; boundary=\"=_herald_form\"")
+        Some("multipart/form-data; boundary=\"=_form:\"")
     );
     let form = body(request);
-    let message = expected(0, "-- Added the gate\n--=_herald_form");
+    let message = expected(0, "-- Added the gate\n--=_form:");
     let named = |name: &str| -> Vec<String> {
         fields(&form)
             .into_iter()
@@ -395,6 +396,8 @@ fn probed(answers: Vec<Response>) -> (Vec<Probe>, Vec<Request>) {
             signer: &herald_testing::FakeSigner,
             recorded: Recorded::Kept,
             now: now(),
+            clock: &herald_testing::FakeClock::at(now()),
+            timer: None,
         },
     ));
     (probes, http.requests())

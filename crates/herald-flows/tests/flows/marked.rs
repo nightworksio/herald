@@ -41,6 +41,7 @@ fn an_announcement_kept_only_in_its_post_is_found_there_by_the_next_run() {
     let clock = FakeClock::at(NOON);
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store: &store,
         clock: &clock,

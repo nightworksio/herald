@@ -727,6 +727,7 @@ impl<H: Host, W: Through<H>> Keying<'_, '_, H, W> {
             clock: host.clock(),
             signer: host.signer(),
             streams: &*composed.streams,
+            timer: host.pauser(),
             budget: Budget {
                 until: self.started.until,
                 spare: work.spare,

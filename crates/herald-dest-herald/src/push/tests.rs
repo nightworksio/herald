@@ -326,6 +326,8 @@ fn a_reached_push_goes_to_the_peer_s_inbox_and_is_sent_nothing_step_by_step() {
         streams: &herald_ports::Unstreamed,
         signer: &signer,
         now: jiff::Timestamp::UNIX_EPOCH,
+        clock: &herald_testing::FakeClock::at(jiff::Timestamp::UNIX_EPOCH),
+        timer: None,
     };
     let announcement = sample::announcement();
     let entry = Entry::new(announcement.key);

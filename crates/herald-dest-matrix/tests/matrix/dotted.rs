@@ -114,6 +114,8 @@ fn a_dotted_room_is_pinned_unpinned_redacted_or_read_back_with_no_request() {
             signer: &herald_testing::FakeSigner,
             recorded: Recorded::Kept,
             now: Timestamp::UNIX_EPOCH,
+            clock: &herald_testing::FakeClock::at(Timestamp::UNIX_EPOCH),
+            timer: None,
         },
     ));
     assert_eq!(

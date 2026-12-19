@@ -150,6 +150,8 @@ fn a_reached_feed_is_published_to_by_the_flows_and_sent_nothing() {
         streams: &herald_ports::Unstreamed,
         signer: &signer,
         now: jiff::Timestamp::UNIX_EPOCH,
+        clock: &herald_testing::FakeClock::at(jiff::Timestamp::UNIX_EPOCH),
+        timer: None,
     };
     let announcement = sample::announcement();
     let entry = Entry::new(announcement.key);

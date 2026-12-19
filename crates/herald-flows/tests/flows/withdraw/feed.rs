@@ -51,6 +51,7 @@ fn announced(store: &Failing, event: &Event) -> Outcome {
         .unwrap();
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store,
         clock: &FakeClock::at(NOON),

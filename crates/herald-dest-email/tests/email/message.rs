@@ -1,14 +1,19 @@
 use herald_core::Marker;
-use herald_dest_email::{
-    AUTO_SUBMITTED, BOUNDARY, ENCODED_LINE, LINE, Letter, MOST_BYTES, MOST_RECIPIENTS, Mailbox,
-    MessageId, Oversized, QUOTED_LINE, Recipients, Unrecipiented, subject_line,
-};
+use herald_dest_email::{AUTO_SUBMITTED, Letter, MOST_BYTES, message_id, oversized, unparsed};
 use jiff::Timestamp;
+use lunarlight_mail::{
+    BOUNDARY, Kind, MOST_ENCODED_LINE as ENCODED_LINE, MOST_HEADER_LINE as LINE,
+    MOST_QUOTED_LINE as QUOTED_LINE, MOST_RECIPIENTS, Mailbox, MessageId, Recipients, one_line,
+};
 
 use crate::read::{as_lines, mailboxes, quoted_printable, read, unstructured};
 
 fn mailbox(text: &str) -> Mailbox {
     Mailbox::parse(text).expect("a mailbox")
+}
+
+fn kind(recipients: Result<Recipients, lunarlight_mail::Error>) -> Result<Recipients, Kind> {
+    recipients.map_err(|error| error.reason())
 }
 
 fn at(second: i64) -> Timestamp {
@@ -36,7 +41,7 @@ struct Fixture {
 impl Fixture {
     fn new() -> Self {
         let from = mailbox("herald <herald@example.org>");
-        let id = MessageId::of(&Marker::of(&[0x0f; 4]), 0, from.address());
+        let id = message_id(&Marker::of(&[0x0f; 4]), 0, from.address()).expect("an id");
         let recipients =
             Recipients::new(vec![mailbox("ops@example.org")], vec![], vec![]).expect("one");
         Self {
@@ -76,8 +81,8 @@ fn a_reply_is_written_with_its_alternatives_and_threading_fields_and_no_blind_co
     )
     .expect("four recipients");
     let marker = Marker::of(&[0x0f; 4]);
-    let root = MessageId::of(&marker, 0, from.address());
-    let id = MessageId::of(&marker, 1, from.address());
+    let root = message_id(&marker, 0, from.address()).expect("an id");
+    let id = message_id(&marker, 1, from.address()).expect("an id");
     let written = Letter {
         from: &from,
         reply_to: Some(&reply_to),
@@ -93,7 +98,7 @@ fn a_reply_is_written_with_its_alternatives_and_threading_fields_and_no_blind_co
     .written(MOST_BYTES)
     .expect("small");
     assert_eq!(
-        written.message,
+        written.text(),
         "Date: Sat, 28 Nov 2026 08:04:11 +0000\r\n\
          From: \"herald\" <herald@example.org>\r\n\
          Reply-To: \"Maintainers\" <maintainers@example.org>\r\n\
@@ -105,25 +110,30 @@ fn a_reply_is_written_with_its_alternatives_and_threading_fields_and_no_blind_co
          References: <0f0f0f0f@example.org>\r\n\
          Auto-Submitted: auto-generated\r\n\
          MIME-Version: 1.0\r\n\
-         Content-Type: multipart/alternative; boundary=\"=_herald\"\r\n\
+         Content-Type: multipart/alternative; boundary=\"=_alternative\"\r\n\
          \r\n\
-         --=_herald\r\n\
+         --=_alternative\r\n\
          Content-Type: text/plain; charset=utf-8\r\n\
          Content-Transfer-Encoding: quoted-printable\r\n\
          \r\n\
          Line one\r\n\
          Line two\r\n\
          \r\n\
-         --=_herald\r\n\
+         --=_alternative\r\n\
          Content-Type: text/html; charset=utf-8\r\n\
          Content-Transfer-Encoding: quoted-printable\r\n\
          \r\n\
          <p>Line one</p>\r\n\
          \r\n\
-         --=_herald--\r\n"
+         --=_alternative--\r\n"
     );
-    assert_eq!(written.sender.to_string(), "herald@example.org");
-    let to: Vec<String> = written.to.iter().map(ToString::to_string).collect();
+    assert_eq!(written.envelope().from().to_string(), "herald@example.org");
+    let to: Vec<String> = written
+        .envelope()
+        .to()
+        .iter()
+        .map(ToString::to_string)
+        .collect();
     assert_eq!(
         to,
         [
@@ -133,7 +143,7 @@ fn a_reply_is_written_with_its_alternatives_and_threading_fields_and_no_blind_co
             "hidden@example.org"
         ]
     );
-    let message = read(&written.message);
+    let message = read(written.text());
     assert_eq!(
         mailboxes(message.value("Cc")),
         [(
@@ -142,7 +152,7 @@ fn a_reply_is_written_with_its_alternatives_and_threading_fields_and_no_blind_co
         )]
     );
     assert_eq!(message.parts.len(), 2);
-    assert_eq!(BOUNDARY, "=_herald");
+    assert_eq!(BOUNDARY, "=_alternative");
     assert_eq!(AUTO_SUBMITTED, "auto-generated");
 }
 
@@ -155,7 +165,7 @@ fn a_message_without_html_is_one_plain_part_and_names_only_the_fields_it_fills()
         ..fixture.letter("Plain", "Body")
     };
     let written = letter.written(MOST_BYTES).expect("small");
-    let message = read(&written.message);
+    let message = read(written.text());
     assert_eq!(
         message.names(),
         [
@@ -169,15 +179,15 @@ fn a_message_without_html_is_one_plain_part_and_names_only_the_fields_it_fills()
             "Content-Transfer-Encoding"
         ]
     );
-    assert!(written.message.ends_with(
+    assert!(written.text().ends_with(
         "Content-Type: text/plain; charset=utf-8\r\n\
          Content-Transfer-Encoding: quoted-printable\r\n\
          \r\n\
          Body\r\n"
     ));
     assert_eq!(message.value("Message-ID"), "<0f0f0f0f@example.org>");
-    assert!(!written.message.contains("hidden"));
-    assert_eq!(written.to.len(), 1);
+    assert!(!written.text().contains("hidden"));
+    assert_eq!(written.envelope().to().len(), 1);
 }
 
 #[test]
@@ -188,7 +198,7 @@ fn a_message_is_dated_in_utc_with_a_two_digit_day() {
         blind: false,
         ..fixture.letter("Dated", "Body")
     };
-    let message = read(&december.written(MOST_BYTES).expect("small").message);
+    let message = read(december.written(MOST_BYTES).expect("small").text());
     assert_eq!(message.value("Date"), "Tue, 01 Dec 2026 00:00:00 +0000");
 }
 
@@ -196,21 +206,15 @@ fn a_message_is_dated_in_utc_with_a_two_digit_day() {
 fn a_message_longer_than_its_bound_is_refused_by_its_length_alone() {
     let fixture = Fixture::new();
     let letter = fixture.letter("Bounded", "Body");
-    let length = letter.written(MOST_BYTES).expect("small").message.len();
+    let length = letter.written(MOST_BYTES).expect("small").text().len();
     assert_eq!(
-        letter.written(length).expect("at its bound").message.len(),
+        letter.written(length).expect("at its bound").text().len(),
         length
     );
     let refused = letter.written(length - 1).expect_err("one byte over");
+    assert_eq!(refused.sizes(), Some((length, length - 1)));
     assert_eq!(
-        refused,
-        Oversized {
-            bytes: length,
-            most: length - 1
-        }
-    );
-    assert_eq!(
-        refused.to_string(),
+        oversized(&refused),
         format!(
             "the message would be {length} bytes, more than the {} its route allows",
             length - 1
@@ -227,8 +231,8 @@ fn recipients_name_at_least_one_and_at_most_a_hundred_addresses_each_once() {
             .collect()
     };
     assert_eq!(
-        Recipients::new(vec![], vec![], vec![]),
-        Err(Unrecipiented::None)
+        kind(Recipients::new(vec![], vec![], vec![])),
+        Err(Kind::NoRecipient)
     );
     let most = Recipients::new(
         many(MOST_RECIPIENTS - 2),
@@ -242,28 +246,28 @@ fn recipients_name_at_least_one_and_at_most_a_hundred_addresses_each_once() {
         [mailbox("x@example.org"), mailbox("y@example.org")]
     );
     assert_eq!(
-        Recipients::new(
+        kind(Recipients::new(
             many(MOST_RECIPIENTS),
             vec![],
             vec![mailbox("x@example.org")]
-        ),
-        Err(Unrecipiented::Many)
+        )),
+        Err(Kind::TooManyRecipients)
     );
     assert_eq!(
-        Recipients::new(
+        kind(Recipients::new(
             vec![mailbox("A <a@Example.org>")],
             vec![],
             vec![mailbox("a@example.ORG")]
-        ),
-        Err(Unrecipiented::Twice)
+        )),
+        Err(Kind::RepeatedRecipient)
     );
     assert_eq!(
-        Recipients::new(
+        kind(Recipients::new(
             vec![],
             vec![mailbox("a@example.org"), mailbox("a@example.org")],
             vec![]
-        ),
-        Err(Unrecipiented::Twice)
+        )),
+        Err(Kind::RepeatedRecipient)
     );
     let cased = Recipients::new(
         vec![mailbox("A@example.org")],
@@ -277,19 +281,19 @@ fn recipients_name_at_least_one_and_at_most_a_hundred_addresses_each_once() {
     assert_eq!(MOST_RECIPIENTS, 100);
     for (why, said) in [
         (
-            Unrecipiented::None,
+            Recipients::new(vec![], vec![], vec![]),
             "names no recipient: give `to`, `cc` or `bcc` at least one address",
         ),
         (
-            Unrecipiented::Many,
+            Recipients::new(many(MOST_RECIPIENTS + 1), vec![], vec![]),
             "names more than the 100 recipients every mail server takes in one message",
         ),
         (
-            Unrecipiented::Twice,
+            Recipients::new(many(1), many(1), vec![]),
             "names one address twice among `to`, `cc` and `bcc`",
         ),
     ] {
-        assert_eq!(why.to_string(), said);
+        assert_eq!(unparsed(&why.expect_err("refused")), said);
     }
 }
 
@@ -298,12 +302,45 @@ fn a_message_id_names_its_part_after_the_announcement_s_marker_at_the_sender_s_d
     let from = mailbox("a@lists.example.org");
     let marker = Marker::of(&[0xab, 0xcd]);
     assert_eq!(
-        MessageId::of(&marker, 0, from.address()).to_string(),
+        message_id(&marker, 0, from.address())
+            .expect("an id")
+            .to_string(),
         "<abcd@lists.example.org>"
     );
     assert_eq!(
-        MessageId::of(&marker, 2, from.address()).as_str(),
+        message_id(&marker, 2, from.address())
+            .expect("an id")
+            .as_str(),
         "abcd.2@lists.example.org"
+    );
+}
+
+#[test]
+fn a_message_of_an_empty_subject_writes_no_subject_field() {
+    let fixture = Fixture::new();
+    for subject in ["", " \t\r\n"] {
+        let written = fixture
+            .letter(subject, "Body")
+            .written(MOST_BYTES)
+            .expect("small");
+        assert!(
+            !read(written.text()).names().contains(&"Subject"),
+            "{subject:?}"
+        );
+    }
+}
+
+#[test]
+fn an_announcement_whose_marker_is_empty_has_no_message_id() {
+    let from = mailbox("a@example.org");
+    let empty = Marker::of(&[]);
+    assert_eq!(
+        message_id(&empty, 0, from.address()).map_err(|error| error.reason()),
+        Err(Kind::BadMessageId)
+    );
+    assert_eq!(
+        message_id(&empty, 1, from.address()).map_err(|error| error.reason()),
+        Err(Kind::BadMessageId)
     );
 }
 
@@ -317,7 +354,7 @@ fn a_subject_is_one_line_with_no_control_character() {
         ("\u{7f}\u{9b}", ""),
         ("", ""),
     ] {
-        assert_eq!(subject_line(title), line, "{title:?}");
+        assert_eq!(one_line(title), line, "{title:?}");
     }
 }
 
@@ -329,7 +366,7 @@ fn a_long_plain_subject_folds_between_its_words_within_78_characters() {
         .letter(&subject, "Body")
         .written(MOST_BYTES)
         .expect("small");
-    let folded = field_lines(&written.message, "Subject");
+    let folded = field_lines(written.text(), "Subject");
     assert!(folded.len() > 3, "{folded:?}");
     assert!(
         folded
@@ -337,10 +374,7 @@ fn a_long_plain_subject_folds_between_its_words_within_78_characters() {
             .all(|line| line.len() <= LINE && !line.contains("=?")),
         "{folded:?}"
     );
-    assert_eq!(
-        unstructured(read(&written.message).value("Subject")),
-        subject
-    );
+    assert_eq!(unstructured(read(written.text()).value("Subject")), subject);
 }
 
 #[test]
@@ -363,7 +397,7 @@ fn a_subject_is_encoded_where_it_is_not_plain_ascii_or_reads_as_an_encoded_word_
             .letter(subject, "Body")
             .written(MOST_BYTES)
             .expect("small");
-        let message = read(&written.message);
+        let message = read(written.text());
         let value = message.value("Subject");
         assert_eq!(
             value.starts_with("=?UTF-8?Q?"),
@@ -371,7 +405,7 @@ fn a_subject_is_encoded_where_it_is_not_plain_ascii_or_reads_as_an_encoded_word_
             "{subject:?}: {value}"
         );
         assert_eq!(unstructured(value), subject, "{subject:?}");
-        let head = written.message.split("\r\n\r\n").next().expect("a header");
+        let head = written.text().split("\r\n\r\n").next().expect("a header");
         for line in head.split("\r\n") {
             assert!(
                 line.len()
@@ -407,7 +441,7 @@ fn a_name_is_quoted_where_it_is_plain_and_fits_a_line_and_encoded_where_not() {
         }
         .written(MOST_BYTES)
         .expect("small");
-        let message = read(&written.message);
+        let message = read(written.text());
         assert_eq!(message.value("From").starts_with('"'), quoted, "{name}");
         assert_eq!(
             mailboxes(message.value("From")),
@@ -430,9 +464,9 @@ fn many_recipients_fold_after_their_commas() {
     }
     .written(MOST_BYTES)
     .expect("small");
-    let head = written.message.split("\r\n\r\n").next().expect("a header");
+    let head = written.text().split("\r\n\r\n").next().expect("a header");
     assert!(head.split("\r\n").all(|line| line.len() <= LINE));
-    let seen = mailboxes(read(&written.message).value("To"));
+    let seen = mailboxes(read(written.text()).value("To"));
     let meant: Vec<_> = to
         .iter()
         .map(|mailbox| {
@@ -475,15 +509,15 @@ fn a_body_is_quoted_printable_within_76_characters_a_line_and_reads_back_line_fo
             format!("{}=\r\n{}", "=3D".repeat(25), "=3D".repeat(15)),
         ),
         (
-            "--=_herald\r\n--=_herald--",
-            "--=3D_herald\r\n--=3D_herald--".to_owned(),
+            "--=_alternative\r\n--=_alternative--",
+            "--=3D_alternative\r\n--=3D_alternative--".to_owned(),
         ),
     ] {
         let written = fixture
             .letter("S", text)
             .written(MOST_BYTES)
             .expect("small");
-        let body = written.message.split_once("\r\n\r\n").expect("a body").1;
+        let body = written.text().split_once("\r\n\r\n").expect("a body").1;
         assert_eq!(body, format!("{encoded}\r\n"), "{text:?}");
         assert!(
             body.split("\r\n").all(|line| line.len() <= QUOTED_LINE),
@@ -503,8 +537,8 @@ fn encoded_words_fill_the_room_left_on_their_line_and_fold_only_where_none_is_le
         )
         .written(MOST_BYTES)
         .expect("small");
-    let message = read(&written.message);
-    let subject = field_lines(&written.message, "Subject");
+    let message = read(written.text());
+    let subject = field_lines(written.text(), "Subject");
     assert_eq!(
         subject,
         [
@@ -531,7 +565,7 @@ fn encoded_words_fill_the_room_left_on_their_line_and_fold_only_where_none_is_le
     }
     .written(MOST_BYTES)
     .expect("small");
-    let to = field_lines(&written.message, "To");
+    let to = field_lines(written.text(), "To");
     assert_eq!(
         to,
         [
@@ -549,7 +583,7 @@ fn each_line_folds_at_its_exact_limit_and_an_encoded_word_fills_its_room_exactly
             .letter(subject, "B")
             .written(MOST_BYTES)
             .expect("small");
-        field_lines(&written.message, "Subject")
+        field_lines(written.text(), "Subject")
             .iter()
             .map(|line| (*line).to_owned())
             .collect::<Vec<_>>()
@@ -583,10 +617,16 @@ fn each_line_folds_at_its_exact_limit_and_an_encoded_word_fills_its_room_exactly
     .written(MOST_BYTES)
     .expect("small");
     assert_eq!(
-        field_lines(&written.message, "To"),
+        field_lines(written.text(), "To"),
         [
             "To: \"Plain\" <watcher-number-ones@lists.example.org>,",
             " =?UTF-8?Q?Zo=C3=AB?= <z@example.org>",
         ]
     );
+}
+
+#[test]
+fn an_error_of_no_size_is_said_as_lunarlight_says_it() {
+    let error = MessageId::new("", "example.org").unwrap_err();
+    assert_eq!(oversized(&error), error.to_string());
 }

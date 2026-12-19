@@ -23,6 +23,7 @@ fn heard(config: &Config, event: &Event) -> Vec<Noted> {
         .hearing(heard.clone());
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store: &store,
         clock: &FakeClock::at(NOON),

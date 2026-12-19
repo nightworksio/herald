@@ -5,15 +5,14 @@
 use std::fmt::Debug;
 
 use herald_core::{Announcement, Chore, Delivery, Entry, Facts, Sent, Step, Text, Waits};
-use herald_dest_email::{
-    Addressing, Credentials, Email, Letter, Mailbox, MessageId, Recipients, Ses, regional,
-};
+use herald_dest_email::{Addressing, Credentials, Email, Letter, Ses, message_id, regional};
 use herald_kinds::{Audience, Probe, Probing, Reach, Recorded, Signing};
 use herald_ports::Base;
 use herald_testing::{FakeSigner, ScriptedHttp, sample};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_crypto::encode_base64;
 use lunarlight_http::{Headers, Method, Request, Response};
+use lunarlight_mail::{Mailbox, Recipients};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
@@ -57,7 +56,7 @@ fn email_through(ses: Ses, most: usize) -> Email {
     )
 }
 
-fn email() -> Email {
+pub(crate) fn email() -> Email {
     email_through(regional_ses(), 262_144)
 }
 
@@ -73,7 +72,7 @@ fn ok(body: &Value) -> Response {
     }
 }
 
-fn refused(status: u16, headers: &[(&str, &str)], body: &str) -> Response {
+pub(crate) fn refused(status: u16, headers: &[(&str, &str)], body: &str) -> Response {
     Response::new(
         status,
         Headers::received(headers.iter().copied()),
@@ -81,7 +80,12 @@ fn refused(status: u16, headers: &[(&str, &str)], body: &str) -> Response {
     )
 }
 
-fn sent(email: &Email, http: &ScriptedHttp, step: &Step, announcement: &Announcement) -> Sent {
+pub(crate) fn sent(
+    email: &Email,
+    http: &ScriptedHttp,
+    step: &Step,
+    announcement: &Announcement,
+) -> Sent {
     let signer = FakeSigner;
     let entry = Entry::new(announcement.key);
     pollster::block_on(Reach::send(
@@ -91,6 +95,8 @@ fn sent(email: &Email, http: &ScriptedHttp, step: &Step, announcement: &Announce
             streams: &herald_ports::Unstreamed,
             signer: &signer,
             now: now(),
+            clock: &herald_testing::FakeClock::at(now()),
+            timer: None,
         },
         step,
         announcement,
@@ -122,8 +128,8 @@ fn expected(part: usize, (text, html): (&str, &str)) -> String {
     let from = mailbox("herald <releases@example.org>");
     let reply_to = mailbox("desk@example.org");
     let recipients = recipients();
-    let first = MessageId::of(&sample::marker(), 0, from.address());
-    let id = MessageId::of(&sample::marker(), part, from.address());
+    let first = message_id(&sample::marker(), 0, from.address()).unwrap();
+    let id = message_id(&sample::marker(), part, from.address()).unwrap();
     Letter {
         from: &from,
         reply_to: Some(&reply_to),
@@ -138,7 +144,8 @@ fn expected(part: usize, (text, html): (&str, &str)) -> String {
     }
     .written(262_144)
     .unwrap()
-    .message
+    .text()
+    .to_owned()
 }
 
 fn data(body: &Value) -> &str {
@@ -147,11 +154,11 @@ fn data(body: &Value) -> &str {
 
 const LINK: &str = "https://github.com/nightworksio/php-mutation-gate/releases/tag/v0.1.0";
 
-fn type_named(named: &str) -> [(&'static str, &str); 1] {
+pub(crate) fn type_named(named: &str) -> [(&'static str, &str); 1] {
     [("x-amzn-ErrorType", named)]
 }
 
-fn announced() -> Announcement {
+pub(crate) fn announced() -> Announcement {
     let mut announcement = sample::announcement();
     announcement.parts = vec![
         Text::from_parts(
@@ -225,11 +232,12 @@ fn a_later_part_replies_to_the_first_and_carries_no_link() {
     let bodies = http.bodies();
     let later = expected(1, ("- more", "<ul><li>more</li></ul>"));
     assert_eq!(data(&bodies[1]), encode_base64(later.as_bytes()));
-    let first = MessageId::of(
+    let first = message_id(
         &sample::marker(),
         0,
         mailbox("releases@example.org").address(),
-    );
+    )
+    .unwrap();
     assert!(
         later.contains(&format!("In-Reply-To:\r\n {first}\r\n")),
         "{later}"
@@ -291,6 +299,7 @@ fn a_request_is_signed_for_the_region_s_ses_with_the_key_s_id_alone_shown() {
         header(plain, "Content-Type").as_deref(),
         Some("application/json")
     );
+    assert_eq!(header(plain, "Accept").as_deref(), Some("application/json"));
     assert_eq!(
         header(plain, "X-Amz-Date").as_deref(),
         Some("20261128T120000Z")
@@ -298,14 +307,15 @@ fn a_request_is_signed_for_the_region_s_ses_with_the_key_s_id_alone_shown() {
     let authorization = header(plain, "Authorization").unwrap();
     assert!(
         authorization.starts_with(
-            "AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261128/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature="
+            "AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20261128/eu-west-1/ses/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature="
         ),
         "{authorization}"
     );
     assert_eq!(header(plain, "X-Amz-Security-Token"), None);
     let authorization = header(signed, "Authorization").unwrap();
     assert!(
-        authorization.contains("SignedHeaders=content-type;host;x-amz-date;x-amz-security-token,"),
+        authorization
+            .contains("SignedHeaders=accept;content-type;host;x-amz-date;x-amz-security-token,"),
         "{authorization}"
     );
     assert_eq!(
@@ -508,6 +518,8 @@ fn probed(answers: Vec<Response>) -> (Vec<Probe>, Vec<Request>) {
             signer: &herald_testing::FakeSigner,
             recorded: Recorded::Kept,
             now: now(),
+            clock: &herald_testing::FakeClock::at(now()),
+            timer: None,
         },
     ));
     (probes, http.requests())
@@ -654,6 +666,8 @@ fn a_key_id_no_header_can_carry_sends_nothing_and_says_why() {
             signer: &herald_testing::FakeSigner,
             recorded: Recorded::Kept,
             now: now(),
+            clock: &herald_testing::FakeClock::at(now()),
+            timer: None,
         },
     ));
     assert_eq!(probes, [Probe::Credential(why.to_owned())]);

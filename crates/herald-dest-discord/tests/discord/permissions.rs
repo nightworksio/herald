@@ -102,6 +102,8 @@ fn probed(
             signer: &herald_testing::FakeSigner,
             recorded,
             now: Timestamp::UNIX_EPOCH,
+            clock: &herald_testing::FakeClock::at(Timestamp::UNIX_EPOCH),
+            timer: None,
         },
     ));
     let asked = http.asked().into_iter().map(|(url, _)| url).collect();
@@ -591,6 +593,8 @@ fn doctor_does_not_check_a_thread_nor_a_bot_discord_does_not_name() {
             signer: &herald_testing::FakeSigner,
             recorded: plain.1,
             now: Timestamp::UNIX_EPOCH,
+            clock: &herald_testing::FakeClock::at(Timestamp::UNIX_EPOCH),
+            timer: None,
         },
     ));
     assert_eq!(
@@ -614,6 +618,8 @@ fn doctor_does_not_check_a_thread_nor_a_bot_discord_does_not_name() {
             signer: &herald_testing::FakeSigner,
             recorded: plain.1,
             now: Timestamp::UNIX_EPOCH,
+            clock: &herald_testing::FakeClock::at(Timestamp::UNIX_EPOCH),
+            timer: None,
         },
     ));
     assert!(matches!(dotted.get(1), Some(Probe::Said(_))));

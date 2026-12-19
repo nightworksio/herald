@@ -43,6 +43,7 @@ fn read(name: Option<&str>) -> Read {
     let store = healthy();
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store: &store,
         clock: &clock,
@@ -112,6 +113,7 @@ fn branches(script: &Script, asked: &[(&str, Printed)]) -> Vec<Said> {
     let store = healthy();
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store: &store,
         clock: &clock,
@@ -206,6 +208,7 @@ fn a_queue_whose_source_s_installation_token_is_not_minted_has_its_branch_unread
     let store = healthy();
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store: &store,
         clock: &clock,

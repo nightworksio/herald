@@ -4,14 +4,15 @@
 
 use herald_core::{Delivery, Facts, Sent};
 use herald_dest_email::{
-    Addresses, Addressing, Auth, DestinationOptions, EXCHANGE, Email, EmailKind, GRAPH_NOTE,
-    Garbled, Mailbox, Recipients, RouteOptions,
+    Addresses, Addressing, DestinationOptions, EXCHANGE, Email, EmailKind, GRAPH_NOTE, LONGER,
+    Login, RouteOptions, Smtp, port,
 };
 use herald_kinds::{DestinationConfig, DestinationKind, Placed, Probe, Probing, Reach, Recorded};
 use herald_oauth::microsoft::Cloud;
 use herald_ports::Opening;
 use herald_testing::{FakeSigner, ScriptedHttp, ScriptedStreams};
 use lunarlight_http::{Headers, Response};
+use lunarlight_mail::{Mailbox, Mechanism, Recipients};
 use lunarlight_secret::Secret;
 use serde_json::json;
 
@@ -19,11 +20,13 @@ use crate::common::{
     addressed, body, dial, email_through, field, mailbox, minted, named, now, token, undeclared_by,
 };
 use crate::smtp::{
-    GREETED, OFFERS, OK, decoded, microsoft, password, plain, sent_through, server, session,
+    GREETED, OFFERS, OK, UNREADABLE, decoded, microsoft, password, plain, sent_through, server,
+    session,
 };
 
-fn login() -> Auth {
-    Auth::Login {
+fn login() -> Login {
+    Login::Password {
+        mechanism: Mechanism::Login,
         username: "herald".to_owned(),
         password: password(),
     }
@@ -31,6 +34,32 @@ fn login() -> Auth {
 
 fn refused(why: &str) -> Sent {
     Sent::Refused(why.to_owned())
+}
+
+#[test]
+fn a_password_plain_cannot_carry_is_refused_before_any_connection() {
+    let held = Login::Password {
+        mechanism: Mechanism::Plain,
+        username: "herald".to_owned(),
+        password: Secret::named("SMTP_PASSWORD", "va\0lue"),
+    };
+    let (sent, kept) = session(server(Opening::Tls, held), &[]);
+    assert_eq!(
+        sent,
+        refused("the user name or the password holds a character its mechanism cannot carry")
+    );
+    assert_eq!(kept, [] as [String; 0]);
+}
+
+#[test]
+fn a_reply_sent_before_herald_asked_for_it_ends_the_session() {
+    let early = format!("{GREETED}{OFFERS}");
+    let (sent, kept) = session(server(Opening::Tls, plain()), &[&early, "221\r\n"]);
+    assert_eq!(
+        sent,
+        refused("the SMTP server sent a reply nothing asked for")
+    );
+    assert_eq!(kept, ["open smtp.example.org:465 Tls", "closed"]);
 }
 
 #[test]
@@ -44,12 +73,12 @@ fn each_answer_out_of_turn_ends_the_session_named_by_its_stage() {
         refused("the SMTP server answered EHLO, answering 502 5.5.1")
     );
     let (sent, _) = session(server(Opening::Tls, plain()), &[GREETED, "250x\r\n"]);
-    assert_eq!(sent, refused(Garbled::Unreadable.why()));
+    assert_eq!(sent, refused(UNREADABLE));
     let (sent, kept) = session(
         server(Opening::Tls, plain()),
         &[GREETED, OFFERS, "HTTP/1.1 400\r\n"],
     );
-    assert_eq!(sent, refused(Garbled::Unreadable.why()));
+    assert_eq!(sent, refused(UNREADABLE));
     assert!(kept[2].starts_with("C: AUTH PLAIN "), "{kept:?}");
     let (sent, _) = session(
         server(Opening::Tls, login()),
@@ -73,11 +102,163 @@ fn each_answer_out_of_turn_ends_the_session_named_by_its_stage() {
         server(Opening::Tls, plain()),
         &[&String::from_utf8(long).unwrap()],
     );
-    assert_eq!(sent, refused(Garbled::Longer.why()));
+    assert_eq!(sent, refused(LONGER));
     assert_eq!(
-        Garbled::Longer.why(),
+        LONGER,
         "the SMTP server answered with a reply longer than herald reads"
     );
+}
+
+#[test]
+fn a_refusal_of_the_greeting_starttls_mail_from_or_data_is_named_by_its_stage() {
+    let (sent, _) = session(
+        server(Opening::Tls, plain()),
+        &["554 5.3.2 busy\r\n", "221\r\n"],
+    );
+    assert_eq!(
+        sent,
+        refused("the SMTP server greeted herald, answering 554 5.3.2")
+    );
+    let (sent, _) = session(
+        server(Opening::StartTls, plain()),
+        &[
+            GREETED,
+            "250-smtp.example.org\r\n250 STARTTLS\r\n",
+            "501 5.5.4 no\r\n",
+            "221\r\n",
+        ],
+    );
+    assert_eq!(
+        sent,
+        refused("the SMTP server answered STARTTLS, answering 501 5.5.4")
+    );
+    let (sent, _) = session(
+        server(Opening::Tls, plain()),
+        &[
+            GREETED,
+            OFFERS,
+            "235\r\n",
+            OK,
+            OK,
+            OK,
+            OK,
+            OK,
+            "554 5.3.4 no\r\n",
+            "221\r\n",
+        ],
+    );
+    assert_eq!(
+        sent,
+        refused("the SMTP server answered DATA, answering 554 5.3.4")
+    );
+    let (sent, _) = session(
+        server(Opening::Tls, plain()),
+        &[GREETED, OFFERS, "235\r\n", "550 5.7.1 no\r\n", "221\r\n"],
+    );
+    assert_eq!(
+        sent,
+        refused("the SMTP server answered MAIL FROM, answering 550 5.7.1")
+    );
+    let (sent, _) = session(
+        server(Opening::Tls, plain()),
+        &[
+            GREETED,
+            OFFERS,
+            "235\r\n",
+            OK,
+            OK,
+            OK,
+            OK,
+            OK,
+            "354\r\n",
+            "554 5.7.1 no\r\n",
+            "221\r\n",
+        ],
+    );
+    assert_eq!(
+        sent,
+        refused("the SMTP server answered the message, answering 554 5.7.1")
+    );
+}
+
+#[test]
+fn a_reply_read_in_pieces_is_read_whole() {
+    let (sent, _) = session(
+        server(Opening::Tls, plain()),
+        &[
+            "220 smtp.exam",
+            "ple.org ESMTP\r\n",
+            OFFERS,
+            "235\r\n",
+            OK,
+            OK,
+            OK,
+            OK,
+            OK,
+            "354\r\n",
+            OK,
+            "221\r\n",
+        ],
+    );
+    assert_eq!(sent, Sent::Landed(Facts::default()));
+}
+
+#[test]
+fn a_greeting_no_server_takes_sends_nothing_and_probes_nothing() {
+    const GREETS: &str =
+        "the name the client greets with is neither a host name nor an address literal";
+    let smtp = Smtp::new(
+        "smtp.example.org",
+        port(Opening::Tls),
+        Opening::Tls,
+        "not a host",
+        plain(),
+    );
+    let email = email_through(smtp);
+    let streams = ScriptedStreams::new(&[]);
+    assert_eq!(
+        sent_through(&email, &streams, &ScriptedHttp::new(Vec::new())),
+        refused(GREETS)
+    );
+    assert_eq!(
+        probed(&email, &streams, &ScriptedHttp::new(Vec::new())),
+        [Probe::Credential(GREETS.to_owned())]
+    );
+    assert_eq!(streams.kept(), [] as [String; 0]);
+}
+
+#[test]
+fn a_session_reads_the_whole_answer_to_quit_before_the_next_session_is_greeted() {
+    let streams = ScriptedStreams::new(&[
+        GREETED,
+        "502 5.5.1 no\r\n",
+        "22",
+        "1\r\n",
+        "554 5.3.2 busy\r\n",
+        "221\r\n",
+    ]);
+    let email = email_through(server(Opening::Tls, plain()));
+    let http = ScriptedHttp::new(Vec::new());
+    assert_eq!(
+        sent_through(&email, &streams, &http),
+        refused("the SMTP server answered EHLO, answering 502 5.5.1")
+    );
+    assert_eq!(
+        sent_through(&email, &streams, &http),
+        refused("the SMTP server greeted herald, answering 554 5.3.2")
+    );
+}
+
+#[test]
+fn a_plain_session_signs_in_without_tls() {
+    let (sent, kept) = session(
+        server(Opening::Plain, plain()),
+        &[
+            GREETED, OFFERS, "235\r\n", OK, OK, OK, OK, OK, "354\r\n", OK, "221\r\n",
+        ],
+    );
+    assert_eq!(sent, Sent::Landed(Facts::default()));
+    assert!(kept[2].starts_with("C: AUTH PLAIN "), "{kept:?}");
 }
 
 #[test]
@@ -174,6 +355,8 @@ fn probed(email: &Email, streams: &ScriptedStreams, http: &ScriptedHttp) -> Vec<
         Probing {
             recorded: Recorded::Kept,
             now: now(),
+            clock: &herald_testing::FakeClock::at(now()),
+            timer: Some(&herald_testing::FakeTimer::default()),
             signer: &FakeSigner,
             streams,
         },
@@ -286,6 +469,8 @@ fn a_table_reaches_its_server_signing_in_by_login_or_by_google_s_token() {
         herald_kinds::Signing {
             signer: &FakeSigner,
             now: now(),
+            clock: &herald_testing::FakeClock::at(now()),
+            timer: Some(&herald_testing::FakeTimer::default()),
             streams: &streams,
         },
         &herald_core::Step::Post,

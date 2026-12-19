@@ -118,6 +118,7 @@ fn a_public_route_is_shown_the_load_of_the_public_rows_alone() {
     let clock = FakeClock::at(NOON);
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store: &store,
         clock: &clock,
@@ -185,6 +186,7 @@ fn swept(
     let clock = FakeClock::at(NOON);
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store: &store,
         clock: &clock,
@@ -298,6 +300,7 @@ fn routes_shown_the_same_rows_are_parted_so_the_private_one_alone_is_shown_a_for
     let clock = FakeClock::at(NOON);
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store: &store,
         clock: &clock,

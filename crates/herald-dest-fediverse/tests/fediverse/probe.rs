@@ -41,6 +41,8 @@ fn probed(route: RouteOptions, http: &Replay) -> Vec<Probe> {
             signer: &herald_testing::FakeSigner,
             recorded: Recorded::Kept,
             now: Timestamp::UNIX_EPOCH,
+            clock: &herald_testing::FakeClock::at(Timestamp::UNIX_EPOCH),
+            timer: None,
         },
     ));
     http.finish().unwrap();

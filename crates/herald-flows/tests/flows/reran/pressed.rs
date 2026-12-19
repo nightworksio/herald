@@ -197,6 +197,7 @@ fn answered_over<G: Signer + Sealer + Random>(
     let entries = herald_flows::Entries::default();
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: Some(herald_flows::Recorded {
             run: herald_core::RunKind::Server,
             entries: &entries,
@@ -694,6 +695,7 @@ fn buttons(config: &Config, event: &herald_core::Event) -> (Vec<String>, Offer) 
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store: &store,
         clock: &FakeClock::at(NOON),

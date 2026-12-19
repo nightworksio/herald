@@ -1,6 +1,10 @@
 use herald_core::Marker;
-use herald_dest_email::{AddrSpec, Letter, MOST_BYTES, Mailbox, MessageId, Recipients, Unparsed};
+use herald_dest_email::{Letter, MOST_BYTES, message_id};
 use jiff::Timestamp;
+use lunarlight_mail::vendors::{Api, Extras};
+use lunarlight_mail::{Address, Kind, Mailbox, MessageId, Recipients};
+use lunarlight_secret::Secret;
+use serde_json::Value;
 
 use crate::judge::{Given, judge};
 use crate::read::{mailboxes, read, unstructured};
@@ -22,8 +26,8 @@ const ATTACKS: &[&str] = &[
     "=?UTF-8?B?eA0KQmNjOiB2aWN0aW1AZXhhbXBsZS5vcmc=?=",
     "x\r\nTo: victim@example.org, <victim@example.org>",
     "x\r\nContent-Type: text/html\r\n\r\n<script>",
-    "\r\n--=_herald\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<p>added</p>\r\n--=_herald--\r\n",
-    "--=_herald--",
+    "\r\n--=_alternative\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<p>added</p>\r\n--=_alternative--\r\n",
+    "--=_alternative--",
     "\r\n.\r\nMAIL FROM:<victim@example.org>\r\n",
 ];
 
@@ -58,7 +62,7 @@ fn a_subject_carrying_a_line_break_is_one_line_and_names_no_one() {
         vec![],
     )
     .expect("one");
-    let id = MessageId::of(&Marker::of(&[1]), 0, from.address());
+    let id = message_id(&Marker::of(&[1]), 0, from.address()).expect("an id");
     for attack in ATTACKS {
         let written = Letter {
             from: &from,
@@ -74,14 +78,14 @@ fn a_subject_carrying_a_line_break_is_one_line_and_names_no_one() {
         }
         .written(MOST_BYTES)
         .expect("small");
-        let head = written.message.split("\r\n\r\n").next().expect("a header");
+        let head = written.text().split("\r\n\r\n").next().expect("a header");
         assert!(
             head.split("\r\n").all(
                 |line| !line.starts_with("Bcc") && !line.starts_with("Content-Type: text/html")
             ),
             "{attack:?}: {head}"
         );
-        let message = read(&written.message);
+        let message = read(written.text());
         assert_eq!(
             message.names().iter().filter(|name| **name == "To").count(),
             1
@@ -92,10 +96,12 @@ fn a_subject_carrying_a_line_break_is_one_line_and_names_no_one() {
         );
         assert!(!unstructured(message.value("Subject")).contains(['\r', '\n']));
         assert_eq!(
-            written.to,
-            [AddrSpec::parse("to@example.org").expect("an address")]
+            written.envelope().to(),
+            [Address::parse("to@example.org").expect("an address")]
         );
-        let parts = Letter {
+        let parent = MessageId::parse(attack).ok();
+        assert_eq!(parent, None, "{attack:?}");
+        let message = Letter {
             from: &from,
             reply_to: None,
             recipients: &recipients,
@@ -103,15 +109,31 @@ fn a_subject_carrying_a_line_break_is_one_line_and_names_no_one() {
             text: "Body",
             html: None,
             id: &id,
-            replying: None,
+            replying: parent.as_ref(),
             date: Timestamp::UNIX_EPOCH,
             blind: false,
         }
-        .parts(Some(attack));
-        assert!(!parts.subject.contains(char::is_control), "{attack:?}");
+        .message()
+        .expect("a message");
+        let request = Api::resend(Secret::named("RESEND_API_KEY", "r".repeat(36)))
+            .expect("a key")
+            .request(&message, &Extras::new())
+            .expect("a request");
+        let parts: Value = serde_json::from_slice(&request.body).expect("JSON");
+        assert!(
+            !parts["subject"]
+                .as_str()
+                .expect("a subject")
+                .contains(char::is_control),
+            "{attack:?}"
+        );
         assert_eq!(
-            (parts.to, parts.bcc, parts.headers.len()),
-            (vec!["to@example.org".to_owned()], Vec::<String>::new(), 1),
+            (
+                parts["to"].clone(),
+                parts.get("bcc").cloned(),
+                parts["headers"].as_object().map(serde_json::Map::len)
+            ),
+            (serde_json::json!(["to@example.org"]), None, Some(1)),
             "{attack:?}"
         );
     }
@@ -119,25 +141,26 @@ fn a_subject_carrying_a_line_break_is_one_line_and_names_no_one() {
 
 #[test]
 fn no_address_or_display_name_carrying_a_line_break_or_a_second_address_is_taken() {
-    let address = AddrSpec::parse("a@example.org").expect("an address");
+    let address = Address::parse("a@example.org").expect("an address");
     for attack in ATTACKS {
-        assert!(AddrSpec::parse(attack).is_err(), "{attack:?}");
+        assert!(Address::parse(attack).is_err(), "{attack:?}");
         assert!(
             Mailbox::parse(&format!("Name <{attack}>")).is_err(),
             "{attack:?}"
         );
         if attack.contains(char::is_control) {
             assert_eq!(
-                Mailbox::parse(&format!("{attack} <a@example.org>")),
-                Err(Unparsed::Control)
+                Mailbox::parse(&format!("{attack} <a@example.org>"))
+                    .map_err(|error| error.reason()),
+                Err(Kind::Control)
             );
         }
         if attack.contains(|character: char| {
             character.is_control() || matches!(character, '\u{2028}' | '<' | '>')
         }) {
             assert_eq!(
-                Mailbox::new(Some(attack), address.clone()),
-                Err(Unparsed::Name),
+                Mailbox::new(Some(attack), address.clone()).map_err(|error| error.reason()),
+                Err(Kind::BadName),
                 "{attack:?}"
             );
         }
@@ -153,7 +176,7 @@ fn no_address_or_display_name_carrying_a_line_break_or_a_second_address_is_taken
         "a(comment)@example.org",
         "\"a@b\"@example.org",
     ] {
-        assert!(AddrSpec::parse(attack).is_err(), "{attack:?}");
+        assert!(Address::parse(attack).is_err(), "{attack:?}");
         assert!(Mailbox::parse(attack).is_err(), "{attack:?}");
     }
 }

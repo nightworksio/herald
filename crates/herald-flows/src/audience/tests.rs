@@ -35,6 +35,7 @@ fn a_route_this_run_does_not_reach_is_withheld_the_section_with_no_request() {
     );
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store: &store,
         clock: &clock,
