@@ -1,6 +1,6 @@
 use herald_core::{
-    Announcement, Bullet, Declined, Emphases, Entry, Escape, Features, Fences, Heading, Limits,
-    Links, Markup, Measure, MentionStyle, Pins, Profile, ReadBack, Sent, Step, Threads, Waits,
+    Announcement, Declined, Entry, Features, Limits, Markup, Measure, MentionStyle, Pins, Profile,
+    ReadBack, Sent, Step, Threads, Waits,
 };
 use herald_ports::{Answering as _, Learned, Unread};
 use jiff::SignedDuration;
@@ -12,20 +12,7 @@ use crate::read::read;
 use crate::request::step;
 
 /// Plain text, as Mastodon shows it.
-pub const MASTODON_MARKUP: Markup = Markup {
-    escape: Escape::Neutral,
-    links: Links::Spelled,
-    heading: Heading::Bare,
-    marks: Emphases {
-        emphasis: "",
-        strong: "",
-        strike: "",
-    },
-    fences: Fences::None,
-    bullet: Bullet::Symbol('-'),
-    html: false,
-    pills: None,
-};
+pub const MASTODON_MARKUP: Markup = Markup::PLAIN;
 
 /// The most characters Mastodon takes in a status, where a route gives no
 /// limit of its server's own.

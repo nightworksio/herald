@@ -183,8 +183,8 @@ pub use pattern::Pattern;
 pub use pending::{HeldEvent, Hold, LONGEST_HOLD, Pending};
 pub use position::{position, unparsed};
 pub use profile::{
-    Bullet, Emphases, Escape, Features, Fences, Heading, Limits, Links, Markup, Measure,
-    MentionRoom, MentionStyle, Pins, Profile, Threads,
+    Bullet, ChatProfile, Escape, Features, Fences, Heading, Limits, Links, Markup, Measure,
+    MentionRoom, MentionStyle, Pins, Profile, Spelled, Threads,
 };
 pub use published::{Feed, FeedItem, PeerKeys, Publication, PublishedKeys};
 pub use queue::{

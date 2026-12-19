@@ -14,7 +14,8 @@ use crate::symbols::Symbols;
 #[must_use]
 pub fn convert(markdown: &str, markup: Markup) -> Text {
     markup
-        .chat(Symbols::DEFAULT)
+        .spelled(Symbols::DEFAULT)
+        .profile()
         .convert_or_literal(markdown)
         .into_written()
 }
@@ -23,7 +24,7 @@ pub fn convert(markdown: &str, markup: Markup) -> Text {
 /// mention or a link. For a title or a name placed where markup is read.
 #[must_use]
 pub fn literal(text: &str, markup: Markup) -> Text {
-    markup.chat(Symbols::DEFAULT).literal(text)
+    markup.spelled(Symbols::DEFAULT).profile().literal(text)
 }
 
 #[cfg(test)]

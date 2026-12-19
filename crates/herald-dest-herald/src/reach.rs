@@ -1,8 +1,8 @@
 use std::future::ready;
 
 use herald_core::{
-    Announcement, Bullet, Chore, Delivery, Emphases, Entry, Escape, Features, Fences, Heading,
-    Limits, Links, Markup, Measure, MentionStyle, Pins, Profile, Sent, Step, Symbols, Threads,
+    Announcement, Chore, Delivery, Entry, Features, Limits, Markup, Measure, MentionStyle, Pins,
+    Profile, Sent, Step, Symbols, Threads,
 };
 use herald_kinds::{Audience, Fed, Feeding, Reach, Signing, UNADVISED, UnreadPosts};
 use herald_ports::{Base, Boxed, DynMarkers, Unread};
@@ -42,20 +42,7 @@ impl Feed {
 /// edited event again, and reads nothing back.
 pub(crate) const fn profile() -> Profile {
     Profile {
-        markup: Markup {
-            escape: Escape::Neutral,
-            links: Links::Spelled,
-            heading: Heading::Bare,
-            marks: Emphases {
-                emphasis: "",
-                strong: "",
-                strike: "",
-            },
-            fences: Fences::None,
-            bullet: Bullet::Symbol('-'),
-            html: false,
-            pills: None,
-        },
+        markup: Markup::PLAIN,
         measure: Measure::Bytes,
         limits: Limits {
             title: SHOWN,

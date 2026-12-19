@@ -31,7 +31,7 @@ fn markdown_becomes_plain_text_with_links_spelled_out() {
 fn markdown_becomes_card_markdown_its_code_shown_as_text_and_each_link_under_its_own_target() {
     assert_eq!(
         convert(SAMPLE, TEAMS),
-        Text::from_parts("**Added**\n\nSome **bold**\\, _em_\\, gone and code\\.\n\n- one\n- two\n  - nested\n\n1. first\n2. second\n\n> quoted\n> line\n\nlet x \\= 1 \\< 2\\;\n\nthe release ([https\\:\\/\\/example\\.org\\/r](https://example.org/r)) and [https\\:\\/\\/example\\.org\\/auto](https://example.org/auto)\n\n\\<b\\>raw\\<\\/b\\> bad a\\_b\\*c\n\n───\n\nend".to_owned(), None)
+        Text::from_parts("**Added**\n\nSome **bold**\\, _em_\\, gone and code\\.\n\n- one\n- two\n  - nested\n\n1. first\n2. second\n\n> quoted\n> line\n\nlet x \\= 1 \\< 2\\;\n\nthe release ([https://example.org/r](https://example.org/r)) and [https://example.org/auto](https://example.org/auto)\n\n\\<b\\>raw\\<\\/b\\> bad a\\_b\\*c\n\n───\n\nend".to_owned(), None)
     );
     assert_eq!(
         convert(
@@ -39,7 +39,7 @@ fn markdown_becomes_card_markdown_its_code_shown_as_text_and_each_link_under_its
             TEAMS
         )
         .body(),
-        "a ([https\\:\\/\\/example\\.org\\/a\\_b](https://example.org/a_b)) [https\\:\\/\\/example\\.org\\/c](https://example.org/c)"
+        "a ([https://example.org/a_b](https://example.org/a_b)) [https://example.org/c](https://example.org/c)"
     );
 }
 
@@ -480,20 +480,36 @@ fn a_destination_s_symbols_mark_tasks_draw_rules_and_bullet_its_text_lists() {
         bullet: Some('*'),
     };
     assert_eq!(
-        PLAIN.chat(symbols).convert(markdown).unwrap().body(),
+        PLAIN
+            .spelled(symbols)
+            .profile()
+            .convert(markdown)
+            .unwrap()
+            .body(),
         "* v done\n* o open\n\n===\n\n* one"
     );
     assert_eq!(
-        SLACK.chat(symbols).convert(markdown).unwrap().body(),
+        SLACK
+            .spelled(symbols)
+            .profile()
+            .convert(markdown)
+            .unwrap()
+            .body(),
         "* v done\n* o open\n\n===\n\n* one"
     );
     assert_eq!(
-        DISCORD.chat(symbols).convert(markdown).unwrap().body(),
+        DISCORD
+            .spelled(symbols)
+            .profile()
+            .convert(markdown)
+            .unwrap()
+            .body(),
         "- v done\n- o open\n\n===\n\n- one"
     );
     assert_eq!(
         SLACK
-            .chat(crate::Symbols::DEFAULT)
+            .spelled(crate::Symbols::DEFAULT)
+            .profile()
             .convert(markdown)
             .unwrap()
             .body(),

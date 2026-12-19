@@ -6,7 +6,7 @@
 
 use std::fmt::Write as _;
 
-use herald_core::{Bullet, Emphases, Escape, Fences, Heading, Links, Markup, convert};
+use herald_core::{Markup, convert};
 use jiff::Timestamp;
 
 use super::RELEASES;
@@ -14,20 +14,7 @@ use crate::html::HTML;
 
 /// How an entry's notes are written: HTML beside a plain body the page
 /// does not show.
-const NOTES: Markup = Markup {
-    escape: Escape::Neutral,
-    links: Links::Spelled,
-    heading: Heading::Bare,
-    marks: Emphases {
-        emphasis: "",
-        strong: "",
-        strike: "",
-    },
-    fences: Fences::None,
-    bullet: Bullet::Symbol('-'),
-    html: true,
-    pills: None,
-};
+const NOTES: Markup = Markup::HTML;
 
 /// How an entry's day is written.
 const DAY: &str = "%-d %B %Y";

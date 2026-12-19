@@ -1,9 +1,8 @@
 use herald_core::itself::USER_AGENT;
 use herald_core::status;
 use herald_core::{
-    ActorName, Address, Addressed, Announcement, Bullet, Declined, Emphases, Entry, Escape, Facts,
-    Features, Fences, Heading, Limits, Links, Markup, Measure, MentionStyle, Pins, Profile, Sent,
-    Step, Threads, Waits, signature_header, signing,
+    ActorName, Address, Addressed, Announcement, Declined, Entry, Facts, Features, Limits, Markup,
+    Measure, MentionStyle, Pins, Profile, Sent, Step, Threads, Waits, signature_header, signing,
 };
 use herald_ports::{Answered as _, Answering as _, Unread, public_half, signature};
 use jiff::Timestamp;
@@ -22,20 +21,7 @@ use super::options::{ActorOptions, ActorRouteOptions, actor_name, named_actor};
 use super::policy::Policy;
 
 /// The HTML of a Note, beside its plain text.
-pub const ACTOR_MARKUP: Markup = Markup {
-    escape: Escape::Neutral,
-    links: Links::Spelled,
-    heading: Heading::Bare,
-    marks: Emphases {
-        emphasis: "",
-        strong: "",
-        strike: "",
-    },
-    fences: Fences::None,
-    bullet: Bullet::Symbol('-'),
-    html: true,
-    pills: None,
-};
+pub const ACTOR_MARKUP: Markup = Markup::HTML;
 
 /// The longest title, in characters.
 const TITLE: usize = 500;
