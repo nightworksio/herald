@@ -1280,7 +1280,6 @@ dependencies = [
  "serde",
  "serde_json",
  "toml_datetime",
- "unicode-segmentation",
 ]
 
 [[package]]

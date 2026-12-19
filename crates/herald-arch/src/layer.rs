@@ -119,7 +119,6 @@ const CORE: &[&str] = &[
     "serde",
     "serde_json",
     "toml_datetime",
-    "unicode-segmentation",
 ];
 
 /// The outside crates the ports layer may name.
