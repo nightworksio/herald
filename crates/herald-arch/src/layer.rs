@@ -240,6 +240,7 @@ const DESTINATIONS: &[&str] = &[
     "jiff",
     "lunarlight-activitypub",
     "lunarlight-ci",
+    "lunarlight-clock",
     "lunarlight-crypto",
     "lunarlight-http",
     "lunarlight-mail",
