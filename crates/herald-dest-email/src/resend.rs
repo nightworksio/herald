@@ -2,30 +2,17 @@ use herald_core::itself::USER_AGENT;
 use herald_core::{Facts, Sent, Waits};
 use herald_kinds::Probe;
 use herald_ports::{Answered as _, Asking as _, Unread};
-use lunarlight_http::{DynHttp, Method, Request, Response};
+use lunarlight_http::{DynHttp, IdempotencyKey, Method, Request, Response};
+use lunarlight_mail::vendors::{Api, Extras};
+use lunarlight_mail::{Message, MessageId};
 use lunarlight_secret::{Secret, SecretText};
-use serde_json::{Value, json};
+use serde_json::Value;
 
-use crate::email::{kept, repeatable};
-use crate::parts::{Parts, parental};
+use crate::answered::posted;
+use crate::email::repeatable;
 
 /// Resend, as herald names it.
 pub(crate) const RESEND: &str = "Resend";
-
-/// Resend's API (<https://resend.com/docs/api-reference/emails/send-email>).
-pub const RESEND_URL: &str = "https://api.resend.com";
-
-/// The most bytes of a message Resend takes: 40 MB, read as 40,000,000
-/// bytes, the smaller reading, which its page states of an email's
-/// attachments after Base64 encoding
-/// (<https://resend.com/docs/api-reference/emails/send-email>).
-pub const RESEND_BYTES: usize = 40_000_000;
-
-/// The most addresses of one message's `to` Resend takes (same page).
-pub const RESEND_RECIPIENTS: usize = 50;
-
-/// The longest idempotency key Resend takes (same page).
-const KEY_MOST: usize = 256;
 
 /// What doctor says of a Resend destination (ADR-0094 decision 4).
 pub const RESEND_NOTE: &str = "sends each message's parts, from which Resend writes the message, so the message sent is Resend's rather than herald's; each later part of an announcement replies to the first by the Message-ID Resend gave it, read back with one more request after the first is sent; Resend takes no tracking setting with a message: open and click tracking are its sending domain's settings, off unless turned on there";
@@ -66,46 +53,17 @@ impl Resend {
             .bearing(self.key.clone())
     }
 
-    /// The `POST /emails` request carrying `parts`, which Resend sends once
-    /// for the idempotency key `key` where it is one it takes.
-    #[must_use]
-    pub fn request(&self, parts: &Parts, key: &str) -> Request {
-        let mut body = json!({
-            "from": parts.from,
-            "to": parts.to,
-            "subject": parts.subject,
-            "text": parts.text,
-            "headers": parts
-                .headers
-                .iter()
-                .map(|(name, value)| ((*name).to_owned(), Value::String(value.clone())))
-                .collect::<serde_json::Map<_, _>>(),
-        });
-        let fields = [
-            ("cc", (!parts.cc.is_empty()).then(|| json!(parts.cc))),
-            ("bcc", (!parts.bcc.is_empty()).then(|| json!(parts.bcc))),
-            ("reply_to", parts.reply_to.as_ref().map(|to| json!(to))),
-            ("html", parts.html.as_ref().map(|html| json!(html))),
-        ];
-        for (name, value) in fields {
-            if let (Some(value), Some(fields)) = (value, body.as_object_mut()) {
-                fields.insert(name.to_owned(), value);
-            }
-        }
-        let request = self
-            .authorised(Method::Post, "/emails")
-            .header("Content-Type", SecretText::plain("application/json"));
-        let request = if key.is_empty() || key.len() > KEY_MOST {
-            request
-        } else {
-            request.header("Idempotency-Key", SecretText::plain(key))
-        };
-        request.body(body.to_string())
+    /// Its API.
+    fn api(&self) -> Result<Api, lunarlight_mail::vendors::Error> {
+        Ok(Api::resend(self.key.clone())?
+            .at(&self.url)?
+            .identified(USER_AGENT))
     }
 
-    /// Sends `parts` once for the idempotency key `key`, and reads the
-    /// answer; where Resend took it, reads back the Message-ID Resend gave
-    /// it, kept as the thread a later part replies to.
+    /// Sends `message`'s parts, from which Resend writes the message, once
+    /// for the idempotency key `key` where it is one a header carries, and
+    /// reads the answer; where Resend took it, reads back the Message-ID
+    /// Resend gave it, kept as the thread a later part replies to.
     ///
     /// # Errors
     ///
@@ -113,23 +71,25 @@ impl Resend {
     pub async fn send(
         &self,
         http: &dyn DynHttp,
-        (parts, key): (&Parts, &str),
+        (message, key): (&Message, &str),
         waits: Waits,
     ) -> Result<Sent, Unread> {
-        let answer = http.send_boxed(self.request(parts, key)).await?;
-        if let Some(failed) = answer.failure(waits, None, RESEND, || named(&answer)) {
-            return Ok(failed);
-        }
-        let message = kept(&answer, "id");
-        let thread = match &message {
+        let extras = match IdempotencyKey::new(key) {
+            Ok(key) => Extras::new().idempotent(&key),
+            Err(_) => Extras::new(),
+        };
+        let written = self
+            .api()
+            .and_then(|api| Ok((api.request(message, &extras)?, api)));
+        let facts = match posted(http, written, waits).await? {
+            Sent::Landed(facts) => facts,
+            failed => return Ok(failed),
+        };
+        let thread = match &facts.message {
             Some(id) => self.message_id(http, id).await,
             None => None,
         };
-        Ok(Sent::Landed(Facts {
-            message,
-            thread,
-            permalink: None,
-        }))
+        Ok(Sent::Landed(Facts { thread, ..facts }))
     }
 
     /// The Message-ID Resend gave the email of `id`, read back with
@@ -151,8 +111,8 @@ impl Resend {
             .ok()?
             .get("message_id")?
             .as_str()
-            .filter(|message_id| parental(message_id))
-            .map(str::to_owned)
+            .and_then(|message_id| MessageId::parse(message_id).ok())
+            .map(|message_id| message_id.to_string())
     }
 
     /// What Resend says of its key, asked by listing its domains, sending

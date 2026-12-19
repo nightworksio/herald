@@ -102,6 +102,7 @@ impl World {
     ) -> Result<Option<Publishing>, Stop> {
         let ports = Ports {
             streams: &herald_ports::Unstreamed,
+            timer: None,
             recorded: None,
             store: &self.store,
             clock: &FakeClock::at(at),

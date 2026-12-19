@@ -137,7 +137,11 @@ fn doctored_online(config: &Config, script: &Script) -> herald_flows::Findings {
     pollster::block_on(herald_flows::online(
         &connected,
         (&FakeSigner, NOON),
-        &herald_ports::Unstreamed,
+        (
+            &herald_ports::Unstreamed,
+            &herald_testing::FakeClock::at(NOON),
+            None,
+        ),
         None,
     ))
 }

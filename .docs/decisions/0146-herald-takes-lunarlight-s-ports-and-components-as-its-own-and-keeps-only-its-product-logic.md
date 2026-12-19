@@ -801,6 +801,86 @@ the decisions above say:
   no heading) is written as its literal text, every mark escaped, rather
   than as Markdown. Accepted by the owner (2026-12-18).
 
+- **Email boundaries are Lunarlight's.** A message's parts are divided
+  by `=_alternative` where herald wrote `=_herald`, and Mailgun's form by
+  `=_form:` where herald wrote `=_herald_form`; no reader depends on a
+  boundary's name. Accepted by the owner (2026-12-18).
+- **An empty subject writes no `Subject`.** A title of nothing or of
+  whitespace alone wrote `Subject:` with no value; it writes no field,
+  which RFC 5322 (section 3.6) allows. Accepted by the owner
+  (2026-12-18).
+- **A parent is a Message-ID Lunarlight reads.** herald took any
+  `<…>` of up to 900 printable ASCII bytes as a parent; Lunarlight's
+  `MessageId::parse` takes `left@domain`, a dot-atom at a host name, up
+  to 960 bytes, in angle brackets or not. A Resend Message-ID read back
+  as `a2@example.org` is kept as `<a2@example.org>` and threads the next
+  part, where it was dropped; `<aaa>`, with no `@`, threads nothing.
+  Accepted by the owner (2026-12-18).
+- **More refusals of an email API wait.** Read by
+  `lunarlight_mail::vendors`, where herald refused or waited its own
+  length, each a wait its provider documents:
+
+  | Answer | herald | Lunarlight |
+  | --- | --- | --- |
+  | Amazon SES `ThrottlingException`, Mailgun 420 | `limited` | `Retry-After`, else `limited` |
+  | Amazon SES 400 `TooManyRequestsException` | refused | `limited` |
+  | Gmail 403 `rateLimitExceeded`, `userRateLimitExceeded`, `dailyLimitExceeded` | refused, naming the credential | `limited` |
+  | 408 from any API; Resend 409 `concurrent_idempotent_requests` | refused | `outage` |
+
+  Accepted by the owner (2026-12-18).
+- **A refusal names more codes.** Gmail's refusal names its error's
+  reason (`Gmail refused it with 400: invalidArgument`, where herald
+  named none), and a code may hold `_` where herald repeated letters and
+  digits alone. Accepted by the owner (2026-12-18).
+- **Requests are written by Lunarlight.** Every API is sent `Accept:
+  application/json`, so Amazon SES's signature signs
+  `accept;content-type;host;x-amz-date`; Postmark is sent no `TextBody`
+  where the text is empty beside HTML; JSON members stand in Lunarlight's
+  order; Resend's idempotency key holds at most 255 bytes, where herald
+  sent 256 (herald's keys are far shorter); and a provider's empty id
+  for a message is not kept, where herald kept it. Accepted by the owner
+  (2026-12-18).
+- **An SMTP session refuses earlier.** A password PLAIN cannot carry (a
+  NUL), an empty LOGIN credential and an XOAUTH2 token holding `\x01` are
+  refused before herald dials ("the user name or the password holds a
+  character its mechanism cannot carry"), where herald sent them; a reply
+  the server sends before herald asks ends the session ("the SMTP server
+  sent a reply nothing asked for"), where herald read it as the next
+  command's answer. Accepted by the owner (2026-12-18).
+- **A credential no header carries is refused as Lunarlight says it.**
+  A Postmark, Resend or Mailgun credential holding a line break is
+  refused before any request is written ("Postmark: the credential
+  is empty, or holds a character its header cannot carry as it is
+  written"). herald wrote Postmark's and Resend's request with a header
+  `lunarlight-http` holds unsendable, and sent Mailgun's, the key in
+  base64 in its `Authorization`. Accepted by the owner (2026-12-18).
+- **Each SMTP reply is waited for within RFC 5321's waits.** `Signing`
+  and `Probing` carry the host's clock and its timer, `Host::pauser()`,
+  and an SMTP session is carried by `lunarlight_mail::deliver` with
+  `lunarlight_mail::Waits::new()`: five minutes for the greeting, `EHLO`,
+  `STARTTLS`, `AUTH`, `MAIL FROM` and each `RCPT TO`, two for `DATA`,
+  three for each 64 KiB of the message written and ten for its answer.
+  herald waited on a silent server for as long as its connection stayed
+  open. A server that says nothing within a wait is left, as a
+  connection that broke is ("nothing came within 300s"); one that closes
+  before its reply is "the server closed the connection before its
+  reply", where herald said "SMTP closed the connection before its
+  reply"; and a session ends by closing its connection, after `QUIT` is
+  answered or within a minute, where herald dropped it. A host with no
+  timer refuses each SMTP connection before it
+  dials ("this host has no timer to bound each wait for an SMTP server's
+  reply, so it sends no email by SMTP"); those hosts, Fastly Compute
+  and the WASI component, open no TCP connection either. A preview's
+  session, whose every answer comes at once, waits for none. Decided by
+  the owner (2026-12-19).
+- **herald keeps two pieces Lunarlight lacks.** Whether a domain is a
+  host name (`herald-dest-email/src/address.rs`, for an SMTP host and a
+  route), where Lunarlight keeps its own `host_name` private; and
+  reading back the Message-ID Resend gave a message
+  (`herald-dest-email/src/resend.rs`), which `lunarlight_mail::vendors`
+  does not ask. herald keeps both until Lunarlight owes 48 and 49, a
+  public `host_name` and Resend's read-back, land.
+
 ### Open for the owner
 
 1. **Teams shows a link's target escaped.** Under `Links::Shown` with

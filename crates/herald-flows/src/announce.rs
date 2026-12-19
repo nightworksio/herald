@@ -17,7 +17,7 @@ use herald_ports::{
     Written, marker,
 };
 use jiff::{SignedDuration, Timestamp};
-use lunarlight_clock::Clock;
+use lunarlight_clock::{Clock, DynTimer};
 use lunarlight_crypto::Signer;
 use lunarlight_http::Http;
 use lunarlight_rand::Random;
@@ -63,6 +63,8 @@ pub struct Ports<'a, S, C, G> {
     pub signer: &'a G,
     /// What opens the connections a destination names (ADR-0094).
     pub streams: &'a dyn DynDialer,
+    /// What bounds each wait on those connections, where the host has one.
+    pub timer: Option<&'a dyn DynTimer>,
     /// What the run may still spend before its host stops it.
     pub budget: Budget<'a>,
     /// The run its activity entries are kept as, where it keeps any.
@@ -363,6 +365,8 @@ impl<'a, S: Store, C: Clock, G: Signer + Random, H: Http> Run<'a, S, C, G, H> {
                     signer: self.ports.signer,
                     now: self.ports.clock.now(),
                     streams: &streams,
+                    clock: self.ports.clock,
+                    timer: self.ports.timer,
                 },
                 step,
                 announcement,

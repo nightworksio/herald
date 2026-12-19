@@ -3,12 +3,15 @@
 //! back into what the ledger records, Resend's Message-ID read back for a
 //! later part to reply to, and what the doctor's probe asks and makes of it.
 
-use herald_core::{Delivery, Entry, Facts, Record, Sent, State, Step};
-use herald_dest_email::{Email, POSTMARK_URL, Parts, Postmark, RESEND_URL, Resend, parental};
+use herald_core::{Delivery, Entry, Facts, Record, Sent, State, Step, Waits};
+use herald_dest_email::{Email, Postmark, Resend};
 use herald_kinds::{Probe, Reach, Signing};
 use herald_ports::{Base, Unread};
 use herald_testing::{FakeSigner, ScriptedHttp};
+use lunarlight_http::Response;
 use lunarlight_http::{Method, Request, UnansweredKind};
+use lunarlight_mail::vendors::{POSTMARK_API as POSTMARK_URL, RESEND_API as RESEND_URL};
+use lunarlight_mail::{Mailbox, Message, MessageId, Recipients};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
@@ -57,6 +60,8 @@ fn sent_after(email: &Email, http: &ScriptedHttp, step: &Step, thread: Option<&s
             streams: &herald_ports::Unstreamed,
             signer: &FakeSigner,
             now: now(),
+            clock: &herald_testing::FakeClock::at(now()),
+            timer: None,
         },
         step,
         &announcement,
@@ -121,14 +126,11 @@ fn postmark_is_sent_each_part_s_fields_with_tracking_off_and_its_token_by_name()
 
 #[test]
 fn postmark_threads_no_later_part_and_sends_its_stream_html_and_reply_to_where_given() {
-    let mut letter_parts = parts();
-    letter_parts.html = Some("<p>a</p>".to_owned());
-    letter_parts.reply_to = Some("replies@example.org".to_owned());
-    letter_parts.cc.clear();
-    letter_parts.bcc.clear();
-    let request = postmark()
-        .streaming(Some("broadcast".to_owned()))
-        .request(&letter_parts);
+    let letter_parts = replied();
+    let request = postmark_request(
+        &postmark().streaming(Some("broadcast".to_owned())),
+        &letter_parts,
+    );
     let written = sent_body(&request);
     assert_eq!(
         (
@@ -317,9 +319,21 @@ fn a_later_resend_part_replies_to_the_first_s_message_id_and_none_where_it_was_n
             "References": "<a1@example.org>",
         })
     );
+    let http = ScriptedHttp::new(vec![
+        json(200, &json!({ "id": "e-2" })),
+        json(200, &json!({ "message_id": "a2@example.org" })),
+    ]);
+    assert_eq!(
+        sent_after(&email, &http, &Step::Chunk(1), Some("a1@example.org")),
+        landed(Some("e-2"), Some("<a2@example.org>"))
+    );
+    assert_eq!(
+        sent_body(&http.requests()[0])["headers"]["In-Reply-To"],
+        json!("<a1@example.org>")
+    );
     for (thread, read) in [
-        (Some("a1@example.org"), json(500, &json!({}))),
-        (None, json(200, &json!({ "message_id": "a2@example.org" }))),
+        (None, json(500, &json!({}))),
+        (None, json(200, &json!({ "message_id": "<a2>" }))),
         (Some("<a 1@example.org>"), json(200, &json!({}))),
     ] {
         let http = ScriptedHttp::new(vec![json(200, &json!({ "id": "e-2" })), read]);
@@ -350,12 +364,8 @@ fn a_later_resend_part_replies_to_the_first_s_message_id_and_none_where_it_was_n
 
 #[test]
 fn resend_s_request_carries_html_and_reply_to_and_no_key_it_cannot_take() {
-    let mut letter_parts = parts();
-    letter_parts.html = Some("<p>a</p>".to_owned());
-    letter_parts.reply_to = Some("replies@example.org".to_owned());
-    letter_parts.cc.clear();
-    letter_parts.bcc.clear();
-    let request = resend().request(&letter_parts, "k");
+    let letter_parts = replied();
+    let request = resend_request(&letter_parts, "k");
     let written = sent_body(&request);
     assert_eq!(
         (
@@ -372,19 +382,19 @@ fn resend_s_request_carries_html_and_reply_to_and_no_key_it_cannot_take() {
         )
     );
     assert_eq!(header(&request, "Idempotency-Key").as_deref(), Some("k"));
-    for key in [String::new(), "k".repeat(257)] {
+    for key in [String::new(), "k".repeat(256)] {
         assert_eq!(
-            header(&resend().request(&letter_parts, &key), "Idempotency-Key"),
+            header(&resend_request(&letter_parts, &key), "Idempotency-Key"),
             None
         );
     }
     assert_eq!(
         header(
-            &resend().request(&letter_parts, &"k".repeat(256)),
+            &resend_request(&letter_parts, &"k".repeat(255)),
             "Idempotency-Key"
         )
         .map(|key| key.len()),
-        Some(256)
+        Some(255)
     );
 }
 
@@ -411,6 +421,37 @@ fn resend_s_refusal_names_its_error_and_a_limit_asks_for_a_wait() {
     assert!(email.declines(&json(422, &json!({ "name": "validation_error" }))));
     assert!(!email.declines(&json(422, &json!({ "message": "x" }))));
     assert!(!email.declines(&answer(422, &[], "{\"name\":\"x\"}")));
+}
+
+#[test]
+fn a_request_resend_is_still_carrying_out_for_its_key_waits_out_an_outage() {
+    let email = email_through(resend());
+    let http = ScriptedHttp::new(vec![json(
+        409,
+        &json!({ "name": "concurrent_idempotent_requests" }),
+    )]);
+    assert_eq!(
+        sent(&email, &http, &Step::Post),
+        Sent::RetryAfter(Waits::DEFAULT.outage)
+    );
+}
+
+#[test]
+fn postmark_is_sent_no_empty_text_beside_html() {
+    let message = Message::new(
+        mailbox("releases@example.org"),
+        Recipients::new(vec![mailbox("team@example.org")], Vec::new(), Vec::new()).unwrap(),
+        MessageId::new("a", "example.org").unwrap(),
+        now(),
+    )
+    .subject("a subject")
+    .text("")
+    .html("<p>a</p>");
+    let written = sent_body(&postmark_request(&postmark(), &message));
+    assert_eq!(
+        (written.get("TextBody"), &written["HtmlBody"]),
+        (None, &json!("<p>a</p>"))
+    );
 }
 
 #[test]
@@ -459,11 +500,24 @@ fn each_reaches_its_own_host_alone() {
 }
 
 #[test]
-fn a_parent_is_named_only_by_an_id_in_angle_brackets_of_printable_ascii() {
+fn a_parent_is_named_only_by_a_message_id_of_a_dot_atom_at_a_host_name() {
+    let parental = |id: &str| MessageId::parse(id).is_ok();
     assert!(parental("<a@b>"));
-    assert!(parental(&format!("<{}>", "a".repeat(898))));
-    assert!(!parental(&format!("<{}>", "a".repeat(899))));
-    for id in ["<>", "a@b>", "<a@b", "<a b>", "<a\r\nb>", "", "<é>"] {
+    assert!(parental("a@b"));
+    let left = "a".repeat(960 - 2);
+    assert!(parental(&format!("<{left}@b>")));
+    assert!(!parental(&format!("<{left}a@b>")));
+    for id in [
+        "<>",
+        "a@b>",
+        "<a@b",
+        "<a b@c>",
+        "<a\r\nb@c>",
+        "",
+        "<é@b>",
+        &format!("<{}>", "a".repeat(898)),
+        "<a@-b>",
+    ] {
         assert!(!parental(id), "{id:?}");
     }
 }
@@ -481,6 +535,8 @@ fn a_transport_error_on_a_first_part_is_said_as_it_is() {
             streams: &herald_ports::Unstreamed,
             signer: &FakeSigner,
             now: now(),
+            clock: &herald_testing::FakeClock::at(now()),
+            timer: None,
         },
         &Step::Post,
         &announcement,
@@ -492,18 +548,47 @@ fn a_transport_error_on_a_first_part_is_said_as_it_is() {
     );
 }
 
-fn parts() -> Parts {
-    Parts {
-        from: "releases@example.org".to_owned(),
-        reply_to: None,
-        to: vec!["team@example.org".to_owned()],
-        cc: vec!["lead@example.org".to_owned()],
-        bcc: vec!["hidden@example.org".to_owned()],
-        subject: "a subject".to_owned(),
-        text: "a text".to_owned(),
-        html: None,
-        headers: Vec::new(),
-    }
+fn mailbox(text: &str) -> Mailbox {
+    Mailbox::parse(text).unwrap()
+}
+
+/// A message with HTML and a reply address, to `to` alone.
+fn replied() -> Message {
+    let to = Recipients::new(vec![mailbox("team@example.org")], Vec::new(), Vec::new()).unwrap();
+    Message::new(
+        mailbox("releases@example.org"),
+        to,
+        MessageId::new("a", "example.org").unwrap(),
+        now(),
+    )
+    .subject("a subject")
+    .text("a text")
+    .html("<p>a</p>")
+    .reply_to(mailbox("replies@example.org"))
+}
+
+/// The one request `send` makes, its answer `answer`.
+fn requested(
+    send: impl FnOnce(&ScriptedHttp) -> Result<Sent, Unread>,
+    answer: Response,
+) -> Request {
+    let http = ScriptedHttp::new(vec![answer]);
+    send(&http).unwrap();
+    http.requests().remove(0)
+}
+
+fn postmark_request(postmark: &Postmark, message: &Message) -> Request {
+    requested(
+        |http| pollster::block_on(postmark.send(http, message, Waits::DEFAULT)),
+        json(200, &json!({})),
+    )
+}
+
+fn resend_request(message: &Message, key: &str) -> Request {
+    requested(
+        |http| pollster::block_on(resend().send(http, (message, key), Waits::DEFAULT)),
+        json(200, &json!({})),
+    )
 }
 
 #[test]

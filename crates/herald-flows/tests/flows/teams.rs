@@ -275,6 +275,7 @@ impl Bot {
         let clock = FakeClock::at(self.now.get());
         let ports = Ports {
             streams: &herald_ports::Unstreamed,
+            timer: None,
             recorded: None,
             store: &self.store,
             clock: &clock,

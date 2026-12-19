@@ -511,6 +511,7 @@ fn announced_from(
     let connected = connected(config, script);
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store,
         clock: &FakeClock::at(at()),
@@ -640,7 +641,11 @@ fn doctor_names_each_project_of_a_source_app_or_member_that_names_no_actor() {
     let findings = pollster::block_on(online(
         &connected_for(&config, &script, Uses::Polls),
         (&FakeSigner, crate::harness::NOON),
-        &herald_ports::Unstreamed,
+        (
+            &herald_ports::Unstreamed,
+            &herald_testing::FakeClock::at(crate::harness::NOON),
+            None,
+        ),
         None,
     ));
     let unnamed: Vec<(&str, &str)> = findings
@@ -870,7 +875,11 @@ fn doctor_names_each_actor_s_name_more_than_one_holds() {
     let findings = pollster::block_on(online(
         &connected_for(&projects(), &script, Uses::Polls),
         (&FakeSigner, crate::harness::NOON),
-        &herald_ports::Unstreamed,
+        (
+            &herald_ports::Unstreamed,
+            &herald_testing::FakeClock::at(crate::harness::NOON),
+            None,
+        ),
         None,
     ));
     let actors: Vec<&str> = findings

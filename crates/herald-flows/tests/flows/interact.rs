@@ -203,6 +203,7 @@ impl World {
         let clock = FakeClock::at(at());
         act(&Ports {
             streams: &herald_ports::Unstreamed,
+            timer: None,
             recorded: None,
             store: &self.store,
             clock: &clock,

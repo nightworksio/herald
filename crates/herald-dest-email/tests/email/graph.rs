@@ -3,7 +3,7 @@
 //! cloud's hosts alone, and what the doctor's probe asks.
 
 use herald_core::{Facts, Sent, Step};
-use herald_dest_email::{Email, GRAPH_BYTES, Graph, Registered};
+use herald_dest_email::{Email, Graph, Registered};
 use herald_kinds::{Probe, Reach};
 use herald_oauth::microsoft::Cloud;
 use herald_ports::Base;
@@ -11,6 +11,7 @@ use herald_testing::ScriptedHttp;
 use jiff::SignedDuration;
 use lunarlight_crypto::encode_base64;
 use lunarlight_http::Method;
+use lunarlight_mail::vendors::MOST_GRAPH_BYTES as GRAPH_BYTES;
 use lunarlight_secret::Secret;
 use serde_json::json;
 

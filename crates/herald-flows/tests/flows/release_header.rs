@@ -139,6 +139,7 @@ fn queued_as(text: &str, paths: &[&str], script: &Script, printed: Printed) -> B
     let clock = FakeClock::at(NOON);
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store: &store,
         clock: &clock,
@@ -172,6 +173,7 @@ fn told_in(
     let clock = FakeClock::at(NOON);
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store,
         clock: &clock,
@@ -338,6 +340,7 @@ fn a_release_with_no_header_reads_no_milestone() {
     let clock = FakeClock::at(NOON);
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store: &store,
         clock: &clock,
@@ -384,6 +387,7 @@ fn a_repository_the_view_does_not_hold_or_with_no_pull_request_of_the_release_is
     let clock = FakeClock::at(NOON);
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store: &store,
         clock: &clock,
@@ -644,6 +648,7 @@ fn a_gitlab_owner_s_group_milestones_are_private_and_its_issues_kept_where_the_v
     let clock = FakeClock::at(NOON);
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store: &store,
         clock: &clock,

@@ -1,14 +1,36 @@
-use herald_dest_email::{
-    ADDRESS_MOST, AddrSpec, LABEL_MOST, LOCAL_MOST, Mailbox, NAME_MOST, Unparsed,
+use herald_dest_email::{Addresses, unparsed};
+use lunarlight_mail::{
+    Address, Kind, MOST_ADDRESS, MOST_LABEL, MOST_LOCAL, MOST_NAME, Mailbox, MessageId,
 };
 
-fn address(text: &str) -> AddrSpec {
-    AddrSpec::parse(text).expect("an address")
+fn address(text: &str) -> Address {
+    Address::parse(text).expect("an address")
+}
+
+fn spec(text: &str) -> Result<Address, Kind> {
+    Address::parse(text).map_err(|error| error.reason())
+}
+
+fn spec_utf8(text: &str) -> Result<Address, Kind> {
+    Address::parse_utf8(text).map_err(|error| error.reason())
+}
+
+fn mailbox(text: &str) -> Result<Mailbox, Kind> {
+    Mailbox::parse(text).map_err(|error| error.reason())
+}
+
+fn named(name: Option<&str>, address: Address) -> Result<Mailbox, Kind> {
+    Mailbox::new(name, address).map_err(|error| error.reason())
+}
+
+/// The mailbox the config reads from the JSON `text`.
+fn configured(text: &str) -> Result<Mailbox, serde_json::Error> {
+    serde_json::from_str::<Addresses>(text).map(|mut read| read.0.remove(0))
 }
 
 #[test]
 fn a_mailbox_is_written_as_an_address_alone_or_with_its_name_quoted_or_not() {
-    let plain = Mailbox::parse("herald@example.org").expect("an address");
+    let plain = mailbox("herald@example.org").expect("an address");
     assert_eq!(plain.name(), None);
     assert_eq!(plain.address().local(), "herald");
     assert_eq!(plain.address().domain(), "example.org");
@@ -19,7 +41,7 @@ fn a_mailbox_is_written_as_an_address_alone_or_with_its_name_quoted_or_not() {
         "  \"Release notes\"  <notes@example.org>  ",
         "\"  Release notes \" <notes@example.org>",
     ] {
-        let named = Mailbox::parse(text).expect("a named address");
+        let named = mailbox(text).expect("a named address");
         assert_eq!(named.name(), Some("Release notes"), "{text}");
         assert_eq!(named.address(), &address("notes@example.org"));
     }
@@ -28,16 +50,12 @@ fn a_mailbox_is_written_as_an_address_alone_or_with_its_name_quoted_or_not() {
         " \"\" <notes@example.org>",
         "   <notes@example.org>",
     ] {
-        assert_eq!(
-            Mailbox::parse(text).expect("an address").name(),
-            None,
-            "{text}"
-        );
+        assert_eq!(mailbox(text).expect("an address").name(), None, "{text}");
     }
-    let unicode = Mailbox::parse("Zoë's bot ✨ <z@example.org>").expect("a named address");
+    let unicode = mailbox("Zoë's bot ✨ <z@example.org>").expect("a named address");
     assert_eq!(unicode.name(), Some("Zoë's bot ✨"));
     assert_eq!(
-        Mailbox::new(Some("   "), address("a@example.org"))
+        named(Some("   "), address("a@example.org"))
             .expect("no name")
             .name(),
         None
@@ -48,136 +66,134 @@ fn a_mailbox_is_written_as_an_address_alone_or_with_its_name_quoted_or_not() {
 fn every_atom_character_and_the_longest_parts_are_taken() {
     let atoms = "!#$%&'*+-/=?^_`{|}~.Az09";
     assert_eq!(address(&format!("{atoms}@a-1.example")).local(), atoms);
-    let local = "l".repeat(LOCAL_MOST);
-    let label = "d".repeat(LABEL_MOST);
+    let local = "l".repeat(MOST_LOCAL);
+    let label = "d".repeat(MOST_LABEL);
     assert_eq!(address(&format!("{local}@{label}")).local(), local);
-    let last = "e".repeat(ADDRESS_MOST - LOCAL_MOST - 1 - 2 * (LABEL_MOST + 1));
+    let last = "e".repeat(MOST_ADDRESS - MOST_LOCAL - 1 - 2 * (MOST_LABEL + 1));
     let longest = format!("{local}@{label}.{label}.{last}");
-    assert_eq!(longest.len(), ADDRESS_MOST);
+    assert_eq!(longest.len(), MOST_ADDRESS);
     assert_eq!(address(&longest).to_string(), longest);
     assert_eq!(address("a@localhost").domain(), "localhost");
 }
 
 #[test]
 fn an_address_is_refused_for_what_it_holds_and_the_reason_repeats_none_of_it() {
-    let cases: &[(&str, Unparsed)] = &[
-        ("", Unparsed::Empty),
-        ("no-at-sign", Unparsed::Unaddressed),
-        ("a@b@example.org", Unparsed::Local),
-        (".a@example.org", Unparsed::Local),
-        ("a.@example.org", Unparsed::Local),
-        ("a..b@example.org", Unparsed::Local),
-        ("@example.org", Unparsed::Local),
-        ("\"quoted\"@example.org", Unparsed::Local),
-        ("a b@example.org", Unparsed::Local),
-        ("jö@example.org", Unparsed::Local),
-        ("a@", Unparsed::Domain),
-        ("a@-example.org", Unparsed::Domain),
-        ("a@example-.org", Unparsed::Domain),
-        ("a@example..org", Unparsed::Domain),
-        ("a@example.org.", Unparsed::Domain),
-        ("a@exa_mple.org", Unparsed::Domain),
-        ("a@[192.0.2.1]", Unparsed::Domain),
-        ("a@exämple.org", Unparsed::Domain),
-        ("a@example.org\r\n", Unparsed::Domain),
-        ("a@example.org\r\nBcc: victim@example.org", Unparsed::Local),
+    let cases: &[(&str, Kind)] = &[
+        ("", Kind::Empty),
+        ("no-at-sign", Kind::Unaddressed),
+        ("a@b@example.org", Kind::BadLocal),
+        (".a@example.org", Kind::BadLocal),
+        ("a.@example.org", Kind::BadLocal),
+        ("a..b@example.org", Kind::BadLocal),
+        ("@example.org", Kind::BadLocal),
+        ("\"quoted\"@example.org", Kind::BadLocal),
+        ("a b@example.org", Kind::BadLocal),
+        ("jö@example.org", Kind::BadLocal),
+        ("a@", Kind::BadDomain),
+        ("a@-example.org", Kind::BadDomain),
+        ("a@example-.org", Kind::BadDomain),
+        ("a@example..org", Kind::BadDomain),
+        ("a@example.org.", Kind::BadDomain),
+        ("a@exa_mple.org", Kind::BadDomain),
+        ("a@[192.0.2.1]", Kind::BadDomain),
+        ("a@exämple.org", Kind::BadDomain),
+        ("a@example.org\r\n", Kind::BadDomain),
+        ("a@example.org\r\nBcc: victim@example.org", Kind::BadLocal),
     ];
     for &(text, why) in cases {
-        assert_eq!(AddrSpec::parse(text), Err(why), "{text:?}");
+        assert_eq!(spec(text), Err(why), "{text:?}");
     }
-    let local = format!("{}@example.org", "l".repeat(LOCAL_MOST + 1));
-    assert_eq!(AddrSpec::parse(&local), Err(Unparsed::Local));
-    let wide = format!("a@{}.org", "d".repeat(LABEL_MOST + 1));
-    assert_eq!(AddrSpec::parse(&wide), Err(Unparsed::Domain));
-    let label = "d".repeat(LABEL_MOST);
+    let local = format!("{}@example.org", "l".repeat(MOST_LOCAL + 1));
+    assert_eq!(spec(&local), Err(Kind::BadLocal));
+    let wide = format!("a@{}.org", "d".repeat(MOST_LABEL + 1));
+    assert_eq!(spec(&wide), Err(Kind::BadDomain));
+    let label = "d".repeat(MOST_LABEL);
     let long = format!(
         "a@{label}.{label}.{label}.{}",
-        "d".repeat(ADDRESS_MOST - 2 - 3 * (LABEL_MOST + 1) + 1)
+        "d".repeat(MOST_ADDRESS - 2 - 3 * (MOST_LABEL + 1) + 1)
     );
-    assert_eq!(long.len(), ADDRESS_MOST + 1);
-    assert_eq!(AddrSpec::parse(&long), Err(Unparsed::Long));
+    assert_eq!(long.len(), MOST_ADDRESS + 1);
+    assert_eq!(spec(&long), Err(Kind::TooLong));
 }
 
 #[test]
 fn a_mailbox_is_refused_for_a_control_character_stray_brackets_or_a_name_it_cannot_show() {
-    let cases: &[(&str, Unparsed)] = &[
-        ("", Unparsed::Empty),
-        ("   ", Unparsed::Empty),
-        ("a@example.org\r\n", Unparsed::Control),
-        ("Name\n <a@example.org>", Unparsed::Control),
-        ("a@example.org\u{85}", Unparsed::Control),
-        ("Name <a@example.org> after", Unparsed::Unaddressed),
-        ("Name a@example.org", Unparsed::Unaddressed),
-        ("a@example.org>", Unparsed::Unaddressed),
-        ("<a@example.org", Unparsed::Unaddressed),
-        ("a@example.org, b@example.org", Unparsed::Unaddressed),
-        ("Name <a b@example.org>", Unparsed::Local),
-        ("\"Na\"me\" <a@example.org>", Unparsed::Name),
-        ("Na\\me <a@example.org>", Unparsed::Name),
-        ("Na<me <a@example.org>", Unparsed::Name),
-        ("Na>me <a@example.org>", Unparsed::Name),
-        ("Line\u{2028}break <a@example.org>", Unparsed::Name),
-        ("Para\u{2029}graph <a@example.org>", Unparsed::Name),
-        ("\" <a@example.org>", Unparsed::Name),
+    let cases: &[(&str, Kind)] = &[
+        ("", Kind::Empty),
+        ("   ", Kind::Empty),
+        ("a@example.org\r\n", Kind::Control),
+        ("Name\n <a@example.org>", Kind::Control),
+        ("a@example.org\u{85}", Kind::Control),
+        ("Name <a@example.org> after", Kind::Unaddressed),
+        ("Name a@example.org", Kind::Unaddressed),
+        ("a@example.org>", Kind::Unaddressed),
+        ("<a@example.org", Kind::Unaddressed),
+        ("a@example.org, b@example.org", Kind::Unaddressed),
+        ("Name <a b@example.org>", Kind::BadLocal),
+        ("\"Na\"me\" <a@example.org>", Kind::BadName),
+        ("Na\\me <a@example.org>", Kind::BadName),
+        ("Na<me <a@example.org>", Kind::BadName),
+        ("Na>me <a@example.org>", Kind::BadName),
+        ("Line\u{2028}break <a@example.org>", Kind::BadName),
+        ("Para\u{2029}graph <a@example.org>", Kind::BadName),
+        ("\" <a@example.org>", Kind::BadName),
     ];
     for &(text, why) in cases {
-        assert_eq!(Mailbox::parse(text), Err(why), "{text:?}");
+        assert_eq!(mailbox(text), Err(why), "{text:?}");
     }
     let at = address("a@example.org");
     assert_eq!(
-        Mailbox::new(Some("x\r\nBcc: v@example.org"), at.clone()),
-        Err(Unparsed::Name)
+        named(Some("x\r\nBcc: v@example.org"), at.clone()),
+        Err(Kind::BadName)
     );
+    assert_eq!(named(Some("tab\there"), at.clone()), Err(Kind::BadName));
+    let longest = "n".repeat(MOST_NAME);
     assert_eq!(
-        Mailbox::new(Some("tab\there"), at.clone()),
-        Err(Unparsed::Name)
-    );
-    let longest = "n".repeat(NAME_MOST);
-    assert_eq!(
-        Mailbox::new(Some(&longest), at.clone())
-            .expect("a name")
-            .name(),
+        named(Some(&longest), at.clone()).expect("a name").name(),
         Some(longest.as_str())
     );
-    let longer = "n".repeat(NAME_MOST + 1);
-    assert_eq!(Mailbox::new(Some(&longer), at), Err(Unparsed::Name));
+    let longer = "n".repeat(MOST_NAME + 1);
+    assert_eq!(named(Some(&longer), at), Err(Kind::BadName));
 }
 
 #[test]
 fn a_reason_names_what_herald_takes_and_never_the_text() {
+    let label = "d".repeat(MOST_LABEL);
     let reasons = [
-        (Unparsed::Empty, "is empty"),
+        (Mailbox::parse(""), "is empty"),
         (
-            Unparsed::Control,
+            Mailbox::parse("a@example.org\n"),
             "holds a control character, such as a line break",
         ),
         (
-            Unparsed::Unaddressed,
+            Mailbox::parse("x"),
             "is no address: write it as local@domain or as Name <local@domain>",
         ),
         (
-            Unparsed::Local,
+            Mailbox::parse(".a@example.org"),
             "has a local part herald does not write: letters, digits and !#$%&'*+-/=?^_`{|}~ in runs joined by single dots, at most 64 bytes",
         ),
         (
-            Unparsed::Domain,
+            Mailbox::parse("a@"),
             "has a domain herald does not write: labels of ASCII letters, digits and hyphens joined by single dots, each at most 63 bytes and starting and ending with a letter or digit; write an international domain in its xn-- form",
         ),
         (
-            Unparsed::Long,
+            Mailbox::parse(&format!(
+                "a@{label}.{label}.{label}.{}",
+                "d".repeat(MOST_ADDRESS - 2 - 3 * (MOST_LABEL + 1) + 1)
+            )),
             "is longer than the 254 bytes an address holds",
         ),
         (
-            Unparsed::Name,
+            Mailbox::parse("\" <a@example.org>"),
             "has a display name herald does not write: at most 256 bytes, with no control character, line separator, quote, backslash, < or >",
         ),
     ];
-    for (why, said) in reasons {
-        assert_eq!(why.to_string(), said);
+    for (read, said) in reasons {
+        assert_eq!(unparsed(&read.expect_err("refused")), said);
     }
     let typed = format!("{}-{}", "typed", 7 * 6);
-    let refused: Result<Mailbox, _> =
-        serde_json::from_value(serde_json::json!(format!("{typed} <x>")));
+    let refused = configured(&serde_json::json!(format!("{typed} <x>")).to_string());
     let error = refused.expect_err("refused").to_string();
     assert!(error.starts_with("the address is no address"), "{error}");
     assert!(!error.contains(&typed), "{error}");
@@ -185,14 +201,10 @@ fn a_reason_names_what_herald_takes_and_never_the_text() {
 
 #[test]
 fn a_config_writes_a_mailbox_as_one_string_described_by_its_schema() {
-    let read: Mailbox =
-        serde_json::from_value(serde_json::json!("Bot <bot@example.org>")).expect("a mailbox");
-    assert_eq!(
-        read,
-        Mailbox::parse("Bot <bot@example.org>").expect("a mailbox")
-    );
-    let schema = serde_json::to_value(schemars::schema_for!(Mailbox)).expect("a schema");
-    assert_eq!(schema["title"], "Mailbox");
+    let read = configured("\"Bot <bot@example.org>\"").expect("a mailbox");
+    assert_eq!(read, mailbox("Bot <bot@example.org>").expect("a mailbox"));
+    let listed = serde_json::to_value(schemars::schema_for!(Addresses)).expect("a schema");
+    let schema = &listed["$defs"]["Mailbox"];
     assert_eq!(schema["type"], "string");
     assert_eq!(schema["minLength"], 3);
     assert_eq!(
@@ -204,9 +216,9 @@ fn a_config_writes_a_mailbox_as_one_string_described_by_its_schema() {
 #[test]
 fn an_address_is_the_same_mailbox_in_any_case_of_its_domain_alone() {
     let address = address("Herald@Example.org");
-    assert!(address.same(&AddrSpec::parse("Herald@example.ORG").expect("an address")));
-    assert!(!address.same(&AddrSpec::parse("herald@example.org").expect("an address")));
-    assert!(!address.same(&AddrSpec::parse("Herald@example.net").expect("an address")));
+    assert!(address.same(&spec("Herald@example.ORG").expect("an address")));
+    assert!(!address.same(&spec("herald@example.org").expect("an address")));
+    assert!(!address.same(&spec("Herald@example.net").expect("an address")));
 }
 
 #[test]
@@ -217,10 +229,10 @@ fn an_address_beyond_ascii_is_taken_only_as_smtputf8_writes_one() {
         "ß.Ω@example.org",
         "a@example.org",
     ] {
-        let address = AddrSpec::parse_utf8(text).unwrap();
+        let address = spec_utf8(text).unwrap();
         assert_eq!(address.to_string(), text);
         assert_eq!(address.is_ascii(), text.is_ascii(), "{text}");
-        let refused = AddrSpec::parse(text);
+        let refused = spec(text);
         assert_eq!(refused.is_ok(), text.is_ascii(), "{text}");
     }
     assert_eq!(
@@ -230,7 +242,7 @@ fn an_address_beyond_ascii_is_taken_only_as_smtputf8_writes_one() {
             .local(),
         "jörg"
     );
-    assert_eq!(Mailbox::parse("jörg@example.org"), Err(Unparsed::Local));
+    assert_eq!(mailbox("jörg@example.org"), Err(Kind::BadLocal));
     let hiding = [
         '\u{00ad}',
         '\u{061c}',
@@ -257,45 +269,40 @@ fn an_address_beyond_ascii_is_taken_only_as_smtputf8_writes_one() {
     ];
     for character in hiding {
         let text = format!("a{character}b@example.org");
-        assert_eq!(
-            AddrSpec::parse_utf8(&text),
-            Err(Unparsed::Local),
-            "{character:?}"
-        );
+        assert_eq!(spec_utf8(&text), Err(Kind::BadLocal), "{character:?}");
     }
     for kept in ['\u{1f}', '\u{2010}', '\u{2070}', '\u{fffc}', '\u{e0080}'] {
         let text = format!("a{kept}b@example.org");
-        assert_eq!(
-            AddrSpec::parse_utf8(&text).is_ok(),
-            !kept.is_control(),
-            "{kept:?}"
-        );
+        assert_eq!(spec_utf8(&text).is_ok(), !kept.is_control(), "{kept:?}");
     }
     assert_eq!(
-        AddrSpec::parse_utf8(&format!("{}@example.org", "é".repeat(32))).map(|a| a.is_ascii()),
+        spec_utf8(&format!("{}@example.org", "é".repeat(32))).map(|a| a.is_ascii()),
         Ok(false)
     );
     assert_eq!(
-        AddrSpec::parse_utf8(&format!("{}a@example.org", "é".repeat(32))),
-        Err(Unparsed::Local),
+        spec_utf8(&format!("{}a@example.org", "é".repeat(32))),
+        Err(Kind::BadLocal),
         "a local part is at most 64 bytes, not characters"
     );
-    assert_eq!(AddrSpec::parse_utf8("a@exämple.org"), Err(Unparsed::Domain));
-    assert_eq!(
-        AddrSpec::parse_utf8("jö..rg@example.org"),
-        Err(Unparsed::Local)
-    );
+    assert_eq!(spec_utf8("a@exämple.org"), Err(Kind::BadDomain));
+    assert_eq!(spec_utf8("jö..rg@example.org"), Err(Kind::BadLocal));
 }
 
 #[test]
 fn the_config_reads_an_address_beyond_ascii_and_leaves_its_refusal_to_the_load() {
-    let read: Mailbox = serde_json::from_str("\"Jörg <jörg@example.org>\"").unwrap();
+    let read = configured("\"Jörg <jörg@example.org>\"").unwrap();
     assert!(!read.address().is_ascii());
-    let refused = serde_json::from_str::<Mailbox>("\"a\u{200b}b@example.org\"").unwrap_err();
+    let refused = configured("\"a\u{200b}b@example.org\"").unwrap_err();
     assert!(
         refused
             .to_string()
             .starts_with("the address has a local part"),
         "{refused}"
     );
+}
+
+#[test]
+fn an_error_no_address_gives_is_said_as_lunarlight_says_it() {
+    let error = MessageId::new("", "example.org").unwrap_err();
+    assert_eq!(unparsed(&error), error.to_string());
 }

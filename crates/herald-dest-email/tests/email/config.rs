@@ -4,12 +4,13 @@
 
 use herald_core::{Delivery, Features, MentionStyle, Pins, Threads};
 use herald_dest_email::{
-    Addresses, DestinationOptions, EmailKind, FEWEST_BYTES, KIND, MAILGUN_BYTES, MOST_BYTES,
-    RouteOptions, SES_BYTES, UNCHECKED, profile, regional,
+    Addresses, DestinationOptions, EmailKind, FEWEST_BYTES, KIND, MOST_BYTES, RouteOptions,
+    UNCHECKED, profile, regional,
 };
 use herald_kinds::{
     Checking, DestinationConfig, DestinationKind, Fault, Placed, Placement, Placing,
 };
+use lunarlight_mail::vendors::{MOST_MAILGUN_BYTES as MAILGUN_BYTES, MOST_SES_BYTES as SES_BYTES};
 use serde_json::{Value, json};
 
 fn options(extra: &Value) -> DestinationOptions {

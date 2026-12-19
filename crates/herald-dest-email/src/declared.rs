@@ -232,27 +232,66 @@ pub(crate) const CARRIES: &[&str] = &[
 mod tests {
     use std::path::Path;
 
-    use herald_testing::unwritten;
+    use herald_testing::{path_of, unwritten};
+    use jiff::Timestamp;
+    use lunarlight_mail::vendors::{Api, Extras};
+    use lunarlight_mail::{Mailbox, Message, MessageId, Recipients};
+    use lunarlight_secret::Secret;
 
     use super::*;
 
+    /// The method and path of each request Lunarlight's mail API writes for
+    /// a message through the providers herald sends through by it.
+    fn written_by_lunarlight() -> Vec<(Method, String)> {
+        let to = Mailbox::parse("to@example.org").unwrap();
+        let message = Message::new(
+            Mailbox::parse("from@example.org").unwrap(),
+            Recipients::new(vec![to], Vec::new(), Vec::new()).unwrap(),
+            MessageId::new("id", "example.org").unwrap(),
+            Timestamp::UNIX_EPOCH,
+        )
+        .subject("subject")
+        .text("text");
+        let token = || Secret::named("TOKEN", "t".repeat(36));
+        [
+            Api::ses("https://email.eu-west-1.amazonaws.com"),
+            Api::mailgun("example.org", &token()),
+            Api::gmail_me(token()),
+            Api::graph("from@example.org", token()),
+            Api::postmark(token()),
+            Api::resend(token()),
+        ]
+        .into_iter()
+        .map(|api| api.unwrap().request(&message, &Extras::new()).unwrap())
+        .map(|request| (request.method, path_of(&request.url.redacted())))
+        .collect()
+    }
+
     #[test]
-    fn every_declared_path_is_in_its_code() {
+    fn every_declared_path_is_in_its_code_or_a_request_lunarlight_writes_for_it() {
         let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
-        let paths = PERMITS
+        let calls = || PERMITS.iter().flat_map(|permit| permit.calls);
+        let unwritten = unwritten(
+            calls().map(|call| call.path),
+            &[
+                &crate_dir.join("src"),
+                &crate_dir.join("../herald-oauth/src"),
+            ],
+        )
+        .unwrap();
+        let written = written_by_lunarlight();
+        let unmade: Vec<&String> = unwritten
             .iter()
-            .flat_map(|permit| permit.calls)
-            .map(|call| call.path);
-        assert_eq!(
-            unwritten(
-                paths,
-                &[
-                    &crate_dir.join("src"),
-                    &crate_dir.join("../herald-oauth/src")
-                ]
-            )
-            .unwrap(),
-            Vec::<String>::new()
-        );
+            .filter(|path| {
+                !calls()
+                    .filter(|call| call.path == path.as_str())
+                    .any(|call| {
+                        written
+                            .iter()
+                            .any(|(method, path)| call.matches(method.as_str(), path))
+                    })
+            })
+            .collect();
+        assert_eq!(unmade, Vec::<&String>::new());
     }
 }

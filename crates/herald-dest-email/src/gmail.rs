@@ -5,39 +5,23 @@ use herald_core::{Sent, Waits};
 use herald_kinds::Probe;
 use herald_oauth::google::{self, Assertion};
 use herald_oauth::{Held, Service};
-use herald_ports::{Answered as _, Answering as _, Asking as _, Unread, signature};
+use herald_ports::{Answered as _, Answering as _, Unread, signature};
 use jiff::Timestamp;
 use lunarlight_crypto::{Algorithm, DynSigner};
-use lunarlight_http::{DynHttp, Method, Request, Response};
-use lunarlight_secret::{Secret, SecretText};
+use lunarlight_http::{DynHttp, Request, Response};
+use lunarlight_mail::Message;
+use lunarlight_mail::vendors::{Api, Extras, GMAIL_API};
+use lunarlight_secret::Secret;
 use serde_json::Value;
 
-use crate::email::landed;
-use crate::message::Written;
+use crate::answered::posted;
 
 /// Gmail, as herald names it.
 pub(crate) const GMAIL: &str = "Gmail";
 
-/// Where each message is sent: `users.messages.send` as a simple upload,
-/// for the user the token is for
-/// (<https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/send>,
-/// "Upload URI", `me`;
-/// <https://developers.google.com/workspace/gmail/api/guides/uploads>,
-/// `uploadType=media`).
-const SEND: &str =
-    "https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media";
-
-/// The origin of [`SEND`].
-pub(crate) const ORIGIN: &str = "https://gmail.googleapis.com";
-
 /// The scope a service account's token is asked for: the least of those
 /// `users.messages.send` takes.
 pub const SEND_SCOPE: &str = "https://www.googleapis.com/auth/gmail.send";
-
-/// The most bytes of one message Gmail takes: the `maxSize` of
-/// `users.messages.send`'s upload in Gmail's discovery document
-/// (<https://gmail.googleapis.com/$discovery/rest?version=v1>).
-pub const GMAIL_BYTES: usize = 36_700_160;
 
 /// Google's sign-in, its token named as the Gmail sender's.
 const SERVICE: Service = Service {
@@ -135,7 +119,7 @@ impl Gmail {
         Self {
             grant,
             held: Arc::default(),
-            bases: [google::TOKEN_URL, ORIGIN].map(str::to_owned).to_vec(),
+            bases: [google::TOKEN_URL, GMAIL_API].map(str::to_owned).to_vec(),
         }
     }
 
@@ -152,18 +136,8 @@ impl Gmail {
         self.grant.signing_in(SEND_SCOPE, signer, now).await
     }
 
-    /// The request sending `written` with `token`.
-    #[must_use]
-    pub fn request(written: &Written, token: Secret<String>) -> Request {
-        Request::new(Method::Post, SecretText::plain(SEND))
-            .identified(USER_AGENT)
-            .header("Content-Type", SecretText::plain("message/rfc822"))
-            .bearing(token)
-            .body(written.message.clone())
-    }
-
-    /// Sends `written` at `now`, signing in first where it holds no token,
-    /// and reads the answer.
+    /// Sends `message`, of at most `most` bytes, at `now`, signing in first
+    /// where it holds no token, and reads the answer.
     ///
     /// # Errors
     ///
@@ -171,7 +145,7 @@ impl Gmail {
     pub async fn send(
         &self,
         http: &dyn DynHttp,
-        written: &Written,
+        (message, most): (&Message, usize),
         (signer, now): (&dyn DynSigner, Timestamp),
         waits: Waits,
     ) -> Result<Sent, Unread> {
@@ -184,10 +158,11 @@ impl Gmail {
             Ok(token) => token,
             Err(unsigned) => return Ok(Sent::Refused(SERVICE.unsigned(unsigned))),
         };
-        let answer = http.send_boxed(Self::request(written, token)).await?;
-        Ok(answer
-            .failure(waits, None, GMAIL, String::new)
-            .unwrap_or_else(|| landed(&answer, "id")))
+        let written = Api::gmail_me(token).and_then(|api| {
+            let api = api.identified(USER_AGENT).most(most);
+            Ok((api.request(message, &Extras::new())?, api))
+        });
+        posted(http, written, waits).await
     }
 
     /// Whether Google gives its grant a token, asked at `now`, sending

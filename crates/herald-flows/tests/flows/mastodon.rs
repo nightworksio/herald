@@ -76,6 +76,7 @@ fn a_mastodon_route_posts_its_status_and_replies_its_overflow_under_it() {
     let marked = connected.marked(FakeSigner);
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store: &marked,
         clock: &FakeClock::at(NOON),

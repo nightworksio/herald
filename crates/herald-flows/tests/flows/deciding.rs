@@ -102,6 +102,7 @@ fn read(config: &Config, store: &Failing, script: &Script, asks: bool) -> Result
     let clock = FakeClock::at(NOON);
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store,
         clock: &clock,
@@ -436,6 +437,7 @@ fn no_model_is_asked_once_the_host_s_requests_are_spent() {
     let store = healthy();
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store: &store,
         clock: &clock,
@@ -523,6 +525,7 @@ fn a_report_says_why_a_decision_was_not_had_to_a_route_that_may_see_the_reposito
         let store = healthy();
         let ports = Ports {
             streams: &herald_ports::Unstreamed,
+            timer: None,
             recorded: None,
             store: &store,
             clock: &clock,

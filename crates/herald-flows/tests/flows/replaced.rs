@@ -151,6 +151,7 @@ fn ran(
     let clock = FakeClock::at(at);
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store,
         clock: &clock,

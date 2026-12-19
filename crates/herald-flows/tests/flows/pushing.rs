@@ -168,6 +168,7 @@ impl Sender {
     fn announced_all(&self, event: &Event) -> Vec<herald_flows::Announced> {
         let ports = Ports {
             streams: &herald_ports::Unstreamed,
+            timer: None,
             recorded: None,
             store: &self.store,
             clock: &FakeClock::at(NOON),
@@ -193,6 +194,7 @@ impl Sender {
     fn signed<G: Signer + Random>(&self, signer: &G, event: &Event) -> Outcome {
         let ports = Ports {
             streams: &herald_ports::Unstreamed,
+            timer: None,
             recorded: None,
             store: &self.store,
             clock: &FakeClock::at(NOON),
@@ -213,6 +215,7 @@ impl Sender {
     fn tried(&self) -> Vec<herald_flows::Tried> {
         let ports = Ports {
             streams: &herald_ports::Unstreamed,
+            timer: None,
             recorded: None,
             store: &self.store,
             clock: &FakeClock::at(NOON),

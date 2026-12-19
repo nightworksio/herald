@@ -5,7 +5,9 @@ use schemars::JsonSchema;
 use serde::de::{self, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::address::Mailbox;
+use lunarlight_mail::Mailbox;
+
+use crate::address::{self, Configured};
 
 /// How each message of an email destination leaves.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
@@ -158,8 +160,12 @@ pub struct DestinationOptions {
     pub hello: Option<String>,
     /// Who each message is from, written `local@domain` or
     /// `Name <local@domain>`; its domain names each message's id.
+    #[serde(deserialize_with = "address::configured")]
+    #[schemars(with = "Configured")]
     pub from: Mailbox,
     /// Where replies go, where not to `from`.
+    #[serde(default, deserialize_with = "address::configured_if")]
+    #[schemars(with = "Option<Configured>")]
     pub reply_to: Option<Mailbox>,
     /// The most bytes a message holds, 262144 where unset: an announcement
     /// whose message would be longer is cut into more messages, or refused.
@@ -310,12 +316,12 @@ impl<'de> Visitor<'de> for Listed {
     }
 
     fn visit_str<E: de::Error>(self, text: &str) -> Result<Addresses, E> {
-        Mailbox::read(text).map(|mailbox| Addresses(vec![mailbox]))
+        address::read(text).map(|mailbox| Addresses(vec![mailbox]))
     }
 
     fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Addresses, A::Error> {
         let mut listed = Vec::new();
-        while let Some(mailbox) = seq.next_element()? {
+        while let Some(Configured(mailbox)) = seq.next_element()? {
             listed.push(mailbox);
         }
         Ok(Addresses(listed))
@@ -334,7 +340,7 @@ impl JsonSchema for Addresses {
     }
 
     fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
-        let mailbox = generator.subschema_for::<Mailbox>();
+        let mailbox = generator.subschema_for::<Configured>();
         schemars::json_schema!({
             "description": "An address, or a list of addresses.",
             "anyOf": [mailbox, { "type": "array", "items": mailbox }]

@@ -1,32 +1,33 @@
 mod config;
-mod dialogue;
+mod refused;
 
 use std::sync::Arc;
 
-use herald_core::{Sent, Waits};
-use herald_kinds::Probe;
+use herald_core::{Facts, Sent, Waits};
+use herald_kinds::{Probe, Probing, Signing};
 use herald_oauth::microsoft::{self, App};
 use herald_oauth::{Held, Service, google};
 use herald_ports::{Opening, Unread};
 use jiff::Timestamp;
+use lunarlight_clock::{Clock, DynTimer};
 use lunarlight_crypto::DynSigner;
 use lunarlight_http::{DynHttp, HttpError, Request, UnansweredKind};
-use lunarlight_secret::SecretText;
-use lunarlight_socket::{Dial, Dialer as _, DynDialer, DynStream, Stream as _};
+use lunarlight_mail::{Auth, Dialogue, Error, Mechanism, Written, deliver};
+use lunarlight_secret::{Secret, SecretText};
+use lunarlight_socket::{Dial, DynDialer};
 
-pub use dialogue::{
-    Act, Auth, Errand, Garbled, INJECTED, LINE_MOST, REPLY_LINES, REPLY_MOST, Replies, Reply, SMTP,
-    STRIPPED, Session, stuffed,
-};
+pub use config::{SEND_AS_APP_NOTE, USERNAME_MOST};
+pub use refused::{INJECTED, LONGER, SMTP, STRIPPED};
 
 use crate::gmail::Grant;
 use crate::graph::{GRAPH_MOST, Registered};
-use crate::message::{Position, Written};
-
-pub use config::{SEND_AS_APP_NOTE, USERNAME_MOST};
+use crate::message::Position;
 
 /// An SMTP server, as a fault of its keys names the transport.
 pub(crate) const SMTP_PROVIDER: &str = "SMTP";
+
+/// Why a host with no timer refuses each SMTP connection.
+pub const UNTIMED: &str = "this host has no timer to bound each wait for an SMTP server's reply, so it sends no email by SMTP; herald doctor --layer names the hosts that do, and every host sends through ses, mailgun, gmail, graph, postmark or resend";
 
 /// Where SMTPUTF8 is defined, which a server offers in its `EHLO` answer
 /// where it takes addresses beyond ASCII; herald asks for it before
@@ -39,9 +40,6 @@ pub const SMTPUTF8: &str = "https://www.rfc-editor.org/rfc/rfc6531.html";
 /// service herald sends through.
 pub const SMTP_BYTES: usize = GRAPH_MOST;
 
-/// The most bytes one read of a server's replies takes.
-const READ: usize = 8_192;
-
 /// The scope Google gives a token for to sign in to its SMTP server by
 /// XOAUTH2 (<https://developers.google.com/workspace/gmail/imap/xoauth2-protocol>).
 pub const MAIL_SCOPE: &str = "https://mail.google.com/";
@@ -52,16 +50,21 @@ pub const MAIL_SCOPE: &str = "https://mail.google.com/";
 /// "Use client credentials grant flow").
 pub const EXCHANGE: &str = "https://outlook.office365.com";
 
+/// How a session opened as `opening` is secured.
+const fn opened(opening: Opening) -> lunarlight_mail::Opening {
+    match opening {
+        Opening::Tls => lunarlight_mail::Opening::Tls,
+        Opening::StartTls => lunarlight_mail::Opening::StartTls,
+        Opening::Plain => lunarlight_mail::Opening::Plain,
+    }
+}
+
 /// The port each way of securing a session takes where `port` is unset:
 /// 465 for TLS from the first byte, 587 for submission upgraded in place
 /// (RFC 8314 §3.3, RFC 6409 §3.1), and 25 for a plain session.
 #[must_use]
 pub const fn port(opening: Opening) -> u16 {
-    match opening {
-        Opening::Tls => 465,
-        Opening::StartTls => 587,
-        Opening::Plain => 25,
-    }
+    opened(opening).port()
 }
 
 /// How an SMTP destination gets the token it signs in with by XOAUTH2.
@@ -124,8 +127,15 @@ impl Oauth {
 /// How an SMTP destination signs in.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Login {
-    /// With a password, by this mechanism.
-    Password(Auth),
+    /// As `username` with a password, by `mechanism`.
+    Password {
+        /// The mechanism, `PLAIN` or `LOGIN`.
+        mechanism: Mechanism,
+        /// The user name.
+        username: String,
+        /// The password.
+        password: Secret<String>,
+    },
     /// By XOAUTH2 as `username`, with a token `oauth` gives.
     Oauth {
         /// The user name.
@@ -133,6 +143,21 @@ pub enum Login {
         /// Where its token comes from.
         oauth: Oauth,
     },
+}
+
+/// The way `username` signs in by `mechanism` with `credential`; why it
+/// cannot, as a refusal says it, otherwise.
+fn signing(
+    mechanism: Mechanism,
+    username: &str,
+    credential: Secret<String>,
+) -> Result<Auth, String> {
+    let auth = match mechanism {
+        Mechanism::Plain => Auth::plain(username, credential),
+        Mechanism::Login => Auth::login(username, credential),
+        _ => Auth::xoauth2(username, credential),
+    };
+    auth.map_err(|refused| refused.to_string())
 }
 
 /// An SMTP server, reached at its host and port, secured as it opens or in
@@ -175,7 +200,7 @@ impl Smtp {
     #[must_use]
     pub fn new(host: &str, port: u16, opening: Opening, hello: &str, login: Login) -> Self {
         let bases = match &login {
-            Login::Password(_) => Vec::new(),
+            Login::Password { .. } => Vec::new(),
             Login::Oauth { oauth, .. } => vec![oauth.base()],
         };
         Self {
@@ -228,138 +253,141 @@ impl Smtp {
         waits: Waits,
     ) -> Result<Result<Auth, String>, Unread> {
         let (username, oauth) = match &self.login {
-            Login::Password(auth) => return Ok(Ok(auth.clone())),
+            Login::Password {
+                mechanism,
+                username,
+                password,
+            } => return Ok(signing(*mechanism, username, password.clone())),
             Login::Oauth { username, oauth } => (username, oauth),
         };
         let service = oauth.service();
-        Ok(service
-            .token(&self.held, (http, now, waits), || {
-                oauth.signing_in(signer, now)
-            })
-            .await?
-            .map(|token| Auth::Xoauth2 {
-                username: username.clone(),
-                token,
-            })
-            .map_err(|unsigned| service.unsigned(unsigned)))
+        Ok(
+            match service
+                .token(&self.held, (http, now, waits), || {
+                    oauth.signing_in(signer, now)
+                })
+                .await?
+            {
+                Ok(token) => signing(Mechanism::Xoauth2, username, token),
+                Err(unsigned) => Err(service.unsigned(unsigned)),
+            },
+        )
+    }
+
+    /// `dialogue`, signing in as `auth` says, over a plain connection where
+    /// its session opens plain, which is to a loopback host alone.
+    fn signed(&self, dialogue: Dialogue, auth: Auth) -> Dialogue {
+        let dialogue = dialogue.signing_in(auth);
+        if self.opening == Opening::Plain {
+            dialogue.cleartext_allowed()
+        } else {
+            dialogue
+        }
     }
 
     /// Sends `written`, its recipients at `places`, in one session through
-    /// `streams`, signing in as it does at `now`, and reads each reply.
+    /// `signing`'s streams, each reply waited for within RFC 5321's waits,
+    /// signing in as it does at `signing`'s time, and reads each reply.
     ///
     /// # Errors
     ///
-    /// When a connection could not be made, or broke.
+    /// When a connection could not be made, broke, or the server said
+    /// nothing within a wait.
     pub async fn send(
         &self,
-        (http, streams): (&dyn DynHttp, &dyn DynDialer),
+        http: &dyn DynHttp,
         (written, places): (&Written, &[Position]),
-        signing: (&dyn DynSigner, Timestamp),
+        signing: Signing<'_>,
         waits: Waits,
     ) -> Result<Sent, Unread> {
-        let auth = match self.auth(http, signing, waits).await? {
+        let auth = match self
+            .auth(http, (signing.signer, signing.now), waits)
+            .await?
+        {
             Ok(auth) => auth,
             Err(why) => return Ok(Sent::Refused(why)),
         };
-        self.converse(streams, &auth, Errand::Send(written, places), waits)
-            .await
+        let mechanism = auth.mechanism();
+        let envelope = written.envelope().clone();
+        let dialogue =
+            match Dialogue::sending(&self.hello, opened(self.opening), envelope, written.text()) {
+                Ok(dialogue) => self.signed(dialogue, auth),
+                Err(error) => {
+                    return Ok(Sent::Refused(refused::refused(&error, mechanism, places)));
+                }
+            };
+        let lines = (signing.streams, signing.clock, signing.timer);
+        let outcome = self.converse(lines, dialogue).await?;
+        Ok(match outcome {
+            Ok(()) => Sent::Landed(Facts::default()),
+            Err(error) if error.transient() => Sent::RetryAfter(waits.outage),
+            Err(error) => Sent::Refused(refused::refused(&error, mechanism, places)),
+        })
     }
 
-    /// Whether the server takes herald's sign-in, asked at `now` through
-    /// `streams`: it connects, secures the session, greets the server,
-    /// signs in and says `QUIT` before any `MAIL FROM`, sending nothing.
-    pub async fn probe(
-        &self,
-        (http, streams): (&dyn DynHttp, &dyn DynDialer),
-        signing: (&dyn DynSigner, Timestamp),
-    ) -> Probe {
+    /// Whether the server takes herald's sign-in, asked as `probing` says:
+    /// it connects, secures the session, greets the server, signs in and
+    /// says `QUIT` before any `MAIL FROM`, sending nothing.
+    pub async fn probe(&self, http: &dyn DynHttp, probing: Probing<'_>) -> Probe {
+        let signing = (probing.signer, probing.now);
         let auth = match self.auth(http, signing, Waits::DEFAULT).await {
             Ok(Ok(auth)) => auth,
             Ok(Err(why)) => return Probe::Credential(why),
             Err(error) => return Probe::Credential(error.to_string()),
         };
-        match self
-            .converse(streams, &auth, Errand::Probe, Waits::DEFAULT)
-            .await
-        {
-            Ok(Sent::Landed(_)) => Probe::Taken,
-            Ok(Sent::Refused(why)) => Probe::Credential(why),
-            Ok(Sent::RetryAfter(wait)) => {
-                Probe::Credential(format!("{SMTP} asked herald to wait {wait:#}"))
-            }
+        let mechanism = auth.mechanism();
+        let dialogue = match Dialogue::probing(&self.hello, opened(self.opening)) {
+            Ok(dialogue) => self.signed(dialogue, auth),
+            Err(error) => return Probe::Credential(refused::refused(&error, mechanism, &[])),
+        };
+        let lines = (probing.streams, probing.clock, probing.timer);
+        match self.converse(lines, dialogue).await {
+            Ok(Ok(())) => Probe::Taken,
+            Ok(Err(error)) if error.transient() => Probe::Credential(format!(
+                "{SMTP} asked herald to wait {:#}",
+                Waits::DEFAULT.outage
+            )),
+            Ok(Err(error)) => Probe::Credential(refused::refused(&error, mechanism, &[])),
             Err(error) => Probe::Credential(format!("{SMTP} could not be reached: {error}")),
         }
     }
 
-    /// One session with the server through `streams`, for `errand`.
+    /// One session with the server through `streams`, carrying `dialogue`
+    /// to its end, each reply waited for within RFC 5321's waits, measured
+    /// by `clock` and bounded by `timer`: what the server did of what it
+    /// was asked, or why not.
+    ///
+    /// # Errors
+    ///
+    /// When its host is neither a host name nor an address; when the host
+    /// herald runs on has no timer, which no connection is opened without;
+    /// and when a connection could not be made, broke, or the server said
+    /// nothing within a wait.
     async fn converse(
         &self,
-        streams: &dyn DynDialer,
-        auth: &Auth,
-        errand: Errand<'_>,
-        waits: Waits,
-    ) -> Result<Sent, Unread> {
-        let dial = self.dial()?;
-        let place = dial.place();
-        let mut stream = streams.dial(dial).await?;
-        let starttls = self.opening == Opening::StartTls;
-        let mut session = Session::new(&self.hello, starttls, auth, errand, waits);
-        let mut replies = Replies::default();
-        let mut reply = match read((&mut *stream, &place), &mut replies).await? {
-            Ok(reply) => Some(reply),
-            Err(garbled) => return Ok(Sent::Refused(garbled.why().to_owned())),
+        (streams, clock, timer): (&dyn DynDialer, &dyn Clock, Option<&dyn DynTimer>),
+        dialogue: Dialogue,
+    ) -> Result<Result<(), Error>, Unread> {
+        let place = self.dial()?.place();
+        let Some(timer) = timer else {
+            return Err(HttpError::new(UnansweredKind::Unconnected, &place, UNTIMED).into());
         };
-        loop {
-            let said = match session.next(reply.as_ref()) {
-                Act::Say(line) => line,
-                Act::Data(message) => SecretText::plain(message),
-                Act::Upgrade => {
-                    if replies.pending() {
-                        return Ok(Sent::Refused(INJECTED.to_owned()));
-                    }
-                    stream.start_tls().await?;
-                    reply = None;
-                    continue;
-                }
-                Act::Quit(sent) => {
-                    drop(stream.write(SecretText::plain("QUIT\r\n")).await);
-                    drop(read((&mut *stream, &place), &mut replies).await);
-                    return Ok(sent);
-                }
-            };
-            stream.write(said).await?;
-            reply = match read((&mut *stream, &place), &mut replies).await? {
-                Ok(reply) => Some(reply),
-                Err(garbled) => return Ok(Sent::Refused(garbled.why().to_owned())),
-            };
+        let delivered = deliver(
+            streams,
+            &self.host,
+            self.port,
+            dialogue,
+            lunarlight_mail::Waits::new(),
+            clock,
+            timer,
+        )
+        .await;
+        match delivered {
+            Ok(_) => Ok(Ok(())),
+            Err(error) => match error.connection() {
+                Some(connection) => Err(connection.clone().into()),
+                None => Ok(Err(error)),
+            },
         }
-    }
-}
-
-/// The next whole reply `stream` sends, read through `replies`.
-///
-/// # Errors
-///
-/// When the connection broke or closed before a whole reply.
-async fn read(
-    (stream, place): (&mut dyn DynStream, &SecretText),
-    replies: &mut Replies,
-) -> Result<Result<Reply, Garbled>, HttpError> {
-    let mut buffer = vec![0; READ];
-    loop {
-        match replies.reply() {
-            Ok(Some(reply)) => return Ok(Ok(reply)),
-            Ok(None) => {}
-            Err(garbled) => return Ok(Err(garbled)),
-        }
-        let read = stream.read(&mut buffer).await?;
-        let Some(bytes) = buffer.get(..read).filter(|bytes| !bytes.is_empty()) else {
-            return Err(HttpError::new(
-                UnansweredKind::Broken,
-                place,
-                format!("{SMTP} closed the connection before its reply"),
-            ));
-        };
-        replies.take(bytes);
     }
 }

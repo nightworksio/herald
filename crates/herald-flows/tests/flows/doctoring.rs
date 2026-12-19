@@ -457,7 +457,11 @@ fn online_each_route_s_platform_is_asked_and_its_answers_named_once_per_destinat
             pollster::block_on(online(
                 &connected,
                 (&FakeSigner, crate::harness::NOON),
-                &herald_ports::Unstreamed,
+                (
+                    &herald_ports::Unstreamed,
+                    &herald_testing::FakeClock::at(crate::harness::NOON),
+                    None,
+                ),
                 None,
             )),
             script.seen().len(),
@@ -567,7 +571,11 @@ body = "{{ event.body }}"
     let findings = pollster::block_on(online(
         &connected,
         (&FakeSigner, crate::harness::NOON),
-        &herald_ports::Unstreamed,
+        (
+            &herald_ports::Unstreamed,
+            &herald_testing::FakeClock::at(crate::harness::NOON),
+            None,
+        ),
         None,
     ));
     assert_eq!(keyed(&findings), [("routes[1]", None)]);
@@ -591,6 +599,7 @@ fn tried(configured: &Config, script: &Script) -> Vec<herald_flows::Tried> {
     let store = healthy();
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store: &store,
         clock: &FakeClock::at(NOON),
@@ -674,7 +683,11 @@ fn listed_online(config: &Config, script: &Script) -> Findings {
     let mut findings = pollster::block_on(online(
         &connected,
         (&FakeSigner, crate::harness::NOON),
-        &herald_ports::Unstreamed,
+        (
+            &herald_ports::Unstreamed,
+            &herald_testing::FakeClock::at(crate::harness::NOON),
+            None,
+        ),
         None,
     ));
     findings

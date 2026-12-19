@@ -211,6 +211,7 @@ fn serving_over<T>(
     let clock = FakeClock::at(at);
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
+        timer: None,
         recorded: None,
         store,
         clock: &clock,

@@ -2,14 +2,15 @@
 //! part sent whole as an upload carrying it, each answer read back, and what
 //! the doctor's probe asks.
 
-use herald_core::{Facts, Sent, Step};
-use herald_dest_email::{Email, GMAIL_BYTES, Gmail, Grant, SEND_SCOPE};
+use herald_core::{Facts, Sent, Step, Waits};
+use herald_dest_email::{Email, Gmail, Grant, SEND_SCOPE};
 use herald_kinds::{Probe, Reach};
 use herald_ports::Base;
 use herald_testing::ScriptedHttp;
 use jiff::SignedDuration;
 use lunarlight_crypto::decode_base64url;
 use lunarlight_http::Method;
+use lunarlight_mail::vendors::MOST_GMAIL_BYTES as GMAIL_BYTES;
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
@@ -193,6 +194,28 @@ fn each_answer_is_read_by_its_status_and_no_message_of_it_is_repeated() {
             _ => assert_eq!(got, said),
         }
     }
+}
+
+#[test]
+fn a_rate_limit_gmail_answers_with_403_waits_and_another_refusal_names_its_reason() {
+    let limited = json(
+        403,
+        &json!({ "error": { "code": 403, "errors": [{ "reason": "rateLimitExceeded" }] } }),
+    );
+    let http = ScriptedHttp::new(vec![token(3600), limited]);
+    assert_eq!(
+        sent(&refreshed(true), &http, &Step::Post),
+        Sent::RetryAfter(Waits::DEFAULT.limited)
+    );
+    let invalid = json(
+        400,
+        &json!({ "error": { "code": 400, "message": "secret words", "errors": [{ "reason": "invalidArgument" }] } }),
+    );
+    let http = ScriptedHttp::new(vec![token(3600), invalid]);
+    assert_eq!(
+        sent(&refreshed(true), &http, &Step::Post),
+        Sent::Refused("Gmail refused it with 400: invalidArgument".to_owned())
+    );
 }
 
 #[test]
