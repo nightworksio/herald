@@ -226,46 +226,164 @@ fn a_title_naming_where_a_bump_goes_from_gives_its_size() {
     assert_eq!(read("Add a queue"), None);
 }
 
-#[test]
-fn dependabot_s_commit_metadata_names_each_package_and_its_size() {
-    let message = "Bump the npm group with 2 updates\n\nBumps ...\n\n---\nupdated-dependencies:\n- dependency-name: \"@conversiemeester/euclid-ui\"\n  dependency-type: direct:production\n  update-type: version-update:semver-minor\n- dependency-name: left-pad\n  dependency-type: direct:development\n  update-type: version-update:semver-patch\n- dependency-name: odd\n  update-type: version-update:semver-other\n- dependency-name: bare\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\n";
-    let bumped = |package: &str, size| Bumped {
+/// A package bumped, and how far.
+fn sizing(package: &str, size: Option<BumpSize>) -> Bumped {
+    Bumped {
         package: package.to_owned(),
         size,
-    };
-    assert_eq!(
-        dependabot(message),
-        Some(vec![
-            bumped("\"@conversiemeester/euclid-ui\"", Some(BumpSize::Minor)),
-            bumped("left-pad", Some(BumpSize::Patch)),
-            bumped("odd", None),
-            bumped("bare", None),
-        ])
-    );
-    assert_eq!(dependabot("Bump serde from 1.0.1 to 1.0.2"), None);
-    assert_eq!(dependabot("updated-dependencies:\n---\n"), None);
-    assert_eq!(
-        dependabot(
-            "updated-dependencies:\n  update-type: version-update:semver-major\n- dependency-name: a\n  update-type: version-update:semver-major"
-        ),
-        Some(vec![bumped("a", Some(BumpSize::Major))])
-    );
-    let moved = read_moved(&[], "Bump serde from 1.0.1 to 1.0.2").unwrap();
-    assert_eq!(Bumped::from(&moved), bumped("serde", Some(BumpSize::Patch)));
+    }
+}
+
+/// A message of Dependabot's that opens with `subject`, says `text`, and
+/// lists `entries` in its metadata.
+fn dependabot(subject: &str, text: &str, entries: &str) -> String {
+    format!(
+        "{subject}\n\n{text}\n\n---\nupdated-dependencies:\n{entries}...\n\nSigned-off-by: dependabot[bot] <support@github.com>\n"
+    )
+}
+
+/// The metadata's entry for `package` at `version`, moved by `kind`.
+fn entry(package: &str, version: &str, kind: &str) -> String {
+    format!(
+        "- dependency-name: {package}\n  dependency-version: {version}\n  dependency-type: direct:production\n  update-type: version-update:semver-{kind}\n  dependency-group: weekly\n"
+    )
 }
 
 #[test]
-fn dependabot_s_commit_metadata_ends_where_its_yaml_document_ends() {
-    for end in ["...", "---"] {
-        let message =
-            format!("updated-dependencies:\n- dependency-name: a\n{end}\n- dependency-name: b\n");
+fn dependabot_s_commit_metadata_names_each_package_and_its_size() {
+    let entries = [
+        entry("\"@conversiemeester/euclid-ui\"", "1.3.0", "minor"),
+        entry("left-pad", "1.0.1", "patch"),
+        entry("hyper", "2.0.0", "major"),
+        entry("odd", "2.0.0", "other"),
+        "- dependency-name: bare\n".to_owned(),
+    ]
+    .concat();
+    let message = dependabot(
+        "Bump the npm group with 5 updates",
+        "Bumps the npm group with 5 updates.",
+        &entries,
+    );
+    assert_eq!(
+        proposed(&message, Some(vec![sizing("titled", None)])),
+        Some(vec![
+            sizing("@conversiemeester/euclid-ui", Some(BumpSize::Minor)),
+            sizing("left-pad", Some(BumpSize::Patch)),
+            sizing("hyper", Some(BumpSize::Major)),
+            sizing("odd", None),
+            sizing("bare", None),
+        ])
+    );
+}
+
+#[test]
+fn a_message_without_dependabot_s_metadata_leaves_the_bumps_to_the_title() {
+    let titled = Some(vec![sizing("Rust crate jiff", None)]);
+    for message in [
+        "Update Rust crate jiff to 0.3",
+        "Bump serde from 1.0.1 to 1.0.2",
+        "tidy",
+        "",
+    ] {
+        assert_eq!(proposed(message, titled.clone()), titled, "{message}");
+    }
+    assert_eq!(proposed("tidy", None), None);
+}
+
+#[test]
+fn a_message_not_read_whole_names_no_bump_whatever_the_title_does() {
+    let patch = entry("serde", "1.0.2", "patch");
+    let group = "Bump the weekly group with 1 update";
+    let most = entry("serde", "1.0.2", "patch").repeat(lunarlight_version::MOST_UPDATES);
+    let unread = [
+        dependabot("Bump the weekly group with 2 updates", "", &patch),
+        dependabot(
+            group,
+            "",
+            &format!("{patch}{}", entry("a, b", "2.0.0", "major")),
+        ),
+        dependabot(
+            group,
+            "",
+            &format!("{patch}{}", entry("a b", "2.0.0", "major")),
+        ),
+        dependabot(group, "", &format!("{patch}- dependency-type: indirect\n")),
+        dependabot(
+            group,
+            "",
+            &format!("{most}{}", entry("hyper", "2.0.0", "major")),
+        ),
+        dependabot(
+            group,
+            &"x".repeat(lunarlight_version::MOST_MESSAGE_BYTES),
+            &patch,
+        ),
+        dependabot("Tidy the lockfile", "", &patch),
+        dependabot(group, "", ""),
+        "updated-dependencies:\n- dependency-name: serde\n".to_owned(),
+    ];
+    for message in unread {
+        let titled = Some(vec![sizing("serde", Some(BumpSize::Patch))]);
+        let start: String = message.chars().take(400).collect();
+        assert_eq!(proposed(&message, titled), None, "{start}");
+    }
+}
+
+#[test]
+fn a_package_moves_by_the_larger_of_what_its_metadata_and_its_versions_say() {
+    let said = |from: &str, to: &str, entry: &str| {
+        proposed(
+            &dependabot(
+                "Bump the weekly group with 1 update",
+                &format!("Updates `serde` from {from} to {to}"),
+                entry,
+            ),
+            None,
+        )
+    };
+    let patch = entry("serde", "2.0.0", "patch");
+    let cases = [
+        ("1.0.0", "2.0.0", patch.clone(), Some(BumpSize::Major)),
+        (
+            "1.9.9",
+            "2.0.0",
+            entry("serde", "2.0.0", "major"),
+            Some(BumpSize::Major),
+        ),
+        ("2.0.0", "2.0.0", patch.clone(), Some(BumpSize::Patch)),
+        ("2.0.0-rc.1", "2.0.0", patch, Some(BumpSize::Patch)),
+        ("1.0.1", "1.0.2", entry("serde", "2.0.0", "patch"), None),
+        ("1.0.1", "1.0.2", entry("serde", "1.0.2", "other"), None),
+        (
+            "1.0.1",
+            "1.0.2",
+            "- dependency-name: serde\n  dependency-version: 1.0.2\n".to_owned(),
+            None,
+        ),
+    ];
+    for (from, to, entry, size) in cases {
         assert_eq!(
-            dependabot(&message),
-            Some(vec![Bumped {
-                package: "a".to_owned(),
-                size: None,
-            }]),
-            "{end}"
+            said(from, to, &entry),
+            Some(vec![sizing("serde", size)]),
+            "{from} {to} {entry}"
         );
     }
+    let twice = dependabot(
+        "Bump the weekly group across 2 directories with 1 update",
+        "Updates `serde` from 1.0.1 to 1.0.2\nUpdates `serde` from 1.0.0 to 2.0.0",
+        &entry("serde", "1.0.2", "patch"),
+    );
+    assert_eq!(
+        proposed(&twice, None),
+        Some(vec![
+            sizing("serde", Some(BumpSize::Patch)),
+            sizing("serde", Some(BumpSize::Major)),
+        ])
+    );
+}
+
+#[test]
+fn a_title_s_bump_is_sized_by_its_versions() {
+    let moved = read_moved(&[], "Bump serde from 1.0.1 to 1.0.2").unwrap();
+    assert_eq!(Bumped::from(&moved), sizing("serde", Some(BumpSize::Patch)));
 }

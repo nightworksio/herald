@@ -103,7 +103,7 @@ pub use bounds::{
     WriteAttempts,
 };
 pub use bump::{
-    Bump, BumpPattern, BumpSize, Bumped, Bumper, Moved, bumped, dependabot, read_bump, read_moved,
+    Bump, BumpPattern, BumpSize, Bumped, Bumper, Moved, bumped, proposed, read_bump, read_moved,
 };
 pub use chosen::{Chosen, Matches};
 pub use chunk::{Room, chunk};

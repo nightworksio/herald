@@ -46,7 +46,7 @@ fn bumped(package: &str, size: Option<BumpSize>) -> Bumped {
 /// `serde` by `size`.
 fn metadata(size: &str) -> String {
     format!(
-        "Bump serde\n\n---\nupdated-dependencies:\n- dependency-name: serde\n  dependency-type: direct:production\n  update-type: version-update:semver-{size}\n...\n"
+        "Bump the cargo group with 1 update\n\n---\nupdated-dependencies:\n- dependency-name: serde\n  dependency-type: direct:production\n  update-type: version-update:semver-{size}\n...\n"
     )
 }
 
