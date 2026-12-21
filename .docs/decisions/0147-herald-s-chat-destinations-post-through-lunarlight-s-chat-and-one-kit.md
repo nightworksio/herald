@@ -89,6 +89,38 @@ what, the buttons that act, and what the ledger records.
 | what Discord says of a refusal that is not JSON | not said | said, with credentials withheld |
 | a `symbols` entry that is a letter, a digit, ASCII punctuation other than `-`, `*`, `+` or `_`, or a sign outside the dashes, bullets, arrows, box drawing, shapes, dingbats and emoji, such as `done = "x"` or `rule = "≈"` | written | refused at load, naming a symbol to give |
 
+### Matrix
+
+| What | Before | Now |
+| --- | --- | --- |
+| JSON members of a message; a preview's headers | sorted; `Authorization`, `User-Agent`, `Content-Type` | Lunarlight's order; `Authorization`, `Content-Type`, `User-Agent` |
+| `Content-Type` of a message, an edit, a redaction and the room's pins | `application/json` | `application/json; charset=utf-8` |
+| a post, or an edit's new content, mentioning no one | `"m.mentions": {"user_ids": []}` | `"m.mentions": {}`, which mentions no one either |
+| the text of a post's link | `…#herald-…` | `…#` and a zero-width space before `herald-…`; where it leads is unchanged |
+| a post's link holding a character no URL holds, such as a space, `"`, `'`, `(`, `<` or one outside ASCII | as written in `body`, percent-encoded in the HTML | percent-encoded in both |
+| a scheme written `HTTPS:` in a post's link | written as given | lower case |
+| a post's link to `matrix.to`, whose target is its fragment, which the marks replace | a link | its text, unlinked, as Matrix's markup writes every `matrix.to` link |
+| a post with a blank title | a blank title | the project's name |
+| a title holding a tab or a run of spaces | as written | one space; none at either end |
+| a message past a post's parts and the messages mentioning after them, which herald never plans | an empty message | refused: "Matrix: the thread has no message of that index" |
+| an edit whose content passes 57,344 bytes | sent whole, and refused by the homeserver past 65,536 | its fallback the text alone, without HTML, shortened where it must be |
+| an edit of a message that only mentions users, past 57,344 bytes | sent whole, and refused by the homeserver past 65,536 | its fallback the mark of an edit, `*` and a space, alone |
+| a user named twice | mentioned twice | mentioned once |
+| a user id longer than 255 bytes | mentioned | not mentioned |
+| what the homeserver says of a refusal | `M_FORBIDDEN text` | `M_FORBIDDEN: text`, with credentials withheld |
+| an answer that names its wait in a rate limit header other than `Retry-After` | the config's wait | the wait it names |
+| an answer with `M_LIMIT_EXCEEDED` under a status other than 429 | refused | a wait |
+| a redaction's transaction | `{key}.redact.{part}.{digest of the event}` | Lunarlight's, drawn from the event; a redaction retried across the upgrade is sent again, which removes nothing more |
+| the room's pinned events in a success that cannot be read whole: not JSON, `pinned` no list, an entry no text, or a member named twice | read as none or in part, so a pin wrote over the pins others made | refused: "the homeserver's list of the room's pinned events could not be read, so herald changes no pin in it" |
+| a page of the room's timeline that cannot be read: not JSON, no `chunk`, a member named twice, nested deeper than 64, or past 4 MiB | read as none, so an announcement could be posted again | refused: "Matrix's answer could not be read" |
+| an event of the bot's own with no `body`, or whose id is not one Matrix gives | read back | not read; herald writes neither |
+| a pinned event that carries the route's mark and no post's marker | unpinned as the route's | kept; herald writes both marks |
+| an earlier pin that is no event id | looked up | passed over, unasked |
+| a recorded event id holding `"` or `\` | sent, encoded | refused |
+| a `room` holding a character outside printable ASCII, or longer than 255 bytes | sent, encoded | refused at load: "… is not a room id" |
+| a `room` that names nothing, `..`, read back | refused once the homeserver said who the bot is | refused before anything is asked |
+| a `symbols` entry that is a letter, a digit, ASCII punctuation other than `-`, `*`, `+` or `_`, or a sign outside the dashes, bullets, arrows, box drawing, shapes, dingbats and emoji, such as `done = "x"` or `rule = "≈"` | written | refused at load, naming a symbol to give |
+
 ### Open for the owner
 
 1. **Every difference above.** None is yet accepted.
@@ -115,4 +147,12 @@ what, the buttons that act, and what the ledger records.
   place of its URL, and a cut made before a bot has its token; on Discord, a
   forum post named apart from its title, a button's id naming a project
   outside ASCII, a webhook's edit that keeps its buttons, the server a
-  channel is in, and a line told as a message or a reply.
+  channel is in, and a line told as a message or a reply; on Matrix, a line
+  told in a post's thread, the commands a member sends and herald's answers
+  to them, a redaction under herald's own transaction, and messages that
+  mention whom a post has no room for.
+- On Matrix, herald checks that the room's pinned events it read are the
+  whole list before it writes the list back, as Lunarlight reads a list it
+  cannot read as one with no pins; and it reads past a page of the
+  timeline that holds no event while the homeserver names a page before
+  it.
