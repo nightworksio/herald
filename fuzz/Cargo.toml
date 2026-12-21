@@ -31,11 +31,11 @@ herald-wire = { path = "../crates/herald-wire" }
 serde_json = "1"
 jiff = { version = "1.0", default-features = false, features = ["std"] }
 libfuzzer-sys = "0.4"
-lunarlight-http = { git = "https://github.com/nightworksio/lunarlight", rev = "89ad66fe3a142fe489cd1e9817ad95805b0be508" }
-lunarlight-markdown = { git = "https://github.com/nightworksio/lunarlight", rev = "89ad66fe3a142fe489cd1e9817ad95805b0be508", features = ["testing"] }
-lunarlight-mail = { git = "https://github.com/nightworksio/lunarlight", rev = "89ad66fe3a142fe489cd1e9817ad95805b0be508" }
-lunarlight-secret = { git = "https://github.com/nightworksio/lunarlight", rev = "89ad66fe3a142fe489cd1e9817ad95805b0be508" }
-lunarlight-signature = { git = "https://github.com/nightworksio/lunarlight", rev = "89ad66fe3a142fe489cd1e9817ad95805b0be508" }
+lunarlight-http = { git = "https://github.com/nightworksio/lunarlight", rev = "ebc0f0bf6a5ddd4759a9f9cd06eba0fbbe4bfa04" }
+lunarlight-markdown = { git = "https://github.com/nightworksio/lunarlight", rev = "ebc0f0bf6a5ddd4759a9f9cd06eba0fbbe4bfa04", features = ["testing"] }
+lunarlight-mail = { git = "https://github.com/nightworksio/lunarlight", rev = "ebc0f0bf6a5ddd4759a9f9cd06eba0fbbe4bfa04" }
+lunarlight-secret = { git = "https://github.com/nightworksio/lunarlight", rev = "ebc0f0bf6a5ddd4759a9f9cd06eba0fbbe4bfa04" }
+lunarlight-signature = { git = "https://github.com/nightworksio/lunarlight", rev = "ebc0f0bf6a5ddd4759a9f9cd06eba0fbbe4bfa04" }
 pollster = "1"
 pulldown-cmark = { version = "0.13", default-features = false }
 
