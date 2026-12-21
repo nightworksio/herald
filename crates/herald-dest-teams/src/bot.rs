@@ -7,7 +7,7 @@ use std::fmt;
 use std::future::ready;
 use std::sync::Arc;
 
-use herald_chat::{acted, kept, limits, refusal, sent};
+use herald_chat::{Cuts, acted, kept, limits, refusal, sent};
 use herald_core::itself::USER_AGENT;
 use herald_core::{
     ActLine, Announcement, Declined, Entry, Phrase, Profile, Sent, Step, Waits, Wording, unreserved,
@@ -72,6 +72,7 @@ pub struct Bot {
     wording: Wording,
     bases: Vec<String>,
     held: Arc<Held>,
+    cuts: Cuts,
 }
 
 impl PartialEq for Bot {
@@ -138,6 +139,7 @@ impl Bot {
             wording: Wording::default(),
             bases,
             held: Arc::default(),
+            cuts: Cuts::default(),
         }
     }
 
@@ -250,8 +252,17 @@ impl Bot {
         &self,
         announcement: &Announcement,
         profile: &Profile,
-    ) -> Result<Thread, String> {
-        card::thread(&self.target(profile)?, announcement, profile, self.offers())
+    ) -> Result<Arc<Thread>, String> {
+        self.cut(&self.target(profile)?, announcement, profile)
+    }
+
+    fn cut(
+        &self,
+        target: &Target,
+        announcement: &Announcement,
+        profile: &Profile,
+    ) -> Result<Arc<Thread>, String> {
+        card::thread(&self.cuts, target, announcement, profile, self.offers())
     }
 
     /// The request posting `card` as `method` to `path` under its
@@ -287,7 +298,7 @@ impl Bot {
         profile: &Profile,
     ) -> Result<Request, String> {
         let target = self.target(profile)?;
-        let thread = card::thread(&target, announcement, profile, self.offers())?;
+        let thread = self.cut(&target, announcement, profile)?;
         let index = usize::try_from(index).unwrap_or(usize::MAX);
         let Some(card) = self.after(announcement, &thread, index) else {
             return target
@@ -310,7 +321,7 @@ impl Bot {
         profile: &Profile,
     ) -> Result<Request, String> {
         let target = self.target(profile)?;
-        let thread = card::thread(&target, announcement, profile, self.offers())?;
+        let thread = self.cut(&target, announcement, profile)?;
         let index = usize::try_from(index).unwrap_or(usize::MAX);
         match self.after(announcement, &thread, index) {
             None => target

@@ -1,6 +1,6 @@
 use std::fmt;
 
-use herald_chat::sent;
+use herald_chat::{Cuts, sent};
 use herald_core::{
     Announcement, Bullet, ChatProfile, Entry, Escape, Features, Heading, Limits, Links, Markup,
     Measure, MentionRoom, MentionStyle, Pins, Profile, Sent, Step, Symbols, Threads, Waits,
@@ -67,6 +67,7 @@ pub(crate) enum Way {
     Webhook {
         webhook: Secret<String>,
         origin: Option<String>,
+        cuts: Cuts,
     },
     Bot(Box<Bot>),
 }
@@ -101,7 +102,11 @@ impl Teams {
             .filter(|url| url.scheme() == "https" && url.host_str().is_some())
             .map(|url| url.origin().to_string());
         Self {
-            way: Way::Webhook { webhook, origin },
+            way: Way::Webhook {
+                webhook,
+                origin,
+                cuts: Cuts::default(),
+            },
             waits: Waits::DEFAULT,
             symbols: Symbols::DEFAULT,
         }
@@ -160,7 +165,7 @@ impl Teams {
     pub(crate) fn parts(&self, announcement: &Announcement) -> u32 {
         let profile = self.profile();
         let (thread, after) = match &self.way {
-            Way::Webhook { .. } => (request::thread(announcement, &profile), 0),
+            Way::Webhook { cuts, .. } => (request::thread(cuts, announcement, &profile), 0),
             Way::Bot(bot) => (
                 bot.thread(announcement, &profile),
                 announcement.mentioned_after.len(),
@@ -185,8 +190,8 @@ impl Teams {
     ) -> Result<Sent, Unread> {
         let profile = self.profile();
         match &self.way {
-            Way::Webhook { webhook, .. } => {
-                let written = request::request(webhook, (step, announcement), &profile)
+            Way::Webhook { webhook, cuts, .. } => {
+                let written = request::request((webhook, cuts), (step, announcement), &profile)
                     .and_then(|request| Ok((request, request::target(&profile)?)));
                 match written {
                     Ok((request, target)) => {

@@ -5,7 +5,7 @@ use herald_core::{
 use lunarlight_chat::{Button, Kind, Mention, Post, Style, Target, Vendor};
 use lunarlight_secret::Secret;
 
-use super::{cut, held, limits};
+use super::{Cuts, cut, held, limits};
 
 const MARKUP: Markup = Markup {
     chat: ChatProfile::new(Escape::Backslash, Links::Shown)
@@ -209,4 +209,58 @@ fn a_symbol_a_vendor_could_read_as_markup_is_named_with_one_to_give_instead() {
     ] {
         assert_eq!(held(Vendor::Teams, markup, symbols), refused, "{symbols:?}");
     }
+}
+
+#[test]
+fn a_post_is_cut_once_until_it_its_target_or_its_profile_is_another() {
+    let cuts = Cuts::default();
+    let post = |markdown: &str| Post::new("t", markdown).unwrap();
+    let first = cuts.cut(&target(), post("one"), &PROFILE).unwrap();
+    assert_eq!(*first, cut(&target(), &post("one"), &PROFILE).unwrap());
+    let again = cuts.clone().cut(&target(), post("one"), &PROFILE).unwrap();
+    assert!(std::sync::Arc::ptr_eq(&first, &again));
+
+    let edited = cuts.cut(&target(), post("two"), &PROFILE).unwrap();
+    assert_eq!(edited.text(0), Some("two"));
+    let long = "a word ".repeat(20);
+    let whole = cuts.cut(&target(), post(&long), &PROFILE).unwrap();
+    let narrow = target().limits(limits(&PROFILE).first(20).rest(20));
+    let shorter = cuts.cut(&narrow, post(&long), &PROFILE).unwrap();
+    assert!(shorter.len() > whole.len());
+    let listed = cuts.cut(&target(), post("- [x] a"), &PROFILE).unwrap();
+    let marked = Profile {
+        symbols: Symbols {
+            done: '\u{2714}',
+            ..Symbols::DEFAULT
+        },
+        ..PROFILE
+    };
+    let spelled = cuts.cut(&target(), post("- [x] a"), &marked).unwrap();
+    assert_ne!(listed.text(0), spelled.text(0));
+}
+
+#[test]
+fn a_post_that_cannot_be_cut_is_not_remembered() {
+    let cuts = Cuts::default();
+    let narrow = target().limits(limits(&PROFILE).message(1));
+    let refused = |cuts: &Cuts| {
+        cuts.cut(&narrow, Post::new("t", "one").unwrap(), &PROFILE)
+            .unwrap_err()
+            .reason()
+    };
+    assert_eq!(refused(&cuts), Kind::TooNarrow);
+    assert_eq!(refused(&cuts), Kind::TooNarrow);
+    assert!(
+        cuts.cut(&target(), Post::new("t", "one").unwrap(), &PROFILE)
+            .is_ok()
+    );
+}
+
+#[test]
+fn what_a_destination_last_cut_tells_no_two_apart_and_is_never_shown() {
+    let cuts = Cuts::default();
+    cuts.cut(&target(), Post::new("t", "a body").unwrap(), &PROFILE)
+        .unwrap();
+    assert_eq!(cuts, Cuts::default());
+    assert_eq!(format!("{cuts:?}"), "Cuts { .. }");
 }

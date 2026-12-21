@@ -3,7 +3,9 @@
 //! Framework takes: the members mentioned after an announcement's parts,
 //! and herald's answers to commands and presses.
 
-use herald_chat::{cut, linked, post, refusal, web};
+use std::sync::Arc;
+
+use herald_chat::{Cuts, linked, post, refusal, web};
 use herald_core::{Announcement, AnswerButton, Profile, Wording, mention_label};
 use lunarlight_chat::{
     Button, Error, MOST_BUTTONS, MOST_MENTION_NAME_CHARS, Mention, Post, Style, Target, Thread,
@@ -65,19 +67,21 @@ pub(crate) fn fitted(body: String, most: usize) -> Result<String, String> {
 /// `announcement` cut into the messages `target` sends, held to `profile`:
 /// its title, its text, a button to each of its kind's links, or else its
 /// link shown, the members it mentions first, the subscribe button and the
-/// buttons that act, as `offers` says.
+/// buttons that act, as `offers` says; the cut `cuts` remembers, where it is
+/// this one.
 ///
 /// # Errors
 ///
 /// Why it is not cut, as herald says a refusal.
 pub(crate) fn thread(
+    cuts: &Cuts,
     target: &Target,
     announcement: &Announcement,
     profile: &Profile,
     offers: Offers<'_>,
-) -> Result<Thread, String> {
+) -> Result<Arc<Thread>, String> {
     posted(announcement, offers)
-        .and_then(|post| cut(target, &post, profile))
+        .and_then(|post| cuts.cut(target, post, profile))
         .map_err(|error| refusal(&error))
 }
 

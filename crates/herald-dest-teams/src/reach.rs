@@ -91,7 +91,9 @@ impl Reach for Teams {
         Box::pin(async move {
             match &self.way {
                 Way::Bot(bot) => bot.probe(http).await,
-                Way::Webhook { webhook, origin } => vec![match origin {
+                Way::Webhook {
+                    webhook, origin, ..
+                } => vec![match origin {
                     Some(_) => Probe::Said(UNASKED.to_owned()),
                     None => Probe::Credential(unaddressed(webhook)),
                 }],
