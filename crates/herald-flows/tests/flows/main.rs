@@ -64,6 +64,8 @@ mod mastodon;
 #[cfg(test)]
 mod matrix;
 #[cfg(test)]
+mod matrix_parts;
+#[cfg(test)]
 mod merging;
 #[cfg(test)]
 mod orphans;

@@ -5,16 +5,18 @@ mod revise;
 mod withdraw;
 
 use herald_core::{
-    Announcement, Entry, Facts, MentionRoom, MentionStyle, Pins, ReadBack, Sent, Step, Text,
-    Threads, Waits,
+    Announcement, Entry, Facts, MentionRoom, MentionStyle, Pins, ReadBack, Sent, Step, Threads,
+    Waits,
 };
 use herald_dest_matrix::{Matrix, MatrixMarkers, RouteOptions, profile};
 use herald_ports::{Markers, MarkersError};
-use herald_testing::sample::{self, marker, route_marker};
+use herald_testing::sample::{marker, route_marker};
 use herald_testing::{Fixture, Replay};
 use jiff::SignedDuration;
 use lunarlight_http::Method;
 use lunarlight_secret::Secret;
+
+use crate::{FILLING, announced};
 
 const HOMESERVER: &str = "https://matrix.example";
 const ROOM: &str = "!abcdefg:matrix.example";
@@ -43,17 +45,16 @@ fn matrix() -> Matrix {
 }
 
 fn announcement() -> Announcement {
-    let mut announcement = sample::announcement();
-    announcement.parts = vec![
-        Text::from_parts("Added".to_owned(), Some("<h2>Added</h2>".to_owned())),
-        Text::from_parts(
-            "- the gate".to_owned(),
-            Some("<ul>\n<li>the gate</li>\n</ul>".to_owned()),
-        ),
-    ];
-    announcement.mentioned = vec!["@ana:matrix.example".to_owned(), "ana".to_owned()];
-    announcement.replaces = Some("$old".to_owned());
-    announcement
+    addressed(announced(&Step::Post))
+}
+
+/// `announcement`, mentioning Ana and pinned in place of an earlier post.
+fn addressed(announcement: Announcement) -> Announcement {
+    Announcement {
+        mentioned: vec!["@ana:matrix.example".to_owned(), "ana".to_owned()],
+        replaces: Some("$old".to_owned()),
+        ..announcement
+    }
 }
 
 fn event(id: &str) -> Facts {
@@ -69,7 +70,7 @@ fn event(id: &str) -> Facts {
 }
 
 fn send(replay: &Replay, step: &Step, entry: &Entry) -> Sent {
-    pollster::block_on(matrix().send(replay, step, &announcement(), entry)).unwrap()
+    pollster::block_on(matrix().send(replay, step, &addressed(announced(step)), entry)).unwrap()
 }
 
 fn posted() -> Entry {
@@ -114,7 +115,7 @@ fn pins_already_as_a_step_leaves_them_are_not_written_again() {
         landed
     );
     let refused = Sent::Refused(
-            "Matrix refused it with 403: M_FORBIDDEN You don't have permission to post that to the room.; check what herald's credential is allowed to do there"
+            "Matrix refused it with 403: M_FORBIDDEN: You don't have permission to post that to the room.; check what herald's credential is allowed to do there"
                 .to_owned(),
         );
     assert_eq!(send(&replay, &Step::Pin, &entry), refused);
@@ -190,9 +191,9 @@ fn content(announcement: &Announcement) -> serde_json::Value {
 
 #[test]
 fn mentions_past_the_announcement_s_room_go_in_messages_after_its_parts() {
-    let mut many = announcement();
+    let mut many = addressed(announced(&Step::Chunk(1)));
     many.mentioned_after = vec![vec!["@ana:matrix.example".to_owned(), "ana".to_owned()]];
-    let after = u32::try_from(many.parts.len()).unwrap();
+    let after = 2;
     let landed = |message: &str| herald_core::Facts {
         message: Some(message.to_owned()),
         ..herald_core::Facts::default()
@@ -268,19 +269,24 @@ fn a_message_mentioning_no_one_carries_no_mention_line_and_its_link_is_made_safe
         "{html}"
     );
     assert!(!html.contains("\"onclick"), "{html}");
-    assert_eq!(content["m.mentions"]["user_ids"], serde_json::json!([]));
+    assert_eq!(content["m.mentions"], serde_json::json!({}));
 }
 
 #[test]
 fn a_reply_follows_the_one_before_it_under_the_announcement() {
     let entry = posted().landed(Step::Chunk(1), event("$reply"));
+    let filling = "a".repeat(FILLING);
+    let in_three = Announcement {
+        markdown: format!("{filling}\n\n{filling}\n\n- the gate\n"),
+        ..announcement()
+    };
     let request = matrix()
-        .request(&Step::Chunk(2), &announcement(), &entry)
+        .request(&Step::Chunk(2), &in_three, &entry)
         .unwrap();
     let body: serde_json::Value = serde_json::from_slice(&request.body).unwrap();
     assert_eq!(body["m.relates_to"]["event_id"], "$post");
     assert_eq!(body["m.relates_to"]["m.in_reply_to"]["event_id"], "$reply");
-    assert_eq!(body["body"], "");
+    assert_eq!(body["body"], "- the gate");
     assert!(
         request
             .url
@@ -307,7 +313,7 @@ fn an_unpin_with_no_remembered_pin_unpins_herald_s_own_pins_of_the_route_and_no_
     assert_eq!(
             unpin(),
             Sent::Refused(
-                "Matrix refused it with 401: M_UNKNOWN_TOKEN Invalid access token; check the credential herald sends, and that it has not expired".to_owned()
+                "Matrix refused it with 401: M_UNKNOWN_TOKEN: Invalid access token; check the credential herald sends, and that it has not expired".to_owned()
             )
         );
     assert_eq!(unpin(), Sent::RetryAfter(SignedDuration::from_secs(5)));
@@ -386,7 +392,7 @@ fn a_refusal_names_its_status_and_the_homeserver_s_words() {
     let replay = fixture!("refused");
     let entry = Entry::new(announcement().key);
     for said in [
-        "Matrix refused it with 403: M_FORBIDDEN User @herald:matrix.example not in room; check what herald's credential is allowed to do there",
+        "Matrix refused it with 403: M_FORBIDDEN: User @herald:matrix.example not in room; check what herald's credential is allowed to do there",
         "Matrix refused it with 401; check the credential herald sends, and that it has not expired",
         "the homeserver's answer holds no event id",
     ] {
@@ -470,7 +476,7 @@ fn a_room_that_cannot_be_read_says_why() {
     };
     for error in [
         unreadable(
-            "Matrix refused it with 401: M_UNKNOWN_TOKEN Invalid access token; check the credential herald sends, and that it has not expired",
+            "Matrix refused it with 401: M_UNKNOWN_TOKEN: Invalid access token; check the credential herald sends, and that it has not expired",
         ),
         unreadable("the homeserver did not say which account the token is"),
         MarkersError::RetryAfter {
@@ -513,11 +519,23 @@ fn a_room_is_named_by_its_id_and_matrix_does_what_its_profile_says() {
         .check(),
         Ok(())
     );
+    let longest = format!("!{}:matrix.example", "a".repeat(239));
+    assert_eq!(longest.len(), 255);
+    assert_eq!(
+        RouteOptions {
+            room: longest.clone()
+        }
+        .check(),
+        Ok(())
+    );
     for room in [
         "#herald:matrix.example",
         "!abcdefg",
         "!:matrix.example",
         "!abc:",
+        "!a b:matrix.example",
+        "!\u{e9}:matrix.example",
+        &format!("{longest}a"),
     ] {
         assert_eq!(
             RouteOptions {

@@ -1,12 +1,14 @@
 //! A Matrix post brought to a new revision: each part replaced by an edit
 //! event, and each reply no longer needed redacted.
 
-use herald_core::{Entry, Facts, Sent, Step, digest, unreserved};
+use herald_core::{Entry, Facts, Sent, Step, unreserved};
 use herald_dest_matrix::{Matrix, RouteOptions};
 use herald_testing::sample::announcement;
 use herald_testing::{Answer, Exchange, Fixture, Recorded, Replay};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
+
+use crate::announced;
 
 const HOMESERVER: &str = "https://matrix.example";
 const ROOM: &str = "!abcdefg:matrix.example";
@@ -44,7 +46,7 @@ fn edit(part: u32) -> Step {
 }
 
 fn request(step: &Step, entry: &Entry) -> Recorded {
-    Recorded::of(&matrix().request(step, &announcement(), entry).unwrap())
+    Recorded::of(&matrix().request(step, &announced(step), entry).unwrap())
 }
 
 fn room() -> String {
@@ -63,7 +65,8 @@ fn sending(step: &Step, status: u16, body: Value) -> Sent {
             },
         }],
     });
-    let answer = pollster::block_on(matrix().send(&replay, step, &announcement(), &entry)).unwrap();
+    let answer =
+        pollster::block_on(matrix().send(&replay, step, &announced(step), &entry)).unwrap();
     replay.finish().unwrap();
     answer
 }
@@ -99,17 +102,15 @@ fn each_part_is_replaced_by_an_edit_sent_once_per_revision() {
 
 #[test]
 fn a_reply_no_longer_needed_is_redacted() {
-    let key = announcement().key.to_string();
     let redacted = request(&Step::Delete(1), &posted());
     assert_eq!(
         (redacted.method.as_str(), redacted.url, redacted.body),
         (
             "PUT",
             format!(
-                "{}/redact/{}/{}",
+                "{}/redact/{}/e127de4c683bfb20996b9866a63bf263",
                 room(),
                 unreserved(REPLY),
-                unreserved(&format!("{key}.redact.1.{}", digest(REPLY)))
             ),
             Some(json!({}))
         )
@@ -195,7 +196,7 @@ fn a_recorded_event_not_shaped_as_one_is_never_sent_to_and_one_that_is_stays_one
             .landed(Step::Chunk(1), sent(id));
         for step in [edit(0), edit(1), Step::Delete(1)] {
             let refused = matrix()
-                .request(&step, &announcement(), &entry)
+                .request(&step, &announced(&step), &entry)
                 .unwrap_err()
                 .to_string();
             assert!(

@@ -12,7 +12,7 @@ use herald_core::{
 };
 use herald_flows::{Answer, Outcome, Ports, announce, prepare, press};
 use herald_ports::Actions;
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs, FakeSecrets, FakeSigner};
 use lunarlight_crypto::Signer;
 use lunarlight_rand::Random;
 
@@ -554,8 +554,7 @@ body = "{{ event.body }}"
 "#;
     let config = crate::harness::loaded(text);
     let secrets = FakeSecrets::default().with("HERALD_MATRIX_TOKEN", "matrix-value");
-    let prepared =
-        pollster::block_on(prepare(&config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(&config, &secrets, &FakeMacs, Uses::Polls)).unwrap();
     let script = Script::answering(&[("", 200, r#"{"event_id":"$post"}"#)]);
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let store = healthy();
@@ -565,7 +564,7 @@ body = "{{ event.body }}"
         recorded: None,
         store: &store,
         clock: &FakeClock::at(NOON),
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     let announced = pollster::block_on(announce(

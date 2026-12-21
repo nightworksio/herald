@@ -388,10 +388,12 @@ dependencies = [
 name = "herald-dest-matrix"
 version = "0.3.1"
 dependencies = [
+ "herald-chat",
  "herald-core",
  "herald-kinds",
  "herald-ports",
  "jiff",
+ "lunarlight-chat",
  "lunarlight-http",
  "lunarlight-secret",
  "schemars",

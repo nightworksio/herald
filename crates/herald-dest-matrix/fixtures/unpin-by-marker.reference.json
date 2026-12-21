@@ -57,7 +57,8 @@
           "content": {
             "msgtype": "m.text",
             "body": "x",
-            "io.nightworks.herald.route": "b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6"
+            "io.nightworks.herald.route": "b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6",
+            "io.nightworks.herald.marker": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5"
           }
         }
       }
@@ -80,7 +81,8 @@
           "content": {
             "msgtype": "m.text",
             "body": "x",
-            "io.nightworks.herald.route": "b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6"
+            "io.nightworks.herald.route": "b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6",
+            "io.nightworks.herald.marker": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5"
           }
         }
       }
@@ -120,7 +122,8 @@
           "content": {
             "msgtype": "m.text",
             "body": "x",
-            "io.nightworks.herald.route": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4"
+            "io.nightworks.herald.route": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+            "io.nightworks.herald.marker": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5"
           }
         }
       }
@@ -154,7 +157,7 @@
         "headers": {
           "Authorization": "Bearer [REDACTED:HERALD_MATRIX_TOKEN]",
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)",
-          "Content-Type": "application/json"
+          "Content-Type": "application/json; charset=utf-8"
         },
         "body": {
           "pinned": [
@@ -226,7 +229,8 @@
           "content": {
             "msgtype": "m.text",
             "body": "x",
-            "io.nightworks.herald.route": "b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6"
+            "io.nightworks.herald.route": "b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6",
+            "io.nightworks.herald.marker": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5"
           }
         }
       }

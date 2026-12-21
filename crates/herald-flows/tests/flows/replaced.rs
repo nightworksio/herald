@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use herald_config::{Config, Uses, load};
 use herald_flows::{Budget, Connected, Ports, Requests, Swept, prepare, report};
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs, FakeSecrets};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_http::{Headers, Response};
 
@@ -146,7 +146,7 @@ fn ran(
     let secrets = FakeSecrets::default()
         .with("HERALD_MATRIX_TOKEN", "t0ken")
         .with("HERALD_GITHUB_TOKEN", "ghp_x");
-    let prepared = pollster::block_on(prepare(config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(config, &secrets, &FakeMacs, Uses::Polls)).unwrap();
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(at);
     let ports = Ports {
@@ -155,7 +155,7 @@ fn ran(
         recorded: None,
         store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget {
             requests: most.map(|most| Requests {
                 made: script.made(),

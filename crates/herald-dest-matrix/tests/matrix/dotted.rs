@@ -15,6 +15,8 @@ use lunarlight_http::{Headers, Response};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
+use crate::announced;
+
 const DOTTED: &str = "the Matrix id in the request's path is empty or a dot segment, which names nothing in a URL path, so this step is not taken";
 
 fn matrix(room: &str) -> Matrix {
@@ -96,7 +98,7 @@ fn a_dotted_room_is_pinned_unpinned_redacted_or_read_back_with_no_request() {
             .to_string(),
         DOTTED
     );
-    let http = replay(&json!([whoami_exchange()]));
+    let http = replay(&json!([]));
     let read = pollster::block_on(
         MatrixMarkers::new(&dotted, &http).entry(&announcement().key, &marker()),
     );
@@ -152,12 +154,13 @@ fn a_pin_named_by_a_dotted_event_is_never_read_back() {
 #[test]
 fn an_event_id_is_a_dollar_and_at_least_one_more_character() {
     let room = matrix("!abcdefg:matrix.example");
+    let step = Step::Chunk(1);
     assert_eq!(
-        room.request(&Step::Chunk(1), &announcement(), &posted("$")),
-        Err(Declined::Malformed("Matrix event id"))
+        room.request(&step, &announced(&step), &posted("$")),
+        Err(Declined::Malformed("Matrix event id").into())
     );
     assert!(
-        room.request(&Step::Chunk(1), &announcement(), &posted("$p"))
+        room.request(&step, &announced(&step), &posted("$p"))
             .is_ok()
     );
 }
