@@ -271,6 +271,26 @@ impl Sealer for FakeSigner {
     }
 }
 
+impl Sealer for FakeMacs {
+    async fn seal(
+        &self,
+        key: &SharedKey,
+        sealing: Sealing<'_>,
+        plain: &[u8],
+    ) -> Result<Vec<u8>, CryptoError> {
+        FakeSigner.seal(key, sealing, plain).await
+    }
+
+    async fn open(
+        &self,
+        key: &SharedKey,
+        sealing: Sealing<'_>,
+        sealed: &[u8],
+    ) -> Result<Secret<Vec<u8>>, CryptoError> {
+        FakeSigner.open(key, sealing, sealed).await
+    }
+}
+
 impl Verifier for FakeVerifier {
     async fn verify(
         &self,
@@ -377,6 +397,20 @@ mod tests {
             pollster::block_on(FakeSigner.public(&private))
         );
         assert!(FakeMacs.bytes(2).unwrap().iter().all(|byte| *byte != 0));
+    }
+
+    #[test]
+    fn fake_macs_seal_and_open_as_the_signer_does() {
+        let key = shared("KEY", "k");
+        let sealing = Sealing::new("p", b"b");
+        let sealed = pollster::block_on(FakeMacs.seal(&key, sealing, b"m")).unwrap();
+        assert_eq!(
+            sealed,
+            pollster::block_on(FakeSigner.seal(&key, sealing, b"m")).unwrap()
+        );
+        let opened = pollster::block_on(FakeMacs.open(&key, sealing, &sealed)).unwrap();
+        assert_eq!(opened.expose(), b"m");
+        assert!(pollster::block_on(FakeMacs.open(&key, sealing, b"x")).is_err());
     }
 
     #[test]
