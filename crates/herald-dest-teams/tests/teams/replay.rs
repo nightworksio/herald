@@ -4,17 +4,16 @@
 
 use std::future::{Future, ready};
 
-use herald_core::{Announcement, Button, Entry, Facts, Sent, Step, WaitOptions, Waits};
+use herald_core::{Announcement, Button, Delivery, Entry, Facts, Sent, Step, WaitOptions, Waits};
 use herald_dest_teams::{MESSAGE, Teams, profile};
 use herald_kinds::Reached;
 use herald_ports::Base;
+use herald_testing::sample::in_two;
 use herald_testing::{Fixture, Recorder, Replay, Scrub, sample};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_http::{DynHttp, Headers, Http, HttpError, Request, Response};
 use lunarlight_secret::Secret;
 use serde_json::Value;
-
-use crate::in_two;
 
 const WEBHOOK: &str = "HERALD_TEAMS_WEBHOOK";
 
@@ -160,7 +159,7 @@ fn leading(url: String) -> Button {
 /// Each card `announcement` is posted in, of `teams`, by the body sent and
 /// the card's texts.
 fn cards(teams: &Teams, announcement: &Announcement) -> Vec<(String, Vec<String>)> {
-    let messages = Reached::new(teams.clone()).parts(announcement);
+    let messages = Reached::new(teams.clone()).parts(announcement, &Delivery::default());
     (0..messages)
         .map(|index| {
             let recorder = Recorder::new(Answering);
@@ -199,7 +198,10 @@ fn a_card_whose_title_and_links_pass_what_a_message_holds_is_refused_before_it_i
             "Microsoft Teams: a piece of the post that is never cut is longer than a message may be"
         )
     );
-    assert_eq!(Reached::new(teams()).parts(&announcement), 1);
+    assert_eq!(
+        Reached::new(teams()).parts(&announcement, &Delivery::default()),
+        1
+    );
     replay.finish().unwrap();
 }
 

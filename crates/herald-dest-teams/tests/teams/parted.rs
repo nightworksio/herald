@@ -1,16 +1,18 @@
 //! How many messages an announcement is posted in, where each is posted and
 //! read, and what a post is refused for before anything is sent.
 
-use herald_core::{Announcement, Entry, Facts, Measure, Room, Sent, Step, Symbols, Title, chunk};
+use herald_core::{
+    Announcement, Delivery, Entry, Facts, Measure, Room, Sent, Step, Symbols, Title, chunk,
+};
 use herald_dest_teams::{Bot, Cloud, MARKUP, RouteOptions, Teams, bot_profile, profile};
 use herald_kinds::{Fault, Reached};
+use herald_testing::sample::in_two;
 use herald_testing::{Fixture, Replay, sample};
 use lunarlight_http::{Headers, Http, HttpError, Request, Response};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 use crate::bot::{Kept, checked, landed, now, options, password, posted, reached};
-use crate::in_two;
 
 fn conversing(conversation: &str, threads: bool) -> Teams {
     Teams::bot(Bot::new(
@@ -111,7 +113,7 @@ fn every_message_holds_the_part_herald_s_own_cut_gives_it() {
         );
         let teams = Reached::new(conversing("19:abc@thread.tacv2", false));
         assert_eq!(
-            teams.parts(&announcement),
+            teams.parts(&announcement, &Delivery::default()),
             u32::try_from(own.len()).unwrap()
         );
         let last = u32::try_from(own.len() - 1).unwrap();
@@ -132,12 +134,15 @@ fn each_list_a_bot_mentions_after_the_parts_is_a_message_of_its_own_and_a_webhoo
         mentioned_after: vec![Vec::new(), Vec::new()],
         ..in_two(profile().limits.text)
     };
-    assert_eq!(Reached::new(webhook()).parts(&announcement), 2);
+    assert_eq!(
+        Reached::new(webhook()).parts(&announcement, &Delivery::default()),
+        2
+    );
     let announcement = Announcement {
         mentioned_after: vec![Vec::new()],
         ..in_two(bot_profile(false).limits.text)
     };
-    assert_eq!(reached(None).parts(&announcement), 3);
+    assert_eq!(reached(None).parts(&announcement, &Delivery::default()), 3);
 }
 
 #[test]
@@ -177,7 +182,10 @@ fn a_conversation_that_names_nothing_sends_nothing() {
                 .unwrap(),
             Sent::Refused(said.to_owned()),
         );
-        assert_eq!(Reached::new(teams).parts(&announcement), 1);
+        assert_eq!(
+            Reached::new(teams).parts(&announcement, &Delivery::default()),
+            1
+        );
         replay.finish().unwrap();
     }
 }

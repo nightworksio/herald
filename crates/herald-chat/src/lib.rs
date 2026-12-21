@@ -7,6 +7,6 @@ mod answered;
 mod cutting;
 mod posting;
 
-pub use answered::{acted, kept, refusal, sent};
+pub use answered::{acted, kept, lacking, refusal, sent};
 pub use cutting::{Cuts, held, limits};
-pub use posting::{linked, post, web};
+pub use posting::{leading, linked, post, web};

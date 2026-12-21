@@ -62,11 +62,11 @@ pub trait Reach: fmt::Debug + Send + Sync + Itself {
         self.profile().fits(candidate)
     }
 
-    /// How many messages it sends `announcement` in: one for each of its
-    /// parts and for each list of users mentioned after them, or, where it
-    /// cuts the announcement's Markdown itself, one for each message of its
-    /// own cut.
-    fn parts(&self, announcement: &Announcement) -> u32 {
+    /// How many messages it sends `announcement` in, delivered as
+    /// `delivery` says: one for each of its parts and for each list of users
+    /// mentioned after them, or, where it cuts the announcement's Markdown
+    /// itself, one for each message of its own cut.
+    fn parts(&self, announcement: &Announcement, _delivery: &Delivery) -> u32 {
         u32::try_from(announcement.messages()).unwrap_or(u32::MAX)
     }
 

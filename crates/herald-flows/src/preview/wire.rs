@@ -194,7 +194,7 @@ pub async fn wired(
         return wire;
     }
     let delivery = &route.route.delivery;
-    let parts = reached.parts(announcement);
+    let parts = reached.parts(announcement, delivery);
     let recording = Recording::default();
     let talking = Talking::default();
     let landed = Facts {

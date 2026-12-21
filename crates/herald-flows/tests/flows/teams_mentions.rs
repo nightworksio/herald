@@ -5,7 +5,7 @@ use herald_config::{Config, Uses, load};
 use herald_core::{DestinationName, Event, SourceName, Step, Subscription};
 use herald_flows::{Outcome, Ports, announce, prepare};
 use herald_ports::Subscriptions;
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
+use herald_testing::{FakeClock, FakeSigner};
 use serde_json::{Value, json};
 
 use crate::harness::*;
@@ -73,7 +73,7 @@ pub(crate) fn announced_of(
     script: &Script,
     event: &Event,
 ) -> Outcome {
-    let secrets = FakeSecrets::default().with("HERALD_TEAMS_APP_PASSWORD", "app-secret");
+    let secrets = secrets().with("HERALD_TEAMS_APP_PASSWORD", "app-secret");
     let prepared = pollster::block_on(prepare(config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let ports = Ports {

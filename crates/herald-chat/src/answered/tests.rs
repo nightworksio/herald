@@ -1,10 +1,10 @@
 use herald_core::{Facts, Sent, Step, Waits};
 use jiff::SignedDuration;
-use lunarlight_chat::{Act, Error, Kind, Posted, Target, Vendor};
+use lunarlight_chat::{Account, Act, Error, Kind, Posted, Target, Vendor};
 use lunarlight_http::{Headers, Response};
 use lunarlight_secret::{Secret, SecretText};
 
-use super::{acted, kept, refusal, sent};
+use super::{acted, kept, lacking, refusal, sent};
 
 const WAITS: Waits = Waits {
     outage: SignedDuration::from_secs(41),
@@ -140,6 +140,44 @@ fn a_refusal_says_the_status_what_the_vendor_said_and_what_may_be_done() {
             "é".repeat(200)
         ))
     );
+}
+
+#[test]
+fn a_code_that_is_a_number_is_said_as_one_phrase_with_what_the_step_lacked_after_it() {
+    let discord = Target::discord(Secret::stand_in("TOKEN"), "1").unwrap();
+    let refused = |body: &str| discord.read(&answer(403, body)).unwrap_err();
+    let numbered = refused(r#"{"code":50013,"message":"Missing Permissions"}"#);
+    let remedy = "; check what herald's credential is allowed to do there";
+    assert_eq!(
+        refusal(&numbered),
+        format!("Discord refused it with 403: 50013 Missing Permissions{remedy}")
+    );
+    assert_eq!(
+        lacking(&numbered, "herald cannot post"),
+        format!(
+            "Discord refused it with 403: 50013 Missing Permissions: herald cannot post{remedy}"
+        )
+    );
+    assert_eq!(
+        refusal(&refused(r#"{"code":0}"#)),
+        format!("Discord refused it with 403: 0{remedy}")
+    );
+}
+
+#[test]
+fn an_answer_that_took_the_request_and_cannot_be_read_says_so() {
+    let discord = Target::discord(Secret::stand_in("TOKEN"), "1").unwrap();
+    let account = Account::kept(Vendor::Discord, "2").unwrap();
+    let read = |status: u16| {
+        refusal(
+            &discord
+                .read_history(&account, &answer(status, "{}"))
+                .unwrap_err(),
+        )
+    };
+    assert_eq!(read(200), "Discord's answer could not be read");
+    assert_eq!(read(299), "Discord's answer could not be read");
+    assert_eq!(read(300), "Discord refused it with 300: {}");
 }
 
 #[test]

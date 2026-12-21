@@ -30,6 +30,16 @@ pub fn web(url: &str) -> String {
     }
 }
 
+/// `post` leading to `url`: as it is written, or as [`web`] writes it where
+/// a post's link may not hold it as it is.
+///
+/// # Errors
+///
+/// Where `url` is not a web address either way.
+pub fn leading(post: Post, url: &str) -> Result<Post, Error> {
+    post.clone().link(url).or_else(|_| post.link(&web(url)))
+}
+
 /// The button to `link`, where a button may lead there: to its URL as it is
 /// written, or as [`web`] writes it.
 fn button(link: &Button, wording: &Wording) -> Option<Pressed> {

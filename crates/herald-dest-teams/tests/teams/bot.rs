@@ -10,13 +10,12 @@ use herald_kinds::{
     DestinationConfig, DestinationKind, Fault, Placed, Placing, Probe, Probing, Recorded,
 };
 use herald_ports::Base;
+use herald_testing::sample::in_two;
 use herald_testing::{Fixture, Replay, sample};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
-
-use crate::in_two;
 
 const PASSWORD: &str = "HERALD_TEAMS_APP_PASSWORD";
 

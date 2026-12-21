@@ -1,4 +1,4 @@
-use herald_core::{Declined, Facts, Sent, Step, Waits, already_deleted};
+use herald_core::{Declined, Facts, Sent, Step, Waits, already_deleted, status};
 use herald_ports::signed;
 use jiff::SignedDuration;
 use lunarlight_chat::{Error, Kind, Posted, Vendor};
@@ -69,20 +69,41 @@ fn wait(error: &Error, waits: Waits) -> Option<SignedDuration> {
 
 /// `error` as herald says a refusal: the vendor refusing the request with
 /// its status and what it said, its code and its sentence where it gives
-/// them, and what may be done about the status; why the request was not
-/// written, where no answer was read.
+/// them, and what may be done about the status; that its answer could not be
+/// read, where it took the request and answered with something else; why the
+/// request was not written, where no answer was read.
 #[must_use]
 pub fn refusal(error: &Error) -> String {
+    refused(error, &said(error))
+}
+
+/// `error` as [`refusal`] says it, and after what the vendor said, what the
+/// step it refused `lacked`, such as a permission.
+#[must_use]
+pub fn lacking(error: &Error, lacked: &str) -> String {
+    refused(error, &format!("{}: {lacked}", said(error)))
+}
+
+/// `error` as herald says a refusal whose vendor `said` this.
+fn refused(error: &Error, said: &str) -> String {
     match (error.vendor(), error.status()) {
+        (Some(vendor), Some(answered)) if status::succeeded(answered) && said.is_empty() => {
+            format!("{vendor}'s answer could not be read")
+        }
         (Some(vendor), Some(answered)) => {
-            herald_ports::refusal(answered, &vendor.to_string(), &said(error))
+            herald_ports::refusal(answered, &vendor.to_string(), said)
         }
         _ => error.to_string(),
     }
 }
 
+/// What the vendor said in refusing: a code that is a number and its
+/// sentence as one phrase, a code that is a word and its sentence parted by
+/// a colon.
 fn said(error: &Error) -> String {
+    let numbered = |code: &str| code.bytes().all(|byte| byte.is_ascii_digit());
     let said = match (error.code(), error.message()) {
+        (Some(code), Some(message)) if numbered(code) => format!("{code} {message}"),
         (Some(code), Some(message)) => format!("{code}: {message}"),
         (Some(code), None) => code.to_owned(),
         (None, Some(message)) => message.to_string(),

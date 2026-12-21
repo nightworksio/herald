@@ -2,7 +2,7 @@ use herald_config::{Uses, load};
 use herald_core::{Chore, SourceName};
 use herald_flows::{Outcome, Ports, announce, prepare};
 use herald_ports::{Ledger, Schedules};
-use herald_testing::{FakeClock, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs, FakeSigner};
 use jiff::SignedDuration;
 
 use crate::harness::*;
@@ -35,9 +35,9 @@ fn an_announcement_kept_only_in_its_post_is_found_there_by_the_next_run() {
     let config = config("");
     let script = Script::default();
     let prepared =
-        pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
+        pollster::block_on(prepare(&config, &secrets(), &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
-    let store = connected.marked(FakeSigner);
+    let store = connected.marked(FakeMacs);
     let clock = FakeClock::at(NOON);
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
@@ -45,7 +45,7 @@ fn an_announcement_kept_only_in_its_post_is_found_there_by_the_next_run() {
         recorded: None,
         store: &store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     let source = SourceName::new("gate");

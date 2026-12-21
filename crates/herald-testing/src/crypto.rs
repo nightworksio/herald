@@ -13,6 +13,11 @@ use lunarlight_secret::Secret;
 #[derive(Debug, Clone, Copy, Default)]
 pub struct FakeSigner;
 
+/// [`FakeSigner`], whose HMACs are [`fake_mac`]s: as long as a real one, for
+/// what holds a MAC to its length.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct FakeMacs;
+
 /// A verifier that accepts exactly the signatures [`FakeSigner`] makes for
 /// the key it is handed, and the Ed25519-sized ones [`fake_ed25519`] makes.
 #[derive(Debug, Default)]
@@ -20,6 +25,9 @@ pub struct FakeVerifier;
 
 /// The bytes of an Ed25519 signature.
 const SIGNATURE_LENGTH: usize = 64;
+
+/// The bytes of an HMAC-SHA256.
+const MAC_LENGTH: usize = 32;
 
 /// The DER of the `rsaEncryption` object identifier.
 const RSA_ENCRYPTION: [u8; 9] = [0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01];
@@ -90,12 +98,21 @@ pub fn rsa_key(name: &str, seed: u8) -> Secret<String> {
 /// alone.
 #[must_use]
 pub fn fake_ed25519(key: &[u8], message: &[u8]) -> Vec<u8> {
-    let mut folded = vec![0_u8; SIGNATURE_LENGTH];
+    folded::<SIGNATURE_LENGTH>(key, message)
+}
+
+/// A stand-in for the HMAC-SHA256 of `message` under `key`: 32 bytes folded
+/// from both.
+#[must_use]
+pub fn fake_mac(key: &[u8], message: &[u8]) -> Vec<u8> {
+    folded::<MAC_LENGTH>(key, message)
+}
+
+/// `LENGTH` bytes folded from `key` and `message`.
+fn folded<const LENGTH: usize>(key: &[u8], message: &[u8]) -> Vec<u8> {
+    let mut folded = vec![0_u8; LENGTH];
     let signed = [key, message].concat();
-    for (round, chunk) in (0_u8..=u8::MAX)
-        .cycle()
-        .zip(signed.chunks(SIGNATURE_LENGTH))
-    {
+    for (round, chunk) in (0_u8..=u8::MAX).cycle().zip(signed.chunks(LENGTH)) {
         for (slot, byte) in folded.iter_mut().zip(chunk) {
             *slot = slot.rotate_left(3) ^ byte ^ round;
         }
@@ -178,6 +195,31 @@ impl Signer for FakeSigner {
             name: key.name().map(str::to_owned),
         };
         public.ok().ok_or(unread)
+    }
+}
+
+impl Random for FakeMacs {
+    fn fill(&self, bytes: &mut [u8]) -> Result<(), RandomError> {
+        FakeSigner.fill(bytes)
+    }
+}
+
+impl Signer for FakeMacs {
+    async fn sign(
+        &self,
+        algorithm: Algorithm,
+        key: SigningKey<'_>,
+        message: &[u8],
+    ) -> Result<Vec<u8>, CryptoError> {
+        let signature = FakeSigner.sign(algorithm, key, message).await?;
+        Ok(match algorithm {
+            Algorithm::HmacSha256 => fake_mac(&held(key), message),
+            _ => signature,
+        })
+    }
+
+    async fn public(&self, key: &PrivateKey) -> Result<PublicKey, CryptoError> {
+        FakeSigner.public(key).await
     }
 }
 
@@ -305,6 +347,36 @@ mod tests {
         let mut wrapped = vec![0; 63];
         wrapped.push(9);
         assert_eq!(fake_ed25519(&[1], &wrapped)[0], 0);
+    }
+
+    #[test]
+    fn a_fake_mac_is_as_long_as_a_real_one_and_every_other_signature_is_the_signer_s() {
+        let sign = |algorithm, key: SigningKey<'_>| {
+            pollster::block_on(FakeMacs.sign(algorithm, key, b"m"))
+        };
+        let key = shared("KEY", "k");
+        let mac = sign(Algorithm::HmacSha256, SigningKey::Shared(&key)).unwrap();
+        assert_eq!((mac.len(), &mac), (32, &fake_mac(b"k", b"m")));
+        assert_ne!(mac, fake_mac(b"x", b"m"));
+        assert_ne!(mac, fake_mac(b"k", b"n"));
+        assert!(
+            sign(
+                Algorithm::HmacSha256,
+                SigningKey::Shared(&shared("BAD", "k"))
+            )
+            .is_err()
+        );
+        let private = private(&ed25519_key("K", 7));
+        let signing = SigningKey::Private(&private);
+        assert_eq!(
+            sign(Algorithm::Ed25519, signing),
+            pollster::block_on(FakeSigner.sign(Algorithm::Ed25519, signing, b"m"))
+        );
+        assert_eq!(
+            pollster::block_on(FakeMacs.public(&private)),
+            pollster::block_on(FakeSigner.public(&private))
+        );
+        assert!(FakeMacs.bytes(2).unwrap().iter().all(|byte| *byte != 0));
     }
 
     #[test]

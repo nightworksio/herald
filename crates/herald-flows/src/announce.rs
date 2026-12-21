@@ -602,9 +602,9 @@ impl<'a, S: Store, C: Clock, G: Signer + Random, H: Http> Run<'a, S, C, G, H> {
             ..self.route.reached.profile()
         };
         let announcement = self.rendered(subject, templates, &profile, marks).await?;
-        let parts = self.route.reached.parts(&announcement);
-        let follows = self.route.reached.follows().is_some();
         let delivery = &self.route.config.route.delivery;
+        let parts = self.route.reached.parts(&announcement, delivery);
+        let follows = self.route.reached.follows().is_some();
         let wanted = steps(delivery, &profile.features, parts, follows);
         let link = announcement.link.as_deref();
         let revision = Revision::rendered(

@@ -50,10 +50,10 @@ fn sent(calls: &[(&str, &str)]) -> Vec<(String, String)> {
         .collect()
 }
 
-/// Leaves `step` out of the steps the entry of the post wants, as a run that
-/// cut it into fewer messages recorded them.
-fn unplan(store: &Failing, step: &Step) {
-    let key = Key::derive(&RouteId::new("carded"), &Identity::new("github.com/1/v1"));
+/// Leaves `step` out of the steps the entry of `route`'s post wants, as a run
+/// that cut it into fewer messages recorded them.
+pub(crate) fn unplan(store: &Failing, route: &str, step: &Step) {
+    let key = Key::derive(&RouteId::new(route), &Identity::new("github.com/1/v1"));
     let kept = pollster::block_on(store.inner.entry(&key))
         .unwrap()
         .unwrap();
@@ -89,7 +89,7 @@ fn a_post_begun_as_fewer_messages_posts_each_it_did_not_and_none_again() {
         Outcome::Stopped { landed, remaining, .. }
             if landed == [Step::Post] && remaining == [Step::Chunk(1), Step::Chunk(2)]
     ));
-    unplan(&store, &Step::Chunk(2));
+    unplan(&store, "carded", &Step::Chunk(2));
     let resuming = scripted(&[answered("2"), answered("3")]);
     assert_eq!(
         announced_of(&config, &store, &resuming, &release),
@@ -116,7 +116,7 @@ fn an_edit_begun_as_fewer_messages_shows_every_part_of_the_revision_once() {
         Outcome::Stopped { remaining, .. }
             if matches!(remaining[..], [Step::Edit { part: 0, .. }, Step::Chunk(1), Step::Chunk(2)])
     ));
-    unplan(&store, &Step::Chunk(2));
+    unplan(&store, "carded", &Step::Chunk(2));
     let resuming = scripted(&[answered("1"), answered("2"), answered("3")]);
     assert_eq!(
         landed(&announced_of(&config, &store, &resuming, &release)),
@@ -126,7 +126,7 @@ fn an_edit_begun_as_fewer_messages_shows_every_part_of_the_revision_once() {
         posted(&resuming),
         sent(&[("/1", "a"), ("", "b"), ("", "c")])
     );
-    unplan(&store, &Step::Chunk(2));
+    unplan(&store, "carded", &Step::Chunk(2));
     assert_eq!(
         announced_of(&config, &store, &Script::default(), &release),
         Outcome::AlreadyAnnounced

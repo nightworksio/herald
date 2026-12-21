@@ -15,7 +15,7 @@ impl Reach for Teams {
         Self::profile(self)
     }
 
-    fn parts(&self, announcement: &Announcement) -> u32 {
+    fn parts(&self, announcement: &Announcement, _: &Delivery) -> u32 {
         Self::parts(self, announcement)
     }
 

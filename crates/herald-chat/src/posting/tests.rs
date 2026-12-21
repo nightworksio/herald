@@ -2,7 +2,7 @@ use herald_core::{Announcement, Button, Title, Wording};
 use herald_testing::sample;
 use lunarlight_chat::{Kind, MOST_BUTTON_URL_CHARS, MOST_BUTTONS, Post};
 
-use super::{linked, post, web};
+use super::{leading, linked, post, web};
 
 fn button(name: &str, url: &str) -> Button {
     Button {
@@ -59,6 +59,18 @@ fn a_url_is_written_with_its_scheme_lowercase_and_what_could_end_a_link_encoded(
     ] {
         assert_eq!(web(url), written);
     }
+}
+
+#[test]
+fn a_post_leads_where_it_is_written_or_else_encoded() {
+    let led = |url: &str| leading(Post::new("t", "m").unwrap(), url);
+    for (url, written) in [
+        ("https://example.org/r?a=(b)", "https://example.org/r?a=(b)"),
+        ("HTTPS://example.org/é", "https://example.org/%C3%A9"),
+    ] {
+        assert_eq!(led(url).unwrap().link_url(), Some(written));
+    }
+    assert_eq!(led("nowhere").unwrap_err().reason(), Kind::BadLink);
 }
 
 #[test]

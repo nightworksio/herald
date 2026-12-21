@@ -3,19 +3,6 @@
 //! what a bot takes of each activity Teams posts to it.
 
 #[cfg(test)]
-use herald_core::Announcement;
-
-/// The sample announcement in two messages of a destination whose texts
-/// hold `text` bytes: a paragraph filling the first, then "- the gate".
-#[cfg(test)]
-fn in_two(text: usize) -> Announcement {
-    Announcement {
-        markdown: format!("{}\n\n- the gate\n", "a".repeat(text)),
-        ..herald_testing::sample::announcement()
-    }
-}
-
-#[cfg(test)]
 mod bot;
 #[cfg(test)]
 mod config;

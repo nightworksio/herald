@@ -69,6 +69,17 @@ pub fn announcement() -> Announcement {
     }
 }
 
+/// The sample announcement cut in two by a destination that cuts its
+/// Markdown itself and whose first message takes `text` characters: a
+/// paragraph filling that message, then "- the gate".
+#[must_use]
+pub fn in_two(text: usize) -> Announcement {
+    Announcement {
+        markdown: format!("{}\n\n- the gate\n", "a".repeat(text)),
+        ..announcement()
+    }
+}
+
 /// Every step of the sample announcement: crossposted, threaded, pinned in
 /// place of the route's earlier pin, and pinging `role`.
 #[must_use]
