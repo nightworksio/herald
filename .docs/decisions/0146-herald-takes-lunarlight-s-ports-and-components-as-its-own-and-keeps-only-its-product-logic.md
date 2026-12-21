@@ -937,31 +937,39 @@ the decisions above say:
   and the WASI component, open no TCP connection either. A preview's
   session, whose every answer comes at once, waits for none. Decided by
   the owner (2026-12-19).
-- **herald keeps two pieces Lunarlight lacks.** Whether a domain is a
-  host name (`herald-dest-email/src/address.rs`, for an SMTP host and a
-  route), where Lunarlight keeps its own `host_name` private; and
-  reading back the Message-ID Resend gave a message
-  (`herald-dest-email/src/resend.rs`), which `lunarlight_mail::vendors`
-  does not ask. herald keeps both until Lunarlight owes 48 and 49, a
-  public `host_name` and Resend's read-back, land.
-- **herald keeps its own reader of Dependabot's commit metadata.** A
-  merge rule judges every package a bot's commit message bumps, and
-  `lunarlight_version::Bumps::read` leaves an entry out of its list
-  without saying so (one with no `dependency-version` the text does not
-  name, or whose name holds a space or a comma): a rule allowing patch
-  bumps would then judge a group by the packages left. herald's reader
-  keeps every entry, unsized where it reads no size, so the rule
-  refuses. herald takes `Bumps::read` once it says what it left out
-  (Lunarlight owe 52).
+- **Resend's Message-ID is read back by Lunarlight**
+  (`Api::read_message_id`). An id beyond letters, digits and hyphens is
+  asked for percent-encoded, where herald did not ask (Resend's are
+  UUIDs), and an answer naming `message_id` twice threads nothing.
+- **NodeInfo is written sorted by Lunarlight**
+  (`NodeInfo::to_json_sorted_with`), byte for byte what herald wrote, as
+  the owner decided (2026-12-18). A count of actors past 2^53, which no
+  JSON reader holds exactly, leaves its members in the schema's order.
 
 ### Open for the owner
 
-1. **NodeInfo stays sorted.** `/nodeinfo/2.1` is written by herald
-   with `serde_json`, its members sorted, as before; Lunarlight's
-   `NodeInfo::to_json_with` writes them in the order NodeInfo's schema
-   lists them, so owe 36 is not taken. Decided by the owner (2026-12-18):
-   NodeInfo stays sorted; Lunarlight owes a sorted option. It waits on
-   Lunarlight owe 47, which herald takes at the next re-pin.
+1. **A name that ends in a number is no host's name**
+   (`lunarlight_mail::is_host_name`, RFC 1123 section 2.1). An email
+   destination's `hello`, `tenant` and `domain` are refused at load where
+   they are a bare IPv4 address or end in a number (`192.0.2.1`,
+   `mail.123`), where herald took them. Its `host` still takes an IP
+   address; one such as `mail.123`, which herald took and never dialled,
+   is refused at load.
+2. **Dependabot's commit metadata is read by Lunarlight**
+   (`lunarlight_version::Bumps::read`), where a pull request's title gives
+   no size. A message not read whole (`Bumps::complete`) names no bump,
+   not even its title's, so no rule that asks `bump` or `packages` takes
+   the pull request.
+
+   | Message | before | now |
+   | --- | --- | --- |
+   | declares more updates than its metadata names | judged by those named | refused |
+   | an entry with no name, or one holding a space or a comma | judged | refused |
+   | a quoted name, `"@scope/name"` | held its quotes, so `@scope/*` never matched | the name |
+   | text and metadata of different versions | the metadata's step | unknown |
+   | text moving further than `update-type` says | the metadata's step | the larger |
+   | a package the text alone names | passed over | judged by its versions |
+   | a subject that is no bump, or names one package and no version, as Dependabot's `Bump actions/setup-node` does (Lunarlight owe 53) | judged | refused |
 
 ## Alternatives
 
