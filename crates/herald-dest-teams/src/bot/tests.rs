@@ -1,4 +1,4 @@
-use herald_core::status;
+use herald_core::{Facts, status};
 use jiff::SignedDuration;
 use lunarlight_http::Headers;
 
@@ -60,7 +60,7 @@ fn a_sign_in_asks_its_tenant_for_its_scope_s_default_with_its_body_sealed() {
 fn an_answer_names_its_message_waits_on_412_and_names_a_refusal() {
     let waits = Waits::DEFAULT;
     assert_eq!(
-        read(&answer(201, r#"{"id":"1:9"}"#), waits),
+        bot(None).read(&Step::Post, &answer(201, r#"{"id":"1:9"}"#), waits),
         Sent::Landed(Facts {
             message: Some("1:9".to_owned()),
             ..Facts::default()
@@ -68,23 +68,24 @@ fn an_answer_names_its_message_waits_on_412_and_names_a_refusal() {
     );
     for body in ["", r#"{"id":""}"#, r#"{"id":7}"#, "{}"] {
         assert_eq!(
-            read(&answer(200, body), waits),
+            bot(None).read(&Step::Post, &answer(200, body), waits),
             Sent::Landed(Facts::default()),
             "{body}"
         );
     }
     assert_eq!(
-        read(&answer(status::PRECONDITION_FAILED, ""), waits),
+        bot(None).read(&Step::Post, &answer(status::PRECONDITION_FAILED, ""), waits),
         Sent::RetryAfter(waits.outage)
     );
     let mut named = answer(status::PRECONDITION_FAILED, "");
     named.headers.add("Retry-After", SecretText::plain("9"));
     assert_eq!(
-        read(&named, waits),
+        bot(None).read(&Step::Post, &named, waits),
         Sent::RetryAfter(SignedDuration::from_secs(9))
     );
     assert_eq!(
-        read(
+        bot(None).read(
+            &Step::Post,
             &answer(
                 413,
                 r#"{"error":{"code":"MessageSizeTooBig","message":"too big"}}"#

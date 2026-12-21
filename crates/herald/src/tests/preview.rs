@@ -676,9 +676,9 @@ template = "release"
         ]
     );
     assert!(
-        carded[5].starts_with(r#"    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","#)
-            && carded[5].contains(r#""text":"**Added**\n\n- a sample change","type":"TextBlock","wrap":true"#)
-            && carded[5].contains(r#""contentType":"application/vnd.microsoft.card.adaptive""#),
+        carded[5].starts_with(r#"    {"type":"message","attachments":[{"contentType":"application/vnd.microsoft.card.adaptive","#)
+            && carded[5].contains(r#""content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","#)
+            && carded[5].contains(r#""type":"TextBlock","text":"**Added**\n\n- a sample change","wrap":true"#),
         "{}",
         carded[5]
     );

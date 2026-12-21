@@ -283,7 +283,7 @@ impl Entry {
 
     /// Each step of `wanted` not yet landed, in order, to be verified first
     /// where it was attempted.
-    fn pending<'a>(&'a self, wanted: &'a [Step]) -> impl Iterator<Item = Planned> + 'a {
+    pub(crate) fn pending<'a>(&'a self, wanted: &'a [Step]) -> impl Iterator<Item = Planned> + 'a {
         let chunks = self.chunks();
         wanted
             .iter()

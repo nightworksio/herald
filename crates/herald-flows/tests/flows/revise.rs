@@ -17,7 +17,7 @@ const INBOX: &str = "https://social.example/inbox";
 
 /// The event of `v1` as `signal` announces it, its notes `body`, an edit
 /// where `edited` says.
-fn signalled(signal: Signal, body: &str, edited: bool) -> Event {
+pub(crate) fn signalled(signal: Signal, body: &str, edited: bool) -> Event {
     let mut attributes = herald_core::versioned("v1".to_owned(), false);
     attributes.insert(SIGNAL.to_owned(), Attribute::Text(signal.name().to_owned()));
     let event = Event::normalise(Draft {
@@ -71,7 +71,7 @@ fn posted() -> Script {
 }
 
 /// The steps an outcome landed, each edit and rename named by its kind.
-fn landed(outcome: &Outcome) -> Vec<String> {
+pub(crate) fn landed(outcome: &Outcome) -> Vec<String> {
     let Outcome::Sent { steps } = outcome else {
         panic!("{outcome:?}");
     };

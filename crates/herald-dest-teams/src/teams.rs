@@ -1,18 +1,18 @@
 use std::fmt;
 
+use herald_chat::sent;
 use herald_core::{
-    Announcement, Bullet, ChatProfile, Entry, Escape, Facts, Features, Heading, Limits, Links,
-    Markup, Measure, MentionRoom, MentionStyle, Pins, Profile, Sent, Step, Symbols, Threads, Waits,
+    Announcement, Bullet, ChatProfile, Entry, Escape, Features, Heading, Limits, Links, Markup,
+    Measure, MentionRoom, MentionStyle, Pins, Profile, Sent, Step, Symbols, Threads, Waits,
 };
-use herald_ports::{Answered as _, Answering as _, Base, Unread};
+use herald_ports::{Answering as _, Base, Unread};
 use jiff::Timestamp;
-use lunarlight_http::{DynHttp, Response};
+use lunarlight_http::DynHttp;
 use lunarlight_secret::Secret;
 use lunarlight_url::Url;
-use serde_json::Value;
 
 use crate::bot::Bot;
-use crate::request::request;
+use crate::request;
 
 /// Card Markdown, as an Adaptive Card's text block reads it in Teams: text
 /// escaped by backslashes, each link shown under its own target, a heading
@@ -37,13 +37,13 @@ const TITLE: usize = 1_000;
 
 /// The longest text of a webhook's card, in bytes: room for its escapes to
 /// grow threefold as JSON writes them, beside its title, envelope and
-/// buttons, within [`MESSAGE`].
+/// buttons, within [`MESSAGE`]. A text that grows further is cut shorter.
 const TEXT: usize = 8_000;
 
 /// The longest text of a bot's card, in bytes: room for its escapes to
 /// grow threefold as JSON writes them and twofold again as UTF-16 counts
 /// them, beside its title, envelope and buttons, within
-/// [`crate::BOT_MESSAGE`].
+/// [`crate::BOT_MESSAGE`]. A text that grows further is cut shorter.
 const BOT_TEXT: usize = 10_000;
 
 /// The platform, as herald names it.
@@ -77,6 +77,7 @@ pub(crate) enum Way {
 pub struct Teams {
     pub(crate) way: Way,
     pub(crate) waits: Waits,
+    symbols: Symbols,
 }
 
 impl fmt::Debug for Teams {
@@ -102,6 +103,7 @@ impl Teams {
         Self {
             way: Way::Webhook { webhook, origin },
             waits: Waits::DEFAULT,
+            symbols: Symbols::DEFAULT,
         }
     }
 
@@ -111,6 +113,7 @@ impl Teams {
         Self {
             way: Way::Bot(Box::new(bot)),
             waits: Waits::DEFAULT,
+            symbols: Symbols::DEFAULT,
         }
     }
 
@@ -118,6 +121,13 @@ impl Teams {
     #[must_use]
     pub fn waiting(self, waits: Waits) -> Self {
         Self { waits, ..self }
+    }
+
+    /// The destination, writing `symbols` where card Markdown has no markup
+    /// of its own.
+    #[must_use]
+    pub fn spelling(self, symbols: Symbols) -> Self {
+        Self { symbols, ..self }
     }
 
     /// What its `Http` may reach: the HTTPS origin of its webhook's URL
@@ -134,10 +144,31 @@ impl Teams {
     /// What it can do.
     #[must_use]
     pub fn profile(&self) -> Profile {
-        match &self.way {
-            Way::Webhook { .. } => profile(),
-            Way::Bot(bot) => bot_profile(bot.threads()),
+        Profile {
+            symbols: self.symbols,
+            ..match &self.way {
+                Way::Webhook { .. } => profile(),
+                Way::Bot(bot) => bot_profile(bot.threads()),
+            }
         }
+    }
+
+    /// How many messages it sends `announcement` in: those Lunarlight cuts
+    /// its Markdown into, then, of a bot, one for each list of members
+    /// mentioned after them; one where it cannot be cut, whose post then
+    /// says why.
+    pub(crate) fn parts(&self, announcement: &Announcement) -> u32 {
+        let profile = self.profile();
+        let (thread, after) = match &self.way {
+            Way::Webhook { .. } => (request::thread(announcement, &profile), 0),
+            Way::Bot(bot) => (
+                bot.thread(announcement, &profile),
+                announcement.mentioned_after.len(),
+            ),
+        };
+        thread.map_or(1, |thread| {
+            u32::try_from(thread.len().saturating_add(after)).unwrap_or(u32::MAX)
+        })
     }
 
     /// Sends `step` of `announcement`, whose earlier steps `entry` holds,
@@ -152,44 +183,30 @@ impl Teams {
         (step, announcement, entry): (&Step, &Announcement, &Entry),
         now: Timestamp,
     ) -> Result<Sent, Unread> {
+        let profile = self.profile();
         match &self.way {
-            Way::Webhook { webhook, .. } => match request(webhook, step, announcement) {
-                Ok(request) => Ok(read(&http.answer(request).await?, self.waits)),
-                Err(refusal) => Ok(Sent::Refused(refusal)),
-            },
+            Way::Webhook { webhook, .. } => {
+                let written = request::request(webhook, (step, announcement), &profile)
+                    .and_then(|request| Ok((request, request::target(&profile)?)));
+                match written {
+                    Ok((request, target)) => {
+                        let answer = http.answer(request).await?;
+                        Ok(sent(target.read(&answer), self.waits))
+                    }
+                    Err(refusal) => Ok(Sent::Refused(refusal)),
+                }
+            }
             Way::Bot(bot) => {
-                bot.send(http, (step, announcement, entry), now, self.waits)
-                    .await
+                bot.send(
+                    http,
+                    (step, announcement, entry),
+                    &profile,
+                    (now, self.waits),
+                )
+                .await
             }
         }
     }
-}
-
-/// What Teams said in `response`: its error's code and message, where it
-/// answered JSON that names them, or else its text, cut short.
-pub(crate) fn said(response: &Response) -> String {
-    const QUOTED: usize = 200;
-    let body = serde_json::from_slice::<Value>(response.whole()).ok();
-    let error = body.as_ref().and_then(|body| body.get("error"));
-    let field = |name| {
-        error
-            .and_then(|error| error.get(name))
-            .and_then(Value::as_str)
-    };
-    let said = match (field("code"), field("message")) {
-        (Some(code), Some(message)) => format!("{code}: {message}"),
-        (Some(said), None) | (None, Some(said)) => said.to_owned(),
-        (None, None) => String::from_utf8_lossy(response.whole()).into_owned(),
-    };
-    said.trim().chars().take(QUOTED).collect()
-}
-
-/// What a webhook's post answers: landed, with nothing more to record,
-/// where Teams took it; a wait, or why Teams refused it, otherwise.
-fn read(response: &Response, waits: Waits) -> Sent {
-    response
-        .failure(waits, None, TEAMS, || said(response))
-        .unwrap_or_else(|| Sent::Landed(Facts::default()))
 }
 
 /// A Teams profile of `text` bytes a card and these `features`.

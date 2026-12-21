@@ -1,0 +1,26 @@
+[package]
+name = "herald-chat"
+description = "What every herald crate posting to a chat through Lunarlight shares: an announcement as the post Lunarlight cuts, held to herald's own limits, and its answer read into what the ledger records"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+herald-core.workspace = true
+herald-ports.workspace = true
+jiff.workspace = true
+lunarlight-chat.workspace = true
+lunarlight-markdown.workspace = true
+
+[dev-dependencies]
+herald-testing.workspace = true
+lunarlight-http.workspace = true
+lunarlight-secret.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -124,6 +124,8 @@ mod teams;
 #[cfg(test)]
 mod teams_mentions;
 #[cfg(test)]
+mod teams_parts;
+#[cfg(test)]
 mod withdraw;
 #[cfg(test)]
 mod withheld;

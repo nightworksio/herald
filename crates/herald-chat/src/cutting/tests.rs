@@ -1,0 +1,212 @@
+use herald_core::{
+    Bullet, ChatProfile, Escape, Features, Heading, Limits, Links, Markup, Measure, MentionStyle,
+    Pins, Profile, Room, Symbols, Threads, chunk,
+};
+use lunarlight_chat::{Button, Kind, Mention, Post, Style, Target, Vendor};
+use lunarlight_secret::Secret;
+
+use super::{cut, held, limits};
+
+const MARKUP: Markup = Markup {
+    chat: ChatProfile::new(Escape::Backslash, Links::Shown)
+        .heading(Heading::Wrapped("**"))
+        .emphasis("_")
+        .strong("**")
+        .targets_as_written(),
+    bullet: Bullet::Fixed,
+};
+
+const PROFILE: Profile = Profile {
+    markup: MARKUP,
+    measure: Measure::Bytes,
+    limits: Limits {
+        title: 12,
+        text: 60,
+        followup: 40,
+        thread_name: 12,
+    },
+    features: Features {
+        threads: Threads::None,
+        crosspost: false,
+        pins: Pins::None,
+        reads_back: false,
+        edits: false,
+        mentions: MentionStyle::None,
+        people: false,
+        interactions: false,
+    },
+    symbols: Symbols::DEFAULT,
+};
+
+fn target() -> Target {
+    Target::teams_bot(
+        "https://service.example",
+        Secret::stand_in("TOKEN"),
+        "19:a@thread.tacv2",
+    )
+    .unwrap()
+    .limits(limits(&PROFILE))
+}
+
+fn texts(markdown: &str, profile: &Profile) -> Vec<String> {
+    let thread = cut(&target(), &Post::new("t", markdown).unwrap(), profile).unwrap();
+    (0..thread.len())
+        .filter_map(|index| thread.text(index).map(ToOwned::to_owned))
+        .collect()
+}
+
+#[test]
+fn a_post_is_cut_where_herald_s_own_cut_ends_each_part_however_many_there_are() {
+    let bodies = [
+        String::new(),
+        "one line".to_owned(),
+        "word ".repeat(400),
+        "x".repeat(700),
+        "- [x] a *task* and a [link](https://example.org/a_b)\n".repeat(30),
+        "1. ~~~\n- *a* ".repeat(20),
+        "é😀 ".repeat(90),
+    ];
+    for body in &bodies {
+        let room = Room {
+            measure: Measure::Bytes,
+            first: PROFILE.limits.text,
+            rest: PROFILE.limits.followup,
+        };
+        let own: Vec<String> = chunk(body, MARKUP, room)
+            .iter()
+            .map(|part| part.body().to_owned())
+            .collect();
+        assert_eq!(texts(body, &PROFILE), own, "{body:.40}");
+    }
+    assert!(texts(&bodies[2], &PROFILE).len() > lunarlight_chat::MOST_PARTS);
+}
+
+#[test]
+fn a_post_mentions_more_than_lunarlight_s_own_bound() {
+    let post =
+        (0..=lunarlight_chat::MOST_MENTIONS).fold(Post::new("t", "m").unwrap(), |post, user| {
+            let id = format!("00000000-0000-0000-0000-{user:012x}");
+            post.mention(Mention::user(&id).named("a"))
+        });
+    assert_eq!(
+        cut(&target(), &post, &PROFILE).unwrap().mentioned(0).len(),
+        lunarlight_chat::MOST_MENTIONS + 1
+    );
+}
+
+#[test]
+fn a_title_is_shortened_to_the_profile_s_limit_and_the_symbols_are_the_profile_s() {
+    let long = Post::new("a title far too long", "- [x] a").unwrap();
+    let spelled = Profile {
+        symbols: Symbols {
+            done: '✅',
+            ..Symbols::DEFAULT
+        },
+        ..PROFILE
+    };
+    let thread = cut(&target(), &long, &spelled).unwrap();
+    assert_eq!(thread.title(), "a title f…");
+    assert_eq!(thread.text(0), Some("- ✅ a"));
+}
+
+#[test]
+fn what_is_never_cut_and_does_not_fit_is_refused_and_so_is_a_symbol_not_held() {
+    let narrow = target().limits(limits(&PROFILE).message(400));
+    let post = Post::new("t", "m")
+        .unwrap()
+        .button(Button::action(&"l".repeat(75), &"i".repeat(100), Style::Secondary).unwrap());
+    assert_eq!(
+        cut(&narrow, &post, &PROFILE).unwrap_err().reason(),
+        Kind::TooNarrow
+    );
+    let unheld = Profile {
+        symbols: Symbols {
+            rule: '#',
+            ..Symbols::DEFAULT
+        },
+        ..PROFILE
+    };
+    assert_eq!(
+        cut(&target(), &Post::new("t", "m").unwrap(), &unheld)
+            .unwrap_err()
+            .reason(),
+        Kind::BadProfile
+    );
+}
+
+#[test]
+fn a_symbol_a_vendor_could_read_as_markup_is_named_with_one_to_give_instead() {
+    let default = Symbols::DEFAULT;
+    assert_eq!(held(Vendor::Teams, MARKUP, default), Ok(()));
+    let bulleted = Markup {
+        bullet: Bullet::Symbol('•'),
+        ..MARKUP
+    };
+    let said = |key: &str, instead: char| {
+        Err(format!(
+            "{key} holds a character that could be read as markup or a word in a Microsoft Teams post; give a symbol, such as \"{instead}\", or \"-\", \"*\", \"+\" or \"_\""
+        ))
+    };
+    for (markup, symbols, refused) in [
+        (
+            MARKUP,
+            Symbols {
+                done: 'x',
+                ..default
+            },
+            said("done or todo", '☑'),
+        ),
+        (
+            MARKUP,
+            Symbols {
+                todo: '@',
+                ..default
+            },
+            said("done or todo", '☑'),
+        ),
+        (
+            MARKUP,
+            Symbols {
+                rule: '#',
+                ..default
+            },
+            said("rule", '─'),
+        ),
+        (
+            bulleted,
+            Symbols {
+                bullet: Some('>'),
+                ..default
+            },
+            said("bullet", '•'),
+        ),
+        (
+            MARKUP,
+            Symbols {
+                bullet: Some('>'),
+                ..default
+            },
+            Ok(()),
+        ),
+        (
+            MARKUP,
+            Symbols {
+                done: '✅',
+                todo: '-',
+                rule: '*',
+                ..default
+            },
+            Ok(()),
+        ),
+        (
+            Markup {
+                chat: MARKUP.chat.emphasis("@"),
+                ..MARKUP
+            },
+            default,
+            Err("the profile's emphasis mark is not one held".to_owned()),
+        ),
+    ] {
+        assert_eq!(held(Vendor::Teams, markup, symbols), refused, "{symbols:?}");
+    }
+}

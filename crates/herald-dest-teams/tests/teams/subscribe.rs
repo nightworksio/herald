@@ -16,6 +16,8 @@ use lunarlight_http::{Headers, Http, HttpError, Request, Response};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
+use crate::in_two;
+
 const MEMBER: &str = "7faf8ab2-3d56-4244-b585-20c8a42ed2b8";
 const OTHER: &str = "0e3c5d6f-0000-4000-8000-000000000002";
 
@@ -67,7 +69,7 @@ fn mentioning(after: Vec<Vec<String>>) -> Announcement {
         ],
         mentioned_after: after,
         acts: None,
-        ..sample::announcement()
+        ..in_two(bot_profile(false).limits.text)
     }
 }
 

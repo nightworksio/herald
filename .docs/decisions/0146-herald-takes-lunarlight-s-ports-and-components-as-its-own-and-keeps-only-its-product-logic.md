@@ -945,6 +945,34 @@ the decisions above say:
   (`NodeInfo::to_json_sorted_with`), byte for byte what herald wrote, as
   the owner decided (2026-12-18). A count of actors past 2^53, which no
   JSON reader holds exactly, leaves its members in the schema's order.
+- **A Microsoft Teams post is written, cut and read by
+  `lunarlight_chat`**, through the kit `herald-chat`, for the webhook and
+  the bot. Every text is cut where herald cuts it, by the same limits and
+  the same markup. herald keeps the sign-in, the cards that only mention
+  members, the lines it tells of a step and its answers to commands.
+
+  | What | herald | Lunarlight |
+  | --- | --- | --- |
+  | JSON members of a card; a preview's headers | sorted; `Content-Type` before `Authorization` | Lunarlight's order |
+  | a part whose card passes 28 KB (80 KB for the bot) | refused | cut into more messages |
+  | a title and links that alone pass it | refused, naming both sizes | refused: "Microsoft Teams: a piece of the post that is never cut is longer than a message may be" |
+  | a link longer than 512 characters, or past 25 buttons | a button | shown under the text as a link |
+  | a button's URL holding a character no URL holds | written as given | percent-encoded |
+  | a `*`, `~`, `` ` ``, `[` or `]` in the text of a link shown under the post | as written | escaped, so it shows as it is |
+  | a scheme written `HTTPS:` in a post's link | written as given | lower case |
+  | a post with a blank title | a blank title | the project's name |
+  | a `[people]` name longer than 64 characters | mentioned by it | mentioned by the label and a number |
+  | a deletion answered 404 or 410 | refused | done, as on herald's other destinations |
+  | a `conversation` of more than 255 bytes, or holding a space or a character outside ASCII | sent | refused |
+  | `threads = true` where `conversation` is itself a thread (`;messageid=`) | parts posted to `replyChains` under it | parts posted in that thread |
+  | an answer that names its wait in a rate limit header other than `Retry-After` | the config's wait | the wait it names |
+  | what Teams says of a refusal | as sent | with credentials withheld |
+
+- **A post is taken up in as many messages as its cut now has.** A route's
+  steps are planned from the destination's own cut (`Reach::parts`), and an
+  edit under way takes, beside the steps it recorded, each part they did
+  not plan (`herald_core::resumed`), so no part of a post in flight is
+  lost, and none is posted twice.
 
 ### Open for the owner
 
@@ -970,6 +998,14 @@ the decisions above say:
    | text moving further than `update-type` says | the metadata's step | the larger |
    | a package the text alone names | passed over | judged by its versions |
    | a subject that is no bump, or names one package and no version, as Dependabot's `Bump actions/setup-node` does (Lunarlight owe 53) | judged | refused |
+
+3. **A symbol Lunarlight holds unsafe is refused at load.** A Teams
+   destination's `symbols` may hold a symbol outside ASCII, `-`, `*`, `+`
+   or `_`; a letter, a digit or other ASCII punctuation (`done = "x"`),
+   which herald wrote, is refused, naming a symbol to give.
+4. **A post is cut again for each of its messages.** Lunarlight cuts a
+   whole post for each request, so a post of `n` messages is cut `n + 2`
+   times, where herald cut it once.
 
 ## Alternatives
 

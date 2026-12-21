@@ -16,6 +16,8 @@ use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
+use crate::in_two;
+
 const PASSWORD: &str = "HERALD_TEAMS_APP_PASSWORD";
 
 fn table(extra: &Value) -> Value {
@@ -36,7 +38,7 @@ fn one(key: &str, value: &str) -> Value {
     Value::Object(serde_json::Map::from_iter([(key.to_owned(), json!(value))]))
 }
 
-fn options(extra: &Value) -> DestinationOptions {
+pub(crate) fn options(extra: &Value) -> DestinationOptions {
     serde_json::from_value(table(extra)).unwrap()
 }
 
@@ -48,7 +50,7 @@ fn route(threads: Option<bool>) -> RouteOptions {
     }
 }
 
-fn password() -> Secret<String> {
+pub(crate) fn password() -> Secret<String> {
     Secret::named(PASSWORD, ["app-", "password-", "1"].concat())
 }
 
@@ -62,16 +64,19 @@ fn teams(threads: Option<bool>) -> Teams {
     reached(threads).of::<Teams>().unwrap().clone()
 }
 
-fn now() -> Timestamp {
+pub(crate) fn now() -> Timestamp {
     Timestamp::UNIX_EPOCH
 }
 
 fn send(teams: &Teams, replay: &Replay, step: &Step, entry: &Entry, at: Timestamp) -> Sent {
-    let announcement = sample::announcement();
+    let announcement = match step {
+        Step::Chunk(_) => in_two(teams.profile().limits.text),
+        _ => sample::announcement(),
+    };
     pollster::block_on(teams.send(replay, (step, &announcement, entry), at)).unwrap()
 }
 
-fn landed(id: &str) -> Sent {
+pub(crate) fn landed(id: &str) -> Sent {
     Sent::Landed(Facts {
         message: Some(id.to_owned()),
         ..Facts::default()
@@ -82,7 +87,7 @@ fn fixture(json: &str) -> Replay {
     Replay::of(Fixture::from_json(json).unwrap())
 }
 
-fn posted(announcement: &Announcement) -> Entry {
+pub(crate) fn posted(announcement: &Announcement) -> Entry {
     Entry::new(announcement.key)
         .landed(
             Step::Post,
@@ -468,7 +473,7 @@ fn a_button_that_acts_is_posted_by_the_bot_and_pressed_in_the_tenant_its_id_name
     );
 }
 
-fn checked(extra: &Value) -> Vec<Fault> {
+pub(crate) fn checked(extra: &Value) -> Vec<Fault> {
     TeamsKind::checked(options(extra), &|_| Err(String::new()))
         .unwrap()
         .1
@@ -604,7 +609,7 @@ fn a_bot_s_route_names_its_conversation_and_a_webhook_s_names_none() {
 /// An `Http` that keeps each request's method and URL and answers each
 /// with a token and a message id.
 #[derive(Default)]
-struct Kept(std::sync::Mutex<Vec<String>>);
+pub(crate) struct Kept(pub(crate) std::sync::Mutex<Vec<String>>);
 
 impl lunarlight_http::Http for Kept {
     fn send(
@@ -630,7 +635,7 @@ impl lunarlight_http::Http for Kept {
 fn an_unthreaded_bot_posts_each_part_on_its_own_and_edits_a_part_in_place() {
     let kept = Kept::default();
     let teams = teams(None);
-    let announcement = sample::announcement();
+    let announcement = in_two(teams.profile().limits.text);
     let entry = posted(&announcement);
     let edit = Step::Edit {
         revision: "r".to_owned(),

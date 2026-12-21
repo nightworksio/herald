@@ -193,6 +193,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "herald-chat"
+version = "0.3.1"
+dependencies = [
+ "herald-core",
+ "herald-ports",
+ "jiff",
+ "lunarlight-chat",
+ "lunarlight-markdown",
+]
+
+[[package]]
 name = "herald-compose"
 version = "0.3.1"
 dependencies = [
@@ -403,11 +414,13 @@ dependencies = [
 name = "herald-dest-teams"
 version = "0.3.1"
 dependencies = [
+ "herald-chat",
  "herald-core",
  "herald-kinds",
  "herald-oauth",
  "herald-ports",
  "jiff",
+ "lunarlight-chat",
  "lunarlight-http",
  "lunarlight-secret",
  "lunarlight-url",
@@ -1059,6 +1072,25 @@ version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?rev=ebc0f0bf6a5ddd4759a9f9cd06eba0fbbe4bfa04#ebc0f0bf6a5ddd4759a9f9cd06eba0fbbe4bfa04"
 
 [[package]]
+name = "lunarlight-chat"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=ebc0f0bf6a5ddd4759a9f9cd06eba0fbbe4bfa04#ebc0f0bf6a5ddd4759a9f9cd06eba0fbbe4bfa04"
+dependencies = [
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-crypto",
+ "lunarlight-gateway",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-lines",
+ "lunarlight-markdown",
+ "lunarlight-oauth",
+ "lunarlight-secret",
+ "lunarlight-slack",
+ "lunarlight-webhook",
+]
+
+[[package]]
 name = "lunarlight-ci"
 version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?rev=ebc0f0bf6a5ddd4759a9f9cd06eba0fbbe4bfa04#ebc0f0bf6a5ddd4759a9f9cd06eba0fbbe4bfa04"
@@ -1164,6 +1196,25 @@ dependencies = [
  "lunarlight-glob",
  "lunarlight-port",
  "lunarlight-secret",
+]
+
+[[package]]
+name = "lunarlight-gateway"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=ebc0f0bf6a5ddd4759a9f9cd06eba0fbbe4bfa04#ebc0f0bf6a5ddd4759a9f9cd06eba0fbbe4bfa04"
+dependencies = [
+ "jiff",
+ "lunarlight-backoff",
+ "lunarlight-clock",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-lines",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "lunarlight-slack",
+ "lunarlight-socket",
+ "lunarlight-url",
+ "zeroize",
 ]
 
 [[package]]
@@ -1414,6 +1465,11 @@ dependencies = [
  "lunarlight-url",
  "serde_json",
 ]
+
+[[package]]
+name = "lunarlight-slack"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=ebc0f0bf6a5ddd4759a9f9cd06eba0fbbe4bfa04#ebc0f0bf6a5ddd4759a9f9cd06eba0fbbe4bfa04"
 
 [[package]]
 name = "lunarlight-socket"
