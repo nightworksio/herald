@@ -171,6 +171,11 @@ fn nodeinfo_links_its_document_and_names_activitypub_only_where_actors_are_serve
         INSTANCE.nodeinfo(3, &["releases"]),
         r#"{"metadata":{"discovery":"https://herald.example/herald/.well-known/herald","feeds":["https://herald.example/herald/v1/feeds/releases"]},"openRegistrations":false,"protocols":["activitypub"],"services":{"inbound":[],"outbound":[]},"software":{"name":"herald","repository":"https://github.com/nightworksio/herald","version":"1.2.3"},"usage":{"users":{"total":3}},"version":"2.1"}"#
     );
+    assert!(
+        INSTANCE
+            .nodeinfo(usize::MAX, &[])
+            .starts_with(r#"{"version":"2.1","software":{"name":"herald""#)
+    );
     let none = read(&INSTANCE.nodeinfo(0, &[]));
     assert_eq!(none["protocols"], json!([]));
     assert_eq!(none["usage"]["users"]["total"], json!(0));
