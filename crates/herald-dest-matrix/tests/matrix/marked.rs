@@ -260,7 +260,10 @@ fn a_room_whose_pins_cannot_be_read_keeps_them() {
 
 #[test]
 fn an_earlier_pin_that_is_no_event_is_passed_over_unasked() {
-    let http = ScriptedHttp::new(vec![pinned(&json!(["no event", "$post"])), whoami()]);
+    let http = ScriptedHttp::new(vec![
+        pinned(&json!(["no event", "", ".", "..", "$post"])),
+        whoami(),
+    ]);
     let unremembered = Announcement {
         replaces: None,
         ..announcement()

@@ -10,7 +10,6 @@ use lunarlight_http::{Http, Response};
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::request::segment;
 use crate::target::once;
 
 /// Why no pin is changed: what the homeserver says is pinned is not the
@@ -118,7 +117,6 @@ impl<H: Http + ?Sized> Pinning<'_, H> {
         let account = self.reading.account(self.target).await?;
         let mut stale = Vec::new();
         for pin in candidates {
-            segment(pin)?;
             let Ok(message) = Posted::kept(Vendor::Matrix, pin) else {
                 continue;
             };

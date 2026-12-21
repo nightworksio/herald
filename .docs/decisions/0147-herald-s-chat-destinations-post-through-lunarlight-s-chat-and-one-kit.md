@@ -116,7 +116,7 @@ what, the buttons that act, and what the ledger records.
 | a page of the room's timeline past 4 MiB, the room's pinned events past 64 KiB (some 1,400 pins), or an earlier pin's event past 64 KiB as the homeserver gives it | read, up to 32 MiB | not read, as no answer: no pin is changed and the step is taken again |
 | an event of the bot's own with no `body`, or whose id is not one Matrix gives | read back | not read; herald writes neither |
 | a pinned event that carries the route's mark and no post's marker | unpinned as the route's | kept; herald writes both marks |
-| an earlier pin that is no event id | looked up | passed over, unasked |
+| an earlier pin that is no event id | looked up; an empty one or a dot segment refused the unpin | passed over, unasked |
 | a recorded event id holding `"` or `\` | sent, encoded | refused |
 | a `room` holding a character outside printable ASCII, or longer than 255 bytes | sent, encoded | refused at load: "… is not a room id" |
 | a `room` that names nothing, `..`, read back | refused once the homeserver said who the bot is | refused before anything is asked |

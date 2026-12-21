@@ -134,7 +134,7 @@ fn a_dotted_room_is_pinned_unpinned_redacted_or_read_back_with_no_request() {
 }
 
 #[test]
-fn a_pin_named_by_a_dotted_event_is_never_read_back() {
+fn a_pin_named_by_a_dotted_event_is_passed_over_unread() {
     let room = matrix("!abcdefg:matrix.example");
     let mut unremembered = announcement();
     unremembered.replaces = None;
@@ -147,7 +147,7 @@ fn a_pin_named_by_a_dotted_event_is_never_read_back() {
     ]));
     let sent = pollster::block_on(room.send(&http, &Step::Unpin, &unremembered, &posted("$post")))
         .unwrap();
-    assert_eq!(sent, Sent::Refused(DOTTED.to_owned()));
+    assert_eq!(sent, Sent::Landed(Facts::default()));
     assert_eq!(http.finish(), Ok(()));
 }
 
