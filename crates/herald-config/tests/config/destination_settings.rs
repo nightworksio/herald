@@ -80,9 +80,9 @@ fn a_read_back_of_no_pages_or_past_twenty_is_refused() {
 
 #[test]
 fn a_destination_s_symbols_reach_each_of_its_routes() {
-    let set = config("symbols = { rule = \"=\", bullet = \"*\" }").unwrap();
+    let set = config("symbols = { rule = \"━\", bullet = \"*\" }").unwrap();
     let symbols = set.routes[0].profile.symbols;
-    assert_eq!((symbols.rule, symbols.bullet), ('=', Some('*')));
+    assert_eq!((symbols.rule, symbols.bullet), ('━', Some('*')));
     assert_eq!(symbols.done, herald_core::Symbols::DEFAULT.done);
     let unset = config("").unwrap();
     assert_eq!(
