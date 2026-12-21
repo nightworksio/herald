@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use herald_chat::{leading, linked, post};
+use herald_chat::{Untaken, leading, linked, post};
 use herald_core::{Announcement, Delivery, Measure, Phrase, RoleId, shortened};
 use lunarlight_chat::{
     Button, Error, MOST_BUTTON_URL_CHARS, MOST_BUTTONS, MOST_DISCORD_THREAD_NAME_CHARS, Mention,
@@ -15,7 +15,6 @@ use serde_json::{Map, Value, json};
 use crate::discord::Discord;
 use crate::interact::{SUBSCRIBE, subscribe_button};
 use crate::interactions::snowflake;
-use crate::request::Untaken;
 use crate::target::posting;
 
 /// `announcement`, delivered as `delivery` says, cut into the messages the

@@ -1,14 +1,14 @@
 //! Where Lunarlight's chat writes a Discord request to: the bot's channel,
 //! forum or thread, or the route's webhook.
 
-use herald_chat::limits;
+use herald_chat::{Untaken, limits};
 use herald_core::Declined;
 use lunarlight_chat::Target;
 use lunarlight_http::Request;
 use lunarlight_secret::{Secret, SecretText};
 
 use crate::discord::Discord;
-use crate::request::{UNNAMED, USER_AGENT, Untaken, channel};
+use crate::request::{UNNAMED, USER_AGENT, channel};
 
 /// What the marks herald writes in a post's link are read back by: its
 /// fragment is `#herald-<route>.<announcement>`.

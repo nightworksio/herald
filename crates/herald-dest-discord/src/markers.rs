@@ -1,10 +1,10 @@
+use herald_chat::Stopped;
 use herald_core::{Entry, Facts, Key, Marker, Step};
 use herald_ports::{MarkedThread, Markers, MarkersError};
-use lunarlight_chat::{Account, Cursor, Found, Page, Target};
-use lunarlight_http::{Http, Request, Response};
+use lunarlight_chat::{Account, Found, Target};
+use lunarlight_http::Http;
 
 use crate::discord::Discord;
-use crate::reading::{Reading, Stopped};
 use crate::request::{channel, threaded, webhook_cannot};
 use crate::target::placed;
 
@@ -23,13 +23,6 @@ impl<'a, H: Http> DiscordMarkers<'a, H> {
         Self { discord, http }
     }
 
-    fn reading(&self) -> Reading<'_, H> {
-        Reading {
-            discord: self.discord,
-            http: &self.http,
-        }
-    }
-
     /// The channel read back, where a bot reads one, and who the bot is.
     async fn channel(&self) -> Result<(Target, Account), Stopped> {
         let token = self
@@ -38,33 +31,8 @@ impl<'a, H: Http> DiscordMarkers<'a, H> {
             .bot()
             .ok_or(webhook_cannot("read a channel's messages"))?;
         let target = placed(self.discord, token, channel(self.discord)?)?;
-        let account = self.reading().account(&target).await?;
+        let account = self.discord.reading(&self.http).account(&target).await?;
         Ok((target, account))
-    }
-
-    /// The bot's own messages of the listing `list` asks for page by page
-    /// and `read` reads, newest first, until a page holds one `sought`, or
-    /// none is left.
-    async fn messages(
-        &self,
-        list: impl Fn(Option<&Cursor>) -> Result<Request, lunarlight_chat::Error>,
-        read: impl Fn(&Response) -> Result<Page, lunarlight_chat::Error>,
-        sought: impl Fn(&Found) -> bool,
-    ) -> Result<Vec<Found>, Stopped> {
-        let mut own = Vec::new();
-        let mut before: Option<Cursor> = None;
-        for _ in 0..self.discord.read_back.get() {
-            let page = self.reading().asked(list(before.as_ref())?, &read).await?;
-            own.extend_from_slice(page.found());
-            before = page
-                .next()
-                .filter(|_| !page.found().iter().any(&sought))
-                .cloned();
-            if before.is_none() {
-                break;
-            }
-        }
-        Ok(own)
     }
 
     /// The post marked `marker` in the channel, and how many messages the
@@ -73,6 +41,8 @@ impl<'a, H: Http> DiscordMarkers<'a, H> {
         let (target, account) = self.channel().await?;
         let carries = |found: &Found| found.marker() == Some(marker.as_str());
         let post = self
+            .discord
+            .reading(&self.http)
             .messages(
                 |before| target.history(&account, before),
                 |response| target.read_history(&account, response),
@@ -89,6 +59,8 @@ impl<'a, H: Http> DiscordMarkers<'a, H> {
         };
         let thread = threaded(thread.id())?;
         let chunks = self
+            .discord
+            .reading(&self.http)
             .messages(
                 |before| target.replies(&account, &thread, before),
                 |response| target.read_replies(&account, &thread, response),
@@ -105,6 +77,8 @@ impl<'a, H: Http> DiscordMarkers<'a, H> {
     async fn threaded(&self, route: &Marker) -> Result<Vec<MarkedThread>, Stopped> {
         let (target, account) = self.channel().await?;
         let posts = self
+            .discord
+            .reading(&self.http)
             .messages(
                 |before| target.history(&account, before),
                 |response| target.read_history(&account, response),

@@ -26,7 +26,6 @@ mod post;
 mod probe;
 mod reach;
 mod read;
-mod reading;
 mod request;
 mod setup;
 mod target;
@@ -37,6 +36,7 @@ pub use audience::{ASKS, UNCHECKED};
 pub use config::{DiscordKind, KIND, SCHEME};
 pub use discord::{Discord, MARKUP, profile};
 pub use gateway::{Effect, Gateway};
+pub use herald_chat::Untaken;
 pub use herald_ports::Credential;
 pub use interact::{
     Interacting, MESSAGE, Received, Replying, UnreadInteraction, accepted, choices, deferred,
@@ -46,4 +46,3 @@ pub use interactions::{Interactions, SESSION_DOMAIN, Subscribe, Via};
 pub use look::{ArchiveAfter, Colour, Colours, Look};
 pub use markers::DiscordMarkers;
 pub use options::{DestinationOptions, RouteOptions};
-pub use request::Untaken;

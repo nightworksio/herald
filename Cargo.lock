@@ -1157,6 +1157,7 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-markdown",
  "lunarlight-secret",
+ "pollster",
  "serde_json",
 ]
 

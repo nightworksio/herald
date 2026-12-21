@@ -1,3 +1,4 @@
+use herald_chat::{Reading, Stopped, settled};
 use herald_core::{Announcement, Entry, Facts, Marker, Sent, Step, status};
 use herald_ports::{Answering as _, Unread};
 use lunarlight_chat as chat;
@@ -8,14 +9,19 @@ use crate::acts::Act;
 use crate::asked::failed;
 use crate::discord::Discord;
 use crate::read::{id, json};
-use crate::reading::{Reading, Stopped};
 use crate::request::{channel, get, path, posted, recorded, webhook_cannot};
 use crate::target::posting;
 
 /// What Discord answers to unpinning a message no longer there.
 const GONE: u16 = status::NOT_FOUND;
 
-impl<H: Http + ?Sized> Reading<'_, H> {
+/// A bot unpinning what its route pinned before.
+struct Unpinning<'a, H: ?Sized> {
+    discord: &'a Discord,
+    reading: Reading<'a, H>,
+}
+
+impl<H: Http + ?Sized> Unpinning<'_, H> {
     /// The ids of the bot's own pins in the channel `target` that carry
     /// `route`.
     async fn pinned_messages(
@@ -23,27 +29,20 @@ impl<H: Http + ?Sized> Reading<'_, H> {
         (target, account): (&Target, &Account),
         route: &Marker,
     ) -> Result<Vec<String>, Stopped> {
-        let mut pins = Vec::new();
-        let mut before = None;
-        for _ in 0..self.discord.read_back.get() {
-            let page = self
-                .asked(target.pinned_messages(before.as_ref())?, |response| {
-                    target.read_pinned_messages(account, response)
-                })
-                .await?;
-            pins.extend(
-                page.found()
-                    .iter()
-                    .filter(|pin| pin.route() == Some(route.as_str()))
-                    .filter_map(|pin| pin.posted().id())
-                    .map(ToOwned::to_owned),
-            );
-            before = page.next().cloned();
-            if before.is_none() {
-                break;
-            }
-        }
-        Ok(pins)
+        let pinned = self
+            .reading
+            .messages(
+                |before| target.pinned_messages(before),
+                |response| target.read_pinned_messages(account, response),
+                |_| false,
+            )
+            .await?;
+        Ok(pinned
+            .iter()
+            .filter(|pin| pin.route() == Some(route.as_str()))
+            .filter_map(|pin| pin.posted().id())
+            .map(ToOwned::to_owned)
+            .collect())
     }
 
     /// The ids of the bot's own pinned posts in the forum `target`, named
@@ -55,6 +54,7 @@ impl<H: Http + ?Sized> Reading<'_, H> {
         route: &Marker,
     ) -> Result<Vec<String>, Stopped> {
         let guild = self
+            .reading
             .asked(
                 get(self.discord, &path(&["channels", forum])?),
                 |response| {
@@ -70,6 +70,7 @@ impl<H: Http + ?Sized> Reading<'_, H> {
                 )))
             })?;
         let candidates = self
+            .reading
             .asked(target.pinned_posts(&guild)?, |response| {
                 target.read_pinned_posts(account, response)
             })
@@ -81,6 +82,7 @@ impl<H: Http + ?Sized> Reading<'_, H> {
         for candidate in &candidates {
             let post = candidate.posted();
             let found = self
+                .reading
                 .asked(target.message(post)?, |response| {
                     target.read_message(account, post, response)
                 })
@@ -96,7 +98,7 @@ impl<H: Http + ?Sized> Reading<'_, H> {
     }
 
     /// Unpins the route's earlier pins, as [`unpinned`] does.
-    async fn unpin(&self, announcement: &Announcement, entry: &Entry) -> Result<(), Stopped> {
+    async fn unpin(&self, announcement: &Announcement, entry: &Entry) -> Result<Sent, Stopped> {
         if self.discord.credential.bot().is_none() {
             return Err(webhook_cannot("unpin").into());
         }
@@ -107,7 +109,7 @@ impl<H: Http + ?Sized> Reading<'_, H> {
         let stale = if let Some(remembered) = &announcement.replaces {
             vec![remembered.clone()]
         } else {
-            let account = self.account(&target).await?;
+            let account = self.reading.account(&target).await?;
             let (read, route) = ((&target, &account), &announcement.marks.route);
             if self.discord.route.forum {
                 self.pinned_posts(read, channel, route).await?
@@ -117,7 +119,8 @@ impl<H: Http + ?Sized> Reading<'_, H> {
         };
         let act = Act::of(self.discord, &Step::Unpin, entry);
         for message in stale.iter().filter(|message| *message != current) {
-            let response = self.http.answer(target.unpin(&recorded(message)?)?).await?;
+            let request = target.unpin(&recorded(message)?)?;
+            let response = self.reading.http.answer(request).await?;
             if response.status == GONE {
                 continue;
             }
@@ -125,7 +128,7 @@ impl<H: Http + ?Sized> Reading<'_, H> {
                 .read_act(chat::Act::Unpin, &response)
                 .map_err(|error| Stopped::Told(failed(&error, act, self.discord.waits)))?;
         }
-        Ok(())
+        Ok(Sent::Landed(Facts::default()))
     }
 }
 
@@ -138,9 +141,9 @@ pub(crate) async fn unpinned<H: Http + ?Sized>(
     announcement: &Announcement,
     entry: &Entry,
 ) -> Result<Sent, Unread> {
-    match (Reading { discord, http }).unpin(announcement, entry).await {
-        Ok(()) => Ok(Sent::Landed(Facts::default())),
-        Err(Stopped::Told(sent)) => Ok(sent),
-        Err(Stopped::Unread(unread)) => Err(unread),
-    }
+    let unpinning = Unpinning {
+        discord,
+        reading: discord.reading(http),
+    };
+    settled(unpinning.unpin(announcement, entry).await)
 }

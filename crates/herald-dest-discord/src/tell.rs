@@ -2,6 +2,7 @@
 //! thread started from the post where it has none, or as a reply to the
 //! post in its channel (ADR-0108).
 
+use herald_chat::Untaken;
 use herald_core::{ActLine, Declined, Facts, Sent, status};
 use herald_kinds::Telling;
 use herald_ports::{Answering as _, Unread};
@@ -14,7 +15,7 @@ use crate::acts::Act;
 use crate::asked::failed;
 use crate::discord::Discord;
 use crate::post::threadable;
-use crate::request::{Untaken, channel, endpoint, json, recorded};
+use crate::request::{channel, endpoint, json, recorded};
 use crate::target::placed;
 
 /// The body of a message holding `telling`'s line and mentioning no one,

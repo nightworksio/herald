@@ -1,45 +1,12 @@
-use std::fmt;
-
-use herald_chat::refusal;
+use herald_chat::Untaken;
 use herald_core::media;
 use herald_core::{Declined, Entry, Step};
-use lunarlight_chat::{Error, Posted, Vendor};
+use lunarlight_chat::{Posted, Vendor};
 use lunarlight_http::{Method, Request};
 use lunarlight_secret::{Secret, SecretText};
 
 use crate::discord::{DISCORD, Discord};
 use crate::interactions::SNOWFLAKE_DIGITS;
-
-/// Why Discord is not asked for a step: herald declines it, or the request
-/// for it cannot be written.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Untaken {
-    /// Herald declines the step.
-    Declined(Declined),
-    /// The request cannot be written, for the reason given.
-    Unwritten(String),
-}
-
-impl From<Declined> for Untaken {
-    fn from(declined: Declined) -> Self {
-        Self::Declined(declined)
-    }
-}
-
-impl From<Error> for Untaken {
-    fn from(error: Error) -> Self {
-        Self::Unwritten(refusal(&error))
-    }
-}
-
-impl fmt::Display for Untaken {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Declined(declined) => declined.fmt(f),
-            Self::Unwritten(why) => f.write_str(why),
-        }
-    }
-}
 
 /// The path of `segments` under Discord's API, each through the one
 /// segment encoder, so no id read from the config, the store or an answer

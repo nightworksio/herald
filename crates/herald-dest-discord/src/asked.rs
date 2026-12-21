@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use herald_chat::sent;
+use herald_chat::{Untaken, sent};
 use herald_core::{
     Announcement, Chore, Declined, Delivery, Entry, Facts, NO_PART, Sent, Step, Waits,
     already_deleted, digest,
@@ -16,7 +16,7 @@ use lunarlight_secret::Secret;
 use crate::acts::{Act, lacked};
 use crate::discord::{DISCORD, Discord};
 use crate::post::{Opening, thread, thread_name, worded};
-use crate::request::{self, Untaken, channel, posted, recorded, threaded, webhook_cannot};
+use crate::request::{self, channel, posted, recorded, threaded, webhook_cannot};
 use crate::target::{addressed, hooked, placed, posting};
 
 /// Why a post is not recorded: the ledger would hold no message to edit,

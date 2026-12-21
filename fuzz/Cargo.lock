@@ -200,6 +200,7 @@ dependencies = [
  "herald-ports",
  "jiff",
  "lunarlight-chat",
+ "lunarlight-http",
  "lunarlight-markdown",
 ]
 

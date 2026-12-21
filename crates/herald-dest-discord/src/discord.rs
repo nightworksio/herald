@@ -1,4 +1,4 @@
-use herald_chat::Cuts;
+use herald_chat::{Cuts, Reading, Untaken};
 use herald_core::{
     Announcement, Bullet, ChatProfile, Chore, Delivery, Entry, Escape, Facts, Features, Fences,
     Heading, Limits, Links, Markup, Measure, MentionStyle, PinLookups, Pins, Profile, ReadBack,
@@ -14,8 +14,10 @@ use crate::interact::MESSAGE;
 use crate::look::Look;
 use crate::options::RouteOptions;
 use crate::post::thread;
-use crate::request::Untaken;
 use crate::unpin::unpinned;
+
+/// What is said where Discord names no user for the bot's token.
+const UNNAMED: &str = "Discord did not say which user the bot is";
 
 /// Discord's Markdown: punctuation escaped, links bracketed, headings hashed.
 pub const MARKUP: Markup = Markup {
@@ -217,6 +219,17 @@ impl Discord {
             }
         }
         Ok(Sent::Landed(Facts::default()))
+    }
+
+    /// The bot reading its channel through `http`.
+    pub(crate) fn reading<'a, H: ?Sized>(&'a self, http: &'a H) -> Reading<'a, H> {
+        Reading {
+            http,
+            waits: self.waits,
+            read_back: self.read_back,
+            account: &self.bot,
+            unnamed: UNNAMED,
+        }
     }
 }
 
