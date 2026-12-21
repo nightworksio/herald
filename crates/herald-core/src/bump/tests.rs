@@ -341,6 +341,9 @@ fn a_package_moves_by_the_larger_of_what_its_metadata_and_its_versions_say() {
             None,
         )
     };
+    let unversioned = |step: &str| {
+        format!("- dependency-name: serde\n  update-type: version-update:semver-{step}\n")
+    };
     let patch = entry("serde", "2.0.0", "patch");
     let cases = [
         ("1.0.0", "2.0.0", patch.clone(), Some(BumpSize::Major)),
@@ -360,6 +363,13 @@ fn a_package_moves_by_the_larger_of_what_its_metadata_and_its_versions_say() {
             "- dependency-name: serde\n  dependency-version: 1.0.2\n".to_owned(),
             None,
         ),
+        (
+            "1.0.1",
+            "1.0.2",
+            unversioned("minor"),
+            Some(BumpSize::Minor),
+        ),
+        ("1.0.1", "1.0.2", unversioned("other"), None),
     ];
     for (from, to, entry, size) in cases {
         assert_eq!(
