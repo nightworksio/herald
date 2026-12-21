@@ -112,7 +112,8 @@ what, the buttons that act, and what the ledger records.
 | an answer with `M_LIMIT_EXCEEDED` under a status other than 429 | refused | a wait |
 | a redaction's transaction | `{key}.redact.{part}.{digest of the event}` | Lunarlight's, drawn from the event; a redaction retried across the upgrade is sent again, which removes nothing more |
 | the room's pinned events in a success that cannot be read whole: not JSON, `pinned` no list, an entry no text, or a member named twice | read as none or in part, so a pin wrote over the pins others made | refused: "the homeserver's list of the room's pinned events could not be read, so herald changes no pin in it" |
-| a page of the room's timeline that cannot be read: not JSON, no `chunk`, a member named twice, nested deeper than 64, or past 4 MiB | read as none, so an announcement could be posted again | refused: "Matrix's answer could not be read" |
+| a page of the room's timeline that cannot be read: not JSON, no `chunk`, a member named twice, or nested deeper than 64 | read as none, so an announcement could be posted again | refused: "Matrix's answer could not be read" |
+| a page of the room's timeline past 4 MiB, the room's pinned events past 64 KiB (some 1,400 pins), or an earlier pin's event past 64 KiB as the homeserver gives it | read, up to 32 MiB | not read, as no answer: no pin is changed and the step is taken again |
 | an event of the bot's own with no `body`, or whose id is not one Matrix gives | read back | not read; herald writes neither |
 | a pinned event that carries the route's mark and no post's marker | unpinned as the route's | kept; herald writes both marks |
 | an earlier pin that is no event id | looked up | passed over, unasked |
