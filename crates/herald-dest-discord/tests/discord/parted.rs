@@ -2,8 +2,8 @@
 //! a step's answer means.
 
 use herald_core::{
-    Announcement, Button, Delivery, Entry, Facts, Mentions, RoleId, Room, Sent, Step, Symbols,
-    Title, chunk,
+    Announcement, Button, Chore, Declined, Delivery, Entry, Facts, Mentions, RoleId, Room, Sent,
+    Step, Symbols, Title, chunk,
 };
 use herald_dest_discord::{
     Credential, DestinationOptions, Discord, DiscordKind, DiscordMarkers, MARKUP, RouteOptions,
@@ -384,6 +384,60 @@ fn a_post_leading_to_no_web_address_is_not_sent() {
     assert!(
         matches!(&sent, Sent::Refused(why) if why.contains("link")),
         "{sent:?}"
+    );
+}
+
+#[test]
+fn a_post_that_leads_nowhere_has_no_link() {
+    let shown = Announcement {
+        link: None,
+        ..announcement()
+    };
+    let embed = &first(&bot(), &shown)["embeds"][0];
+    assert_eq!(embed.get("url"), None);
+    assert_eq!(embed["title"], json!(shown.title.plain()));
+}
+
+#[test]
+fn a_thread_that_is_no_discord_id_is_not_kept_house_in() {
+    let http = ScriptedHttp::new(Vec::new());
+    assert_eq!(
+        pollster::block_on(bot().housekeep(&http, Chore::Archive, "general")).unwrap(),
+        Sent::Refused(Declined::Malformed("Discord thread id").to_string())
+    );
+}
+
+#[test]
+fn an_unpinning_discord_never_answers_is_not_recorded() {
+    let http = ScriptedHttp::new(Vec::new());
+    let shown = Announcement {
+        replaces: Some("1566200000000000009".to_owned()),
+        ..announcement()
+    };
+    pollster::block_on(bot().send(&http, &Step::Unpin, &shown, &delivery(), &posted()))
+        .unwrap_err();
+}
+
+#[test]
+fn a_forum_in_a_server_that_is_no_discord_id_has_no_pins_read() {
+    let forum = r#"{"id":"1566184281406177531","guild_id":"general"}"#;
+    let answers = [r#"{"id":"9"}"#, forum]
+        .map(|body| Response::new(200, Headers::new(), body.as_bytes().to_vec()));
+    let http = ScriptedHttp::new(answers.to_vec());
+    let shown = Announcement {
+        replaces: None,
+        ..announcement()
+    };
+    let sent = pollster::block_on(routed(route(true)).send(
+        &http,
+        &Step::Unpin,
+        &shown,
+        &delivery(),
+        &posted(),
+    ));
+    assert_eq!(
+        sent.unwrap(),
+        Sent::Refused("Discord: an id is not one the vendor gives or writes".to_owned())
     );
 }
 

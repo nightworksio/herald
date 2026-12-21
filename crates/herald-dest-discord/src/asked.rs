@@ -292,14 +292,8 @@ impl Announcing<'_> {
             target.request(&thread, 0, &[])?
         } else {
             let key = self.announcement.key.to_string();
-            keyed(
-                &target,
-                &thread,
-                0,
-                &key.chars()
-                    .take(MOST_DISCORD_NONCE_CHARS)
-                    .collect::<String>(),
-            )?
+            let nonce: String = key.chars().take(MOST_DISCORD_NONCE_CHARS).collect();
+            keyed(&target, &thread, 0, &nonce)?
         };
         Ok(Asked {
             request: self.worded(request, opens.then_some(Opening::Started))?,
@@ -355,8 +349,8 @@ pub(crate) fn chores(
         .credential
         .bot()
         .ok_or(webhook_cannot("archive or lock a thread"))?;
-    let target = placed(discord, token, thread)?;
     let opened = threaded(thread)?;
+    let target = placed(discord, token, thread)?;
     Ok(match housekeeping {
         Chore::Archive => {
             let archive = target.archive_thread(&opened)?;

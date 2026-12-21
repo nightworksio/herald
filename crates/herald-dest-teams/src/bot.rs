@@ -462,14 +462,11 @@ impl Bot {
     /// gone takes too; why it refused it otherwise
     /// (<https://learn.microsoft.com/en-us/microsoftteams/platform/bots/how-to/rate-limit>).
     fn read(&self, step: &Step, answer: &Response, waits: Waits) -> Sent {
-        let target = match self.target(&bot_profile(self.threads)) {
-            Ok(target) => target,
-            Err(refusal) => return Sent::Refused(refusal),
-        };
-        match step {
-            Step::Delete(_) => acted(step, target.read_act(Act::Delete, answer), waits),
-            _ => sent(target.read(answer), waits),
-        }
+        self.target(&bot_profile(self.threads))
+            .map_or_else(Sent::Refused, |target| match step {
+                Step::Delete(_) => acted(step, target.read_act(Act::Delete, answer), waits),
+                _ => sent(target.read(answer), waits),
+            })
     }
 
     /// What its sign-in says of its app id and client secret, with

@@ -146,6 +146,38 @@ fn each_list_a_bot_mentions_after_the_parts_is_a_message_of_its_own_and_a_webhoo
 }
 
 #[test]
+fn a_list_mentioned_after_the_parts_follows_the_post_and_is_edited_in_place() {
+    let base = "https://smba.trafficmanager.net/teams/v3/conversations/19%3Aabc%40thread.tacv2";
+    let announcement = Announcement {
+        mentioned_after: vec![Vec::new()],
+        ..sample::announcement()
+    };
+    let edit = Step::Edit {
+        revision: "r".to_owned(),
+        part: 1,
+    };
+    for (threads, step, line) in [
+        (
+            true,
+            Step::Chunk(1),
+            format!("POST {base}/replyChains/1700000000001"),
+        ),
+        (false, Step::Chunk(1), format!("POST {base}/activities")),
+        (true, edit, format!("PUT {base}/activities/1700000000002")),
+    ] {
+        assert_eq!(
+            sent(
+                &conversing("19:abc@thread.tacv2", threads),
+                &step,
+                &announcement
+            ),
+            (vec![line], landed("9")),
+            "{threads} {step:?}"
+        );
+    }
+}
+
+#[test]
 fn a_conversation_that_is_a_thread_takes_every_part_in_it() {
     let teams = conversing("19:abc@thread.tacv2;messageid=17", true);
     let base = "POST https://smba.trafficmanager.net/teams/v3/conversations/19%3Aabc%40thread.tacv2%3Bmessageid%3D17";

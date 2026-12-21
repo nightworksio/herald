@@ -98,6 +98,13 @@ fn a_limit_and_an_outage_wait_as_named_or_else_as_the_config_says() {
 }
 
 #[test]
+fn a_limit_answered_with_a_success_waits_as_the_config_says() {
+    let slack = Target::slack(Secret::stand_in("TOKEN"), "C0123").unwrap();
+    let limited = slack.read(&answer(200, r#"{"ok":false,"error":"ratelimited"}"#));
+    assert_eq!(sent(limited, WAITS), Sent::RetryAfter(WAITS.limited));
+}
+
+#[test]
 fn a_refusal_says_the_status_what_the_vendor_said_and_what_may_be_done() {
     for (status, body, said) in [
         (
