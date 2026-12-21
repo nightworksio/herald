@@ -24,7 +24,8 @@ what, the buttons that act, and what the ledger records.
    profile gives, so a post is cut where herald cut it, and is never refused
    for its length or for Markdown that cannot be read.
 3. **A route's steps are planned from the destination's own cut**
-   (`Reach::parts`). An edit under way takes, beside the steps it recorded,
+   (`Reach::parts`), which knows the delivery, as mentions that overflow a
+   message add to it. An edit under way takes, beside the steps it recorded,
    each part they did not plan (`herald_core::resumed`), so no part of a
    post in flight is lost.
 4. **A post is cut once.** Lunarlight writes each message from the whole
@@ -53,7 +54,40 @@ what, the buttons that act, and what the ledger records.
 | `threads = true` where `conversation` is itself a thread (`;messageid=`) | parts posted to `replyChains` under it | parts posted in that thread |
 | an answer that names its wait in a rate limit header other than `Retry-After` | the config's wait | the wait it names |
 | what Teams says of a refusal | as sent | with credentials withheld |
-| a `symbols` entry that is a letter, a digit or ASCII punctuation other than `-`, `*`, `+` or `_`, such as `done = "x"` | written | refused at load, naming a symbol to give |
+| a `symbols` entry that is a letter, a digit, ASCII punctuation other than `-`, `*`, `+` or `_`, or a sign outside the dashes, bullets, arrows, box drawing, shapes, dingbats and emoji, such as `done = "x"` or `rule = "≈"` | written | refused at load, naming a symbol to give |
+
+### Discord
+
+| What | Before | Now |
+| --- | --- | --- |
+| JSON members of a request; a preview's headers | sorted; `User-Agent`, `Authorization`, `Content-Type` | Lunarlight's order; `Authorization`, `Content-Type`, `User-Agent` |
+| `Content-Type` of a post, an edit, a thread and a pin in a forum | `application/json` | `application/json; charset=utf-8` |
+| a new post mentioning no one | `"content": ""` | no such member |
+| a post mentioning no role | `"roles": []` in `allowed_mentions` | no such member, which mentions none either |
+| a post with an empty text | `"description": ""` | no such member |
+| a webhook's post with no button | `?wait=true&with_components=true` | `?wait=true` |
+| a post with a blank title | a blank title | the project's name |
+| a thread's name longer than 100 characters (a title may have 256) | refused by Discord | cut to 100, ending with an ellipsis |
+| a thread's name that says nothing | refused by Discord | the title, or else the project |
+| a control character in a thread's name | sent | left out |
+| links and buttons past 25 | refused by Discord | the links past them shown after the mentions |
+| a link that is no `http` or `https` address | a button Discord refuses | no button; shown after the mentions |
+| a post's own link that is no `http` or `https` address | refused by Discord | refused before Discord is asked |
+| a URL holding a character no URL holds | written as given | percent-encoded |
+| a scheme written `HTTPS:` in a post's link | written as given | lower case |
+| mentions longer than 2000 characters, or of more than 100 roles or 100 users | refused by Discord | the ones past them in messages of their own after the text |
+| a role mentioned twice in one route | written twice | written once |
+| a crosspost, or a thread opened from a message, that Discord says was done already (40033, 160004) | refused | done |
+| a thread opened, or a crosspost taken, whose answer holds no id | refused | done, with the id the message gives it |
+| posts, pins or threads read back in an answer that is not a list | read as none, so an announcement could be posted again | refused: "Discord's answer could not be read" |
+| a pinned forum post whose first message is gone | refused, and nothing unpinned | passed over |
+| a recorded thread or an earlier pin that is no Discord id | sent, encoded | refused |
+| a `channel` that is no Discord id | sent, encoded | refused: "Discord: the channel, the room or the topic is not one the vendor names" |
+| a `channel` that names nothing, `..`, read back | refused once Discord said who the bot is | refused before anything is asked |
+| marks in an embed after a message's first | read | not read; herald writes one embed |
+| an answer that names its wait in a rate limit header other than `Retry-After` | the config's wait | the wait it names |
+| what Discord says of a refusal that is not JSON | not said | said, with credentials withheld |
+| a `symbols` entry that is a letter, a digit, ASCII punctuation other than `-`, `*`, `+` or `_`, or a sign outside the dashes, bullets, arrows, box drawing, shapes, dingbats and emoji, such as `done = "x"` or `rule = "≈"` | written | refused at load, naming a symbol to give |
 
 ### Open for the owner
 
@@ -78,4 +112,7 @@ what, the buttons that act, and what the ledger records.
   written already.
 - What Lunarlight does not do stays in herald until it does: a Teams card
   that only mentions members, a preview that names a webhook's secret in
-  place of its URL, and a cut made before a bot has its token.
+  place of its URL, and a cut made before a bot has its token; on Discord, a
+  forum post named apart from its title, a button's id naming a project
+  outside ASCII, a webhook's edit that keeps its buttons, the server a
+  channel is in, and a line told as a message or a reply.

@@ -20,6 +20,8 @@ use jiff::SignedDuration;
 use lunarlight_secret::Secret;
 use serde_json::Value;
 
+use crate::announced;
+
 const CHANNEL: &str = "1566184281406177531";
 const FORUM: &str = "1566184281406177600";
 
@@ -83,7 +85,7 @@ fn message(id: &str) -> Facts {
 }
 
 fn send(discord: &Discord, replay: &Replay, step: &Step, entry: &Entry) -> Sent {
-    pollster::block_on(discord.send(replay, step, &announcement(), &delivery(), entry)).unwrap()
+    pollster::block_on(discord.send(replay, step, &announced(step), &delivery(), entry)).unwrap()
 }
 
 fn body(discord: &Discord, step: &Step, shown: &Announcement, entry: &Entry) -> Value {
@@ -489,18 +491,19 @@ fn an_unpin_is_built_for_the_pin_the_store_remembers() {
         .unwrap();
     assert_eq!(
         unversioned(&request.to_string()),
-        "DELETE https://discord.com/api/v10/channels/1566184281406177531/messages/pins/1566200000000000008\nUser-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)\nAuthorization: Bot [REDACTED:HERALD_DISCORD_TOKEN]"
+        "DELETE https://discord.com/api/v10/channels/1566184281406177531/messages/pins/1566200000000000008\nAuthorization: Bot [REDACTED:HERALD_DISCORD_TOKEN]\nUser-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)"
     );
     assert_eq!(
         discord.request(&Step::Unpin, &announcement(), &delivery(), &pinned()),
-        Err(Declined::Missing("the route's earlier pin"))
+        Err(Declined::Missing("the route's earlier pin").into())
     );
     assert_eq!(
         webhook(false).request(&Step::Unpin, &announcement(), &delivery(), &pinned()),
         Err(Declined::WebhookCannot {
             platform: "Discord",
             what: "unpin"
-        })
+        }
+        .into())
     );
 }
 

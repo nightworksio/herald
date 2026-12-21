@@ -79,15 +79,13 @@ pub enum ArchiveAfter {
     Week,
 }
 
-impl ArchiveAfter {
-    /// The length in minutes, as Discord's `auto_archive_duration` takes it.
-    #[must_use]
-    pub const fn minutes(self) -> u32 {
-        match self {
-            Self::Hour => 60,
-            Self::Day => 1_440,
-            Self::ThreeDays => 4_320,
-            Self::Week => 10_080,
+impl From<ArchiveAfter> for lunarlight_chat::ArchiveAfter {
+    fn from(after: ArchiveAfter) -> Self {
+        match after {
+            ArchiveAfter::Hour => Self::Hour,
+            ArchiveAfter::Day => Self::Day,
+            ArchiveAfter::ThreeDays => Self::ThreeDays,
+            ArchiveAfter::Week => Self::Week,
         }
     }
 }
@@ -120,6 +118,17 @@ impl Look {
             release: colours.release.unwrap_or(Self::DEFAULT.release),
             prerelease: colours.prerelease.unwrap_or(Self::DEFAULT.prerelease),
             archive_after: archive_after.unwrap_or(Self::DEFAULT.archive_after),
+        }
+    }
+}
+
+impl Look {
+    /// The colour of a release's embed, or of a pre-release's.
+    pub(crate) const fn colour(self, prerelease: bool) -> Colour {
+        if prerelease {
+            self.prerelease
+        } else {
+            self.release
         }
     }
 }
@@ -169,7 +178,8 @@ mod tests {
     fn a_thread_stays_open_for_one_of_discord_s_four_lengths() {
         for (written, minutes) in [("1h", 60), ("1d", 1_440), ("3d", 4_320), ("1w", 10_080)] {
             assert_eq!(
-                read::<ArchiveAfter>(&format!("\"{written}\"")).map(ArchiveAfter::minutes),
+                read::<ArchiveAfter>(&format!("\"{written}\""))
+                    .map(|after| lunarlight_chat::ArchiveAfter::from(after).minutes()),
                 Ok(minutes)
             );
         }

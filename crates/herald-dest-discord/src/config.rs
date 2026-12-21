@@ -10,6 +10,7 @@ use herald_kinds::{
     Setup, StandIn, UNREAD,
 };
 use herald_ports::{Boxed, Credential};
+use lunarlight_chat::Vendor;
 use lunarlight_http::{Request, Response};
 use lunarlight_secret::{DynSecrets, Secret, SecretError};
 
@@ -133,6 +134,7 @@ impl DestinationConfig for DestinationOptions {
                 .looking_up(self.pin_lookups.unwrap_or_default())
                 .waiting(self.waits())
                 .looking(self.look())
+                .spelling(self.symbols())
                 .worded(
                     self.interactions
                         .as_ref()
@@ -281,6 +283,11 @@ impl DestinationKind for DiscordKind {
             })
             .map(|message| Fault::at("interactions", message))
             .into_iter()
+            .chain(
+                herald_chat::held(Vendor::Discord, discord::MARKUP, options.symbols())
+                    .err()
+                    .map(|message| Fault::at("symbols", message)),
+            )
             .collect();
         Ok((options, faults))
     }

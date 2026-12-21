@@ -395,9 +395,9 @@ fn a_recall_through_a_destination_that_no_longer_edits_is_skipped_and_kept() {
 
 #[test]
 fn recall_s_text_holds_no_symbol() {
-    let symbols = ['✔', '☐', '≈', '»'];
+    let symbols = ['✔', '☐', '═', '»'];
     let set = plain_with(
-        "symbols = { done = \"✔\", todo = \"☐\", rule = \"≈\", bullet = \"»\" }",
+        "symbols = { done = \"✔\", todo = \"☐\", rule = \"═\", bullet = \"»\" }",
         LOBBY,
     );
     let edited = Script::answering(&[EDITED]);

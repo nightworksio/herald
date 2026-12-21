@@ -10,33 +10,20 @@ use super::{bot, delivery, pinned, read_back, replacing, unpin};
 
 const DOTTED: &str = "the Discord id in the request's path is empty or a dot segment, which names nothing in a URL path, so this step is not taken";
 
-fn named_bot() -> Replay {
-    Replay::of(
-        Fixture::from_json(
-            r#"{"exchanges":[{"request":{"method":"GET","url":"https://discord.com/api/v10/users/@me","headers":{"Authorization":"Bot [REDACTED:HERALD_DISCORD_TOKEN]","User-Agent":"DiscordBot (https://github.com/nightworksio/herald, «version»)"}},"response":{"status":200,"body":{"id":"1566190000000000009"}}}]}"#,
-        )
-        .unwrap(),
-    )
-}
-
 #[test]
 fn a_dotted_channel_is_read_back_unpinned_or_crossposted_never() {
     let dotted = bot("..", false);
-    let read = named_bot();
+    let nothing = Replay::of(Fixture::default());
     assert_eq!(
-        read_back(&dotted, &read, &marker())
+        read_back(&dotted, &nothing, &marker())
             .unwrap_err()
             .to_string(),
         format!("the destination's posts could not be read: {DOTTED}")
     );
-    read.finish().unwrap();
-    let pins = named_bot();
     assert_eq!(
-        unpin(&bot("..", false), &pins, &announcement(), &pinned()),
+        unpin(&bot("..", false), &nothing, &announcement(), &pinned()),
         Sent::Refused(DOTTED.to_owned())
     );
-    pins.finish().unwrap();
-    let nothing = Replay::of(Fixture::default());
     assert_eq!(
         unpin(
             &dotted,

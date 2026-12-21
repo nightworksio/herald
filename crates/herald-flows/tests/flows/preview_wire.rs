@@ -74,7 +74,7 @@ fn a_first_post_sends_each_step_its_destination_writes_with_each_secret_by_its_n
     assert_eq!(
         shown(&steps[3].requests),
         [format!(
-            "PUT {channel}/pins/{DRY_ID}\nUser-Agent: DiscordBot (https://github.com/nightworksio/herald, {})\nAuthorization: Bot [REDACTED:HERALD_DISCORD_TOKEN]",
+            "PUT {channel}/pins/{DRY_ID}\nAuthorization: Bot [REDACTED:HERALD_DISCORD_TOKEN]\nUser-Agent: DiscordBot (https://github.com/nightworksio/herald, {})",
             herald_core::itself::VERSION
         )]
     );

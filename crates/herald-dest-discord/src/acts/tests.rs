@@ -1,7 +1,9 @@
 use herald_core::{Facts, Identity, Key, RouteId};
 use herald_ports::Credential;
+use lunarlight_chat::Target;
+use lunarlight_http::{Headers, Response};
 use lunarlight_secret::Secret;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::*;
 use crate::RouteOptions;
@@ -141,11 +143,18 @@ fn every_act_s_refusal_names_what_herald_cannot_do_and_each_permission_it_needs(
 
 #[test]
 fn only_discord_s_missing_permissions_code_is_a_lacked_permission() {
-    assert!(lacked(
+    let target = Target::discord(Secret::stand_in("HERALD_DISCORD_TOKEN"), "1").unwrap();
+    let refused = |body: &Value| {
+        let response = Response::new(403, Headers::new(), body.to_string().into_bytes());
+        target.read(&response).unwrap_err()
+    };
+    assert!(lacked(&refused(
         &json!({ "code": 50013, "message": "Missing Permissions" })
-    ));
-    assert!(!lacked(
+    )));
+    assert!(!lacked(&refused(
         &json!({ "code": 50001, "message": "Missing Access" })
-    ));
-    assert!(!lacked(&json!({ "message": "Missing Permissions" })));
+    )));
+    assert!(!lacked(&refused(
+        &json!({ "message": "Missing Permissions" })
+    )));
 }

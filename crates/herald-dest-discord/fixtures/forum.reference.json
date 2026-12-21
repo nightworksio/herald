@@ -6,7 +6,7 @@
         "url": "https://discord.com/api/v10/channels/1566184281406177600/threads",
         "headers": {
           "Authorization": "Bot [REDACTED:HERALD_DISCORD_TOKEN]",
-          "Content-Type": "application/json",
+          "Content-Type": "application/json; charset=utf-8",
           "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, «version»)"
         },
         "body": {
@@ -17,7 +17,7 @@
             "embeds": [
               {
                 "title": "📦 php-mutation-gate v0.1.0",
-                "description": "## Added",
+                "description": "## Added\n\n- the gate",
                 "color": 14916134,
                 "timestamp": "2026-10-31T12:00:00Z",
                 "url": "https://github.com/nightworksio/php-mutation-gate/releases/tag/v0.1.0#herald-b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6.a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5"
@@ -90,7 +90,7 @@
         "url": "https://discord.com/api/v10/channels/1566200000000000010/messages",
         "headers": {
           "Authorization": "Bot [REDACTED:HERALD_DISCORD_TOKEN]",
-          "Content-Type": "application/json",
+          "Content-Type": "application/json; charset=utf-8",
           "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, «version»)"
         },
         "body": {
@@ -286,7 +286,7 @@
         "headers": {
           "Authorization": "Bot [REDACTED:HERALD_DISCORD_TOKEN]",
           "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, «version»)",
-          "Content-Type": "application/json"
+          "Content-Type": "application/json; charset=utf-8"
         },
         "body": {
           "flags": 0
@@ -311,7 +311,7 @@
         "headers": {
           "Authorization": "Bot [REDACTED:HERALD_DISCORD_TOKEN]",
           "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, «version»)",
-          "Content-Type": "application/json"
+          "Content-Type": "application/json; charset=utf-8"
         },
         "body": {
           "flags": 2

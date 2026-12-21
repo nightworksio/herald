@@ -28,7 +28,7 @@ const SUB_COMMAND: u64 = 1;
 /// The longest a button's custom id may be.
 const CUSTOM_ID: usize = 100;
 /// The custom id a subscribe button starts with, before the project.
-const SUBSCRIBE: &str = "herald:subscribe:";
+pub(crate) const SUBSCRIBE: &str = "herald:subscribe:";
 /// The option naming the project.
 const PROJECT: &str = "project";
 /// The option asking for the answer to be shown to the channel.

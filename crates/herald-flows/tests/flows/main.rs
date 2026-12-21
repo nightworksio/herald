@@ -30,6 +30,8 @@ mod capacity;
 #[cfg(test)]
 mod deciding;
 #[cfg(test)]
+mod discord_parts;
+#[cfg(test)]
 mod doctor;
 #[cfg(test)]
 mod doctoring;

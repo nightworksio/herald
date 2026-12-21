@@ -8,6 +8,8 @@ use herald_testing::{Answer, Exchange, Fixture, Recorded, Replay};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
+use crate::announced;
+
 const CHANNEL: &str = "1566184281406177531";
 const POST: &str = "1566200000000000001";
 const CHUNK: &str = "1566200000000000002";
@@ -78,7 +80,7 @@ fn posted(thread: Option<&str>) -> Entry {
 fn request(discord: &Discord, step: &Step, entry: &Entry) -> Recorded {
     Recorded::of(
         &discord
-            .request(step, &announcement(), &delivery(), entry)
+            .request(step, &announced(step), &delivery(), entry)
             .unwrap(),
     )
 }
@@ -95,7 +97,7 @@ fn sending(discord: &Discord, step: &Step, entry: &Entry, status: u16, body: Val
         }],
     });
     let answer =
-        pollster::block_on(discord.send(&replay, step, &announcement(), &delivery(), entry))
+        pollster::block_on(discord.send(&replay, step, &announced(step), &delivery(), entry))
             .unwrap();
     replay.finish().unwrap();
     answer
@@ -114,7 +116,10 @@ fn a_bot_edits_the_post_and_each_chunk_where_it_was_posted_and_renames_its_threa
         )
     );
     let body = post.body.unwrap();
-    assert_eq!(body["embeds"][0]["description"], json!("## Added"));
+    assert_eq!(
+        body["embeds"][0]["description"],
+        json!("## Added\n\n- the gate")
+    );
     assert_eq!(body.get("nonce"), None);
     let chunk = request(&discord, &edit(1), &entry);
     assert_eq!(

@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use herald_core::{ActLine, Chore, Delivery, Edits, Entry, Pinning, Step};
 use herald_kinds::Recorded;
-use serde_json::Value;
+use lunarlight_chat::Error;
 
 use crate::discord::Discord;
 use crate::permissions::{
@@ -17,7 +17,7 @@ use crate::permissions::{
 use crate::request::thread;
 
 /// Discord's error code for a request the bot lacks a permission for.
-const MISSING_PERMISSIONS: u64 = 50013;
+const MISSING_PERMISSIONS: &str = "50013";
 
 /// One thing the bot does in a route's channel or in a thread opened there.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -168,9 +168,9 @@ fn listed(permissions: &[Permission]) -> String {
     }
 }
 
-/// Whether Discord's error `body` says the bot lacks a permission.
-pub(crate) fn lacked(body: &Value) -> bool {
-    body.get("code").and_then(Value::as_u64) == Some(MISSING_PERMISSIONS)
+/// Whether `error`, what Discord answered, says the bot lacks a permission.
+pub(crate) fn lacked(error: &Error) -> bool {
+    error.code() == Some(MISSING_PERMISSIONS)
 }
 
 /// Each act a route of `discord` delivering as `delivery`, its
