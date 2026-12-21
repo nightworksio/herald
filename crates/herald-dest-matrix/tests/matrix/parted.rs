@@ -305,7 +305,9 @@ fn an_edit_an_event_has_no_room_for_twice_falls_back_to_its_mark_alone() {
     };
     let bytes = |count, event: usize| {
         let entry = landed(1).landed(Step::Chunk(1), sent(&format!("${}", "e".repeat(event))));
-        let request = matrix().request(&edit(1), &mentioning(count), &entry).unwrap();
+        let request = matrix()
+            .request(&edit(1), &mentioning(count), &entry)
+            .unwrap();
         (request.body.len(), content(&request))
     };
     let room = EVENT - 8_192;

@@ -95,7 +95,10 @@ pub(crate) fn mentioning(users: &[String]) -> Map<String, Value> {
         ("msgtype", json!("m.text")),
         ("body", json!(users.join(" "))),
         ("format", json!(HTML)),
-        ("formatted_body", json!(format!("<p>{}</p>", pills.join(" ")))),
+        (
+            "formatted_body",
+            json!(format!("<p>{}</p>", pills.join(" "))),
+        ),
         ("m.mentions", json!({ "user_ids": users })),
     ]
     .into_iter()
