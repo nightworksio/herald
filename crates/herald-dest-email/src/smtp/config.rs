@@ -4,13 +4,13 @@ use herald_core::SecretRef;
 use herald_kinds::Fault;
 use herald_oauth::google;
 use herald_ports::{Opening, loopback};
-use lunarlight_mail::{Address, Mechanism};
+use lunarlight_mail::{Address, Mechanism, is_host_name};
 use lunarlight_secret::Secret;
 use lunarlight_socket::Dial;
 
 use super::{EXCHANGE, Login, Oauth, Smtp, port};
-use crate::address::{host_name, unparsed};
-use crate::config::{DOMAIN_MOST, base_url};
+use crate::address::unparsed;
+use crate::config::base_url;
 use crate::gmail::Grant;
 use crate::graph::Registered;
 use crate::options::{DestinationOptions, GraphCloud, SmtpAuth, SmtpOauth, SmtpTls, Transport};
@@ -36,7 +36,7 @@ const TOKEN_KEYS: [&str; 8] = [
 
 /// Whether `host` names a host: a host name, or an IP address.
 fn host_or_address(host: &str) -> bool {
-    (host.len() <= DOMAIN_MOST && host_name(host)) || host.parse::<IpAddr>().is_ok()
+    is_host_name(host) || host.parse::<IpAddr>().is_ok()
 }
 
 /// Whether `username` may be signed in with: at most [`USERNAME_MOST`]
@@ -154,7 +154,7 @@ impl DestinationOptions {
             faults.push(Fault::at("port", "port 0 is no port; give the server's"));
         }
         if let Some(hello) = &self.hello
-            && !(hello.len() <= DOMAIN_MOST && host_name(hello))
+            && !is_host_name(hello)
         {
             faults.push(Fault::at(
                 "hello",

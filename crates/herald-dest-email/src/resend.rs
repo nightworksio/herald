@@ -3,8 +3,8 @@ use herald_core::{Facts, Sent, Waits};
 use herald_kinds::Probe;
 use herald_ports::{Answered as _, Asking as _, Unread};
 use lunarlight_http::{DynHttp, IdempotencyKey, Method, Request, Response};
+use lunarlight_mail::Message;
 use lunarlight_mail::vendors::{Api, Extras};
-use lunarlight_mail::{Message, MessageId};
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::Value;
 
@@ -96,23 +96,11 @@ impl Resend {
     /// `GET /emails/{id}`, where it answers one herald names a parent by
     /// (<https://resend.com/docs/api-reference/emails/retrieve-email>).
     async fn message_id(&self, http: &dyn DynHttp, id: &str) -> Option<String> {
-        if !id
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
-        {
-            return None;
-        }
-        let answer = http
-            .send_boxed(self.authorised(Method::Get, &format!("/emails/{id}")))
-            .await
-            .ok()
-            .filter(Response::succeeded)?;
-        serde_json::from_slice::<Value>(answer.whole())
-            .ok()?
-            .get("message_id")?
-            .as_str()
-            .and_then(|message_id| MessageId::parse(message_id).ok())
-            .map(|message_id| message_id.to_string())
+        let api = self.api().ok()?;
+        let request = api.message_id_request(id).ok()?;
+        let answer = http.send_boxed(request).await.ok()?;
+        let read = api.read_message_id(&answer).ok()??;
+        Some(read.to_string())
     }
 
     /// What Resend says of its key, asked by listing its domains, sending

@@ -1,12 +1,11 @@
 use std::future::Future;
 
 use herald_compose::{Reaching, SqlAt};
-use herald_ports::{Asking as _, BYTES, Infer, unbytes};
+use herald_ports::{Asking as _, BYTES, unbytes};
 use jiff::Timestamp;
 use js_sys::{Array, BigInt, Uint8Array};
 use lunarlight_clock::Clock;
-use lunarlight_http::{Headers, Http, HttpError, Request, Response, TooLong, UnansweredKind};
-use lunarlight_llm::{Error, Inference};
+use lunarlight_http::{Headers, Http, HttpError, Request, Response, UnansweredKind};
 use lunarlight_secret::{Secret, SecretError, Secrets};
 use lunarlight_store::{Answer, Dialect, Sql, Statement, StoreError, Value};
 use lunarlight_store_d1::D1;
@@ -15,7 +14,7 @@ use lunarlight_store_durable_object::{DurableObject, Reached};
 use send_wrapper::SendWrapper;
 use wasm_bindgen::{JsCast as _, JsValue};
 
-use super::bindings::{AiObject, HostObject, SqlObject};
+use super::bindings::{HostObject, SqlObject};
 use super::{bytes, member, object, pairs, resolved, settled};
 use crate::numbers::{count, integer, number};
 
@@ -77,43 +76,6 @@ impl Http for JsHttp {
             }
             let body = bytes(&member(&answered, "body"));
             Ok(Response::new(status, headers, body).within(request.reads()))
-        })
-    }
-}
-
-/// What a Worker's Workers AI binding says of an inference that carries no
-/// inputs, which it runs a model on.
-const UNINPUT: &str = "the Workers AI binding is handed a model's inputs alone";
-
-/// The models a Worker's Workers AI binding runs (ADR-0059).
-pub(crate) struct JsAi(pub(crate) SendWrapper<AiObject>);
-
-impl std::fmt::Debug for JsAi {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("JsAi")
-    }
-}
-
-impl Infer for JsAi {
-    fn infer(&self, inference: &Inference) -> impl Future<Output = Result<Vec<u8>, Error>> + Send {
-        let ai = self.0.clone();
-        let inputs = inference.inputs().map(ToString::to_string);
-        let most = inference.read_within().most_answer();
-        SendWrapper::new(async move {
-            let failed = |said: &str| inference.failed(said);
-            let inputs = inputs.ok_or_else(|| failed(UNINPUT))?;
-            let inputs = js_sys::JSON::parse(&inputs)
-                .map_err(|error| failed(&super::error_message(&error)))?;
-            let ran = settled(ai.run(inference.model(), &inputs))
-                .await
-                .map_err(|said| failed(&said))?;
-            let answered = js_sys::JSON::stringify(&ran)
-                .map(String::from)
-                .map_err(|error| failed(&super::error_message(&error)))?;
-            if answered.len() > most {
-                return Err(TooLong::new(most).into());
-            }
-            Ok(answered.into_bytes())
         })
     }
 }

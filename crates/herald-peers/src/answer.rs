@@ -11,7 +11,7 @@ use lunarlight_signature::digest::{CONTENT_DIGEST, check};
 use lunarlight_signature::message::Component;
 
 use crate::keys::{Key, method};
-use crate::message::{Message, Presented, Refusal, demands, joined, presented};
+use crate::message::{Message, Presented, Refusal, demands, presented};
 
 /// The header naming what a body is.
 pub const CONTENT_TYPE: &str = "content-type";
@@ -117,7 +117,7 @@ pub fn checked<'k>(
     bounds: Bounds,
 ) -> Result<(&'k Key, Presented), Unanswered> {
     let shown = met(answer, &demanded(), bounds)?;
-    let digests = joined(answer.fields, CONTENT_DIGEST).unwrap_or_default();
+    let digests = message(answer).field(CONTENT_DIGEST).unwrap_or_default();
     if check(&digests, answer.body, bounds.fields).is_err() {
         return Err(Unanswered::Undigested);
     }

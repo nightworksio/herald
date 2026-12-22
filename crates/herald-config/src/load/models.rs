@@ -8,7 +8,8 @@ use std::ops::Range;
 
 use herald_aws::{ACCESS_KEY_ID, SECRET_ACCESS_KEY, SESSION_TOKEN, endpoint};
 use herald_core::{Address, Options, SecretRef};
-use herald_models::{MOST_ANSWER, MOST_TOKENS, Speaks, WORKERS_AI, bedrock, named};
+use herald_models::{MOST_ANSWER, MOST_TOKENS, Speaks, WORKERS_AI, named};
+use lunarlight_aws::is_region;
 use lunarlight_http::{Base, Plain};
 use lunarlight_llm::{ANTHROPIC_API, BEDROCK_ENDPOINT, ChatFormat, GEMINI_API, TYPESAFE_API};
 
@@ -137,7 +138,8 @@ impl Loader<'_> {
     /// How the model `file` at `path` is asked to hold its answer to the
     /// schema where it `speaks` an API that takes a format: its
     /// `response_format`, one of `lunarlight_llm::ChatFormat`'s, or else
-    /// its API's own; none where its API takes none.
+    /// herald's own for its kind, [`Speaks::format`]; none where herald
+    /// leaves it to its API.
     fn response_format(
         &mut self,
         file: &ModelFile,
@@ -149,10 +151,7 @@ impl Loader<'_> {
         };
         let key = format!("{path}.response_format");
         let name = written.get_ref().as_str();
-        let Some(format) = ChatFormat::ALL
-            .into_iter()
-            .find(|format| format.name() == name)
-        else {
+        let Some(format) = ChatFormat::named(name) else {
             let names: Vec<&str> = ChatFormat::ALL.map(ChatFormat::name).to_vec();
             self.error(
                 &written.span(),
@@ -164,7 +163,7 @@ impl Loader<'_> {
             );
             return Err(());
         };
-        if speaks.format().is_none() {
+        if !speaks.provider().takes_chat_format() {
             self.error(
                 &written.span(),
                 &key,
@@ -216,7 +215,7 @@ impl Loader<'_> {
             );
             return Err(());
         };
-        if !bedrock::region(region) {
+        if !is_region(region) {
             self.error(
                 span,
                 &key,

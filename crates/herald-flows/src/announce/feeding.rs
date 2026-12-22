@@ -9,12 +9,12 @@ use herald_keys::ed25519_of;
 use herald_kinds::Fed;
 use herald_peers::discovery::Instance;
 use herald_peers::feed::{Envelope, identity, shows, withdrawn};
-use herald_peers::jcs::canonical;
 use herald_peers::keys::Key as PublicKey;
 use herald_peers::keys::method;
 use herald_peers::proof::{proved, unproved};
 use herald_ports::{Ledger, Published, Store, Versioned, Written, public_half, signature};
 use lunarlight_crypto::{Algorithm, Signer};
+use lunarlight_json::{Integers, canonical};
 use lunarlight_secret::Secret;
 
 use super::{Outcome, Run, Stop, stopped, stored};
@@ -47,8 +47,12 @@ impl<S: Store, C: lunarlight_clock::Clock, G: Signer, H> Run<'_, S, C, G, H> {
             Ok(envelope) => envelope,
             Err(why) => return stopped(Stop::Refused(why.to_string())),
         };
-        let revision =
-            Revision::rendered(event, [canonical(&envelope).unwrap_or_default().as_str()]);
+        let revision = Revision::rendered(
+            event,
+            [canonical(&envelope, Integers::Exact)
+                .unwrap_or_default()
+                .as_str()],
+        );
         if let Some(unrevised) = self.unrevised(entry.as_ref(), event, &revision) {
             return unrevised;
         }
@@ -269,7 +273,7 @@ impl<S: Store, C: lunarlight_clock::Clock, G: Signer, H> Run<'_, S, C, G, H> {
         let signature = signature(self.ports.signer, Algorithm::Ed25519, key, ready.message())
             .await
             .map_err(unprovable)?;
-        proved(&ready, &signature).map_err(unprovable)
+        Ok(proved(envelope.clone(), &ready, &signature))
     }
 }
 

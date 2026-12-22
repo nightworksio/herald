@@ -31,13 +31,13 @@ schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 toml_datetime.workspace = true
-unicode-segmentation.workspace = true
 
 [features]
 default = ["tzdb"]
 tzdb = ["jiff/tzdb-bundle-always"]
 
 [dev-dependencies]
+lunarlight-markdown = { workspace = true, features = ["testing"] }
 lunarlight-secret.workspace = true
 proptest.workspace = true
 

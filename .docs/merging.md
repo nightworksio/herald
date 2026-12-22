@@ -397,7 +397,7 @@ enter = [
 | `name` | required: the rule's name, as an entry's `entered_by` names it, `rule:<name>` |
 | `authors` | globs the author's login matches one of |
 | `bot` | whether the forge marks the author's account as a bot; GitHub alone says, so on GitLab and Forgejo a rule asking it never holds |
-| `bump` | the sizes of bump taken, of `"patch"`, `"minor"` and `"major"`, read from the title by the bump patterns' `{from}` and `{to}`, or from Dependabot's commit metadata; a grouped bump is its largest member's size, and a bump of unknown size is never taken |
+| `bump` | the sizes of bump taken, of `"patch"`, `"minor"` and `"major"`, read from the title by the bump patterns' `{from}` and `{to}`, or from Dependabot's commit metadata, where the head commit's message is read whole; a grouped bump is its largest member's size, and a bump of unknown size is never taken |
 | `packages` | globs every package the pull request bumps matches one of |
 | `checks` | `"green"`: every check the queue counts on the head is green |
 | `labels` | `{ any = [...], none = [...] }`: one of `any`, where it names any, and none of `none` |

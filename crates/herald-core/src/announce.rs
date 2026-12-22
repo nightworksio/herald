@@ -1,5 +1,4 @@
 use jiff::Timestamp;
-use unicode_segmentation::UnicodeSegmentation;
 
 use crate::chunk::{Room, chunk_in};
 use crate::group::Subject;
@@ -312,23 +311,15 @@ pub fn announce(
 }
 
 /// `text` within `limit`, cut between graphemes and ended with an ellipsis
-/// where it was cut.
+/// where it was cut: the ellipsis alone where no grapheme fits beside it,
+/// and nothing where it does not fit either.
 #[must_use]
 pub fn shortened(text: &str, limit: usize, measure: Measure) -> String {
-    if measure.count(text) <= limit {
-        return text.to_owned();
+    match measure.shortened(text, limit, ELLIPSIS) {
+        Some(kept) => kept.into_owned(),
+        None if measure.count(ELLIPSIS) <= limit => ELLIPSIS.to_owned(),
+        None => String::new(),
     }
-    let Some(room) = limit.checked_sub(measure.count(ELLIPSIS)) else {
-        return String::new();
-    };
-    let mut kept = String::new();
-    for grapheme in text.graphemes(true) {
-        if measure.count(&kept) + measure.count(grapheme) > room {
-            break;
-        }
-        kept.push_str(grapheme);
-    }
-    format!("{}{ELLIPSIS}", kept.trim_end())
 }
 
 #[cfg(test)]

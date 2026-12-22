@@ -70,7 +70,7 @@ fn proved(envelope: &Value, domain: &str, key: &PublicKey) -> Value {
     )
     .unwrap();
     let signature = fake_ed25519(key, unproved.message());
-    proof::proved(&unproved, &signature).unwrap()
+    proof::proved(envelope.clone(), &unproved, &signature)
 }
 
 fn bare(identity: &str) -> Value {

@@ -711,8 +711,8 @@ the decisions above say:
   covered twice are refused; `;key`, `;bs` and a field marked `;req` are
   read (a field of the request a response answers is missing, so such a
   signature has no base); a folded field line is unfolded; the target
-  URI's path and query are signed as sent, where `Address` read them,
-  and one naming a user is refused. A field `fields` cannot write in a
+  URI's path and query are signed as sent, its host and port as the URL
+  Standard writes them, and one naming a user or no host is refused. A field `fields` cannot write in a
   structured field (a key id past ASCII) is refused where it was
   written. The refusals are Lunarlight's words, but for `the message
   carries no signature tagged herald` and `the signature names no key`,
@@ -752,9 +752,11 @@ the decisions above say:
   the configured model's. Accepted by the owner (2026-12-17).
 - **Why a model gave no answer is `lunarlight_llm`'s.** It is a
   `lunarlight_llm::Error`, whose `Kind` names a refused key, a rate limit, a refusal, a cut-off answer and the rest in
-  Lunarlight's words. The `Infer` port takes a `lunarlight_llm::Inference`
-  and answers the bytes the host handed back or that error, a host's
-  thrown words read by `Inference::failed`. Nothing shows the words: the
+  Lunarlight's words. The `Infer` port is `lunarlight_llm`'s: it takes a
+  `lunarlight_llm::Inference` and answers the model's `Answer`, read within
+  the inference's limits and held to the schema by the host's adapter,
+  `lunarlight_llm_workers::WorkersAi` or `lunarlight_llm_spin::SpinLlm`,
+  or that error, a host's thrown words read by `Inference::failed`. Nothing shows the words: the
   board says `no model it asked answered` for every one. Accepted by the
   owner (2026-12-17).
 - **A base or a key no request can carry is refused before any run.** A
@@ -777,11 +779,19 @@ the decisions above say:
   its own way, and a config giving it `response_format` does not load.
   Decided by the owner (2026-12-17).
 - **A chat's Markdown is written by `lunarlight_markdown::chat`.** Each
-  destination's `Markup` is described to Lunarlight's `Profile`, with the
+  destination's `Markup` is a constant Lunarlight `Profile` and whether
+  its list items take a config's bullet; `Markup::spelled` adds the
   destination's symbols, and a piece no part holds is cut rather than
   refused (`LastResort::Cut`). A markup that escapes entities, Slack's,
   breaks no sigil, as herald's did not. The Markdown is read by
-  Lunarlight's parser in place of `pulldown-cmark`.
+  Lunarlight's parser in place of `pulldown-cmark`. herald's tests and
+  its markup fuzz target judge each text by Lunarlight's oracle,
+  `chat::inert`, and a title is shortened by `Measure::shortened`, the
+  ellipsis alone where no grapheme fits beside it, as before.
+- **Teams shows a link's target as it is written.** Teams' profile sets
+  `targets_as_written`: `([https://example.org/a_b](https://example.org/a_b))`,
+  with a backslash only before what Teams could read as a mark. Decided
+  by the owner (2026-12-18).
 - **HTML is written as Lunarlight's renderer writes it.** In Matrix's
   `formatted_body` and an ActivityPub note's `content`, a code block's
   last line has no line end before `</code>`, and a nested list closes
@@ -800,6 +810,60 @@ the decisions above say:
   cannot read (a block left open across a list item, an underline with
   no heading) is written as its literal text, every mark escaped, rather
   than as Markdown. Accepted by the owner (2026-12-18).
+- **A host's model is asked through Lunarlight's adapters.** Spin's
+  model is asked at the ask's temperature where it sets one, else at
+  `lunarlight_llm_spin::Sampling`'s 0.8, where herald always asked at
+  0.8; the tokens Spin counted are read; an error of Spin's interface
+  is written in its kebab-case name (`model-not-supported`,
+  `runtime-error: …`, `invalid-input: …`). An inference for Workers AI
+  that carries no inputs is refused as `unsupported`, where herald
+  refused it as a server error. Accepted by the owner (2026-12-18).
+- **Every AWS region is held to `lunarlight_aws::is_region`.** A
+  Bedrock model's region is checked by it when the config loads, as
+  `models.<name>.region: "<region>" is no region`, and herald-aws's
+  `region_refused`, which a DynamoDB store's region and the region herald
+  reads on AWS Lambda are checked by when they are read, is it too: the
+  signer at this pin refuses what `is_region` refuses. A region in upper
+  case, ending in `-` or longer than 63 bytes is refused, and the refusal
+  says to write it as AWS names it, in lower-case ASCII letters, digits
+  and `-`; before, such a region was taken there and every request for
+  it failed. Accepted by the owner (2026-12-18).
+- **A field's value is read as a signature covers it.** `Message::field`
+  (the entity tag an answer saying nothing changed is held to) and the
+  `Content-Digest` a request's and an answer's body is checked against
+  are read by `lunarlight_signature::message::combined`, which unfolds an
+  obsolete folded line into one space, where herald kept the line break.
+  The value then matches what the signature covers. A conforming HTTP
+  client sends no folded line. Accepted by the owner (2026-12-18).
+- **Spin's model with no prompt.** An inference for Spin's model that
+  carries no prompt is refused as `unsupported`, where herald refused it
+  as a server error, as it now refuses one for Workers AI that carries
+  no inputs. herald asks Spin's model only with a prompt. Accepted by the owner
+  (2026-12-18).
+
+- **A signature base names the host and port as a client sends them.**
+  `@target-uri` and `@authority` write the host as the URL Standard
+  does and leave out the scheme's default port, read as a number. The
+  signatures herald made at Lunarlight ab2f7b32 are kept in
+  `crates/herald-crypto/fixtures/signatures-made-at-lunarlight-ab2f7b32.test.json`
+  and read back by `crates/herald-crypto/tests/across_pins.rs`: Ed25519
+  requests and answers over URLs herald's config writes through
+  `Address` (a host, a port, a punycode host, an IPv6 host) and URLs
+  built from a `Host` header (with a query, a port, an upper-case host,
+  `:443`, a punycode host, an IPv6 host), and RSA ActivityPub
+  deliveries to inboxes `Address` reads. Every one of them verifies at
+  this pin, and this pin signs each byte for byte as ab2f7b32 did, so a
+  peer on older herald and one on this herald accept each other's
+  signatures over them. Two Ed25519 forms are signed otherwise:
+  `https://Bücher.example/…`, signed as `https://bücher.example/…`
+  before and as `https://xn--bcher-kva.example/…` here, and
+  `https://herald.example:0443/…`, signed with `:0443` before and with
+  no port here. A signature made before over either is refused here,
+  and one made here verifies here. An RSA delivery to either inbox is
+  signed as before, since `Address` wrote both hosts so at ab2f7b32
+  too. Those two forms reach a base only through a `Host` header holding
+  a non-ASCII host or `0443`. Accepted by the owner (2026-12-18),
+  after the cross-version test.
 
 - **Email boundaries are Lunarlight's.** A message's parts are divided
   by `=_alternative` where herald wrote `=_herald`, and Mailgun's form by
@@ -873,23 +937,39 @@ the decisions above say:
   and the WASI component, open no TCP connection either. A preview's
   session, whose every answer comes at once, waits for none. Decided by
   the owner (2026-12-19).
-- **herald keeps two pieces Lunarlight lacks.** Whether a domain is a
-  host name (`herald-dest-email/src/address.rs`, for an SMTP host and a
-  route), where Lunarlight keeps its own `host_name` private; and
-  reading back the Message-ID Resend gave a message
-  (`herald-dest-email/src/resend.rs`), which `lunarlight_mail::vendors`
-  does not ask. herald keeps both until Lunarlight owes 48 and 49, a
-  public `host_name` and Resend's read-back, land.
+- **Resend's Message-ID is read back by Lunarlight**
+  (`Api::read_message_id`). An id beyond letters, digits and hyphens is
+  asked for percent-encoded, where herald did not ask (Resend's are
+  UUIDs), and an answer naming `message_id` twice threads nothing.
+- **NodeInfo is written sorted by Lunarlight**
+  (`NodeInfo::to_json_sorted_with`), byte for byte what herald wrote, as
+  the owner decided (2026-12-18). A count of actors past 2^53, which no
+  JSON reader holds exactly, leaves its members in the schema's order.
+- **A name that ends in a number is no host's name**
+  (`lunarlight_mail::is_host_name`, RFC 1123 section 2.1). An email
+  destination's `hello`, `tenant` and `domain` are refused at load where
+  they are a bare IPv4 address or end in a number (`192.0.2.1`,
+  `mail.123`), where herald took them. Its `host` still takes an IP
+  address; one such as `mail.123`, which herald took and never dialled,
+  is refused at load. Accepted by the owner (2026-12-21).
+- **Dependabot's commit metadata is read by Lunarlight**
+  (`lunarlight_version::Bumps::read`), where a pull request's title gives
+  no size. A message not read whole (`Bumps::complete`) names no bump,
+  not even its title's, so no rule that asks `bump` or `packages` takes
+  the pull request.
 
-### Open for the owner
+  | Message | before | now |
+  | --- | --- | --- |
+  | declares more updates than its metadata names | judged by those named | refused |
+  | an entry with no name, or one holding a space or a comma | judged | refused |
+  | a quoted name, `"@scope/name"` | held its quotes, so `@scope/*` never matched | the name |
+  | text and metadata of different versions | the metadata's step | unknown |
+  | text moving further than `update-type` says | the metadata's step | the larger |
+  | a package the text alone names | passed over | judged by its versions |
+  | a subject that is no bump, or names one package and no version, as Dependabot's `Bump actions/setup-node` does (Lunarlight owe 53) | judged | refused |
 
-1. **Teams shows a link's target escaped.** Under `Links::Shown` with
-   backslash escapes, a link's shown target is escaped as text is:
-   `([https\:\/\/example\.org\/a\_b](https://example.org/a_b))`,
-   where herald wrote the target raw. Decided by the owner (2026-12-18):
-   Teams shows link targets raw; waits on Lunarlight owe 43, an option of
-   `chat::Profile` that leaves the target as written, which herald takes
-   at the next re-pin.
+  Accepted by the owner (2026-12-21), once Lunarlight reads the subject
+  that names one package and no version.
 
 ## Alternatives
 

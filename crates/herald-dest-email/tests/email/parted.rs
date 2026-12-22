@@ -352,8 +352,17 @@ fn a_later_resend_part_replies_to_the_first_s_message_id_and_none_where_it_was_n
         sent_body(&http.requests()[0])["headers"],
         json!({ "Auto-Submitted": "auto-generated" })
     );
-    let http = ScriptedHttp::new(vec![json(200, &json!({ "id": "e/2" }))]);
+    let http = ScriptedHttp::new(vec![
+        json(200, &json!({ "id": "e/2" })),
+        json(200, &json!({ "message_id": null })),
+    ]);
     assert_eq!(sent(&email, &http, &Step::Post), landed(Some("e/2"), None));
+    assert_eq!(
+        http.asked()[1].0,
+        "https://api.resend.com/emails/e%2F2".to_owned()
+    );
+    let http = ScriptedHttp::new(vec![json(200, &json!({ "id": ".." }))]);
+    assert_eq!(sent(&email, &http, &Step::Post), landed(Some(".."), None));
     assert_eq!(http.requests().len(), 1);
     let http = ScriptedHttp::new(vec![json(200, &json!({}))]);
     assert_eq!(sent(&email, &http, &Step::Post), landed(None, None));

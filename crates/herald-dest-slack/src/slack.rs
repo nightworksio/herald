@@ -1,5 +1,5 @@
 use herald_core::{
-    Announcement, Bullet, Declined, Emphases, Entry, Escape, Facts, Features, Fences, Heading,
+    Announcement, Bullet, ChatProfile, Declined, Entry, Escape, Facts, Features, Fences, Heading,
     Limits, Links, Marker, Markup, Measure, MentionRoom, MentionStyle, PinLookups, Pins, Profile,
     ReadBack, Sent, Step, Threads, Waits, Wording, unreserved,
 };
@@ -18,18 +18,13 @@ use crate::web_api::{
 
 /// Slack's `mrkdwn`: entities escaped, links piped, headings starred.
 pub const MARKUP: Markup = Markup {
-    escape: Escape::Entities,
-    links: Links::Piped,
-    heading: Heading::Wrapped("*"),
-    marks: Emphases {
-        emphasis: "_",
-        strong: "*",
-        strike: "~",
-    },
-    fences: Fences::Bare,
+    chat: ChatProfile::new(Escape::Entities, Links::Piped)
+        .heading(Heading::Wrapped("*"))
+        .emphasis("_")
+        .strong("*")
+        .strike("~")
+        .fences(Fences::Bare),
     bullet: Bullet::Symbol('•'),
-    html: false,
-    pills: None,
 };
 
 /// The longest title, in characters: a header block's text.

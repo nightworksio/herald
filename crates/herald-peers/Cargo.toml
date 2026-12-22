@@ -15,8 +15,8 @@ jiff.workspace = true
 lunarlight-activitypub.workspace = true
 lunarlight-crypto.workspace = true
 lunarlight-http.workspace = true
-lunarlight-json.workspace = true
-lunarlight-signature.workspace = true
+lunarlight-json = { workspace = true, features = ["serde"] }
+lunarlight-signature = { workspace = true, features = ["serde"] }
 serde_json = { workspace = true, features = ["float_roundtrip"] }
 
 [dev-dependencies]

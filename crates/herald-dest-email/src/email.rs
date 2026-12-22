@@ -1,7 +1,6 @@
 use herald_core::{
-    Announcement, Bullet, Candidate, Declined, Emphases, Escape, Features, Fences, Heading, Limits,
-    Links, Marker, Markup, Measure, MentionStyle, Pins, Profile, Sent, Step, Symbols, Text,
-    Threads, Waits, safe_url, web_url,
+    Announcement, Candidate, Declined, Features, Limits, Marker, Markup, Measure, MentionStyle,
+    Pins, Profile, Sent, Step, Symbols, Text, Threads, Waits, safe_url, web_url,
 };
 use herald_kinds::{Probe, Probing, Signing};
 use herald_ports::{Base, Unread};
@@ -29,20 +28,7 @@ pub(crate) const EMAIL: &str = "Email";
 /// An email's bodies: plain text, each link spelled out, beside the
 /// sanitised HTML of the same text, whose links lead to the web or mail
 /// alone and show their URLs (ADR-0094).
-pub const MARKUP: Markup = Markup {
-    escape: Escape::Neutral,
-    links: Links::Spelled,
-    heading: Heading::Bare,
-    marks: Emphases {
-        emphasis: "",
-        strong: "",
-        strike: "",
-    },
-    fences: Fences::None,
-    bullet: Bullet::Symbol('-'),
-    html: true,
-    pills: None,
-};
+pub const MARKUP: Markup = Markup::HTML;
 
 /// The longest subject, in bytes.
 const TITLE: usize = 256;
