@@ -2,7 +2,7 @@ use herald_config::{Uses, load};
 use herald_core::{Chore, SourceName};
 use herald_flows::{Outcome, Ports, announce, prepare};
 use herald_ports::{Ledger, Schedules};
-use herald_testing::{FakeClock, FakeMacs, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs};
 use jiff::SignedDuration;
 
 use crate::harness::*;
@@ -135,11 +135,10 @@ body = "b"
     )
     .unwrap();
     let secrets = secrets().with("HOOK", "https://discord.com/api/webhooks/1/x");
-    let prepared =
-        pollster::block_on(prepare(&config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(&config, &secrets, &FakeMacs, Uses::Polls)).unwrap();
     let script = Script::default();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
-    let store = connected.marked(FakeSigner);
+    let store = connected.marked(FakeMacs);
     let key = herald_core::Key::derive(
         &herald_core::RouteId::new("releases"),
         &herald_core::Identity::new("github.com/1/v1"),

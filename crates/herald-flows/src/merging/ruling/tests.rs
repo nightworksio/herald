@@ -1,6 +1,6 @@
 use herald_core::merging::{CheckState, RoleLost};
 use herald_kinds::Proved;
-use herald_testing::{FakeSigner, FakeStore, ScriptedHttp};
+use herald_testing::{FakeMacs, FakeStore, ScriptedHttp};
 use lunarlight_rand::{Random, RandomError, Undrawn};
 use serde_json::json;
 
@@ -288,7 +288,7 @@ fn the_marks_a_run_makes_are_written_at_once_and_a_head_a_rule_marked_is_never_m
     let queue = ruled(Runs::Herald);
     let store = FakeStore::default();
     let record = |store: &FakeStore, ruled: Vec<(Ruled, String)>| {
-        pollster::block_on(recorded((store, &FakeSigner), &queue, ruled, now()))
+        pollster::block_on(recorded((store, &FakeMacs), &queue, ruled, now()))
     };
     assert_eq!(record(&store, Vec::new()), Vec::new());
     let out = (unmarked(2, "deps", false), "h2".to_owned());
@@ -350,7 +350,7 @@ fn marks_that_cannot_be_drawn_read_or_written_say_why_and_none_is_kept() {
     assert_eq!(drawn[0].recorded, Some(Ok(())));
     let raced = said(&|ruled| {
         pollster::block_on(recorded(
-            (&Judging::Conflicting, &FakeSigner),
+            (&Judging::Conflicting, &FakeMacs),
             &queue,
             ruled,
             now(),
@@ -358,12 +358,7 @@ fn marks_that_cannot_be_drawn_read_or_written_say_why_and_none_is_kept() {
     });
     assert_eq!(raced, [RULES_RACED]);
     let down = said(&|ruled| {
-        pollster::block_on(recorded(
-            (&Judging::Down, &FakeSigner),
-            &queue,
-            ruled,
-            now(),
-        ))
+        pollster::block_on(recorded((&Judging::Down, &FakeMacs), &queue, ruled, now()))
     });
     assert!(
         down[0].starts_with("herald's record of the rule entries could not be read: "),
@@ -388,7 +383,7 @@ fn a_queue_s_rules_are_judged_with_its_entries_and_said_unless_its_entries_are_w
         cancels: Ok(Vec::new()),
         withheld,
     };
-    let unkept = (None::<&FakeStore>, &FakeSigner, true);
+    let unkept = (None::<&FakeStore>, &FakeMacs, true);
     let (kept_due, said) = pollster::block_on(queue_ruled(
         (&reader, &http),
         &deps,
@@ -412,7 +407,7 @@ fn a_queue_s_rules_are_judged_with_its_entries_and_said_unless_its_entries_are_w
     let (rereads, recorded) = pollster::block_on(queue_ruled(
         (&reader, &http),
         &deps,
-        (Some(&store), &FakeSigner, true),
+        (Some(&store), &FakeMacs, true),
         due(None),
         now(),
     ))
@@ -433,7 +428,7 @@ fn a_queue_s_rules_are_judged_with_its_entries_and_said_unless_its_entries_are_w
     let down = pollster::block_on(queue_ruled(
         (&reader, &http),
         &deps,
-        (Some(&Judging::Down), &FakeSigner, false),
+        (Some(&Judging::Down), &FakeMacs, false),
         due(None),
         now(),
     ));

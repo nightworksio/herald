@@ -19,7 +19,8 @@ pub struct FakeSigner;
 pub struct FakeMacs;
 
 /// A verifier that accepts exactly the signatures [`FakeSigner`] makes for
-/// the key it is handed, and the Ed25519-sized ones [`fake_ed25519`] makes.
+/// the key it is handed, the Ed25519-sized ones [`fake_ed25519`] makes, and
+/// the MACs [`fake_mac`] makes, as [`FakeMacs`] signs.
 #[derive(Debug, Default)]
 pub struct FakeVerifier;
 
@@ -307,7 +308,8 @@ impl Verifier for FakeVerifier {
             },
         };
         Ok(spelled(algorithm, &key, message) == signature
-            || (algorithm == Algorithm::Ed25519 && fake_ed25519(&key, message) == signature))
+            || (algorithm == Algorithm::Ed25519 && fake_ed25519(&key, message) == signature)
+            || (algorithm == Algorithm::HmacSha256 && fake_mac(&key, message) == signature))
     }
 }
 
@@ -397,6 +399,27 @@ mod tests {
             pollster::block_on(FakeSigner.public(&private))
         );
         assert!(FakeMacs.bytes(2).unwrap().iter().all(|byte| *byte != 0));
+    }
+
+    #[test]
+    fn the_verifier_accepts_a_fake_mac_under_its_key_alone() {
+        let key = shared("KEY", "k");
+        let mac = fake_mac(b"k", b"m");
+        assert!(verify(
+            Algorithm::HmacSha256,
+            VerifyingKey::Shared(&key),
+            &mac
+        ));
+        assert!(!verify(
+            Algorithm::HmacSha256,
+            VerifyingKey::Shared(&shared("OTHER", "x")),
+            &mac
+        ));
+        assert!(!verify(
+            Algorithm::Ed25519,
+            VerifyingKey::Public(&PublicKey::ed25519(&[9; 32]).unwrap()),
+            &fake_mac(&[9; 32], b"m")
+        ));
     }
 
     #[test]

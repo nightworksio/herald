@@ -5,7 +5,7 @@
 
 use herald_config::{Config, Uses, load};
 use herald_flows::{Connected, Ports, prepare, report};
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs, FakeSecrets};
 use serde_json::json;
 
 use crate::harness::{NOON, POSTED, Script, described, healthy};
@@ -112,8 +112,7 @@ fn a_public_route_is_shown_the_load_of_the_public_rows_alone() {
     let secrets = FakeSecrets::default()
         .with("HERALD_DISCORD_TOKEN", "hunter2")
         .with("HERALD_GITHUB_TOKEN", "ghp_x");
-    let prepared =
-        pollster::block_on(prepare(&config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(&config, &secrets, &FakeMacs, Uses::Polls)).unwrap();
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
@@ -122,7 +121,7 @@ fn a_public_route_is_shown_the_load_of_the_public_rows_alone() {
         recorded: None,
         store: &store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     let swept = pollster::block_on(report(&config, &connected, &ports, "r1"));
@@ -181,7 +180,7 @@ fn swept(
     let secrets = FakeSecrets::default()
         .with("HERALD_DISCORD_TOKEN", "hunter2")
         .with("HERALD_GITHUB_TOKEN", "ghp_x");
-    let prepared = pollster::block_on(prepare(config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(config, &secrets, &FakeMacs, Uses::Polls)).unwrap();
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
@@ -190,7 +189,7 @@ fn swept(
         recorded: None,
         store: &store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     let swept = pollster::block_on(report(config, &connected, &ports, "r1"));
@@ -294,8 +293,7 @@ fn routes_shown_the_same_rows_are_parted_so_the_private_one_alone_is_shown_a_for
     let secrets = FakeSecrets::default()
         .with("HERALD_DISCORD_TOKEN", "hunter2")
         .with("HERALD_GITHUB_TOKEN", "ghp_x");
-    let prepared =
-        pollster::block_on(prepare(&config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(&config, &secrets, &FakeMacs, Uses::Polls)).unwrap();
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
@@ -304,7 +302,7 @@ fn routes_shown_the_same_rows_are_parted_so_the_private_one_alone_is_shown_a_for
         recorded: None,
         store: &store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     pollster::block_on(report(&config, &connected, &ports, "r1"));

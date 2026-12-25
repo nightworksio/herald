@@ -6,7 +6,7 @@
 use herald_config::{Config, Uses, load};
 use herald_core::SourceName;
 use herald_flows::{Connected, Outcome, Ports, Remembered, Stop, Sweep, Swept, prepare, report};
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs, FakeSecrets};
 use serde_json::json;
 
 use crate::harness::{Failing, NOON, POSTED, Script, healthy};
@@ -86,7 +86,7 @@ fn reported(config: &Config, store: &Failing, script: &Script) -> Vec<Swept> {
     let secrets = FakeSecrets::default()
         .with("HERALD_DISCORD_TOKEN", "hunter2")
         .with("HERALD_GITHUB_TOKEN", "ghp_x");
-    let prepared = pollster::block_on(prepare(config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(config, &secrets, &FakeMacs, Uses::Polls)).unwrap();
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
@@ -95,7 +95,7 @@ fn reported(config: &Config, store: &Failing, script: &Script) -> Vec<Swept> {
         recorded: None,
         store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     pollster::block_on(report(config, &connected, &ports, "r1"))
@@ -302,7 +302,7 @@ fn a_report_that_makes_no_event_stops_and_one_with_no_view_read_is_refused() {
         .with("HERALD_DISCORD_TOKEN", "hunter2")
         .with("HERALD_GITHUB_TOKEN", "ghp_x");
     let prepared =
-        pollster::block_on(prepare(&config, &secrets, &FakeSigner, Uses::Announces)).unwrap();
+        pollster::block_on(prepare(&config, &secrets, &FakeMacs, Uses::Announces)).unwrap();
     let connected: Connected<Script> = prepared
         .connect(|_| Ok::<_, ()>(Script::default()))
         .unwrap();
@@ -314,7 +314,7 @@ fn a_report_that_makes_no_event_stops_and_one_with_no_view_read_is_refused() {
         recorded: None,
         store: &store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     assert_eq!(
@@ -383,8 +383,7 @@ fn a_view_read_now_is_the_board_of_every_source_it_reads() {
     let secrets = FakeSecrets::default()
         .with("HERALD_DISCORD_TOKEN", "hunter2")
         .with("HERALD_GITHUB_TOKEN", "ghp_x");
-    let prepared =
-        pollster::block_on(prepare(&config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(&config, &secrets, &FakeMacs, Uses::Polls)).unwrap();
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let store = healthy();
@@ -394,7 +393,7 @@ fn a_view_read_now_is_the_board_of_every_source_it_reads() {
         recorded: None,
         store: &store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     let board = pollster::block_on(herald_flows::queue(

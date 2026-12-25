@@ -3,7 +3,7 @@ use herald_core::{Chore, Entry, Facts, Identity, Key, Retention, RouteId, Schedu
 use herald_flows::{Chored, Stop, housekeep, prepare};
 use herald_ports::Keyring as _;
 use herald_ports::{Admitted, Deliveries, Inboxes, Ledger, Notes, Schedules};
-use herald_testing::{FakeClock, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs};
 use jiff::SignedDuration;
 
 use crate::harness::*;
@@ -39,8 +39,7 @@ fn kept_in(
     script: &Script,
     retention: &Retention,
 ) -> Result<Vec<(String, Chored)>, Stop> {
-    let prepared =
-        pollster::block_on(prepare(config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(config, &secrets(), &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     housekept(&connected, store, retention).map(|kept| {
         kept.kept
@@ -86,7 +85,7 @@ fn a_round_reports_the_records_the_store_skipped() {
     };
     let config = config("");
     let prepared =
-        pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
+        pollster::block_on(prepare(&config, &secrets(), &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared
         .connect(|_| Ok::<_, ()>(Script::default()))
         .unwrap();
@@ -177,7 +176,7 @@ template = "release""#,
 fn keys_that_cannot_be_forgotten_stop_housekeeping() {
     let config = config("");
     let prepared =
-        pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
+        pollster::block_on(prepare(&config, &secrets(), &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared
         .connect(|_| Ok::<_, ()>(Script::default()))
         .unwrap();
@@ -586,7 +585,7 @@ fn housekeeping_forgets_the_keys_read_longer_ago_than_their_refresh() {
     pollster::block_on(keyring.know("fresh", &read(59))).unwrap();
     let config = config("");
     let prepared =
-        pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
+        pollster::block_on(prepare(&config, &secrets(), &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared
         .connect(|_| Ok::<_, ()>(Script::default()))
         .unwrap();

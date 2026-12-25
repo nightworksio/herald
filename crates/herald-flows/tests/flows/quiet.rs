@@ -8,7 +8,7 @@ use herald_core::{
 };
 use herald_flows::{Budget, Outcome, Ports, Sweep, Swept, next_due};
 use herald_ports::{Ledger, Waiting};
-use herald_testing::{FakeClock, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs};
 
 use crate::grouping::{at, body, grouped, posted, release, round_outcomes, sent, swept};
 use crate::harness::*;
@@ -368,7 +368,7 @@ fn releasing_what_is_due_announces_what_quiet_hours_held() {
     let prepared = pollster::block_on(herald_flows::prepare(
         &config,
         &secrets(),
-        &FakeSigner,
+        &FakeMacs,
         herald_config::Uses::Announces,
     ))
     .unwrap();
@@ -379,7 +379,7 @@ fn releasing_what_is_due_announces_what_quiet_hours_held() {
         recorded: None,
         store: &store,
         clock: &FakeClock::at(at(60)),
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget::UNBOUNDED,
     };
     let released = pollster::block_on(herald_flows::release_due(&config, &connected, &ports, "r3"));
@@ -456,7 +456,7 @@ fn next(store: &Failing, when: jiff::Timestamp) -> Option<jiff::Timestamp> {
         recorded: None,
         store,
         clock: &FakeClock::at(when),
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget::UNBOUNDED,
         streams: &herald_ports::Unstreamed,
         timer: None,

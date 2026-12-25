@@ -1,5 +1,5 @@
 use herald_config::{Kinds, Uses, load};
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner, FakeStore, ScriptedHttp};
+use herald_testing::{FakeClock, FakeMacs, FakeSecrets, FakeStore, ScriptedHttp};
 
 use super::*;
 use crate::announce::Ports;
@@ -22,7 +22,7 @@ fn a_route_this_run_does_not_reach_is_withheld_the_section_with_no_request() {
     let prepared = pollster::block_on(crate::prepare(
         &config,
         &secrets,
-        &FakeSigner,
+        &FakeMacs,
         Uses::Announces,
     ))
     .unwrap();
@@ -39,7 +39,7 @@ fn a_route_this_run_does_not_reach_is_withheld_the_section_with_no_request() {
         recorded: None,
         store: &store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget::UNBOUNDED,
     };
     let why = pollster::block_on(withheld(

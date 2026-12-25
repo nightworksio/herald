@@ -671,7 +671,7 @@ fn a_push_handed_on_to_be_worked_leaves_its_work_again_uncounted_and_unaudited()
 fn a_source_taking_only_pushes_is_never_polled() {
     let config = pushing("", "");
     let prepared =
-        pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
+        pollster::block_on(prepare(&config, &secrets(), &FakeMacs, Uses::Polls)).unwrap();
     let connected: Connected<Script> = prepared
         .connect(|_| Ok::<_, ()>(Script::default()))
         .unwrap();
@@ -683,7 +683,7 @@ fn a_source_taking_only_pushes_is_never_polled() {
         recorded: None,
         store: &store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     let swept = pollster::block_on(herald_flows::poll(

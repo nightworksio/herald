@@ -11,7 +11,7 @@ use herald_core::{
 };
 use herald_flows::{Budget, Ports, announce, prepare};
 use herald_ports::Pulls;
-use herald_testing::{FakeClock, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs};
 use lunarlight_http::Headers;
 
 use crate::harness::{Failing, Fault, NOON, POSTED, Script, healthy, secrets};
@@ -186,8 +186,7 @@ fn announced_from(
     event: &Event,
 ) -> Vec<String> {
     let secrets = secrets().with("HERALD_FORGE_TOKEN", "t");
-    let prepared =
-        pollster::block_on(prepare(config, &secrets, &FakeSigner, Uses::Serves)).unwrap();
+    let prepared = pollster::block_on(prepare(config, &secrets, &FakeMacs, Uses::Serves)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
@@ -195,7 +194,7 @@ fn announced_from(
         recorded: None,
         store,
         clock: &FakeClock::at(NOON),
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget::UNBOUNDED,
     };
     let announced = pollster::block_on(announce(

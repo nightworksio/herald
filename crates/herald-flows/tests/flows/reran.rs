@@ -11,7 +11,7 @@ use herald_flows::{
     prepare, rerun_apply, rerun_plans,
 };
 use herald_ports::{Actions as _, Base};
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner, FakeTimer};
+use herald_testing::{FakeClock, FakeMacs, FakeSecrets, FakeTimer};
 use serde_json::json;
 
 use crate::boards::flaky;
@@ -236,7 +236,7 @@ fn applied_from(
     let prepared = pollster::block_on(prepare(
         prepared_from,
         &self::secrets(),
-        &FakeSigner,
+        &FakeMacs,
         Uses::Polls,
     ))
     .unwrap();
@@ -248,7 +248,7 @@ fn applied_from(
         recorded: None,
         store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget {
             requests: most.map(|most| Requests {
                 made: script.made(),
@@ -357,8 +357,7 @@ fn a_plan_names_each_job_and_its_call_without_reading_the_write_credential() {
     let secrets = FakeSecrets::default()
         .with("HERALD_DISCORD_TOKEN", "discord-value")
         .with("HERALD_GITHUB_TOKEN", "read-value");
-    let prepared =
-        pollster::block_on(prepare(&config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(&config, &secrets, &FakeMacs, Uses::Polls)).unwrap();
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
@@ -367,7 +366,7 @@ fn a_plan_names_each_job_and_its_call_without_reading_the_write_credential() {
         recorded: None,
         store: &store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget::UNBOUNDED,
     };
     let planned = pollster::block_on(rerun_plans(

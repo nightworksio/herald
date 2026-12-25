@@ -75,7 +75,7 @@ fn slacked(config: &Config, store: &Failing, script: &Script, event: &Event) -> 
             "HERALD_SLACK_WEBHOOK",
             "https://hooks.slack.com/services/T/B/x",
         );
-    let prepared = pollster::block_on(prepare(config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(config, &secrets, &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
@@ -83,7 +83,7 @@ fn slacked(config: &Config, store: &Failing, script: &Script, event: &Event) -> 
         recorded: None,
         store,
         clock: &FakeClock::at(NOON),
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget::UNBOUNDED,
     };
     let announced = pollster::block_on(announce(

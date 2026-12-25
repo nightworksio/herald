@@ -5,7 +5,7 @@ use herald_core::{
 };
 use herald_flows::{Budget, Outcome, Ports, Stop, Sweep, Swept, announce, announce_held, prepare};
 use herald_ports::{Announcements, Ledger, Waiting};
-use herald_testing::{FakeClock, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs};
 use jiff::{SignedDuration, Timestamp};
 
 use crate::harness::*;
@@ -95,8 +95,7 @@ pub(crate) fn sent(
     script: &Script,
     event: &Event,
 ) -> Outcome {
-    let prepared =
-        pollster::block_on(prepare(config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(config, &secrets(), &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
@@ -104,7 +103,7 @@ pub(crate) fn sent(
         recorded: None,
         store,
         clock: &FakeClock::at(when),
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget::UNBOUNDED,
     };
     let announced = pollster::block_on(announce(
@@ -124,8 +123,7 @@ pub(crate) fn swept(
     (store, when): (&Failing, Timestamp),
     script: &Script,
 ) -> Vec<Swept> {
-    let prepared =
-        pollster::block_on(prepare(config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(config, &secrets(), &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
@@ -133,7 +131,7 @@ pub(crate) fn swept(
         recorded: None,
         store,
         clock: &FakeClock::at(when),
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget::UNBOUNDED,
     };
     pollster::block_on(announce_held(config, &connected, &ports, "r2")).unwrap()
