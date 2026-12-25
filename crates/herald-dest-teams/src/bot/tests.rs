@@ -97,6 +97,28 @@ fn an_answer_names_its_message_waits_on_412_and_names_a_refusal() {
 }
 
 #[test]
+fn a_threaded_bot_reads_a_deletion_as_done_unless_refused() {
+    let waits = Waits::DEFAULT;
+    let threaded = bot(Some(true));
+    assert_eq!(
+        threaded.read(&Step::Delete(0), &answer(200, ""), waits),
+        Sent::Landed(Facts::default())
+    );
+    assert_eq!(
+        threaded.read(&Step::Delete(0), &answer(status::NOT_FOUND, ""), waits),
+        Sent::Landed(Facts::default())
+    );
+    assert_eq!(
+        threaded.read(
+            &Step::Delete(0),
+            &answer(status::PRECONDITION_FAILED, ""),
+            waits
+        ),
+        Sent::RetryAfter(waits.outage)
+    );
+}
+
+#[test]
 fn only_the_bot_framework_s_own_error_envelope_declines() {
     assert!(declines(&answer(
         403,

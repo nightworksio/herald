@@ -113,6 +113,13 @@ mod tests {
     }
 
     #[test]
+    fn the_announcement_cut_in_two_fills_its_first_message_then_lists_the_gate() {
+        let cut = in_two(3);
+        assert_eq!(cut.markdown, "aaa\n\n- the gate\n");
+        assert_eq!(cut.title, announcement().title);
+    }
+
+    #[test]
     fn the_sample_delivery_crossposts_threads_pins_in_place_and_pings_its_role() {
         let delivery = delivery("1");
         assert!(delivery.crosspost);

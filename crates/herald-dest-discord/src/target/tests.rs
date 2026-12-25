@@ -1,4 +1,4 @@
-use herald_core::Delivery;
+use herald_core::{Announcement, Delivery};
 use herald_ports::Credential;
 use herald_testing::sample;
 use lunarlight_http::Method;
@@ -101,4 +101,26 @@ fn a_request_goes_to_the_webhook_with_its_query_whole() {
         .request(&thread, 0, &[])
         .unwrap();
     assert!(written.url.expose().starts_with(UNADDRESSED));
+}
+
+#[test]
+fn a_post_written_to_the_webhook_leads_to_its_link_only_where_it_has_one() {
+    let discord = discord(Credential::Webhook(hook()), false);
+    let linked = sample::announcement();
+    let link = linked.link.clone().unwrap();
+    let unlinked = Announcement {
+        link: None,
+        ..sample::announcement()
+    };
+    let led = |announcement: &Announcement| {
+        let thread = crate::post::thread(&discord, announcement, &Delivery::default()).unwrap();
+        let request = hooked(&discord, false)
+            .unwrap()
+            .request(&thread, 0, &[])
+            .unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&request.body).unwrap();
+        body["embeds"][0]["url"].as_str().map(ToOwned::to_owned)
+    };
+    assert!(led(&linked).is_some_and(|url| url.starts_with(&link)));
+    assert_eq!(led(&unlinked), None);
 }
