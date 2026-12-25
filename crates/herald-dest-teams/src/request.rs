@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use herald_chat::{Cuts, limits, refusal};
+use herald_chat::{Cuts, Untaken, limits};
 use herald_core::itself::USER_AGENT;
 use herald_core::{Announcement, Declined, Profile, Step};
 use lunarlight_chat::{Target, Thread};
@@ -29,9 +29,8 @@ const fn cannot(what: &'static str) -> Declined {
 }
 
 /// A webhook held to `profile`, and what reads its answers.
-pub(crate) fn target(profile: &Profile) -> Result<Target, String> {
-    Ok(Target::teams_webhook(Secret::new(UNADDRESSED.to_owned()))
-        .map_err(|error| refusal(&error))?
+pub(crate) fn target(profile: &Profile) -> Result<Target, Untaken> {
+    Ok(Target::teams_webhook(Secret::new(UNADDRESSED.to_owned()))?
         .identified(USER_AGENT)
         .limits(limits(profile).message(MESSAGE)))
 }
@@ -41,7 +40,7 @@ pub(crate) fn thread(
     cuts: &Cuts,
     announcement: &Announcement,
     profile: &Profile,
-) -> Result<Arc<Thread>, String> {
+) -> Result<Arc<Thread>, Untaken> {
     card::thread(cuts, &target(profile)?, announcement, profile, Offers::NONE)
 }
 
@@ -51,7 +50,7 @@ pub(crate) fn request(
     (url, cuts): (&Secret<String>, &Cuts),
     (step, announcement): (&Step, &Announcement),
     profile: &Profile,
-) -> Result<Request, String> {
+) -> Result<Request, Untaken> {
     let declined = match step {
         Step::Post => return posted((url, cuts), (announcement, 0), profile),
         Step::Chunk(index) => return posted((url, cuts), (announcement, *index), profile),
@@ -64,7 +63,7 @@ pub(crate) fn request(
             cannot("deliver to an inbox")
         }
     };
-    Err(declined.to_string())
+    Err(declined.into())
 }
 
 /// The post of message `index` of `announcement` to the webhook `url`.
@@ -72,12 +71,10 @@ fn posted(
     (url, cuts): (&Secret<String>, &Cuts),
     (announcement, index): (&Announcement, u32),
     profile: &Profile,
-) -> Result<Request, String> {
+) -> Result<Request, Untaken> {
     let thread = thread(cuts, announcement, profile)?;
     let index = usize::try_from(index).unwrap_or(usize::MAX);
-    let mut request = target(profile)?
-        .request(&thread, index, &[])
-        .map_err(|error| refusal(&error))?;
+    let mut request = target(profile)?.request(&thread, index, &[])?;
     request.url = SecretText::secret(url.clone());
     Ok(request)
 }

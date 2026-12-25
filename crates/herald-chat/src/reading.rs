@@ -6,7 +6,7 @@ use std::fmt;
 use herald_core::{Declined, ReadBack, Sent, Waits};
 use herald_ports::{Answering as _, Learned, MarkersError, Unread};
 use lunarlight_chat::{Account, Cursor, Error, Found, Kind, Page, Target};
-use lunarlight_http::{Http, Request, Response};
+use lunarlight_http::{Http, IdempotencyKeyError, Request, Response};
 
 use crate::answered::{refusal, sent};
 
@@ -31,6 +31,24 @@ impl From<Error> for Untaken {
     }
 }
 
+impl From<IdempotencyKeyError> for Untaken {
+    fn from(error: IdempotencyKeyError) -> Self {
+        Self::Unwritten(error.to_string())
+    }
+}
+
+impl From<serde_json::Error> for Untaken {
+    fn from(error: serde_json::Error) -> Self {
+        Self::Unwritten(error.to_string())
+    }
+}
+
+impl From<Untaken> for Sent {
+    fn from(untaken: Untaken) -> Self {
+        Self::Refused(untaken.to_string())
+    }
+}
+
 impl fmt::Display for Untaken {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -51,7 +69,7 @@ pub enum Stopped {
 
 impl From<Untaken> for Stopped {
     fn from(untaken: Untaken) -> Self {
-        Self::Told(Sent::Refused(untaken.to_string()))
+        Self::Told(untaken.into())
     }
 }
 

@@ -206,12 +206,16 @@ fn a_recorded_id_names_a_message_unless_it_steps_through_a_path_or_is_not_the_ve
     );
     for id in ["", ".", ".."] {
         assert_eq!(
-            kept(Vendor::Teams, id, "message's id").unwrap_err(),
+            kept(Vendor::Teams, id, "message's id")
+                .unwrap_err()
+                .to_string(),
             "the message's id is empty or a dot segment, which names nothing in a URL path, so this step is not taken"
         );
     }
     assert_eq!(
-        kept(Vendor::Teams, "a b", "message's id").unwrap_err(),
+        kept(Vendor::Teams, "a b", "message's id")
+            .unwrap_err()
+            .to_string(),
         "Microsoft Teams: an id is not one the vendor gives or writes"
     );
 }

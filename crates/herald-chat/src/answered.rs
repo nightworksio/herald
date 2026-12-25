@@ -3,6 +3,8 @@ use herald_ports::signed;
 use jiff::SignedDuration;
 use lunarlight_chat::{Error, Kind, Posted, Vendor};
 
+use crate::reading::Untaken;
+
 /// The most characters of what a vendor said that a refusal repeats.
 const QUOTED: usize = 200;
 
@@ -14,9 +16,9 @@ const QUOTED: usize = 200;
 ///
 /// Where `id` is empty, `.` or `..`, or not written as `vendor` writes an
 /// id.
-pub fn kept(vendor: Vendor, id: &str, what: &'static str) -> Result<Posted, String> {
-    Declined::segment(id, what).map_err(|declined| declined.to_string())?;
-    Posted::kept(vendor, id).map_err(|error| refusal(&error))
+pub fn kept(vendor: Vendor, id: &str, what: &'static str) -> Result<Posted, Untaken> {
+    Declined::segment(id, what)?;
+    Ok(Posted::kept(vendor, id)?)
 }
 
 /// What `answer`, read by the target that asked, says as herald records it:

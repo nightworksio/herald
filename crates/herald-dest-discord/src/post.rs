@@ -134,8 +134,7 @@ pub(crate) fn worded(
     if opening.is_none() && subscribing.is_none() {
         return Ok(request);
     }
-    let mut body: Map<String, Value> = serde_json::from_slice(&request.body)
-        .map_err(|error| Untaken::Unwritten(error.to_string()))?;
+    let mut body: Map<String, Value> = serde_json::from_slice(&request.body)?;
     if let Some(opening) = opening {
         body.insert(
             opening.member().to_owned(),

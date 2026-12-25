@@ -198,7 +198,7 @@ impl Teams {
                         let answer = http.answer(request).await?;
                         Ok(sent(target.read(&answer), self.waits))
                     }
-                    Err(refusal) => Ok(Sent::Refused(refusal)),
+                    Err(untaken) => Ok(untaken.into()),
                 }
             }
             Way::Bot(bot) => {

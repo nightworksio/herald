@@ -47,12 +47,6 @@ pub(crate) fn landed(target: &Target, response: &Response, waits: Waits) -> Sent
     }
 }
 
-/// The transaction `id` a homeserver takes one message under, however often
-/// it is sent.
-fn transaction(id: &str) -> Result<IdempotencyKey, Untaken> {
-    IdempotencyKey::new(id).map_err(|error| Untaken::Unwritten(error.to_string()))
-}
-
 fn at(index: u32) -> usize {
     usize::try_from(index).unwrap_or(usize::MAX)
 }
@@ -78,7 +72,7 @@ impl Announcing<'_> {
         match step {
             Step::Post => {
                 let thread = thread(self.matrix, self.target, self.announcement)?;
-                let key = transaction(&self.entry.post_token())?;
+                let key = IdempotencyKey::new(&self.entry.post_token())?;
                 Ok(self.target.request_keyed(&thread, 0, &[], &key)?)
             }
             Step::Chunk(index) => self.chunk(*index),
@@ -115,7 +109,7 @@ impl Announcing<'_> {
             .map(|_| root.clone())
             .chain(std::iter::once(before))
             .collect();
-        let key = transaction(&key)?;
+        let key = IdempotencyKey::new(&key)?;
         Ok(self.target.request_keyed(&thread, index, &earlier, &key)?)
     }
 
@@ -139,7 +133,7 @@ impl Announcing<'_> {
             let content = replacing(&message, &mentioning(users));
             return Ok(posting(self.matrix, &key, &content)?);
         }
-        let key = transaction(&key)?;
+        let key = IdempotencyKey::new(&key)?;
         Ok(self.target.edit_keyed(&thread, at(part), &message, &key)?)
     }
 }

@@ -377,7 +377,7 @@ fn at(index: u32) -> usize {
 /// once a run: Discord remembers a nonce for a few minutes, so a message is
 /// sent again only by a run that found it did not land.
 fn keyed(target: &Target, thread: &Thread, index: u32, nonce: &str) -> Result<Request, Untaken> {
-    let key = IdempotencyKey::new(nonce).map_err(|error| Untaken::Unwritten(error.to_string()))?;
+    let key = IdempotencyKey::new(nonce)?;
     let mut request = target.request_keyed(thread, at(index), &[], &key)?;
     request.repeatable = false;
     Ok(request)

@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 
-use herald_chat::{Cuts, linked, post, refusal, web};
+use herald_chat::{Cuts, Untaken, linked, post, web};
 use herald_core::{Announcement, AnswerButton, Profile, Wording, mention_label};
 use lunarlight_chat::{
     Button, Error, MOST_BUTTONS, MOST_MENTION_NAME_CHARS, Mention, Post, Style, Target, Thread,
@@ -79,10 +79,8 @@ pub(crate) fn thread(
     announcement: &Announcement,
     profile: &Profile,
     offers: Offers<'_>,
-) -> Result<Arc<Thread>, String> {
-    posted(announcement, offers)
-        .and_then(|post| cuts.cut(target, post, profile))
-        .map_err(|error| refusal(&error))
+) -> Result<Arc<Thread>, Untaken> {
+    Ok(cuts.cut(target, posted(announcement, offers)?, profile)?)
 }
 
 fn posted(announcement: &Announcement, offers: Offers<'_>) -> Result<Post, Error> {

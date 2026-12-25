@@ -220,3 +220,22 @@ fn a_request_that_is_not_sent_is_refused_with_why() {
     );
     assert_eq!(Stopped::from(error), Stopped::Told(Sent::Refused(why)));
 }
+
+#[test]
+fn a_body_no_json_reads_or_a_key_no_vendor_takes_is_a_request_unwritten_and_refused_as_said() {
+    let unread = serde_json::from_slice::<Value>(b"{").unwrap_err();
+    let said = unread.to_string();
+    assert_eq!(Untaken::from(unread), Untaken::Unwritten(said));
+    let key = lunarlight_http::IdempotencyKey::new("").unwrap_err();
+    let said = key.to_string();
+    assert_eq!(Untaken::from(key), Untaken::Unwritten(said.clone()));
+    assert_eq!(
+        Sent::from(Untaken::Unwritten(said.clone())),
+        Sent::Refused(said)
+    );
+    let declined = Declined::Missing("the message");
+    assert_eq!(
+        Sent::from(Untaken::Declined(declined)),
+        Sent::Refused(declined.to_string())
+    );
+}
