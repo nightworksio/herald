@@ -8,14 +8,14 @@
 use std::sync::Arc;
 
 use herald_config::Config;
-use herald_core::{Permission, SourceName, same};
+use herald_core::{Permission, SourceName};
 use herald_kinds::{Credential, Rerunner, SignIn, Source, UNWRITTEN, WriteCredential};
 use herald_ports::{Base, OperatorToken, Store};
 use herald_wire::github_app::{Narrowed, Unminted, Wide};
 use lunarlight_clock::{Clock, Timer};
 use lunarlight_crypto::Signer;
 use lunarlight_http::Http;
-use lunarlight_secret::{DynSecrets, Secret};
+use lunarlight_secret::{DynSecrets, Secret, same};
 
 use super::signing::{said, signed_in};
 use super::{Applying, read_credential};

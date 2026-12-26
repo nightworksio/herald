@@ -4,18 +4,19 @@
 
 use std::collections::BTreeMap;
 
-use herald_core::{Scheme, SourceName, status};
+use herald_core::{SourceName, status};
 use herald_kinds::{Hooked, Source};
 use herald_ports::Store;
 use lunarlight_clock::Clock;
 use lunarlight_crypto::Verifier;
 use lunarlight_secret::Secret;
+use lunarlight_webhook::Scheme;
 
 use super::jobs::{Job, Member};
 use super::replies::{Answered, missing, refused, text_reply, unread};
 use super::{Inbound, Serving};
 use crate::merging::served;
-use crate::verification::{Checking, Verified, admitted, verified};
+use crate::verification::{Checking, Posting, Verified, admitted, verified};
 
 /// The secret each forge source's webhooks are signed with, by the source,
 /// and each GitHub App's, by the App (ADR-0041).
@@ -55,15 +56,18 @@ fn accepted(job: Job, what: &str) -> Answered {
 /// `secret`, verified and admitted once, or the answer refusing it.
 async fn checked<S: Store, C: Clock, G, V: Verifier, H, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
-    (to, scheme, secret): (&str, Scheme, &Secret<String>),
+    (to, scheme, secret): (&str, Scheme<'static>, &Secret<String>),
     inbound: &Inbound<'_>,
 ) -> Result<Verified, Box<Answered>> {
     let store = serving.ports.store;
     let now = serving.ports.clock.now();
     let checked = match verified(
         serving.verifier,
-        scheme,
-        secret.expose(),
+        Posting {
+            to,
+            scheme,
+            key: secret.expose(),
+        },
         inbound.headers,
         inbound.body,
         Checking {
@@ -73,7 +77,7 @@ async fn checked<S: Store, C: Clock, G, V: Verifier, H, P, K>(
     )
     .await
     {
-        Ok(verified) => admitted(store, serving.admission, scheme.name, &verified, now)
+        Ok(verified) => admitted(store, serving.admission, scheme.name(), &verified, now)
             .await
             .map(|()| verified),
         Err(rejected) => Err(rejected),
@@ -90,7 +94,7 @@ async fn checked<S: Store, C: Clock, G, V: Verifier, H, P, K>(
 fn job_of(
     source: SourceName,
     hooked: Hooked,
-    (scheme, verified): (Scheme, Verified),
+    (scheme, verified): (Scheme<'static>, Verified),
 ) -> Result<(Job, &'static str), &'static str> {
     let polled = |relist| Job::Poll {
         source: source.clone(),
@@ -140,7 +144,7 @@ fn fold_of<S: Store, C, G, V, H, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     (source, hooking): (&SourceName, &Source),
     inbound: &Inbound<'_>,
-    (scheme, verified): (Scheme, &Verified),
+    (scheme, verified): (Scheme<'static>, &Verified),
 ) -> Result<Option<Job>, String> {
     if !crate::kept::folds((serving.config, serving.ports.store), source) {
         return Ok(None);
@@ -160,7 +164,7 @@ fn fold_of<S: Store, C, G, V, H, P, K>(
 fn step_of<S, C, G, V, H, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     source: &SourceName,
-    (scheme, verified): (Scheme, &Verified),
+    (scheme, verified): (Scheme<'static>, &Verified),
 ) -> Option<Job> {
     let steps = serving.merging.is_some() && !served(serving.config, Some(source)).is_empty();
     steps.then(|| Job::Step {
@@ -186,7 +190,7 @@ fn beside(fold: Option<Job>, step: Option<Job>) -> Vec<(Job, &'static str)> {
 fn with_more(
     found: Result<(Job, &'static str), &'static str>,
     more: impl IntoIterator<Item = (Job, &'static str)>,
-    (scheme, verified): (Scheme, &Verified),
+    (scheme, verified): (Scheme<'static>, &Verified),
 ) -> Result<(Job, &'static str), &'static str> {
     let (mut jobs, why) = match found {
         Ok(job) => (vec![job], None),
@@ -242,7 +246,7 @@ pub(super) async fn hooked<S: Store, C: Clock, G, V: Verifier, H, P, K>(
             }
         }
         (Err(error), _) | (_, Err(error)) => {
-            unread(serving.ports.store, scheme.name, &verified, error).await
+            unread(serving.ports.store, scheme.name(), &verified, error).await
         }
     }
 }

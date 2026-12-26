@@ -4,12 +4,13 @@
 //! post naming no origin but herald's, before the token it carries is read
 //! (ADR-0110).
 
-use herald_core::{Offer, OfferId, allowed, digest, media, same, status};
+use herald_core::{Offer, OfferId, allowed, digest, media, status};
 use herald_pages::HTML;
 use herald_ports::{Actions, Keyring, Store, Version, Written};
 use lunarlight_clock::Clock;
 use lunarlight_crypto::{Sealer, Verifier};
 use lunarlight_http::Http;
+use lunarlight_secret::same;
 
 use super::replies::{Answered, headed, missing, refusal, replied, unmethodical};
 use super::{Inbound, Serving};

@@ -29,9 +29,12 @@ herald-peers.workspace = true
 herald-ports.workspace = true
 herald-testing.workspace = true
 jiff.workspace = true
+lunarlight-clock.workspace = true
 lunarlight-crypto.workspace = true
+lunarlight-http.workspace = true
 lunarlight-secret.workspace = true
 lunarlight-signature.workspace = true
+lunarlight-webhook.workspace = true
 pollster.workspace = true
 serde_json.workspace = true
 

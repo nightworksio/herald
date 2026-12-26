@@ -230,7 +230,7 @@ fn an_owner_s_webhook_whose_membership_cannot_be_read_releases_its_delivery() {
     };
     assert_eq!(
         world.admits(
-            herald_sources_forge::Forge::GitHub.scheme().name,
+            herald_sources_forge::Forge::GitHub.scheme().name(),
             verified.delivery.as_deref().unwrap()
         ),
         Admitted::Fresh

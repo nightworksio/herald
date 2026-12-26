@@ -1,6 +1,4 @@
-use herald_core::{
-    ActorName, KeyForm, Profile, Scheme, SecretRef, Signed, Symbols, WaitOptions, Waits,
-};
+use herald_core::{ActorName, Profile, SecretRef, Symbols, WaitOptions, Waits};
 use herald_kinds::{
     Checking, DestinationConfig, DestinationKind, Fault, Host, Inherited, Permit, Placed,
     Placement, Placing, Reached,
@@ -11,13 +9,6 @@ use crate::activitypub::{ACTOR, named_actor};
 use crate::activitypub::{ActivityPub, ActorOptions, ActorRouteOptions, actor_profile};
 use crate::mastodon::{self, Mastodon, PLATFORM};
 use crate::options::{DestinationOptions, RouteOptions};
-
-/// An activity posted to an actor's inbox, signed as HTTP Signatures do.
-pub const ACTOR_SCHEME: Scheme = Scheme {
-    name: "activitypub",
-    signed: Signed::HttpSignature,
-    key: KeyForm::RsaPem,
-};
 
 /// The kind of a Mastodon destination, as the config spells it.
 pub const MASTODON: &str = "mastodon";

@@ -3,19 +3,18 @@
 
 use std::fmt;
 
-use herald_core::Signed;
-use herald_core::{
-    Addressed, Claim, Inbound, Refusal, Scheme, Signature, activity_claim, claim, key, same,
-};
+use herald_core::{Addressed, Claim, Inbound, Refusal, activity_claim, actor_public_key};
 use herald_dest_fediverse::{
     ActorError, ActorKey, KeyOwner, activity_json, actor_key, actor_of, confirms, key_request,
     same_origin,
 };
 use herald_ports::{Admitted, Answering as _, Deliveries, Keyring, KnownKey, Store, StoreError};
 use jiff::{SignedDuration, Timestamp};
-use lunarlight_crypto::Verifier;
-use lunarlight_http::Http;
-use lunarlight_secret::SecretText;
+use lunarlight_clock::Clock;
+use lunarlight_crypto::{Algorithm, Verifier};
+use lunarlight_http::{Headers, Http};
+use lunarlight_secret::{Secret, SecretText};
+use lunarlight_webhook::{Refused, Scheme, verify};
 
 /// When an inbound request is checked, and the bounds it is held to.
 #[derive(Debug, Clone, Copy)]
@@ -26,11 +25,35 @@ pub struct Checking<'a> {
     pub bounds: &'a Inbound,
 }
 
+/// The time a request is checked at, as the clock its signed time is judged
+/// by.
+struct At(Timestamp);
+
+impl Clock for At {
+    fn now(&self) -> Timestamp {
+        self.0
+    }
+}
+
+/// Where a service posts its requests, and how herald knows them as its.
+#[derive(Debug, Clone, Copy)]
+pub struct Posting<'a> {
+    /// The endpoint, by its name in the config.
+    pub to: &'a str,
+    /// How the service signs what it posts.
+    pub scheme: Scheme<'static>,
+    /// The key it is checked with, as the service writes it.
+    pub key: &'a str,
+}
+
 /// Why an inbound request is not let through to a parser.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Rejected {
-    /// It is refused before its signature is checked.
+    /// It is refused before its signature is checked, or for the time it
+    /// was signed at.
     Refused(Refusal),
+    /// It is not in the form its service signs a request in.
+    Unread(Refused),
     /// Its signature is not its sender's.
     Forged,
     /// The key it would be checked with is not written in its form.
@@ -108,6 +131,7 @@ impl fmt::Display for Rejected {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Refused(refusal) => refusal.fmt(f),
+            Self::Unread(refused) => refused.fmt(f),
             Self::Forged => f.write_str("the request's signature is not its sender's"),
             Self::Unkeyed => f.write_str(
                 "the key the request is checked with is not written in its form, so no request is let through",
@@ -137,32 +161,50 @@ impl fmt::Display for Rejected {
     }
 }
 
-/// Whether a request of `scheme`, with its `headers` and raw `body`, is
-/// signed by the holder of `written` as `checking` holds it: a shared secret for an HMAC,
-/// the sender's public key for Ed25519, each as [`key`] reads it
-/// (ADR-0007). Only a request this lets through may reach a parser. An
-/// ActivityPub activity is checked by [`activity_verified`], which reads
-/// the key its signature names and holds its actor to that key's owner.
+/// Whether a request that `posting` describes, with its `headers` and raw
+/// `body`, is signed as `checking` holds it by the holder of the endpoint's
+/// key: a shared secret, or the sender's public key (ADR-0007). Only a
+/// request this lets through may reach a parser. An ActivityPub activity is
+/// checked by [`activity_verified`], which reads the key its signature names
+/// and holds its actor to that key's owner.
+///
+/// Its delivery is named by the endpoint and by what its signature covers,
+/// so one request posted to two endpoints is a delivery to each.
 ///
 /// # Errors
 ///
 /// Why the request is rejected.
 pub async fn verified<V: Verifier>(
     verifier: &V,
-    scheme: Scheme,
-    written: &str,
+    posting: Posting<'_>,
     headers: &[(&str, &str)],
     body: &[u8],
     checking: Checking<'_>,
 ) -> Result<Verified, Rejected> {
-    let key = key(scheme, written)
-        .filter(|_| scheme.signed != Signed::HttpSignature)
-        .ok_or(Rejected::Unkeyed)?;
-    let claim =
-        claim(scheme, headers, body, checking.now, checking.bounds).map_err(Rejected::Refused)?;
-    signed(verifier, &key, &claim).await?;
+    let bounds = checking.bounds;
+    let scheme = posting
+        .scheme
+        .tolerance(bounds.replay_window)
+        .most_signatures(bounds.signatures);
+    let held = verify(
+        verifier,
+        &scheme,
+        &Headers::received(headers.iter().copied()),
+        body,
+        &Secret::new(posting.key).into(),
+        &At(checking.now),
+    )
+    .await
+    .map_err(|refused| match refused {
+        Refused::WrongSignature => Rejected::Forged,
+        Refused::UnusableKey => Rejected::Unkeyed,
+        Refused::OutsideTolerance { .. } => Rejected::Refused(Refusal::Stale {
+            window: bounds.replay_window,
+        }),
+        refused => Rejected::Unread(refused),
+    })?;
     Ok(Verified {
-        delivery: claim.delivery,
+        delivery: held.id().map(|id| format!("{}:{id}", posting.to)),
         signer: None,
     })
 }
@@ -195,7 +237,7 @@ pub async fn activity_verified<V: Verifier, H: Http, K: Keyring>(
     let now = checking.now;
     let claim = activity_claim(addressed, headers, body, now, checking.bounds)
         .map_err(Rejected::Refused)?;
-    let named = claim.signer.as_deref().unwrap_or_default();
+    let named = claim.signer.as_str();
     let unkept = |error: StoreError| Rejected::Unkept {
         reason: error.to_string(),
     };
@@ -263,8 +305,11 @@ async fn owned_by<V: Verifier>(
     owned: ActorKey,
     body: &[u8],
 ) -> Result<Verified, Rejected> {
-    let key = key(herald_dest_fediverse::ACTOR_SCHEME, &owned.pem).ok_or(Rejected::Unkeyed)?;
-    signed(verifier, &key, claim).await?;
+    let key = actor_public_key(&owned.pem).ok_or(Rejected::Unkeyed)?;
+    let algorithm = Algorithm::RsaPkcs1Sha256;
+    if !herald_ports::verified(verifier, algorithm, &key, &claim.message, &claim.signature).await {
+        return Err(Rejected::Forged);
+    }
     let Some((actor, own)) = actor_of(body) else {
         return Err(Rejected::Impersonated);
     };
@@ -272,7 +317,7 @@ async fn owned_by<V: Verifier>(
         return Err(Rejected::Impersonated);
     }
     Ok(Verified {
-        delivery: claim.delivery.clone(),
+        delivery: Some(claim.delivery.clone()),
         signer: Some(owned.actor),
     })
 }
@@ -298,27 +343,6 @@ pub(crate) async fn fetched<H: Http>(
         return Err("its server did not answer it as ActivityPub JSON".to_owned());
     }
     Ok(response.body.unwrap_or_default())
-}
-
-/// Whether one of `claim`'s signatures holds under `key`.
-async fn signed<V: Verifier>(verifier: &V, key: &[u8], claim: &Claim) -> Result<(), Rejected> {
-    let algorithm = match claim.kind {
-        Signature::Signed(algorithm) => algorithm,
-        Signature::Token => {
-            return claim
-                .signatures
-                .iter()
-                .any(|token| same(key, token))
-                .then_some(())
-                .ok_or(Rejected::Forged);
-        }
-    };
-    for signature in &claim.signatures {
-        if herald_ports::verified(verifier, algorithm, key, &claim.message, signature).await {
-            return Ok(());
-        }
-    }
-    Err(Rejected::Forged)
 }
 
 /// Admits a request `verified` let through, by the delivery it names among

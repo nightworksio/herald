@@ -1,12 +1,13 @@
 use std::sync::Arc;
 
-use herald_core::{Event, Kind, Scheme, SecretRef, Selection, Signal};
+use herald_core::{Event, Kind, SecretRef, Selection, Signal};
 use herald_kinds::{
     Credential, Fault, Hooked, Host, Installed, Permit, Polling, Registering, Remembers, Source,
     SourceConfig, SourceKind, StandIn,
 };
 
 use herald_wire::SourceError;
+use lunarlight_webhook::Scheme;
 
 use crate::alerts;
 use crate::forge::{UNSELECTED, api_of, host_of};
@@ -385,7 +386,7 @@ impl SourceConfig for ForgeSource {
             .held_for(&self.options.signals_of(named(repository)))
     }
 
-    fn scheme(&self) -> Option<Scheme> {
+    fn scheme(&self) -> Option<Scheme<'static>> {
         Some(self.forge.scheme())
     }
 

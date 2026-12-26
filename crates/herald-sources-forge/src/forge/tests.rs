@@ -5,8 +5,8 @@ use super::*;
 #[test]
 fn each_forge_signs_under_its_own_scheme() {
     assert_eq!(
-        [Forge::GitHub, Forge::GitLab, Forge::Forgejo].map(|forge| forge.scheme().name),
-        ["github", "gitlab", "forgejo"]
+        [Forge::GitHub, Forge::GitLab, Forge::Forgejo].map(|forge| forge.scheme().name()),
+        ["github", "gitlab", "forgejo_gitea"]
     );
 }
 

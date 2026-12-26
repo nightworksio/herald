@@ -1,7 +1,7 @@
 //! The scheduled rounds a host with no timer of its own asks for over HTTP.
 
-use herald_core::{bearer, same};
-use lunarlight_secret::Secret;
+use herald_core::bearer;
+use lunarlight_secret::{Secret, same};
 
 /// The variable naming the secret a request for a round carries, on a host
 /// whose only way in is HTTP.

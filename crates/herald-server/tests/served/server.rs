@@ -602,15 +602,16 @@ async fn stopping_releases_the_work_waiting_and_finishes_the_work_running() {
     assert!(second.starts_with("HTTP/1.1 202 "), "{second}");
     assert_eq!(said(&heard), ["listening", "unworked: Ok(())", "worked"]);
     let at = world.clock.now();
-    let first = signature(EVENT.as_bytes());
-    let second = signature(later.as_bytes());
-    let delivery = |signed: &str| signed.trim_start_matches("sha256=").to_owned();
+    let delivery = |body: &str| {
+        let digest = lunarlight_crypto::Digest::of(body.as_bytes()).hex();
+        format!("sources.gate:github:{digest}")
+    };
     assert_eq!(
-        world.store.admit(GITHUB, &delivery(&first), at).await,
+        world.store.admit(GITHUB, &delivery(EVENT), at).await,
         Ok(Admitted::Seen)
     );
     assert_eq!(
-        world.store.admit(GITHUB, &delivery(&second), at).await,
+        world.store.admit(GITHUB, &delivery(&later), at).await,
         Ok(Admitted::Fresh)
     );
 }
