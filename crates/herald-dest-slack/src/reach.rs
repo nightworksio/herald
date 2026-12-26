@@ -5,7 +5,6 @@ use herald_core::{Announcement, Chore, Delivery, Entry, Profile, Sent, Step};
 use herald_kinds::{Audience, Probe, Probing, Reach, Signing, Telling};
 use herald_ports::{Answering as _, Base, Boxed, DynMarkers, Unread};
 use lunarlight_http::{DynHttp, Response};
-use lunarlight_slack::Refusal;
 use serde_json::Value;
 
 use crate::asked::landed;
@@ -15,15 +14,15 @@ use crate::request::{cannot, told};
 use crate::slack::Slack;
 use crate::target::posting;
 
-/// Whether `error`, Slack's refusal of a request, says nothing was done:
-/// one it failed over may have taken effect in part, and one asked too often
-/// says nothing of the request.
-fn settles(error: &str) -> bool {
-    !matches!(
-        Refusal::of(error),
-        Some(Refusal::Down | Refusal::RateLimited)
-    )
-}
+/// What Slack answers when part of a request may have taken effect, or
+/// when the answer says nothing about the request itself.
+const UNSETTLED: [&str; 5] = [
+    "fatal_error",
+    "internal_error",
+    "service_unavailable",
+    "request_timeout",
+    "ratelimited",
+];
 
 impl Reach for Slack {
     fn profile(&self) -> Profile {
@@ -90,7 +89,7 @@ impl Reach for Slack {
     fn declines(&self, answer: &Response) -> bool {
         let said = json(answer);
         said.get("ok").and_then(Value::as_bool) == Some(false)
-            && text(&said, "error").is_some_and(settles)
+            && text(&said, "error").is_some_and(|error| !UNSETTLED.contains(&error))
     }
 
     fn probe<'a>(

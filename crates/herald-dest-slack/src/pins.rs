@@ -3,7 +3,7 @@
 
 use herald_chat::{Reading, Stopped};
 use herald_core::{Facts, Marker, Sent};
-use lunarlight_chat::{Act, Posted, Target};
+use lunarlight_chat::{Act, Found, Posted, Target};
 use lunarlight_http::Http;
 
 use crate::asked::{Announcing, posted, recorded};
@@ -54,7 +54,7 @@ async fn routed<H: Http + ?Sized>(
         .await?;
     let earlier: Vec<&Posted> = pinned
         .iter()
-        .map(|found| found.posted())
+        .map(Found::posted)
         .filter(|earlier| earlier.id() != post.id())
         .collect();
     if let Some(over) = slack.pin_lookups.over(earlier.len()) {

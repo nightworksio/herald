@@ -132,7 +132,7 @@ fn a_post_a_released_herald_made_is_found_with_its_thread_and_its_pin() {
     let first = given_back(&reply, "1793448000.000200");
     let second = given_back(&reply, "1793448000.000300");
     let held = found(vec![
-        listed(&[post.clone()]),
+        listed(std::slice::from_ref(&post)),
         listed(&[post, first, second]),
     ]);
     assert_eq!(
@@ -150,7 +150,7 @@ fn a_post_a_released_herald_made_is_found_with_its_thread_and_its_pin() {
 #[test]
 fn a_post_this_herald_makes_is_found_as_slack_gives_it_back() {
     let post = given_back(&body(&Step::Post, &announcement()), POST);
-    let held = found(vec![listed(&[post.clone()]), listed(&[post])]);
+    let held = found(vec![listed(std::slice::from_ref(&post)), listed(&[post])]);
     assert_eq!(held.unwrap(), Some(posted()));
 }
 
@@ -176,7 +176,7 @@ fn a_post_that_carries_other_marks_or_another_app_s_is_not_found() {
         other_bot,
     ] {
         assert_eq!(
-            found(vec![listed(&[post.clone()])]).unwrap(),
+            found(vec![listed(std::slice::from_ref(&post))]).unwrap(),
             None,
             "{post}"
         );

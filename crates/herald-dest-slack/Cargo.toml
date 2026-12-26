@@ -17,7 +17,6 @@ herald-ports.workspace = true
 lunarlight-chat.workspace = true
 lunarlight-http.workspace = true
 lunarlight-secret.workspace = true
-lunarlight-slack.workspace = true
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true

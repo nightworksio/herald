@@ -105,7 +105,6 @@ lunarlight-schema = { git = "https://github.com/nightworksio/lunarlight", rev = 
 lunarlight-secret = { git = "https://github.com/nightworksio/lunarlight", rev = "c4559d4ba4765ecd2637328264c7af410e9cc6e5" }
 lunarlight-shown = { git = "https://github.com/nightworksio/lunarlight", rev = "c4559d4ba4765ecd2637328264c7af410e9cc6e5" }
 lunarlight-signature = { git = "https://github.com/nightworksio/lunarlight", rev = "c4559d4ba4765ecd2637328264c7af410e9cc6e5" }
-lunarlight-slack = { git = "https://github.com/nightworksio/lunarlight", rev = "c4559d4ba4765ecd2637328264c7af410e9cc6e5" }
 lunarlight-socket = { git = "https://github.com/nightworksio/lunarlight", rev = "c4559d4ba4765ecd2637328264c7af410e9cc6e5" }
 lunarlight-store = { git = "https://github.com/nightworksio/lunarlight", rev = "c4559d4ba4765ecd2637328264c7af410e9cc6e5" }
 lunarlight-store-d1 = { git = "https://github.com/nightworksio/lunarlight", rev = "c4559d4ba4765ecd2637328264c7af410e9cc6e5" }
