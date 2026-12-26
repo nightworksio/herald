@@ -2,13 +2,14 @@
 
 use herald_core::itself::USER_AGENT;
 use herald_ports::Asking as _;
+use lunarlight_forge::GITLAB_API;
 use lunarlight_http::{Method, Request, Response};
 use lunarlight_secret::{Secret, SecretText};
 
 use crate::link::NextPage;
 
 /// GitLab.com's REST API.
-pub const API: &str = "https://gitlab.com/api/v4";
+pub const API: &str = GITLAB_API;
 
 /// What GitLab's answers are called in an error.
 pub const GITLAB: &str = "GitLab";

@@ -1,8 +1,29 @@
 //! Which forge serves a web host, and where its REST API is.
 
-use herald_wire::github::GHE_COM;
+use herald_core::Address;
+use lunarlight_forge::{CODEBERG_HOST, GITHUB_HOST, GITLAB_HOST, api_of, forge_of};
 
 use crate::forge::Forge;
+
+impl From<Forge> for lunarlight_forge::Forge {
+    fn from(forge: Forge) -> Self {
+        match forge {
+            Forge::GitHub => Self::GitHub,
+            Forge::GitLab => Self::GitLab,
+            Forge::Forgejo => Self::Forgejo,
+        }
+    }
+}
+
+impl From<lunarlight_forge::Forge> for Forge {
+    fn from(forge: lunarlight_forge::Forge) -> Self {
+        match forge {
+            lunarlight_forge::Forge::GitHub => Self::GitHub,
+            lunarlight_forge::Forge::GitLab => Self::GitLab,
+            lunarlight_forge::Forge::Forgejo => Self::Forgejo,
+        }
+    }
+}
 
 impl Forge {
     /// The web host of the forge's public instance: github.com, gitlab.com
@@ -10,47 +31,40 @@ impl Forge {
     #[must_use]
     pub const fn public_host(self) -> &'static str {
         match self {
-            Self::GitHub => "github.com",
-            Self::GitLab => "gitlab.com",
-            Self::Forgejo => "codeberg.org",
+            Self::GitHub => GITHUB_HOST,
+            Self::GitLab => GITLAB_HOST,
+            Self::Forgejo => CODEBERG_HOST,
         }
+    }
+
+    /// The REST API of the forge's public instance.
+    #[must_use]
+    pub const fn public_api(self) -> &'static str {
+        self.api().url
     }
 
     /// The forge whose web pages `host` serves, where herald knows it
     /// unasked: a public instance's, or a GHE.com tenant's.
     #[must_use]
     pub fn at(host: &str) -> Option<Self> {
-        if host.ends_with(GHE_COM) {
-            return Some(Self::GitHub);
-        }
-        Self::ALL
-            .into_iter()
-            .find(|forge| forge.public_host() == host)
+        forge_of(host).map(Self::from)
     }
 
     /// The REST API of the forge's instance whose web pages `host` serves:
     /// the public instance's own; a GHE.com tenant's `https://api.<host>`;
     /// a GitHub Enterprise Server's `https://<host>/api/v3`, a GitLab's
-    /// `/api/v4` and a Forgejo's `/api/v1`.
+    /// `/api/v4` and a Forgejo's `/api/v1`; none where `host` is no host.
     #[must_use]
-    pub fn api_at(self, host: &str) -> String {
-        if host == self.public_host() {
-            return self.api().url.to_owned();
-        }
-        match self {
-            Self::GitHub if host.ends_with(GHE_COM) => format!("https://api.{host}"),
-            Self::GitHub => format!("https://{host}/api/v3"),
-            Self::GitLab => format!("https://{host}/api/v4"),
-            Self::Forgejo => format!("https://{host}/api/v1"),
-        }
+    pub fn api_at(self, host: &str) -> Option<String> {
+        let address = Address::parse(&format!("https://{host}"))?;
+        api_of(self.into(), &address.authority()).ok()
     }
 
     /// Whether the REST API at `api` is a GitHub Enterprise Server's: on
     /// GitHub, and neither github.com's nor a GHE.com tenant's.
     #[must_use]
     pub fn server_api(self, api: &str) -> bool {
-        let api = api.trim_end_matches('/');
-        self == Self::GitHub && api != self.api().url && !api.ends_with(GHE_COM)
+        self == Self::GitHub && herald_wire::github::server(api)
     }
 }
 
@@ -64,7 +78,7 @@ mod tests {
         for api in ["https://api.github.com", "https://api.acme.ghe.com/"] {
             assert!(!Forge::GitHub.server_api(api));
         }
-        assert!(!Forge::Forgejo.server_api("https://codeberg.org/api/v1"));
+        assert!(!Forge::Forgejo.server_api("https://forge.example/api/v1"));
     }
 
     #[test]
@@ -75,7 +89,8 @@ mod tests {
             (Forge::Forgejo, "https://codeberg.org/api/v1"),
         ] {
             assert_eq!(Forge::at(forge.public_host()), Some(forge));
-            assert_eq!(forge.api_at(forge.public_host()), api);
+            assert_eq!(forge.api_at(forge.public_host()), Some(api.to_owned()));
+            assert_eq!(forge.public_api(), api);
         }
     }
 
@@ -84,7 +99,7 @@ mod tests {
         assert_eq!(Forge::at("acme.ghe.com"), Some(Forge::GitHub));
         assert_eq!(
             Forge::GitHub.api_at("acme.ghe.com"),
-            "https://api.acme.ghe.com"
+            Some("https://api.acme.ghe.com".to_owned())
         );
     }
 
@@ -94,15 +109,36 @@ mod tests {
         assert_eq!(Forge::at("ghe.com"), None);
         assert_eq!(
             Forge::GitHub.api_at("ghe.example"),
-            "https://ghe.example/api/v3"
+            Some("https://ghe.example/api/v3".to_owned())
         );
         assert_eq!(
             Forge::GitLab.api_at("gitlab.example"),
-            "https://gitlab.example/api/v4"
+            Some("https://gitlab.example/api/v4".to_owned())
         );
         assert_eq!(
             Forge::Forgejo.api_at("forge.example"),
-            "https://forge.example/api/v1"
+            Some("https://forge.example/api/v1".to_owned())
         );
+    }
+    #[test]
+    fn a_host_is_read_as_a_client_reaches_it_and_no_host_has_no_api() {
+        assert_eq!(
+            Forge::GitHub.api_at("g\u{ef}thub.example"),
+            Some("https://xn--gthub-cta.example/api/v3".to_owned())
+        );
+        assert_eq!(
+            Forge::GitLab.api_at("gitlab.example:8443"),
+            Some("https://gitlab.example:8443/api/v4".to_owned())
+        );
+        assert_eq!(Forge::GitLab.api_at("not a host"), None);
+    }
+
+    #[test]
+    fn each_forge_is_lunarlight_s_of_the_same_name() {
+        for forge in Forge::ALL {
+            let theirs = lunarlight_forge::Forge::from(forge);
+            assert_eq!(theirs.name(), forge.kind());
+            assert_eq!(Forge::from(theirs), forge);
+        }
     }
 }

@@ -4,7 +4,7 @@
 
 use std::ops::RangeInclusive;
 
-use lunarlight_http::percent;
+use lunarlight_http::{Base, Plain, percent};
 use lunarlight_url::{Position, Url};
 
 /// The schemes a web address is written with.
@@ -165,6 +165,16 @@ pub fn web_url(url: &str) -> bool {
     written && Address::parse(url).is_some()
 }
 
+/// Whether `url` is where a forge's REST API may be: a web address, its
+/// scheme in lowercase, that names no user, no query and no fragment.
+#[must_use]
+pub fn api_url(url: &str) -> bool {
+    WEB_SCHEMES.iter().any(|scheme| url.starts_with(scheme))
+        && web_url(url)
+        && Address::parse(url)
+            .is_some_and(|address| Base::new(address.written(), Plain::Allowed).is_ok())
+}
+
 /// Whether `text` is a domain alone: two or more labels of lowercase ASCII
 /// letters, digits and inner `-`, with no scheme, port or path.
 #[must_use]
@@ -246,6 +256,33 @@ mod tests {
             "forge.example",
         ] {
             assert!(!web_url(url), "{url}");
+        }
+    }
+
+    #[test]
+    fn a_forge_s_api_is_a_web_address_alone_its_scheme_in_lowercase() {
+        for url in [
+            "https://ghe.example/api/v3",
+            "https://GHE.example:8443/api/v3/",
+            "http://127.0.0.1:3000/api/v1",
+            "http://forge.internal/api/v1",
+            "https://g\u{ef}t.example/api/v4",
+        ] {
+            assert!(api_url(url), "{url}");
+        }
+        for url in [
+            "HTTPS://ghe.example/api/v3",
+            "Http://ghe.example/api/v3",
+            "https://user@ghe.example/api/v3",
+            "https://user:pw@ghe.example/api/v3",
+            "https://ghe.example/api/v3?a=b",
+            "https://ghe.example/api/v3#a",
+            "https:///ghe.example",
+            "ftp://ghe.example",
+            "https://a b/",
+            "ghe",
+        ] {
+            assert!(!api_url(url), "{url}");
         }
     }
 

@@ -83,6 +83,7 @@ lunarlight-egress-tokio = { git = "https://github.com/nightworksio/lunarlight", 
 lunarlight-egress-workers = { git = "https://github.com/nightworksio/lunarlight", rev = "ebc0f0bf6a5ddd4759a9f9cd06eba0fbbe4bfa04" }
 lunarlight-feed = { git = "https://github.com/nightworksio/lunarlight", rev = "ebc0f0bf6a5ddd4759a9f9cd06eba0fbbe4bfa04" }
 lunarlight-files = { git = "https://github.com/nightworksio/lunarlight", rev = "ebc0f0bf6a5ddd4759a9f9cd06eba0fbbe4bfa04" }
+lunarlight-forge = { git = "https://github.com/nightworksio/lunarlight", rev = "ebc0f0bf6a5ddd4759a9f9cd06eba0fbbe4bfa04" }
 lunarlight-gitconfig = { git = "https://github.com/nightworksio/lunarlight", rev = "ebc0f0bf6a5ddd4759a9f9cd06eba0fbbe4bfa04" }
 lunarlight-glob = { git = "https://github.com/nightworksio/lunarlight", rev = "ebc0f0bf6a5ddd4759a9f9cd06eba0fbbe4bfa04" }
 lunarlight-http = { git = "https://github.com/nightworksio/lunarlight", rev = "ebc0f0bf6a5ddd4759a9f9cd06eba0fbbe4bfa04" }

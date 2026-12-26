@@ -17,6 +17,7 @@ herald-wire.workspace = true
 jiff.workspace = true
 lunarlight-ci.workspace = true
 lunarlight-codeowners.workspace = true
+lunarlight-forge.workspace = true
 lunarlight-http.workspace = true
 lunarlight-secret.workspace = true
 lunarlight-yaml.workspace = true

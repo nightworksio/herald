@@ -89,7 +89,7 @@ pub use activity_record::{
     ActivityBounds, ActivityDay, Halted, Happened, Happening, OUTCOMES, OfRepository, OnPull,
     PressAnswer, RefusedRequests, Routed, Routing, RunKind, UNROUTED, Unadmitted,
 };
-pub use address::{Address, domain, path_of_names, socket_under, under_domain, web_url};
+pub use address::{Address, api_url, domain, path_of_names, socket_under, under_domain, web_url};
 pub use announce::{
     Announcement, Button, Candidate, Fits, Title, announce, body_template, group_template,
     shortened, thread_template, title_template,

@@ -2,11 +2,12 @@
 
 use herald_core::itself::USER_AGENT;
 use herald_core::media;
+use lunarlight_forge::CODEBERG_API;
 use lunarlight_http::{Method, Request};
 use lunarlight_secret::{Secret, SecretText};
 
 /// Codeberg's API, the Forgejo most projects are on.
-pub const API: &str = "https://codeberg.org/api/v1";
+pub const API: &str = CODEBERG_API;
 
 /// What Forgejo's answers are called in an error.
 pub const FORGEJO: &str = "Forgejo";

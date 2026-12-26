@@ -640,6 +640,7 @@ dependencies = [
  "jiff",
  "lunarlight-ci",
  "lunarlight-codeowners",
+ "lunarlight-forge",
  "lunarlight-http",
  "lunarlight-secret",
  "lunarlight-yaml",
@@ -882,6 +883,7 @@ dependencies = [
  "herald-ports",
  "jiff",
  "lunarlight-crypto",
+ "lunarlight-forge",
  "lunarlight-http",
  "lunarlight-oci",
  "lunarlight-secret",
@@ -1164,6 +1166,24 @@ dependencies = [
  "lunarlight-glob",
  "lunarlight-port",
  "lunarlight-secret",
+]
+
+[[package]]
+name = "lunarlight-forge"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=ebc0f0bf6a5ddd4759a9f9cd06eba0fbbe4bfa04#ebc0f0bf6a5ddd4759a9f9cd06eba0fbbe4bfa04"
+dependencies = [
+ "base64",
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-crypto",
+ "lunarlight-gitconfig",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-named",
+ "lunarlight-secret",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
