@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { Miniflare } from "miniflare";
 import { FRONT, front } from "./front.mjs";
 
 const DEPLOY = new URL("../", import.meta.url).pathname;
 const COMPATIBLE = "2026-07-01";
+const NAME = "herald";
 const SECRET = "local-round-secret";
 const HOUSEKEEP = "17 * * * *";
 const POLL = "*/5 * * * *";
@@ -26,28 +28,53 @@ commands = ["latest"]
 const D1 = 'version = 1\n[store]\nkind = "d1"\n[sources.news]\nkind = "feed"\nurl = "https://feed.invalid/feed.xml"\n';
 const POLLED = /^news: stopped: https:\/\/feed\.invalid\/feed\.xml broke off before it answered: .*\. The next poll asks again\. 1 of its polls in a row failed; the run fails once 3 do\.\n$/;
 
-function shipped(config, { bindings = {}, durableObjects = { HERALD: { className: "HeraldObject", useSQLite: true } } } = {}) {
-  const said = { out: "" };
-  const worker = new Miniflare({
-    modulesRoot: DEPLOY,
-    modules: [
-      { type: "ESModule", path: `${DEPLOY}worker/worker.mjs` },
-      { type: "ESModule", path: `${DEPLOY}worker/files.mjs` },
-      { type: "Text", path: `${DEPLOY}worker/herald.toml`, contents: config },
-      { type: "ESModule", path: `${DEPLOY}host.mjs` },
-      { type: "ESModule", path: `${DEPLOY}pkg/herald_wasm.js` },
-      { type: "CompiledWasm", path: `${DEPLOY}pkg/herald_wasm_bg.wasm` },
-    ],
-    d1Databases: ["HERALD_DB"],
-    durableObjects,
-    bindings: { HERALD_HOUSEKEEP_CRON: HOUSEKEEP, HERALD_ROUND_SECRET: SECRET, ...bindings },
-    compatibilityDate: COMPATIBLE,
+const TYPES = { mjs: "esm", js: "esm", toml: "text", wasm: "wasm" };
+
+function run(paths, { written = {}, env, exports, ...rest }) {
+  const modules = Object.fromEntries(
+    paths.map((path) => {
+      const type = TYPES[path.split(".").at(-1)];
+      const contents = written[path] ?? readFileSync(`${DEPLOY}${path}`, type === "wasm" ? undefined : "utf8");
+      return [path, { type, contents }];
+    }),
+  );
+  return new Miniflare({
     cf: false,
-    unsafeInspectDurableObjects: true,
-    handleRuntimeStdio(stdout) {
-      stdout.on("data", (chunk) => (said.out += chunk));
-    },
+    ...rest,
+    workers: [
+      {
+        config: {
+          name: NAME,
+          compatibilityDate: COMPATIBLE,
+          manifest: { mainModule: paths[0], modulesRoot: DEPLOY, modules },
+          env,
+          exports: Object.fromEntries(exports.map((name) => [name, { type: "durable-object", storage: "sqlite" }])),
+        },
+      },
+    ],
   });
+}
+
+const object = (exportName) => ({ type: "durable-object", worker: NAME, exportName });
+const database = (id) => ({ type: "d1", id });
+
+function shipped(config, { bindings = {}, sessions = "HERALD" } = {}) {
+  const said = { out: "" };
+  const variables = { HERALD_HOUSEKEEP_CRON: HOUSEKEEP, HERALD_ROUND_SECRET: SECRET, ...bindings };
+  const worker = run(
+    ["worker/worker.mjs", "worker/files.mjs", "worker/herald.toml", "host.mjs", "pkg/herald_wasm.js", "pkg/herald_wasm_bg.wasm"],
+    {
+      written: { "worker/herald.toml": config },
+      env: {
+        HERALD_DB: database("HERALD_DB"),
+        ...(sessions && { [sessions]: object("HeraldObject") }),
+        ...Object.fromEntries(Object.entries(variables).map(([name, value]) => [name, { type: "text", value }])),
+      },
+      exports: sessions ? ["HeraldObject"] : [],
+      unsafeInspectDurableObjects: true,
+      handleStructuredLogs: ({ message }) => (said.out += `${message}\n`),
+    },
+  );
   return { worker, said };
 }
 
@@ -74,18 +101,10 @@ async function heard(said, pattern) {
 }
 
 test("a Durable Object's own SQLite storage keeps every record a store keeps, and it and D1 pass the database suite", async () => {
-  const worker = new Miniflare({
-    modules: true,
-    scriptPath: new URL("worker/conformance.mjs", import.meta.url).pathname,
-    modulesRules: [
-      { type: "ESModule", include: ["**/*.js", "**/*.mjs"] },
-      { type: "CompiledWasm", include: ["**/*.wasm"] },
-    ],
-    durableObjects: { KEPT: { className: "Kept", useSQLite: true } },
-    d1Databases: ["DB"],
-    compatibilityDate: COMPATIBLE,
-    cf: false,
-  });
+  const worker = run(
+    ["tests/worker/conformance.mjs", "tests/pkg-conformance/herald_wasm.js", "tests/pkg-conformance/herald_wasm_bg.wasm"],
+    { env: { KEPT: object("Kept"), DB: database("DB") }, exports: ["Kept"] },
+  );
   await within(worker, async () => {
     const answered = await worker.dispatchFetch("http://localhost/");
     assert.equal(await answered.text(), "conforms");
@@ -124,7 +143,7 @@ test("the Worker keeps its records in its Durable Object's SQLite storage, reach
     const held = await ran(worker, "housekeep");
     assert.equal(held.status, 200);
     assert.equal(await held.text(), "the round ran");
-    const storage = await worker.unsafeGetDurableObjectStorage("", "HeraldObject", { name: "herald" });
+    const storage = await worker.unsafeGetDurableObjectStorage(NAME, "HeraldObject", { name: "herald" });
     assert.deepEqual(await storage.exec("SELECT layout FROM herald_meta"), [{ layout: 2 }]);
   });
 });
@@ -163,7 +182,7 @@ test("a cron runs the round it names, and each holds the sessions on the object 
     const housekept = await scheduled.scheduled({ cron: HOUSEKEEP });
     assert.equal(housekept.outcome, "ok");
     const sessions = await worker.getDurableObjectNamespace("HERALD");
-    assert.deepEqual(await worker.listDurableObjectIds("HERALD"), [sessions.idFromName("herald").toString()]);
+    assert.deepEqual(await worker.listDurableObjectIds("HeraldObject", NAME), [sessions.idFromName("herald").toString()]);
     assert.equal(said.out, "");
     const polled = await scheduled.scheduled({ cron: POLL });
     assert.equal(polled.outcome, "ok");
@@ -174,16 +193,16 @@ test("a cron runs the round it names, and each holds the sessions on the object 
 test("the sessions are held on the binding and object the variables name, and without one the rounds run alone", async () => {
   const named = shipped(D1, {
     bindings: { HERALD_SESSIONS_BINDING: "SESSIONS", HERALD_SESSIONS_OBJECT: "held" },
-    durableObjects: { SESSIONS: { className: "HeraldObject", useSQLite: true } },
+    sessions: "SESSIONS",
   });
   await within(named.worker, async () => {
     const scheduled = await named.worker.getWorker();
     assert.equal((await scheduled.scheduled({ cron: POLL })).outcome, "ok");
     const sessions = await named.worker.getDurableObjectNamespace("SESSIONS");
-    assert.deepEqual(await named.worker.listDurableObjectIds("SESSIONS"), [sessions.idFromName("held").toString()]);
+    assert.deepEqual(await named.worker.listDurableObjectIds("HeraldObject", NAME), [sessions.idFromName("held").toString()]);
     await heard(named.said, POLLED);
   });
-  const alone = shipped(D1, { durableObjects: {} });
+  const alone = shipped(D1, { sessions: null });
   await within(alone.worker, async () => {
     const scheduled = await alone.worker.getWorker();
     assert.equal((await scheduled.scheduled({ cron: POLL })).outcome, "ok");
@@ -196,12 +215,12 @@ test("a webhook's wake runs in the alarm of an object of its own, and the sessio
   await within(worker, async () => {
     const objects = await worker.getDurableObjectNamespace("HERALD");
     await objects.get(objects.idFromName("merge")).wake();
-    const storage = await worker.unsafeGetDurableObjectStorage("", "HeraldObject", { name: "merge" });
+    const storage = await worker.unsafeGetDurableObjectStorage(NAME, "HeraldObject", { name: "merge" });
     const waiting = async () => (await storage.exec("SELECT id FROM herald_woken")).length;
     for (let tries = 0; tries < 100 && (await waiting()) > 0; tries += 1) {
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
     assert.equal(await waiting(), 0, "the alarm took the wake its object kept");
-    assert.deepEqual(await worker.listDurableObjectIds("HERALD"), [objects.idFromName("merge").toString()]);
+    assert.deepEqual(await worker.listDurableObjectIds("HeraldObject", NAME), [objects.idFromName("merge").toString()]);
   });
 });

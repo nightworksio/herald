@@ -1,13 +1,13 @@
 // The component on wasmtime and on Spin, and the service on Viceroy, each
 // answering real requests: herald's health, its page at /, a round without and
 // with its secret.
-// An activity whose key lies on localtest.me, a public name whose address is
-// 127.0.0.1, shows what each reaches on others' behalf; localhost would be
-// refused as a special-use name before any guard is asked. A key id names no
-// port, so the key's listener binds 443, which needs
+// An activity whose key lies on localtest.me, a public name whose addresses
+// are 127.0.0.1 and ::1, shows what each reaches on others' behalf; localhost
+// would be refused as a special-use name before any guard is asked. A key id
+// names no port, so the key's listeners bind 443, which needs
 // net.ipv4.ip_unprivileged_port_start at 443 or below.
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
@@ -27,6 +27,7 @@ const SOURCES = /^source = "([^"]+)"$/gm;
 const SPIN_POSTGRES = "herald_wasi.wasm";
 const WRITER_SECRET = "a-writer-secret-of-at-least-32-characters";
 const KEY_PORT = 443;
+const LOOPBACK = ["127.0.0.1", "::1"];
 const COMPONENT = "../../component/herald_wasi.wasm";
 const RUNTIME_CONFIG = "../../spin/runtime-config.toml";
 const PEM_LABEL = ["PRIVATE", "KEY"].join(" ");
@@ -136,16 +137,31 @@ function posted(port) {
   });
 }
 
+function listening(address, connected) {
+  return new Promise((resolve, reject) => {
+    const listener = createServer((socket) => {
+      connected();
+      socket.destroy();
+    });
+    listener.once("error", (error) => {
+      const held = spawnSync("ss", ["-Htanp", `sport = :${KEY_PORT}`], { encoding: "utf8" }).stdout;
+      reject(new Error(`${error.message}; what holds the port: ${held || "nothing ss lists"}`));
+    });
+    listener.listen(KEY_PORT, address, () => resolve(listener));
+  });
+}
+
 async function reachedLoopback(port) {
   let connections = 0;
-  const listener = createServer((socket) => {
-    connections += 1;
-    socket.destroy();
-  });
-  await new Promise((resolve) => listener.listen(KEY_PORT, resolve));
-  const status = await posted(port);
-  listener.close();
-  assert.equal(status, 401);
+  const listeners = [];
+  try {
+    for (const address of LOOPBACK) {
+      listeners.push(await listening(address, () => (connections += 1)));
+    }
+    assert.equal(await posted(port), 401);
+  } finally {
+    listeners.forEach((listener) => listener.close());
+  }
   return connections > 0;
 }
 
