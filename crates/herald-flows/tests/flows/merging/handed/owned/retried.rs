@@ -194,7 +194,7 @@ fn a_refused_re_run_leaves_and_a_lost_answer_is_read_back_by_the_failed_runs() {
 fn a_write_app_mints_its_re_run_token_with_actions_write_alone() {
     let tokens = "POST https://api.github.com/app/installations/3/access_tokens";
     let minted = json!({ "token": "minted-value", "expires_at": "2099-01-01T00:00:00Z",
-        "permissions": { "actions": "write", "metadata": "read" }, "repositories": [{ "name": "r" }] });
+        "permissions": { "actions": "write", "metadata": "read" }, "repositories": [{ "id": 1, "name": "r", "full_name": "o/r" }] });
     let forge = failing(&[answer(201, &json!({}))])
         .answering(
             "GET https://api.github.com/repos/o/r/installation",

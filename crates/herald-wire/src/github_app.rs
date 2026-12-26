@@ -2,16 +2,16 @@
 //! its installation and its App looked up, and a token minted for it
 //! (ADR-0041), narrowed for a re-run (ADR-0068).
 
-use herald_ports::{Answered as _, Asking as _};
-use std::collections::BTreeMap;
 use std::fmt;
 
-use herald_core::{Installation, unreserved};
-use herald_ports::{Answering as _, Unread};
-use jiff::{SignedDuration, Timestamp};
-use lunarlight_crypto::encode_base64url;
-use lunarlight_http::{DynHttp, Method, Request};
-use lunarlight_secret::{Secret, SecretText};
+use herald_core::itself::USER_AGENT;
+use herald_core::{Address, Installation};
+use herald_ports::{Answered as _, Answering as _};
+use jiff::Timestamp;
+use lunarlight_crypto::{Algorithm, Key, Signer};
+use lunarlight_forge::{Api, App, Error, Flow, Forge, Installed, Limits, Narrowing, Token, run};
+use lunarlight_http::{DynHttp, Method};
+use lunarlight_secret::Secret;
 use serde::Deserialize;
 
 use crate::{PARSE_LIMIT, SourceError, answered, github};
@@ -22,12 +22,8 @@ const INSTALLATION: &str = "the App's installation";
 const MINTED: &str = "the App's installation token";
 /// What the revocation of a minted token is read as.
 const REVOKED: &str = "the revocation of the App's installation token";
-/// The JOSE header of every JWT an App asserts itself with.
-const HEADER: &str = r#"{"alg":"RS256","typ":"JWT"}"#;
-/// How long before now a JWT says it was issued, for clocks that drift.
-const DRIFT: SignedDuration = SignedDuration::from_secs(60);
-/// How long a JWT is good for: GitHub takes at most ten minutes.
-const LIFETIME: SignedDuration = SignedDuration::from_mins(9);
+/// Why an App's JWT is not signed where its key is not why.
+const UNASSERTED: &str = "the App names no issuer, or the time is none a JWT holds";
 
 /// Why no token was minted.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -71,12 +67,20 @@ impl fmt::Display for Wide {
 }
 
 impl Unminted {
-    fn unreachable(error: &Unread) -> Self {
+    fn unreachable(error: &impl fmt::Display) -> Self {
         Self::Unreachable(error.to_string())
     }
 
     fn unreadable(error: &SourceError) -> Self {
         Self::Unreadable(error.to_string())
+    }
+
+    /// Lunarlight's `error` of asking for `what`, as herald words it.
+    fn refused(what: &'static str, error: &Error) -> Self {
+        error.unanswered_by().map_or_else(
+            || Self::unreadable(&SourceError::of_forge(what, error)),
+            Self::unreachable,
+        )
     }
 }
 
@@ -86,11 +90,6 @@ impl fmt::Display for Unminted {
             Self::Unreachable(reason) | Self::Unreadable(reason) => f.write_str(reason),
         }
     }
-}
-
-/// `T` read from `bytes`, the answer of `what`.
-fn read<T: serde::de::DeserializeOwned>(what: &'static str, bytes: &[u8]) -> Result<T, Unminted> {
-    crate::read(what, PARSE_LIMIT, bytes).map_err(|error| Unminted::unreadable(&error))
 }
 
 /// The permissions a narrowed token is minted with, each with its level.
@@ -141,33 +140,14 @@ const STORE_PERMISSIONS: Permissions = &[
     ("repository_hooks", "read"),
     METADATA_PERMISSION,
 ];
-/// The one permission GitHub adds to every token it mints, which a narrowed
-/// token may hold beside those it was minted with.
+/// The one permission GitHub adds to every token it mints.
 const METADATA_PERMISSION: (&str, &str) = ("metadata", "read");
 
-/// An installation, as GitHub's lookup answers it.
+/// The App an installation asked for by its id is of, read without its
+/// account, which an enterprise's names no login of (ADR-0149).
 #[derive(Deserialize)]
 struct Looked {
-    id: u64,
     app_id: Option<u64>,
-}
-
-/// A repository a minted token names.
-#[derive(Deserialize)]
-struct Named {
-    name: String,
-}
-
-/// A token GitHub minted, with when it expires, and what it holds where
-/// the answer names it.
-#[derive(Deserialize)]
-struct Answered {
-    token: String,
-    expires_at: Timestamp,
-    #[serde(default)]
-    permissions: BTreeMap<String, String>,
-    #[serde(default)]
-    repositories: Vec<Named>,
 }
 
 /// An installation GitHub named: its id, and its App's id where the answer
@@ -194,12 +174,12 @@ pub struct InstallationToken {
     pub app: Option<u64>,
 }
 
-/// A mint narrowed to one call's permissions on one repository: the body
+/// A mint narrowed to one call's permissions on one repository: what it is
 /// asked with, the permissions, and the repository the token must name
 /// alone (ADR-0068, ADR-0087).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Narrowed {
-    body: String,
+    narrowing: Narrowing,
     permissions: Permissions,
     repository: String,
 }
@@ -212,71 +192,71 @@ impl Narrowed {
         self.permissions
     }
 
-    /// The JSON body the mint is asked with.
-    #[must_use]
-    pub fn body(&self) -> &str {
-        &self.body
-    }
-
-    /// Whether a token minted with `permissions` on `repositories` holds
-    /// each permission asked, and at most [`METADATA_PERMISSION`] beside
-    /// them, on this repository alone.
-    fn holds(&self, permissions: &BTreeMap<String, String>, repositories: &[Named]) -> bool {
-        let only = permissions.iter().all(|(named, held)| {
-            let held = (named.as_str(), held.as_str());
-            held == METADATA_PERMISSION || self.permissions.contains(&held)
-        });
-        let every = self.permissions.iter().all(|(permission, level)| {
-            permissions.get(*permission).map(String::as_str) == Some(level)
-        });
-        let one = matches!(repositories, [named] if named.name == self.repository);
-        only && every && one
+    /// Whether `minted` holds each permission asked, and at most `metadata:
+    /// read` beside them, on this repository alone, its name as it was asked
+    /// for, case and all.
+    fn holds(&self, minted: &lunarlight_forge::InstallationToken) -> bool {
+        minted.within(&self.narrowing)
+            && matches!(minted.repositories(), Some([one]) if one.name() == self.repository)
     }
 
     /// A mint narrowed to `permissions` on the repository named `name`,
     /// without its owner, alone.
     fn of(permissions: Permissions, name: &str) -> Self {
-        let asked: serde_json::Map<String, serde_json::Value> = permissions
-            .iter()
-            .map(|(permission, level)| ((*permission).to_owned(), (*level).into()))
-            .collect();
+        let narrowing = permissions.iter().fold(
+            Narrowing::new().repository(name),
+            |narrowing, (permission, level)| narrowing.permission(permission, level),
+        );
         Self {
-            body: serde_json::json!({
-                "permissions": asked,
-                "repositories": [name],
-            })
-            .to_string(),
+            narrowing,
             permissions,
             repository: name.to_owned(),
         }
     }
 }
 
-/// What the App issued by `issuer` signs at `now` to assert itself: the
-/// JWT's header and claims, each base64url.
-#[must_use]
-pub fn assertion(issuer: &str, now: Timestamp) -> String {
-    let claims = serde_json::json!({
-        "iat": (now - DRIFT).as_second(),
-        "exp": (now + LIFETIME).as_second(),
-        "iss": issuer,
-    });
-    format!(
-        "{}.{}",
-        encode_base64url(HEADER.as_bytes()),
-        encode_base64url(claims.to_string().as_bytes())
-    )
+/// The JWT the App issued by `issuer` asserts itself with at `now`, signed
+/// by `signer` with its private key `key`, named `name`.
+///
+/// # Errors
+///
+/// Why `key` signs nothing, or the App asserts nothing.
+pub async fn asserted<S: Signer + ?Sized>(
+    signer: &S,
+    (name, issuer, key): (&str, &str, &Secret<String>),
+    now: Timestamp,
+) -> Result<Secret<String>, String> {
+    let key = Key::read(Algorithm::RsaPkcs1Sha256, key).map_err(|error| error.to_string())?;
+    let jwt = App::new(issuer)
+        .sign(signer, key.signing(), now)
+        .await
+        .map_err(|error| {
+            error
+                .crypto()
+                .map_or_else(|| UNASSERTED.to_owned(), ToString::to_string)
+        })?;
+    Ok(Secret::named(name, jwt.expose().as_str()))
 }
 
-/// The JWT of `assertion` signed with `signature`, named `name`.
-#[must_use]
-pub fn jwt(name: &str, assertion: &str, signature: &[u8]) -> Secret<String> {
-    Secret::named(name, format!("{assertion}.{}", encode_base64url(signature)))
+/// GitHub's REST API at `api`, as a client reaches it, each request carrying
+/// `token`.
+fn reached(api: &str, token: &Secret<String>) -> Result<Api, Error> {
+    let address = Address::parse(api);
+    let base = address.as_ref().map_or(api, Address::written);
+    Api::at_allowing_http(Forge::GitHub, base)?
+        .identified(USER_AGENT)
+        .limits(Limits::new().answer(PARSE_LIMIT))
+        .token(Token::Access(token.clone()))
 }
 
-/// A request to `url` the App asserts itself in with `jwt`.
-fn asserted(method: Method, url: String, jwt: &Secret<String>) -> Request {
-    github::headed(Request::new(method, SecretText::plain(url))).bearing(jwt.clone())
+/// What the flow `asked` finds of `what` through `http`.
+async fn found<F: Flow<Error = Error>>(
+    http: &(dyn DynHttp + '_),
+    what: &'static str,
+    asked: Result<F, Error>,
+) -> Result<F::Output, Unminted> {
+    let refused = |error: Error| Unminted::refused(what, &error);
+    run(asked.map_err(refused)?, http).await.map_err(refused)
 }
 
 /// `installation` at `api`, asked through `http` with `jwt`: `known` where
@@ -292,38 +272,23 @@ pub async fn installation_id(
     (api, installation, known): (&str, Installation<'_>, Option<u64>),
     jwt: &Secret<String>,
 ) -> Result<Found, Unminted> {
-    let lookups = match (known, installation) {
+    let installed = match (known, installation) {
         (Some(id), _) | (None, Installation::Fixed(id)) => return Ok(Found { id, app: None }),
-        (None, Installation::Owner(owner)) => {
-            let owner = unreserved(owner);
-            vec![
-                format!("{api}/orgs/{owner}/installation"),
-                format!("{api}/users/{owner}/installation"),
-            ]
-        }
-        (None, Installation::Repository(repository)) => {
-            vec![format!("{api}/repos/{repository}/installation")]
-        }
+        (None, Installation::Owner(owner)) => Installed::Owner(owner),
+        (None, Installation::Repository(repository)) => Installed::Repository(repository),
     };
-    for url in lookups {
-        let answer = http
-            .answer(asserted(Method::Get, url, jwt))
-            .await
-            .map_err(|error| Unminted::unreachable(&error))?;
-        if answer.status == herald_core::status::NOT_FOUND {
-            continue;
-        }
-        answered(INSTALLATION, &answer).map_err(|error| Unminted::unreadable(&error))?;
-        return read::<Looked>(INSTALLATION, answer.whole()).map(|looked| Found {
-            id: looked.id,
-            app: looked.app_id,
-        });
+    let finding = reached(api, jwt).and_then(|api| api.installation(installed));
+    match found(http, INSTALLATION, finding).await? {
+        Some(installation) => Ok(Found {
+            id: installation.id(),
+            app: installation.app(),
+        }),
+        None => Err(Unminted::unreadable(&SourceError::Unreadable {
+            what: INSTALLATION,
+            reason: "the App is not installed there; install it on the owner or the repository"
+                .to_owned(),
+        })),
     }
-    Err(Unminted::unreadable(&SourceError::Unreadable {
-        what: INSTALLATION,
-        reason: "the App is not installed there; install it on the owner or the repository"
-            .to_owned(),
-    }))
 }
 
 /// The id of the App whose installation `id` is at `api`, asked through
@@ -338,15 +303,16 @@ pub async fn app_of(
     jwt: &Secret<String>,
 ) -> Result<u64, Unminted> {
     let answer = http
-        .answer(asserted(
+        .answer(github::request(
             Method::Get,
-            format!("{api}/app/installations/{id}"),
-            jwt,
+            format!("{}/app/installations/{id}", github::api(Some(api))),
+            jwt.clone(),
         ))
         .await
         .map_err(|error| Unminted::unreachable(&error))?;
     answered(INSTALLATION, &answer).map_err(|error| Unminted::unreadable(&error))?;
-    read::<Looked>(INSTALLATION, answer.whole())?
+    crate::read::<Looked>(INSTALLATION, PARSE_LIMIT, answer.whole())
+        .map_err(|error| Unminted::unreadable(&error))?
         .app_id
         .ok_or_else(|| {
             Unminted::Unreadable(format!("GitHub named no App for the installation {id}"))
@@ -420,22 +386,13 @@ pub async fn dropped(
 ///
 /// Where GitHub could not be asked or did not revoke it.
 async fn revoked(http: &dyn DynHttp, api: &str, token: &Secret<String>) -> Result<(), Unminted> {
-    let request = github::headed(Request::new(
-        Method::Delete,
-        SecretText::plain(format!("{api}/installation/token")),
-    ))
-    .bearing(token.clone());
-    let answer = http
-        .answer(request)
-        .await
-        .map_err(|error| Unminted::unreachable(&error))?;
-    answered(REVOKED, &answer).map_err(|error| Unminted::unreadable(&error))
+    let revoking = reached(api, token).and_then(|api| api.revoke_installation_token());
+    found(http, REVOKED, revoking).await
 }
 
 /// A token minted at `api` through `http` for `installation`, the App
-/// asserting itself with `jwt`, named `name`, asked for what `narrowed`
-/// names where it is given; with the permissions and repositories
-/// GitHub's answer says it holds.
+/// asserting itself with `jwt`, asked for what `narrowing` names; with the
+/// installation it is of.
 ///
 /// # Errors
 ///
@@ -443,39 +400,24 @@ async fn revoked(http: &dyn DynHttp, api: &str, token: &Secret<String>) -> Resul
 async fn mint(
     http: &dyn DynHttp,
     (api, installation, known): (&str, Installation<'_>, Option<u64>),
-    (name, jwt): (&str, &Secret<String>),
-    narrowed: Option<&Narrowed>,
-) -> Result<(InstallationToken, BTreeMap<String, String>, Vec<Named>), Unminted> {
-    let found = installation_id(&http, (api, installation, known), jwt).await?;
-    let request = asserted(
-        Method::Post,
-        format!("{api}/app/installations/{}/access_tokens", found.id),
-        jwt,
-    );
-    let request = match narrowed {
-        Some(narrowed) => request
-            .header("Content-Type", SecretText::plain(herald_core::media::JSON))
-            .body(narrowed.body.clone()),
-        None => request,
-    };
-    let answer = http
-        .answer(request)
-        .await
-        .map_err(|error| Unminted::unreachable(&error))?;
-    answered(MINTED, &answer).map_err(|error| Unminted::unreadable(&error))?;
-    let Answered {
-        token,
-        expires_at,
-        permissions,
-        repositories,
-    } = read::<Answered>(MINTED, answer.whole())?;
-    let minted = InstallationToken {
-        token: Secret::named(name, token),
-        expires: expires_at,
-        installation: found.id,
-        app: found.app,
-    };
-    Ok((minted, permissions, repositories))
+    jwt: &Secret<String>,
+    narrowing: &Narrowing,
+) -> Result<(Found, lunarlight_forge::InstallationToken), Unminted> {
+    let of = installation_id(http, (api, installation, known), jwt).await?;
+    let minting = reached(api, jwt).and_then(|api| api.installation_token(of.id, narrowing));
+    Ok((of, found(http, MINTED, minting).await?))
+}
+
+impl InstallationToken {
+    /// The token GitHub `minted` for the installation `of`, named `name`.
+    fn named(name: &str, of: Found, minted: &lunarlight_forge::InstallationToken) -> Self {
+        Self {
+            token: Secret::named(name, minted.token().expose().as_str()),
+            expires: minted.expires(),
+            installation: of.id,
+            app: of.app,
+        }
+    }
 }
 
 /// A token minted at `api` through `http` for `installation`, the App
@@ -488,11 +430,10 @@ async fn mint(
 pub async fn minted(
     http: &dyn DynHttp,
     installation: (&str, Installation<'_>, Option<u64>),
-    asserted: (&str, &Secret<String>),
+    (name, jwt): (&str, &Secret<String>),
 ) -> Result<InstallationToken, Unminted> {
-    mint(http, installation, asserted, None)
-        .await
-        .map(|(minted, _, _)| minted)
+    let (of, minted) = mint(http, installation, jwt, &Narrowing::new()).await?;
+    Ok(InstallationToken::named(name, of, &minted))
 }
 
 /// A token minted at `api` through `http` for `installation`, the App
@@ -506,12 +447,12 @@ pub async fn minted(
 pub async fn minted_narrowed(
     http: &dyn DynHttp,
     installation: (&str, Installation<'_>, Option<u64>),
-    asserted: (&str, &Secret<String>),
+    (name, jwt): (&str, &Secret<String>),
     narrowed: &Narrowed,
 ) -> Result<Result<InstallationToken, Wide>, Unminted> {
-    let (minted, permissions, repositories) =
-        mint(http, installation, asserted, Some(narrowed)).await?;
-    Ok(if narrowed.holds(&permissions, &repositories) {
+    let (of, answered) = mint(http, installation, jwt, &narrowed.narrowing).await?;
+    let minted = InstallationToken::named(name, of, &answered);
+    Ok(if narrowed.holds(&answered) {
         Ok(minted)
     } else {
         Err(Wide(minted.token, narrowed.permissions))

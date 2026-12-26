@@ -25,7 +25,7 @@ fn as_app() -> String {
 /// A token GitHub minted holding `permissions` on `o/r`.
 fn minted(permissions: &Value) -> Value {
     json!({ "token": "minted-value", "expires_at": "2099-01-01T00:00:00Z",
-        "permissions": permissions, "repositories": [{ "name": "r" }] })
+        "permissions": permissions, "repositories": [{ "id": 1, "name": "r", "full_name": "o/r" }] })
 }
 
 #[test]

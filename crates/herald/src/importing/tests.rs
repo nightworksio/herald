@@ -231,7 +231,7 @@ fn github_forge() -> Fake {
         (
             &format!("POST {GITHUB}/app/installations/9/access_tokens"),
             201,
-            json!({"token": "minted-value", "expires_at": "2100-01-01T00:00:00Z", "permissions": {"secrets": "write", "repository_hooks": "read", "metadata": "read"}, "repositories": [{"name": "r"}]}),
+            json!({"token": "minted-value", "expires_at": "2100-01-01T00:00:00Z", "permissions": {"secrets": "write", "repository_hooks": "read", "metadata": "read"}, "repositories": [{"id": 1, "name": "r", "full_name": "o/r"}]}),
         ),
         (
             &format!("GET {GITHUB}/repos/o/r/actions/secrets/public-key"),
