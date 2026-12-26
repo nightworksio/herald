@@ -2,24 +2,24 @@
 //! Enterprise Server's.
 
 use herald_core::itself::USER_AGENT;
+use herald_core::{Address, api_url};
 use herald_ports::Asking as _;
+use lunarlight_forge::{Forge, GHE_COM, GITHUB_API, GITHUB_MEDIA, GITHUB_VERSION, is_server};
+use lunarlight_http::base::graphql_endpoint;
 use lunarlight_http::{Method, Request};
 use lunarlight_secret::{Secret, SecretText};
 
 /// GitHub's own API, where no GitHub Enterprise Server's is named.
-pub const API: &str = "https://api.github.com";
+pub const API: &str = GITHUB_API;
 
 /// GitHub, as an error names it.
 pub const GITHUB: &str = "GitHub";
 
-/// The suffix of a GHE.com tenant's web host, such as `acme.ghe.com`.
-pub const GHE_COM: &str = ".ghe.com";
-
 /// The media type GitHub's REST API answers a file's raw bytes in.
 pub const RAW: &str = "application/vnd.github.raw+json";
 
-/// The version of GitHub's REST API herald was written against.
-const VERSION: &str = "2022-11-28";
+/// The segment a GitHub Enterprise Server serves its REST API under.
+const VERSION: &str = "v3";
 
 /// The base URL of the GitHub API at `given`, or of GitHub's own.
 #[must_use]
@@ -33,11 +33,7 @@ pub fn api(given: Option<&str>) -> String {
 /// tenant's `https://api.acme.ghe.com` at `/graphql`.
 #[must_use]
 pub fn graphql(api: &str) -> String {
-    let api = api.trim_end_matches('/');
-    match api.strip_suffix("/v3") {
-        Some(base) => format!("{base}/graphql"),
-        None => format!("{api}/graphql"),
-    }
+    graphql_endpoint(api, VERSION)
 }
 
 /// The host of GitHub's own container registry.
@@ -59,7 +55,7 @@ pub fn containers(api: &str) -> String {
 
 /// The host of the API at `api`, or an empty one where `api` is no URL.
 fn host(api: &str) -> String {
-    herald_core::Address::parse(api)
+    Address::parse(api)
         .map(|address| address.host().to_owned())
         .unwrap_or_default()
 }
@@ -75,8 +71,7 @@ fn tenant(host: &str) -> Option<&str> {
 /// or a GHE.com tenant's, and not a GitHub Enterprise Server's.
 #[must_use]
 pub fn hosted(api: &str) -> bool {
-    let api = api.trim_end_matches('/');
-    api == API || (tenant(&host(api)).is_some() && !server(api))
+    api_url(api) && !server(api)
 }
 
 /// The committer github.com signs the commits it makes through its own API
@@ -92,11 +87,11 @@ pub fn web_flow(api: &str) -> Option<&'static str> {
     (api.trim_end_matches('/') == API).then_some(WEB_FLOW)
 }
 
-/// Whether the REST API at `api` is a GitHub Enterprise Server's, served
-/// under `/api/v3`, and not github.com's or a GHE.com tenant's.
+/// Whether the REST API at `api` is a GitHub Enterprise Server's, and not
+/// github.com's or a GHE.com tenant's, told by its origin alone.
 #[must_use]
 pub fn server(api: &str) -> bool {
-    api.trim_end_matches('/').ends_with("/v3")
+    Address::parse(api).is_some_and(|address| is_server(Forge::GitHub, address.written()))
 }
 
 /// `request` with the headers GitHub's REST API asks for, identified as
@@ -104,8 +99,8 @@ pub fn server(api: &str) -> bool {
 #[must_use]
 pub fn headed(request: Request) -> Request {
     request
-        .accepting("application/vnd.github+json")
-        .header("X-GitHub-Api-Version", SecretText::plain(VERSION))
+        .accepting(GITHUB_MEDIA)
+        .header("X-GitHub-Api-Version", SecretText::plain(GITHUB_VERSION))
         .identified(USER_AGENT)
 }
 
@@ -179,7 +174,8 @@ mod tests {
             ("https://api.acme.ghe.com/", true),
             ("https://ghe.example/api/v3", false),
             ("https://api.ghe.example/api/v3", false),
-            ("https://api.acme.ghe.com/api/v3", false),
+            ("https://g\u{ef}thub.example/api/v3", false),
+            ("https://user@ghe.example/api/v3", false),
             ("https://acme.ghe.com", false),
             ("https://api.ghe.com", false),
             ("not a url", false),
@@ -189,12 +185,15 @@ mod tests {
     }
 
     #[test]
-    fn a_server_alone_serves_its_api_under_v3() {
+    fn a_server_is_told_by_its_api_s_origin() {
         for (rest, served) in [
             ("https://api.github.com", false),
             ("https://api.acme.ghe.com", false),
             ("https://ghe.example/api/v3", true),
             ("https://ghe.example/api/v3/", true),
+            ("http://127.0.0.1:3000", true),
+            ("https://g\u{ef}thub.example/api/v3", true),
+            ("not a url", false),
         ] {
             assert_eq!(server(rest), served, "{rest}");
         }

@@ -1,6 +1,6 @@
 # ADR-0041: An owner learns of its repositories by push, and reads as a GitHub App
 
-**Status:** Accepted; deployments a GitHub App delivers, with Deployments: read, extended by [ADR-0130](0130-a-forge-source-announces-its-deployments-in-one-vocabulary-each-state-ending-in-a-post-or-editing-one.md); decision 4 extended by [ADR-0118](0118-a-repo-variables-store-writes-with-a-token-herald-mints-as-a-github-app-holding-variables-write-on-the-repository-alone.md), minting a `repo-variables` store's tokens
+**Status:** Accepted; deployments a GitHub App delivers, with Deployments: read, extended by [ADR-0130](0130-a-forge-source-announces-its-deployments-in-one-vocabulary-each-state-ending-in-a-post-or-editing-one.md); decision 4 extended by [ADR-0118](0118-a-repo-variables-store-writes-with-a-token-herald-mints-as-a-github-app-holding-variables-write-on-the-repository-alone.md), minting a `repo-variables` store's tokens; decision 3's `api` narrowed by [ADR-0149](0149-herald-asks-a-forge-s-rest-api-through-lunarlight-s-forge-client-in-herald-s-own-words.md) to a web address with a lowercase scheme and no user, query or fragment
 **Date:** 2026-11-16
 
 ## Context

@@ -3,7 +3,8 @@ use std::sync::Arc;
 
 use herald_core::SecretRef;
 use herald_kinds::{
-    GITHUB_API_URL, Host, Job, Local, Opened, Opening, Permit, StoreConfig, StoreKind, When, call,
+    GITHUB_API_URL, Host, Job, Local, Opened, Opening, Permit, StoreConfig, StoreKind, When,
+    api_checked, call,
 };
 use herald_ports::RecordOptions;
 use herald_wire::forgejo;
@@ -89,6 +90,10 @@ impl StoreConfig for StoreOptions {
         ForgejoBranchKind::NAME
     }
 
+    fn checked(&self) -> Result<(), (&'static str, String)> {
+        api_checked(self.api.as_deref(), "https://forge.example/api/v1")
+    }
+
     fn open<'s, 'o: 's>(
         &'s self,
         opening: Arc<dyn Opening + 'o>,
@@ -132,6 +137,29 @@ mod tests {
         SecretRef {
             secret: name.to_owned(),
         }
+    }
+
+    #[test]
+    fn its_api_is_a_web_address_that_names_no_user() {
+        let at = |api: Option<&str>| {
+            StoreOptions {
+                repository: None,
+                branch: None,
+                token: Some(secret("T")),
+                api: api.map(ToOwned::to_owned),
+                key: secret("K"),
+            }
+            .checked()
+        };
+        assert_eq!(at(None), Ok(()));
+        assert_eq!(at(Some("https://forge.example/api/v1")), Ok(()));
+        let (key, said) = at(Some("https://user:hunter2@forge.example")).unwrap_err();
+        assert_eq!(key, "api");
+        assert!(
+            said.ends_with("such as https://forge.example/api/v1"),
+            "{said}"
+        );
+        assert!(!said.contains("hunter2"), "{said}");
     }
 
     #[test]

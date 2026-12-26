@@ -9,11 +9,11 @@ use herald_config::GithubApp;
 use herald_core::KeptToken;
 use herald_core::SourceName;
 use herald_kinds::{Installation, Installed, Minted};
-use herald_ports::{Store, Tokens, Version, opened_with, sealed_with, signature};
+use herald_ports::{Store, Tokens, Version, opened_with, sealed_with};
 use herald_wire::github_app::{InstallationToken, Narrowed, Unminted, Wide};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::Clock;
-use lunarlight_crypto::{Algorithm, Sealer, Sealing, Signer};
+use lunarlight_crypto::{Sealer, Sealing, Signer};
 use lunarlight_http::{DynHttp, Http};
 use lunarlight_redact::Learned;
 use lunarlight_secret::{DynSecrets, Secret, SecretError};
@@ -498,15 +498,13 @@ async fn jwt<G: Signer>(
     (app, issuer, key): (&str, &str, &Secret<String>),
     now: Timestamp,
 ) -> Result<Secret<String>, Unminted> {
-    let assertion = herald_wire::github_app::assertion(issuer, now);
-    let signature = signature(signer, Algorithm::RsaPkcs1Sha256, key, assertion.as_bytes())
+    herald_wire::github_app::asserted(signer, (app, issuer, key), now)
         .await
         .map_err(|error| {
             Unminted::Unreadable(format!(
                 "the GitHub App {app}'s private key signs nothing: {error}"
             ))
-        })?;
-    Ok(herald_wire::github_app::jwt(app, &assertion, &signature))
+        })
 }
 
 /// A token of the GitHub App `name`, `app` in the config, asserting

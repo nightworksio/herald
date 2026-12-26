@@ -335,7 +335,7 @@ async fn sourced(
                 asked: &format!("The forge's API base URL; {NONE} for {public}'s"),
                 flag: "api",
                 given: asked.api.as_deref(),
-                default: Some(host.map_or_else(|| NONE.to_owned(), |host| forge.api_at(host))),
+                default: host.map_or_else(|| Some(NONE.to_owned()), |host| forge.api_at(host)),
             },
             |answer| match answer {
                 NONE => Ok(None),

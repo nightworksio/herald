@@ -333,12 +333,10 @@ fn secret(
 
 /// The API base of `forge` at `given`, or its public instance's.
 fn api_of(forge: Forge, given: Option<&str>) -> String {
-    let public = match forge {
-        Forge::GitHub => herald_wire::github::API,
-        Forge::GitLab => herald_wire::gitlab::API,
-        Forge::Forgejo => herald_wire::forgejo::API,
-    };
-    given.unwrap_or(public).trim_end_matches('/').to_owned()
+    given
+        .unwrap_or_else(|| forge.public_api())
+        .trim_end_matches('/')
+        .to_owned()
 }
 
 /// The hooks `hooking` names, read through `connect`.

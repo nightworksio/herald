@@ -282,7 +282,8 @@ impl RegistryOptions {
                 "a Composer repository is listed at api; remove listing_api, or set listing = \"packagist\"".to_owned(),
             ),
             Some(api) if !web_url(api) => Err(format!(
-                "\"{api}\" is not a web address; give the base URL that serves /packages/list.json, such as https://packagist.org"
+                "{} is not a web address; give the base URL that serves /packages/list.json, such as https://packagist.org",
+                herald_core::quoted_url(api)
             )),
             _ => Ok(()),
         }

@@ -55,7 +55,8 @@ impl Served<'_> {
             Ok(format!("{}{}", url.trim_end_matches('/'), self.base))
         } else {
             Err(format!(
-                "\"{url}\" is not an address herald is served at; give one such as https://herald.example"
+                "{} is not an address herald is served at; give one such as https://herald.example",
+                herald_core::quoted_url(url)
             ))
         }
     }

@@ -49,7 +49,7 @@ pub(super) async fn allowed(
         None => {
             judged(
                 trying.connect,
-                (&forge.api_at(forge.public_host()), repository),
+                (forge.public_api(), repository),
                 token,
                 &runs,
             )

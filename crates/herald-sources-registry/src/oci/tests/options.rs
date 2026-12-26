@@ -226,9 +226,11 @@ fn auth_and_blobs_are_web_addresses_and_the_registry_s_name_a_lowercase_host() {
         refused(&OciOptions {
             auth: Some("https://me:pw@auth.example".to_owned()),
             ..one.clone()
-        })
-        .0,
-        "auth"
+        }),
+        (
+            "auth",
+            "an address kept back, as it may hold a password or a token, is not a web address naming no user; give the base URL of the registry's token service, such as https://auth.docker.io".to_owned()
+        )
     );
     assert_eq!(
         refused(&OciOptions {

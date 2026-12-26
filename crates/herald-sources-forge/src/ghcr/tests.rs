@@ -77,7 +77,7 @@ fn members(expanded: Expanded) -> Vec<Listed> {
 #[test]
 fn a_ghcr_source_takes_an_owner_and_a_token_and_checks_each_key() {
     assert_eq!(options().check(), Ok(()));
-    let cases: [(GhcrOptions, &str); 7] = [
+    let cases: [(GhcrOptions, &str); 8] = [
         (
             GhcrOptions {
                 owner: "a/b".to_owned(),
@@ -91,6 +91,13 @@ fn a_ghcr_source_takes_an_owner_and_a_token_and_checks_each_key() {
                 ..options()
             },
             "\"ghe\" is not a web address; give GitHub's REST API, such as https://ghe.example/api/v3",
+        ),
+        (
+            GhcrOptions {
+                api: Some("HTTPS://ghe.example/api/v3".to_owned()),
+                ..options()
+            },
+            "\"HTTPS://ghe.example/api/v3\" is not a web address; give GitHub's REST API, such as https://ghe.example/api/v3",
         ),
         (
             GhcrOptions {

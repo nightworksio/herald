@@ -161,7 +161,8 @@ impl FeedOptions {
     pub fn check(&self) -> Result<(), String> {
         match &self.url {
             FeedUrl::Plain(url) if !herald_core::web_url(url) => Err(format!(
-                "\"{url}\" is not a web address; give the feed's https:// URL"
+                "{} is not a web address; give the feed's https:// URL",
+herald_core::quoted_url(url)
             )),
             FeedUrl::Plain(_) if self.guard_path.is_some() => Err(
                 "guard_path guards the path of a URL a secret holds, and url is written in the config; remove guard_path, or give url as { secret = \"NAME\" }".to_owned(),

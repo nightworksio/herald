@@ -501,7 +501,7 @@ pub(crate) async fn judged(
 /// source of `config` reads.
 fn api_of(config: &Config, host: &str) -> Option<String> {
     if Forge::at(host) == Some(Forge::GitHub) {
-        return Some(Forge::GitHub.api_at(host));
+        return Forge::GitHub.api_at(host);
     }
     config.sources.values().find_map(|source| {
         let source = source.of::<ForgeSource>()?;

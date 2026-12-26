@@ -1,6 +1,15 @@
 use std::fmt;
 
 use herald_core::{Problem, ReadFailure, status};
+use lunarlight_forge::{Error, Kind};
+
+/// Why a forge is asked for nothing where what is named is nothing it has.
+const UNNAMED: &str = "it names nothing the forge has; check the names and ids the config gives";
+
+/// Why a forge is asked for nothing where its API is at no address a request
+/// goes to.
+const UNADDRESSED: &str =
+    "the API's address is not a web address that names no user, no query and no fragment";
 
 /// Why what a source was handed could not become events.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -39,6 +48,25 @@ pub enum SourceError {
         /// What it said, in plain words.
         reason: String,
     },
+}
+
+impl SourceError {
+    /// Lunarlight's `error` of asking a forge for `what`, one that came to an
+    /// answer or was never asked, as herald words it.
+    pub(crate) fn of_forge(what: &'static str, error: &Error) -> Self {
+        if let Some(limit) = error.most() {
+            return Self::TooLarge { what, limit };
+        }
+        if let Some(status) = error.status() {
+            return Self::Answered { what, status };
+        }
+        let reason = match error.reason() {
+            Kind::BadName | Kind::BadRepository => UNNAMED.to_owned(),
+            Kind::BadUrl => UNADDRESSED.to_owned(),
+            kind => kind.to_string(),
+        };
+        Self::Unreadable { what, reason }
+    }
 }
 
 impl fmt::Display for SourceError {
