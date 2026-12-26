@@ -200,6 +200,31 @@ mod tests {
     }
 
     #[test]
+    fn its_api_is_a_web_address_that_names_no_user() {
+        let at = |api: Option<&str>| {
+            StoreOptions {
+                token: Some(secret("T")),
+                app: None,
+                repository: None,
+                api: api.map(ToOwned::to_owned),
+                key: secret("K"),
+                lock_lease: LockLease::DEFAULT,
+                lock_patience: LockPatience::DEFAULT,
+            }
+            .checked()
+        };
+        assert_eq!(at(None), Ok(()));
+        assert_eq!(at(Some("https://ghe.example/api/v3")), Ok(()));
+        let (key, said) = at(Some("https://user:hunter2@forge.example")).unwrap_err();
+        assert_eq!(key, "api");
+        assert!(
+            said.ends_with("such as https://ghe.example/api/v3"),
+            "{said}"
+        );
+        assert!(!said.contains("hunter2"), "{said}");
+    }
+
+    #[test]
     fn its_options_are_a_repo_variables_store() {
         let options = StoreOptions {
             token: Some(secret("T")),

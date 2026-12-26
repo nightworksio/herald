@@ -131,3 +131,18 @@ fn a_store_opens_through_what_its_host_offers() {
         Some("TOKEN is not set; the store reads with it".to_owned())
     );
 }
+
+#[test]
+fn a_store_s_api_is_refused_by_its_key_where_it_is_no_web_address() {
+    let example = "https://forge.example/api/v1";
+    assert_eq!(api_checked(None, example), Ok(()));
+    assert_eq!(api_checked(Some(example), example), Ok(()));
+    assert_eq!(
+        api_checked(Some("forge.example"), example),
+        Err((
+            "api",
+            "\"forge.example\" is not a web address; give the API's base URL, such as https://forge.example/api/v1"
+                .to_owned()
+        ))
+    );
+}

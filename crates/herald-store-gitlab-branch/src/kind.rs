@@ -144,6 +144,29 @@ mod tests {
     }
 
     #[test]
+    fn its_api_is_a_web_address_that_names_no_user() {
+        let at = |api: Option<&str>| {
+            StoreOptions {
+                repository: None,
+                branch: None,
+                token: secret("T"),
+                api: api.map(ToOwned::to_owned),
+                key: secret("K"),
+            }
+            .checked()
+        };
+        assert_eq!(at(None), Ok(()));
+        assert_eq!(at(Some("https://gitlab.example/api/v4")), Ok(()));
+        let (key, said) = at(Some("https://user:hunter2@forge.example")).unwrap_err();
+        assert_eq!(key, "api");
+        assert!(
+            said.ends_with("such as https://gitlab.example/api/v4"),
+            "{said}"
+        );
+        assert!(!said.contains("hunter2"), "{said}");
+    }
+
+    #[test]
     fn its_options_are_a_gitlab_branch_store() {
         let options = StoreOptions {
             repository: None,

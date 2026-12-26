@@ -215,6 +215,14 @@ impl Narrowed {
     }
 }
 
+/// Why an App asserts nothing: what its key could not sign, or what no JWT
+/// holds.
+fn unasserted(error: &Error) -> String {
+    error
+        .crypto()
+        .map_or_else(|| UNASSERTED.to_owned(), ToString::to_string)
+}
+
 /// The JWT the App issued by `issuer` asserts itself with at `now`, signed
 /// by `signer` with its private key `key`, named `name`.
 ///
@@ -230,11 +238,7 @@ pub async fn asserted<S: Signer + ?Sized>(
     let jwt = App::new(issuer)
         .sign(signer, key.signing(), now)
         .await
-        .map_err(|error| {
-            error
-                .crypto()
-                .map_or_else(|| UNASSERTED.to_owned(), ToString::to_string)
-        })?;
+        .map_err(|error| unasserted(&error))?;
     Ok(Secret::named(name, jwt.expose().as_str()))
 }
 
