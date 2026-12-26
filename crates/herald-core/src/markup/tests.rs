@@ -520,3 +520,22 @@ fn a_destination_s_symbols_mark_tasks_draw_rules_and_bullet_its_text_lists() {
         "- ☑ done\n- ☐ open\n\n───\n\n- one"
     );
 }
+
+#[test]
+fn a_bare_address_in_slacks_text_is_the_link_its_reader_makes_of_it() {
+    for (written, shown) in [
+        (
+            "see https://a.example/x?y=1&z=2.",
+            "see <https://a.example/x?y=1&amp;z=2>.",
+        ),
+        (
+            "www.example.com",
+            "<http://www.example.com|www.example.com>",
+        ),
+        ("me@example.com", "<mailto:me@example.com|me@example.com>"),
+        ("`https://a.example`", "`https://a.example`"),
+        ("@scope/pkg #123", "@scope/pkg #123"),
+    ] {
+        assert_eq!(convert(written, SLACK).body(), shown, "{written}");
+    }
+}
