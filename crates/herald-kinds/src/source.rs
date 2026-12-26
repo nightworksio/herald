@@ -7,11 +7,12 @@ use std::sync::Arc;
 
 use herald_core::{
     Cursor, Event, EventsRead, Folding, Grant, Kind, Listed, Listing, Origin, Owner, Polled, Reach,
-    RouteId, Scheme, SecretRef, Visibility, Zoning,
+    RouteId, SecretRef, Visibility, Zoning,
 };
 use herald_ports::{Base, Boxed};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_http::DynHttp;
+use lunarlight_webhook::Scheme;
 
 pub use herald_core::Installation;
 pub use remembers::{Bound, Remembers};
@@ -60,7 +61,7 @@ pub trait SourceConfig: fmt::Debug + Send + Sync + Itself {
     fn backfill(&self) -> usize;
 
     /// Who signs its webhooks, and how, where it takes them (ADR-0007).
-    fn scheme(&self) -> Option<Scheme> {
+    fn scheme(&self) -> Option<Scheme<'static>> {
         None
     }
 

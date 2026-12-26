@@ -4,7 +4,7 @@
 //! names and admitted before it is read, and answered at once with the
 //! command's work left for after (ADR-0007, ADR-0016).
 
-use herald_core::{Asked, DestinationName, Place, Pressed, Scheme};
+use herald_core::{Asked, DestinationName, Place, Pressed};
 use herald_core::{media, status};
 use herald_kinds::{Endpoint, Interacted, Post, Read, Replying, Said};
 use herald_ports::{Keyring, Store};
@@ -18,7 +18,7 @@ use crate::pressing::press;
 use crate::serving::{
     Answered, Inbound, Job, Serving, missing, refusal, refused, replied, unmethodical, unread,
 };
-use crate::verification::{Checking, Rejected, Verified, admitted, verified};
+use crate::verification::{Checking, Posting, Rejected, Verified, admitted, verified};
 use crate::vouching::vouched;
 
 /// Where requests carrying commands are posted, before the destination's
@@ -108,8 +108,18 @@ pub(crate) async fn commanded<
                 Some(Err(what)) => return missing(what),
                 Some(Ok(posted)) => posted,
             };
-            match admit(serving, scheme, written, inbound).await {
-                Ok(verified) => (scheme.name, verified, None),
+            match admit(
+                serving,
+                Posting {
+                    to: &to,
+                    scheme,
+                    key: written,
+                },
+                inbound,
+            )
+            .await
+            {
+                Ok(verified) => (scheme.name(), verified, None),
                 Err(rejected) => return refused(serving, &to, &rejected).await,
             }
         }
@@ -141,15 +151,13 @@ pub(crate) async fn commanded<
 
 async fn admit<S: Store, C: Clock, G, V: Verifier, H, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
-    scheme: Scheme,
-    written: &str,
+    posting: Posting<'_>,
     inbound: &Inbound<'_>,
 ) -> Result<Verified, Rejected> {
     let now = serving.ports.clock.now();
     let verified = verified(
         serving.verifier,
-        scheme,
-        written,
+        posting,
         inbound.headers,
         inbound.body,
         Checking {
@@ -161,7 +169,7 @@ async fn admit<S: Store, C: Clock, G, V: Verifier, H, P, K>(
     admitted(
         serving.ports.store,
         serving.admission,
-        scheme.name,
+        posting.scheme.name(),
         &verified,
         now,
     )
