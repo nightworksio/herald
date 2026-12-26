@@ -150,9 +150,7 @@ what, the buttons that act, and what the ledger records.
 | who may read a channel, where Slack's answer leaves out `is_archived` | read | not read, so no advisories section is sent there |
 | a `symbols` entry that is a letter, a digit, ASCII punctuation other than `-`, `*`, `+` or `_`, or a sign outside the dashes, bullets, arrows, box drawing, shapes, dingbats and emoji, such as `done = "x"` or `rule = "≈"` | written | refused at load, naming a symbol to give |
 
-### Open for the owner
-
-1. **Every difference above.** None is yet accepted.
+The owner accepted every difference above on 2026-12-26.
 
 ## Alternatives
 
