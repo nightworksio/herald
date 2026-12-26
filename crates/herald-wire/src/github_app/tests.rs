@@ -378,12 +378,13 @@ fn an_app_lookup_or_a_revocation_that_reaches_nothing_or_reads_nothing_says_so()
             unscripted("https://api.github.com/installation/token").to_string()
         ))
     );
-    let unread = ScriptedHttp::new(vec![answer(200, &json!({ "id": "x" }))]);
+    let unread = ScriptedHttp::new(vec![answer(200, &json!({ "id": 9, "app_id": "x" }))]);
     let erased = &unread as &dyn DynHttp;
-    assert!(matches!(
-        pollster::block_on(app_of(&erased, (API, 9), &jwt_of())),
-        Err(Unminted::Unreadable(_))
-    ));
+    let refused = pollster::block_on(app_of(&erased, (API, 9), &jwt_of())).unwrap_err();
+    assert!(
+        matches!(&refused, Unminted::Unreadable(reason) if !reason.contains("no App")),
+        "{refused:?}"
+    );
 }
 
 #[test]
