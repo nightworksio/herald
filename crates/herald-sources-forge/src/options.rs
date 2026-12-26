@@ -4,7 +4,7 @@ use std::num::NonZeroUsize;
 use herald_core::merging::Update;
 use herald_core::{
     CodeownersRef, Duration, Glob, Missing, Prefer, PrereleaseRule, SecretRef, Signal, Size,
-    Visibility, Zoning, path_of_names, web_url,
+    Visibility, Zoning, api_url, path_of_names,
 };
 use herald_wire::{PARSE_LIMIT, Reading};
 
@@ -585,7 +585,7 @@ impl SourceOptions {
         self.update_check(forge)?;
         self.codeowners_check()?;
         match &self.api {
-            Some(api) if !web_url(api) => Err(format!(
+            Some(api) if !api_url(api) => Err(format!(
                 "\"{api}\" is not a web address; give the API's base URL, such as https://forge.example/api/v1"
             )),
             _ => self.reading(forge).check(PARSE_LIMIT),

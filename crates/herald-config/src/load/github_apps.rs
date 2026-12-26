@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::ops::Range;
 
-use herald_core::{Address, SourceName, kind_name, web_url};
+use herald_core::{Address, SourceName, api_url, kind_name};
 use herald_kinds::{ConfiguredStore, Source};
 
 use super::{Loader, Value};
@@ -88,7 +88,7 @@ impl Loader<'_> {
                 }
             };
             let api = app.api.unwrap_or_else(|| GithubApp::API.to_owned());
-            if !web_url(&api) {
+            if !api_url(&api) {
                 self.error(
                     &span,
                     &format!("{path}.api"),

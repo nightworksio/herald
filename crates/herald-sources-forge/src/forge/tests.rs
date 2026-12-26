@@ -52,9 +52,23 @@ fn each_forge_takes_a_repository_in_its_shape_and_an_api_at_a_web_address() {
             Ok(())
         );
         assert_eq!(
-            options("a/b", Some("ftp://forge.example")).check(forge),
-            Err("\"ftp://forge.example\" is not a web address; give the API's base URL, such as https://forge.example/api/v1".to_owned())
+            options("a/b", Some("http://forge.internal/api/v1")).check(forge),
+            Ok(())
         );
+        for api in [
+            "ftp://forge.example",
+            "HTTPS://forge.example",
+            "https://user:pw@forge.example",
+            "https://forge.example?a=b",
+            "https://forge.example#a",
+        ] {
+            assert_eq!(
+                options("a/b", Some(api)).check(forge),
+                Err(format!(
+                    "\"{api}\" is not a web address; give the API's base URL, such as https://forge.example/api/v1"
+                ))
+            );
+        }
     }
     assert_eq!(options("group/sub/name", None).check(Forge::GitLab), Ok(()));
     assert!(
