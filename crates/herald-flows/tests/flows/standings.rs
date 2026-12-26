@@ -1,7 +1,7 @@
 use herald_core::{SourceName, Standings, Stood};
 use herald_flows::{Ports, Stop, Sweep, Swept, stood};
 use herald_ports::Cursors as _;
-use herald_testing::{FakeClock, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs};
 
 use crate::harness::*;
 
@@ -26,7 +26,7 @@ fn round(store: &Failing, sweeps: Vec<Swept>) -> Vec<Sweep> {
         recorded: None,
         store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     pollster::block_on(stood(&config, &ports, sweeps))

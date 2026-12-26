@@ -1,31 +1,32 @@
-use herald_core::status;
+use herald_chat::{Cuts, Reading, Stopped, Untaken, settled};
 use herald_core::{
-    Announcement, Declined, Entry, Facts, Features, Limits, Marker, Markup, Measure, MentionRoom,
-    MentionStyle, PinLookups, Pins, Profile, ReadBack, Sent, Step, Threads, Waits, Wording,
+    Announcement, Entry, Facts, Features, Limits, Markup, Measure, MentionRoom, MentionStyle,
+    PinLookups, Pins, Profile, ReadBack, Sent, Step, Symbols, Threads, Waits, Wording,
+    already_deleted,
 };
 use herald_ports::{Answering as _, Learned, Unread};
+use lunarlight_chat::{Account, Target};
 use lunarlight_http::{Http, Request};
 use lunarlight_secret::Secret;
-use serde_json::Value;
 
+use crate::asked::{Announcing, landed, posted};
 use crate::options::RouteOptions;
-use crate::read::{UNNAMED, failure, json, read, text};
-use crate::request::{
-    MATRIX_TO, ROUTE, Repin, Room, event, get, pin_target, pinned, pins, repinned, room, step,
-    with, without,
-};
+use crate::pins::Pinning;
+use crate::post::thread;
+use crate::read::UNNAMED;
+use crate::target::placed;
 
 /// The platform, as herald names it.
 pub(crate) const MATRIX: &str = "Matrix";
+
+/// Where a mention and a permalink lead, as Matrix clients read them.
+pub(crate) const MATRIX_TO: &str = "https://matrix.to/";
 
 /// Matrix's HTML beside a plain body, its `matrix.to` pills never linked.
 pub const MARKUP: Markup = Markup {
     chat: Markup::HTML.chat.mentions(&[MATRIX_TO]),
     ..Markup::HTML
 };
-
-/// An answer read, a reason to stop with, or no answer at all.
-pub(crate) type ApiAnswer<T> = Result<Result<T, Sent>, Unread>;
 
 /// The longest title and thread name, in bytes.
 const TITLE: usize = 256;
@@ -38,13 +39,15 @@ const EVENT: usize = 65_536;
 /// The bytes an announcement keeps beside its text and its mentions: its
 /// title and link, each written twice, its markers and the event's own keys.
 const KEPT: usize = 8_192;
+/// The most bytes herald writes of an event's content itself.
+pub(crate) const CONTENT: usize = EVENT - KEPT;
 /// The mentions an event holds. The announcement keeps what its text, written
 /// twice, and `KEPT` leave; each message after it all but `KEPT`. A mention
 /// writes its user id four times: in the body, twice in its pill, and in
 /// `m.mentions`.
 const MENTION_ROOM: MentionRoom = MentionRoom {
     first: EVENT - 2 * TEXT - KEPT,
-    rest: EVENT - KEPT,
+    rest: CONTENT,
     copies: 4,
     overhead: 64,
 };
@@ -58,7 +61,9 @@ pub struct Matrix {
     pub(crate) read_back: ReadBack,
     pub(crate) pin_lookups: PinLookups,
     pub(crate) waits: Waits,
-    pub(crate) account: Learned<String>,
+    pub(crate) account: Learned<Account>,
+    pub(crate) symbols: Symbols,
+    pub(crate) cuts: Cuts,
     pub(crate) commanding: Option<Commanding>,
 }
 
@@ -83,6 +88,8 @@ impl Matrix {
             pin_lookups: PinLookups::DEFAULT,
             waits: Waits::DEFAULT,
             account: Learned::new(),
+            symbols: Symbols::DEFAULT,
+            cuts: Cuts::default(),
             commanding: None,
         }
     }
@@ -99,6 +106,13 @@ impl Matrix {
             }),
             ..self
         }
+    }
+
+    /// The destination, its posts writing `symbols` where its markup has
+    /// none.
+    #[must_use]
+    pub fn spelling(self, symbols: Symbols) -> Self {
+        Self { symbols, ..self }
     }
 
     /// The destination, waiting `waits` where the homeserver names no
@@ -134,7 +148,21 @@ impl Matrix {
     /// What the destination can do, as the core plans with it.
     #[must_use]
     pub fn profile(&self) -> Profile {
-        profile()
+        Profile {
+            symbols: self.symbols,
+            ..profile()
+        }
+    }
+
+    /// How many messages it sends `announcement` in: those Lunarlight cuts
+    /// its Markdown into, one where it cannot be cut, whose post then says
+    /// why, and those mentioning whom its first has no room for.
+    pub(crate) fn parts(&self, announcement: &Announcement) -> u32 {
+        let cut = placed(self)
+            .and_then(|target| thread(self, &target, announcement))
+            .map_or(1, |thread| thread.len());
+        let messages = cut.saturating_add(announcement.mentioned_after.len());
+        u32::try_from(messages).unwrap_or(u32::MAX)
     }
 
     /// The request for `step` of `announcement`, given what `entry` says
@@ -150,8 +178,14 @@ impl Matrix {
         step_to_take: &Step,
         announcement: &Announcement,
         entry: &Entry,
-    ) -> Result<Request, Declined> {
-        step(self, step_to_take, announcement, entry)
+    ) -> Result<Request, Untaken> {
+        Announcing {
+            matrix: self,
+            target: &placed(self)?,
+            announcement,
+            entry,
+        }
+        .asked(step_to_take)
     }
 
     /// Sends `step` of `announcement` and reads the homeserver's answer.
@@ -166,150 +200,62 @@ impl Matrix {
         announcement: &Announcement,
         entry: &Entry,
     ) -> Result<Sent, Unread> {
-        if matches!(step_to_take, Step::Pin | Step::Unpin) {
-            return self.repin(http, step_to_take, announcement, entry).await;
-        }
-        if *step_to_take == Step::Delete(0)
-            && entry.facts(&Step::Pin).is_some()
-            && let Some(post) = entry.message(&Step::Post)
-            && let Some(failed) = self.unpinned(http, post).await?
-        {
-            return Ok(failed);
-        }
-        match self.request(step_to_take, announcement, entry) {
-            Ok(request) => {
-                let response = http.answer(request).await?;
-                if herald_core::already_deleted(step_to_take, response.status) {
-                    return Ok(Sent::Landed(herald_core::Facts::default()));
-                }
-                Ok(read(self, &response))
-            }
-            Err(refusal) => Ok(Sent::Refused(refusal.to_string())),
-        }
+        settled(self.taken(http, step_to_take, announcement, entry).await)
     }
 
-    async fn repin<H: Http + ?Sized>(
+    async fn taken<H: Http + ?Sized>(
         &self,
         http: &H,
-        step_to_take: &Step,
+        step: &Step,
         announcement: &Announcement,
         entry: &Entry,
-    ) -> Result<Sent, Unread> {
-        let target = match pin_target(step_to_take, announcement, entry) {
-            Ok(target) => target,
-            Err(refusal) => return Ok(Sent::Refused(refusal.to_string())),
-        };
-        let room = match room(self) {
-            Ok(room) => room,
-            Err(declined) => return Ok(Sent::Refused(declined.to_string())),
-        };
-        let held = match pins(&http.answer(pinned(self, &room)).await?, self.waits) {
-            Ok(held) => held,
-            Err(sent) => return Ok(sent),
-        };
-        let wanted = match target {
-            Repin::Pin(post) => with(&held, post),
-            Repin::Unpin {
-                post,
-                remembered: Some(earlier),
-            } => without(&held, &[earlier.to_owned()], post),
-            Repin::Unpin {
-                post,
-                remembered: None,
-            } => match self
-                .routed((http, &room), &held, post, &announcement.marks.route)
-                .await?
-            {
-                Ok(stale) => without(&held, &stale, post),
-                Err(sent) => return Ok(sent),
-            },
-        };
-        let landed = Sent::Landed(Facts::default());
-        if wanted == held {
-            return Ok(landed);
+    ) -> Result<Sent, Stopped> {
+        let target = placed(self)?;
+        let pinning = self.pinning(&target, self.reading(http));
+        match step {
+            Step::Pin => return pinning.pin(&posted(entry)?).await,
+            Step::Unpin => return pinning.unpin(&posted(entry)?, announcement).await,
+            Step::Delete(0) if entry.facts(&Step::Pin).is_some() => {
+                pinning.withdraw(&posted(entry)?).await?;
+            }
+            _ => {}
         }
-        let answer = http.answer(repinned(self, &room, &wanted)).await?;
-        Ok(failure(&answer, self.waits).unwrap_or(landed))
+        let request = Announcing {
+            matrix: self,
+            target: &target,
+            announcement,
+            entry,
+        }
+        .asked(step)?;
+        let response = http.answer(request).await?;
+        if already_deleted(step, response.status) {
+            return Ok(Sent::Landed(Facts::default()));
+        }
+        Ok(landed(&target, &response, self.waits))
     }
 
-    /// The room's pins without `post`, the post a withdrawal redacts
-    /// (ADR-0048): nothing where it is not pinned or the pins were written,
-    /// and otherwise what the homeserver's trouble means.
-    async fn unpinned<H: Http + ?Sized>(
+    /// The bot reading its room through `http`.
+    pub(crate) fn reading<'a, H: ?Sized>(&'a self, http: &'a H) -> Reading<'a, H> {
+        Reading {
+            http,
+            waits: self.waits,
+            read_back: self.read_back,
+            account: &self.account,
+            unnamed: UNNAMED,
+        }
+    }
+
+    /// The pins of the room `target`, read and written through `reading`.
+    pub(crate) const fn pinning<'a, H: ?Sized>(
         &self,
-        http: &H,
-        post: &str,
-    ) -> Result<Option<Sent>, Unread> {
-        let room = match room(self) {
-            Ok(room) => room,
-            Err(declined) => return Ok(Some(Sent::Refused(declined.to_string()))),
-        };
-        let held = match pins(&http.answer(pinned(self, &room)).await?, self.waits) {
-            Ok(held) => held,
-            Err(sent) => return Ok(Some(sent)),
-        };
-        if !held.iter().any(|pin| pin == post) {
-            return Ok(None);
+        target: &'a Target,
+        reading: Reading<'a, H>,
+    ) -> Pinning<'a, H> {
+        Pinning {
+            target,
+            reading,
+            lookups: self.pin_lookups,
         }
-        let left: Vec<String> = held.into_iter().filter(|pin| pin != post).collect();
-        let answer = http.answer(repinned(self, &room, &left)).await?;
-        Ok(failure(&answer, self.waits))
-    }
-
-    /// The pins in `held`, other than `post`, of the room at `room`, that
-    /// herald's own account sent and that carry the route's marker `route`.
-    /// A pin whose event is gone is not counted.
-    async fn routed<H: Http + ?Sized>(
-        &self,
-        (http, room): (&H, &Room),
-        held: &[String],
-        post: &str,
-        route: &Marker,
-    ) -> ApiAnswer<Vec<String>> {
-        let candidates: Vec<&String> = held.iter().filter(|pin| *pin != post).collect();
-        if let Some(over) = self.pin_lookups.over(candidates.len()) {
-            return Ok(Err(Sent::Refused(over)));
-        }
-        let herald = match self.account(http).await? {
-            Ok(herald) => herald,
-            Err(sent) => return Ok(Err(sent)),
-        };
-        let mut stale = Vec::new();
-        for pin in candidates {
-            let asked = match event(self, room, pin) {
-                Ok(asked) => asked,
-                Err(declined) => return Ok(Err(Sent::Refused(declined.to_string()))),
-            };
-            let response = http.answer(asked).await?;
-            if response.status == status::NOT_FOUND {
-                continue;
-            }
-            if let Some(sent) = failure(&response, self.waits) {
-                return Ok(Err(sent));
-            }
-            let found = json(&response);
-            let content = found.get("content").unwrap_or(&Value::Null);
-            if text(&found, "sender") == Some(herald.as_str())
-                && text(content, ROUTE) == Some(route.as_str())
-            {
-                stale.push(pin.clone());
-            }
-        }
-        Ok(Ok(stale))
-    }
-
-    /// The account the token is, as the homeserver names it, asked once.
-    pub(crate) async fn account<H: Http + ?Sized>(&self, http: &H) -> ApiAnswer<String> {
-        if let Some(account) = self.account.get() {
-            return Ok(Ok(account.clone()));
-        }
-        let answer = http.answer(get(self, "/account/whoami")).await?;
-        if let Some(sent) = failure(&answer, self.waits) {
-            return Ok(Err(sent));
-        }
-        Ok(text(&json(&answer), "user_id")
-            .map(|account| self.account.learn(account.to_owned()).clone())
-            .ok_or_else(|| Sent::Refused(UNNAMED.to_owned())))
     }
 }
 
@@ -335,6 +281,6 @@ pub fn profile() -> Profile {
             people: true,
             interactions: false,
         },
-        symbols: herald_core::Symbols::DEFAULT,
+        symbols: Symbols::DEFAULT,
     }
 }

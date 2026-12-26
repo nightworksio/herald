@@ -6,7 +6,7 @@ use herald_flows::{
     Announced, Budget, Outcome, Ports, PrepareError, Requests, Stop, announce, prepare,
 };
 use herald_ports::{Announcements, Base, Ledger, Pins, Schedules};
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs, FakeSecrets};
 use jiff::SignedDuration;
 use lunarlight_http::{Http, HttpError, Request, Response};
 
@@ -47,7 +47,7 @@ fn an_event_no_route_takes_is_announced_nowhere() {
     let store = healthy();
     let config = config("");
     let prepared =
-        pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
+        pollster::block_on(prepare(&config, &secrets(), &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared
         .connect(|_| Ok::<_, ()>(Script::default()))
         .unwrap();
@@ -57,7 +57,7 @@ fn an_event_no_route_takes_is_announced_nowhere() {
         recorded: None,
         store: &store,
         clock: &FakeClock::at(NOON),
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     let announced = pollster::block_on(announce(
@@ -362,7 +362,7 @@ fn an_event_a_template_cannot_render_or_a_marker_key_that_fails_stops_before_any
         secret: "BAD".to_owned(),
     });
     let secrets = secrets().with("BAD", "x");
-    let prepared = pollster::block_on(prepare(&keyed, &secrets, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(&keyed, &secrets, &FakeMacs, Uses::Polls)).unwrap();
     assert_eq!(prepared.derived(), Vec::<&RouteId>::new());
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let ports = Ports {
@@ -371,7 +371,7 @@ fn an_event_a_template_cannot_render_or_a_marker_key_that_fails_stops_before_any
         recorded: None,
         store: &store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     let marked = pollster::block_on(announce(
@@ -398,7 +398,7 @@ fn credentials_and_marker_keys_that_cannot_be_resolved_say_why() {
     let missing = pollster::block_on(prepare(
         &loaded,
         &FakeSecrets::default(),
-        &FakeSigner,
+        &FakeMacs,
         Uses::Polls,
     ))
     .unwrap_err();
@@ -411,7 +411,7 @@ fn credentials_and_marker_keys_that_cannot_be_resolved_say_why() {
         &FakeSecrets::default()
             .with("HERALD_DISCORD_TOKEN", "x")
             .with("BAD", "y"),
-        &FakeSigner,
+        &FakeMacs,
         Uses::Polls,
     ));
     assert!(underived.is_ok());
@@ -419,7 +419,7 @@ fn credentials_and_marker_keys_that_cannot_be_resolved_say_why() {
     let derived = pollster::block_on(prepare(
         &bad,
         &FakeSecrets::default().with("BAD", "y"),
-        &FakeSigner,
+        &FakeMacs,
         Uses::Polls,
     ))
     .unwrap_err();
@@ -433,7 +433,7 @@ fn credentials_and_marker_keys_that_cannot_be_resolved_say_why() {
         options.token = None;
         *destination = herald_config::Destination::new(options);
     }
-    let none = pollster::block_on(prepare(&bad, &secrets(), &FakeSigner, Uses::Polls)).unwrap_err();
+    let none = pollster::block_on(prepare(&bad, &secrets(), &FakeMacs, Uses::Polls)).unwrap_err();
     assert_eq!(
         none.to_string(),
         "the destination \"discord\" names no credential; give it the token or webhook it reaches its platform with, as [destinations.discord] token = { secret = \"NAME\" }"
@@ -441,7 +441,7 @@ fn credentials_and_marker_keys_that_cannot_be_resolved_say_why() {
     let mut orphan = config("");
     orphan.destinations.clear();
     let lost =
-        pollster::block_on(prepare(&orphan, &secrets(), &FakeSigner, Uses::Polls)).unwrap_err();
+        pollster::block_on(prepare(&orphan, &secrets(), &FakeMacs, Uses::Polls)).unwrap_err();
     let unplaced = "the route \"releases\" names a destination the config does not have, or one of another kind; run herald doctor and fix what it names";
     assert_eq!(lost.to_string(), unplaced);
     let mut crossed = config("");
@@ -458,10 +458,10 @@ fn credentials_and_marker_keys_that_cannot_be_resolved_say_why() {
         }
     }
     let crossed =
-        pollster::block_on(prepare(&crossed, &secrets(), &FakeSigner, Uses::Polls)).unwrap_err();
+        pollster::block_on(prepare(&crossed, &secrets(), &FakeMacs, Uses::Polls)).unwrap_err();
     assert_eq!(crossed.to_string(), unplaced);
     let prepared =
-        pollster::block_on(prepare(&loaded, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
+        pollster::block_on(prepare(&loaded, &secrets(), &FakeMacs, Uses::Polls)).unwrap();
     assert_eq!(prepared.derived(), [&RouteId::new("releases")]);
     assert_eq!(
         prepared
@@ -476,7 +476,7 @@ fn a_run_stepping_merge_queues_reads_no_destination_s_credential_and_prepares_no
     let prepared = pollster::block_on(prepare(
         &config(""),
         &FakeSecrets::default(),
-        &FakeSigner,
+        &FakeMacs,
         Uses::Merges,
     ))
     .unwrap();
@@ -557,7 +557,7 @@ fn hooked(config: &Config, store: &Failing) -> (Vec<Announced>, Script) {
     let prepared = pollster::block_on(prepare(
         config,
         &FakeSecrets::default().with("HOOK", "https://discord.com/api/webhooks/1/x"),
-        &FakeSigner,
+        &FakeMacs,
         Uses::Polls,
     ))
     .unwrap();
@@ -573,7 +573,7 @@ fn hooked(config: &Config, store: &Failing) -> (Vec<Announced>, Script) {
         recorded: None,
         store,
         clock: &FakeClock::at(NOON),
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     let announced = pollster::block_on(announce(
@@ -713,7 +713,7 @@ fn routes_and_sources_on_one_base_share_its_http() {
         "[[routes]]\nid = \"second\"\nsources = [\"gate\"]\ndestination = \"discord\"\nchannel = \"1566200000000000200\"\ntemplate = \"release\"\n[sources.cli]\nkind = \"github\"\nrepository = \"cli/cli\"\n",
     );
     let prepared =
-        pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
+        pollster::block_on(prepare(&config, &secrets(), &FakeMacs, Uses::Polls)).unwrap();
     let mut made = Vec::new();
     let connected = prepared.connect(|base| {
         made.push(format!("{base:?}"));
@@ -727,7 +727,7 @@ fn routes_and_sources_on_one_base_share_its_http() {
             format!("{:?}", Base::At("https://api.github.com"))
         ]
     );
-    let refused = pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Polls))
+    let refused = pollster::block_on(prepare(&config, &secrets(), &FakeMacs, Uses::Polls))
         .unwrap()
         .connect(|base| match base {
             Base::At(url) if url.contains("github") => Err(url.to_owned()),

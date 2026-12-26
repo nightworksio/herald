@@ -3,7 +3,7 @@
 
 use herald_config::Uses;
 use herald_flows::{online, prepare};
-use herald_testing::{FakeSecrets, FakeSigner};
+use herald_testing::{FakeMacs, FakeSecrets};
 
 use super::loaded;
 use crate::harness::Script;
@@ -41,7 +41,7 @@ body = "{{ event.body }}"
     );
     let given = FakeSecrets::default().with("T", "token");
     let prepared =
-        pollster::block_on(prepare(&configured, &given, &FakeSigner, Uses::Polls)).unwrap();
+        pollster::block_on(prepare(&configured, &given, &FakeMacs, Uses::Polls)).unwrap();
     let readable = r#"{"history_visibility":"world_readable"}"#;
     let mut answers = Vec::new();
     for room in ["%21team%3Amatrix.example", "%21hall%3Amatrix.example"] {
@@ -70,7 +70,7 @@ body = "{{ event.body }}"
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let findings = pollster::block_on(online(
         &connected,
-        (&FakeSigner, crate::harness::NOON),
+        (&FakeMacs, crate::harness::NOON),
         (
             &herald_ports::Unstreamed,
             &herald_testing::FakeClock::at(crate::harness::NOON),

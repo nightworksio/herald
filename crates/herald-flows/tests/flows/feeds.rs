@@ -11,7 +11,7 @@ use herald_flows::{Connected, Outcome, Ports, Stop, Within, announce, announce_w
 use herald_peers::feed::withdrawn;
 use herald_peers::keys::method;
 use herald_ports::{Ledger, Published};
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs, FakeSecrets};
 use lunarlight_crypto::Signer;
 use lunarlight_rand::Random;
 
@@ -76,7 +76,7 @@ impl World {
     fn new(key: &str, extra: &str) -> Self {
         let config = config(key, extra);
         let prepared =
-            pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Announces)).unwrap();
+            pollster::block_on(prepare(&config, &secrets(), &FakeMacs, Uses::Announces)).unwrap();
         let connected = prepared
             .connect(|_| Ok::<_, ()>(Script::default()))
             .unwrap();
@@ -94,7 +94,7 @@ impl World {
             recorded: None,
             store: &self.store,
             clock: &FakeClock::at(NOON),
-            signer: &FakeSigner,
+            signer: &FakeMacs,
             budget: herald_flows::Budget::UNBOUNDED,
         };
         let announced = pollster::block_on(announce_within(
@@ -110,7 +110,7 @@ impl World {
     }
 
     fn announced(&self, event: &Event) -> Outcome {
-        self.announced_by(&FakeSigner, event)
+        self.announced_by(&FakeMacs, event)
     }
 
     fn announced_by<G: Signer + Random>(&self, signer: &G, event: &Event) -> Outcome {

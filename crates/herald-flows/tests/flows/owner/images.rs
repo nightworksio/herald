@@ -110,7 +110,7 @@ fn posted(config: &Config, answers: Vec<(&str, u16, String)>) -> usize {
         seen: Arc::default(),
     };
     let tokened = secrets().with("GITHUB_TOKEN", "github-token");
-    let prepared = pollster::block_on(prepare(config, &tokened, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(config, &tokened, &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = herald_flows::Ports {
@@ -119,7 +119,7 @@ fn posted(config: &Config, answers: Vec<(&str, u16, String)>) -> usize {
         recorded: None,
         store: &store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget::UNBOUNDED,
     };
     let swept = pollster::block_on(poll(
@@ -274,14 +274,14 @@ fn an_oci_source_whose_registry_sends_its_tokens_from_an_untrusted_realm_is_a_ga
     let prepared = pollster::block_on(prepare(
         &config,
         &crate::harness::secrets(),
-        &FakeSigner,
+        &FakeMacs,
         Uses::Polls,
     ))
     .unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let findings = pollster::block_on(herald_flows::online(
         &connected,
-        (&FakeSigner, NOON),
+        (&FakeMacs, NOON),
         (
             &herald_ports::Unstreamed,
             &herald_testing::FakeClock::at(NOON),

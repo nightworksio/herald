@@ -1,18 +1,23 @@
+use herald_chat::{Cuts, Reading, Untaken};
 use herald_core::{
-    Announcement, Bullet, ChatProfile, Chore, Declined, Delivery, Entry, Escape, Features, Fences,
+    Announcement, Bullet, ChatProfile, Chore, Delivery, Entry, Escape, Facts, Features, Fences,
     Heading, Limits, Links, Markup, Measure, MentionStyle, PinLookups, Pins, Profile, ReadBack,
-    Sent, Step, Threads, Waits, Wording,
+    Sent, Step, Symbols, Threads, Waits, Wording,
 };
 use herald_ports::{Answering as _, Credential, Learned, Unread};
+use lunarlight_chat::Account;
 use lunarlight_http::{Http, Request};
 
 use crate::acts::Act;
+use crate::asked::{Announcing, chores, failed};
 use crate::interact::MESSAGE;
 use crate::look::Look;
 use crate::options::RouteOptions;
-use crate::read::{read, refusal};
-use crate::request::{chore, step};
+use crate::post::thread;
 use crate::unpin::unpinned;
+
+/// What is said where Discord names no user for the bot's token.
+const UNNAMED: &str = "Discord did not say which user the bot is";
 
 /// Discord's Markdown: punctuation escaped, links bracketed, headings hashed.
 pub const MARKUP: Markup = Markup {
@@ -41,7 +46,9 @@ pub struct Discord {
     pub(crate) look: Look,
     pub(crate) wording: Wording,
     pub(crate) waits: Waits,
-    pub(crate) bot: Learned<String>,
+    pub(crate) bot: Learned<Account>,
+    pub(crate) symbols: Symbols,
+    pub(crate) cuts: Cuts,
 }
 
 impl Discord {
@@ -59,6 +66,8 @@ impl Discord {
             wording: Wording::default(),
             waits: Waits::DEFAULT,
             bot: Learned::new(),
+            symbols: Symbols::DEFAULT,
+            cuts: Cuts::default(),
         }
     }
 
@@ -97,6 +106,13 @@ impl Discord {
         Self { look, ..self }
     }
 
+    /// The destination, writing `symbols` where Discord's Markdown has no
+    /// markup of its own.
+    #[must_use]
+    pub fn spelling(self, symbols: Symbols) -> Self {
+        Self { symbols, ..self }
+    }
+
     /// The base URL of the API it reaches, the only origin its `Http` may
     /// reach (ADR-0007).
     #[must_use]
@@ -107,10 +123,18 @@ impl Discord {
     /// What the destination can do, as the core plans with it.
     #[must_use]
     pub fn profile(&self) -> Profile {
-        profile(
-            matches!(self.credential, Credential::Bot(_)),
-            self.route.forum,
-        )
+        Profile {
+            symbols: self.symbols,
+            ..profile(self.credential.bot().is_some(), self.route.forum)
+        }
+    }
+
+    /// How many messages it sends `announcement` in, delivered as
+    /// `delivery` says: those Lunarlight cuts its Markdown and its mentions
+    /// into; one where it cannot be cut, whose post then says why.
+    pub(crate) fn parts(&self, announcement: &Announcement, delivery: &Delivery) -> u32 {
+        thread(self, announcement, delivery)
+            .map_or(1, |thread| u32::try_from(thread.len()).unwrap_or(u32::MAX))
     }
 
     /// The request for `step` of `announcement`, given what `entry` says
@@ -126,8 +150,24 @@ impl Discord {
         announcement: &Announcement,
         delivery: &Delivery,
         entry: &Entry,
-    ) -> Result<Request, Declined> {
-        step(self, step_to_take, announcement, delivery, entry)
+    ) -> Result<Request, Untaken> {
+        self.announcing(announcement, delivery, entry)
+            .asked(step_to_take)
+            .map(|asked| asked.request)
+    }
+
+    const fn announcing<'a>(
+        &'a self,
+        announcement: &'a Announcement,
+        delivery: &'a Delivery,
+        entry: &'a Entry,
+    ) -> Announcing<'a> {
+        Announcing {
+            discord: self,
+            announcement,
+            delivery,
+            entry,
+        }
     }
 
     /// Sends `step` of `announcement` and reads Discord's answer.
@@ -146,16 +186,14 @@ impl Discord {
         if *step_to_take == Step::Unpin {
             return unpinned(self, http, announcement, entry).await;
         }
-        let request = match self.request(step_to_take, announcement, delivery, entry) {
-            Ok(request) => request,
-            Err(refusal) => return Ok(Sent::Refused(refusal.to_string())),
+        let announcing = self.announcing(announcement, delivery, entry);
+        let asked = match announcing.asked(step_to_take) {
+            Ok(asked) => asked,
+            Err(untaken) => return Ok(Sent::Refused(untaken.to_string())),
         };
         let act = Act::of(self, step_to_take, entry);
-        Ok(read(
-            self,
-            (step_to_take, act),
-            &http.answer(request).await?,
-        ))
+        let response = http.answer(asked.request.clone()).await?;
+        Ok(asked.read((step_to_take, act), &response, self.waits))
     }
 
     /// Does `housekeeping` to the thread `thread`. A lock unarchives the
@@ -171,17 +209,27 @@ impl Discord {
         housekeeping: Chore,
         thread: &str,
     ) -> Result<Sent, Unread> {
-        let requests = match chore(self, housekeeping, thread) {
-            Ok(requests) => requests,
-            Err(refusal) => return Ok(Sent::Refused(refusal.to_string())),
+        let (target, act, requests) = match chores(self, housekeeping, thread) {
+            Ok(chores) => chores,
+            Err(untaken) => return Ok(Sent::Refused(untaken.to_string())),
         };
-        let act = Some(Act::chore(housekeeping));
         for request in requests {
-            if let Some(failure) = refusal(&http.answer(request).await?, self.waits, act) {
-                return Ok(failure);
+            if let Err(error) = target.read_act(act, &http.answer(request).await?) {
+                return Ok(failed(&error, Some(Act::chore(housekeeping)), self.waits));
             }
         }
-        Ok(Sent::Landed(herald_core::Facts::default()))
+        Ok(Sent::Landed(Facts::default()))
+    }
+
+    /// The bot reading its channel through `http`.
+    pub(crate) fn reading<'a, H: ?Sized>(&'a self, http: &'a H) -> Reading<'a, H> {
+        Reading {
+            http,
+            waits: self.waits,
+            read_back: self.read_back,
+            account: &self.bot,
+            unnamed: UNNAMED,
+        }
     }
 }
 
@@ -216,6 +264,6 @@ pub fn profile(bot: bool, forum: bool) -> Profile {
             people: true,
             interactions: bot,
         },
-        symbols: herald_core::Symbols::DEFAULT,
+        symbols: Symbols::DEFAULT,
     }
 }

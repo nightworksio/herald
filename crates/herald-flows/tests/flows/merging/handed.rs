@@ -14,7 +14,7 @@ use herald_flows::{
     Took, UNNAMED, UNSEPARATED, merge_apply, merge_queues, prepare,
 };
 use herald_ports::{Actions as _, Base};
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs, FakeSecrets};
 use lunarlight_clock::Timer;
 use lunarlight_http::{Headers, Http, HttpError, Request, Response};
 use serde_json::{Value, json};
@@ -315,7 +315,7 @@ fn run_read_on(
     api: &str,
 ) -> MergeQueueRead {
     let config = config(queued);
-    let prepared = pollster::block_on(prepare(&config, held, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(&config, held, &FakeMacs, Uses::Polls)).unwrap();
     let connected: Connected<Forge> = prepared.connect(|_| Ok::<_, ()>(forge.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
@@ -324,7 +324,7 @@ fn run_read_on(
         recorded: None,
         store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget,
     };
     let flow = (&config, &connected, &ports);

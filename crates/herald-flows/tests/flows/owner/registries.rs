@@ -2,7 +2,7 @@ use herald_config::{Config, Source, Uses};
 use herald_core::SourceName;
 use herald_flows::{Sweep, prepare};
 use herald_sources_registry::{Registry, RegistryOptions, RegistrySource};
-use herald_testing::FakeSigner;
+use herald_testing::FakeMacs;
 use serde_json::json;
 
 use super::{first, polled};
@@ -93,7 +93,7 @@ fn a_packagist_vendor_reaches_its_listing_api_beside_its_registry_through_one_co
         }),
     );
     let prepared =
-        pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
+        pollster::block_on(prepare(&config, &secrets(), &FakeMacs, Uses::Polls)).unwrap();
     let mut bases = Vec::new();
     prepared
         .connect(|base| {
@@ -129,14 +129,14 @@ fn doctored_online(config: &Config, script: &Script) -> herald_flows::Findings {
     let prepared = pollster::block_on(prepare(
         config,
         &crate::harness::secrets(),
-        &FakeSigner,
+        &FakeMacs,
         Uses::Polls,
     ))
     .unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     pollster::block_on(herald_flows::online(
         &connected,
-        (&FakeSigner, NOON),
+        (&FakeMacs, NOON),
         (
             &herald_ports::Unstreamed,
             &herald_testing::FakeClock::at(NOON),

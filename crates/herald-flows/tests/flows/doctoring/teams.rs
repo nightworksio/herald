@@ -4,7 +4,7 @@
 
 use herald_config::Uses;
 use herald_flows::{forge_teams, prepare};
-use herald_testing::FakeSigner;
+use herald_testing::FakeMacs;
 
 use super::loaded;
 use crate::harness::{Script, UNCONNECTED, secrets};
@@ -67,8 +67,7 @@ token = { secret = "HERALD_FORGE_TOKEN" }
         ),
     ]);
     let secrets = secrets().with("HERALD_FORGE_TOKEN", "t");
-    let prepared =
-        pollster::block_on(prepare(&config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(&config, &secrets, &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let found = pollster::block_on(forge_teams(&config, &connected));
     let keys: Vec<&str> = found.gaps.iter().map(|gap| gap.key.as_str()).collect();

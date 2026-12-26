@@ -8,6 +8,7 @@
 //! announcement is pinned through the room's pinned events, and each post
 //! carries its markers in a namespaced field of its content.
 
+mod asked;
 mod audience;
 mod config;
 mod declared;
@@ -18,15 +19,18 @@ mod interactions;
 mod markers;
 mod matrix;
 mod options;
+mod pins;
+mod post;
 mod probe;
 mod reach;
 mod read;
 mod request;
-mod revise;
 mod setup;
+mod target;
 
 pub use audience::ASKS;
 pub use config::{KIND, MatrixKind, SCHEME};
+pub use herald_chat::Untaken;
 pub use interact::{Heard, Interacting, Named, Replying, Synced, UnreadTransaction, accepted};
 pub use interactions::{Interactions, Via};
 pub use markers::MatrixMarkers;

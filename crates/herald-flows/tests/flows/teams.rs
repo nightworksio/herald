@@ -17,7 +17,7 @@ use herald_flows::{
 };
 use herald_ports::Deliveries as _;
 use herald_records::MemoryKeyring;
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner, FakeVerifier};
+use herald_testing::{FakeClock, FakeMacs, FakeSecrets, FakeVerifier};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_crypto::encode_base64url;
 use lunarlight_http::{Headers, Response};
@@ -216,7 +216,7 @@ impl Bot {
     fn with(config: Config, script: Script) -> Self {
         let secrets = FakeSecrets::default().with("HERALD_TEAMS_APP_PASSWORD", "app-secret");
         let prepared =
-            pollster::block_on(prepare(&config, &secrets, &FakeSigner, Uses::Serves)).unwrap();
+            pollster::block_on(prepare(&config, &secrets, &FakeMacs, Uses::Serves)).unwrap();
         let bases = Arc::new(Mutex::new(Vec::new()));
         let connected = prepared
             .connect(|base| {
@@ -260,16 +260,7 @@ impl Bot {
     fn serving<T>(
         &self,
         serve: impl FnOnce(
-            &Serving<
-                '_,
-                Failing,
-                FakeClock,
-                FakeSigner,
-                FakeVerifier,
-                Script,
-                Script,
-                MemoryKeyring,
-            >,
+            &Serving<'_, Failing, FakeClock, FakeMacs, FakeVerifier, Script, Script, MemoryKeyring>,
         ) -> T,
     ) -> T {
         let clock = FakeClock::at(self.now.get());
@@ -279,7 +270,7 @@ impl Bot {
             recorded: None,
             store: &self.store,
             clock: &clock,
-            signer: &FakeSigner,
+            signer: &FakeMacs,
             budget: herald_flows::Budget::UNBOUNDED,
         };
         let keys = keys_in(&self.keyring);

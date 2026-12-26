@@ -12,7 +12,7 @@ use herald_config::{Uses, load};
 use herald_core::{Board, Listed, Listing, Membership, Owner, Printed, SourceName, Visibility};
 use herald_flows::{Connected, Ports, prepare, queue, report};
 use herald_ports::Cursors as _;
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs, FakeSecrets};
 use serde_json::json;
 
 use crate::harness::{Failing, NOON, POSTED, Script, healthy};
@@ -123,8 +123,7 @@ fn connected_as(
     let secrets = FakeSecrets::default()
         .with("HERALD_DISCORD_TOKEN", "hunter2")
         .with("HERALD_GITHUB_TOKEN", "ghp_x");
-    let prepared =
-        pollster::block_on(prepare(&config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(&config, &secrets, &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     (config, connected)
 }
@@ -143,7 +142,7 @@ fn queued_as(text: &str, paths: &[&str], script: &Script, printed: Printed) -> B
         recorded: None,
         store: &store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     pollster::block_on(queue(&config, &connected, &ports, ("queue", printed))).unwrap()
@@ -177,7 +176,7 @@ fn told_in(
         recorded: None,
         store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     let swept = pollster::block_on(report(&config, &connected, &ports, "r1"));
@@ -344,7 +343,7 @@ fn a_release_with_no_header_reads_no_milestone() {
         recorded: None,
         store: &store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     let board = pollster::block_on(queue(
@@ -380,8 +379,7 @@ fn a_repository_the_view_does_not_hold_or_with_no_pull_request_of_the_release_is
     let secrets = FakeSecrets::default()
         .with("HERALD_DISCORD_TOKEN", "hunter2")
         .with("HERALD_GITHUB_TOKEN", "ghp_x");
-    let prepared =
-        pollster::block_on(prepare(&config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(&config, &secrets, &FakeMacs, Uses::Polls)).unwrap();
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let store = healthy();
     let clock = FakeClock::at(NOON);
@@ -391,7 +389,7 @@ fn a_repository_the_view_does_not_hold_or_with_no_pull_request_of_the_release_is
         recorded: None,
         store: &store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     let board = pollster::block_on(queue(
@@ -652,7 +650,7 @@ fn a_gitlab_owner_s_group_milestones_are_private_and_its_issues_kept_where_the_v
         recorded: None,
         store: &store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     let board = pollster::block_on(queue(

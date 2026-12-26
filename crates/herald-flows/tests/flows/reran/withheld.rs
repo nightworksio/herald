@@ -11,7 +11,7 @@ use herald_flows::{
     Budget, Connected, Ports, RerunPlans, UNPLANNED_WITHHELD, prepare, rerun_plans,
 };
 use herald_ports::Pulls as _;
-use herald_testing::{FakeClock, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs};
 use jiff::SignedDuration;
 use lunarlight_http::{Headers, Response};
 use serde_json::json;
@@ -43,7 +43,7 @@ fn a_private_repository_s_plan_is_withheld_and_counted_unless_the_output_is_said
     crate::boards::flaky_seen(&store, "Change", herald_core::Visibility::Private);
     let script = scripted(&[planned(), planned()]);
     let prepared =
-        pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
+        pollster::block_on(prepare(&config, &secrets(), &FakeMacs, Uses::Polls)).unwrap();
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
@@ -52,7 +52,7 @@ fn a_private_repository_s_plan_is_withheld_and_counted_unless_the_output_is_said
         recorded: None,
         store: &store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget::UNBOUNDED,
     };
     let flow = (&config, &connected, &ports);
@@ -269,7 +269,7 @@ fn a_private_repository_s_conflicts_flaky_check_runs_and_unread_line_name_it_now
     kept_secret(&store);
     let script = secret_runs();
     let prepared =
-        pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
+        pollster::block_on(prepare(&config, &secrets(), &FakeMacs, Uses::Polls)).unwrap();
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
@@ -278,7 +278,7 @@ fn a_private_repository_s_conflicts_flaky_check_runs_and_unread_line_name_it_now
         recorded: None,
         store: &store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget::UNBOUNDED,
     };
     let flow = (&config, &connected, &ports);
@@ -331,12 +331,12 @@ fn a_read_or_a_plan_that_fails_is_said_in_full_only_where_the_output_is_said_pri
             recorded: None,
             store,
             clock: &clock,
-            signer: &FakeSigner,
+            signer: &FakeMacs,
             budget: Budget::UNBOUNDED,
         };
         let script = Script::answering(answers);
         let prepared =
-            pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
+            pollster::block_on(prepare(&config, &secrets(), &FakeMacs, Uses::Polls)).unwrap();
         let connected: Connected<Script> =
             prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
         pollster::block_on(rerun_plans((&config, &connected, &ports), (None, printed)))
@@ -376,7 +376,7 @@ fn a_pull_request_shown_in_several_areas_is_counted_and_planned_once() {
     kept_secret(&store);
     let script = secret_runs();
     let prepared =
-        pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
+        pollster::block_on(prepare(&config, &secrets(), &FakeMacs, Uses::Polls)).unwrap();
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
@@ -385,7 +385,7 @@ fn a_pull_request_shown_in_several_areas_is_counted_and_planned_once() {
         recorded: None,
         store: &store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget::UNBOUNDED,
     };
     let flow = (&config, &connected, &ports);

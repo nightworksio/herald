@@ -62,6 +62,14 @@ pub trait Reach: fmt::Debug + Send + Sync + Itself {
         self.profile().fits(candidate)
     }
 
+    /// How many messages it sends `announcement` in, delivered as
+    /// `delivery` says: one for each of its parts and for each list of users
+    /// mentioned after them, or, where it cuts the announcement's Markdown
+    /// itself, one for each message of its own cut.
+    fn parts(&self, announcement: &Announcement, _delivery: &Delivery) -> u32 {
+        u32::try_from(announcement.messages()).unwrap_or(u32::MAX)
+    }
+
     /// What its `Http` may reach: the base URL of everything it sends, or
     /// any public address (ADR-0007).
     fn base(&self) -> Base<'_>;

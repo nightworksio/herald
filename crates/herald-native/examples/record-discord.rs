@@ -14,7 +14,7 @@ use herald_core::{Chore, Entry, Facts, Sent, Step};
 use herald_dest_discord::{Credential, Discord, DiscordMarkers, RouteOptions};
 use herald_native::{NativeHttp, native_http};
 use herald_ports::{Markers, Unread};
-use herald_testing::sample::{announcement, delivery, marker, route_marker};
+use herald_testing::sample::{announcement, delivery, in_two, marker, route_marker};
 use herald_testing::{Ids, Recorder, Scrub};
 use lunarlight_secret::Secret;
 
@@ -102,10 +102,16 @@ async fn post(
     role: &str,
 ) -> Result<Entry, String> {
     let sample = announcement();
+    let parted = in_two(discord.profile().limits.text);
     let mut entry = Entry::new(sample.key);
     for step in steps {
+        let shown = if let Step::Chunk(_) = step {
+            &parted
+        } else {
+            &sample
+        };
         let sent = discord
-            .send(recorder, step, &sample, &delivery(role), &entry)
+            .send(recorder, step, shown, &delivery(role), &entry)
             .await;
         entry = entry.landed(step.clone(), landed(step, sent)?);
     }

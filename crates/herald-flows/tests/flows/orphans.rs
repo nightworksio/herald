@@ -138,7 +138,7 @@ fn a_recall_deletes_a_chunk_sent_and_never_recorded() {
     round(&config(true), &store, &first, NOON);
     let sent = marked(&first);
     assert_eq!(written(&first).len(), 2, "{:?}", first.seen());
-    let reply = r#"{"m.relates_to":{"rel_type":"m.thread","event_id":"$one"}}"#;
+    let reply = r#"{"body":"the rest","m.relates_to":{"rel_type":"m.thread","event_id":"$one"}}"#;
     let found = read_back(&[event("$chunk", reply), event("$one", &sent[0])]);
     let opened = held(
         &[(CLIENT, "public")],

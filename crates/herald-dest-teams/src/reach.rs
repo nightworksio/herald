@@ -15,6 +15,10 @@ impl Reach for Teams {
         Self::profile(self)
     }
 
+    fn parts(&self, announcement: &Announcement, _: &Delivery) -> u32 {
+        Self::parts(self, announcement)
+    }
+
     fn base(&self) -> Base<'_> {
         Self::base(self)
     }
@@ -87,7 +91,9 @@ impl Reach for Teams {
         Box::pin(async move {
             match &self.way {
                 Way::Bot(bot) => bot.probe(http).await,
-                Way::Webhook { webhook, origin } => vec![match origin {
+                Way::Webhook {
+                    webhook, origin, ..
+                } => vec![match origin {
                     Some(_) => Probe::Said(UNASKED.to_owned()),
                     None => Probe::Credential(unaddressed(webhook)),
                 }],

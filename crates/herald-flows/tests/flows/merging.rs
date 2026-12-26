@@ -10,7 +10,7 @@ use herald_flows::{
     BranchSaid, Budget, Connected, Found, Ports, merge_branch, merge_queues, prepare,
 };
 use herald_kinds::Methods;
-use herald_testing::{FakeClock, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs};
 use lunarlight_http::{Headers, Response};
 use serde_json::json;
 
@@ -33,7 +33,7 @@ fn read(name: Option<&str>) -> Read {
     let prepared = pollster::block_on(prepare(
         &config,
         &secrets().with("HERALD_OTHER", "ghp_other"),
-        &FakeSigner,
+        &FakeMacs,
         Uses::Polls,
     ))
     .unwrap();
@@ -47,7 +47,7 @@ fn read(name: Option<&str>) -> Read {
         recorded: None,
         store: &store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget::UNBOUNDED,
     };
     let read = pollster::block_on(merge_queues(
@@ -104,7 +104,7 @@ fn branches(script: &Script, asked: &[(&str, Printed)]) -> Vec<Said> {
     let prepared = pollster::block_on(prepare(
         &config,
         &secrets().with("HERALD_OTHER", "ghp_other"),
-        &FakeSigner,
+        &FakeMacs,
         Uses::Polls,
     ))
     .unwrap();
@@ -117,7 +117,7 @@ fn branches(script: &Script, asked: &[(&str, Printed)]) -> Vec<Said> {
         recorded: None,
         store: &store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget::UNBOUNDED,
     };
     asked
@@ -201,7 +201,7 @@ fn a_queue_whose_source_s_installation_token_is_not_minted_has_its_branch_unread
         "[sources.minted]\nkind = \"github\"\nrepository = \"acme/minted\"\napp = \"herald\"\n[github_apps.herald]\nclient_id = \"Iv23liABCDEF\"\nprivate_key = { secret = \"HERALD_APP_KEY\" }\n[merge_queues.m]\nsource = \"minted\"\nbranch = \"main\"\n",
     );
     let prepared =
-        pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
+        pollster::block_on(prepare(&config, &secrets(), &FakeMacs, Uses::Polls)).unwrap();
     let script = Script::keyed(BTreeMap::new());
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
@@ -212,7 +212,7 @@ fn a_queue_whose_source_s_installation_token_is_not_minted_has_its_branch_unread
         recorded: None,
         store: &store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget::UNBOUNDED,
     };
     let said = pollster::block_on(merge_branch(

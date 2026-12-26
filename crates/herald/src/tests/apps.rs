@@ -341,7 +341,7 @@ fn an_app_s_event_mentions_the_person_it_names_and_one_it_cannot_mention_is_refu
     assert_eq!(announced.code, DONE, "{}", announced.err);
     for expected in [
         r#""content":"<@423456789012345678>""#,
-        r#""allowed_mentions":{"parse":[],"roles":[],"users":["423456789012345678"]}"#,
+        r#""allowed_mentions":{"parse":[],"users":["423456789012345678"]}"#,
     ] {
         assert!(announced.out.contains(expected), "{}", announced.out);
     }

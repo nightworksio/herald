@@ -5,7 +5,7 @@ use herald_config::{Config, Uses, load};
 use herald_core::{Event, Key, RouteId, SourceName, Step};
 use herald_flows::{Outcome, Ports, announce, prepare};
 use herald_ports::{Notes, Subscriptions};
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs, FakeSecrets};
 
 use crate::activitypub::{follower, toml_text};
 use crate::harness::{Failing, Fault, NOON, Script, event, healthy, outcome};
@@ -28,8 +28,7 @@ fn announced(store: &Failing, script: &Script, event: &Event) -> Outcome {
     let config = config();
     let secrets =
         FakeSecrets::default().with("HERALD_ACTIVITYPUB_KEY", &herald_testing::rsa_pem(1));
-    let prepared =
-        pollster::block_on(prepare(&config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(&config, &secrets, &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
@@ -37,7 +36,7 @@ fn announced(store: &Failing, script: &Script, event: &Event) -> Outcome {
         recorded: None,
         store,
         clock: &FakeClock::at(NOON),
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     let announced = pollster::block_on(announce(

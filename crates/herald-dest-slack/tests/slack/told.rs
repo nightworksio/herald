@@ -43,6 +43,10 @@ fn telling(text: &Text, line: ActLine) -> Telling<'_> {
 }
 
 fn told(line: ActLine) -> serde_json::Value {
+    told_by(&bot(Some("C01")), line)
+}
+
+fn told_by(slack: &Slack, line: ActLine) -> serde_json::Value {
     let http = ScriptedHttp::new(vec![Response {
         most: usize::MAX,
         status: 200,
@@ -54,8 +58,7 @@ fn told(line: ActLine) -> serde_json::Value {
         ),
     }]);
     let text = Text::from_parts(LINE.to_owned(), None);
-    let sent =
-        pollster::block_on(bot(Some("C01")).tell(&http, telling(&text, line)).unwrap()).unwrap();
+    let sent = pollster::block_on(slack.tell(&http, telling(&text, line)).unwrap()).unwrap();
     assert!(matches!(sent, Sent::Landed(_)), "{sent:?}");
     assert_eq!(http.asked()[0].0, "https://slack.com/api/chat.postMessage");
     http.bodies().remove(0)
@@ -80,6 +83,31 @@ fn a_bot_whose_route_says_channel_also_sends_the_line_to_the_channel() {
             "reply_broadcast": true,
         })
     );
+}
+
+#[test]
+fn a_bot_of_an_org_wide_app_names_its_workspace() {
+    let teamed = bot(Some("C01")).in_team(Some("T0123456789"));
+    assert_eq!(
+        told_by(&teamed, ActLine::Thread)["team_id"],
+        json!("T0123456789")
+    );
+}
+
+#[test]
+fn a_line_slack_refuses_or_does_not_answer_is_not_told() {
+    let text = Text::from_parts(LINE.to_owned(), None);
+    let tell = |answers: Vec<Response>| {
+        let http = ScriptedHttp::new(answers);
+        let slack = bot(Some("C01"));
+        pollster::block_on(slack.tell(&http, telling(&text, ActLine::Thread)).unwrap())
+    };
+    let refusal = br#"{"ok":false,"error":"thread_not_found"}"#.to_vec();
+    assert_eq!(
+        tell(vec![Response::new(200, Headers::new(), refusal)]).unwrap(),
+        Sent::Refused("Slack refused it: thread_not_found".to_owned())
+    );
+    tell(Vec::new()).unwrap_err();
 }
 
 #[test]

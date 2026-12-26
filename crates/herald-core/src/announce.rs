@@ -108,6 +108,9 @@ pub struct Announcement {
     pub project: String,
     /// The title, on one line, within the destination's limit.
     pub title: Title,
+    /// The body in Markdown, as its template rendered it, before it is
+    /// cut.
+    pub markdown: String,
     /// The body, cut into the parts the destination takes, the first part
     /// first.
     pub parts: Vec<Text>,
@@ -154,6 +157,7 @@ impl Announcement {
             route,
             project: String::new(),
             title: Title::new(String::new()),
+            markdown: String::new(),
             parts: Vec::new(),
             thread: None,
             link: None,
@@ -287,6 +291,7 @@ pub fn announce(
         project: event.project().to_owned(),
         title,
         parts,
+        markdown: body,
         thread: thread
             .map(|thread| shortened(&thread, profile.limits.thread_name, profile.measure)),
         link,

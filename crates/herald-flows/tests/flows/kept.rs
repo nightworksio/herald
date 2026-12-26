@@ -6,7 +6,7 @@ use herald_config::{Config, Uses, load};
 use herald_core::{Board, Checks, PullKey, Reconciled, RepositoryKey, SourceName, Visibility};
 use herald_flows::{Connected, Ports, Stop, prepare};
 use herald_ports::Pulls;
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs, FakeSecrets};
 use jiff::Timestamp;
 use lunarlight_http::{Headers, Response};
 use serde_json::{Value, json};
@@ -107,7 +107,7 @@ fn queued_at(
     let secrets = FakeSecrets::default()
         .with("HERALD_GITHUB_TOKEN", "ghp_x")
         .with("HERALD_WEBHOOK", "hook-secret");
-    let prepared = pollster::block_on(prepare(config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(config, &secrets, &FakeMacs, Uses::Polls)).unwrap();
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(at);
     let ports = Ports {
@@ -116,7 +116,7 @@ fn queued_at(
         recorded: None,
         store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     pollster::block_on(herald_flows::queue(

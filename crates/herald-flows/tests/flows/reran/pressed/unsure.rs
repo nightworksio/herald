@@ -20,7 +20,7 @@ fn wrote(
         (config, store),
         script,
         (pressed, at),
-        (Some(held), &FakeSigner),
+        (Some(held), &FakeMacs),
     );
     (answer, seen.asked().iter().any(|name| name == WRITE))
 }

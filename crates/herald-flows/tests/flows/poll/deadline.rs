@@ -28,7 +28,7 @@ fn polled_with(
     script: &Script,
     budget: Budget<'_>,
 ) -> Sweep {
-    let prepared = pollster::block_on(prepare(config, secrets, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(config, secrets, &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let (entries, missed, refusing) = (
@@ -47,7 +47,7 @@ fn polled_with(
         }),
         store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget,
     };
     let heard = RefCell::new(Vec::new());

@@ -47,7 +47,7 @@ fn key(world: &World, made: &str) -> LinkKey {
 }
 
 fn link(key: &LinkKey, now: Timestamp) -> Link {
-    pollster::block_on(signed_link(&FakeSigner, key, now)).unwrap()
+    pollster::block_on(signed_link(&FakeMacs, key, now)).unwrap()
 }
 
 fn opened(world: &World, query: Option<&str>) -> Answered {
@@ -266,7 +266,7 @@ fn a_link_is_not_made_past_the_last_time_or_by_a_host_that_cannot_sign() {
         key: KEY.to_owned(),
     };
     assert!(
-        pollster::block_on(signed_link(&FakeSigner, &kept, Timestamp::MAX))
+        pollster::block_on(signed_link(&FakeMacs, &kept, Timestamp::MAX))
             .unwrap_err()
             .starts_with("a link made now cannot end: ")
     );

@@ -16,7 +16,7 @@ use herald_flows::{
 };
 use herald_ports::{Announcements, Positions};
 use herald_records::MemoryKeyring;
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner, FakeVerifier, ScriptedSockets};
+use herald_testing::{FakeClock, FakeMacs, FakeSecrets, FakeVerifier, ScriptedSockets};
 use lunarlight_clock::Timer;
 use lunarlight_http::{Headers, Http, HttpError, Request, Response, UnansweredKind};
 use lunarlight_socket::Received;
@@ -270,7 +270,7 @@ struct World {
 impl World {
     async fn new(kind: &str, answers: Answers, sockets: ScriptedSockets) -> Self {
         let config = config(kind);
-        let prepared = prepare(&config, &secrets(), &FakeSigner, Uses::Serves)
+        let prepared = prepare(&config, &secrets(), &FakeMacs, Uses::Serves)
             .await
             .unwrap();
         let connected = prepared.connect(|_| Ok::<_, ()>(answers.clone())).unwrap();
@@ -314,7 +314,7 @@ impl World {
             recorded: None,
             store: &self.store,
             clock: &clock,
-            signer: &FakeSigner,
+            signer: &FakeMacs,
             budget: herald_flows::Budget::UNBOUNDED,
         };
         let keys = keys_in(&self.keyring);

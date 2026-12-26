@@ -2,7 +2,7 @@ use herald_config::Config;
 use herald_core::{Event, FilterKey, RouteId, SourceName, Visibility};
 use herald_flows::{Ports, announce, prepare};
 use herald_ports::{Heard, Noted, Passed};
-use herald_testing::{FakeClock, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs};
 
 use crate::harness::*;
 
@@ -12,7 +12,7 @@ fn heard(config: &Config, event: &Event) -> Vec<Noted> {
     let prepared = pollster::block_on(prepare(
         config,
         &secrets(),
-        &FakeSigner,
+        &FakeMacs,
         herald_config::Uses::Polls,
     ))
     .unwrap();
@@ -27,7 +27,7 @@ fn heard(config: &Config, event: &Event) -> Vec<Noted> {
         recorded: None,
         store: &store,
         clock: &FakeClock::at(NOON),
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     let announced = pollster::block_on(announce(

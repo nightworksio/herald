@@ -18,7 +18,7 @@ use serde_json::{Map, Value, json};
 
 use crate::interactions::{Interactions, Via};
 use crate::matrix::{MARKUP, MATRIX};
-use crate::read::{UNNAMED, error_text, json, waited};
+use crate::read::{UNNAMED, error_text, json, text, waited};
 use crate::request::{BUTTON, CLIENT, HTML, MESSAGE, THREAD, segment};
 
 /// How a Matrix destination takes and answers commands.
@@ -225,10 +225,6 @@ impl fmt::Display for UnreadTransaction {
 /// a name after it.
 fn named(id: &str, sigil: char) -> bool {
     id.strip_prefix(sigil).is_some_and(|name| !name.is_empty())
-}
-
-fn text<'a>(value: &'a Value, key: &str) -> Option<&'a str> {
-    value.get(key).and_then(Value::as_str)
 }
 
 impl Interacting {
@@ -571,7 +567,7 @@ impl Interacting {
             }),
         };
         let drawn: String = digest(&replying.event).chars().take(32).collect();
-        let Ok(room) = crate::request::segment(&replying.room) else {
+        let Ok(room) = segment(&replying.room) else {
             return Vec::new();
         };
         parts

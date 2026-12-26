@@ -4,7 +4,7 @@
 
 use herald_config::Uses;
 use herald_flows::{codeowners, prepare};
-use herald_testing::FakeSigner;
+use herald_testing::FakeMacs;
 
 use super::loaded;
 use crate::harness::{Script, secrets};
@@ -51,8 +51,7 @@ token = { secret = "HERALD_FORGE_TOKEN" }
         ),
     ]);
     let secrets = secrets().with("HERALD_FORGE_TOKEN", "t");
-    let prepared =
-        pollster::block_on(prepare(&config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(&config, &secrets, &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let found = pollster::block_on(codeowners(&config, &connected, jiff::Timestamp::UNIX_EPOCH));
     assert_eq!(found.notes.len(), 4, "{:?}", found.notes);
@@ -98,8 +97,7 @@ token = { secret = "HERALD_FORGE_TOKEN" }
         "* @org/web\n",
     )]);
     let secrets = secrets().with("HERALD_FORGE_TOKEN", "t");
-    let prepared =
-        pollster::block_on(prepare(&config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(&config, &secrets, &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let found = pollster::block_on(codeowners(&config, &connected, jiff::Timestamp::UNIX_EPOCH));
     assert_eq!(found.notes, Vec::<String>::new());

@@ -24,7 +24,7 @@
         "headers": {
           "Authorization": "Bearer [REDACTED:HERALD_MATRIX_TOKEN]",
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)",
-          "Content-Type": "application/json"
+          "Content-Type": "application/json; charset=utf-8"
         },
         "body": {
           "pinned": [
@@ -115,7 +115,7 @@
         "headers": {
           "Authorization": "Bearer [REDACTED:HERALD_MATRIX_TOKEN]",
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)",
-          "Content-Type": "application/json"
+          "Content-Type": "application/json; charset=utf-8"
         },
         "body": {
           "pinned": [

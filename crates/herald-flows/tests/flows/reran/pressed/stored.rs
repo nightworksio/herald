@@ -142,7 +142,7 @@ fn keep_under(
 ) {
     let bound = ApproveToken::bound(&ada(), owner);
     let sealed = pollster::block_on(herald_ports::sealed_with(
-        &FakeSigner,
+        &FakeMacs,
         &lunarlight_secret::Secret::named(KEY, key),
         Sealing::new("herald approve token", bound.as_bytes()),
         token.as_bytes(),
@@ -185,7 +185,7 @@ fn served_over(
 }
 
 type Served<'a> =
-    Serving<'a, Failing, FakeClock, FakeSigner, FakeVerifier, Script, Script, MemoryKeyring>;
+    Serving<'a, Failing, FakeClock, FakeMacs, FakeVerifier, Script, Script, MemoryKeyring>;
 
 /// What `act` makes of herald's server under `config` over `store`,
 /// reaching `script`, at `at`, taking presses where `takes`.
@@ -206,7 +206,7 @@ fn serving_over<T>(
     act: impl FnOnce(&Served<'_>) -> T,
 ) -> T {
     let prepared =
-        pollster::block_on(prepare(prepared, &keyed(), &FakeSigner, Uses::Serves)).unwrap();
+        pollster::block_on(prepare(prepared, &keyed(), &FakeMacs, Uses::Serves)).unwrap();
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(at);
     let ports = Ports {
@@ -215,7 +215,7 @@ fn serving_over<T>(
         recorded: None,
         store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget::UNBOUNDED,
     };
     let keyring = MemoryKeyring::new(8);
@@ -309,7 +309,7 @@ fn answered_with(config: &Config, store: &Failing, script: &Script, stage: Stage
         (config, store),
         script,
         (&review(stage), NOON),
-        (Some(keyed()), &FakeSigner),
+        (Some(keyed()), &FakeMacs),
     )
 }
 

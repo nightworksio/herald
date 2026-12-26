@@ -75,7 +75,7 @@ fn a_confirm_press_whose_source_is_unreached_whose_token_does_not_open_or_whose_
         ((&renamed(&paged_text()), &config), &store),
         &none,
         (&review(Stage::Confirmed), NOON),
-        (Some(keyed()), &FakeSigner),
+        (Some(keyed()), &FakeMacs),
     );
     assert!(
         unreached.said.contains("no forge source of this config"),

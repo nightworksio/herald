@@ -1,4 +1,5 @@
 use herald_core::{PinLookups, ReadBack, SecretRef, Symbols, WaitOptions};
+use lunarlight_chat::MOST_PLACE_BYTES;
 
 use crate::interactions::Interactions;
 use schemars::JsonSchema;
@@ -40,17 +41,21 @@ pub struct RouteOptions {
 }
 
 impl RouteOptions {
-    /// Whether the room is written as a room id.
+    /// Whether the room is written as a room id: `!`, a local part, `:` and
+    /// a server, in printable ASCII and at most as many bytes as a request
+    /// may name.
     ///
     /// # Errors
     ///
     /// When it is not, naming the fix.
     pub fn check(&self) -> Result<(), String> {
-        let sound = self
-            .room
-            .strip_prefix('!')
-            .and_then(|rest| rest.split_once(':'))
-            .is_some_and(|(local, server)| !local.is_empty() && !server.is_empty());
+        let sound = self.room.len() <= MOST_PLACE_BYTES
+            && self.room.bytes().all(|byte| byte.is_ascii_graphic())
+            && self
+                .room
+                .strip_prefix('!')
+                .and_then(|rest| rest.split_once(':'))
+                .is_some_and(|(local, server)| !local.is_empty() && !server.is_empty());
         if sound {
             Ok(())
         } else {

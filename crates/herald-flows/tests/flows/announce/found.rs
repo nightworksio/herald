@@ -2,7 +2,7 @@ use herald_config::{Config, Uses};
 use herald_core::{Event, Identity, Key, RouteId, SourceName};
 use herald_flows::{Outcome, Ports, announce, prepare};
 use herald_ports::Ledger;
-use herald_testing::{FakeClock, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs};
 use jiff::{SignedDuration, Timestamp};
 
 use crate::harness::*;
@@ -24,8 +24,7 @@ fn announced_under(
     event: &Event,
     days: i32,
 ) -> Outcome {
-    let prepared =
-        pollster::block_on(prepare(config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(config, &secrets(), &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(later(days));
     let ports = Ports {
@@ -34,7 +33,7 @@ fn announced_under(
         recorded: None,
         store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     let mut announced = pollster::block_on(announce(

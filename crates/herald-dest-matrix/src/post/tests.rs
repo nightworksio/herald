@@ -1,7 +1,13 @@
-use herald_core::{OfferId, Offered, Target, Verb};
+use herald_core::{Entry, OfferId, Offered, Step, Target, Verb, convert};
 use jiff::SignedDuration;
 
-use super::*;
+use super::{Acts, Announcement, Matrix, Value, commands};
+
+fn content(matrix: &Matrix, announcement: &Announcement) -> Value {
+    let entry = Entry::new(announcement.key);
+    let request = matrix.request(&Step::Post, announcement, &entry).unwrap();
+    serde_json::from_slice(&request.body).unwrap()
+}
 
 #[test]
 fn each_offered_button_is_named_as_the_command_that_presses_it() {
@@ -26,21 +32,18 @@ fn a_post_of_a_destination_taking_commands_names_those_that_press_its_buttons() 
         )
     };
     let commanded = matrix().commanding("!h", herald_core::Wording::default());
-    let content = announcement_content(&commanded, &announcement);
+    let shown = content(&commanded, &announcement);
     let told =
         "To act on it, reply to this post with !h rerun, !h snooze 1d, !h snooze 1w, !h dequeue.";
+    assert!(shown["body"].as_str().unwrap().ends_with(told), "{shown}");
     assert!(
-        content["body"].as_str().unwrap().ends_with(told),
-        "{content}"
-    );
-    assert!(
-        content["formatted_body"]
+        shown["formatted_body"]
             .as_str()
             .unwrap()
             .contains("!h dequeue"),
-        "{content}"
+        "{shown}"
     );
-    let silent = announcement_content(&matrix(), &announcement);
+    let silent = content(&matrix(), &announcement);
     assert!(
         !silent["body"].as_str().unwrap().contains("To act"),
         "{silent}"

@@ -10,7 +10,7 @@ use herald_core::{
 };
 use herald_flows::{Budget, Connected, Ports, Requests, Stop, prepare};
 use herald_ports::{Cursors, Pulls};
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs, FakeSecrets};
 use lunarlight_http::{Headers, Response};
 use serde_json::{Value, json};
 
@@ -154,7 +154,7 @@ fn queued_within(
     let secrets = FakeSecrets::default()
         .with("HERALD_GITHUB_TOKEN", "ghp_x")
         .with("HERALD_WEBHOOK", "hook-secret");
-    let prepared = pollster::block_on(prepare(config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(config, &secrets, &FakeMacs, Uses::Polls)).unwrap();
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
@@ -163,7 +163,7 @@ fn queued_within(
         recorded: None,
         store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget {
             requests: most.map(|most| Requests {
                 made: script.made(),

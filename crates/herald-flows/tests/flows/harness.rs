@@ -13,7 +13,7 @@ use herald_ports::{
     Announcements, Cursors, Deliveries, Held, Inboxes, Keeper, Ledger, Notes, Pins, Positions,
     Schedules, Store, StoreError, Subscriptions, Version, Versioned, Written,
 };
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner, FakeStore};
+use herald_testing::{FakeClock, FakeMacs, FakeSecrets, FakeStore, fake_mac};
 use jiff::Timestamp;
 use lunarlight_http::Http;
 
@@ -182,7 +182,7 @@ pub(crate) async fn run_within<S: Store, H: Http + Clone>(
     version: &str,
     run: &str,
 ) -> Vec<Announced> {
-    let prepared = prepare(config, &secrets(), &FakeSigner, Uses::Polls)
+    let prepared = prepare(config, &secrets(), &FakeMacs, Uses::Polls)
         .await
         .unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(http.clone())).unwrap();
@@ -192,7 +192,7 @@ pub(crate) async fn run_within<S: Store, H: Http + Clone>(
         recorded: None,
         store,
         clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget,
     };
     announce(
@@ -882,19 +882,18 @@ impl Keeper for Failing {
 }
 
 pub(crate) fn marks() -> String {
-    let route = herald_core::Marker::of(&fake_mac(&herald_core::Marker::route_message(
+    let route = herald_core::Marker::of(&marking(&herald_core::Marker::route_message(
         &RouteId::new("releases"),
     )));
     let key = Key::derive(&RouteId::new("releases"), &Identity::new("github.com/1/v1"));
-    let announcement = herald_core::Marker::of(&fake_mac(&herald_core::Marker::message(&key)));
+    let announcement = herald_core::Marker::of(&marking(&herald_core::Marker::message(&key)));
     format!("{route}.{announcement}")
 }
 
-pub(crate) fn fake_mac(message: &[u8]) -> Vec<u8> {
-    let derived = lunarlight_crypto::encode_hex(
-        &[b"HmacSha256", &b"hunter2"[..], b"herald/marker-key/v1"].join(&b'|'),
-    );
-    [b"HmacSha256", derived.as_bytes(), message].join(&b'|')
+/// The MAC of `message` under the marker key the token derives.
+fn marking(message: &[u8]) -> Vec<u8> {
+    let derived = lunarlight_crypto::encode_hex(&fake_mac(b"hunter2", b"herald/marker-key/v1"));
+    fake_mac(derived.as_bytes(), message)
 }
 
 /// A store that answers every call with the same error.
