@@ -68,7 +68,7 @@ fn decided_of(config: &Config, connected: &Connected<Script>) -> Vec<(Slot, Stri
         recorded: None,
         store: &healthy(),
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     let board = pollster::block_on(queue(
@@ -83,7 +83,7 @@ fn decided_of(config: &Config, connected: &Connected<Script>) -> Vec<(Slot, Stri
 
 /// The models of `config` reached with `secrets` through `script`.
 fn connected(config: &Config, secrets: &FakeSecrets, script: &Script) -> Connected<Script> {
-    let prepared = pollster::block_on(prepare(config, secrets, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(config, secrets, &FakeMacs, Uses::Polls)).unwrap();
     prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap()
 }
 

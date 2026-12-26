@@ -11,6 +11,7 @@ use herald_dest_teams::{
 };
 use herald_kinds::{DestinationConfig, DestinationKind, Fault, Placing};
 use herald_testing::sample;
+use herald_testing::sample::in_two;
 use jiff::Timestamp;
 use lunarlight_http::{Headers, Http, HttpError, Request, Response};
 use lunarlight_secret::Secret;
@@ -67,7 +68,7 @@ fn mentioning(after: Vec<Vec<String>>) -> Announcement {
         ],
         mentioned_after: after,
         acts: None,
-        ..sample::announcement()
+        ..in_two(bot_profile(false).limits.text)
     }
 }
 

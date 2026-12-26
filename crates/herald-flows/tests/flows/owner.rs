@@ -5,7 +5,7 @@ use herald_core::{Listing, Membership, SourceName};
 use herald_flows::{Budget, Remembered, Requests, Stop, Sweep, Swept, poll, prepare};
 use herald_ports::Cursors;
 use herald_sources_forge::{ForgeSource, SourceOptions};
-use herald_testing::{FakeClock, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs};
 use jiff::{SignedDuration, Timestamp};
 use serde_json::json;
 
@@ -98,8 +98,7 @@ fn polled_within(
     at: Timestamp,
     most: Option<usize>,
 ) -> Vec<Swept> {
-    let prepared =
-        pollster::block_on(prepare(config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(config, &secrets(), &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let ports = herald_flows::Ports {
         streams: &herald_ports::Unstreamed,
@@ -107,7 +106,7 @@ fn polled_within(
         recorded: None,
         store,
         clock: &FakeClock::at(at),
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget {
             requests: most.map(|most| Requests {
                 made: script.made(),

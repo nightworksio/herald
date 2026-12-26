@@ -6,7 +6,7 @@ use herald_flows::{
     Tier, doctor, online, prepare, secrets, trial,
 };
 use herald_testing::FakeClock;
-use herald_testing::{FakeSecrets, FakeSigner};
+use herald_testing::{FakeMacs, FakeSecrets};
 use jiff::SignedDuration;
 
 use crate::harness::*;
@@ -443,7 +443,7 @@ fn online_each_route_s_platform_is_asked_and_its_answers_named_once_per_destinat
     let prepared = pollster::block_on(prepare(
         &configured,
         &crate::harness::secrets(),
-        &FakeSigner,
+        &FakeMacs,
         Uses::Polls,
     ))
     .unwrap();
@@ -456,7 +456,7 @@ fn online_each_route_s_platform_is_asked_and_its_answers_named_once_per_destinat
         (
             pollster::block_on(online(
                 &connected,
-                (&FakeSigner, crate::harness::NOON),
+                (&FakeMacs, crate::harness::NOON),
                 (
                     &herald_ports::Unstreamed,
                     &herald_testing::FakeClock::at(crate::harness::NOON),
@@ -556,7 +556,7 @@ body = "{{ event.body }}"
     );
     let given = FakeSecrets::default().with("T", "token");
     let prepared =
-        pollster::block_on(prepare(&configured, &given, &FakeSigner, Uses::Polls)).unwrap();
+        pollster::block_on(prepare(&configured, &given, &FakeMacs, Uses::Polls)).unwrap();
     let script = Script::answering(&[
         ("/api/v1/accounts/verify_credentials", 200, "{}"),
         (
@@ -570,7 +570,7 @@ body = "{{ event.body }}"
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let findings = pollster::block_on(online(
         &connected,
-        (&FakeSigner, crate::harness::NOON),
+        (&FakeMacs, crate::harness::NOON),
         (
             &herald_ports::Unstreamed,
             &herald_testing::FakeClock::at(crate::harness::NOON),
@@ -593,8 +593,7 @@ body = "{{ event.body }}"
 fn tried(configured: &Config, script: &Script) -> Vec<herald_flows::Tried> {
     let given =
         crate::harness::secrets().with("HERALD_ACTIVITYPUB_KEY", &herald_testing::rsa_pem(1));
-    let prepared =
-        pollster::block_on(prepare(configured, &given, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(configured, &given, &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let store = healthy();
     let ports = Ports {
@@ -603,7 +602,7 @@ fn tried(configured: &Config, script: &Script) -> Vec<herald_flows::Tried> {
         recorded: None,
         store: &store,
         clock: &FakeClock::at(NOON),
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     pollster::block_on(trial(configured, &connected, &ports, "doctor"))
@@ -675,14 +674,14 @@ fn listed_online(config: &Config, script: &Script) -> Findings {
     let prepared = pollster::block_on(prepare(
         config,
         &crate::harness::secrets(),
-        &FakeSigner,
+        &FakeMacs,
         Uses::Polls,
     ))
     .unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let mut findings = pollster::block_on(online(
         &connected,
-        (&FakeSigner, crate::harness::NOON),
+        (&FakeMacs, crate::harness::NOON),
         (
             &herald_ports::Unstreamed,
             &herald_testing::FakeClock::at(crate::harness::NOON),

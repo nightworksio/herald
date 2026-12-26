@@ -368,7 +368,7 @@ fn a_recall_through_a_destination_that_no_longer_edits_is_skipped_and_kept() {
     let prepared = pollster::block_on(herald_flows::prepare(
         &config,
         &secrets,
-        &herald_testing::FakeSigner,
+        &herald_testing::FakeMacs,
         herald_config::Uses::Polls,
     ))
     .unwrap();
@@ -380,7 +380,7 @@ fn a_recall_through_a_destination_that_no_longer_edits_is_skipped_and_kept() {
         recorded: None,
         store: &store,
         clock: &clock,
-        signer: &herald_testing::FakeSigner,
+        signer: &herald_testing::FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     let swept = pollster::block_on(herald_flows::report(&config, &connected, &ports, "r1"));
@@ -395,9 +395,9 @@ fn a_recall_through_a_destination_that_no_longer_edits_is_skipped_and_kept() {
 
 #[test]
 fn recall_s_text_holds_no_symbol() {
-    let symbols = ['✔', '☐', '≈', '»'];
+    let symbols = ['✔', '☐', '═', '»'];
     let set = plain_with(
-        "symbols = { done = \"✔\", todo = \"☐\", rule = \"≈\", bullet = \"»\" }",
+        "symbols = { done = \"✔\", todo = \"☐\", rule = \"═\", bullet = \"»\" }",
         LOBBY,
     );
     let edited = Script::answering(&[EDITED]);

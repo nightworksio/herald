@@ -1,30 +1,33 @@
 //! A Bot Framework bot: it signs in with its app registration's client
 //! secret for a token held in memory alone, then posts, replies, edits and
-//! deletes through its service URL (ADR-0093).
+//! deletes through its service URL (ADR-0093), each request written and
+//! each answer read by `lunarlight_chat`.
 
 use std::fmt;
 use std::future::ready;
 use std::sync::Arc;
 
+use herald_chat::{Cuts, Untaken, acted, kept, limits, sent};
 use herald_core::itself::USER_AGENT;
 use herald_core::{
-    ActLine, Announcement, Declined, Entry, Facts, Phrase, Sent, Step, Waits, Wording, status,
+    ActLine, Announcement, Declined, Entry, Phrase, Profile, Sent, Step, Waits, Wording, unreserved,
 };
 use herald_kinds::{Probe, Telling};
 use herald_oauth::microsoft::{App, LIFETIME, SIGN_IN};
 use herald_oauth::{Held, Service};
-use herald_ports::{Answered as _, Answering as _, Asking as _, Unread};
+use herald_ports::{Answered as _, Answering as _, Unread};
 use jiff::Timestamp;
+use lunarlight_chat::{Act, Posted, Target, Thread, Vendor};
 use lunarlight_http::{DynHttp, Method, Request, Response};
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_url::Url;
 use serde_json::Value;
 
-use crate::card::{Measured, Offers, announced, answer, chunk, of_part};
+use crate::card::{self, Offers, answer, fitted, mentioning};
 use crate::cloud::Hosts;
 use crate::options::RouteOptions;
 use crate::request::JSON;
-use crate::teams::{TEAMS, said};
+use crate::teams::{TEAMS, bot_profile};
 
 /// The most bytes a bot's message holds, counted as UTF-16: 80 KB, read
 /// as thousands of bytes, the size Microsoft says guarantees delivery
@@ -42,6 +45,9 @@ pub(crate) const SERVICE: Service = Service {
 
 /// What doctor says of a route whose parts reply in their post's thread.
 pub(crate) const PREVIEW: &str = "its overflow parts reply in the post's thread through replyChains, which Microsoft marks as a preview (https://learn.microsoft.com/en-us/microsoftteams/platform/bots/how-to/conversations/agent-chat-threads); leave threads unset to post each part on its own";
+
+/// Where a conversation takes each message, under its URL.
+const ACTIVITIES: &str = "/activities";
 
 const fn cannot(what: &'static str) -> Declined {
     Declined::Cannot {
@@ -66,6 +72,7 @@ pub struct Bot {
     wording: Wording,
     bases: Vec<String>,
     held: Arc<Held>,
+    cuts: Cuts,
 }
 
 impl PartialEq for Bot {
@@ -132,6 +139,7 @@ impl Bot {
             wording: Wording::default(),
             bases,
             held: Arc::default(),
+            cuts: Cuts::default(),
         }
     }
 
@@ -216,93 +224,166 @@ impl Bot {
         ))
     }
 
-    /// The URL of the message `id`, as an earlier step recorded it.
-    fn activity(&self, id: Option<&str>) -> Result<String, Declined> {
-        let id = id.ok_or(Declined::Missing("the message"))?;
-        let id = Declined::segment(id, "message's id")?;
-        self.conversation_url(&format!("/activities/{id}"))
+    /// Its conversation held to `profile`, each later message a reply in the
+    /// first's thread where it replies in threads; one whose conversation is
+    /// itself a thread posts every message into it. It writes a stand-in for
+    /// the token, which [`Bot::exchanged`] replaces.
+    fn target(&self, profile: &Profile) -> Result<Target, Untaken> {
+        Declined::segment(&self.conversation, "route's conversation")?;
+        let target = Target::teams_bot(
+            &self.service,
+            Secret::stand_in(SERVICE.token),
+            &self.conversation,
+        )?
+        .identified(USER_AGENT)
+        .limits(limits(profile).message(BOT_MESSAGE));
+        Ok(if self.threads {
+            target.clone().threaded().unwrap_or(target)
+        } else {
+            target
+        })
     }
 
-    fn sent(method: Method, url: String, card: Option<&Value>) -> Result<Request, String> {
-        let request = Request::new(method, SecretText::plain(url)).identified(USER_AGENT);
-        match card {
+    /// `announcement` cut into the messages it posts, held to `profile`,
+    /// with none for the members mentioned after its parts.
+    pub(crate) fn thread(
+        &self,
+        announcement: &Announcement,
+        profile: &Profile,
+    ) -> Result<Arc<Thread>, Untaken> {
+        self.cut(&self.target(profile)?, announcement, profile)
+    }
+
+    fn cut(
+        &self,
+        target: &Target,
+        announcement: &Announcement,
+        profile: &Profile,
+    ) -> Result<Arc<Thread>, Untaken> {
+        card::thread(&self.cuts, target, announcement, profile, self.offers())
+    }
+
+    /// The request posting `card` as `method` to `path` under its
+    /// conversation.
+    fn carded(&self, method: Method, path: &str, card: &Value) -> Result<Request, Untaken> {
+        let url = self.conversation_url(path)?;
+        let body = fitted(card.to_string(), BOT_MESSAGE).map_err(Untaken::Unwritten)?;
+        Ok(Request::new(method, SecretText::plain(url))
+            .identified(USER_AGENT)
+            .header("Content-Type", SecretText::plain(JSON))
+            .body(body))
+    }
+
+    /// The card of message `index` of `announcement`, where it is none of
+    /// `thread`'s: the members of the list mentioned after its parts there.
+    fn after(&self, announcement: &Announcement, thread: &Thread, index: usize) -> Option<Value> {
+        let after = index.checked_sub(thread.len())?;
+        let users = announcement
+            .mentioned_after
+            .get(after)
+            .map_or(&[][..], Vec::as_slice);
+        Some(mentioning(users, self.wording.mentioned()))
+    }
+
+    /// The request posting message `index` of `announcement`, in the thread
+    /// of its post `root` where it replies in threads.
+    fn posting(
+        &self,
+        (announcement, index): (&Announcement, u32),
+        root: Option<Posted>,
+        profile: &Profile,
+    ) -> Result<Request, Untaken> {
+        let target = self.target(profile)?;
+        let thread = self.cut(&target, announcement, profile)?;
+        let index = usize::try_from(index).unwrap_or(usize::MAX);
+        let Some(card) = self.after(announcement, &thread, index) else {
+            return Ok(target.request(&thread, index, root.as_slice())?);
+        };
+        let root = root.filter(|_| target.is_threaded());
+        let path = match root.as_ref().and_then(Posted::id) {
+            Some(root) => format!("/replyChains/{}", unreserved(root)),
+            None => ACTIVITIES.to_owned(),
+        };
+        self.carded(Method::Post, &path, &card)
+    }
+
+    /// The request editing `message`, message `index` of `announcement`.
+    fn editing(
+        &self,
+        (announcement, index): (&Announcement, u32),
+        message: &Posted,
+        profile: &Profile,
+    ) -> Result<Request, Untaken> {
+        let target = self.target(profile)?;
+        let thread = self.cut(&target, announcement, profile)?;
+        let index = usize::try_from(index).unwrap_or(usize::MAX);
+        match self.after(announcement, &thread, index) {
+            None => Ok(target.edit(&thread, index, message)?),
             Some(card) => {
-                let body = Measured::Utf16(BOT_MESSAGE).fitted(card.to_string())?;
-                Ok(request
-                    .header("Content-Type", SecretText::plain(JSON))
-                    .body(body))
+                let id = unreserved(message.id().unwrap_or_default());
+                self.carded(Method::Put, &format!("{ACTIVITIES}/{id}"), &card)
             }
-            None => Ok(request),
         }
     }
 
-    /// The request for `step` of `announcement`, its token not yet sent;
-    /// why the bot cannot take it otherwise.
+    /// The request for `step` of `announcement`, held to `profile`, its
+    /// token not yet sent; why the bot cannot take it otherwise.
     pub(crate) fn request(
         &self,
-        step: &Step,
-        announcement: &Announcement,
-        entry: &Entry,
-    ) -> Result<Request, String> {
-        let (method, url, card) = match step {
-            Step::Post => (
-                Method::Post,
-                self.conversation_url("/activities"),
-                Some(announced(announcement, self.offers())),
-            ),
-            Step::Chunk(index) if self.threads => {
-                let root = entry
-                    .message(&Step::Post)
-                    .ok_or(Declined::Missing("the announcement's message"))
-                    .and_then(|root| Declined::segment(root, "announcement's message id"));
-                (
-                    Method::Post,
-                    root.and_then(|root| self.conversation_url(&format!("/replyChains/{root}"))),
-                    Some(chunk(announcement, *index, self.offers())),
-                )
+        (step, announcement, entry): (&Step, &Announcement, &Entry),
+        profile: &Profile,
+    ) -> Result<Request, Untaken> {
+        match step {
+            Step::Post => self.posting((announcement, 0), None, profile),
+            Step::Chunk(index) => {
+                let root = if self.threads {
+                    Some(recorded(
+                        entry.message(&Step::Post),
+                        "the announcement's message",
+                        "announcement's message id",
+                    )?)
+                } else {
+                    None
+                };
+                self.posting((announcement, *index), root, profile)
             }
-            Step::Chunk(index) => (
-                Method::Post,
-                self.conversation_url("/activities"),
-                Some(chunk(announcement, *index, self.offers())),
-            ),
-            Step::Edit { part, .. } => (
-                Method::Put,
-                self.activity(entry.part(*part)),
-                Some(of_part(announcement, *part, self.offers())),
-            ),
-            Step::Delete(part) => (Method::Delete, self.activity(entry.part(*part)), None),
-            Step::Crosspost => return Err(cannot("crosspost").to_string()),
+            Step::Edit { part, .. } => {
+                let message = recorded(entry.part(*part), "the message", "message's id")?;
+                self.editing((announcement, *part), &message, profile)
+            }
+            Step::Delete(part) => {
+                let message = recorded(entry.part(*part), "the message", "message's id")?;
+                Ok(self.target(profile)?.delete(&message)?)
+            }
+            Step::Crosspost => Err(cannot("crosspost").into()),
             Step::OpenThread | Step::Rename(_) => {
-                return Err(cannot("open a thread; its replies are the thread").to_string());
+                Err(cannot("open a thread; its replies are the thread").into())
             }
-            Step::Pin | Step::Unpin => return Err(cannot("pin").to_string()),
+            Step::Pin | Step::Unpin => Err(cannot("pin").into()),
             Step::Deliver(_) | Step::Deliveries | Step::Updates(_) | Step::Deletes => {
-                return Err(cannot("deliver to an inbox").to_string());
+                Err(cannot("deliver to an inbox").into())
             }
-        };
-        let url = url.map_err(|declined| declined.to_string())?;
-        Self::sent(method, url, card.as_ref())
+        }
     }
 
     /// The request posting the line `telling` tells: a reply in its post's
     /// thread through `replyChains`, or a message of its own in the
     /// channel, as its line says; none where it says neither (ADR-0108).
-    pub(crate) fn told(&self, telling: &Telling<'_>) -> Option<Result<Request, String>> {
-        let url = match telling.line {
+    pub(crate) fn told(&self, telling: &Telling<'_>) -> Option<Result<Request, Untaken>> {
+        let path = match telling.line {
             ActLine::Thread => Declined::segment(telling.post, "post's id")
-                .and_then(|post| self.conversation_url(&format!("/replyChains/{post}"))),
-            ActLine::Channel => self.conversation_url("/activities"),
+                .map(|post| format!("/replyChains/{post}")),
+            ActLine::Channel => Ok(ACTIVITIES.to_owned()),
             ActLine::Reply | ActLine::None => return None,
         };
-        Some(
-            url.map_err(|declined| declined.to_string())
-                .and_then(|url| Self::sent(Method::Post, url, Some(&answer(telling.text.body())))),
-        )
+        Some(self.target(&bot_profile(self.threads)).and_then(|_| {
+            let path = path?;
+            self.carded(Method::Post, &path, &answer(telling.text.body()))
+        }))
     }
 
-    /// Sends `step` of `announcement` at `now`, signing in first where it
-    /// holds no token, and reads Teams' answer.
+    /// Sends `step` of `announcement`, held to `profile`, at `now`, signing
+    /// in first where it holds no token, and reads Teams' answer.
     ///
     /// # Errors
     ///
@@ -311,15 +392,19 @@ impl Bot {
         &self,
         http: &dyn DynHttp,
         (step, announcement, entry): (&Step, &Announcement, &Entry),
-        now: Timestamp,
-        waits: Waits,
+        profile: &Profile,
+        (now, waits): (Timestamp, Waits),
     ) -> Result<Sent, Unread> {
-        self.posted(http, self.request(step, announcement, entry), (now, waits))
-            .await
+        let request = self.request((step, announcement, entry), profile);
+        Ok(match self.exchanged(http, request, (now, waits)).await? {
+            Ok(answer) => self.read(step, &answer, waits),
+            Err(unsent) => unsent,
+        })
     }
 
-    /// Sends `request` at `now`, signing in first where it holds no token,
-    /// and reads Teams' answer; the refusal where there is no request.
+    /// Sends `request`, which posts a message, at `now`, signing in first
+    /// where it holds no token, and reads Teams' answer; the refusal where
+    /// there is no request.
     ///
     /// # Errors
     ///
@@ -327,18 +412,51 @@ impl Bot {
     pub(crate) async fn posted(
         &self,
         http: &dyn DynHttp,
-        request: Result<Request, String>,
+        request: Result<Request, Untaken>,
         (now, waits): (Timestamp, Waits),
     ) -> Result<Sent, Unread> {
+        Ok(match self.exchanged(http, request, (now, waits)).await? {
+            Ok(answer) => self.read(&Step::Post, &answer, waits),
+            Err(unsent) => unsent,
+        })
+    }
+
+    /// What Teams answers `request`, sent at `now` with the bot's token in
+    /// place of any other; what is recorded of it where it is not sent: the
+    /// refusal where there is no request, and what the sign-in says where it
+    /// gives no token.
+    async fn exchanged(
+        &self,
+        http: &dyn DynHttp,
+        request: Result<Request, Untaken>,
+        (now, waits): (Timestamp, Waits),
+    ) -> Result<Result<Response, Sent>, Unread> {
         let request = match request {
             Ok(request) => request,
-            Err(refusal) => return Ok(Sent::Refused(refusal)),
+            Err(untaken) => return Ok(Err(untaken.into())),
         };
         let token = match self.token(http, now, waits).await? {
             Ok(token) => token,
-            Err(unsigned) => return Ok(unsigned),
+            Err(unsigned) => return Ok(Err(unsigned)),
         };
-        Ok(read(&http.send_boxed(request.bearing(token)).await?, waits))
+        let request = request.replacing(
+            "Authorization",
+            SecretText::plain("Bearer ").and_secret(token),
+        );
+        Ok(Ok(http.send_boxed(request).await?))
+    }
+
+    /// What `answer` to `step` says: a wait where Teams asks for one, 412
+    /// among them, as Microsoft says to retry it; the message it made where
+    /// it took the request, and none for a deletion, which a message already
+    /// gone takes too; why it refused it otherwise
+    /// (<https://learn.microsoft.com/en-us/microsoftteams/platform/bots/how-to/rate-limit>).
+    fn read(&self, step: &Step, answer: &Response, waits: Waits) -> Sent {
+        self.target(&bot_profile(self.threads))
+            .map_or_else(Sent::from, |target| match step {
+                Step::Delete(_) => acted(step, target.read_act(Act::Delete, answer), waits),
+                _ => sent(target.read(answer), waits),
+            })
     }
 
     /// What its sign-in says of its app id and client secret, with
@@ -363,28 +481,14 @@ impl Bot {
     }
 }
 
-/// What an answer to the bot says: a wait where Teams asks for one, 412
-/// among them, as Microsoft says to retry it; the message it made where it
-/// took the request; why it refused it otherwise
-/// (<https://learn.microsoft.com/en-us/microsoftteams/platform/bots/how-to/rate-limit>).
-fn read(response: &Response, waits: Waits) -> Sent {
-    if response.status == status::PRECONDITION_FAILED {
-        return Sent::RetryAfter(response.waited().unwrap_or(waits.outage));
-    }
-    if let Some(failed) = response.failure(waits, None, TEAMS, || said(response)) {
-        return failed;
-    }
-    let message = serde_json::from_slice::<Value>(response.whole())
-        .ok()
-        .as_ref()
-        .and_then(|body| body.get("id"))
-        .and_then(Value::as_str)
-        .filter(|id| !id.is_empty())
-        .map(ToOwned::to_owned);
-    Sent::Landed(Facts {
-        message,
-        ..Facts::default()
-    })
+/// The message `id` an earlier step recorded; declined as `missing` where
+/// it recorded none, and as `what` where the id names nothing.
+fn recorded(
+    id: Option<&str>,
+    missing: &'static str,
+    what: &'static str,
+) -> Result<Posted, Untaken> {
+    kept(Vendor::Teams, id.ok_or(Declined::Missing(missing))?, what)
 }
 
 /// Whether `answer` is the Bot Framework's own error envelope, an

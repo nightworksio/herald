@@ -6,7 +6,7 @@
 use herald_config::{Config, Uses, load};
 use herald_core::{Board, Reason, Slot, Turn};
 use herald_flows::{Connected, Ports, PrepareError, Stop, keys, prepare, queue, report};
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs, FakeSecrets};
 use serde_json::json;
 
 use crate::harness::{Failing, Fault, NOON, POSTED, Script, described, healthy};
@@ -95,7 +95,7 @@ fn read(config: &Config, store: &Failing, script: &Script, asks: bool) -> Result
     let secrets = FakeSecrets::default()
         .with("HERALD_GITHUB_TOKEN", "ghp_x")
         .with("HERALD_TYPESAFE_KEY", "ts_x");
-    let prepared = pollster::block_on(prepare(config, &secrets, &FakeSigner, Uses::Polls))
+    let prepared = pollster::block_on(prepare(config, &secrets, &FakeMacs, Uses::Polls))
         .unwrap()
         .asking(asks);
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
@@ -106,7 +106,7 @@ fn read(config: &Config, store: &Failing, script: &Script, asks: bool) -> Result
         recorded: None,
         store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     pollster::block_on(queue(
@@ -223,7 +223,7 @@ fn a_sure_answer_among_the_options_moves_the_row_and_an_unsure_or_unknown_one_do
 #[test]
 fn a_model_whose_key_no_header_carries_stops_every_run_before_it_starts_and_doctor_names_it() {
     let doctored = |secrets: &FakeSecrets| {
-        pollster::block_on(keys(&config(false, ""), secrets, &FakeSigner)).mistakes
+        pollster::block_on(keys(&config(false, ""), secrets, &FakeMacs)).mistakes
     };
     assert_eq!(
         doctored(&FakeSecrets::default().with("HERALD_TYPESAFE_KEY", "ts_x")),
@@ -237,7 +237,7 @@ fn a_model_whose_key_no_header_carries_stops_every_run_before_it_starts_and_doct
         let Err(unsendable) = pollster::block_on(prepare(
             &config(false, ""),
             &secrets,
-            &FakeSigner,
+            &FakeMacs,
             Uses::Polls,
         )) else {
             panic!("the run stops");
@@ -427,7 +427,7 @@ fn no_model_is_asked_once_the_host_s_requests_are_spent() {
     let secrets = FakeSecrets::default()
         .with("HERALD_GITHUB_TOKEN", "ghp_x")
         .with("HERALD_TYPESAFE_KEY", "ts_x");
-    let prepared = pollster::block_on(prepare(&config, &secrets, &FakeSigner, Uses::Polls))
+    let prepared = pollster::block_on(prepare(&config, &secrets, &FakeMacs, Uses::Polls))
         .unwrap()
         .asking(true);
     let connected: Connected<Counting> = prepared
@@ -441,7 +441,7 @@ fn no_model_is_asked_once_the_host_s_requests_are_spent() {
         recorded: None,
         store: &store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget {
             requests: Some(herald_flows::Requests {
                 made: &MADE,
@@ -516,7 +516,7 @@ fn a_report_says_why_a_decision_was_not_had_to_a_route_that_may_see_the_reposito
             .with("HERALD_GITHUB_TOKEN", "ghp_x")
             .with("HERALD_TYPESAFE_KEY", "ts_x")
             .with("HERALD_DISCORD_TOKEN", "hunter2");
-        let prepared = pollster::block_on(prepare(&config, &secrets, &FakeSigner, Uses::Polls))
+        let prepared = pollster::block_on(prepare(&config, &secrets, &FakeMacs, Uses::Polls))
             .unwrap()
             .asking(true);
         let connected: Connected<Script> =
@@ -529,7 +529,7 @@ fn a_report_says_why_a_decision_was_not_had_to_a_route_that_may_see_the_reposito
             recorded: None,
             store: &store,
             clock: &clock,
-            signer: &FakeSigner,
+            signer: &FakeMacs,
             budget: herald_flows::Budget::UNBOUNDED,
         };
         pollster::block_on(report(&config, &connected, &ports, "r1"));

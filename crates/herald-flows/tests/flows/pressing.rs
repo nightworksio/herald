@@ -12,7 +12,7 @@ use herald_core::{
 };
 use herald_flows::{Answer, Outcome, Ports, announce, prepare, press};
 use herald_ports::Actions;
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs, FakeSecrets};
 use lunarlight_crypto::Signer;
 use lunarlight_rand::Random;
 
@@ -124,7 +124,7 @@ fn posted() -> Script {
 }
 
 fn announced(config: &Config, store: &Failing, script: &Script, event: &Event) -> Outcome {
-    announced_by(&FakeSigner, config, store, script, event)
+    announced_by(&FakeMacs, config, store, script, event)
 }
 
 fn announced_by<G: Signer + Random>(
@@ -134,8 +134,7 @@ fn announced_by<G: Signer + Random>(
     script: &Script,
     event: &Event,
 ) -> Outcome {
-    let prepared =
-        pollster::block_on(prepare(config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(config, &secrets(), &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
@@ -304,7 +303,7 @@ fn a_press_on_a_store_keeping_no_offers_is_answered_as_unavailable() {
 fn pressing(store: &Failing, people: &str, pressed: &Pressed, at: jiff::Timestamp) -> Answer {
     let config = config(people);
     let prepared =
-        pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Serves)).unwrap();
+        pollster::block_on(prepare(&config, &secrets(), &FakeMacs, Uses::Serves)).unwrap();
     let connected = prepared
         .connect(|_| Ok::<_, ()>(Script::default()))
         .unwrap();
@@ -314,7 +313,7 @@ fn pressing(store: &Failing, people: &str, pressed: &Pressed, at: jiff::Timestam
         recorded: None,
         store,
         clock: &FakeClock::at(at),
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     pollster::block_on(press((&config, &connected, &ports), None, pressed))
@@ -437,7 +436,7 @@ fn a_press_whose_offer_cannot_be_read_is_answered_as_unavailable_with_why_for_th
 fn pressed_entry(store: &Failing, people: &str, pressed: &Pressed) -> herald_core::Happening {
     let config = config(people);
     let prepared =
-        pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Serves)).unwrap();
+        pollster::block_on(prepare(&config, &secrets(), &FakeMacs, Uses::Serves)).unwrap();
     let connected = prepared
         .connect(|_| Ok::<_, ()>(Script::default()))
         .unwrap();
@@ -447,7 +446,7 @@ fn pressed_entry(store: &Failing, people: &str, pressed: &Pressed) -> herald_cor
         timer: None,
         store,
         clock: &FakeClock::at(NOON),
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
         recorded: Some(herald_flows::Recorded {
             run: herald_core::RunKind::Server,
@@ -554,8 +553,7 @@ body = "{{ event.body }}"
 "#;
     let config = crate::harness::loaded(text);
     let secrets = FakeSecrets::default().with("HERALD_MATRIX_TOKEN", "matrix-value");
-    let prepared =
-        pollster::block_on(prepare(&config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(&config, &secrets, &FakeMacs, Uses::Polls)).unwrap();
     let script = Script::answering(&[("", 200, r#"{"event_id":"$post"}"#)]);
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let store = healthy();
@@ -565,7 +563,7 @@ body = "{{ event.body }}"
         recorded: None,
         store: &store,
         clock: &FakeClock::at(NOON),
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     let announced = pollster::block_on(announce(

@@ -10,11 +10,13 @@ authors.workspace = true
 publish.workspace = true
 
 [dependencies]
+herald-chat.workspace = true
 herald-core.workspace = true
 herald-kinds.workspace = true
 herald-oauth.workspace = true
 herald-ports.workspace = true
 jiff.workspace = true
+lunarlight-chat.workspace = true
 lunarlight-http.workspace = true
 lunarlight-secret.workspace = true
 lunarlight-url.workspace = true

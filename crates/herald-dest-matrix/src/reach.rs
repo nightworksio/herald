@@ -1,18 +1,25 @@
 use std::future::ready;
 
+use herald_chat::settled;
 use herald_core::{Announcement, Chore, Delivery, Entry, Profile, Sent, Step};
 use herald_kinds::{Audience, Probe, Probing, Reach, Signing, Telling};
 use herald_ports::{Answering as _, Base, Boxed, DynMarkers, Unread};
 use lunarlight_http::{DynHttp, Response};
 
+use crate::asked::{cannot, landed};
 use crate::markers::MatrixMarkers;
 use crate::matrix::Matrix;
-use crate::read::{json, read, text};
-use crate::request::{cannot, told};
+use crate::read::{json, text};
+use crate::request::told;
+use crate::target::placed;
 
 impl Reach for Matrix {
     fn profile(&self) -> Profile {
         Self::profile(self)
+    }
+
+    fn parts(&self, announcement: &Announcement, _: &Delivery) -> u32 {
+        Self::parts(self, announcement)
     }
 
     fn base(&self) -> Base<'_> {
@@ -48,12 +55,12 @@ impl Reach for Matrix {
         telling: Telling<'a>,
     ) -> Option<Boxed<'a, Result<Sent, Unread>>> {
         let request = told(self, &telling)?;
-        Some(Box::pin(async move {
-            match request {
-                Ok(request) => Ok(read(self, &http.answer(request).await?)),
-                Err(declined) => Ok(Sent::Refused(declined.to_string())),
-            }
-        }))
+        let telling = async move {
+            let target = placed(self)?;
+            let response = http.answer(request?).await?;
+            Ok(landed(&target, &response, self.waits))
+        };
+        Some(Box::pin(async move { settled(telling.await) }))
     }
 
     fn posts<'a>(&'a self, http: &'a dyn DynHttp) -> Box<dyn DynMarkers + 'a> {

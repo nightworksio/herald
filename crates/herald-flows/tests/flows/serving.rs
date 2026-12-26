@@ -6,7 +6,7 @@ use herald_flows::{
 };
 use herald_ports::{Admitted, Deliveries, Ledger};
 use herald_records::MemoryKeyring;
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner, FakeTimer, FakeVerifier};
+use herald_testing::{FakeClock, FakeMacs, FakeSecrets, FakeTimer, FakeVerifier};
 
 use crate::harness::{Failing, Fault, Script, allowed, broken, healthy, keys_in};
 use crate::inbound::{ANA, ANA_KEY, FOLLOW, activity, at, borrowed, document};
@@ -122,7 +122,7 @@ impl World {
 
     pub(crate) fn with(config: Config, script: Script) -> Self {
         let prepared =
-            pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Serves)).unwrap();
+            pollster::block_on(prepare(&config, &secrets(), &FakeMacs, Uses::Serves)).unwrap();
         let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
         Self {
             config,
@@ -702,7 +702,7 @@ fn an_activity_herald_cannot_take_is_answered_by_why() {
             let prepared = pollster::block_on(prepare(
                 &unadmitted.config,
                 &secrets(),
-                &FakeSigner,
+                &FakeMacs,
                 Uses::Polls,
             ))
             .unwrap();
@@ -900,10 +900,10 @@ fn work_with_no_place_whose_delivery_cannot_be_released_names_the_release_for_th
 fn a_webhook_secret_that_is_not_set_stops_the_server_before_it_serves() {
     let config = config();
     let unset = FakeSecrets::default().with("HERALD_ACTIVITYPUB_KEY", &herald_testing::rsa_pem(1));
-    let polled = pollster::block_on(prepare(&config, &unset, &FakeSigner, Uses::Polls));
+    let polled = pollster::block_on(prepare(&config, &unset, &FakeMacs, Uses::Polls));
     assert!(polled.is_ok());
     assert_eq!(
-        pollster::block_on(prepare(&config, &unset, &FakeSigner, Uses::Serves))
+        pollster::block_on(prepare(&config, &unset, &FakeMacs, Uses::Serves))
             .err()
             .map(|error| error.to_string()),
         Some(

@@ -7,7 +7,7 @@ use herald_flows::{
     SourceShown, federation, secrets,
 };
 use herald_peers::keys::{ed25519_public, fingerprint};
-use herald_testing::{FakeSecrets, FakeSigner};
+use herald_testing::{FakeMacs, FakeSecrets};
 
 use super::{actions, loaded};
 
@@ -62,13 +62,7 @@ destination = "mirror"
     ));
     let secrets =
         FakeSecrets::default().with("HERALD_FED_KEY", &herald_testing::ed25519_pem(OWN_SEED));
-    pollster::block_on(federation(
-        &config,
-        &actions(),
-        (&secrets, &FakeSigner),
-        &[],
-    ))
-    .unwrap()
+    pollster::block_on(federation(&config, &actions(), (&secrets, &FakeMacs), &[])).unwrap()
 }
 
 #[test]

@@ -9,7 +9,7 @@ use herald_ports::{Announcements, Cursors};
 use herald_sources_feed::FeedOptions;
 use herald_sources_forge::{ForgeSource, SourceOptions};
 use herald_sources_registry::{Registry, RegistryOptions, RegistrySource};
-use herald_testing::{FakeClock, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs};
 use lunarlight_http::Headers;
 use lunarlight_secret::SecretError;
 
@@ -90,7 +90,7 @@ fn swept_within(
     secrets: &herald_testing::FakeSecrets,
     budget: herald_flows::Budget<'_>,
 ) -> Sweep {
-    let prepared = pollster::block_on(prepare(config, secrets, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(config, secrets, &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
@@ -99,7 +99,7 @@ fn swept_within(
         recorded: None,
         store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget,
     };
     let mut swept = pollster::block_on(poll(
@@ -411,11 +411,11 @@ fn doctor_online_notes_the_repository_a_waiting_source_finds_not_found() {
         lunarlight_http::Response::new(404, Headers::new(), b"{}".to_vec()),
     )]));
     let prepared =
-        pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
+        pollster::block_on(prepare(&config, &secrets(), &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let findings = pollster::block_on(herald_flows::online(
         &connected,
-        (&FakeSigner, NOON),
+        (&FakeMacs, NOON),
         (
             &herald_ports::Unstreamed,
             &herald_testing::FakeClock::at(NOON),
@@ -442,7 +442,7 @@ fn a_source_token_is_resolved_with_the_rest_of_the_config() {
         });
     });
     assert_eq!(
-        pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Polls)).err(),
+        pollster::block_on(prepare(&config, &secrets(), &FakeMacs, Uses::Polls)).err(),
         Some(PrepareError::Unread(vec![UnreadSecret {
             error: SecretError::Missing {
                 name: "GITHUB_TOKEN".to_owned()
@@ -450,9 +450,9 @@ fn a_source_token_is_resolved_with_the_rest_of_the_config() {
             keys: Vec::new(),
         }]))
     );
-    assert!(pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Announces)).is_ok());
+    assert!(pollster::block_on(prepare(&config, &secrets(), &FakeMacs, Uses::Announces)).is_ok());
     let tokened = secrets().with("GITHUB_TOKEN", "github-token");
-    assert!(pollster::block_on(prepare(&config, &tokened, &FakeSigner, Uses::Polls)).is_ok());
+    assert!(pollster::block_on(prepare(&config, &tokened, &FakeMacs, Uses::Polls)).is_ok());
 }
 
 #[test]
@@ -465,7 +465,7 @@ fn a_command_reads_its_sources_secrets_alone_or_none_beside_its_store_s() {
     });
     let none = herald_testing::FakeSecrets::default();
     let prepared = |secrets: &herald_testing::FakeSecrets, uses: Uses| {
-        pollster::block_on(prepare(&config, secrets, &FakeSigner, uses))
+        pollster::block_on(prepare(&config, secrets, &FakeMacs, uses))
     };
     assert!(prepared(&none, Uses::Keeps).is_ok());
     let tokened = herald_testing::FakeSecrets::default().with("GITHUB_TOKEN", "github-token");

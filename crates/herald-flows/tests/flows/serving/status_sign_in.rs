@@ -382,7 +382,7 @@ fn a_pending_sign_in_sealed_for_another_source_or_ended_opens_nothing() {
         let sealing = Sealing::new(PENDING_PURPOSE, bound);
         let secret = Secret::named("the status page's link key", key.key.clone());
         let held = pollster::block_on(herald_ports::sealed_with(
-            &FakeSigner,
+            &FakeMacs,
             &secret,
             sealing,
             &pending.plain(),
@@ -398,7 +398,7 @@ fn a_pending_sign_in_sealed_for_another_source_or_ended_opens_nothing() {
         "{COOKIE}={}",
         Held::Pending(
             pollster::block_on(herald_ports::sealed_with(
-                &FakeSigner,
+                &FakeMacs,
                 &Secret::named("the status page's link key", key.key.clone()),
                 Sealing::new(PENDING_PURPOSE, b"gate"),
                 b"not json",

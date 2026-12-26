@@ -9,8 +9,9 @@ pub enum Layer {
     Testing,
     /// What siblings of a later layer share: records kept one per path and
     /// the SQL the SQL stores run, the kinds' registry, keys' encodings,
-    /// AWS signing, OAuth sign-ins, the status page, what every source reads
-    /// its answers with, and what instances say to each other.
+    /// AWS signing, OAuth sign-ins, posts to a chat, the status page, what
+    /// every source reads its answers with, and what instances say to each
+    /// other.
     Kits,
     /// One crate per source family.
     Sources,
@@ -43,9 +44,9 @@ impl Layer {
             "herald-core" => Some(Self::Core),
             "herald-ports" => Some(Self::Ports),
             "herald-testing" => Some(Self::Testing),
-            "herald-aws" | "herald-keys" | "herald-kinds" | "herald-models" | "herald-oauth"
-            | "herald-pages" | "herald-peers" | "herald-pieces" | "herald-records"
-            | "herald-wire" => Some(Self::Kits),
+            "herald-aws" | "herald-chat" | "herald-keys" | "herald-kinds" | "herald-models"
+            | "herald-oauth" | "herald-pages" | "herald-peers" | "herald-pieces"
+            | "herald-records" | "herald-wire" => Some(Self::Kits),
             "herald-config" => Some(Self::Config),
             "herald-flows" => Some(Self::Flows),
             "herald-compose" => Some(Self::Composition),
@@ -195,11 +196,13 @@ const KITS: &[&str] = &[
     "jiff",
     "lunarlight-activitypub",
     "lunarlight-aws",
+    "lunarlight-chat",
     "lunarlight-clock",
     "lunarlight-crypto",
     "lunarlight-http",
     "lunarlight-json",
     "lunarlight-llm",
+    "lunarlight-markdown",
     "lunarlight-oauth",
     "lunarlight-oci",
     "lunarlight-secret",
@@ -238,6 +241,7 @@ const SOURCES: &[&str] = &[
 const DESTINATIONS: &[&str] = &[
     "jiff",
     "lunarlight-activitypub",
+    "lunarlight-chat",
     "lunarlight-ci",
     "lunarlight-clock",
     "lunarlight-crypto",
@@ -310,6 +314,7 @@ mod tests {
             ("herald-records", Layer::Kits),
             ("herald-peers", Layer::Kits),
             ("herald-aws", Layer::Kits),
+            ("herald-chat", Layer::Kits),
             ("herald-oauth", Layer::Kits),
             ("herald-pages", Layer::Kits),
             ("herald-kinds", Layer::Kits),

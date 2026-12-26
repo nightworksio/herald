@@ -579,7 +579,7 @@ fn an_image_a_repository_s_package_signal_and_a_ghcr_source_both_see_is_announce
     let prepared = pollster::block_on(herald_flows::prepare(
         &config,
         &tokened,
-        &FakeSigner,
+        &FakeMacs,
         Uses::Polls,
     ))
     .unwrap();
@@ -591,7 +591,7 @@ fn an_image_a_repository_s_package_signal_and_a_ghcr_source_both_see_is_announce
         recorded: None,
         store: &store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget::UNBOUNDED,
     };
     let swept = pollster::block_on(poll(
@@ -691,7 +691,7 @@ fn a_ghcr_image_announcing_as_an_unrelated_source_s_project_is_withheld() {
     let prepared = pollster::block_on(herald_flows::prepare(
         &config,
         &tokened,
-        &FakeSigner,
+        &FakeMacs,
         Uses::Polls,
     ))
     .unwrap();
@@ -703,7 +703,7 @@ fn a_ghcr_image_announcing_as_an_unrelated_source_s_project_is_withheld() {
         recorded: None,
         store: &store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget::UNBOUNDED,
     };
     let swept = pollster::block_on(poll(

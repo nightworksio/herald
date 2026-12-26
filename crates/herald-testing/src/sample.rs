@@ -36,6 +36,7 @@ pub fn announcement() -> Announcement {
         route: RouteId::new(ROUTE),
         project: "php-mutation-gate".to_owned(),
         title: Title::new("📦 php-mutation-gate v0.1.0"),
+        markdown: "## Added\n\n- the gate\n".to_owned(),
         parts: vec![
             Text::from_parts("## Added".to_owned(), None),
             Text::from_parts("- the gate".to_owned(), None),
@@ -65,6 +66,17 @@ pub fn announcement() -> Announcement {
         mentioned_after: Vec::new(),
         named: None,
         acts: None,
+    }
+}
+
+/// The sample announcement cut in two by a destination that cuts its
+/// Markdown itself and whose first message takes `text` characters: a
+/// paragraph filling that message, then "- the gate".
+#[must_use]
+pub fn in_two(text: usize) -> Announcement {
+    Announcement {
+        markdown: format!("{}\n\n- the gate\n", "a".repeat(text)),
+        ..announcement()
     }
 }
 
@@ -98,6 +110,13 @@ mod tests {
         assert_eq!(announcement().occurred.to_string(), "2026-10-31T12:00:00Z");
         assert_eq!(announcement().marks.announcement, marker());
         assert_eq!(announcement().marks.route, route_marker());
+    }
+
+    #[test]
+    fn the_announcement_cut_in_two_fills_its_first_message_then_lists_the_gate() {
+        let cut = in_two(3);
+        assert_eq!(cut.markdown, "aaa\n\n- the gate\n");
+        assert_eq!(cut.title, announcement().title);
     }
 
     #[test]

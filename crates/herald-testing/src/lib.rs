@@ -37,7 +37,8 @@ pub use conformance::{
     Failure, keyring_conformance, kv_conformance, sql_conformance, store_conformance,
 };
 pub use crypto::{
-    FakeSigner, FakeVerifier, ed25519_key, ed25519_pem, fake_ed25519, rsa_der, rsa_key, rsa_pem,
+    FakeMacs, FakeSigner, FakeVerifier, ed25519_key, ed25519_pem, fake_ed25519, fake_mac, rsa_der,
+    rsa_key, rsa_pem,
 };
 pub use fixture::{Answer, Exchange, Fixture, Recorded, Recorder, Replay};
 pub use http::{

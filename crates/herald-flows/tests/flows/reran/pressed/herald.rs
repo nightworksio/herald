@@ -108,7 +108,7 @@ fn pressed_as(config: &Config, store: &Failing, script: &Script, stage: Stage) -
         (config, store),
         script,
         (&review(stage), NOON),
-        (Some(botting()), &FakeSigner),
+        (Some(botting()), &FakeMacs),
     )
 }
 
@@ -234,7 +234,7 @@ fn a_confirm_press_with_no_bot_secret_no_connection_or_a_lost_write_approves_not
         (&config, &store),
         &script,
         (&review(Stage::Confirmed), NOON),
-        (Some(secrets()), &FakeSigner),
+        (Some(secrets()), &FakeMacs),
     );
     assert!(unreadable.trouble.is_some());
     assert!(!approved(&script));
@@ -258,7 +258,7 @@ fn a_confirm_press_with_no_bot_secret_no_connection_or_a_lost_write_approves_not
         ((&elsewhere, &config), &store),
         &scripted(&[]),
         (&review(Stage::Confirmed), NOON),
-        (Some(botting()), &FakeSigner),
+        (Some(botting()), &FakeMacs),
     );
     assert!(
         unreached.said.contains("no forge source"),

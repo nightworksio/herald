@@ -8,6 +8,7 @@
 //! each response is read back into the facts the ledger records.
 
 mod acts;
+mod asked;
 mod audience;
 mod config;
 mod declared;
@@ -21,12 +22,13 @@ mod look;
 mod markers;
 mod options;
 mod permissions;
+mod post;
 mod probe;
 mod reach;
 mod read;
 mod request;
-mod revise;
 mod setup;
+mod target;
 mod tell;
 mod unpin;
 
@@ -34,6 +36,7 @@ pub use audience::{ASKS, UNCHECKED};
 pub use config::{DiscordKind, KIND, SCHEME};
 pub use discord::{Discord, MARKUP, profile};
 pub use gateway::{Effect, Gateway};
+pub use herald_chat::Untaken;
 pub use herald_ports::Credential;
 pub use interact::{
     Interacting, MESSAGE, Received, Replying, UnreadInteraction, accepted, choices, deferred,

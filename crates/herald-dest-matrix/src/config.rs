@@ -10,6 +10,7 @@ use herald_kinds::{
 };
 use herald_ports::Boxed;
 use jiff::SignedDuration;
+use lunarlight_chat::Vendor;
 use lunarlight_http::{Request, Response};
 use lunarlight_secret::{DynSecrets, Secret, SecretError};
 
@@ -139,7 +140,8 @@ impl DestinationConfig for DestinationOptions {
         let matrix = Matrix::new(&self.homeserver, secret, placed.clone())
             .reading_back(self.read_back.unwrap_or_default())
             .looking_up(self.pin_lookups.unwrap_or_default())
-            .waiting(self.waits());
+            .waiting(self.waits())
+            .spelling(self.symbols());
         Some(Reached::new(match &self.interactions {
             Some(interactions) => matrix.commanding(&interactions.prefix, interactions.wording()),
             None => matrix,
@@ -219,6 +221,11 @@ impl DestinationKind for MatrixKind {
             .and_then(|interactions| interactions.check().err())
             .map(|message| Fault::at("interactions", message))
             .into_iter()
+            .chain(
+                herald_chat::held(Vendor::Matrix, matrix::MARKUP, options.symbols())
+                    .err()
+                    .map(|message| Fault::at("symbols", message)),
+            )
             .collect();
         Ok((options, faults))
     }

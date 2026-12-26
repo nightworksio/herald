@@ -58,9 +58,10 @@ fn read_pins(entry: &Entry) -> Recorded {
 fn write_pins(entry: &Entry, pins: &[&str]) -> Recorded {
     let mut written = read_pins(entry);
     written.method = "PUT".to_owned();
-    written
-        .headers
-        .insert("Content-Type".to_owned(), "application/json".to_owned());
+    written.headers.insert(
+        "Content-Type".to_owned(),
+        "application/json; charset=utf-8".to_owned(),
+    );
     written.body = Some(json!({ "pinned": pins }));
     written
 }

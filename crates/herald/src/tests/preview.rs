@@ -525,7 +525,7 @@ fn preview_wire_prints_each_request_a_first_post_sends_with_each_secret_by_its_n
             "  post:",
             &format!("    POST {channel}"),
             bot,
-            "    Content-Type: application/json",
+            json,
             "    ",
             lines[6],
             "  crosspost:",
@@ -547,7 +547,7 @@ fn preview_wire_prints_each_request_a_first_post_sends_with_each_secret_by_its_n
         ]
     );
     assert!(
-        lines[6].starts_with("    {\"allowed_mentions\"")
+        lines[6].starts_with("    {\"embeds\"")
             && lines[6].contains(r###""description":"## Added\n\n- a sample change""###),
         "{}",
         lines[6]
@@ -676,9 +676,9 @@ template = "release"
         ]
     );
     assert!(
-        carded[5].starts_with(r#"    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","#)
-            && carded[5].contains(r#""text":"**Added**\n\n- a sample change","type":"TextBlock","wrap":true"#)
-            && carded[5].contains(r#""contentType":"application/vnd.microsoft.card.adaptive""#),
+        carded[5].starts_with(r#"    {"type":"message","attachments":[{"contentType":"application/vnd.microsoft.card.adaptive","#)
+            && carded[5].contains(r#""content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","#)
+            && carded[5].contains(r#""type":"TextBlock","text":"**Added**\n\n- a sample change","wrap":true"#),
         "{}",
         carded[5]
     );
@@ -775,13 +775,13 @@ fn preview_json_holds_what_each_route_renders_against_its_text_and_its_requests(
             &discord["steps"][0]["step"],
             &post["method"],
             &post["url"],
-            &post["body"]["content"],
+            &post["body"]["embeds"][0]["title"],
         ),
         (
             &serde_json::json!("post"),
             &serde_json::json!("POST"),
             &serde_json::json!("https://discord.com/api/v10/channels/1566200000000000100/messages"),
-            &serde_json::json!(""),
+            &serde_json::json!("📦 sample-project v1.2.0"),
         )
     );
     assert!(

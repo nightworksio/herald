@@ -7,7 +7,7 @@ use herald_config::Uses;
 use herald_core::{SourceName, Visibility};
 use herald_flows::{Budget, Outcome, Ports, announce, prepare};
 use herald_ports::Waiting;
-use herald_testing::{FakeClock, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs};
 
 use super::{at, body, gathered, grouped, hold, posted, release, round_outcomes, sent, swept};
 use crate::harness::{Fault, POSTED, Script, healthy, secrets};
@@ -24,7 +24,7 @@ fn a_private_member_never_enters_a_group_on_a_route_not_declared_private() {
     let (config, store) = (grouped("", ""), healthy());
     let script = Script::default();
     let prepared =
-        pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
+        pollster::block_on(prepare(&config, &secrets(), &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
@@ -32,7 +32,7 @@ fn a_private_member_never_enters_a_group_on_a_route_not_declared_private() {
         recorded: None,
         store: &store,
         clock: &FakeClock::at(at(0)),
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget::UNBOUNDED,
     };
     let source = SourceName::new("gate");

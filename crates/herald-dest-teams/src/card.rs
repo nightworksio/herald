@@ -1,12 +1,20 @@
-//! The Adaptive Cards herald posts, in the message activity both a
-//! Workflows webhook and the Bot Framework take.
+//! The announcement as `lunarlight_chat` cuts it into Adaptive Cards, and
+//! the cards herald writes itself, in the message activity the Bot
+//! Framework takes: the members mentioned after an announcement's parts,
+//! and herald's answers to commands and presses.
 
-use herald_core::{Announcement, AnswerButton, Wording, mention_label, safe_url};
+use std::sync::Arc;
+
+use herald_chat::{Cuts, Untaken, linked, post, web};
+use herald_core::{Announcement, AnswerButton, Profile, Wording, mention_label};
+use lunarlight_chat::{
+    Button, Error, MOST_BUTTONS, MOST_MENTION_NAME_CHARS, Mention, Post, Style, Target, Thread,
+};
 use serde_json::{Map, Value, json};
 
 use crate::interact::{EXECUTE, SUBSCRIBE};
 use crate::options::guid;
-use crate::teams::{MARKUP, TEAMS};
+use crate::teams::TEAMS;
 
 /// The content type of an Adaptive Card attachment, and of an invoke's
 /// answer holding one.
@@ -14,9 +22,9 @@ pub(crate) const CARD: &str = "application/vnd.microsoft.card.adaptive";
 /// The schema an Adaptive Card names.
 const SCHEMA: &str = "http://adaptivecards.io/schemas/adaptive-card.json";
 /// The lowest Adaptive Card version holding every element and property a
-/// card of herald's uses: `TextBlock` with `size`, `weight` and `wrap`,
-/// and `Action.OpenUrl` (<https://github.com/microsoft/AdaptiveCards/blob/main/schemas/1.1.0/adaptive-card.json>
-/// marks none of them newer than 1.0).
+/// card of herald's own uses: `TextBlock` with `wrap`
+/// (<https://github.com/microsoft/AdaptiveCards/blob/main/schemas/1.1.0/adaptive-card.json>
+/// marks neither newer than 1.0).
 const VERSION: &str = "1.0";
 /// The Adaptive Card version a card holding an `Action.Execute` names:
 /// Teams takes the action from cards of 1.5
@@ -44,59 +52,116 @@ impl Offers<'_> {
     };
 }
 
-/// How a message's size is counted against what it may hold.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Measured {
-    /// In bytes, as a Workflows webhook counts it.
-    Bytes(usize),
-    /// In bytes of its UTF-16 encoding, as the Bot Framework counts it.
-    Utf16(usize),
+/// `body`, where it fits the `most` bytes of UTF-16 the Bot Framework takes
+/// in a message; why not otherwise.
+pub(crate) fn fitted(body: String, most: usize) -> Result<String, String> {
+    let size = body.encode_utf16().count().saturating_mul(2);
+    if size > most {
+        return Err(format!(
+            "the card is {size} bytes as UTF-16, more than the {most} {TEAMS} takes in a message"
+        ));
+    }
+    Ok(body)
 }
 
-impl Measured {
-    /// `body`, where it fits; why not otherwise.
-    pub(crate) fn fitted(self, body: String) -> Result<String, String> {
-        let (size, most, unit) = match self {
-            Self::Bytes(most) => (body.len(), most, "bytes"),
-            Self::Utf16(most) => (
-                body.encode_utf16().count().saturating_mul(2),
-                most,
-                "bytes as UTF-16",
-            ),
-        };
-        if size > most {
-            return Err(format!(
-                "the card is {size} {unit}, more than the {most} {TEAMS} takes in a message"
-            ));
-        }
-        Ok(body)
+/// `announcement` cut into the messages `target` sends, held to `profile`:
+/// its title, its text, a button to each of its kind's links, or else its
+/// link shown, the members it mentions first, the subscribe button and the
+/// buttons that act, as `offers` says; the cut `cuts` remembers, where it is
+/// this one.
+///
+/// # Errors
+///
+/// Why it is not cut, as herald says a refusal.
+pub(crate) fn thread(
+    cuts: &Cuts,
+    target: &Target,
+    announcement: &Announcement,
+    profile: &Profile,
+    offers: Offers<'_>,
+) -> Result<Arc<Thread>, Untaken> {
+    Ok(cuts.cut(target, posted(announcement, offers)?, profile)?)
+}
+
+fn posted(announcement: &Announcement, offers: Offers<'_>) -> Result<Post, Error> {
+    let acting = acting(announcement, offers)?;
+    let mut post = linked(
+        post(announcement)?,
+        &announcement.buttons,
+        &Wording::default(),
+        MOST_BUTTONS.saturating_sub(acting.len()),
+    );
+    if let Some(link) = &announcement.link
+        && announcement.buttons.is_empty()
+    {
+        post = post.link(&web(link))?;
     }
+    if let Some(label) = offers.mentioned {
+        post = named(
+            &announcement.mentioned,
+            (label, announcement.named.as_deref()),
+        )
+        .into_iter()
+        .fold(post, |post, (user, name)| {
+            post.mention(Mention::user(user).named(&name))
+        });
+    }
+    Ok(acting.into_iter().fold(post, Post::button))
+}
+
+/// The subscribe button, where `offers` holds one, then a button for each
+/// offer `announcement` carries, labelled as its verb is worded and naming
+/// its offer as its verb, where `offers` words them (ADR-0098).
+fn acting(announcement: &Announcement, offers: Offers<'_>) -> Result<Vec<Button>, Error> {
+    let subscribe = offers.button.map(|label| {
+        Button::action(label, SUBSCRIBE, Style::Secondary)?
+            .value(&json!({ "project": announcement.project }).to_string())
+    });
+    let offered = offers
+        .acting
+        .zip(announcement.acts.as_ref())
+        .into_iter()
+        .flat_map(|(wording, acts)| {
+            acts.offered.iter().map(|offered| {
+                Button::action(&wording.label(offered), &offered.button(), Style::Secondary)
+            })
+        });
+    subscribe.into_iter().chain(offered).collect()
+}
+
+/// Each of `users` that is a Microsoft Entra object id and the name its
+/// mention shows: the first `named`, the `[people]` name of the person the
+/// event names, where it is given and a mention may hold it, and each other
+/// `label` and a number (ADR-0115).
+fn named<'a>(users: &'a [String], (label, named): (&str, Option<&str>)) -> Vec<(&'a str, String)> {
+    let mut numbers = 1..;
+    let named = named
+        .filter(|named| mention_label(named) && named.chars().count() <= MOST_MENTION_NAME_CHARS);
+    users
+        .iter()
+        .filter(|user| guid(user))
+        .enumerate()
+        .map(|(at, user)| {
+            let name = named.filter(|_| at == 0).map_or_else(
+                || format!("{label} {}", numbers.next().unwrap_or_default()),
+                ToOwned::to_owned,
+            );
+            (user.as_str(), name)
+        })
+        .collect()
 }
 
 fn text(text: &str) -> Value {
     json!({ "type": "TextBlock", "text": text, "wrap": true })
 }
 
-/// The mentions of `users` as card text and its entities, where any is a
-/// Microsoft Entra object id: the first labelled `named`, the `[people]`
-/// name of the person the event names, where it is given and a mention
-/// may hold it, and each other labelled `label` and numbered (ADR-0115).
-fn mentioning(
-    users: &[String],
-    (label, named): (&str, Option<&str>),
-) -> Option<(Value, Vec<Value>)> {
-    let mut numbers = 1..;
-    let (written, entities): (Vec<String>, Vec<Value>) = users
-        .iter()
-        .filter(|user| guid(user))
-        .enumerate()
-        .map(|(at, user)| {
-            let name = named
-                .filter(|named| at == 0 && mention_label(named))
-                .map_or_else(
-                    || format!("{label} {}", numbers.next().unwrap_or_default()),
-                    ToOwned::to_owned,
-                );
+/// The card mentioning `users`, those of one list mentioned after an
+/// announcement's parts, each labelled `label` and numbered; one saying
+/// nothing where none of them is a Microsoft Entra object id.
+pub(crate) fn mentioning(users: &[String], label: &str) -> Value {
+    let (written, entities): (Vec<String>, Vec<Value>) = named(users, (label, None))
+        .into_iter()
+        .map(|(user, name)| {
             let text = format!("<at>{name}</at>");
             let entity = json!({
                 "type": "mention",
@@ -106,18 +171,18 @@ fn mentioning(
             (text, entity)
         })
         .unzip();
-    (!written.is_empty()).then(|| (text(&written.join(" ")), entities))
+    card(&[text(&written.join(" "))], entities)
 }
 
-/// The message holding one Adaptive Card of `body`, `actions` and the
-/// mention `entities`.
-fn card(body: &[Value], actions: Vec<Value>, entities: Vec<Value>) -> Value {
+/// The message holding one Adaptive Card of `body` and the mention
+/// `entities`.
+fn card(body: &[Value], entities: Vec<Value>) -> Value {
     json!({
         "type": "message",
         "attachments": [{
             "contentType": CARD,
             "contentUrl": null,
-            "content": content(body, actions, entities),
+            "content": content(body, Vec::new(), entities),
         }],
     })
 }
@@ -129,17 +194,19 @@ pub(crate) fn pressed(said: &str, button: &AnswerButton) -> Value {
     content(&[text(said)], vec![action], Vec::new())
 }
 
-/// An Adaptive Card holding `body`, `actions` and the mentions `entities`.
+/// An Adaptive Card holding `body`, `actions`, each an `Action.Execute`, and
+/// the mentions `entities`.
 fn content(body: &[Value], actions: Vec<Value>, entities: Vec<Value>) -> Value {
-    let executes = actions
-        .iter()
-        .any(|action| action.get("type").and_then(Value::as_str) == Some(EXECUTE));
     let mut content = Map::new();
     content.insert("$schema".to_owned(), json!(SCHEMA));
     content.insert("type".to_owned(), json!("AdaptiveCard"));
     content.insert(
         "version".to_owned(),
-        json!(if executes { EXECUTING } else { VERSION }),
+        json!(if actions.is_empty() {
+            VERSION
+        } else {
+            EXECUTING
+        }),
     );
     content.insert("body".to_owned(), Value::Array(body.to_vec()));
     if !actions.is_empty() {
@@ -154,183 +221,10 @@ fn content(body: &[Value], actions: Vec<Value>, entities: Vec<Value>) -> Value {
     Value::Object(content)
 }
 
-/// The card of the announcement itself: its title, its first part, a
-/// button to each of its kind's links, or else its link shown, the members
-/// it mentions, and the subscribe button where `offers` holds one.
-pub(crate) fn announced(announcement: &Announcement, offers: Offers<'_>) -> Value {
-    let wording = Wording::default();
-    let mut body = vec![json!({
-        "type": "TextBlock",
-        "text": announcement.title.shown(MARKUP).body(),
-        "size": "Large",
-        "weight": "Bolder",
-        "wrap": true,
-    })];
-    body.extend(
-        announcement
-            .parts
-            .first()
-            .filter(|part| !part.body().is_empty())
-            .map(|part| text(part.body())),
-    );
-    let mut actions: Vec<Value> = announcement
-        .buttons
-        .iter()
-        .map(|button| {
-            json!({ "type": "Action.OpenUrl", "title": button.label(&wording), "url": button.url })
-        })
-        .collect();
-    if actions.is_empty() {
-        body.extend(announcement.link.as_deref().map(|link| {
-            let shown = safe_url(link);
-            text(&format!("[{shown}]({shown})"))
-        }));
-    }
-    let mut entities = Vec::new();
-    if let Some((mentions, mentioned)) = offers.mentioned.and_then(|label| {
-        mentioning(
-            &announcement.mentioned,
-            (label, announcement.named.as_deref()),
-        )
-    }) {
-        body.push(mentions);
-        entities = mentioned;
-    }
-    actions.extend(offers.button.map(|label| {
-        json!({
-            "type": EXECUTE,
-            "title": label,
-            "verb": SUBSCRIBE,
-            "data": { "project": announcement.project },
-        })
-    }));
-    actions.extend(acting(announcement, offers.acting));
-    card(&body, actions, entities)
-}
-
-/// A button for each offer `announcement` carries, labelled as `wording`
-/// words its verb, each naming its offer as its verb, where `wording` is
-/// given (ADR-0098).
-fn acting<'a>(
-    announcement: &'a Announcement,
-    wording: Option<&'a Wording>,
-) -> impl Iterator<Item = Value> + 'a {
-    wording
-        .zip(announcement.acts.as_ref())
-        .into_iter()
-        .flat_map(|(wording, acts)| {
-            acts.offered.iter().map(move |offered| {
-                json!({
-                    "type": EXECUTE,
-                    "title": wording.label(offered),
-                    "verb": offered.button(),
-                })
-            })
-        })
-}
-
-/// The card of the overflow message `index`: one of the announcement's
-/// parts, or else the members mentioned after them.
-pub(crate) fn chunk(announcement: &Announcement, index: u32, offers: Offers<'_>) -> Value {
-    let after = usize::try_from(index)
-        .ok()
-        .and_then(|index| announcement.mentioned_in(index));
-    if let Some(users) = after {
-        let (body, entities) = offers
-            .mentioned
-            .and_then(|label| mentioning(users, (label, None)))
-            .unwrap_or_else(|| (text(""), Vec::new()));
-        return card(&[body], Vec::new(), entities);
-    }
-    let part = announcement
-        .part(index)
-        .map(herald_core::Text::body)
-        .unwrap_or_default();
-    card(&[text(part)], Vec::new(), Vec::new())
-}
-
 /// The card of one part of herald's answer to a command.
 pub(crate) fn answer(part: &str) -> Value {
-    card(&[text(part)], Vec::new(), Vec::new())
-}
-
-/// The card of part `part`: the announcement's for part 0, else the
-/// overflow message's.
-pub(crate) fn of_part(announcement: &Announcement, part: u32, offers: Offers<'_>) -> Value {
-    match part {
-        0 => announced(announcement, offers),
-        index => chunk(announcement, index, offers),
-    }
+    card(&[text(part)], Vec::new())
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_message_is_measured_as_its_way_counts_it() {
-        let ascii = "a".repeat(10);
-        assert_eq!(Measured::Bytes(10).fitted(ascii.clone()), Ok(ascii.clone()));
-        assert_eq!(Measured::Utf16(20).fitted(ascii.clone()), Ok(ascii.clone()));
-        assert_eq!(
-            Measured::Utf16(19).fitted(ascii.clone()),
-            Err(format!(
-                "the card is 20 bytes as UTF-16, more than the 19 {TEAMS} takes in a message"
-            ))
-        );
-        assert_eq!(
-            Measured::Bytes(9).fitted(ascii),
-            Err(format!(
-                "the card is 10 bytes, more than the 9 {TEAMS} takes in a message"
-            ))
-        );
-        let wide = "é😀".to_owned();
-        assert_eq!(Measured::Bytes(6).fitted(wide.clone()), Ok(wide.clone()));
-        assert_eq!(Measured::Utf16(6).fitted(wide.clone()), Ok(wide.clone()));
-        assert!(Measured::Utf16(5).fitted(wide).is_err());
-    }
-
-    #[test]
-    fn a_bot_s_card_carries_a_button_that_acts_for_each_offer_and_a_webhook_s_none() {
-        let offered = herald_core::Offered {
-            verb: herald_core::Verb::Review,
-            id: herald_core::OfferId::drawn([2; herald_core::OFFER_BYTES]),
-            snoozes: None,
-        };
-        let announcement = Announcement {
-            acts: Some(herald_core::Acts {
-                target: herald_core::Target {
-                    host: "github.com".to_owned(),
-                    repository: "acme/widget".to_owned(),
-                    number: 7,
-                    head: None,
-                    page: "https://github.com/acme/widget/pull/7/files".to_owned(),
-                    source: None,
-                    rule: None,
-                    job: None,
-                },
-                offered: vec![offered.clone()],
-                lasts: herald_core::OFFER_LASTS,
-                confirm: herald_core::Confirm::SignIn,
-            }),
-            ..herald_testing::sample::announcement()
-        };
-        let wording = Wording::default();
-        let posted = announced(
-            &announcement,
-            Offers {
-                acting: Some(&wording),
-                ..Offers::NONE
-            },
-        );
-        let content = &posted["attachments"][0]["content"];
-        assert_eq!(content["version"], EXECUTING);
-        let actions = content["actions"].as_array().unwrap();
-        assert_eq!(
-            actions.last().unwrap(),
-            &json!({ "type": EXECUTE, "title": "Review", "verb": offered.button() })
-        );
-        let hooked = announced(&announcement, Offers::NONE).to_string();
-        assert!(!hooked.contains(EXECUTE), "{hooked}");
-    }
-}
+mod tests;

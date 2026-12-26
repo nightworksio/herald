@@ -5,7 +5,7 @@
 
 use herald_config::{Config, Uses, load};
 use herald_flows::{Budget, Connected, Ports, Requests, Swept, prepare, queue, report};
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs, FakeSecrets};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_http::{Headers, Response};
 use serde_json::json;
@@ -164,7 +164,7 @@ fn queued(config: &Config, script: &Script, private: bool) -> herald_core::Board
     let secrets = FakeSecrets::default()
         .with("HERALD_DISCORD_TOKEN", "hunter2")
         .with("HERALD_GITHUB_TOKEN", "ghp_x");
-    let prepared = pollster::block_on(prepare(config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(config, &secrets, &FakeMacs, Uses::Polls)).unwrap();
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let store = healthy();
     let clock = FakeClock::at(NOON);
@@ -174,7 +174,7 @@ fn queued(config: &Config, script: &Script, private: bool) -> herald_core::Board
         recorded: None,
         store: &store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget::UNBOUNDED,
     };
     pollster::block_on(queue(
@@ -198,7 +198,7 @@ pub(crate) fn round(
             "https://discord.com/api/webhooks/1/hook",
         )
         .with("HERALD_GITHUB_TOKEN", "ghp_x");
-    let prepared = pollster::block_on(prepare(config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(config, &secrets, &FakeMacs, Uses::Polls)).unwrap();
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(at);
     let ports = Ports {
@@ -207,7 +207,7 @@ pub(crate) fn round(
         recorded: None,
         store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget {
             requests: most.map(|most| Requests {
                 made: script.made(),

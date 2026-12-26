@@ -21,7 +21,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::bot::{BOT_MESSAGE, Bot};
-use crate::card::{self, Measured, answer};
+use crate::card::{self, answer, fitted};
 use crate::cloud::Hosts;
 use crate::interactions::Interactions;
 use crate::options::{RouteOptions, base_url, guid};
@@ -647,11 +647,7 @@ impl Interacts for Interacting {
         );
         parts
             .iter()
-            .filter_map(|part| {
-                Measured::Utf16(BOT_MESSAGE)
-                    .fitted(answer(part.body()).to_string())
-                    .ok()
-            })
+            .filter_map(|part| fitted(answer(part.body()).to_string(), BOT_MESSAGE).ok())
             .map(|body| {
                 Request::new(Method::Post, SecretText::plain(url.clone()))
                     .identified(USER_AGENT)

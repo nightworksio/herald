@@ -400,7 +400,7 @@ pub(crate) fn activity(
     }
 }
 
-/// What Ana's key signs `body`'s activity as, as [`FakeSigner`] spells it.
+/// What Ana's key signs `body`'s activity as, as [`FakeMacs`] spells it.
 fn signed(body: &[u8]) -> Vec<u8> {
     let probe = activity(body, ANA_KEY, Some("AA=="));
     let message = herald_core::activity_claim(

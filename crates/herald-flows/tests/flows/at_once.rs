@@ -7,7 +7,7 @@ use herald_config::{Config, Uses};
 use herald_core::{RouteId, SourceName};
 use herald_flows::{Announced, Outcome, Ports, Sweep, announce, poll, prepare};
 use herald_ports::Announcements;
-use herald_testing::{FakeClock, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs};
 use lunarlight_http::{Headers, Http, HttpError, Request, Response, UnansweredKind};
 
 use crate::harness::{Failing, Fault, NOON, event, healthy, loaded, secrets};
@@ -122,8 +122,7 @@ fn routes_answering() -> ByPath {
 }
 
 fn announced(config: &Config, store: &Failing, http: &ByPath) -> Vec<Announced> {
-    let prepared =
-        pollster::block_on(prepare(config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(config, &secrets(), &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(http.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
@@ -132,7 +131,7 @@ fn announced(config: &Config, store: &Failing, http: &ByPath) -> Vec<Announced> 
         recorded: None,
         store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     pollster::block_on(announce(
@@ -238,7 +237,7 @@ body = "{{{{ event.body }}}}"
         (FIRST, POSTED),
     ]);
     let prepared =
-        pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
+        pollster::block_on(prepare(&config, &secrets(), &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(http.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
@@ -247,7 +246,7 @@ body = "{{{{ event.body }}}}"
         recorded: None,
         store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     (

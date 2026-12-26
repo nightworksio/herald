@@ -10,7 +10,7 @@ use std::fmt::Write as _;
 use herald_config::{Uses, load};
 use herald_core::{BaseRead, Board, Checks, Holder, Printed};
 use herald_flows::{Connected, Ports, prepare, queue, report};
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs, FakeSecrets};
 use lunarlight_http::Response;
 use serde_json::json;
 
@@ -125,8 +125,7 @@ fn connected(
     let secrets = FakeSecrets::default()
         .with("HERALD_DISCORD_TOKEN", "hunter2")
         .with("HERALD_GITHUB_TOKEN", "ghp_x");
-    let prepared =
-        pollster::block_on(prepare(&config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(&config, &secrets, &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     (config, connected)
 }
@@ -140,7 +139,7 @@ fn queued(paths: &[&str], (script, store): (&Script, &Failing), printed: Printed
         recorded: None,
         store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     pollster::block_on(queue(&config, &connected, &ports, ("queue", printed))).unwrap()
@@ -167,7 +166,7 @@ fn told((paths, withheld): (&[&str], &str), answers: &[(String, u16, String)]) -
         recorded: None,
         store: &store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     let swept = pollster::block_on(report(&config, &connected, &ports, "r1"));

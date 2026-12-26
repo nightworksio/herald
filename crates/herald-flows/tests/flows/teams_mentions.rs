@@ -2,10 +2,10 @@
 //! Microsoft Entra object id, and offers the button that subscribes.
 
 use herald_config::{Config, Uses, load};
-use herald_core::{DestinationName, SourceName, Step, Subscription};
+use herald_core::{DestinationName, Event, SourceName, Step, Subscription};
 use herald_flows::{Outcome, Ports, announce, prepare};
 use herald_ports::Subscriptions;
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs};
 use serde_json::{Value, json};
 
 use crate::harness::*;
@@ -13,7 +13,7 @@ use crate::harness::*;
 const APP: &str = "0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9";
 const MEMBER: &str = "7faf8ab2-3d56-4244-b585-20c8a42ed2b8";
 
-fn teams(route: &str) -> Result<Config, String> {
+pub(crate) fn teams(route: &str) -> Result<Config, String> {
     let text = format!(
         r#"version = 1
 [store]
@@ -63,8 +63,18 @@ fn subscribed(store: &Failing, subscriber: &str) {
 }
 
 fn announced(config: &Config, store: &Failing, script: &Script) -> Outcome {
-    let secrets = FakeSecrets::default().with("HERALD_TEAMS_APP_PASSWORD", "app-secret");
-    let prepared = pollster::block_on(prepare(config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
+    announced_of(config, store, script, &event("v1"))
+}
+
+/// What the route did of `event`, its requests answered as `script` says.
+pub(crate) fn announced_of(
+    config: &Config,
+    store: &Failing,
+    script: &Script,
+    event: &Event,
+) -> Outcome {
+    let secrets = secrets().with("HERALD_TEAMS_APP_PASSWORD", "app-secret");
+    let prepared = pollster::block_on(prepare(config, &secrets, &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
@@ -72,7 +82,7 @@ fn announced(config: &Config, store: &Failing, script: &Script) -> Outcome {
         recorded: None,
         store,
         clock: &FakeClock::at(NOON),
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     let announced = pollster::block_on(announce(
@@ -80,7 +90,7 @@ fn announced(config: &Config, store: &Failing, script: &Script) -> Outcome {
         &connected,
         &ports,
         &SourceName::new("gate"),
-        &event("v1"),
+        event,
         "r1",
     ));
     outcome(&announced).clone()
@@ -95,7 +105,7 @@ fn signing_in() -> Script {
 }
 
 /// The card content the request `body` posts.
-fn content(body: &[u8]) -> Value {
+pub(crate) fn content(body: &[u8]) -> Value {
     let posted: Value = serde_json::from_slice(body).unwrap();
     posted["attachments"][0]["content"].clone()
 }

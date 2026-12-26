@@ -9,6 +9,8 @@ mod config;
 #[cfg(test)]
 mod interact;
 #[cfg(test)]
+mod parted;
+#[cfg(test)]
 mod pressed;
 #[cfg(test)]
 mod replay;

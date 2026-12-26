@@ -30,6 +30,8 @@ mod capacity;
 #[cfg(test)]
 mod deciding;
 #[cfg(test)]
+mod discord_parts;
+#[cfg(test)]
 mod doctor;
 #[cfg(test)]
 mod doctoring;
@@ -61,6 +63,8 @@ mod marked;
 mod mastodon;
 #[cfg(test)]
 mod matrix;
+#[cfg(test)]
+mod matrix_parts;
 #[cfg(test)]
 mod merging;
 #[cfg(test)]
@@ -123,6 +127,8 @@ mod standings;
 mod teams;
 #[cfg(test)]
 mod teams_mentions;
+#[cfg(test)]
+mod teams_parts;
 #[cfg(test)]
 mod withdraw;
 #[cfg(test)]

@@ -10,7 +10,7 @@ use herald_flows::{
 };
 use herald_ports::{Announcements, Subscriptions};
 use herald_records::MemoryKeyring;
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner, FakeVerifier};
+use herald_testing::{FakeClock, FakeMacs, FakeSecrets, FakeVerifier};
 use lunarlight_secret::Secret;
 
 use crate::harness::{Failing, Fault, Script, broken, healthy, keys_in};
@@ -154,7 +154,7 @@ impl World {
     pub(crate) fn new(discord: &str, script: Script) -> Self {
         let config = config(discord);
         let prepared = pollster::block_on(async {
-            prepare(&config, &secrets(), &FakeSigner, Uses::Serves).await
+            prepare(&config, &secrets(), &FakeMacs, Uses::Serves).await
         })
         .unwrap();
         let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
@@ -199,7 +199,7 @@ impl World {
         self
     }
 
-    fn ports<T>(&self, act: impl FnOnce(&Ports<'_, Failing, FakeClock, FakeSigner>) -> T) -> T {
+    fn ports<T>(&self, act: impl FnOnce(&Ports<'_, Failing, FakeClock, FakeMacs>) -> T) -> T {
         let clock = FakeClock::at(at());
         act(&Ports {
             streams: &herald_ports::Unstreamed,
@@ -207,7 +207,7 @@ impl World {
             recorded: None,
             store: &self.store,
             clock: &clock,
-            signer: &FakeSigner,
+            signer: &FakeMacs,
             budget: herald_flows::Budget::UNBOUNDED,
         })
     }
@@ -250,7 +250,7 @@ impl World {
 }
 
 pub(crate) type Served<'a> =
-    Serving<'a, Failing, FakeClock, FakeSigner, FakeVerifier, Script, Script, MemoryKeyring>;
+    Serving<'a, Failing, FakeClock, FakeMacs, FakeVerifier, Script, Script, MemoryKeyring>;
 
 pub(crate) fn world() -> World {
     World::new("", Script::default()).announced("gate", &["releases", "slacked", "roomed"])
@@ -676,13 +676,13 @@ fn only_a_run_that_answers_commands_reads_the_secrets_it_answers_with() {
         .with("HERALD_SLACK_TOKEN", "slack-token")
         .with("HERALD_MATRIX_TOKEN", "matrix-token");
     let prepared =
-        pollster::block_on(prepare(&config, &announcing, &FakeSigner, Uses::Polls)).unwrap();
+        pollster::block_on(prepare(&config, &announcing, &FakeMacs, Uses::Polls)).unwrap();
     let unanswering = prepared
         .connect(|_| Ok::<_, ()>(Script::default()))
         .unwrap();
     assert_eq!(unanswering.interactions().count(), 0);
     assert_eq!(
-        pollster::block_on(prepare(&config, &announcing, &FakeSigner, Uses::Serves))
+        pollster::block_on(prepare(&config, &announcing, &FakeMacs, Uses::Serves))
             .err()
             .map(|error| error.to_string()),
         Some(
@@ -701,7 +701,7 @@ fn only_a_run_that_answers_commands_reads_the_secrets_it_answers_with() {
 fn each_destination_answers_through_its_own_base_and_socket_mode_opens_through_slack_s_api() {
     let config = config("");
     let prepared =
-        pollster::block_on(async { prepare(&config, &secrets(), &FakeSigner, Uses::Serves).await })
+        pollster::block_on(async { prepare(&config, &secrets(), &FakeMacs, Uses::Serves).await })
             .unwrap();
     let connected = prepared
         .connect(|base| match base {
@@ -757,7 +757,7 @@ token = { secret = "HERALD_DISCORD_TOKEN" }"#,
     );
     let secrets = crate::harness::secrets();
     let prepared =
-        pollster::block_on(async { prepare(&config, &secrets, &FakeSigner, Uses::Serves).await })
+        pollster::block_on(async { prepare(&config, &secrets, &FakeMacs, Uses::Serves).await })
             .unwrap();
     let connected = prepared
         .connect(|_| Ok::<_, ()>(Script::default()))

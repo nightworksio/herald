@@ -15,6 +15,7 @@ publish = false
 [workspace.dependencies]
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 herald-aws = { path = "crates/herald-aws" }
+herald-chat = { path = "crates/herald-chat" }
 herald-compose = { path = "crates/herald-compose" }
 herald-config = { path = "crates/herald-config" }
 herald-core = { path = "crates/herald-core" }
@@ -66,6 +67,7 @@ lunarlight-arch = { git = "https://github.com/nightworksio/lunarlight", rev = "e
 lunarlight-aws = { git = "https://github.com/nightworksio/lunarlight", rev = "ebc0f0bf6a5ddd4759a9f9cd06eba0fbbe4bfa04" }
 lunarlight-aws-lambda = { git = "https://github.com/nightworksio/lunarlight", rev = "ebc0f0bf6a5ddd4759a9f9cd06eba0fbbe4bfa04" }
 lunarlight-backoff = { git = "https://github.com/nightworksio/lunarlight", rev = "ebc0f0bf6a5ddd4759a9f9cd06eba0fbbe4bfa04" }
+lunarlight-chat = { git = "https://github.com/nightworksio/lunarlight", rev = "ebc0f0bf6a5ddd4759a9f9cd06eba0fbbe4bfa04" }
 lunarlight-ci = { git = "https://github.com/nightworksio/lunarlight", rev = "ebc0f0bf6a5ddd4759a9f9cd06eba0fbbe4bfa04" }
 lunarlight-clock = { git = "https://github.com/nightworksio/lunarlight", rev = "ebc0f0bf6a5ddd4759a9f9cd06eba0fbbe4bfa04" }
 lunarlight-codeowners = { git = "https://github.com/nightworksio/lunarlight", rev = "ebc0f0bf6a5ddd4759a9f9cd06eba0fbbe4bfa04" }

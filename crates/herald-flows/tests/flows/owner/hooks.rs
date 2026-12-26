@@ -119,10 +119,10 @@ fn a_round_without_herald_s_address_registers_no_webhook() {
 fn a_command_that_reads_its_sources_reads_no_webhook_secret_a_round_registers_with() {
     let config = hooking();
     let secrets = herald_testing::FakeSecrets::default().with("HERALD_DISCORD_TOKEN", "hunter2");
-    let read = pollster::block_on(prepare(&config, &secrets, &FakeSigner, Uses::Reads));
+    let read = pollster::block_on(prepare(&config, &secrets, &FakeMacs, Uses::Reads));
     assert!(read.is_ok(), "{:?}", read.err());
     let Err(herald_flows::PrepareError::Unread(unread)) =
-        pollster::block_on(prepare(&config, &secrets, &FakeSigner, Uses::Polls))
+        pollster::block_on(prepare(&config, &secrets, &FakeMacs, Uses::Polls))
     else {
         panic!("a poll prepared without the webhook secret it registers with");
     };

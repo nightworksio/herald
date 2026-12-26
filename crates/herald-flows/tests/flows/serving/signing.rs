@@ -1,6 +1,6 @@
 //! The world's signer, and what it fails at.
 
-use herald_testing::{FakeSigner, fake_ed25519};
+use herald_testing::{FakeMacs, fake_ed25519};
 use lunarlight_crypto::{
     Algorithm, CryptoError, Material, PrivateKey, PublicKey, Sealer, Sealing, SharedKey, Signer,
     SigningKey,
@@ -47,20 +47,20 @@ impl Signer for Signing {
     ) -> Result<Vec<u8>, CryptoError> {
         self.refusing(key.name(), &[Broken::Key, Broken::Sign])?;
         if let (true, Algorithm::Ed25519, SigningKey::Private(private)) = (self.0, algorithm, key)
-            && let Material::Ed25519(raw) = FakeSigner.public(private).await?.material()
+            && let Material::Ed25519(raw) = FakeMacs.public(private).await?.material()
         {
             return Ok(fake_ed25519(raw, message));
         }
-        FakeSigner.sign(algorithm, key, message).await
+        FakeMacs.sign(algorithm, key, message).await
     }
 
     async fn public(&self, key: &PrivateKey) -> Result<PublicKey, CryptoError> {
         self.refusing(key.name(), &[Broken::Key])?;
         if self.1 == Broken::Public {
             let rsa = PrivateKey::from_pem(&herald_testing::rsa_key("RSA", 1)).unwrap();
-            return FakeSigner.public(&rsa).await;
+            return FakeMacs.public(&rsa).await;
         }
-        FakeSigner.public(key).await
+        FakeMacs.public(key).await
     }
 }
 
@@ -76,7 +76,7 @@ impl Sealer for Signing {
                 name: key.name().map(str::to_owned),
             });
         }
-        FakeSigner.seal(key, sealing, plain).await
+        FakeMacs.seal(key, sealing, plain).await
     }
 
     async fn open(
@@ -85,7 +85,7 @@ impl Sealer for Signing {
         sealing: Sealing<'_>,
         sealed: &[u8],
     ) -> Result<Secret<Vec<u8>>, CryptoError> {
-        FakeSigner.open(key, sealing, sealed).await
+        FakeMacs.open(key, sealing, sealed).await
     }
 }
 
@@ -94,6 +94,6 @@ impl Random for Signing {
         if self.1 == Broken::Random {
             return Undrawn.fill(bytes);
         }
-        FakeSigner.fill(bytes)
+        FakeMacs.fill(bytes)
     }
 }
