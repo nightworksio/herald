@@ -6,7 +6,7 @@ mod pinned {
     use std::sync::Arc;
 
     use herald_core::itself::USER_AGENT;
-    use herald_ports::Outbound;
+    use herald_ports::{Asking as _, Outbound};
     use herald_records::{RecordBackend, Wrote};
     use herald_store_actions_cache::{ActionsCache, ActionsCacheStore};
     use herald_testing::ScriptedHttp;
@@ -50,6 +50,7 @@ mod pinned {
             Secret::named("ACTIONS_RUNTIME_TOKEN", TOKEN),
             None,
         )
+        .unwrap()
         .store(
             service.clone(),
             Box::new(move |origin| {
@@ -86,8 +87,8 @@ mod pinned {
             "POST https://results.example/twirp/github.actions.results.api.v1.CacheService/{method}\n\
              Content-Type: application/json\n\
              Accept: application/json\n\
-             User-Agent: {USER_AGENT}\n\
              Authorization: Bearer {TOKEN}\n\
+             User-Agent: {USER_AGENT}\n\
              \n{body}"
         )
     }
@@ -195,5 +196,86 @@ mod pinned {
                 assert_eq!(request.within(body).reads(), body);
             }
         }
+    }
+
+    /// Every way herald shows `request`: as a dry run, a log and a `Debug`
+    /// print show it.
+    fn shown(request: &Request) -> String {
+        format!("{request}\n{request:?}\n{}", request.shown())
+    }
+
+    #[test]
+    fn no_request_error_or_debug_print_shows_the_token_or_a_signed_url() {
+        let found = format!(
+            r#"{{"ok":true,"signed_download_url":"https://blobs.example/1?{SIGNATURE}","matched_key":"herald-state-00000000000000000001"}}"#
+        );
+        let upload =
+            format!(r#"{{"ok":true,"signed_upload_url":"https://blobs.example/2?{SIGNATURE}"}}"#);
+        let service = wire(&[&found, &upload, r#"{"ok":true,"entry_id":"8"}"#]);
+        let blobs = wire(&[FIRST, ""]);
+        let kept = store(&service, &blobs);
+        pollster::block_on(kept.records().write("notes/n.json", b"two", None)).unwrap();
+        let mut seen: Vec<String> = [service.0.requests(), blobs.0.requests()]
+            .concat()
+            .iter()
+            .map(shown)
+            .collect();
+        assert!(
+            seen.iter()
+                .any(|shown| shown.contains("GET [REDACTED:the Actions cache's signed URL]"))
+        );
+        seen.push(format!("{:?}", kept.records()));
+        let unanswered = store(&wire(&[&found]), &wire(&[]));
+        let late = pollster::block_on(unanswered.records().read("pins/r.json")).unwrap_err();
+        assert_eq!(
+            late.to_string(),
+            "the store could not be reached: [REDACTED] did not answer in time: no answer is scripted"
+        );
+        let garbled = found.replace("herald-state-", "");
+        for answer in [
+            found.replace("https://", "http://"),
+            found.replace("https://", "https://bot@"),
+            garbled,
+            found.replace(r#""ok":true"#, r#""ok":"yes""#),
+        ] {
+            let refused = store(&wire(&[&answer]), &wire(&[]));
+            let error = pollster::block_on(refused.records().read("pins/r.json")).unwrap_err();
+            seen.push(format!("{error}\n{error:?}"));
+        }
+        for shown in seen {
+            for secret in [TOKEN, SIGNATURE, "s3cr3t", "blobs.example/"] {
+                assert!(!shown.contains(secret), "{shown}");
+            }
+        }
+    }
+
+    #[test]
+    fn an_answer_that_says_it_is_no_json_is_not_read() {
+        let page = Wire(Arc::new(ScriptedHttp::new(vec![Response::new(
+            200,
+            Headers::received([("Content-Type", "text/html")]),
+            br#"{"ok":false}"#.to_vec(),
+        )])));
+        assert_eq!(
+            pollster::block_on(store(&page, &wire(&[])).records().read("pins/r.json"))
+                .unwrap_err()
+                .to_string(),
+            "a record in the store could not be read: the Actions cache's answer: it is not the JSON its method answers"
+        );
+    }
+
+    #[test]
+    fn a_refusal_that_repeats_the_token_is_told_by_its_status_alone() {
+        let refused = Wire(Arc::new(ScriptedHttp::new(vec![Response::new(
+            401,
+            Headers::new(),
+            format!(r#"{{"code":"unauthenticated","msg":"bad token {TOKEN}"}}"#).into_bytes(),
+        )])));
+        assert_eq!(
+            pollster::block_on(store(&refused, &wire(&[])).records().read("pins/r.json"))
+                .unwrap_err()
+                .to_string(),
+            "the store could not be reached: the Actions cache answered 401"
+        );
     }
 }

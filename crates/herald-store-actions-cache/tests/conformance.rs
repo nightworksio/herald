@@ -172,6 +172,7 @@ mod conformance {
 
     fn store(cache: &Cache) -> ActionsCacheStore<'static, Cache> {
         ActionsCache::new(RESULTS, Secret::named("ACTIONS_RUNTIME_TOKEN", "t"), None)
+            .unwrap()
             .keeping(&EVERY)
             .store(cache.clone(), blobs(cache))
     }
@@ -194,12 +195,14 @@ mod conformance {
     fn the_store_keeps_only_its_ledger_cursors_schedules_and_deliveries_unless_told() {
         let cache = Cache::default();
         let plain = ActionsCache::new(RESULTS, Secret::named("ACTIONS_RUNTIME_TOKEN", "t"), None)
+            .unwrap()
             .store(cache.clone(), blobs(&cache));
         assert!(plain.cursors().is_some() && plain.deliveries().is_some());
         assert!(plain.subscriptions().is_none() && plain.inboxes().is_none());
         assert!(plain.pins().is_none() && plain.notes().is_none());
         assert!(plain.announcements().is_none());
         let told = ActionsCache::new(RESULTS, Secret::named("ACTIONS_RUNTIME_TOKEN", "t"), None)
+            .unwrap()
             .keeping(&[RecordKind::Pins])
             .store(cache.clone(), blobs(&cache));
         assert!(told.pins().is_some() && told.notes().is_none());
@@ -289,6 +292,7 @@ mod conformance {
         let entry = Entry::new(key("a"));
         pollster::block_on(store(&cache).put_entry(&entry, None)).unwrap();
         let tagged = ActionsCache::new(RESULTS, Secret::named("ACTIONS_RUNTIME_TOKEN", "t"), None)
+            .unwrap()
             .keeping(&EVERY)
             .refusing(Some("this run is on refs/tags/v1".to_owned()))
             .store(cache.clone(), blobs(&cache));
@@ -329,6 +333,12 @@ mod conformance {
         }
     }
 
+    fn unread() -> StoreError {
+        StoreError::Corrupt {
+            reason: "the Actions cache's answer: it is not the JSON its method answers".to_owned(),
+        }
+    }
+
     #[test]
     fn what_the_cache_service_refuses_or_garbles_says_so() {
         let entry = Entry::new(key("a"));
@@ -341,10 +351,7 @@ mod conformance {
         let garbled = pollster::block_on(
             store(&failing("GetCacheEntryDownloadURL", 200, "nonsense")).entry(&key("a")),
         );
-        assert!(
-            matches!(garbled, Err(StoreError::Corrupt { .. })),
-            "{garbled:?}"
-        );
+        assert_eq!(garbled, Err(unread()));
         let stranger = failing(
             "GetCacheEntryDownloadURL",
             200,
@@ -363,11 +370,25 @@ mod conformance {
                 "the Actions cache named a blob URL that is not HTTPS"
             ))
         );
-        let dressed = Cache::default();
-        dressed.state.lock().unwrap().blob_origin =
-            Some("https://bot@Blobs.Example:443".to_owned());
+        for unasked in [
+            "https://bot@blobs.example",
+            "HTTPS://blobs.example",
+            "http://localhost",
+        ] {
+            let cache = Cache::default();
+            cache.state.lock().unwrap().blob_origin = Some(unasked.to_owned());
+            assert_eq!(
+                pollster::block_on(store(&cache).put_entry(&entry, None)),
+                Err(unavailable(
+                    "the Actions cache named a blob URL that is not HTTPS"
+                )),
+                "{unasked}"
+            );
+        }
+        let spelled = Cache::default();
+        spelled.state.lock().unwrap().blob_origin = Some("https://Blobs.Example:443".to_owned());
         assert_eq!(
-            pollster::block_on(store(&dressed).put_entry(&entry, None)),
+            pollster::block_on(store(&spelled).put_entry(&entry, None)),
             Ok(Written::Written(Version(1)))
         );
         let elsewhere = Cache::default();
@@ -397,6 +418,102 @@ mod conformance {
                 "the Actions cache did not keep herald-state-00000000000000000001"
             ))
         );
+    }
+
+    #[test]
+    fn an_answer_that_leaves_ok_out_says_no_and_one_that_leaves_out_what_it_names_is_unread() {
+        let entry = Entry::new(key("a"));
+        assert_eq!(
+            pollster::block_on(
+                store(&failing("GetCacheEntryDownloadURL", 200, "{}")).entry(&key("a"))
+            ),
+            Ok(None)
+        );
+        assert_eq!(
+            pollster::block_on(
+                store(&failing("CreateCacheEntry", 200, "{}")).put_entry(&entry, None)
+            ),
+            Ok(Written::Conflict)
+        );
+        for unnamed in [
+            r#"{"ok":true,"signed_download_url":"https://blobs.example/x"}"#,
+            r#"{"ok":true,"matched_key":"herald-state-1"}"#,
+        ] {
+            let cache = failing("GetCacheEntryDownloadURL", 200, unnamed);
+            assert_eq!(
+                pollster::block_on(store(&cache).entry(&key("a"))),
+                Err(unread()),
+                "{unnamed}"
+            );
+        }
+        for (method, answered) in [
+            ("CreateCacheEntry", r#"{"ok":true}"#),
+            (
+                "FinalizeCacheEntryUpload",
+                r#"{"ok":true,"entry_id":"none"}"#,
+            ),
+        ] {
+            assert_eq!(
+                pollster::block_on(store(&failing(method, 200, answered)).put_entry(&entry, None)),
+                Err(unread()),
+                "{method}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_save_the_cache_service_denies_is_refused_and_no_lost_race() {
+        let cache = failing(
+            "CreateCacheEntry",
+            200,
+            r#"{"ok":false,"message":"cache write denied: read-only token"}"#,
+        );
+        let denied = pollster::block_on(store(&cache).put_entry(&Entry::new(key("a")), None));
+        assert!(
+            matches!(
+                &denied,
+                Err(StoreError::Refused { reason })
+                    if reason.starts_with("GitHub denied this run's job a save to the Actions cache")
+            ),
+            "{denied:?}"
+        );
+    }
+
+    #[test]
+    fn an_address_or_a_token_no_request_can_be_made_with_is_refused_unquoted() {
+        for results in [
+            "https://bot:s3cr3t@results.example/",
+            "HTTPS://results.example/s3cr3t",
+            "https://results.example/#s3cr3t",
+            "http://results.example/s3cr3t",
+        ] {
+            let refused =
+                ActionsCache::new(results, Secret::new("t".to_owned()), None).unwrap_err();
+            assert!(
+                refused.starts_with("ACTIONS_RESULTS_URL is not an address"),
+                "{refused}"
+            );
+            assert!(!refused.contains("s3cr3t"), "{refused}");
+        }
+        for token in ["", "s3cr3t\n", "s3cr\u{e9}t"] {
+            assert_eq!(
+                ActionsCache::new(RESULTS, Secret::new(token.to_owned()), None).unwrap_err(),
+                "ACTIONS_RUNTIME_TOKEN is empty, or holds a character a header cannot carry as it is written"
+            );
+        }
+    }
+
+    #[test]
+    fn the_service_is_asked_at_its_origin_whatever_path_or_query_its_address_has() {
+        let cache = Cache::default();
+        let store = ActionsCache::new(
+            "https://results.example/below/?a=b",
+            Secret::named("ACTIONS_RUNTIME_TOKEN", "t"),
+            None,
+        )
+        .unwrap()
+        .store(cache.clone(), blobs(&cache));
+        assert_eq!(pollster::block_on(store.entry(&key("a"))), Ok(None));
     }
 
     #[test]
@@ -468,8 +585,8 @@ mod conformance {
             "https://results.example/",
             Secret::named("ACTIONS_RUNTIME_TOKEN", "t"),
             Some("state"),
-        );
-        assert_eq!(cache.results(), "https://results.example");
+        )
+        .unwrap();
         let store = cache.store(Unreachable, Box::new(|_| Ok(Unreachable)));
         assert_eq!(
             pollster::block_on(store.entry(&key("a"))),
@@ -477,6 +594,10 @@ mod conformance {
                 "https://elsewhere.example did not answer in time: no answer is scripted"
             ))
         );
-        assert!(format!("{:?}", store.records()).contains("CacheRecords"));
+        let shown = format!("{:?}", store.records());
+        assert!(
+            shown.contains("CacheRecords") && shown.contains("https://results.example"),
+            "{shown}"
+        );
     }
 }

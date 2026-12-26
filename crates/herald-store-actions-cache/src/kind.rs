@@ -6,15 +6,12 @@ use herald_kinds::{
     When, call,
 };
 use herald_ports::RecordOptions;
+use lunarlight_ci::results::{CACHE_MODE, RESULTS_URL, RUNTIME_TOKEN};
 use lunarlight_http::Method;
 
-use crate::mode::{MODE, limited};
+use crate::mode::limited;
 use crate::{ActionsCache, Saves, StoreOptions};
 
-/// The Actions cache's results service, as herald's Action hands it on.
-pub const RESULTS: &str = "ACTIONS_RESULTS_URL";
-/// The run's token for the Actions cache, as herald's Action hands it on.
-pub const RUNTIME_TOKEN: &str = "ACTIONS_RUNTIME_TOKEN";
 /// The ref the run is on, as GitHub Actions sets it, such as
 /// `refs/heads/main` or `refs/tags/v1.0.0`.
 pub const REF: &str = "GITHUB_REF";
@@ -141,26 +138,27 @@ impl StoreConfig for StoreOptions {
         options: RecordOptions,
     ) -> Local<'s, Result<Opened<'o>, String>> {
         Box::pin(async move {
-            let results = opening
-                .var(RESULTS)
-                .ok_or_else(|| format!("{RESULTS} is not set; herald reads it from the CI run"))?;
+            let results = opening.var(RESULTS_URL).ok_or_else(|| {
+                format!("{RESULTS_URL} is not set; herald reads it from the CI run")
+            })?;
             let token = opening
                 .secret(
                     RUNTIME_TOKEN,
                     "the actions-cache store runs through herald's Action",
                 )
                 .await?;
-            let refused = limited(opening.var(MODE).as_deref())?.or_else(|| match self.saves {
-                Saves::DefaultBranch => unsaved(
-                    opening.var(REF).as_deref(),
-                    opening.var(DEFAULT_BRANCH).as_deref(),
-                ),
-                Saves::EachRef => None,
-            });
-            let cache = ActionsCache::new(&results, token, self.prefix.as_deref())
+            let refused =
+                limited(opening.var(CACHE_MODE).as_deref())?.or_else(|| match self.saves {
+                    Saves::DefaultBranch => unsaved(
+                        opening.var(REF).as_deref(),
+                        opening.var(DEFAULT_BRANCH).as_deref(),
+                    ),
+                    Saves::EachRef => None,
+                });
+            let http = opening.connect(results.trim_end_matches('/'))?;
+            let cache = ActionsCache::new(&results, token, self.prefix.as_deref())?
                 .keeping(&self.keeps)
                 .refusing(refused);
-            let http = opening.connect(cache.results())?;
             let connecting = Arc::clone(&opening);
             Ok(Opened::Kept(Box::new(
                 cache
