@@ -5,17 +5,16 @@
 //! config through `Address`, built from a request's `Host` header, or one
 //! of the two forms Lunarlight reads otherwise since that pin.
 
-use herald_core::{
-    Address, Addressed, Inbound, KeyForm, Scheme, Signed, activity_claim, key, public_pem,
-    signature_header, signing,
-};
+use herald_core::{Address, Addressed, Inbound, activity_claim, actor_public_key, public_pem};
 use herald_crypto::{RingSigner, RingVerifier, SystemRandom};
 use herald_peers::keys::method;
 use herald_peers::message::{Covered, Message, presented};
 use herald_peers::{answer, request};
 use jiff::Timestamp;
 use lunarlight_crypto::{Algorithm, encode_base64};
+use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
+use lunarlight_signature::cavage::{self, AlgorithmName, Input};
 use lunarlight_signature::digest::{CONTENT_DIGEST, Hash};
 use lunarlight_signature::message::MOST_FIELD_BYTES;
 use serde_json::{Value, json};
@@ -69,11 +68,6 @@ const BODY: &str = r#"{"identity":"x"}"#;
 const DATE: &str = "Tue, 14 Nov 2023 22:13:20 GMT";
 const ACTOR_KEY: &str = "https://herald.example/users/a#main-key";
 const ACTIVITY_JSON: &str = "application/activity+json";
-const ACTIVITYPUB: Scheme = Scheme {
-    name: "activitypub",
-    signed: Signed::HttpSignature,
-    key: KeyForm::RsaPem,
-};
 
 fn unhex(text: &str) -> Vec<u8> {
     lunarlight_crypto::decode_hex(text.trim()).unwrap_or_default()
@@ -194,27 +188,36 @@ fn rsa_signed(form: &str, inbox: &str) -> Value {
     };
     let host = address.authority();
     let target = format!("post {}", address.target());
-    let delivered = signing(
-        Addressed {
-            target: &target,
-            audience: &host,
-        },
-        DATE,
-        BODY.as_bytes(),
-    );
-    let signature = sign(
-        Algorithm::RsaPkcs1Sha256,
-        &rsa_key(),
-        delivered.string.as_bytes(),
-    );
+    let digest = cavage::digest::field(Hash::Sha256, BODY.as_bytes());
+    let headers = Headers::received([
+        ("Host", host.as_str()),
+        ("Date", DATE),
+        ("Digest", &digest),
+        ("Content-Type", ACTIVITY_JSON),
+    ]);
+    let request = cavage::Request {
+        method: "POST",
+        target: inbox,
+        headers: &headers,
+    };
+    let input = Input::new(
+        ACTOR_KEY,
+        ["(request-target)", "host", "date", "digest", "content-type"],
+    )
+    .with_algorithm(AlgorithmName::RsaSha256);
+    let string = input
+        .signing_string(&request)
+        .map(|string| String::from_utf8_lossy(string.expose()).into_owned())
+        .unwrap_or_default();
+    let signature = sign(Algorithm::RsaPkcs1Sha256, &rsa_key(), string.as_bytes());
     json!({
         "form": form,
         "inbox": inbox,
         "host": host,
         "target": target,
-        "digest": delivered.digest,
-        "string": delivered.string,
-        "signature": signature_header(ACTOR_KEY, &signature),
+        "digest": digest,
+        "string": string,
+        "signature": input.header(&signature).ok(),
     })
 }
 
@@ -291,14 +294,12 @@ fn rsa_verifies(vector: &Value) -> bool {
         &Inbound::DEFAULT,
     )
     .is_ok_and(|claim| {
-        claim.signatures.iter().any(|signature| {
-            verify(
-                Algorithm::RsaPkcs1Sha256,
-                &rsa_published(),
-                &claim.message,
-                signature,
-            )
-        })
+        verify(
+            Algorithm::RsaPkcs1Sha256,
+            &rsa_published(),
+            &claim.message,
+            &claim.signature,
+        )
     })
 }
 
@@ -306,7 +307,7 @@ fn rsa_verifies(vector: &Value) -> bool {
 /// actor publishes.
 fn rsa_published() -> Vec<u8> {
     let published = public_pem(&public(Algorithm::RsaPkcs1Sha256, &rsa_key()));
-    key(ACTIVITYPUB, &published).unwrap_or_default()
+    actor_public_key(&published).unwrap_or_default()
 }
 
 fn listed(value: &Value, member: &str) -> Vec<Value> {

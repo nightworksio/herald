@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use herald_config::StatusSignIn;
-use herald_core::{allowed, challenge, form_field, media, same, status};
+use herald_core::{allowed, challenge, form_field, media, status};
 use herald_kinds::Unpolled;
 use herald_kinds::{Authorizing, Device, Exchanging, Polled, Viewer, Viewing};
 use herald_pages::{
@@ -25,7 +25,7 @@ use lunarlight_clock::Clock;
 use lunarlight_crypto::{Algorithm, Sealer, Sealing, Signer, Verifier, encode_hex};
 use lunarlight_http::Http;
 use lunarlight_rand::Random;
-use lunarlight_secret::{DynSecrets, Secret};
+use lunarlight_secret::{DynSecrets, Secret, same};
 
 use super::replies::{Answered, LOCATION, missing, refusal, replied, unmethodical};
 use super::{Inbound, Serving};

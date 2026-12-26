@@ -88,7 +88,7 @@ mod tests {
     #[test]
     fn an_alarm_takes_the_merge_steps_out_of_the_work_left_and_keeps_the_rest() {
         let room = Room::new(2);
-        let scheme = herald_dest_fediverse::ACTOR_SCHEME;
+        let scheme = lunarlight_webhook::vendors::GITHUB;
         let verified = Verified::default();
         let step = Job::Step {
             source: SourceName::new("app"),

@@ -7,7 +7,7 @@
 use std::collections::BTreeSet;
 
 use herald_config::StatusAccess;
-use herald_core::{ActivityDay, allowed, digest, media, same, status};
+use herald_core::{ActivityDay, allowed, digest, media, status};
 use herald_pages::{
     CSS, HEADERS, JSON, LINKED, Link, PAGE, Page, SIGN_IN_HEADERS, STYLE, STYLESHEET, Viewed,
     proxied,
@@ -18,6 +18,7 @@ use lunarlight_clock::Clock;
 use lunarlight_crypto::{Sealer, Signer, Verifier};
 use lunarlight_http::Http;
 use lunarlight_rand::Random;
+use lunarlight_secret::same;
 
 use super::replies::{Answered, headed, refusal, replied, unmethodical};
 use super::status_sign_in::{PATHS, forged, offered, signing, viewer};

@@ -8,25 +8,9 @@ use lunarlight_crypto::{
     Algorithm, Cipher, CryptoError, KeyKind, Material, PrivateKey, Sealing, SharedKey, Signer as _,
     SigningKey, encode_base64,
 };
+use lunarlight_http::Headers;
 use lunarlight_rand::Random as _;
 use lunarlight_secret::Secret;
-
-/// A scheme as its crate writes it, for these tests.
-const GITHUB: herald_core::Scheme = herald_core::Scheme {
-    name: "github",
-    signed: herald_core::Signed::Body {
-        headers: &["X-Hub-Signature-256"],
-        prefix: "sha256=",
-    },
-    key: herald_core::KeyForm::Bytes,
-};
-
-/// A scheme as its crate writes it, for these tests.
-const ACTIVITYPUB: herald_core::Scheme = herald_core::Scheme {
-    name: "activitypub",
-    signed: herald_core::Signed::HttpSignature,
-    key: herald_core::KeyForm::RsaPem,
-};
 
 const RSA: &str = include_str!("../fixtures/rsa-2048-pkcs8.test.hex");
 
@@ -227,27 +211,24 @@ fn a_key_ring_reads_no_pair_of_is_refused() {
 
 #[test]
 fn githubs_documented_delivery_verifies_and_a_changed_body_does_not() {
-    let headers = [(
+    let headers = Headers::received([(
         "X-Hub-Signature-256",
         "sha256=757107ea0eb2509fc211221cce984b8a37570b6d7586c22c46f4379c8b043e17",
-    )];
-    let now = jiff::Timestamp::UNIX_EPOCH;
-    let secret = b"It's a Secret to Everybody";
+    )]);
+    let keys = Secret::new("It's a Secret to Everybody").into();
     for (body, holds) in [
         (b"Hello, World!".as_slice(), true),
         (b"Hello, World?", false),
     ] {
-        let claim = herald_core::claim(GITHUB, &headers, body, now, &herald_core::Inbound::DEFAULT)
-            .unwrap();
-        assert_eq!(
-            verify(
-                Algorithm::HmacSha256,
-                secret,
-                &claim.message,
-                &claim.signatures[0]
-            ),
-            holds
-        );
+        let checked = pollster::block_on(lunarlight_webhook::verify(
+            &RingVerifier::verifying(),
+            &lunarlight_webhook::vendors::GITHUB,
+            &headers,
+            body,
+            &keys,
+            &lunarlight_clock::SystemClock,
+        ));
+        assert_eq!(checked.is_ok(), holds);
     }
 }
 
@@ -276,7 +257,7 @@ fn an_activity_signed_by_its_actors_key_verifies_through_the_pem_it_publishes() 
         ("Signature", signature.as_str()),
     ];
     let now = "2027-01-15T08:00:00Z".parse().unwrap();
-    let public = herald_core::key(ACTIVITYPUB, SPKI).unwrap();
+    let public = herald_core::actor_public_key(SPKI).unwrap();
     for (body, holds) in [(body.as_slice(), true), (b"{\"type\":\"Undo\"}", false)] {
         let to = herald_core::Addressed {
             target: "post /inbox",
@@ -288,7 +269,7 @@ fn an_activity_signed_by_its_actors_key_verifies_through_the_pem_it_publishes() 
                     Algorithm::RsaPkcs1Sha256,
                     &public,
                     &claim.message,
-                    &claim.signatures[0]
+                    &claim.signature
                 ),
                 holds
             ),

@@ -1,204 +1,19 @@
 use std::fmt::Write as _;
 
-use herald_core::{Refusal, Scheme};
-use herald_flows::{
-    Admission, Checking, Keys, Rejected, Verified, activity_verified, admitted, released, verified,
-};
+use herald_core::Refusal;
+use herald_flows::{Checking, Keys, Rejected, Verified, activity_verified};
 use herald_ports::{Keyring, KnownKey, StoreError};
 use herald_records::MemoryKeyring;
-use herald_testing::{FakeStore, FakeVerifier};
+use herald_testing::FakeVerifier;
 use jiff::Timestamp;
 
-use crate::harness::{Refusing, keys_in};
+use crate::harness::keys_in;
 
-/// A dead signature beside the fake verifier's signature of
-/// `msg.1800000000.` and the body, keyed by the bytes 00 01.
-const ROTATED: &str = "v1,AAAA v1,SG1hY1NoYTI1NnwAAXxtc2cuMTgwMDAwMDAwMC57InplbiI6IktlZXAgaXQgbG9naWNhbGx5IGF3ZXNvbWUuIn0=";
-
-const BODY: &[u8] = b"{\"zen\":\"Keep it logically awesome.\"}";
-
-fn now() -> Timestamp {
-    Timestamp::from_second(1_800_000_000).unwrap()
-}
-
-fn checking(now: Timestamp) -> Checking<'static> {
+pub(crate) fn checking(now: Timestamp) -> Checking<'static> {
     Checking {
         now,
         bounds: &herald_core::Inbound::DEFAULT,
     }
-}
-
-fn hex(bytes: &[u8]) -> String {
-    lunarlight_crypto::encode_hex(bytes)
-}
-
-fn checked(scheme: Scheme, key: &str, headers: &[(&str, &str)]) -> Result<(), Rejected> {
-    pollster::block_on(verified(
-        &FakeVerifier,
-        scheme,
-        key,
-        headers,
-        BODY,
-        checking(now()),
-    ))
-    .map(|_| ())
-}
-
-#[test]
-fn a_webhook_signed_with_the_shared_secret_is_let_through() {
-    let signed = format!(
-        "sha256={}",
-        hex(&[b"HmacSha256|secret|".as_slice(), BODY].concat())
-    );
-    assert_eq!(
-        checked(
-            herald_sources_forge::Forge::GitHub.scheme(),
-            "secret",
-            &[("X-Hub-Signature-256", &signed)]
-        ),
-        Ok(())
-    );
-}
-
-#[test]
-fn a_webhook_signed_with_another_secret_is_forged() {
-    let signed = format!(
-        "sha256={}",
-        hex(&[b"HmacSha256|other|".as_slice(), BODY].concat())
-    );
-    let rejected = checked(
-        herald_sources_forge::Forge::GitHub.scheme(),
-        "secret",
-        &[("X-Hub-Signature-256", &signed)],
-    );
-    assert_eq!(rejected, Err(Rejected::Forged));
-    assert_eq!(
-        rejected.unwrap_err().to_string(),
-        "the request's signature is not its sender's"
-    );
-}
-
-#[test]
-fn a_discord_interaction_is_checked_as_ed25519_over_its_timestamp_and_body() {
-    let message = [b"1800000000".as_slice(), BODY].concat();
-    let signed = hex(&[b"Ed25519|".as_slice(), &[0x0a; 32], b"|", &message].concat());
-    let headers = [
-        ("X-Signature-Ed25519", signed.as_str()),
-        ("X-Signature-Timestamp", "1800000000"),
-    ];
-    assert_eq!(
-        checked(herald_dest_discord::SCHEME, &"0a".repeat(32), &headers),
-        Ok(())
-    );
-}
-
-#[test]
-fn a_discord_interaction_delivered_twice_is_a_replay() {
-    let message = [b"1800000000".as_slice(), BODY].concat();
-    let signed = hex(&[b"Ed25519|".as_slice(), &[0x0a; 32], b"|", &message].concat());
-    let headers = [
-        ("X-Signature-Ed25519", signed.as_str()),
-        ("X-Signature-Timestamp", "1800000000"),
-    ];
-    let store = FakeStore::default();
-    let delivery = || {
-        pollster::block_on(async {
-            let verified = verified(
-                &FakeVerifier,
-                herald_dest_discord::SCHEME,
-                &"0a".repeat(32),
-                &headers,
-                BODY,
-                checking(now()),
-            )
-            .await?;
-            admitted(
-                &store,
-                Admission::Once,
-                herald_dest_discord::SCHEME.name,
-                &verified,
-                now(),
-            )
-            .await
-        })
-    };
-    assert_eq!(delivery(), Ok(()));
-    assert_eq!(delivery(), Err(Rejected::Replayed));
-}
-
-#[test]
-fn a_refused_request_is_never_checked_and_says_why() {
-    let rejected = checked(herald_dest_slack::SCHEME, "secret", &[]);
-    assert_eq!(
-        rejected,
-        Err(Rejected::Refused(Refusal::Unsigned {
-            header: "X-Slack-Request-Timestamp"
-        }))
-    );
-    assert_eq!(
-        rejected.unwrap_err().to_string(),
-        "the request carries no X-Slack-Request-Timestamp"
-    );
-}
-
-#[test]
-fn a_gitlab_webhook_holds_where_any_one_of_its_signatures_does() {
-    let headers = [
-        ("webhook-id", "msg"),
-        ("webhook-timestamp", "1800000000"),
-        ("webhook-signature", ROTATED),
-    ];
-    assert_eq!(
-        checked(
-            herald_sources_forge::Forge::GitLab.scheme(),
-            "whsec_AAE=",
-            &headers
-        ),
-        Ok(())
-    );
-    let only_bad = [
-        ("webhook-id", "msg"),
-        ("webhook-timestamp", "1800000000"),
-        ("webhook-signature", "v1,AAAA"),
-    ];
-    assert_eq!(
-        checked(
-            herald_sources_forge::Forge::GitLab.scheme(),
-            "whsec_AAE=",
-            &only_bad
-        ),
-        Err(Rejected::Forged)
-    );
-}
-
-#[test]
-fn a_key_not_written_in_its_form_lets_nothing_through() {
-    let rejected = checked(herald_sources_forge::Forge::GitLab.scheme(), "AAE=", &[]);
-    assert_eq!(rejected, Err(Rejected::Unkeyed));
-    assert_eq!(
-        rejected.unwrap_err().to_string(),
-        "the key the request is checked with is not written in its form, so no request is let through"
-    );
-}
-
-#[test]
-fn a_matrix_transaction_holds_only_with_the_homeserver_token() {
-    assert_eq!(
-        checked(
-            herald_dest_matrix::SCHEME,
-            "hs-token",
-            &[("Authorization", "Bearer hs-token")]
-        ),
-        Ok(())
-    );
-    assert_eq!(
-        checked(
-            herald_dest_matrix::SCHEME,
-            "hs-token",
-            &[("Authorization", "Bearer as-token")]
-        ),
-        Err(Rejected::Forged)
-    );
 }
 
 /// What a follow signed with Ana's key is let through as.
@@ -210,144 +25,6 @@ fn followed() -> Verified {
         })),
         signer: Some(ANA.to_owned()),
     }
-}
-
-fn delivered(id: &str) -> Verified {
-    Verified {
-        delivery: Some(id.to_owned()),
-        signer: None,
-    }
-}
-
-#[test]
-fn a_github_webhook_is_delivered_as_its_signature() {
-    let signed = format!(
-        "sha256={}",
-        hex(&[b"HmacSha256|secret|".as_slice(), BODY].concat())
-    );
-    let verified = pollster::block_on(verified(
-        &FakeVerifier,
-        herald_sources_forge::Forge::GitHub.scheme(),
-        "secret",
-        &[("X-Hub-Signature-256", &signed)],
-        BODY,
-        checking(now()),
-    ))
-    .unwrap();
-    assert_eq!(verified, delivered(&signed["sha256=".len()..]));
-}
-
-#[test]
-fn a_delivery_is_admitted_once_until_it_is_released() {
-    let store = FakeStore::default();
-    let admit = |verified: &Verified| {
-        pollster::block_on(admitted(
-            &store,
-            Admission::Once,
-            herald_sources_forge::Forge::GitHub.scheme().name,
-            verified,
-            now(),
-        ))
-    };
-    assert_eq!(admit(&delivered("1")), Ok(()));
-    assert_eq!(admit(&delivered("1")), Err(Rejected::Replayed));
-    assert_eq!(
-        pollster::block_on(admitted(
-            &store,
-            Admission::Again,
-            herald_sources_forge::Forge::GitHub.scheme().name,
-            &delivered("1"),
-            now()
-        )),
-        Ok(()),
-        "a request handed in again is let through"
-    );
-    assert_eq!(Admission::default(), Admission::Once);
-    assert_eq!(
-        Rejected::Replayed.to_string(),
-        "the request was delivered before, so it is taken for a replay"
-    );
-    assert_eq!(
-        pollster::block_on(released(
-            &store,
-            herald_sources_forge::Forge::GitHub.scheme().name,
-            &delivered("1")
-        )),
-        Ok(())
-    );
-    assert_eq!(admit(&delivered("1")), Ok(()));
-    let unnamed = Verified {
-        delivery: None,
-        signer: None,
-    };
-    assert_eq!(admit(&unnamed), Ok(()));
-    assert_eq!(admit(&unnamed), Ok(()));
-    assert_eq!(
-        pollster::block_on(released(
-            &store,
-            herald_sources_forge::Forge::GitHub.scheme().name,
-            &unnamed
-        )),
-        Ok(())
-    );
-}
-
-#[test]
-fn a_store_keeping_no_deliveries_admits_every_one_and_the_ledger_skips_replays() {
-    let store = Refusing(StoreError::Unsupported { what: "deliveries" });
-    let verified = delivered("1");
-    assert_eq!(
-        pollster::block_on(admitted(
-            &store,
-            Admission::Once,
-            herald_sources_forge::Forge::GitHub.scheme().name,
-            &verified,
-            now()
-        )),
-        Ok(())
-    );
-    assert_eq!(
-        pollster::block_on(released(
-            &store,
-            herald_sources_forge::Forge::GitHub.scheme().name,
-            &verified
-        )),
-        Ok(())
-    );
-}
-
-#[test]
-fn a_store_that_cannot_answer_lets_nothing_through() {
-    let down = StoreError::Unavailable {
-        reason: "down".to_owned(),
-    };
-    let store = Refusing(down.clone());
-    let verified = delivered("1");
-    let rejected = pollster::block_on(admitted(
-        &store,
-        Admission::Once,
-        herald_sources_forge::Forge::GitHub.scheme().name,
-        &verified,
-        now(),
-    ));
-    assert_eq!(
-        rejected,
-        Err(Rejected::Unadmitted {
-            reason: down.to_string()
-        })
-    );
-    assert_eq!(
-        rejected.unwrap_err().to_string(),
-        "the store could not say whether the request was delivered before, so it is not let through: the store could not be reached: down"
-    );
-    assert_eq!(
-        pollster::block_on(released(
-            &store,
-            herald_sources_forge::Forge::GitHub.scheme().name,
-            &verified
-        )),
-        Err(down)
-    );
 }
 
 pub(crate) const ACTOR_KEY: &str =
@@ -412,7 +89,7 @@ fn signed(body: &[u8]) -> Vec<u8> {
     )
     .unwrap()
     .message;
-    let public = herald_core::key(herald_dest_fediverse::ACTOR_SCHEME, ACTOR_KEY).unwrap();
+    let public = herald_core::actor_public_key(ACTOR_KEY).unwrap();
     [b"RsaPkcs1Sha256|".as_slice(), &public, b"|", &message].concat()
 }
 
@@ -844,20 +521,6 @@ fn a_key_served_as_anything_but_activitypub_json_is_not_read() {
             "{content_type}"
         );
     }
-}
-
-#[test]
-fn an_activity_is_never_checked_against_a_key_handed_in() {
-    let headers = activity(FOLLOW, ANA_KEY, None);
-    let handed = pollster::block_on(verified(
-        &FakeVerifier,
-        herald_dest_fediverse::ACTOR_SCHEME,
-        ACTOR_KEY,
-        &borrowed(&headers),
-        FOLLOW,
-        checking(at()),
-    ));
-    assert_eq!(handed, Err(Rejected::Unkeyed));
 }
 
 #[test]

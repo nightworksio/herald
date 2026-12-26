@@ -3,7 +3,7 @@
 //! (ADR-0013).
 
 use herald_core::{
-    Asked, DestinationName, Event, Folding, Identity, Listing, Origin, Pressed, Scheme, SourceName,
+    Asked, DestinationName, Event, Folding, Identity, Listing, Origin, Pressed, SourceName,
     Visibility,
 };
 use herald_kinds::Replying;
@@ -12,6 +12,7 @@ use lunarlight_clock::Clock;
 use lunarlight_crypto::{Sealer, Signer, Verifier};
 use lunarlight_http::Http;
 use lunarlight_rand::Random;
+use lunarlight_webhook::Scheme;
 
 use super::Serving;
 use super::replies::{Answered, busy, unreleased};
@@ -41,7 +42,7 @@ pub enum Job {
         /// (ADR-0030).
         member: Option<Member>,
         /// The scheme it is signed under.
-        scheme: Scheme,
+        scheme: Scheme<'static>,
         /// What its signature names.
         verified: Verified,
     },
@@ -52,7 +53,7 @@ pub enum Job {
         /// The source the webhook is of.
         source: SourceName,
         /// The scheme it is signed under.
-        scheme: Scheme,
+        scheme: Scheme<'static>,
         /// What its signature names.
         verified: Verified,
         /// Whether the delivery said the owner's repositories changed, so
@@ -66,7 +67,7 @@ pub enum Job {
         /// Each source's job.
         jobs: Vec<Job>,
         /// The scheme it is signed under.
-        scheme: Scheme,
+        scheme: Scheme<'static>,
         /// What its signature names.
         verified: Verified,
     },
@@ -109,7 +110,7 @@ pub enum Job {
         /// What the delivery says of the pull requests.
         folding: Folding,
         /// The scheme it is signed under.
-        scheme: Scheme,
+        scheme: Scheme<'static>,
         /// What its signature names.
         verified: Verified,
     },
@@ -121,7 +122,7 @@ pub enum Job {
         /// The source the webhook is of.
         source: SourceName,
         /// The scheme it is signed under.
-        scheme: Scheme,
+        scheme: Scheme<'static>,
         /// What its signature names.
         verified: Verified,
     },
@@ -328,11 +329,9 @@ impl Job {
             }
             | Self::Step {
                 scheme, verified, ..
-            } => Some((scheme.name, verified)),
+            } => Some((scheme.name(), verified)),
             Self::App { verified, .. } => Some((herald_sources_app::ADMITTED, verified)),
-            Self::Follow { verified, .. } => {
-                Some((herald_dest_fediverse::ACTOR_SCHEME.name, verified))
-            }
+            Self::Follow { verified, .. } => Some((herald_dest_fediverse::ACTIVITYPUB, verified)),
             Self::Interact { .. } | Self::Press { .. } | Self::Pushed { .. } | Self::Each(_) => {
                 None
             }
@@ -724,7 +723,7 @@ mod tests {
 
     #[test]
     fn a_job_s_merge_steps_are_taken_out_for_the_host_s_own_alarm_and_the_rest_left() {
-        let scheme = herald_dest_fediverse::ACTOR_SCHEME;
+        let scheme = lunarlight_webhook::vendors::GITHUB;
         let verified = Verified::default();
         let step = || Job::Step {
             source: SourceName::new("app"),

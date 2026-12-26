@@ -1,7 +1,8 @@
 //! What a request asks of the writer, and the steps that do it.
 
-use herald_core::{bearer, same, status};
+use herald_core::{bearer, status};
 use herald_pieces::{MOST, PIECE, Step, removed, written};
+use lunarlight_secret::same;
 
 /// Where the writer answers: this, then herald's name of a secret.
 pub const ROUTE: &str = "/pieces/";

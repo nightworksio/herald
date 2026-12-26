@@ -331,14 +331,7 @@ fn a_poll_a_webhook_asked_for_says_what_it_found_and_one_left_undone_says_so() {
     assert_eq!(worked, ["gate: unchanged since the last poll"]);
     let job = Job::Poll {
         source: SourceName::new("gate"),
-        scheme: herald_core::Scheme {
-            name: "github",
-            signed: herald_core::Signed::Body {
-                headers: &["X-Hub-Signature-256"],
-                prefix: "sha256=",
-            },
-            key: herald_core::KeyForm::Bytes,
-        },
+        scheme: lunarlight_webhook::vendors::GITHUB,
         verified: herald_flows::Verified {
             delivery: Some("d1".to_owned()),
             signer: None,
@@ -751,14 +744,7 @@ fn a_job_left_undone_names_what_it_was_and_a_release_that_failed() {
 
 #[test]
 fn the_steps_of_a_source_s_merge_queues_say_what_they_did_and_one_left_undone_says_so() {
-    let scheme = herald_core::Scheme {
-        name: "github",
-        signed: herald_core::Signed::Body {
-            headers: &["X-Hub-Signature-256"],
-            prefix: "sha256=",
-        },
-        key: herald_core::KeyForm::Bytes,
-    };
+    let scheme = lunarlight_webhook::vendors::GITHUB;
     let step = Job::Step {
         source: SourceName::new("gate"),
         scheme,

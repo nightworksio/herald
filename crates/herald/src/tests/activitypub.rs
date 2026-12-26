@@ -1,6 +1,6 @@
 use std::sync::Mutex;
 
-use herald_core::{Addressed, Entry, Sent, Step, activity_claim, key, public_pem};
+use herald_core::{Addressed, Entry, Sent, Step, activity_claim, actor_public_key, public_pem};
 use herald_crypto::{RingSigner, RingVerifier, SystemRandom};
 use herald_dest_fediverse::{ActivityPub, ActorRouteOptions};
 use herald_ports::{public_half, signature, verified};
@@ -93,8 +93,8 @@ fn a_delivery_herald_signs_is_one_its_own_inbox_takes_under_the_key_its_actor_pu
     )
     .unwrap();
     assert_eq!(
-        claim.signer.as_deref(),
-        Some("https://herald.example/users/php-mutation-gate#main-key")
+        claim.signer,
+        "https://herald.example/users/php-mutation-gate#main-key"
     );
     let published = pollster::block_on(public_half(
         &RingSigner::new(SystemRandom),
@@ -102,17 +102,15 @@ fn a_delivery_herald_signs_is_one_its_own_inbox_takes_under_the_key_its_actor_pu
         &secret,
     ))
     .unwrap();
-    let public = key(herald_dest_fediverse::ACTOR_SCHEME, &public_pem(&published)).unwrap();
+    let public = actor_public_key(&public_pem(&published)).unwrap();
     let holds = |body: &[u8]| {
-        claim.signatures.iter().any(|signature| {
-            pollster::block_on(verified(
-                &RingVerifier::verifying(),
-                Algorithm::RsaPkcs1Sha256,
-                &public,
-                &claim.message,
-                signature,
-            ))
-        }) && activity_claim(to, &named, body, now, &herald_core::Inbound::DEFAULT).is_ok()
+        pollster::block_on(verified(
+            &RingVerifier::verifying(),
+            Algorithm::RsaPkcs1Sha256,
+            &public,
+            &claim.message,
+            &claim.signature,
+        )) && activity_claim(to, &named, body, now, &herald_core::Inbound::DEFAULT).is_ok()
     };
     assert!(holds(&request.body));
     assert!(!holds(b"{\"type\":\"Undo\"}"));
@@ -266,7 +264,7 @@ fn each_composition_signs_with_the_key_its_config_names_when_it_is_composed() {
     let (signature, after) = composed(ROTATED);
     assert_ne!(before, after);
     let holds = |published: &[u8]| {
-        let key = key(herald_dest_fediverse::ACTOR_SCHEME, &public_pem(published)).unwrap();
+        let key = actor_public_key(&public_pem(published)).unwrap();
         pollster::block_on(verified(
             &RingVerifier::verifying(),
             Algorithm::RsaPkcs1Sha256,

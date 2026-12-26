@@ -1,6 +1,6 @@
 use herald_core::{
-    ActLine, AnswerButton, Answering, DestinationName, KeyForm, Markup, Measure, Profile, Room,
-    Scheme, SecretRef, Signed, Symbols, Text, WaitOptions,
+    ActLine, AnswerButton, Answering, DestinationName, Markup, Measure, Profile, Room, SecretRef,
+    Symbols, Text, WaitOptions,
 };
 use herald_kinds::{
     Carried, Checking, DestinationConfig, DestinationKind, Endpoint, Fault, Host, Interacted,
@@ -10,6 +10,7 @@ use herald_kinds::{
 use herald_ports::{Boxed, Credential};
 use lunarlight_http::{Request, Response};
 use lunarlight_secret::{DynSecrets, Secret, SecretError};
+use lunarlight_webhook::{Scheme, vendors};
 
 use crate::held::Socketed;
 use crate::interact::{self, Interacting, Received, SECTION, accepted, workspace};
@@ -21,16 +22,7 @@ use crate::setup::Setting;
 use crate::slack::{self, SLACK, Slack};
 
 /// A Slack command or interaction: `X-Slack-Signature: v0=<hex>`, an HMAC-SHA256 of `v0:<timestamp>:<body>`.
-pub const SCHEME: Scheme = Scheme {
-    name: "slack",
-    signed: Signed::Stamped {
-        signature: "X-Slack-Signature",
-        prefix: "v0=",
-        timestamp: "X-Slack-Request-Timestamp",
-        version: "v0",
-    },
-    key: KeyForm::Bytes,
-};
+pub const SCHEME: Scheme<'static> = vendors::SLACK;
 
 /// The kind of a Slack destination, as the config spells it.
 pub const KIND: &str = "slack";
@@ -328,7 +320,7 @@ impl Interacts for Interacting {
         accepted(response)
     }
 
-    fn posted(&self, endpoint: Endpoint) -> Option<Result<(Scheme, &str), &'static str>> {
+    fn posted(&self, endpoint: Endpoint) -> Option<Result<(Scheme<'static>, &str), &'static str>> {
         (endpoint == Endpoint::Posted).then(|| {
             self.signing_secret()
                 .map(|signing| (SCHEME, signing.expose().as_str()))
