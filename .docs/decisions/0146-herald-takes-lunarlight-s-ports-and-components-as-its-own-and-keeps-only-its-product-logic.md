@@ -784,14 +784,15 @@ the decisions above say:
   destination's symbols, and a piece no part holds is cut rather than
   refused (`LastResort::Cut`). A markup that escapes entities, Slack's,
   breaks no sigil, as herald's did not. The Markdown is read by
-  Lunarlight's parser in place of `pulldown-cmark`. herald's tests and
-  its markup fuzz target judge each text by Lunarlight's oracle,
-  `chat::inert`, and a title is shortened by `Measure::shortened`, the
-  ellipsis alone where no grapheme fits beside it, as before.
+  Lunarlight's parser in place of `pulldown-cmark`. A title is shortened
+  by `Measure::shortened`, the ellipsis alone where no grapheme fits.
 - **Teams shows a link's target as it is written.** Teams' profile sets
   `targets_as_written`: `([https://example.org/a_b](https://example.org/a_b))`,
   with a backslash only before what Teams could read as a mark. Decided
   by the owner (2026-12-18).
+- **Slack is sent a bare address as a link**, a `www.` name and an email
+  address too. A post made before is edited once where its event is
+  announced again. Accepted by the owner (2026-12-26).
 - **HTML is written as Lunarlight's renderer writes it.** In Matrix's
   `formatted_body` and an ActivityPub note's `content`, a code block's
   last line has no line end before `</code>`, and a nested list closes
@@ -966,10 +967,9 @@ the decisions above say:
   | text and metadata of different versions | the metadata's step | unknown |
   | text moving further than `update-type` says | the metadata's step | the larger |
   | a package the text alone names | passed over | judged by its versions |
-  | a subject that is no bump, or names one package and no version, as Dependabot's `Bump actions/setup-node` does (Lunarlight owe 53) | judged | refused |
+  | a subject that is no bump, or names one package and no version where the text and the metadata do not both name it alone | judged | refused |
 
-  Accepted by the owner (2026-12-21), once Lunarlight reads the subject
-  that names one package and no version.
+  Accepted by the owner (2026-12-21).
 
 ## Alternatives
 
