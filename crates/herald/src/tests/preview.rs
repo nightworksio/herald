@@ -552,10 +552,10 @@ fn preview_wire_prints_each_request_a_first_post_sends_with_each_secret_by_its_n
         "{}",
         lines[6]
     );
-    assert!(
-        lines[19].starts_with("    {\"blocks\"") && lines[19].contains("a sample change"),
-        "{}",
-        lines[19]
+    let hooked: serde_json::Value = serde_json::from_str(lines[19]).unwrap();
+    assert_eq!(
+        hooked["blocks"][1]["text"]["text"], "*Added*\n\n• a sample change",
+        "{hooked}"
     );
     assert!(!shown.out.contains("discord-token"), "{}", shown.out);
 }

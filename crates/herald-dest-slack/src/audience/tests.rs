@@ -75,3 +75,34 @@ fn only_a_private_channel_shared_with_no_other_organization_is_private() {
         );
     }
 }
+
+#[test]
+fn an_answer_that_says_nothing_of_the_channel_is_named_by_what_slack_said() {
+    let target = Target::slack(Secret::stand_in("TOKEN"), "G01").unwrap();
+    for (status, body, said) in [
+        (
+            200,
+            r#"{"ok":false,"error":"missing_scope","needed":"groups:read"}"#,
+            SCOPELESS,
+        ),
+        (
+            200,
+            r#"{"ok":false,"error":"channel_not_found"}"#,
+            "Slack would not say who may read the channel (channel_not_found)",
+        ),
+        (
+            503,
+            "<html>unavailable</html>",
+            "Slack would not say who may read the channel, as it answered 503",
+        ),
+        (
+            200,
+            "<html>a proxy's page</html>",
+            "Slack did not say whether the channel is private and whom it is shared with",
+        ),
+    ] {
+        let answer = Response::new(status, Headers::new(), body.as_bytes().to_vec());
+        let error = target.read_conversation(&answer).unwrap_err();
+        assert_eq!(unsaid(&error), said, "{status} {body}");
+    }
+}
