@@ -283,7 +283,7 @@ fn the_post_is_the_note_itself_and_nothing_else_is_asked() {
     assert_eq!(
             send(&quoted, &replay, &deliver("https://social.example/inbox")),
             Sent::Refused(
-                "the key id https://herald.example/users/a\"b#main-key holds a quote, which no Signature header can carry; name the actor without one"
+                "the key id https://herald.example/users/a\"b#main-key holds a quote or another character no Signature header can carry; name the actor without one"
                     .to_owned()
             )
         );

@@ -4,13 +4,13 @@ use std::sync::Arc;
 
 use herald_core::status;
 use herald_core::{
-    AnswerButton, Answering, Asked, DestinationName, Markup, Place, Pressed, Room, Scheme,
-    SecretRef, Text,
+    AnswerButton, Answering, Asked, DestinationName, Markup, Place, Pressed, Room, SecretRef, Text,
 };
 use herald_ports::{Base, Boxed};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_http::{DynHttp, Request, Response};
 use lunarlight_secret::{DynSecrets, Secret, SecretError};
+use lunarlight_webhook::Scheme;
 
 use crate::{Itself, Session};
 
@@ -124,7 +124,7 @@ pub trait Interacts: fmt::Debug + Send + Sync + Itself {
 
     /// The scheme and secret a request to `endpoint` is verified with, where
     /// it takes requests there; else what is not set to take them.
-    fn posted(&self, _endpoint: Endpoint) -> Option<Result<(Scheme, &str), &'static str>> {
+    fn posted(&self, _endpoint: Endpoint) -> Option<Result<(Scheme<'static>, &str), &'static str>> {
         None
     }
 

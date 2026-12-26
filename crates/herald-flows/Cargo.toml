@@ -39,6 +39,7 @@ lunarlight-secret.workspace = true
 lunarlight-signature.workspace = true
 lunarlight-socket.workspace = true
 lunarlight-store = { workspace = true, features = ["limit"] }
+lunarlight-webhook.workspace = true
 
 [dev-dependencies]
 herald-dest-discord.workspace = true

@@ -1,14 +1,15 @@
 //! The Actions cache access GitHub gives a run's job (ADR-0005).
 
-/// The cache access GitHub gives the run's job, as the runner sets it for
-/// JavaScript and Docker container actions and herald's Action hands it on.
-pub const MODE: &str = "ACTIONS_CACHE_MODE";
+use lunarlight_ci::results::CACHE_MODE;
 
 /// The page naming each cache access and the triggers given read alone.
 const MODE_DOCS: &str =
     "https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching";
 
-/// The cache access a job is given, as [`MODE`] names it.
+/// Where a run's job may save.
+const SAVES: &str = "run herald on push, schedule, workflow_dispatch or repository_dispatch, whose runs on the default branch save";
+
+/// The cache access a job is given, as [`CACHE_MODE`] names it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Access {
     /// `read`: restores, and saves nothing.
@@ -48,15 +49,23 @@ pub(crate) fn limited(mode: Option<&str>) -> Result<Option<String>, String> {
     match Access::named(mode) {
         Some(Access::Write) => Ok(None),
         Some(Access::Read) => Ok(Some(format!(
-            "GitHub gives this run's job read-only access to the Actions cache ({MODE} is read), as it does for a trigger someone outside the repository can fire or where the workflow sets cache-mode: read, so herald reads its records and saves none; run herald on push, schedule, workflow_dispatch or repository_dispatch, whose runs on the default branch save ({MODE_DOCS})"
+            "GitHub gives this run's job read-only access to the Actions cache ({CACHE_MODE} is read), as it does for a trigger someone outside the repository can fire or where the workflow sets cache-mode: read, so herald reads its records and saves none; {SAVES} ({MODE_DOCS})"
         ))),
         Some(Access::WriteOnly | Access::Nothing) => Err(format!(
-            "GitHub lets this run's job restore nothing from the Actions cache ({MODE} is {mode}), and the actions-cache store reads its records before it writes any; give herald's job cache-mode: write, or read where it only reads ({MODE_DOCS})"
+            "GitHub lets this run's job restore nothing from the Actions cache ({CACHE_MODE} is {mode}), and the actions-cache store reads its records before it writes any; give herald's job cache-mode: write, or read where it only reads ({MODE_DOCS})"
         )),
         None => Ok(Some(format!(
-            "{MODE} is {mode}, which herald does not know, so it saves nothing to the Actions cache from this run ({MODE_DOCS})"
+            "{CACHE_MODE} is {mode}, which herald does not know, so it saves nothing to the Actions cache from this run ({MODE_DOCS})"
         ))),
     }
+}
+
+/// Why a generation is not saved where the cache service denies the job the
+/// save.
+pub(crate) fn denied() -> String {
+    format!(
+        "GitHub denied this run's job a save to the Actions cache, so herald reads its records and saves none; {SAVES} ({MODE_DOCS})"
+    )
 }
 
 #[cfg(test)]

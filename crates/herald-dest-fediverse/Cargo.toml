@@ -18,6 +18,7 @@ lunarlight-activitypub.workspace = true
 lunarlight-crypto.workspace = true
 lunarlight-http.workspace = true
 lunarlight-secret.workspace = true
+lunarlight-signature.workspace = true
 lunarlight-url.workspace = true
 schemars.workspace = true
 serde.workspace = true
