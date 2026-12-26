@@ -93,7 +93,8 @@ impl Loader<'_> {
                     &span,
                     &format!("{path}.api"),
                     format!(
-                        "api \"{api}\" is not a web address; give the REST API, such as {}",
+                        "api {} is not a web address; give the REST API, such as {}",
+                        herald_core::quoted_url(&api),
                         GithubApp::API
                     ),
                 );

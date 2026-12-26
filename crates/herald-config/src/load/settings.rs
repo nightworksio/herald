@@ -135,8 +135,8 @@ impl Loader<'_> {
             &url.span(),
             "server.url",
             format!(
-                "\"{}\" is not a web address; give herald's public address, such as \"https://herald.example\"",
-                url.get_ref()
+                "{} is not a web address; give herald's public address, such as \"https://herald.example\"",
+                herald_core::quoted_url(url.get_ref())
             ),
         );
         None
@@ -179,7 +179,8 @@ impl Loader<'_> {
                     &span,
                     "server.root",
                     format!(
-                        "\"{redirect}\" is no address to send / to; write an https:// address naming no user, or plain http:// on a loopback host"
+                        "{} is no address to send / to; write an https:// address naming no user, or plain http:// on a loopback host",
+                        herald_core::quoted_url(&redirect)
                     ),
                 );
                 Root::default()

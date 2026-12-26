@@ -586,7 +586,8 @@ impl SourceOptions {
         self.codeowners_check()?;
         match &self.api {
             Some(api) if !api_url(api) => Err(format!(
-                "\"{api}\" is not a web address; give the API's base URL, such as https://forge.example/api/v1"
+                "{} is not a web address; give the API's base URL, such as https://forge.example/api/v1",
+                herald_core::quoted_url(api)
             )),
             _ => self.reading(forge).check(PARSE_LIMIT),
         }

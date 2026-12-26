@@ -3,7 +3,7 @@ use std::sync::Arc;
 use herald_core::SecretRef;
 use herald_kinds::{
     Entry, GITHUB_TOKEN, Grant, Host, Job, JobPermission, Local, Opened, Opening, Permit,
-    StoreConfig, StoreKind, When, call,
+    StoreConfig, StoreKind, When, api_checked, call,
 };
 use herald_ports::RecordOptions;
 use lunarlight_http::Method;
@@ -67,6 +67,10 @@ const PUSHES: &[Entry] = &[Entry::write(JobPermission::Contents)];
 impl StoreConfig for StoreOptions {
     fn kind(&self) -> &'static str {
         GitBranchKind::NAME
+    }
+
+    fn checked(&self) -> Result<(), (&'static str, String)> {
+        api_checked(self.api.as_deref(), "https://ghe.example/api/v3")
     }
 
     fn key(&self) -> Option<&SecretRef> {

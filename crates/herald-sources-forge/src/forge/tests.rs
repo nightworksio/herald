@@ -65,7 +65,8 @@ fn each_forge_takes_a_repository_in_its_shape_and_an_api_at_a_web_address() {
             assert_eq!(
                 options("a/b", Some(api)).check(forge),
                 Err(format!(
-                    "\"{api}\" is not a web address; give the API's base URL, such as https://forge.example/api/v1"
+                    "{} is not a web address; give the API's base URL, such as https://forge.example/api/v1",
+                    herald_core::quoted_url(api)
                 ))
             );
         }

@@ -119,15 +119,20 @@ fn an_app_names_one_issuer_a_web_api_and_a_name_its_webhook_s_path_takes() {
         &format!("{ORG}[github_apps.herald]\napp_id = 7\napi = \"ghe\"\n{key}"),
         "api \"ghe\" is not a web address",
     );
+    refused(
+        &format!(
+            "{ORG}[github_apps.herald]\napp_id = 7\napi = \"HTTPS://ghe.example/api/v3\"\n{key}"
+        ),
+        "github_apps.herald.api: api \"HTTPS://ghe.example/api/v3\" is not a web address",
+    );
     for api in [
-        "HTTPS://ghe.example/api/v3",
-        "https://user@ghe.example/api/v3",
+        "https://user:hunter2@ghe.example/api/v3",
         "https://ghe.example/api/v3?a=b",
         "https://ghe.example/api/v3#a",
     ] {
         refused(
             &format!("{ORG}[github_apps.herald]\napp_id = 7\napi = \"{api}\"\n{key}"),
-            &format!("github_apps.herald.api: api \"{api}\" is not a web address"),
+            "github_apps.herald.api: api an address kept back, as it may hold a password or a token, is not a web address",
         );
     }
     refused(

@@ -146,7 +146,8 @@ impl SourceOptions {
                 sign_in.client_id
             )),
             Some(SignIn { web: Some(web), .. }) if !web_url(web) => Err(format!(
-                "sign_in.web \"{web}\" is not a web address; give the forge's web root, such as https://github.com"
+                "sign_in.web {} is not a web address; give the forge's web root, such as https://github.com",
+                herald_core::quoted_url(web)
             )),
             _ => Ok(()),
         }

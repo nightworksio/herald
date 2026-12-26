@@ -202,7 +202,8 @@ impl RegistryOptions {
         }
         match &self.api {
             Some(api) if !web_url(api) => Err(format!(
-                "\"{api}\" is not a web address; give the registry's base URL, such as https://registry.example"
+                "{} is not a web address; give the registry's base URL, such as https://registry.example",
+                herald_core::quoted_url(api)
             )),
             _ => self.reading(registry).check(registry.api().limit),
         }

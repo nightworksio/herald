@@ -118,7 +118,8 @@ impl GhcrOptions {
         }
         if let Some(api) = self.api.as_ref().filter(|api| !api_url(api)) {
             return Err(format!(
-                "\"{api}\" is not a web address; give GitHub's REST API, such as https://ghe.example/api/v3"
+                "{} is not a web address; give GitHub's REST API, such as https://ghe.example/api/v3",
+                herald_core::quoted_url(api)
             ));
         }
         if let Some(registry) = self

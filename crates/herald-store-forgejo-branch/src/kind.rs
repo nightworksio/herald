@@ -3,7 +3,8 @@ use std::sync::Arc;
 
 use herald_core::SecretRef;
 use herald_kinds::{
-    GITHUB_API_URL, Host, Job, Local, Opened, Opening, Permit, StoreConfig, StoreKind, When, call,
+    GITHUB_API_URL, Host, Job, Local, Opened, Opening, Permit, StoreConfig, StoreKind, When,
+    api_checked, call,
 };
 use herald_ports::RecordOptions;
 use herald_wire::forgejo;
@@ -87,6 +88,10 @@ impl StoreOptions {
 impl StoreConfig for StoreOptions {
     fn kind(&self) -> &'static str {
         ForgejoBranchKind::NAME
+    }
+
+    fn checked(&self) -> Result<(), (&'static str, String)> {
+        api_checked(self.api.as_deref(), "https://forge.example/api/v1")
     }
 
     fn open<'s, 'o: 's>(

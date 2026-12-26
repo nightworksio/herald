@@ -2,7 +2,9 @@ use std::borrow::Cow;
 use std::sync::Arc;
 
 use herald_core::SecretRef;
-use herald_kinds::{Host, Job, Local, Opened, Opening, Permit, StoreConfig, StoreKind, When, call};
+use herald_kinds::{
+    Host, Job, Local, Opened, Opening, Permit, StoreConfig, StoreKind, When, api_checked, call,
+};
 use herald_ports::RecordOptions;
 use herald_wire::gitlab::{self, CI_API_V4_URL, CI_PROJECT_PATH};
 use lunarlight_http::Method;
@@ -93,6 +95,10 @@ impl StoreOptions {
 impl StoreConfig for StoreOptions {
     fn kind(&self) -> &'static str {
         GitLabBranchKind::NAME
+    }
+
+    fn checked(&self) -> Result<(), (&'static str, String)> {
+        api_checked(self.api.as_deref(), "https://gitlab.example/api/v4")
     }
 
     fn open<'s, 'o: 's>(

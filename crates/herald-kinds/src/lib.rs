@@ -80,5 +80,6 @@ pub use source::{
 pub use stand_in::{StandIn, address, digits, domain, hex, named};
 pub use store::{
     Binding, ConfiguredStore, Fronted, Offer, STORE_TOKEN, StoreApp, StoreConfig, StoreKind,
+    api_checked,
 };
 pub use viewing::{Authorizing, Exchanging, UNVIEWED, Viewer, Viewing};

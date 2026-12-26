@@ -3,7 +3,7 @@ use std::sync::Arc;
 use herald_core::SecretRef;
 use herald_kinds::{
     GITHUB_TOKEN, Grant, Host, Job, Local, Opened, Opening, Permit, StoreApp, StoreConfig,
-    StoreKind, When, call,
+    StoreKind, When, api_checked, call,
 };
 use herald_ports::{Boxed, RecordOptions};
 use herald_wire::github;
@@ -128,6 +128,7 @@ impl StoreConfig for StoreOptions {
     }
 
     fn checked(&self) -> Result<(), (&'static str, String)> {
+        api_checked(self.api.as_deref(), "https://ghe.example/api/v3")?;
         match (&self.token, &self.app) {
             (Some(_), None) | (None, Some(_)) => Ok(()),
             (Some(_), Some(_)) => Err(("app", ONE_WRITER.to_owned())),

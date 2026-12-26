@@ -2,7 +2,7 @@ use std::fmt;
 use std::ops::Deref;
 use std::sync::Arc;
 
-use herald_core::{RecordKind, SecretRef, TokenHash};
+use herald_core::{RecordKind, SecretRef, TokenHash, api_url, quoted_url};
 use herald_ports::RecordOptions;
 
 use crate::{Entry, Host, Itself, Local, Opened, Opening, Permit, SqlAt};
@@ -281,6 +281,25 @@ impl PartialEq for ConfiguredStore {
 }
 
 impl Eq for ConfiguredStore {}
+
+/// Whether the `api` a store's options give, where they give one, is where a
+/// forge's REST API may be, such as `example`.
+///
+/// # Errors
+///
+/// The key, and why the address is none.
+pub fn api_checked(api: Option<&str>, example: &str) -> Result<(), (&'static str, String)> {
+    match api.filter(|api| !api_url(api)) {
+        Some(api) => Err((
+            "api",
+            format!(
+                "{} is not a web address; give the API's base URL, such as {example}",
+                quoted_url(api)
+            ),
+        )),
+        None => Ok(()),
+    }
+}
 
 #[cfg(test)]
 mod tests;

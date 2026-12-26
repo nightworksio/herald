@@ -40,10 +40,13 @@ Read at Lunarlight `ebc0f0bf6`:
    not the JSON it should be", without the parser's detail. Decided by the
    owner on 2026-12-26.
 5. **An `api` no token can be minted at is refused at load.** The `api` of
-   a GitHub App, of a forge source and of a `ghcr` source is a web address
-   whose scheme is lowercase and that names no user, no query and no
-   fragment; any other is refused as "is not a web address". Decided by the
-   owner on 2026-12-26.
+   a GitHub App, of a forge source, of a `ghcr` source and of a store kept
+   on a forge is a web address whose scheme is lowercase and that names no
+   user, no query and no fragment; any other is refused as "is not a web
+   address". Decided by the owner on 2026-12-26.
+   A refusal of any address the config gives quotes it only where it holds
+   no `@`, `?` or `#`: beside one of those a password or a token may be
+   written, and a refusal is printed in a run's log.
 6. **A narrowed token names its repository exactly.** Lunarlight's
    `InstallationToken::within` sets the case of a repository's name aside;
    herald also holds the one repository GitHub's answer names to the name
@@ -60,13 +63,14 @@ Read at Lunarlight `ebc0f0bf6`:
 |------|--------|-----|
 | An App's installation or token answered as JSON that does not parse | the parser's detail, "missing field `id` at line 1 column 2" | "the forge's answer is not the JSON it should be" |
 | `api = "HTTPS://ghe.example/api/v3"`, or one naming a user, a query or a fragment | loaded | refused at load |
+| A refused address of the config that holds an `@`, a `?` or a `#` | quoted in the refusal | "an address kept back, as it may hold a password or a token," |
 | An App's `api` ending in `/` | asked at `//app/installations` | asked at `/app/installations` |
 | A narrowed token's `repositories` without an `id` or a `full_name`, an id past 2^53 - 1, or a permission whose level is no text | read | refused as not the JSON it should be |
 | A minted token that is empty, or that a header cannot carry | failed at its first use | refused, "the forge answered with no token a header can carry" |
 | `installation = <id>` past 2^53 - 1 | asked, and answered `404` | not asked, "it names nothing the forge has; check the names and ids the config gives" |
 | Whether a GitHub API is a GitHub Enterprise Server's, as a merge queue and `herald init` ask | its path ends in `/v3` | its origin is neither github.com's nor a GHE.com tenant's |
 
-GitHub's documented answers hold every field the fourth row names. A token
+GitHub's documented answers hold every field the fifth row names. A token
 kept in the store is read, sealed and named as before.
 
 ## Alternatives
@@ -77,6 +81,9 @@ kept in the store is read, sealed and named as before.
 - **An odd `api` refused when a token is minted.** A run then fails at a
   round for what the config says at load. Rejected by the owner on
   2026-12-26.
+- **herald's own reading of a token's answer, and its own `/v3` rule**,
+  beside Lunarlight's, so that the fifth to eighth rows of the table keep
+  what they were. Rejected by the owner on 2026-12-26.
 - **Lunarlight's own sentences.** They are worded for every consumer, and
   quote what the forge said, which herald's refusals do not.
 
