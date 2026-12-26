@@ -327,6 +327,12 @@ fn a_step_needing_an_earlier_one_or_a_thing_slack_has_not_is_refused_unsent() {
             "Slack cannot open a thread; its replies are the thread",
         ),
         (
+            bot(),
+            Step::Rename("r2".to_owned()),
+            &bare,
+            "Slack cannot rename a thread; its replies are the thread",
+        ),
+        (
             hook(),
             Step::Deliver("https://a.example/inbox".to_owned()),
             &bare,
