@@ -291,6 +291,42 @@ fn a_repo_variables_store_writes_with_a_token_or_as_an_app_minting_at_its_own_ap
 }
 
 #[test]
+fn a_store_on_a_forge_keeps_its_records_through_an_api_at_a_web_address_alone() {
+    let sealed = "key = { secret = \"K\" }\ntoken = { secret = \"T\" }\n";
+    for (store, example) in [
+        ("git-branch", "https://ghe.example/api/v3"),
+        ("repo-variables", "https://ghe.example/api/v3"),
+        ("gitlab-branch", "https://gitlab.example/api/v4"),
+        ("forgejo-branch", "https://forge.example/api/v1"),
+    ] {
+        let at = |api: &str| kind(store, &format!("{sealed}api = \"{api}\"\n"));
+        for api in [example, "http://forge.internal/api"] {
+            assert!(at(api).is_ok(), "{store}: {api}");
+        }
+        for (api, told) in [
+            ("HTTPS://ghe.example", "\"HTTPS://ghe.example\""),
+            ("ghe.example", "\"ghe.example\""),
+            (
+                "https://user:hunter2@ghe.example",
+                "an address kept back, as it may hold a password or a token,",
+            ),
+            (
+                "https://ghe.example?token=hunter2",
+                "an address kept back, as it may hold a password or a token,",
+            ),
+        ] {
+            let refused = at(api).unwrap_err();
+            assert!(
+                refused.contains(&format!(
+                    "store.api: {told} is not a web address; give the API's base URL, such as {example}"
+                )),
+                "{refused}"
+            );
+        }
+    }
+}
+
+#[test]
 fn a_fastly_kv_store_keeps_a_deleted_record_s_mark_as_long_as_it_says() {
     let set = kind("fastly-kv", "tombstone = \"2h\"\n").unwrap();
     let options = set

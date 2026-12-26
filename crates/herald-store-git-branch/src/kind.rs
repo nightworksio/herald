@@ -3,7 +3,7 @@ use std::sync::Arc;
 use herald_core::SecretRef;
 use herald_kinds::{
     Entry, GITHUB_TOKEN, Grant, Host, Job, JobPermission, Local, Opened, Opening, Permit,
-    StoreConfig, StoreKind, When, call,
+    StoreConfig, StoreKind, When, api_checked, call,
 };
 use herald_ports::RecordOptions;
 use lunarlight_http::Method;
@@ -69,6 +69,10 @@ impl StoreConfig for StoreOptions {
         GitBranchKind::NAME
     }
 
+    fn checked(&self) -> Result<(), (&'static str, String)> {
+        api_checked(self.api.as_deref(), "https://ghe.example/api/v3")
+    }
+
     fn key(&self) -> Option<&SecretRef> {
         Some(&self.key)
     }
@@ -131,6 +135,29 @@ mod tests {
         SecretRef {
             secret: name.to_owned(),
         }
+    }
+
+    #[test]
+    fn its_api_is_a_web_address_that_names_no_user() {
+        let at = |api: Option<&str>| {
+            StoreOptions {
+                repository: None,
+                branch: None,
+                token: Some(secret("T")),
+                api: api.map(ToOwned::to_owned),
+                key: secret("K"),
+            }
+            .checked()
+        };
+        assert_eq!(at(None), Ok(()));
+        assert_eq!(at(Some("https://ghe.example/api/v3")), Ok(()));
+        let (key, said) = at(Some("https://user:hunter2@forge.example")).unwrap_err();
+        assert_eq!(key, "api");
+        assert!(
+            said.ends_with("such as https://ghe.example/api/v3"),
+            "{said}"
+        );
+        assert!(!said.contains("hunter2"), "{said}");
     }
 
     #[test]

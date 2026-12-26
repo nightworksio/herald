@@ -118,13 +118,15 @@ impl SourceOptions {
         if let Some(graphql) = &self.graphql {
             if !web_url(graphql) {
                 return Err(format!(
-                    "graphql \"{graphql}\" is not a web address; give the GraphQL endpoint, such as https://ghe.example/api/graphql"
+                    "graphql {} is not a web address; give the GraphQL endpoint, such as https://ghe.example/api/graphql",
+                    herald_core::quoted_url(graphql)
                 ));
             }
             let origin = |url: &str| Address::parse(url).map(|address| address.origin());
             if origin(graphql) != origin(self.api.as_deref().unwrap_or(forge.api().url)) {
                 return Err(format!(
-                    "graphql \"{graphql}\" is not on api's host, the only one the source may reach; give the endpoint beside api, or remove graphql"
+                    "graphql {} is not on api's host, the only one the source may reach; give the endpoint beside api, or remove graphql",
+                    herald_core::quoted_url(graphql)
                 ));
             }
         }

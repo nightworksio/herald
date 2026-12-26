@@ -42,8 +42,18 @@ fn other_minted() -> Answers {
 /// A minted token's answer, holding `permissions` on `open` alone.
 fn token_holding(permissions: &Value) -> String {
     json!({ "token": "minted-value", "expires_at": "2099-01-01T00:00:00Z",
-        "permissions": permissions, "repositories": [{ "name": "open" }] })
+        "permissions": permissions, "repositories": [{ "id": 1, "name": "open", "full_name": "o/open" }] })
     .to_string()
+}
+
+/// What a token is asked for with `body`.
+fn asked_of(body: &[u8]) -> Value {
+    serde_json::from_slice(body).unwrap()
+}
+
+/// What a token re-running jobs of `open` alone is asked for with.
+fn re_running() -> Value {
+    json!({ "permissions": { "actions": "write" }, "repositories": ["open"] })
 }
 
 /// The access tokens' path of the installation `id`.
@@ -113,10 +123,7 @@ fn a_write_app_mints_a_token_for_the_one_repository_after_every_check_and_calls_
             .any(|line| line.ends_with("/actions/runs/42")),
         "{seen:?}"
     );
-    assert_eq!(
-        script.bodies()[mint],
-        herald_wire::github_app::rerunning("open").body().as_bytes()
-    );
+    assert_eq!(asked_of(&script.bodies()[mint]), re_running());
     let record = pollster::block_on(store.inner.action(&key()))
         .unwrap()
         .unwrap();
@@ -418,14 +425,13 @@ fn each_job_of_one_write_app_source_is_called_with_a_token_minted_for_it_alone()
     );
     let seen = script.seen();
     let bodies = script.bodies();
-    let mints: Vec<&[u8]> = seen
+    let mints: Vec<Value> = seen
         .iter()
         .zip(&bodies)
         .filter(|(line, _)| line.ends_with("/access_tokens"))
-        .map(|(_, body)| body.as_slice())
+        .map(|(_, body)| asked_of(body))
         .collect();
-    let narrowed = herald_wire::github_app::rerunning("open");
-    assert_eq!(mints, [narrowed.body().as_bytes(); 2], "{seen:?}");
+    assert_eq!(mints, [re_running(), re_running()], "{seen:?}");
 }
 
 #[test]

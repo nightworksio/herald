@@ -347,7 +347,10 @@ impl Feed {
                     "the secret {} holds no web address",
                     held.name().unwrap_or_default()
                 )),
-                None => unreadable(format!("\"{url}\" is not a web address")),
+                None => unreadable(format!(
+                    "{} is not a web address",
+                    herald_core::quoted_url(url)
+                )),
             })?;
         let guard = secret.and_then(|_| Guard::of(url, &address, self.guard_path.unwrap_or(true)));
         Ok(Reached {

@@ -469,7 +469,6 @@ fn a_redirect_from_the_root_to_no_safe_web_address_is_named() {
         "ftp://herald.example",
         "/elsewhere",
         "herald.example",
-        "https://user:secret@herald.example",
         "javascript:alert(1)",
         " https://herald.example",
     ] {
@@ -481,6 +480,14 @@ fn a_redirect_from_the_root_to_no_safe_web_address_is_named() {
             "{written}: {wrong}"
         );
     }
+    let kept_back = errors(&format!(
+        "{EXAMPLE}\n[server]\nroot = {{ redirect = \"https://user:secret@herald.example\" }}\n"
+    ));
+    assert!(
+        kept_back.contains("server.root: an address kept back, as it may hold a password or a token, is no address to send / to"),
+        "{kept_back}"
+    );
+    assert!(!kept_back.contains("user:secret"), "{kept_back}");
     let many = errors(&format!("{EXAMPLE}\n[server]\nroot = {{ entries = 81 }}\n"));
     assert!(
         many.contains("server.root.entries: the page tells at most 80 entries, a feed's longest page; make entries at most that"),
