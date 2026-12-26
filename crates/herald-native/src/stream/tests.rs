@@ -116,7 +116,7 @@ async fn tls_that_a_server_never_begins_is_given_up_on_after_the_connect_bound()
         "{:?}",
         opened.err()
     );
-    drop(held.await.unwrap());
+    held.abort();
 }
 
 #[tokio::test]
