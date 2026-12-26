@@ -30,7 +30,7 @@ fn answered(body: &Value) -> Vec<Response> {
 
 fn info(org: bool) -> Value {
     json!({ "ok": true, "channel": {
-        "id": "G01", "is_private": true, "is_ext_shared": false, "is_shared": org,
+        "id": "G01", "is_archived": false, "is_private": true, "is_ext_shared": false, "is_shared": org,
         "is_org_shared": org, "is_pending_ext_shared": false
     } })
 }

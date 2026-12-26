@@ -105,6 +105,34 @@ fn a_limit_answered_with_a_success_waits_as_the_config_says() {
 }
 
 #[test]
+fn a_refusal_answered_with_a_success_says_what_the_vendor_said_and_what_the_token_lacks() {
+    let slack = Target::slack(Secret::stand_in("TOKEN"), "C0123").unwrap();
+    for (status, body, said) in [
+        (
+            200,
+            r#"{"ok":false,"error":"not_in_channel"}"#,
+            "Slack refused it: not_in_channel",
+        ),
+        (
+            200,
+            r#"{"ok":false,"error":"missing_scope","needed":"chat:write"}"#,
+            "Slack refused it: missing_scope, as the token lacks chat:write",
+        ),
+        (
+            400,
+            r#"{"ok":false,"error":"missing_scope","needed":"chat:write"}"#,
+            "Slack refused it with 400: missing_scope, as the token lacks chat:write",
+        ),
+        (200, r#"{"ok":false}"#, "Slack's answer could not be read"),
+    ] {
+        assert_eq!(
+            sent(slack.read(&answer(status, body)), WAITS),
+            refused(said)
+        );
+    }
+}
+
+#[test]
 fn a_refusal_says_the_status_what_the_vendor_said_and_what_may_be_done() {
     for (status, body, said) in [
         (

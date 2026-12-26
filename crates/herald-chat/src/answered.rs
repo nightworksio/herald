@@ -70,9 +70,10 @@ fn wait(error: &Error, waits: Waits) -> Option<SignedDuration> {
 }
 
 /// `error` as herald says a refusal: the vendor refusing the request with
-/// its status and what it said, its code and its sentence where it gives
-/// them, and what may be done about the status; that its answer could not be
-/// read, where it took the request and answered with something else; why the
+/// its status, where that is no success, and what it said, its code and its
+/// sentence where it gives them and what it says the credential lacks, and
+/// what may be done about the status; that its answer could not be read,
+/// where it answered with a success and nothing herald reads; why the
 /// request was not written, where no answer was read.
 #[must_use]
 pub fn refusal(error: &Error) -> String {
@@ -89,8 +90,12 @@ pub fn lacking(error: &Error, lacked: &str) -> String {
 /// `error` as herald says a refusal whose vendor `said` this.
 fn refused(error: &Error, said: &str) -> String {
     match (error.vendor(), error.status()) {
-        (Some(vendor), Some(answered)) if status::succeeded(answered) && said.is_empty() => {
-            format!("{vendor}'s answer could not be read")
+        (Some(vendor), Some(answered)) if status::succeeded(answered) => {
+            if said.is_empty() {
+                format!("{vendor}'s answer could not be read")
+            } else {
+                format!("{vendor} refused it: {said}")
+            }
         }
         (Some(vendor), Some(answered)) => {
             herald_ports::refusal(answered, &vendor.to_string(), said)
@@ -101,7 +106,7 @@ fn refused(error: &Error, said: &str) -> String {
 
 /// What the vendor said in refusing: a code that is a number and its
 /// sentence as one phrase, a code that is a word and its sentence parted by
-/// a colon.
+/// a colon; then what it says the credential lacks, where it names that.
 fn said(error: &Error) -> String {
     let numbered = |code: &str| code.bytes().all(|byte| byte.is_ascii_digit());
     let said = match (error.code(), error.message()) {
@@ -111,7 +116,11 @@ fn said(error: &Error) -> String {
         (None, Some(message)) => message.to_string(),
         (None, None) => error.said().map(ToString::to_string).unwrap_or_default(),
     };
-    said.trim().chars().take(QUOTED).collect()
+    let said: String = said.trim().chars().take(QUOTED).collect();
+    match error.needed() {
+        Some(needed) => format!("{said}, as the token lacks {needed}"),
+        None => said,
+    }
 }
 
 #[cfg(test)]

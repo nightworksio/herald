@@ -14,22 +14,25 @@
             },
             {
               "text": {
-                "text": "*Added*",
-                "type": "mrkdwn"
+                "text": "*Added*\n\n• the gate",
+                "type": "mrkdwn",
+                "verbatim": true
               },
               "type": "section"
             },
             {
               "text": {
                 "text": "<https://github.com/nightworksio/php-mutation-gate/releases/tag/v0.1.0>",
-                "type": "mrkdwn"
+                "type": "mrkdwn",
+                "verbatim": true
               },
               "type": "section"
             },
             {
               "text": {
                 "text": "<@U0123ABCD>",
-                "type": "mrkdwn"
+                "type": "mrkdwn",
+                "verbatim": true
               },
               "type": "section"
             }
@@ -42,7 +45,7 @@
             },
             "event_type": "herald_announcement"
           },
-          "text": "📦 php-mutation-gate v0.1.0\n\n*Added*\n\n<https://github.com/nightworksio/php-mutation-gate/releases/tag/v0.1.0>\n\n<@U0123ABCD>",
+          "text": "📦 php-mutation-gate v0.1.0\n\n*Added*\n\n• the gate\n\n<https://github.com/nightworksio/php-mutation-gate/releases/tag/v0.1.0>\n\n<@U0123ABCD>",
           "unfurl_links": false,
           "unfurl_media": false
         },
@@ -76,22 +79,25 @@
             },
             {
               "text": {
-                "text": "*Added*",
-                "type": "mrkdwn"
+                "text": "*Added*\n\n• the gate",
+                "type": "mrkdwn",
+                "verbatim": true
               },
               "type": "section"
             },
             {
               "text": {
                 "text": "<https://github.com/nightworksio/php-mutation-gate/releases/tag/v0.1.0>",
-                "type": "mrkdwn"
+                "type": "mrkdwn",
+                "verbatim": true
               },
               "type": "section"
             },
             {
               "text": {
                 "text": "<@U0123ABCD>",
-                "type": "mrkdwn"
+                "type": "mrkdwn",
+                "verbatim": true
               },
               "type": "section"
             }
@@ -104,7 +110,7 @@
             },
             "event_type": "herald_announcement"
           },
-          "text": "📦 php-mutation-gate v0.1.0\n\n*Added*\n\n<https://github.com/nightworksio/php-mutation-gate/releases/tag/v0.1.0>\n\n<@U0123ABCD>",
+          "text": "📦 php-mutation-gate v0.1.0\n\n*Added*\n\n• the gate\n\n<https://github.com/nightworksio/php-mutation-gate/releases/tag/v0.1.0>\n\n<@U0123ABCD>",
           "unfurl_links": false,
           "unfurl_media": false
         },
@@ -140,22 +146,25 @@
             },
             {
               "text": {
-                "text": "*Added*",
-                "type": "mrkdwn"
+                "text": "*Added*\n\n• the gate",
+                "type": "mrkdwn",
+                "verbatim": true
               },
               "type": "section"
             },
             {
               "text": {
                 "text": "<https://github.com/nightworksio/php-mutation-gate/releases/tag/v0.1.0>",
-                "type": "mrkdwn"
+                "type": "mrkdwn",
+                "verbatim": true
               },
               "type": "section"
             },
             {
               "text": {
                 "text": "<@U0123ABCD>",
-                "type": "mrkdwn"
+                "type": "mrkdwn",
+                "verbatim": true
               },
               "type": "section"
             }
@@ -168,7 +177,7 @@
             },
             "event_type": "herald_announcement"
           },
-          "text": "📦 php-mutation-gate v0.1.0\n\n*Added*\n\n<https://github.com/nightworksio/php-mutation-gate/releases/tag/v0.1.0>\n\n<@U0123ABCD>",
+          "text": "📦 php-mutation-gate v0.1.0\n\n*Added*\n\n• the gate\n\n<https://github.com/nightworksio/php-mutation-gate/releases/tag/v0.1.0>\n\n<@U0123ABCD>",
           "unfurl_links": false,
           "unfurl_media": false
         },
@@ -201,22 +210,25 @@
             },
             {
               "text": {
-                "text": "*Added*",
-                "type": "mrkdwn"
+                "text": "*Added*\n\n• the gate",
+                "type": "mrkdwn",
+                "verbatim": true
               },
               "type": "section"
             },
             {
               "text": {
                 "text": "<https://github.com/nightworksio/php-mutation-gate/releases/tag/v0.1.0>",
-                "type": "mrkdwn"
+                "type": "mrkdwn",
+                "verbatim": true
               },
               "type": "section"
             },
             {
               "text": {
                 "text": "<@U0123ABCD>",
-                "type": "mrkdwn"
+                "type": "mrkdwn",
+                "verbatim": true
               },
               "type": "section"
             }
@@ -229,7 +241,7 @@
             },
             "event_type": "herald_announcement"
           },
-          "text": "📦 php-mutation-gate v0.1.0\n\n*Added*\n\n<https://github.com/nightworksio/php-mutation-gate/releases/tag/v0.1.0>\n\n<@U0123ABCD>",
+          "text": "📦 php-mutation-gate v0.1.0\n\n*Added*\n\n• the gate\n\n<https://github.com/nightworksio/php-mutation-gate/releases/tag/v0.1.0>\n\n<@U0123ABCD>",
           "unfurl_links": false,
           "unfurl_media": false
         },
@@ -263,22 +275,25 @@
             },
             {
               "text": {
-                "text": "*Added*",
-                "type": "mrkdwn"
+                "text": "*Added*\n\n• the gate",
+                "type": "mrkdwn",
+                "verbatim": true
               },
               "type": "section"
             },
             {
               "text": {
                 "text": "<https://github.com/nightworksio/php-mutation-gate/releases/tag/v0.1.0>",
-                "type": "mrkdwn"
+                "type": "mrkdwn",
+                "verbatim": true
               },
               "type": "section"
             },
             {
               "text": {
                 "text": "<@U0123ABCD>",
-                "type": "mrkdwn"
+                "type": "mrkdwn",
+                "verbatim": true
               },
               "type": "section"
             }
@@ -291,7 +306,7 @@
             },
             "event_type": "herald_announcement"
           },
-          "text": "📦 php-mutation-gate v0.1.0\n\n*Added*\n\n<https://github.com/nightworksio/php-mutation-gate/releases/tag/v0.1.0>\n\n<@U0123ABCD>",
+          "text": "📦 php-mutation-gate v0.1.0\n\n*Added*\n\n• the gate\n\n<https://github.com/nightworksio/php-mutation-gate/releases/tag/v0.1.0>\n\n<@U0123ABCD>",
           "unfurl_links": false,
           "unfurl_media": false
         },

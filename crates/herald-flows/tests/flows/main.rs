@@ -122,6 +122,8 @@ mod sessions;
 #[cfg(test)]
 mod slack;
 #[cfg(test)]
+mod slack_parts;
+#[cfg(test)]
 mod standings;
 #[cfg(test)]
 mod teams;

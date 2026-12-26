@@ -1,7 +1,7 @@
 //! Where Lunarlight's chat writes a Discord request to: the bot's channel,
 //! forum or thread, or the route's webhook.
 
-use herald_chat::{Untaken, limits};
+use herald_chat::{UNADDRESSED, Untaken, limits};
 use herald_core::Declined;
 use lunarlight_chat::Target;
 use lunarlight_http::Request;
@@ -13,11 +13,6 @@ use crate::request::{UNNAMED, USER_AGENT, channel};
 /// What the marks herald writes in a post's link are read back by: its
 /// fragment is `#herald-<route>.<announcement>`.
 const MARKING: &str = "herald";
-
-/// The address a webhook's request is written to before the webhook's own
-/// takes its place: a request shows the webhook's whole URL as its secret's
-/// name, and a preview holds no URL.
-const UNADDRESSED: &str = "https://webhook.invalid/webhook";
 
 /// Why a request is not sent to the route's webhook.
 const ELSEWHERE: &str = "the request is not one written to the webhook";

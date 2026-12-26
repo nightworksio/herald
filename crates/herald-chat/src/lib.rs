@@ -9,6 +9,6 @@ mod posting;
 mod reading;
 
 pub use answered::{acted, kept, lacking, refusal, sent};
-pub use cutting::{Cuts, held, limits};
+pub use cutting::{Cuts, UNADDRESSED, held, limits};
 pub use posting::{leading, linked, post, web};
 pub use reading::{Listed, Reading, Stopped, Untaken, settled};

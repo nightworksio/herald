@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use herald_chat::{Cuts, Untaken, limits};
+use herald_chat::{Cuts, UNADDRESSED, Untaken, limits};
 use herald_core::itself::USER_AGENT;
 use herald_core::{Announcement, Declined, Profile, Step};
 use lunarlight_chat::{Target, Thread};
@@ -12,11 +12,6 @@ use crate::teams::MESSAGE;
 
 /// What a Workflows webhook is, as a refusal names it.
 const WEBHOOK: &str = "A Microsoft Teams Workflows webhook";
-
-/// The address a card is written to before the webhook's own takes its
-/// place: a request shows the webhook's whole URL as its secret's name, and
-/// a preview holds no URL.
-const UNADDRESSED: &str = "https://webhook.invalid/";
 
 /// The content type of each request's JSON body.
 pub(crate) const JSON: &str = "application/json; charset=utf-8";

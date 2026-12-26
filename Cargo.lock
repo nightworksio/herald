@@ -1414,13 +1414,16 @@ dependencies = [
 name = "herald-dest-slack"
 version = "0.3.1"
 dependencies = [
+ "herald-chat",
  "herald-core",
  "herald-kinds",
  "herald-ports",
  "herald-testing",
  "jiff",
+ "lunarlight-chat",
  "lunarlight-http",
  "lunarlight-secret",
+ "lunarlight-slack",
  "pollster",
  "schemars",
  "serde",

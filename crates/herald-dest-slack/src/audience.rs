@@ -2,15 +2,15 @@
 //! advisories section is sent there: only a private channel shared with no
 //! other organization is sent one (ADR-0067).
 
+use herald_core::status;
 use herald_kinds::Audience;
-use herald_ports::{Answered as _, Answering as _};
+use herald_ports::Answering as _;
+use lunarlight_chat::{Conversation, Error};
 use lunarlight_http::Http;
-use serde_json::Value;
 
 use crate::options::OrgShared;
-use crate::request::get;
 use crate::slack::Slack;
-use crate::web_api::CONVERSATIONS_INFO;
+use crate::target::placed;
 
 /// What herald asks before a run's first advisory send, as doctor names
 /// it.
@@ -26,70 +26,59 @@ pub const SCOPELESS: &str = "the bot token lacks the scope conversations.info ne
 /// The requests the check takes.
 pub(crate) const REQUESTS: usize = 1;
 
+/// What Slack answers a call its token's scopes do not cover.
+const MISSING_SCOPE: &str = "missing_scope";
+
 /// Who may read the channel of `slack`'s route, asked through `http`.
 pub(crate) async fn audience<H: Http + ?Sized>(slack: &Slack, http: &H) -> Audience {
-    if slack.credential.bot().is_none() {
+    let Some(token) = slack.credential.bot() else {
         return Audience::Unread(UNCHECKED.to_owned());
+    };
+    let asked = placed(slack, token).and_then(|target| {
+        let request = target.conversation()?;
+        Ok((target, request))
+    });
+    let (target, request) = match asked {
+        Ok(asked) => asked,
+        Err(untaken) => return Audience::Unread(untaken.to_string()),
+    };
+    match http.answer(request).await {
+        Ok(answer) => match target.read_conversation(&answer) {
+            Ok(channel) => read(channel, slack.org_shared),
+            Err(error) => Audience::Unread(unsaid(&error)),
+        },
+        Err(error) => Audience::Unread(format!(
+            "Slack could not be asked who may read the channel: {error}"
+        )),
     }
-    let Some(channel) = slack.route.channel.as_deref() else {
-        return Audience::Unread("the route names no channel".to_owned());
-    };
-    let query = format!("channel={}", herald_core::unreserved(channel));
-    let answer = match http.answer(get(slack, CONVERSATIONS_INFO, &query)).await {
-        Ok(answer) => answer,
-        Err(error) => {
-            return Audience::Unread(format!(
-                "Slack could not be asked who may read the channel: {error}"
-            ));
-        }
-    };
-    let said: Value = serde_json::from_slice(answer.whole()).unwrap_or_default();
-    if said.get("ok") != Some(&Value::Bool(true)) {
-        return Audience::Unread(match said.get("error").and_then(Value::as_str) {
-            Some("missing_scope") => SCOPELESS.to_owned(),
-            Some(error) => format!("Slack would not say who may read the channel ({error})"),
-            None => format!(
-                "Slack would not say who may read the channel, as it answered {}",
-                answer.status
-            ),
-        });
-    }
-    let flag = |name: &str| {
-        said.get("channel")
-            .and_then(|channel| channel.get(name))
-            .and_then(Value::as_bool)
-    };
-    read(
-        [flag("is_private"), flag("is_ext_shared"), flag("is_shared")],
-        [flag("is_pending_ext_shared"), flag("is_org_shared")],
-        slack.org_shared,
-    )
 }
 
-/// Who may read a channel Slack says is `[private, ext_shared, shared]`,
-/// each required, and `[pending, org_shared]`, each false where unsaid,
-/// an organization-wide channel counting as `org_shared` says.
-fn read(
-    [private, ext_shared, shared]: [Option<bool>; 3],
-    [pending, org]: [Option<bool>; 2],
-    org_shared: OrgShared,
-) -> Audience {
-    let (Some(private), Some(ext_shared), Some(shared)) = (private, ext_shared, shared) else {
-        return Audience::Unread(
-            "Slack did not say whether the channel is private and whom it is shared with"
-                .to_owned(),
-        );
-    };
-    let (pending, org) = (pending.unwrap_or(false), org.unwrap_or(false));
-    let public = if !private {
+/// Why `error`, Slack's answer, does not say who may read the channel.
+fn unsaid(error: &Error) -> String {
+    match (error.code(), error.status()) {
+        (Some(MISSING_SCOPE), _) => SCOPELESS.to_owned(),
+        (Some(code), _) => format!("Slack would not say who may read the channel ({code})"),
+        (None, Some(answered)) if !status::succeeded(answered) => {
+            format!("Slack would not say who may read the channel, as it answered {answered}")
+        }
+        _ => {
+            "Slack did not say whether the channel is private and whom it is shared with".to_owned()
+        }
+    }
+}
+
+/// Who may read `channel`, one shared across its organization counting as
+/// `org_shared` says.
+fn read(channel: Conversation, org_shared: OrgShared) -> Audience {
+    let public = if !channel.private() {
         Some("the channel is public: anyone in its workspace may join it")
-    } else if ext_shared || pending {
+    } else if channel.externally_shared() || channel.pending_externally_shared() {
         Some("the channel is shared with another organization through Slack Connect")
-    } else if org && org_shared == OrgShared::Public {
+    } else if channel.org_shared() && org_shared == OrgShared::Public {
         Some(
             "the channel is shared with every workspace of its Enterprise Grid organization, which counts as public unless the destination says org_shared = \"private\"",
         )
-    } else if shared && !org {
+    } else if channel.shared() && !channel.org_shared() {
         Some("the channel is shared beyond its workspace")
     } else {
         None
@@ -98,70 +87,4 @@ fn read(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_a_private_channel_shared_with_no_other_organization_is_private() {
-        let private = OrgShared::Private;
-        let some = Some;
-        assert_eq!(
-            read(
-                [some(true), some(false), some(false)],
-                [None, None],
-                private
-            ),
-            Audience::Private
-        );
-        assert_eq!(
-            read(
-                [some(true), some(false), some(true)],
-                [None, some(true)],
-                private
-            ),
-            Audience::Private
-        );
-        assert!(matches!(
-            read(
-                [some(true), some(false), some(true)],
-                [None, some(true)],
-                OrgShared::default()
-            ),
-            Audience::Public(_)
-        ));
-        for (flags, more, org_shared) in [
-            (
-                [some(false), some(false), some(false)],
-                [None, None],
-                private,
-            ),
-            ([some(true), some(true), some(true)], [None, None], private),
-            (
-                [some(true), some(false), some(false)],
-                [some(true), None],
-                private,
-            ),
-            (
-                [some(true), some(false), some(true)],
-                [None, some(true)],
-                OrgShared::Public,
-            ),
-            ([some(true), some(false), some(true)], [None, None], private),
-        ] {
-            assert!(
-                matches!(read(flags, more, org_shared), Audience::Public(_)),
-                "{flags:?} {more:?}"
-            );
-        }
-        for unsaid in [
-            [None, some(false), some(false)],
-            [some(true), None, some(false)],
-            [some(true), some(false), None],
-        ] {
-            assert!(matches!(
-                read(unsaid, [None, None], private),
-                Audience::Unread(_)
-            ));
-        }
-    }
-}
+mod tests;

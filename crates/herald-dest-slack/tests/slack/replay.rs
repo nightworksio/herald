@@ -4,17 +4,19 @@
 mod revise;
 
 use herald_core::{
-    Announcement, Entry, Facts, MentionStyle, Pins, ReadBack, Sent, Step, Text, Threads, Waits,
+    Announcement, Entry, Facts, MentionStyle, Pins, ReadBack, Sent, Step, Threads, Waits,
 };
 use herald_dest_slack::{
     Credential, DestinationOptions, Domain, Interacting, Interactions, RouteOptions, Slack,
     SlackMarkers, profile,
 };
 use herald_ports::{Markers, MarkersError};
-use herald_testing::sample::{self, marker, route_marker};
+use herald_testing::sample::{marker, route_marker};
 use herald_testing::{Fixture, Replay};
 use jiff::SignedDuration;
 use lunarlight_secret::Secret;
+
+use crate::announced;
 
 const CHANNEL: &str = "C0123456789";
 const POST: &str = "1793448000.000100";
@@ -57,14 +59,17 @@ fn hook() -> Slack {
 }
 
 fn announcement() -> Announcement {
-    let mut announcement = sample::announcement();
-    announcement.parts = vec![
-        Text::from_parts("*Added*".to_owned(), None),
-        Text::from_parts("• the gate".to_owned(), None),
-    ];
-    announcement.mentioned = vec!["U0123ABCD".to_owned(), "ana".to_owned()];
-    announcement.replaces = Some(OLD.to_owned());
-    announcement
+    addressed(announced(&Step::Post))
+}
+
+/// `announcement`, mentioning a member and pinned in place of an earlier
+/// post.
+fn addressed(announcement: Announcement) -> Announcement {
+    Announcement {
+        mentioned: vec!["U0123ABCD".to_owned(), "ana".to_owned()],
+        replaces: Some(OLD.to_owned()),
+        ..announcement
+    }
 }
 
 fn message(ts: &str) -> Facts {
@@ -96,6 +101,7 @@ fn refused(said: &str) -> Sent {
 fn a_bot_posts_its_message_threads_its_overflow_and_pins_it_in_place_of_the_earlier_pin() {
     let replay = fixture!("announcement");
     let announcement = announcement();
+    let overflowing = addressed(announced(&Step::Chunk(1)));
     let bare = Entry::new(announcement.key);
     assert_eq!(
         send(&bot(), &replay, &Step::Post, &announcement, &bare),
@@ -108,7 +114,7 @@ fn a_bot_posts_its_message_threads_its_overflow_and_pins_it_in_place_of_the_earl
         })
     );
     assert_eq!(
-        send(&bot(), &replay, &Step::Chunk(1), &announcement, &posted()),
+        send(&bot(), &replay, &Step::Chunk(1), &overflowing, &posted()),
         Sent::Landed(message(REPLY))
     );
     for step in [Step::Pin, Step::Unpin] {
@@ -158,6 +164,7 @@ fn pins_already_as_a_step_leaves_them_land_and_a_post_without_a_permalink_still_
 fn a_webhook_only_posts_and_names_what_it_cannot_do() {
     let replay = fixture!("webhook");
     let announcement = announcement();
+    let overflowing = addressed(announced(&Step::Chunk(1)));
     let bare = Entry::new(announcement.key);
     let landed = Sent::Landed(Facts::default());
     assert_eq!(
@@ -165,7 +172,7 @@ fn a_webhook_only_posts_and_names_what_it_cannot_do() {
         landed
     );
     assert_eq!(
-        send(&hook(), &replay, &Step::Chunk(1), &announcement, &posted()),
+        send(&hook(), &replay, &Step::Chunk(1), &overflowing, &posted()),
         landed
     );
     for said in [
@@ -232,7 +239,7 @@ fn a_refusal_names_slack_s_error_and_the_scope_the_token_lacks() {
     for said in [
         "Slack refused it: channel_not_found",
         "Slack refused it: missing_scope, as the token lacks chat:write",
-        "Slack refused it: an unnamed error",
+        "Slack's answer could not be read",
         "Slack's answer holds no message timestamp",
         "Slack refused it with 403: invalid_auth; check what herald's credential is allowed to do there",
     ] {
@@ -277,7 +284,7 @@ fn own_pins_are_looked_up_no_further_than_pin_lookups_by_an_identity_learned_onc
     let replay = Replay::of(
         Fixture::from_json(
             &serde_json::json!({
-                "exchanges": [exchanges[0], exchanges[1], exchanges[2], exchanges[0]]
+                "exchanges": [exchanges[0], exchanges[1], exchanges[2], exchanges[2]]
             })
             .to_string(),
         )
@@ -359,25 +366,6 @@ fn body(slack: &Slack, announcement: &Announcement) -> serde_json::Value {
 }
 
 #[test]
-fn mentions_past_the_announcement_s_room_go_in_messages_after_its_parts() {
-    let mut many = announcement();
-    many.mentioned_after = vec![vec!["U0123ABCD".to_owned(), "ana".to_owned()]];
-    let after = u32::try_from(many.parts.len()).unwrap();
-    let posted = Entry::new(many.key).landed(
-        Step::Post,
-        herald_core::Facts {
-            message: Some("1700000000.000100".to_owned()),
-            ..herald_core::Facts::default()
-        },
-    );
-    let request = bot().request(&Step::Chunk(after), &many, &posted).unwrap();
-    let content: serde_json::Value = serde_json::from_slice(&request.body).unwrap();
-    assert_eq!(content["text"], "<@U0123ABCD>");
-    assert_eq!(content["blocks"][0]["text"]["text"], "<@U0123ABCD>");
-    assert_eq!(many.messages(), many.parts.len() + 1);
-}
-
-#[test]
 fn only_a_user_written_as_a_slack_user_id_is_mentioned_and_a_link_is_read_whole() {
     let mut mentioning = announcement();
     mentioning.mentioned = [
@@ -402,7 +390,7 @@ fn only_a_user_written_as_a_slack_user_id_is_mentioned_and_a_link_is_read_whole(
     let mut quiet = announcement();
     quiet.mentioned = Vec::new();
     quiet.link = None;
-    quiet.parts[0] = herald_core::Text::from_parts(String::new(), None);
+    quiet.markdown = String::new();
     quiet.title = herald_core::Title::new("a <b> & c");
     let content = body(&bot(), &quiet);
     assert_eq!(content["blocks"].as_array().unwrap().len(), 1);
@@ -441,24 +429,12 @@ fn its_own_marked_message_its_thread_and_its_pin_are_read_back_and_no_one_elses(
 }
 
 #[test]
-fn a_marked_message_without_a_timestamp_is_no_entry_and_a_channel_is_asked_for_encoded() {
+fn a_marked_message_without_a_timestamp_is_no_entry() {
     let slack = bot();
     let replay = fixture!("markers-edges");
     let key = announcement().key;
     assert_eq!(
         pollster::block_on(SlackMarkers::new(&slack, &replay).entry(&key, &marker())).unwrap(),
-        None
-    );
-    let spaced = Slack::new(
-        Credential::Bot(Secret::named("HERALD_SLACK_TOKEN", "xoxb-test")),
-        RouteOptions {
-            channel: Some("C0 1".to_owned()),
-            subscribe: None,
-        },
-        None,
-    );
-    assert_eq!(
-        pollster::block_on(SlackMarkers::new(&spaced, &replay).entry(&key, &marker())).unwrap(),
         None
     );
     replay.finish().unwrap();
