@@ -202,7 +202,7 @@ fn a_sign_in_that_cannot_be_kept_or_opened_is_answered_as_unavailable() {
         (&config, &store),
         &scripted(&[device()]),
         (&pressed(Stage::Pressed), NOON),
-        (Some(FakeSecrets::default()), &FakeSigner),
+        (Some(FakeSecrets::default()), &FakeMacs),
     );
     unavailable(&keyless, "the destination's credential could not be read");
     let badly = load(
@@ -216,7 +216,7 @@ fn a_sign_in_that_cannot_be_kept_or_opened_is_answered_as_unavailable() {
         ((&config, &badly), &store),
         &scripted(&[device()]),
         (&pressed(Stage::Pressed), NOON),
-        (Some(secrets().with("BAD", "xoxb-t0ken")), &FakeSigner),
+        (Some(secrets().with("BAD", "xoxb-t0ken")), &FakeMacs),
     );
     unavailable(&unsealed, "the sign-in could not be sealed");
     let conflicting = Failing {
@@ -261,7 +261,7 @@ fn a_sign_in_that_cannot_be_kept_or_opened_is_answered_as_unavailable() {
         (&config, &store),
         &Script::default(),
         (&pressed(Stage::Done), NOON),
-        (Some(FakeSecrets::default()), &FakeSigner),
+        (Some(FakeSecrets::default()), &FakeMacs),
     );
     assert!(
         keyless
@@ -481,7 +481,7 @@ fn a_snooze_whose_rule_reads_a_source_the_run_does_not_reach_takes_no_step() {
             ((&prepared, &config), &store),
             script,
             (&snoozing(stage), NOON),
-            (Some(secrets()), &FakeSigner),
+            (Some(secrets()), &FakeMacs),
         )
     };
     assert!(

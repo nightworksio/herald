@@ -194,7 +194,7 @@ pub async fn wired(
         return wire;
     }
     let delivery = &route.route.delivery;
-    let parts = u32::try_from(announcement.messages()).unwrap_or(u32::MAX);
+    let parts = reached.parts(announcement, delivery);
     let recording = Recording::default();
     let talking = Talking::default();
     let landed = Facts {

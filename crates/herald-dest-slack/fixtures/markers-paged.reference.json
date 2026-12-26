@@ -112,7 +112,7 @@
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
-        "url": "https://slack.com/api/conversations.replies?channel=C0123456789&ts=1793448000.000100&limit=100"
+        "url": "https://slack.com/api/conversations.replies?channel=C0123456789&ts=1793448000.000100&limit=100&include_all_metadata=true"
       },
       "response": {
         "body": {
@@ -141,7 +141,7 @@
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
-        "url": "https://slack.com/api/conversations.replies?channel=C0123456789&ts=1793448000.000100&limit=100&cursor=cmVwbGllcw%3D%3D"
+        "url": "https://slack.com/api/conversations.replies?channel=C0123456789&ts=1793448000.000100&limit=100&include_all_metadata=true&cursor=cmVwbGllcw%3D%3D"
       },
       "response": {
         "body": {

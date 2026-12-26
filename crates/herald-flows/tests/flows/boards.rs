@@ -8,7 +8,7 @@ use herald_core::SourceName;
 use herald_flows::{
     Budget, Connected, Outcome, Ports, Remembered, Requests, Stop, Sweep, Swept, prepare, report,
 };
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs, FakeSecrets};
 use jiff::{SignedDuration, Timestamp};
 use serde_json::json;
 
@@ -84,7 +84,7 @@ fn round_within(
         .with("HERALD_DISCORD_TOKEN", "hunter2")
         .with("HERALD_SLACK_WEBHOOK", HOOK)
         .with("HERALD_GITHUB_TOKEN", "ghp_x");
-    let prepared = pollster::block_on(prepare(config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(config, &secrets, &FakeMacs, Uses::Polls)).unwrap();
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(at);
     let ports = Ports {
@@ -93,7 +93,7 @@ fn round_within(
         recorded: None,
         store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget {
             requests: most.map(|most| Requests {
                 made: script.made(),

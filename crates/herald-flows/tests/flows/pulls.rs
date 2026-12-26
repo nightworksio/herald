@@ -13,7 +13,7 @@ use herald_peers::keys::{KeySet, ed25519_public, method};
 use herald_peers::message::{Covered, Message};
 use herald_peers::proof;
 use herald_ports::Cursors;
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner, FakeVerifier, fake_ed25519};
+use herald_testing::{FakeClock, FakeMacs, FakeSecrets, FakeVerifier, fake_ed25519};
 use lunarlight_http::{Headers, Response};
 use lunarlight_signature::digest::{CONTENT_DIGEST, Hash};
 use lunarlight_signature::message::Component;
@@ -129,7 +129,7 @@ pub(crate) fn rounded(config: &Config, store: &Failing, peer: &Peer) -> Vec<Swep
     let secrets = FakeSecrets::default()
         .with("HERALD_KEY", &herald_testing::ed25519_pem(0x66))
         .with("HERALD_ACTIVITYPUB_KEY", &herald_testing::rsa_pem(1));
-    let prepared = pollster::block_on(prepare(config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(config, &secrets, &FakeMacs, Uses::Polls)).unwrap();
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(peer.0.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
@@ -138,7 +138,7 @@ pub(crate) fn rounded(config: &Config, store: &Failing, peer: &Peer) -> Vec<Swep
         recorded: None,
         store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     pollster::block_on(poll(config, &connected, &ports, &FakeVerifier, "r1"))

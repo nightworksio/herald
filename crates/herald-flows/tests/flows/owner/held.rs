@@ -138,8 +138,7 @@ fn a_held_tag_of_a_member_turned_private_reaches_only_the_private_routes() {
 /// What the held events due at noon were released as, each request
 /// answered by `script`.
 fn swept_held(config: &Config, store: &Failing, script: &Script) -> Vec<Swept> {
-    let prepared =
-        pollster::block_on(prepare(config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(config, &secrets(), &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = herald_flows::Ports {
@@ -148,7 +147,7 @@ fn swept_held(config: &Config, store: &Failing, script: &Script) -> Vec<Swept> {
         recorded: None,
         store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget::UNBOUNDED,
     };
     pollster::block_on(herald_flows::announce_held(
@@ -327,7 +326,7 @@ fn a_member_s_event_saying_nothing_of_who_may_see_it_reaches_only_the_private_ro
     let store = healthy();
     let config = config(TEAM);
     let prepared =
-        pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
+        pollster::block_on(prepare(&config, &secrets(), &FakeMacs, Uses::Polls)).unwrap();
     let posted = (
         "/channels/1566200000000000300/messages",
         200,
@@ -342,7 +341,7 @@ fn a_member_s_event_saying_nothing_of_who_may_see_it_reaches_only_the_private_ro
         recorded: None,
         store: &store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget::UNBOUNDED,
     };
     let reach = Reach::default();

@@ -5,7 +5,7 @@
         "method": "POST",
         "url": "[REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true&with_components=true",
         "headers": {
-          "Content-Type": "application/json",
+          "Content-Type": "application/json; charset=utf-8",
           "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, «version»)"
         },
         "body": {
@@ -13,7 +13,7 @@
           "embeds": [
             {
               "title": "📦 php-mutation-gate v0.1.0",
-              "description": "## Added",
+              "description": "## Added\n\n- the gate",
               "color": 14916134,
               "timestamp": "2026-10-31T12:00:00Z",
               "url": "https://github.com/nightworksio/php-mutation-gate/releases/tag/v0.1.0#herald-b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6.a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5"
@@ -79,7 +79,7 @@
         "method": "POST",
         "url": "[REDACTED:HERALD_DISCORD_WEBHOOK]?wait=true",
         "headers": {
-          "Content-Type": "application/json",
+          "Content-Type": "application/json; charset=utf-8",
           "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, «version»)"
         },
         "body": {

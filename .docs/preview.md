@@ -124,11 +124,11 @@ $ herald preview --sample plain --format wire
 releases to discord, sample release (plain):
   post:
     POST https://discord.com/api/v10/channels/1566200000000000100/messages
-    User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Authorization: Bot [REDACTED:HERALD_DISCORD_TOKEN]
-    Content-Type: application/json
+    Content-Type: application/json; charset=utf-8
+    User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
 
-    {"allowed_mentions":{"parse":[],"roles":[]},…}
+    {"embeds":[…],"allowed_mentions":{"parse":[]},…}
 ```
 
 - Every secret is a placeholder that holds no value and shows as

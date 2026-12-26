@@ -8,8 +8,8 @@ use herald_config::{Config, People};
 use herald_core::{
     Announcement, Entry, Event, Facts, Identity, Key, KindSpecs, Marker, Marks, MentionStyle,
     Pinning, Plan, Planned, Profile, Reach, Revise, Revision, RouteId, Sent, Showing, SourceName,
-    State, Step, Subject, Templates, Threads, Visibility, plan, regrouped, revise, revised,
-    schedules, steps,
+    State, Step, Subject, Templates, Threads, Visibility, plan, regrouped, resumed, revise,
+    revised, schedules, steps,
 };
 use herald_kinds::Signing;
 use herald_ports::{
@@ -602,9 +602,9 @@ impl<'a, S: Store, C: Clock, G: Signer + Random, H: Http> Run<'a, S, C, G, H> {
             ..self.route.reached.profile()
         };
         let announcement = self.rendered(subject, templates, &profile, marks).await?;
-        let parts = u32::try_from(announcement.messages()).unwrap_or(u32::MAX);
-        let follows = self.route.reached.follows().is_some();
         let delivery = &self.route.config.route.delivery;
+        let parts = self.route.reached.parts(&announcement, delivery);
+        let follows = self.route.reached.follows().is_some();
         let wanted = steps(delivery, &profile.features, parts, follows);
         let link = announcement.link.as_deref();
         let revision = Revision::rendered(
@@ -705,7 +705,10 @@ impl<'a, S: Store, C: Clock, G: Signer + Random, H: Http> Run<'a, S, C, G, H> {
             (Some((entry, Revise::Edit)), _) => (revised(entry, revision, parts), revision),
             (Some((entry, _)), _) => match &entry.revision {
                 Some(shown) if shown.digest != revision.digest => (wanted.to_vec(), shown),
-                _ => (resumed(entry).unwrap_or_else(|| wanted.to_vec()), revision),
+                _ => (
+                    resumed(entry, parts).unwrap_or_else(|| wanted.to_vec()),
+                    revision,
+                ),
             },
             (None, _) => (wanted.to_vec(), revision),
         };
@@ -834,15 +837,6 @@ fn projects(subject: Subject<'_>) -> Vec<&str> {
 /// Whether a delivery stands `state`: landed.
 fn landed(state: Option<&State>) -> bool {
     matches!(state, Some(State::Landed { .. }))
-}
-
-/// The steps `entry` wants where a revision it brings its post to is under
-/// way.
-fn resumed(entry: &Entry) -> Option<Vec<Step>> {
-    entry
-        .wanted
-        .clone()
-        .filter(|wanted| wanted.iter().any(|step| matches!(step, Step::Edit { .. })))
 }
 
 /// A route stopped by `reason` before it landed or planned anything.

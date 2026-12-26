@@ -6,7 +6,7 @@ use herald_core::{
 use herald_flows::{Chored, Outcome, Ports, announce, prepare};
 use herald_kinds::Reached;
 use herald_ports::{Markers as _, Schedules, Subscriptions};
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs, FakeSecrets};
 
 use crate::harness::*;
 
@@ -67,7 +67,7 @@ fn subscribed(store: &Failing) {
 }
 
 fn announced(config: &Config, store: &Failing, script: &Script) -> Outcome {
-    let prepared = pollster::block_on(prepare(config, &token(), &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(config, &token(), &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
@@ -75,7 +75,7 @@ fn announced(config: &Config, store: &Failing, script: &Script) -> Outcome {
         recorded: None,
         store,
         clock: &FakeClock::at(NOON),
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     let announced = pollster::block_on(announce(
@@ -158,7 +158,8 @@ fn a_matrix_route_that_asks_for_no_subscribers_mentions_none() {
     let posted = sent();
     let script = Script::answering(&[(posted.as_str(), 200, r#"{"event_id":"$e1"}"#)]);
     announced(&matrix(false), &store, &script);
-    assert_eq!(mentioned(&script.bodies()[0]), serde_json::json!([]));
+    let content: serde_json::Value = serde_json::from_slice(&script.bodies()[0]).unwrap();
+    assert_eq!(content["m.mentions"], serde_json::json!({}));
 }
 
 #[test]
@@ -189,8 +190,7 @@ fn a_matrix_route_keeps_no_thread_chores_and_its_room_lists_no_threads() {
     };
     pollster::block_on(store.put_schedules(&[thread], &[])).unwrap();
     let script = Script::default();
-    let prepared =
-        pollster::block_on(prepare(&config, &token(), &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(&config, &token(), &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let kept = housekept(&connected, &store, &herald_core::Retention::default())
         .unwrap()
@@ -225,7 +225,7 @@ fn a_matrix_route_keeps_no_thread_chores_and_its_room_lists_no_threads() {
         "event_id": "$post",
         "sender": "@herald:matrix.example",
         "type": "m.room.message",
-        "content": { "io.nightworks.herald.marker": marker.as_str() },
+        "content": { "body": "", "io.nightworks.herald.marker": marker.as_str() },
     }] })
     .to_string();
     let cut_short = Script::answering(&[

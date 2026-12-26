@@ -3,7 +3,7 @@ use herald_core::{Chore, Identity, Key, Marker, RouteId, Schedule, SourceName, S
 use herald_flows::{Chored, Outcome, Ports, announce, prepare};
 use herald_kinds::Reached;
 use herald_ports::{Markers as _, Schedules};
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs, FakeSecrets};
 
 use crate::harness::*;
 
@@ -70,17 +70,16 @@ fn a_mastodon_route_posts_its_status_and_replies_its_overflow_under_it() {
         ),
         ("/api/v1/statuses", 200, r#"{"id":"2"}"#),
     ]);
-    let prepared =
-        pollster::block_on(prepare(&config, &token(), &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(&config, &token(), &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
-    let marked = connected.marked(FakeSigner);
+    let marked = connected.marked(FakeMacs);
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
         timer: None,
         recorded: None,
         store: &marked,
         clock: &FakeClock::at(NOON),
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     let announced = pollster::block_on(announce(
@@ -116,8 +115,7 @@ fn a_mastodon_route_keeps_no_thread_chores_and_its_account_lists_no_threads() {
     };
     pollster::block_on(store.put_schedules(&[thread], &[])).unwrap();
     let script = Script::default();
-    let prepared =
-        pollster::block_on(prepare(&config, &token(), &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(&config, &token(), &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let kept = housekept(&connected, &store, &herald_core::Retention::default())
         .unwrap()

@@ -7,6 +7,51 @@
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
+        "url": "https://slack.com/api/auth.test"
+      },
+      "response": {
+        "body": {
+          "bot_id": "B0123456789",
+          "ok": true,
+          "team": "NightWorks",
+          "team_id": "T0123456789",
+          "url": "https://nightworks.slack.com/",
+          "user": "herald",
+          "user_id": "U0HERALD01"
+        },
+        "status": 200
+      }
+    },
+    {
+      "request": {
+        "headers": {
+          "Authorization": "Bearer [REDACTED:HERALD_SLACK_TOKEN]",
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
+        },
+        "method": "GET",
+        "url": "https://slack.com/api/bots.info?bot=B0123456789"
+      },
+      "response": {
+        "body": {
+          "bot": {
+            "app_id": "A0123456789",
+            "deleted": false,
+            "id": "B0123456789",
+            "name": "herald",
+            "user_id": "U0HERALD01"
+          },
+          "ok": true
+        },
+        "status": 200
+      }
+    },
+    {
+      "request": {
+        "headers": {
+          "Authorization": "Bearer [REDACTED:HERALD_SLACK_TOKEN]",
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
+        },
+        "method": "GET",
         "url": "https://slack.com/api/pins.list?channel=C0123456789"
       },
       "response": {
@@ -82,52 +127,7 @@
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
-        "url": "https://slack.com/api/auth.test"
-      },
-      "response": {
-        "body": {
-          "bot_id": "B0123456789",
-          "ok": true,
-          "team": "NightWorks",
-          "team_id": "T0123456789",
-          "url": "https://nightworks.slack.com/",
-          "user": "herald",
-          "user_id": "U0HERALD01"
-        },
-        "status": 200
-      }
-    },
-    {
-      "request": {
-        "headers": {
-          "Authorization": "Bearer [REDACTED:HERALD_SLACK_TOKEN]",
-          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
-        },
-        "method": "GET",
-        "url": "https://slack.com/api/bots.info?bot=B0123456789"
-      },
-      "response": {
-        "body": {
-          "bot": {
-            "app_id": "A0123456789",
-            "deleted": false,
-            "id": "B0123456789",
-            "name": "herald",
-            "user_id": "U0HERALD01"
-          },
-          "ok": true
-        },
-        "status": 200
-      }
-    },
-    {
-      "request": {
-        "headers": {
-          "Authorization": "Bearer [REDACTED:HERALD_SLACK_TOKEN]",
-          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
-        },
-        "method": "GET",
-        "url": "https://slack.com/api/conversations.history?channel=C0123456789&latest=1793000000.000100&oldest=1793000000.000100&inclusive=true&limit=1&include_all_metadata=true"
+        "url": "https://slack.com/api/conversations.history?channel=C0123456789&latest=1793000000.000100&inclusive=true&limit=1&include_all_metadata=true"
       },
       "response": {
         "body": {
@@ -160,7 +160,7 @@
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
-        "url": "https://slack.com/api/conversations.history?channel=C0123456789&latest=1793100000.000100&oldest=1793100000.000100&inclusive=true&limit=1&include_all_metadata=true"
+        "url": "https://slack.com/api/conversations.history?channel=C0123456789&latest=1793100000.000100&inclusive=true&limit=1&include_all_metadata=true"
       },
       "response": {
         "body": {
@@ -214,17 +214,42 @@
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
-        "url": "https://slack.com/api/pins.list?channel=C0123456789"
+        "url": "https://slack.com/api/auth.test"
       },
       "response": {
         "body": {
-          "error": "ratelimited",
-          "ok": false
+          "bot_id": "B0123456789",
+          "ok": true,
+          "team": "NightWorks",
+          "team_id": "T0123456789",
+          "url": "https://nightworks.slack.com/",
+          "user": "herald",
+          "user_id": "U0HERALD01"
         },
+        "status": 200
+      }
+    },
+    {
+      "request": {
         "headers": {
-          "Retry-After": "3"
+          "Authorization": "Bearer [REDACTED:HERALD_SLACK_TOKEN]",
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
-        "status": 429
+        "method": "GET",
+        "url": "https://slack.com/api/bots.info?bot=B0123456789"
+      },
+      "response": {
+        "body": {
+          "bot": {
+            "app_id": "A0123456789",
+            "deleted": false,
+            "id": "B0123456789",
+            "name": "herald",
+            "user_id": "U0HERALD01"
+          },
+          "ok": true
+        },
+        "status": 200
       }
     },
     {
@@ -238,22 +263,13 @@
       },
       "response": {
         "body": {
-          "items": [
-            {
-              "channel": "C0123456789",
-              "message": {
-                "app_id": "A0123456789",
-                "bot_id": "B0123456789",
-                "text": "x",
-                "ts": "1793000000.000100",
-                "type": "message"
-              },
-              "type": "message"
-            }
-          ],
-          "ok": true
+          "error": "ratelimited",
+          "ok": false
         },
-        "status": 200
+        "headers": {
+          "Retry-After": "3"
+        },
+        "status": 429
       }
     },
     {
@@ -280,70 +296,12 @@
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
-        "url": "https://slack.com/api/pins.list?channel=C0123456789"
-      },
-      "response": {
-        "body": {
-          "items": [
-            {
-              "channel": "C0123456789",
-              "message": {
-                "app_id": "A0123456789",
-                "bot_id": "B0123456789",
-                "text": "x",
-                "ts": "1793000000.000100",
-                "type": "message"
-              },
-              "type": "message"
-            }
-          ],
-          "ok": true
-        },
-        "status": 200
-      }
-    },
-    {
-      "request": {
-        "headers": {
-          "Authorization": "Bearer [REDACTED:HERALD_SLACK_TOKEN]",
-          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
-        },
-        "method": "GET",
         "url": "https://slack.com/api/auth.test"
       },
       "response": {
         "body": {
           "ok": true,
           "user_id": "U0PERSON01"
-        },
-        "status": 200
-      }
-    },
-    {
-      "request": {
-        "headers": {
-          "Authorization": "Bearer [REDACTED:HERALD_SLACK_TOKEN]",
-          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
-        },
-        "method": "GET",
-        "url": "https://slack.com/api/pins.list?channel=C0123456789"
-      },
-      "response": {
-        "body": {
-          "items": [
-            {
-              "channel": "C0123456789",
-              "message": {
-                "app_id": "A0123456789",
-                "bot_id": "B0123456789",
-                "text": "x",
-                "ts": "1793000000.000100",
-                "type": "message"
-              },
-              "type": "message"
-            }
-          ],
-          "ok": true
         },
         "status": 200
       }
@@ -396,35 +354,6 @@
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
-        "url": "https://slack.com/api/pins.list?channel=C0123456789"
-      },
-      "response": {
-        "body": {
-          "items": [
-            {
-              "channel": "C0123456789",
-              "message": {
-                "app_id": "A0123456789",
-                "bot_id": "B0123456789",
-                "text": "x",
-                "ts": "1793000000.000100",
-                "type": "message"
-              },
-              "type": "message"
-            }
-          ],
-          "ok": true
-        },
-        "status": 200
-      }
-    },
-    {
-      "request": {
-        "headers": {
-          "Authorization": "Bearer [REDACTED:HERALD_SLACK_TOKEN]",
-          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
-        },
-        "method": "GET",
         "url": "https://slack.com/api/auth.test"
       },
       "response": {
@@ -464,35 +393,6 @@
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
-        "url": "https://slack.com/api/pins.list?channel=C0123456789"
-      },
-      "response": {
-        "body": {
-          "items": [
-            {
-              "channel": "C0123456789",
-              "message": {
-                "app_id": "A0123456789",
-                "bot_id": "B0123456789",
-                "text": "x",
-                "ts": "1793000000.000100",
-                "type": "message"
-              },
-              "type": "message"
-            }
-          ],
-          "ok": true
-        },
-        "status": 200
-      }
-    },
-    {
-      "request": {
-        "headers": {
-          "Authorization": "Bearer [REDACTED:HERALD_SLACK_TOKEN]",
-          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
-        },
-        "method": "GET",
         "url": "https://slack.com/api/auth.test"
       },
       "response": {
@@ -538,7 +438,36 @@
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
-        "url": "https://slack.com/api/conversations.history?channel=C0123456789&latest=1793000000.000100&oldest=1793000000.000100&inclusive=true&limit=1&include_all_metadata=true"
+        "url": "https://slack.com/api/pins.list?channel=C0123456789"
+      },
+      "response": {
+        "body": {
+          "items": [
+            {
+              "channel": "C0123456789",
+              "message": {
+                "app_id": "A0123456789",
+                "bot_id": "B0123456789",
+                "text": "x",
+                "ts": "1793000000.000100",
+                "type": "message"
+              },
+              "type": "message"
+            }
+          ],
+          "ok": true
+        },
+        "status": 200
+      }
+    },
+    {
+      "request": {
+        "headers": {
+          "Authorization": "Bearer [REDACTED:HERALD_SLACK_TOKEN]",
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
+        },
+        "method": "GET",
+        "url": "https://slack.com/api/conversations.history?channel=C0123456789&latest=1793000000.000100&inclusive=true&limit=1&include_all_metadata=true"
       },
       "response": {
         "status": 500
@@ -551,35 +480,6 @@
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
-        "url": "https://slack.com/api/pins.list?channel=C0123456789"
-      },
-      "response": {
-        "body": {
-          "items": [
-            {
-              "channel": "C0123456789",
-              "message": {
-                "app_id": "A0123456789",
-                "bot_id": "B0123456789",
-                "text": "x",
-                "ts": "1793000000.000100",
-                "type": "message"
-              },
-              "type": "message"
-            }
-          ],
-          "ok": true
-        },
-        "status": 200
-      }
-    },
-    {
-      "request": {
-        "headers": {
-          "Authorization": "Bearer [REDACTED:HERALD_SLACK_TOKEN]",
-          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
-        },
-        "method": "GET",
         "url": "https://slack.com/api/auth.test"
       },
       "response": {
@@ -625,7 +525,36 @@
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
-        "url": "https://slack.com/api/conversations.history?channel=C0123456789&latest=1793000000.000100&oldest=1793000000.000100&inclusive=true&limit=1&include_all_metadata=true"
+        "url": "https://slack.com/api/pins.list?channel=C0123456789"
+      },
+      "response": {
+        "body": {
+          "items": [
+            {
+              "channel": "C0123456789",
+              "message": {
+                "app_id": "A0123456789",
+                "bot_id": "B0123456789",
+                "text": "x",
+                "ts": "1793000000.000100",
+                "type": "message"
+              },
+              "type": "message"
+            }
+          ],
+          "ok": true
+        },
+        "status": 200
+      }
+    },
+    {
+      "request": {
+        "headers": {
+          "Authorization": "Bearer [REDACTED:HERALD_SLACK_TOKEN]",
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
+        },
+        "method": "GET",
+        "url": "https://slack.com/api/conversations.history?channel=C0123456789&latest=1793000000.000100&inclusive=true&limit=1&include_all_metadata=true"
       },
       "response": {
         "body": {

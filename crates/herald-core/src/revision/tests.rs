@@ -177,6 +177,50 @@ fn a_revision_edits_each_part_that_landed_posts_each_more_and_deletes_each_fewer
 }
 
 #[test]
+fn a_revision_under_way_takes_the_steps_it_recorded_and_each_part_they_did_not_plan() {
+    let digest = release().digest;
+    let edit = |part| Step::Edit {
+        revision: digest.clone(),
+        part,
+    };
+    let wanting = |parts| {
+        let entry = posted(tag());
+        let wanted = revised(&entry, &release(), parts);
+        entry.wanting(&wanted).landed(edit(0), sent("post"))
+    };
+    let planned = [edit(0), edit(1), Step::Delete(2)];
+    assert_eq!(resumed(&wanting(2), 2).unwrap(), planned);
+    assert_eq!(resumed(&wanting(2), 1).unwrap(), planned);
+    assert_eq!(
+        resumed(&wanting(2), 4).unwrap(),
+        [edit(0), edit(1), edit(2), Step::Chunk(3)]
+    );
+    let deleted = wanting(2).landed(Step::Delete(2), Facts::default());
+    assert_eq!(
+        resumed(&deleted, 3).unwrap(),
+        [edit(0), edit(1), Step::Chunk(2)]
+    );
+    let chunked = wanting(5).landed(Step::Chunk(3), sent("three"));
+    assert_eq!(
+        resumed(&chunked, 5).unwrap(),
+        [edit(0), edit(1), edit(2), Step::Chunk(3), Step::Chunk(4)]
+    );
+}
+
+#[test]
+fn a_revision_that_is_done_gains_no_step_and_a_post_of_none_resumes_nothing() {
+    let entry = posted(tag());
+    let wanted = revised(&entry, &release(), 2);
+    let done = wanted.iter().fold(entry.wanting(&wanted), |entry, step| {
+        entry.landed(step.clone(), sent("edited"))
+    });
+    assert_eq!(resumed(&done, 4).unwrap(), wanted);
+    let posting = posted(tag());
+    assert_eq!(resumed(&posting, 4), None);
+    assert_eq!(resumed(&posting.wanting(&[Step::Post]), 4), None);
+}
+
+#[test]
 fn a_deleted_chunk_and_each_edit_superseded_leave_the_ledger() {
     let digest = release().digest;
     let wanted = revised(&posted(tag()), &release(), 2);

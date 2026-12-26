@@ -10,7 +10,7 @@ use herald_flows::{
     Announced, Job, Missed, Outcome, Ports, Recorded, announce, entries_kept, prepare,
 };
 use herald_ports::Activity as _;
-use herald_testing::{FakeClock, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs};
 
 use crate::harness::*;
 use crate::serving::{EVENT, World, hooked, signed};
@@ -30,7 +30,7 @@ fn polled(
     let prepared = pollster::block_on(prepare(
         config,
         &secrets(),
-        &FakeSigner,
+        &FakeMacs,
         herald_config::Uses::Polls,
     ))
     .unwrap();
@@ -41,7 +41,7 @@ fn polled(
         timer: None,
         store,
         clock: &FakeClock::at(NOON),
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
         recorded: Some(Recorded {
             run: RunKind::Poll,
@@ -137,7 +137,7 @@ fn a_private_event_is_kept_as_private() {
     let prepared = pollster::block_on(prepare(
         &config,
         &secrets(),
-        &FakeSigner,
+        &FakeMacs,
         herald_config::Uses::Polls,
     ))
     .unwrap();
@@ -149,7 +149,7 @@ fn a_private_event_is_kept_as_private() {
         timer: None,
         store: &store,
         clock: &FakeClock::at(NOON),
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
         recorded: Some(Recorded {
             run: RunKind::Announce,
@@ -466,7 +466,7 @@ fn one_run(
     let prepared = pollster::block_on(prepare(
         config,
         &secrets(),
-        &FakeSigner,
+        &FakeMacs,
         herald_config::Uses::Polls,
     ))
     .unwrap();
@@ -479,7 +479,7 @@ fn one_run(
         timer: None,
         store,
         clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
         recorded: Some(Recorded {
             run: RunKind::Poll,

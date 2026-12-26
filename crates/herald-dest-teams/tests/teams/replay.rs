@@ -4,13 +4,16 @@
 
 use std::future::{Future, ready};
 
-use herald_core::{Announcement, Button, Entry, Facts, Sent, Step, Text, WaitOptions, Waits};
-use herald_dest_teams::{MESSAGE, Teams};
+use herald_core::{Announcement, Button, Delivery, Entry, Facts, Sent, Step, WaitOptions, Waits};
+use herald_dest_teams::{MESSAGE, Teams, profile};
+use herald_kinds::Reached;
 use herald_ports::Base;
+use herald_testing::sample::in_two;
 use herald_testing::{Fixture, Recorder, Replay, Scrub, sample};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_http::{DynHttp, Headers, Http, HttpError, Request, Response};
 use lunarlight_secret::Secret;
+use serde_json::Value;
 
 const WEBHOOK: &str = "HERALD_TEAMS_WEBHOOK";
 
@@ -49,7 +52,12 @@ fn a_webhook_posts_its_card_then_each_overflow_part_as_a_card_of_its_own() {
     let landed = Sent::Landed(Facts::default());
     assert_eq!(send(&teams(), &replay, &Step::Post, &announcement), landed);
     assert_eq!(
-        send(&teams(), &replay, &Step::Chunk(1), &announcement),
+        send(
+            &teams(),
+            &replay,
+            &Step::Chunk(1),
+            &in_two(profile().limits.text)
+        ),
         landed
     );
     for said in [
@@ -140,32 +148,86 @@ fn a_secret_holding_no_https_url_reaches_nothing_and_its_post_names_the_secret_a
     }
 }
 
-#[test]
-fn a_card_past_what_a_message_holds_is_refused_before_it_is_sent() {
-    let replay = Replay::of(Fixture::default());
-    let mut announcement = sample::announcement();
-    let far = format!("https://example.org/{}", "a".repeat(MESSAGE));
-    announcement.buttons = vec![Button {
+fn leading(url: String) -> Button {
+    Button {
         name: "release".to_owned(),
         label: None,
-        url: far,
-    }];
-    let Sent::Refused(said) = send(&teams(), &replay, &Step::Post, &announcement) else {
-        panic!("sent");
-    };
-    assert!(
-        said.starts_with("the card is ")
-            && said.ends_with(" bytes, more than the 28000 Microsoft Teams takes in a message"),
-        "{said}"
+        url,
+    }
+}
+
+/// Each card `announcement` is posted in, of `teams`, by the body sent and
+/// the card's texts.
+fn cards(teams: &Teams, announcement: &Announcement) -> Vec<(String, Vec<String>)> {
+    let messages = Reached::new(teams.clone()).parts(announcement, &Delivery::default());
+    (0..messages)
+        .map(|index| {
+            let recorder = Recorder::new(Answering);
+            let step = match index {
+                0 => Step::Post,
+                index => Step::Chunk(index),
+            };
+            assert_eq!(
+                send(teams, &recorder, &step, announcement),
+                Sent::Landed(Facts::default())
+            );
+            let fixture = recorder.fixture(&Scrub::default()).unwrap();
+            let body = fixture.exchanges[0].request.body.clone().unwrap();
+            let texts = body["attachments"][0]["content"]["body"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|block| block["text"].as_str().unwrap().to_owned())
+                .collect();
+            (body.to_string(), texts)
+        })
+        .collect()
+}
+
+#[test]
+fn a_card_whose_title_and_links_pass_what_a_message_holds_is_refused_before_it_is_sent() {
+    let replay = Replay::of(Fixture::default());
+    let mut announcement = sample::announcement();
+    announcement.buttons = vec![leading(format!(
+        "https://example.org/{}",
+        "a".repeat(MESSAGE)
+    ))];
+    assert_eq!(
+        send(&teams(), &replay, &Step::Post, &announcement),
+        refused(
+            "Microsoft Teams: a piece of the post that is never cut is longer than a message may be"
+        )
+    );
+    assert_eq!(
+        Reached::new(teams()).parts(&announcement, &Delivery::default()),
+        1
     );
     replay.finish().unwrap();
+}
+
+#[test]
+fn a_link_longer_than_a_button_takes_is_shown_beside_the_buttons() {
+    let mut announcement = sample::announcement();
+    let far = format!("https://example.org/{}", "a".repeat(493));
+    announcement.buttons.push(leading(far.clone()));
+    let cards = cards(&teams(), &announcement);
+    let (body, texts) = &cards[0];
+    assert_eq!(texts.last(), Some(&format!("[{far}]({far})")));
+    let body: Value = serde_json::from_str(body).unwrap();
+    assert_eq!(
+        body["attachments"][0]["content"]["actions"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
 }
 
 #[test]
 fn a_card_with_no_button_shows_its_link_and_an_empty_part_writes_no_text() {
     let mut announcement = sample::announcement();
     announcement.buttons = Vec::new();
-    announcement.parts = vec![Text::from_parts(String::new(), None)];
+    announcement.markdown = String::new();
     let recorder = Recorder::new(Answering);
     assert_eq!(
         send(&teams(), &recorder, &Step::Post, &announcement),
@@ -251,32 +313,24 @@ fn the_waits_the_config_sets_are_waited_where_teams_names_none() {
 }
 
 #[test]
-fn a_card_of_exactly_what_a_message_holds_is_sent_and_one_byte_more_is_not() {
-    let sized = |extra: usize| {
-        let mut announcement = sample::announcement();
-        announcement.buttons = vec![Button {
-            name: "release".to_owned(),
-            label: None,
-            url: format!("https://example.org/{}", "a".repeat(extra)),
-        }];
-        let recorder = Recorder::new(Answering);
-        let sent = send(&teams(), &recorder, &Step::Post, &announcement);
-        let length = recorder
-            .fixture(&Scrub::default())
-            .unwrap()
-            .exchanges
-            .first()
-            .and_then(|exchange| exchange.request.body.as_ref())
-            .map(|body| body.to_string().len());
-        (sent, length)
-    };
-    let (_, least) = sized(0);
-    let fill = MESSAGE - least.unwrap();
-    assert_eq!(sized(fill), (Sent::Landed(Facts::default()), Some(MESSAGE)));
-    let (over, none) = sized(fill + 1);
-    assert_eq!(none, None);
-    assert_eq!(
-        over,
-        refused("the card is 28001 bytes, more than the 28000 Microsoft Teams takes in a message")
-    );
+fn a_text_its_json_grows_past_what_a_message_holds_is_cut_into_cards_that_each_fit() {
+    let mut announcement = sample::announcement();
+    let links = 25;
+    announcement.buttons = (0..links)
+        .map(|n| leading(format!("https://example.org/{n}/{}", "a".repeat(480))))
+        .collect();
+    announcement.markdown = format!("{} ", "\"".repeat(9)).repeat(450);
+    let cards = cards(&teams(), &announcement);
+    assert!(cards.len() > 1);
+    for (body, _) in &cards {
+        assert!(body.len() <= MESSAGE, "{}", body.len());
+    }
+    let first = cards[0].0.len();
+    assert!(first > MESSAGE - 100, "{first}");
+    let quoted: usize = cards
+        .iter()
+        .enumerate()
+        .map(|(index, (_, texts))| texts[usize::from(index == 0)].matches('"').count())
+        .sum();
+    assert_eq!(quoted, 9 * 450);
 }

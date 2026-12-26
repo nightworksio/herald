@@ -4,7 +4,7 @@ use herald_flows::{
     Checking, Decision, FollowError, Followed, Verified, decide, followed, followers, prepare,
 };
 use herald_ports::Subscriptions;
-use herald_testing::{FakeSecrets, FakeSigner};
+use herald_testing::{FakeMacs, FakeSecrets};
 
 use crate::activitypub::{activitypub, follower, governed};
 use crate::harness::*;
@@ -67,12 +67,12 @@ fn taken_under(
     let secrets = FakeSecrets::default()
         .with("HERALD_ACTIVITYPUB_KEY", &herald_testing::rsa_pem(1))
         .with("HERALD_DISCORD_TOKEN", "hunter2");
-    let prepared = pollster::block_on(prepare(config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(config, &secrets, &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     pollster::block_on(followed(
         &connected,
         store,
-        &FakeSigner,
+        &FakeMacs,
         Checking {
             now: NOON,
             bounds: &herald_core::Inbound::DEFAULT,
@@ -452,12 +452,12 @@ fn decided(
     let secrets = FakeSecrets::default()
         .with("HERALD_ACTIVITYPUB_KEY", &herald_testing::rsa_pem(1))
         .with("HERALD_DISCORD_TOKEN", "hunter2");
-    let prepared = pollster::block_on(prepare(config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(config, &secrets, &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     pollster::block_on(decide(
         &connected,
         store,
-        &FakeSigner,
+        &FakeMacs,
         NOON,
         &DestinationName::new("fedi"),
         actor,
@@ -618,7 +618,7 @@ fn a_follow_approved_past_the_caps_or_of_no_actor_is_refused() {
     let secrets = FakeSecrets::default()
         .with("HERALD_ACTIVITYPUB_KEY", &herald_testing::rsa_pem(1))
         .with("HERALD_DISCORD_TOKEN", "hunter2");
-    let prepared = pollster::block_on(prepare(&full, &secrets, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(&full, &secrets, &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(served(&[]))).unwrap();
     let listed = pollster::block_on(followers(
         &connected,

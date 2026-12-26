@@ -13,6 +13,10 @@ impl Reach for Discord {
         Self::profile(self)
     }
 
+    fn parts(&self, announcement: &Announcement, delivery: &Delivery) -> u32 {
+        Self::parts(self, announcement, delivery)
+    }
+
     fn base(&self) -> Base<'_> {
         Base::At(Self::api(self))
     }
@@ -43,10 +47,10 @@ impl Reach for Discord {
         http: &'a dyn DynHttp,
         telling: Telling<'a>,
     ) -> Option<Boxed<'a, Result<Sent, Unread>>> {
-        self.credential.bot()?;
+        let token = self.credential.bot()?;
         match telling.line {
             ActLine::Thread | ActLine::Reply => Some(Box::pin(async move {
-                crate::tell::told(self, http, &telling).await
+                crate::tell::told(self, token, http, &telling).await
             })),
             ActLine::Channel | ActLine::None => None,
         }

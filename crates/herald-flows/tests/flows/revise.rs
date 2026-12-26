@@ -2,7 +2,7 @@ use herald_config::{Config, Uses};
 use herald_core::{Attribute, Draft, Event, Kind, SIGNAL, Signal, SourceName, Step};
 use herald_flows::{Outcome, Ports, announce, prepare};
 use herald_ports::Subscriptions;
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs, FakeSecrets};
 
 use crate::activitypub::{activitypub, follower};
 use crate::harness::*;
@@ -17,7 +17,7 @@ const INBOX: &str = "https://social.example/inbox";
 
 /// The event of `v1` as `signal` announces it, its notes `body`, an edit
 /// where `edited` says.
-fn signalled(signal: Signal, body: &str, edited: bool) -> Event {
+pub(crate) fn signalled(signal: Signal, body: &str, edited: bool) -> Event {
     let mut attributes = herald_core::versioned("v1".to_owned(), false);
     attributes.insert(SIGNAL.to_owned(), Attribute::Text(signal.name().to_owned()));
     let event = Event::normalise(Draft {
@@ -40,7 +40,7 @@ fn announced_with(
     script: &Script,
     event: &Event,
 ) -> Outcome {
-    let prepared = pollster::block_on(prepare(config, secrets, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(config, secrets, &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
@@ -48,7 +48,7 @@ fn announced_with(
         recorded: None,
         store,
         clock: &FakeClock::at(NOON),
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     let announced = pollster::block_on(announce(
@@ -71,7 +71,7 @@ fn posted() -> Script {
 }
 
 /// The steps an outcome landed, each edit and rename named by its kind.
-fn landed(outcome: &Outcome) -> Vec<String> {
+pub(crate) fn landed(outcome: &Outcome) -> Vec<String> {
     let Outcome::Sent { steps } = outcome else {
         panic!("{outcome:?}");
     };

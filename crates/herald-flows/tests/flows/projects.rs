@@ -12,7 +12,7 @@ use herald_flows::{
     followed, followers, online, prepare,
 };
 use herald_ports::{Cursors, Notes, Subscriptions};
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs, FakeSecrets};
 use jiff::{SignedDuration, Timestamp};
 
 use crate::activitypub::follower;
@@ -351,7 +351,7 @@ fn connected(config: &Config, script: &Script) -> herald_flows::Connected<Script
 fn connected_for(config: &Config, script: &Script, uses: Uses) -> herald_flows::Connected<Script> {
     let secrets =
         FakeSecrets::default().with("HERALD_ACTIVITYPUB_KEY", &herald_testing::rsa_pem(1));
-    let prepared = pollster::block_on(prepare(config, &secrets, &FakeSigner, uses)).unwrap();
+    let prepared = pollster::block_on(prepare(config, &secrets, &FakeMacs, uses)).unwrap();
     prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap()
 }
 
@@ -375,7 +375,7 @@ fn taken(store: &Failing, script: &Script, body: &[u8]) -> Result<Followed, Foll
     pollster::block_on(followed(
         &connected(&projects(), script),
         store,
-        &FakeSigner,
+        &FakeMacs,
         Checking {
             now,
             bounds: &herald_core::Inbound::DEFAULT,
@@ -468,7 +468,7 @@ fn a_waiting_follow_of_an_actor_that_takes_no_new_follows_can_only_be_rejected()
         pollster::block_on(decide(
             &connected,
             &store,
-            &FakeSigner,
+            &FakeMacs,
             at(),
             &fedi,
             "old",
@@ -515,7 +515,7 @@ fn announced_from(
         recorded: None,
         store,
         clock: &FakeClock::at(at()),
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     let event = herald_core::Event::normalise(herald_core::Draft {
@@ -640,7 +640,7 @@ fn doctor_names_each_project_of_a_source_app_or_member_that_names_no_actor() {
     let script = Script::answering(&[(crate::owner::LISTING, 200, &listing)]);
     let findings = pollster::block_on(online(
         &connected_for(&config, &script, Uses::Polls),
-        (&FakeSigner, crate::harness::NOON),
+        (&FakeMacs, crate::harness::NOON),
         (
             &herald_ports::Unstreamed,
             &herald_testing::FakeClock::at(crate::harness::NOON),
@@ -735,7 +735,7 @@ fn a_follow_or_an_approval_of_a_name_two_projects_name_is_refused() {
     let refused = pollster::block_on(decide(
         &connected,
         &store,
-        &FakeSigner,
+        &FakeMacs,
         at(),
         &DestinationName::new("fedi"),
         "web_site",
@@ -874,7 +874,7 @@ fn doctor_names_each_actor_s_name_more_than_one_holds() {
     let script = Script::answering(&[(crate::owner::LISTING, 200, &listing)]);
     let findings = pollster::block_on(online(
         &connected_for(&projects(), &script, Uses::Polls),
-        (&FakeSigner, crate::harness::NOON),
+        (&FakeMacs, crate::harness::NOON),
         (
             &herald_ports::Unstreamed,
             &herald_testing::FakeClock::at(crate::harness::NOON),

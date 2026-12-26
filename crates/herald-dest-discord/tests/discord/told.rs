@@ -120,6 +120,22 @@ fn a_bot_starts_the_post_s_thread_named_as_its_pull_request_where_discord_knows_
 }
 
 #[test]
+fn a_thread_started_for_a_line_is_named_as_discord_takes_a_name() {
+    let http = ScriptedHttp::new(vec![unknown(), landed(), landed()]);
+    let text = text();
+    let name = format!("o/r\n{}", "n".repeat(100));
+    let telling = Telling {
+        name: &name,
+        ..telling(&text, POST, ActLine::Thread)
+    };
+    pollster::block_on(bot().tell(&http, telling).unwrap()).unwrap();
+    assert_eq!(
+        http.bodies()[1]["name"],
+        json!(format!("o/r{}\u{2026}", "n".repeat(96)))
+    );
+}
+
+#[test]
 fn a_thread_discord_would_not_start_is_said_where_the_line_still_did_not_land() {
     let said = |answers: Vec<Response>| told(&bot(), ActLine::Thread, answers).2;
     let unstarted = said(vec![unknown(), refused(), unknown()]);

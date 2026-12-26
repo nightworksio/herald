@@ -447,5 +447,46 @@ pub fn revised(entry: &Entry, revision: &Revision, parts: u32) -> Vec<Step> {
     steps
 }
 
+/// The steps `entry` wants where a revision it brings its post to is under
+/// way, now rendered in `parts` parts: those it recorded, and, until none of
+/// them is left to take, each part they neither edit nor post, edited where
+/// its chunk landed, not deleted, and posted where it did not, so a revision
+/// cut into more parts than the run that began it planned loses none.
+#[must_use]
+pub fn resumed(entry: &Entry, parts: u32) -> Option<Vec<Step>> {
+    let recorded = entry.wanted.as_ref()?;
+    let revision = recorded.iter().find_map(|step| match step {
+        Step::Edit { revision, .. } => Some(revision),
+        _ => None,
+    })?;
+    if entry.pending(recorded).next().is_none() {
+        return Some(recorded.clone());
+    }
+    let landed = entry.chunks();
+    let shown = |index: &u32| {
+        recorded.iter().any(
+            |step| matches!(step, Step::Edit { part, .. } | Step::Chunk(part) if part == index),
+        )
+    };
+    let unplanned = (1..parts).filter(|part| !shown(part)).map(|part| {
+        if landed.contains(&part) {
+            Step::Edit {
+                revision: revision.clone(),
+                part,
+            }
+        } else {
+            Step::Chunk(part)
+        }
+    });
+    Some(
+        recorded
+            .iter()
+            .filter(|step| !matches!(step, Step::Delete(part) if *part < parts))
+            .cloned()
+            .chain(unplanned)
+            .collect(),
+    )
+}
+
 #[cfg(test)]
 mod tests;

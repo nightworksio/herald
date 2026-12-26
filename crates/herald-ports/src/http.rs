@@ -184,8 +184,7 @@ impl Answered for Response {
         if let Some(wait) = self.wait(waits, named) {
             return Some(Sent::RetryAfter(wait));
         }
-        (!self.succeeded())
-            .then(|| Sent::Refused(remedied(self.status, refused(self.status, who, &said()))))
+        (!self.succeeded()).then(|| Sent::Refused(refusal(self.status, who, &said())))
     }
 
     fn accepted(
@@ -204,6 +203,13 @@ impl Answered for Response {
         };
         Err(remedied(self.status, waited))
     }
+}
+
+/// `who` refusing a request with `status`, what it `said`, and what may be
+/// done about `status` where there is a remedy for it.
+#[must_use]
+pub fn refusal(status: u16, who: &str, said: &str) -> String {
+    remedied(status, refused(status, who, said))
 }
 
 /// `who` refusing a request with `status`, and what it `said`.

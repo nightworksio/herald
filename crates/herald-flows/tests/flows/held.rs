@@ -3,7 +3,7 @@ use herald_core::{Hold, Identity, Signal, SourceName};
 use herald_flows::{Budget, Outcome, Ports, Stop, Sweep, Swept, poll, prepare};
 use herald_ports::Waiting;
 use herald_sources_forge::ForgeSource;
-use herald_testing::{FakeClock, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs};
 use jiff::{SignedDuration, Timestamp};
 
 use crate::harness::*;
@@ -32,8 +32,7 @@ fn tagging(mut config: Config, prefer: Option<herald_core::Prefer>) -> Config {
 }
 
 fn round(config: &Config, store: &Failing, script: &Script, at: Timestamp) -> Vec<Swept> {
-    let prepared =
-        pollster::block_on(prepare(config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(config, &secrets(), &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(at);
     let ports = Ports {
@@ -42,7 +41,7 @@ fn round(config: &Config, store: &Failing, script: &Script, at: Timestamp) -> Ve
         recorded: None,
         store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget::UNBOUNDED,
     };
     pollster::block_on(poll(
@@ -467,7 +466,7 @@ fn housekeeping_announces_a_held_tag_that_fell_due() {
     pollster::block_on(store.inner.put_pending(&pending(None, NOON), None)).unwrap();
     let script = Script::answering(&[POSTED, CROSSPOSTED, THREADED, PINNED, WHO, NO_PINS]);
     let prepared =
-        pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
+        pollster::block_on(prepare(&config, &secrets(), &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
@@ -476,7 +475,7 @@ fn housekeeping_announces_a_held_tag_that_fell_due() {
         recorded: None,
         store: &store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget::UNBOUNDED,
     };
     let keyring = herald_records::MemoryKeyring::new(8);
@@ -498,7 +497,7 @@ fn housekeeping_announces_a_held_tag_that_fell_due() {
         recorded: None,
         store: &unreadable,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget::UNBOUNDED,
     };
     assert!(matches!(
@@ -533,7 +532,7 @@ fn one_tag_a_ci_run_names_is_held_where_its_source_holds_tags_and_announced_othe
     };
     let told = |config: &Config, store: &Failing, script: &Script| {
         let prepared =
-            pollster::block_on(prepare(config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
+            pollster::block_on(prepare(config, &secrets(), &FakeMacs, Uses::Polls)).unwrap();
         let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
         let clock = FakeClock::at(NOON);
         let ports = Ports {
@@ -542,7 +541,7 @@ fn one_tag_a_ci_run_names_is_held_where_its_source_holds_tags_and_announced_othe
             recorded: None,
             store,
             clock: &clock,
-            signer: &FakeSigner,
+            signer: &FakeMacs,
             budget: Budget::UNBOUNDED,
         };
         pollster::block_on(herald_flows::held_or_announced(
@@ -595,7 +594,7 @@ fn an_event_naming_no_signal_is_never_held() {
     .unwrap();
     let config = tagged(None);
     let prepared =
-        pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
+        pollster::block_on(prepare(&config, &secrets(), &FakeMacs, Uses::Polls)).unwrap();
     let script = Script::answering(&[POSTED, CROSSPOSTED, THREADED, PINNED, WHO, NO_PINS]);
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
@@ -606,7 +605,7 @@ fn an_event_naming_no_signal_is_never_held() {
         recorded: None,
         store: &store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget::UNBOUNDED,
     };
     let told = pollster::block_on(herald_flows::held_or_announced(

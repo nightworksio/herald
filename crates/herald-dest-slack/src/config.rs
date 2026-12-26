@@ -8,6 +8,7 @@ use herald_kinds::{
     Setup, StandIn, optional,
 };
 use herald_ports::{Boxed, Credential};
+use lunarlight_chat::Vendor;
 use lunarlight_http::{Request, Response};
 use lunarlight_secret::{DynSecrets, Secret, SecretError};
 use lunarlight_webhook::{Scheme, vendors};
@@ -159,6 +160,7 @@ impl DestinationConfig for DestinationOptions {
                 .reading_back(self.read_back.unwrap_or_default())
                 .looking_up(self.pin_lookups.unwrap_or_default())
                 .waiting(self.waits())
+                .spelling(self.symbols())
                 .org_shared(self.org_shared.unwrap_or_default())
                 .worded(
                     self.interactions
@@ -247,6 +249,11 @@ impl DestinationKind for SlackKind {
             .and_then(|interactions| interactions.check().err())
             .map(|message| Fault::at("interactions", message))
             .into_iter()
+            .chain(
+                herald_chat::held(Vendor::Slack, slack::MARKUP, options.symbols())
+                    .err()
+                    .map(|message| Fault::at("symbols", message)),
+            )
             .collect();
         Ok((options, faults))
     }

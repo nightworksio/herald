@@ -6,7 +6,7 @@ use herald_core::{
 use herald_flows::{Chored, Findings, Outcome, Ports, PrepareError, Stop, announce, keys, prepare};
 use herald_kinds::Reached;
 use herald_ports::{Markers as _, MarkersError, Notes, Schedules, Subscriptions};
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs, FakeSecrets};
 
 use crate::harness::*;
 
@@ -85,7 +85,7 @@ fn announced_within(
 ) -> Outcome {
     let secrets =
         FakeSecrets::default().with("HERALD_ACTIVITYPUB_KEY", &herald_testing::rsa_pem(1));
-    let prepared = pollster::block_on(prepare(config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(config, &secrets, &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
@@ -93,7 +93,7 @@ fn announced_within(
         recorded: None,
         store,
         clock: &FakeClock::at(NOON),
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget,
     };
     let announced = pollster::block_on(announce(
@@ -305,8 +305,7 @@ fn an_actor_keeps_no_thread_chores() {
     let script = Script::default();
     let secrets =
         FakeSecrets::default().with("HERALD_ACTIVITYPUB_KEY", &herald_testing::rsa_pem(1));
-    let prepared =
-        pollster::block_on(prepare(&config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(&config, &secrets, &FakeMacs, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let kept = housekept(&connected, &store, &herald_core::Retention::default())
         .unwrap()
@@ -332,8 +331,7 @@ fn keyed(secret: &str) -> Config {
 #[test]
 fn an_actor_whose_key_cannot_sign_stops_every_run_before_it_starts() {
     let secrets = FakeSecrets::default().with("BAD", "not a key");
-    let Err(unkeyed) =
-        pollster::block_on(prepare(&keyed("BAD"), &secrets, &FakeSigner, Uses::Polls))
+    let Err(unkeyed) = pollster::block_on(prepare(&keyed("BAD"), &secrets, &FakeMacs, Uses::Polls))
     else {
         panic!("the run stops");
     };
@@ -353,7 +351,7 @@ fn an_actor_whose_key_cannot_sign_stops_every_run_before_it_starts() {
 #[test]
 fn doctor_checks_each_actor_s_key_where_it_is_set() {
     let found = |config: &Config, secrets: &FakeSecrets| {
-        pollster::block_on(keys(config, secrets, &FakeSigner))
+        pollster::block_on(keys(config, secrets, &FakeMacs))
     };
     let set = FakeSecrets::default().with("HERALD_ACTIVITYPUB_KEY", &herald_testing::rsa_pem(1));
     assert_eq!(found(&activitypub(), &set), Findings::default());
@@ -383,7 +381,7 @@ fn doctor_checks_each_instance_key_is_an_ed25519_key_where_it_is_set() {
         .with("HERALD_ACTIVITYPUB_KEY", &herald_testing::rsa_pem(1))
         .with("NEW", &herald_testing::ed25519_pem(0x61))
         .with("RSA", "an RSA key");
-    let found = pollster::block_on(keys(&federated, &secrets, &FakeSigner));
+    let found = pollster::block_on(keys(&federated, &secrets, &FakeMacs));
     assert_eq!(
         found.mistakes,
         [

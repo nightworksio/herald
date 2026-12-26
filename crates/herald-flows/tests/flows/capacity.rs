@@ -6,7 +6,7 @@
 use herald_config::{Config, Uses, load};
 use herald_core::{Board, Visibility};
 use herald_flows::{Budget, Connected, Ports, Requests, Stop, Sweep, prepare, report};
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs, FakeSecrets};
 use serde_json::json;
 
 use crate::harness::{NOON, POSTED, Script, healthy};
@@ -120,7 +120,7 @@ fn ran_as(
     let secrets = FakeSecrets::default()
         .with("HERALD_DISCORD_TOKEN", "hunter2")
         .with("HERALD_GITHUB_TOKEN", "ghp_x");
-    let prepared = pollster::block_on(prepare(config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(config, &secrets, &FakeMacs, Uses::Polls)).unwrap();
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
@@ -129,7 +129,7 @@ fn ran_as(
         recorded: None,
         store: &store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget {
             requests: most.map(|most| Requests {
                 made: script.made(),

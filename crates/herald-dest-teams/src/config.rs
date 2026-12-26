@@ -6,13 +6,14 @@ use herald_kinds::{
     Placement, Placing, Reached, StandIn, named,
 };
 use herald_ports::Boxed;
+use lunarlight_chat::Vendor;
 use lunarlight_secret::{DynSecrets, Secret, SecretError};
 
 use crate::bot::Bot;
 use crate::interact::Interacting;
 use crate::interactions::Interactions;
 use crate::options::{DestinationOptions, RouteOptions, guid, guid_stand_in};
-use crate::teams::{self, TEAMS, Teams, UNCHECKED};
+use crate::teams::{self, MARKUP, TEAMS, Teams, UNCHECKED};
 
 /// The kind of a Microsoft Teams destination, as the config spells it.
 pub const KIND: &str = "teams";
@@ -152,7 +153,9 @@ impl DestinationConfig for DestinationOptions {
             ),
             None => Teams::new(secret),
         };
-        Some(Reached::new(teams.waiting(self.waits())))
+        Some(Reached::new(
+            teams.waiting(self.waits()).spelling(self.symbols()),
+        ))
     }
 }
 
@@ -217,6 +220,11 @@ impl DestinationKind for TeamsKind {
                     .as_ref()
                     .and_then(|interactions| interactions.check().err())
                     .map(|message| Fault::at("interactions", message)),
+            )
+            .chain(
+                herald_chat::held(Vendor::Teams, MARKUP, options.symbols())
+                    .err()
+                    .map(|message| Fault::at("symbols", message)),
             )
             .collect();
         Ok((options, faults))

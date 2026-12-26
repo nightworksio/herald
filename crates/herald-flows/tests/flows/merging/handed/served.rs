@@ -14,7 +14,7 @@ use herald_flows::{
     UNSEPARATED, applied, merge_round, merge_served, prepare, served,
 };
 use herald_ports::Base;
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs, FakeSecrets};
 use serde_json::json;
 
 use super::{
@@ -34,7 +34,7 @@ fn serve(
     woke: Woke<'_>,
 ) -> (Vec<MergeQueueRead>, Vec<String>) {
     let config = config(queued);
-    let prepared = pollster::block_on(prepare(&config, held, &FakeSigner, Uses::Serves)).unwrap();
+    let prepared = pollster::block_on(prepare(&config, held, &FakeMacs, Uses::Serves)).unwrap();
     let connected: Connected<Forge> = prepared.connect(|_| Ok::<_, ()>(forge.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
@@ -43,7 +43,7 @@ fn serve(
         recorded: None,
         store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget::UNBOUNDED,
     };
     let bases = Mutex::new(Vec::new());

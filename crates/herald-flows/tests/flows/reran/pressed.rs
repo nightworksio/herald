@@ -13,7 +13,7 @@ use herald_core::{
 };
 use herald_flows::{Answer, Budget, Connected, PRESSLESS, Ports, Presses, prepare, press};
 use herald_ports::{Actions as _, Base};
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs, FakeSecrets};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_crypto::{Sealer, Signer};
 use lunarlight_rand::Random;
@@ -155,7 +155,7 @@ fn answered(
         (config, store),
         script,
         (pressed, at),
-        (takes.then(secrets), &FakeSigner),
+        (takes.then(secrets), &FakeMacs),
     )
 }
 
@@ -183,13 +183,8 @@ fn answered_over<G: Signer + Sealer + Random>(
     (pressed, at): (&Pressed, Timestamp),
     (secrets, signer): (Option<FakeSecrets>, &G),
 ) -> Answer {
-    let prepared = pollster::block_on(prepare(
-        prepared,
-        &self::secrets(),
-        &FakeSigner,
-        Uses::Serves,
-    ))
-    .unwrap();
+    let prepared =
+        pollster::block_on(prepare(prepared, &self::secrets(), &FakeMacs, Uses::Serves)).unwrap();
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(at);
     let missed = herald_flows::Missed::default();
@@ -690,8 +685,7 @@ fn buttons(config: &Config, event: &herald_core::Event) -> (Vec<String>, Offer) 
             r#"{"ok":true,"permalink":"https://team.slack.com/archives/C0123456789/p1793448000000100"}"#,
         ),
     ]);
-    let prepared =
-        pollster::block_on(prepare(config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(config, &secrets(), &FakeMacs, Uses::Polls)).unwrap();
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
@@ -699,7 +693,7 @@ fn buttons(config: &Config, event: &herald_core::Event) -> (Vec<String>, Offer) 
         recorded: None,
         store: &store,
         clock: &FakeClock::at(NOON),
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget::UNBOUNDED,
     };
     pollster::block_on(herald_flows::announce(

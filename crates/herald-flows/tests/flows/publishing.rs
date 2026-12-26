@@ -9,7 +9,7 @@ use herald_flows::{Connected, Ports, Publishing, Stop, prepare, publish};
 use herald_peers::keys::method;
 use herald_peers::pages::{Log, listing, signed};
 use herald_ports::Published as _;
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs, FakeSecrets};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_crypto::Signer;
 
@@ -69,7 +69,7 @@ impl World {
             .with("HERALD_MARKER", "marker-key")
             .with("GITHUB_TOKEN", "pages-token");
         let prepared =
-            pollster::block_on(prepare(&config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
+            pollster::block_on(prepare(&config, &secrets, &FakeMacs, Uses::Polls)).unwrap();
         let script = Script::default();
         let connected = prepared
             .in_repository(repository)
@@ -113,7 +113,7 @@ impl World {
     }
 
     fn published(&self, at: Timestamp) -> Result<Option<Publishing>, Stop> {
-        self.published_with(&FakeSigner, at)
+        self.published_with(&FakeMacs, at)
     }
 
     fn fed(&self, sequences: &[u64]) {

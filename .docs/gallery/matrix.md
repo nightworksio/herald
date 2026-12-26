@@ -19,11 +19,11 @@ release to matrix, sample release (plain):
 release to matrix, sample release (plain):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/3f349f539b5b55c15cef45a1c6a43e895a53dd8077076661cd0ea4ac88d9d381
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer [REDACTED:HERALD_MATRIX_TOKEN]
-    Content-Type: application/json
+    Content-Type: application/json; charset=utf-8
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     
-    {"body":"sample-project v1.2.0\n\nAdded\n\n- a sample change\n\nhttps://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project v1.2.0</h4>\n<h2>Added</h2>\n<ul>\n<li>a sample change</li>\n</ul>\n<p><a href=\"https://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000\">https://example.org/release#herald-…
+    {"msgtype":"m.text","body":"sample-project v1.2.0\n\nAdded\n\n- a sample change\n\nhttps://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project v1.2.0</h4>\n<h2>Added</h2>\n<ul>\n<li>a sample change</li>\n</ul>\n<p><a href=\"https://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000\">https://example.org/release#…
 … cut here; `herald preview --destination matrix --kind release --sample plain --format wire` prints it all
 ```
 
@@ -44,11 +44,11 @@ release to matrix, sample release (pre-release):
 release to matrix, sample release (pre-release):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/3f349f539b5b55c15cef45a1c6a43e895a53dd8077076661cd0ea4ac88d9d381
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer [REDACTED:HERALD_MATRIX_TOKEN]
-    Content-Type: application/json
+    Content-Type: application/json; charset=utf-8
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     
-    {"body":"sample-project v1.2.0-rc.1 · pre-release\n\nAdded\n\n- a sample change\n\nhttps://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project v1.2.0-rc.1 · pre-release</h4>\n<h2>Added</h2>\n<ul>\n<li>a sample change</li>\n</ul>\n<p><a href=\"https://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000\">https://…
+    {"msgtype":"m.text","body":"sample-project v1.2.0-rc.1 · pre-release\n\nAdded\n\n- a sample change\n\nhttps://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project v1.2.0-rc.1 · pre-release</h4>\n<h2>Added</h2>\n<ul>\n<li>a sample change</li>\n</ul>\n<p><a href=\"https://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.…
 … cut here; `herald preview --destination matrix --kind release --sample pre-release --format wire` prints it all
 ```
 
@@ -104,11 +104,11 @@ release to matrix, sample release (long):
 release to matrix, sample release (long):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/3f349f539b5b55c15cef45a1c6a43e895a53dd8077076661cd0ea4ac88d9d381
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer [REDACTED:HERALD_MATRIX_TOKEN]
-    Content-Type: application/json
+    Content-Type: application/json; charset=utf-8
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     
-    {"body":"sample-project v1.2.0\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
+    {"msgtype":"m.text","body":"sample-project v1.2.0\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
   chunk 1: no request
   chunk 2: no request
   chunk 3: no request
@@ -131,11 +131,11 @@ release to matrix, sample release (no-body):
 release to matrix, sample release (no-body):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/3f349f539b5b55c15cef45a1c6a43e895a53dd8077076661cd0ea4ac88d9d381
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer [REDACTED:HERALD_MATRIX_TOKEN]
-    Content-Type: application/json
+    Content-Type: application/json; charset=utf-8
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     
-    {"body":"sample-project v1.2.0\n\nhttps://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project v1.2.0</h4>\n<p><a href=\"https://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000\">https://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.…
+    {"msgtype":"m.text","body":"sample-project v1.2.0\n\nhttps://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project v1.2.0</h4>\n<p><a href=\"https://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000\">https://example.org/release#​herald-0000000000000000000000000000000000000000000000000000000000000000.…
 … cut here; `herald preview --destination matrix --kind release --sample no-body --format wire` prints it all
 ```
 
@@ -158,11 +158,11 @@ package-version to matrix, sample package-version (plain):
 package-version to matrix, sample package-version (plain):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/3b2ead08095adee70948816235305f71cc325619d879ae8fc40c7ab5ec55e8c3
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer [REDACTED:HERALD_MATRIX_TOKEN]
-    Content-Type: application/json
+    Content-Type: application/json; charset=utf-8
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     
-    {"body":"sample-project sample package v1.2.0\n\nAdded\n\n- a sample change\n\nhttps://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project sample package v1.2.0</h4>\n<h2>Added</h2>\n<ul>\n<li>a sample change</li>\n</ul>\n<p><a href=\"https://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000\">https://example.…
+    {"msgtype":"m.text","body":"sample-project sample package v1.2.0\n\nAdded\n\n- a sample change\n\nhttps://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project sample package v1.2.0</h4>\n<h2>Added</h2>\n<ul>\n<li>a sample change</li>\n</ul>\n<p><a href=\"https://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000\…
 … cut here; `herald preview --destination matrix --kind package-version --sample plain --format wire` prints it all
 ```
 
@@ -183,11 +183,11 @@ package-version to matrix, sample package-version (pre-release):
 package-version to matrix, sample package-version (pre-release):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/3b2ead08095adee70948816235305f71cc325619d879ae8fc40c7ab5ec55e8c3
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer [REDACTED:HERALD_MATRIX_TOKEN]
-    Content-Type: application/json
+    Content-Type: application/json; charset=utf-8
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     
-    {"body":"sample-project sample package v1.2.0-rc.1 · pre-release\n\nAdded\n\n- a sample change\n\nhttps://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project sample package v1.2.0-rc.1 · pre-release</h4>\n<h2>Added</h2>\n<ul>\n<li>a sample change</li>\n</ul>\n<p><a href=\"https://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.…
+    {"msgtype":"m.text","body":"sample-project sample package v1.2.0-rc.1 · pre-release\n\nAdded\n\n- a sample change\n\nhttps://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project sample package v1.2.0-rc.1 · pre-release</h4>\n<h2>Added</h2>\n<ul>\n<li>a sample change</li>\n</ul>\n<p><a href=\"https://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.…
 … cut here; `herald preview --destination matrix --kind package-version --sample pre-release --format wire` prints it all
 ```
 
@@ -243,11 +243,11 @@ package-version to matrix, sample package-version (long):
 package-version to matrix, sample package-version (long):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/3b2ead08095adee70948816235305f71cc325619d879ae8fc40c7ab5ec55e8c3
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer [REDACTED:HERALD_MATRIX_TOKEN]
-    Content-Type: application/json
+    Content-Type: application/json; charset=utf-8
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     
-    {"body":"sample-project sample package v1.2.0\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
+    {"msgtype":"m.text","body":"sample-project sample package v1.2.0\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
   chunk 1: no request
   chunk 2: no request
   chunk 3: no request
@@ -270,11 +270,11 @@ package-version to matrix, sample package-version (no-body):
 package-version to matrix, sample package-version (no-body):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/3b2ead08095adee70948816235305f71cc325619d879ae8fc40c7ab5ec55e8c3
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer [REDACTED:HERALD_MATRIX_TOKEN]
-    Content-Type: application/json
+    Content-Type: application/json; charset=utf-8
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     
-    {"body":"sample-project sample package v1.2.0\n\nhttps://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project sample package v1.2.0</h4>\n<p><a href=\"https://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000\">https://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.…
+    {"msgtype":"m.text","body":"sample-project sample package v1.2.0\n\nhttps://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project sample package v1.2.0</h4>\n<p><a href=\"https://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000\">https://example.org/release#​herald-…
 … cut here; `herald preview --destination matrix --kind package-version --sample no-body --format wire` prints it all
 ```
 
@@ -295,11 +295,11 @@ feed-entry to matrix, sample feed-entry (plain):
 feed-entry to matrix, sample feed-entry (plain):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/9d6654370516ca94c232594d0c48085c74609bc8bfc761f3a938487eef7f963e
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer [REDACTED:HERALD_MATRIX_TOKEN]
-    Content-Type: application/json
+    Content-Type: application/json; charset=utf-8
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     
-    {"body":"sample-project: A sample entry\n\nThe sample entry's text.\n\nhttps://example.org/entry#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: A sample entry</h4>\n<p>The sample entry's text.</p>\n<p><a href=\"https://example.org/entry#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000\">https://example.org/entry#herald-…
+    {"msgtype":"m.text","body":"sample-project: A sample entry\n\nThe sample entry's text.\n\nhttps://example.org/entry#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: A sample entry</h4>\n<p>The sample entry's text.</p>\n<p><a href=\"https://example.org/entry#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000\">https://example.org/entry#​herald-…
 … cut here; `herald preview --destination matrix --kind feed-entry --sample plain --format wire` prints it all
 ```
 
@@ -355,11 +355,11 @@ feed-entry to matrix, sample feed-entry (long):
 feed-entry to matrix, sample feed-entry (long):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/9d6654370516ca94c232594d0c48085c74609bc8bfc761f3a938487eef7f963e
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer [REDACTED:HERALD_MATRIX_TOKEN]
-    Content-Type: application/json
+    Content-Type: application/json; charset=utf-8
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     
-    {"body":"sample-project: A sample entry\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- …
+    {"msgtype":"m.text","body":"sample-project: A sample entry\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- …
   chunk 1: no request
   chunk 2: no request
   chunk 3: no request
@@ -385,11 +385,11 @@ message to matrix, sample message (plain):
 message to matrix, sample message (plain):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/c53f6820fd4b175013bad24c1257f124c5768ea2637b414204a38f5cc3123552
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer [REDACTED:HERALD_MATRIX_TOKEN]
-    Content-Type: application/json
+    Content-Type: application/json; charset=utf-8
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     
-    {"body":"sample-project: A sample message\n\nWhat the sample app says.\n\nhttps://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: A sample message</h4>\n<p>What the sample app says.</p>\n<p><a href=\"https://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000\">https://example.org/release#herald-…
+    {"msgtype":"m.text","body":"sample-project: A sample message\n\nWhat the sample app says.\n\nhttps://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: A sample message</h4>\n<p>What the sample app says.</p>\n<p><a href=\"https://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000\">https://example.org/release#…
 … cut here; `herald preview --destination matrix --kind message --sample plain --format wire` prints it all
 ```
 
@@ -445,11 +445,11 @@ message to matrix, sample message (long):
 message to matrix, sample message (long):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/c53f6820fd4b175013bad24c1257f124c5768ea2637b414204a38f5cc3123552
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer [REDACTED:HERALD_MATRIX_TOKEN]
-    Content-Type: application/json
+    Content-Type: application/json; charset=utf-8
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     
-    {"body":"sample-project: A sample message\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\…
+    {"msgtype":"m.text","body":"sample-project: A sample message\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\…
   chunk 1: no request
   chunk 2: no request
   chunk 3: no request
@@ -475,11 +475,11 @@ run to matrix, sample run (plain):
 run to matrix, sample run (plain):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/491e33daddfa07946894fdb400773b8af21b57296b820c5a2f4d82390d6fc2ad
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer [REDACTED:HERALD_MATRIX_TOKEN]
-    Content-Type: application/json
+    Content-Type: application/json; charset=utf-8
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     
-    {"body":"sample-project: CI failed on main\n\nAdd a sample\n\nhttps://example.org/run#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: CI failed on main</h4>\n<p>Add a sample</p>\n<p><a href=\"https://example.org/run#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000\">https://example.org/run#herald-…
+    {"msgtype":"m.text","body":"sample-project: CI failed on main\n\nAdd a sample\n\nhttps://example.org/run#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: CI failed on main</h4>\n<p>Add a sample</p>\n<p><a href=\"https://example.org/run#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000\">https://example.org/run#​herald-…
 … cut here; `herald preview --destination matrix --kind run --sample plain --format wire` prints it all
 ```
 
@@ -535,11 +535,11 @@ run to matrix, sample run (long):
 run to matrix, sample run (long):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/491e33daddfa07946894fdb400773b8af21b57296b820c5a2f4d82390d6fc2ad
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer [REDACTED:HERALD_MATRIX_TOKEN]
-    Content-Type: application/json
+    Content-Type: application/json; charset=utf-8
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     
-    {"body":"sample-project: CI failed on main\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\…
+    {"msgtype":"m.text","body":"sample-project: CI failed on main\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\…
   chunk 1: no request
   chunk 2: no request
   chunk 3: no request
@@ -562,11 +562,11 @@ run to matrix, sample run (no-body):
 run to matrix, sample run (no-body):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/491e33daddfa07946894fdb400773b8af21b57296b820c5a2f4d82390d6fc2ad
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer [REDACTED:HERALD_MATRIX_TOKEN]
-    Content-Type: application/json
+    Content-Type: application/json; charset=utf-8
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     
-    {"body":"sample-project: CI failed on main\n\nhttps://example.org/run#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: CI failed on main</h4>\n<p><a href=\"https://example.org/run#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000\">https://example.org/run#herald-0000000000000000000000000000000000000000000000000000000000000000.…
+    {"msgtype":"m.text","body":"sample-project: CI failed on main\n\nhttps://example.org/run#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: CI failed on main</h4>\n<p><a href=\"https://example.org/run#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000\">https://example.org/run#​herald-0000000000000000000000000000000000000000000000000000000000000000.…
 … cut here; `herald preview --destination matrix --kind run --sample no-body --format wire` prints it all
 ```
 
@@ -587,11 +587,11 @@ alert to matrix, sample alert (plain):
 alert to matrix, sample alert (plain):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/d8c7dcac1b38f08fddda6166aa0e365de9bacf39805ec49971be4291f2c7cb1c
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer [REDACTED:HERALD_MATRIX_TOKEN]
-    Content-Type: application/json
+    Content-Type: application/json; charset=utf-8
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     
-    {"body":"sample-project: Code scanning alert #​1 opened: A sample finding\n\nSeverity: high.\n\nhttps://example.org/alert#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Code scanning alert #​1 opened: A sample finding</h4>\n<p>Severity: high.</p>\n<p><a href=\"https://example.org/alert#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000\">https:/…
+    {"msgtype":"m.text","body":"sample-project: Code scanning alert #​1 opened: A sample finding\n\nSeverity: high.\n\nhttps://example.org/alert#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Code scanning alert #​1 opened: A sample finding</h4>\n<p>Severity: high.</p>\n<p><a href=\"https://example.org/alert#herald-0000000000000000000000000000000000000000000000000000000000000000.…
 … cut here; `herald preview --destination matrix --kind alert --sample plain --format wire` prints it all
 ```
 
@@ -610,11 +610,11 @@ alert to matrix, sample alert (long):
 alert to matrix, sample alert (long):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/d8c7dcac1b38f08fddda6166aa0e365de9bacf39805ec49971be4291f2c7cb1c
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer [REDACTED:HERALD_MATRIX_TOKEN]
-    Content-Type: application/json
+    Content-Type: application/json; charset=utf-8
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     
-    {"body":"sample-project: Code scanning alert #​1 opened: A sample finding\n\nSeverity: high.\n\nhttps://example.org/alert#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Code scanning alert #​1 opened: A sample finding</h4>\n<p>Severity: high.</p>\n<p><a href=\"https://example.org/alert#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000\">https:/…
+    {"msgtype":"m.text","body":"sample-project: Code scanning alert #​1 opened: A sample finding\n\nSeverity: high.\n\nhttps://example.org/alert#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Code scanning alert #​1 opened: A sample finding</h4>\n<p>Severity: high.</p>\n<p><a href=\"https://example.org/alert#herald-0000000000000000000000000000000000000000000000000000000000000000.…
 … cut here; `herald preview --destination matrix --kind alert --sample long --format wire` prints it all
 ```
 
@@ -637,11 +637,11 @@ pull-request to matrix, sample pull-request (plain):
 pull-request to matrix, sample pull-request (plain):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/b6b1ce85da2a71b3b71005b1cc1495c5a5488f8f17c8ec914c77e06d21b693e5
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer [REDACTED:HERALD_MATRIX_TOKEN]
-    Content-Type: application/json
+    Content-Type: application/json; charset=utf-8
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     
-    {"body":"sample-project: Pull request #​1 merged: Add a sample\n\n- by sample-author\n- add-a-sample into main\n- labels: enhancement\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Pull request #​1 merged: Add a sample</h4>\n<ul>\n<li>by sample-author</li>\n<li>add-a-sample into main</li>\n<li>labels: enhancement</li>\n</ul>\n<p><a href=\"https://example.org/pull#herald-…
+    {"msgtype":"m.text","body":"sample-project: Pull request #​1 merged: Add a sample\n\n- by sample-author\n- add-a-sample into main\n- labels: enhancement\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Pull request #​1 merged: Add a sample</h4>\n<ul>\n<li>by sample-author</li>\n<li>add-a-sample into main</li>\n<li>labels: enhancement</li>\n</ul>\n<p><a href=\"https://example.org/pull#herald-…
 … cut here; `herald preview --destination matrix --kind pull-request --sample plain --format wire` prints it all
 ```
 
@@ -662,11 +662,11 @@ pull-request to matrix, sample pull-request (long):
 pull-request to matrix, sample pull-request (long):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/b6b1ce85da2a71b3b71005b1cc1495c5a5488f8f17c8ec914c77e06d21b693e5
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer [REDACTED:HERALD_MATRIX_TOKEN]
-    Content-Type: application/json
+    Content-Type: application/json; charset=utf-8
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     
-    {"body":"sample-project: Pull request #​1 merged: Add a sample\n\n- by sample-author\n- add-a-sample into main\n- labels: enhancement\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Pull request #​1 merged: Add a sample</h4>\n<ul>\n<li>by sample-author</li>\n<li>add-a-sample into main</li>\n<li>labels: enhancement</li>\n</ul>\n<p><a href=\"https://example.org/pull#herald-…
+    {"msgtype":"m.text","body":"sample-project: Pull request #​1 merged: Add a sample\n\n- by sample-author\n- add-a-sample into main\n- labels: enhancement\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Pull request #​1 merged: Add a sample</h4>\n<ul>\n<li>by sample-author</li>\n<li>add-a-sample into main</li>\n<li>labels: enhancement</li>\n</ul>\n<p><a href=\"https://example.org/pull#herald-…
 … cut here; `herald preview --destination matrix --kind pull-request --sample long --format wire` prints it all
 ```
 
@@ -688,11 +688,11 @@ issue to matrix, sample issue (plain):
 issue to matrix, sample issue (plain):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/fdbd3d7f540a728cdbcf67780d7e1c64f24632104a3ade7d10e07cc5f066e5f5
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer [REDACTED:HERALD_MATRIX_TOKEN]
-    Content-Type: application/json
+    Content-Type: application/json; charset=utf-8
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     
-    {"body":"sample-project: Issue #​3 closed: A sample issue\n\n- by sample-author\n- labels: bug\n\nhttps://example.org/issue#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Issue #​3 closed: A sample issue</h4>\n<ul>\n<li>by sample-author</li>\n<li>labels: bug</li>\n</ul>\n<p><a href=\"https://example.org/issue#herald-0000000000000000000000000000000000000000000000000000000000000000.…
+    {"msgtype":"m.text","body":"sample-project: Issue #​3 closed: A sample issue\n\n- by sample-author\n- labels: bug\n\nhttps://example.org/issue#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Issue #​3 closed: A sample issue</h4>\n<ul>\n<li>by sample-author</li>\n<li>labels: bug</li>\n</ul>\n<p><a href=\"https://example.org/issue#herald-0000000000000000000000000000000000000000000000000000000000000000.…
 … cut here; `herald preview --destination matrix --kind issue --sample plain --format wire` prints it all
 ```
 
@@ -712,11 +712,11 @@ issue to matrix, sample issue (long):
 issue to matrix, sample issue (long):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/fdbd3d7f540a728cdbcf67780d7e1c64f24632104a3ade7d10e07cc5f066e5f5
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer [REDACTED:HERALD_MATRIX_TOKEN]
-    Content-Type: application/json
+    Content-Type: application/json; charset=utf-8
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     
-    {"body":"sample-project: Issue #​3 closed: A sample issue\n\n- by sample-author\n- labels: bug\n\nhttps://example.org/issue#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Issue #​3 closed: A sample issue</h4>\n<ul>\n<li>by sample-author</li>\n<li>labels: bug</li>\n</ul>\n<p><a href=\"https://example.org/issue#herald-0000000000000000000000000000000000000000000000000000000000000000.…
+    {"msgtype":"m.text","body":"sample-project: Issue #​3 closed: A sample issue\n\n- by sample-author\n- labels: bug\n\nhttps://example.org/issue#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Issue #​3 closed: A sample issue</h4>\n<ul>\n<li>by sample-author</li>\n<li>labels: bug</li>\n</ul>\n<p><a href=\"https://example.org/issue#herald-0000000000000000000000000000000000000000000000000000000000000000.…
 … cut here; `herald preview --destination matrix --kind issue --sample long --format wire` prints it all
 ```
 
@@ -737,11 +737,11 @@ milestone to matrix, sample milestone (plain):
 milestone to matrix, sample milestone (plain):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/6edf9a4aecddff39bc7e599ee6159bebdfc710ced9981825e84352e8c451362a
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer [REDACTED:HERALD_MATRIX_TOKEN]
-    Content-Type: application/json
+    Content-Type: application/json; charset=utf-8
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     
-    {"body":"sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01\n\nThe sample milestone's description.\n\nhttps://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01</h4>\n<p>The sample milestone's description.</p>\n<p><a href=\"https://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.…
+    {"msgtype":"m.text","body":"sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01\n\nThe sample milestone's description.\n\nhttps://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01</h4>\n<p>The sample milestone's description.</p>\n<p><a href=\"https://example.org/milestone#herald-…
 … cut here; `herald preview --destination matrix --kind milestone --sample plain --format wire` prints it all
 ```
 
@@ -760,11 +760,11 @@ milestone to matrix, sample milestone (pre-release):
 milestone to matrix, sample milestone (pre-release):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/6edf9a4aecddff39bc7e599ee6159bebdfc710ced9981825e84352e8c451362a
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer [REDACTED:HERALD_MATRIX_TOKEN]
-    Content-Type: application/json
+    Content-Type: application/json; charset=utf-8
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     
-    {"body":"sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01\n\nThe sample milestone's description.\n\nhttps://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01</h4>\n<p>The sample milestone's description.</p>\n<p><a href=\"https://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.…
+    {"msgtype":"m.text","body":"sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01\n\nThe sample milestone's description.\n\nhttps://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01</h4>\n<p>The sample milestone's description.</p>\n<p><a href=\"https://example.org/milestone#herald-…
 … cut here; `herald preview --destination matrix --kind milestone --sample pre-release --format wire` prints it all
 ```
 
@@ -820,11 +820,11 @@ milestone to matrix, sample milestone (long):
 milestone to matrix, sample milestone (long):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/6edf9a4aecddff39bc7e599ee6159bebdfc710ced9981825e84352e8c451362a
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer [REDACTED:HERALD_MATRIX_TOKEN]
-    Content-Type: application/json
+    Content-Type: application/json; charset=utf-8
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     
-    {"body":"sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\…
+    {"msgtype":"m.text","body":"sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\…
   chunk 1: no request
   chunk 2: no request
   chunk 3: no request
@@ -847,11 +847,11 @@ milestone to matrix, sample milestone (no-body):
 milestone to matrix, sample milestone (no-body):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/6edf9a4aecddff39bc7e599ee6159bebdfc710ced9981825e84352e8c451362a
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer [REDACTED:HERALD_MATRIX_TOKEN]
-    Content-Type: application/json
+    Content-Type: application/json; charset=utf-8
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     
-    {"body":"sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01\n\nhttps://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01</h4>\n<p><a href=\"https://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000\">https://example.org/milestone#…
+    {"msgtype":"m.text","body":"sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01\n\nhttps://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01</h4>\n<p><a href=\"https://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000\">https://…
 … cut here; `herald preview --destination matrix --kind milestone --sample no-body --format wire` prints it all
 ```
 
@@ -875,11 +875,11 @@ deployment to matrix, sample deployment (plain):
 deployment to matrix, sample deployment (plain):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/40d6bc55f3bcba2818880ffcc505c4cdc67aa6c444776ba2f5687096529668a3
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer [REDACTED:HERALD_MATRIX_TOKEN]
-    Content-Type: application/json
+    Content-Type: application/json; charset=utf-8
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     
-    {"body":"sample-project: Deployment of v1.2.0 to production succeeded\n\nDeployment finished successfully.\n\n- commit 0123456789abcdef0123456789abcdef01234567\n- by sample-author\n\nhttps://example.org/environment#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Deployment of v1.2.0 to production succeeded</h4>\n<p>Deployment finished successfully.</p>\n<ul>\n<li>commit 0123456789abcdef0123456789abcdef01234567</li>\n<li>by sample-…
+    {"msgtype":"m.text","body":"sample-project: Deployment of v1.2.0 to production succeeded\n\nDeployment finished successfully.\n\n- commit 0123456789abcdef0123456789abcdef01234567\n- by sample-author\n\nhttps://example.org/environment#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Deployment of v1.2.0 to production succeeded</h4>\n<p>Deployment finished successfully.</p>\n<ul>\n<li>commit 0123456789abcdef0123456789abcdef01234567</…
 … cut here; `herald preview --destination matrix --kind deployment --sample plain --format wire` prints it all
 ```
 
@@ -935,11 +935,11 @@ deployment to matrix, sample deployment (long):
 deployment to matrix, sample deployment (long):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/40d6bc55f3bcba2818880ffcc505c4cdc67aa6c444776ba2f5687096529668a3
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer [REDACTED:HERALD_MATRIX_TOKEN]
-    Content-Type: application/json
+    Content-Type: application/json; charset=utf-8
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     
-    {"body":"sample-project: Deployment of v1.2.0 to production succeeded\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a …
+    {"msgtype":"m.text","body":"sample-project: Deployment of v1.2.0 to production succeeded\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a …
   chunk 1: no request
   chunk 2: no request
   chunk 3: no request
@@ -965,11 +965,11 @@ deployment to matrix, sample deployment (no-body):
 deployment to matrix, sample deployment (no-body):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/40d6bc55f3bcba2818880ffcc505c4cdc67aa6c444776ba2f5687096529668a3
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer [REDACTED:HERALD_MATRIX_TOKEN]
-    Content-Type: application/json
+    Content-Type: application/json; charset=utf-8
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     
-    {"body":"sample-project: Deployment of v1.2.0 to production succeeded\n\n- commit 0123456789abcdef0123456789abcdef01234567\n- by sample-author\n\nhttps://example.org/environment#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Deployment of v1.2.0 to production succeeded</h4>\n<ul>\n<li>commit 0123456789abcdef0123456789abcdef01234567</li>\n<li>by sample-author</li>\n</ul>\n<p><a href=\"https://example.org/environment#herald-…
+    {"msgtype":"m.text","body":"sample-project: Deployment of v1.2.0 to production succeeded\n\n- commit 0123456789abcdef0123456789abcdef01234567\n- by sample-author\n\nhttps://example.org/environment#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Deployment of v1.2.0 to production succeeded</h4>\n<ul>\n<li>commit 0123456789abcdef0123456789abcdef01234567</li>\n<li>by sample-author</li>\n</ul>\n<p><a href=\"https://example.org/…
 … cut here; `herald preview --destination matrix --kind deployment --sample no-body --format wire` prints it all
 ```
 
@@ -1009,11 +1009,11 @@ report to matrix, report daily (sample view):
 report to matrix, report daily (sample view):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/48c77465b91101bcb620f90a6bd7050a9545cd13c2279716f5da087921edbe54
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer [REDACTED:HERALD_MATRIX_TOKEN]
-    Content-Type: application/json
+    Content-Type: application/json; charset=utf-8
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     
-    {"body":"queue: 2 open pull requests, 2 stale\n\nrelease: not ready\n\n- sample-owner/sample-project#​1 (https://github.com/sample-owner/sample-project/pull/1) failed: sample-check and 1 more\n- base branch main of sample-owner/sample-project failed: sample-check\n- (private)\n- and 1 more\n\nwaiting-on-review\n\n- sample-owner/sample-project#​1 (https://github.com/sample-owner/sample-project/pull/1) Add a sample: review-requested, 15d, stale\n\nbumps\n\n- sample-package to 1.1.0: 1 open, 1 green, 0 failing\nload\n- team sample-team: 1 requested, 1 reviewed\n- sample-area (paths): 1 …
+    {"msgtype":"m.text","body":"queue: 2 open pull requests, 2 stale\n\nrelease: not ready\n\n- sample-owner/sample-project#​1 (https://github.com/sample-owner/sample-project/pull/1) failed: sample-check and 1 more\n- base branch main of sample-owner/sample-project failed: sample-check\n- (private)\n- and 1 more\n\nwaiting-on-review\n\n- sample-owner/sample-project#​1 (https://github.com/sample-owner/sample-project/pull/1) Add a sample: review-requested, 15d, stale\n\nbumps\n\n- sample-package to 1.1.0: 1 open, 1 green, 0 failing\nload\n- team sample-team: 1 requested, 1 reviewed\n- sample-…
 … cut here; `herald preview --destination matrix --report daily --format wire` prints it all
 ```
 
@@ -1034,11 +1034,11 @@ nudge to matrix, sample nudge (plain):
 nudge to matrix, sample nudge (plain):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/4e07ec5c32c533ecf5d9affd8cabc3c9f53881c8b9951c410b8c6187246d3efa
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer [REDACTED:HERALD_MATRIX_TOKEN]
-    Content-Type: application/json
+    Content-Type: application/json; charset=utf-8
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     
-    {"body":"sample-owner/sample-project#​1 has waited sample waited\n\nAdd a sample: sample turn (sample reason), waiting on sample waiting_on.\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-owner/sample-project#​1 has waited sample waited</h4>\n<p>Add a sample: sample turn (sample reason), waiting on sample waiting_on.</p>\n<p><a href=\"https://example.org/pull#herald-…
+    {"msgtype":"m.text","body":"sample-owner/sample-project#​1 has waited sample waited\n\nAdd a sample: sample turn (sample reason), waiting on sample waiting_on.\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-owner/sample-project#​1 has waited sample waited</h4>\n<p>Add a sample: sample turn (sample reason), waiting on sample waiting_on.</p>\n<p><a href=\"https://example.org/pull#herald-…
 … cut here; `herald preview --destination matrix --kind nudge --sample plain --format wire` prints it all
 ```
 
@@ -1057,11 +1057,11 @@ nudge to matrix, sample nudge (long):
 nudge to matrix, sample nudge (long):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/4e07ec5c32c533ecf5d9affd8cabc3c9f53881c8b9951c410b8c6187246d3efa
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer [REDACTED:HERALD_MATRIX_TOKEN]
-    Content-Type: application/json
+    Content-Type: application/json; charset=utf-8
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     
-    {"body":"sample-owner/sample-project#​1 has waited sample waited\n\nAdd a sample: sample turn (sample reason), waiting on sample waiting_on.\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-owner/sample-project#​1 has waited sample waited</h4>\n<p>Add a sample: sample turn (sample reason), waiting on sample waiting_on.</p>\n<p><a href=\"https://example.org/pull#herald-…
+    {"msgtype":"m.text","body":"sample-owner/sample-project#​1 has waited sample waited\n\nAdd a sample: sample turn (sample reason), waiting on sample waiting_on.\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-owner/sample-project#​1 has waited sample waited</h4>\n<p>Add a sample: sample turn (sample reason), waiting on sample waiting_on.</p>\n<p><a href=\"https://example.org/pull#herald-…
 … cut here; `herald preview --destination matrix --kind nudge --sample long --format wire` prints it all
 ```
 
@@ -1082,11 +1082,11 @@ rerun to matrix, sample rerun (plain):
 rerun to matrix, sample rerun (plain):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/c77410e25da4e9ba707a9eace771799b6c879b4256dcab05d206645508e307aa
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer [REDACTED:HERALD_MATRIX_TOKEN]
-    Content-Type: application/json
+    Content-Type: application/json; charset=utf-8
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     
-    {"body":"sample-owner/sample-project#​1: sample check looks flaky\n\nsample check failed then passed on one head 1 times; it fails on sample head. A re-run of run sample run_id would call sample call.\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-owner/sample-project#​1: sample check looks flaky</h4>\n<p>sample check failed then passed on one head 1 times; it fails on sample head. A re-run of run sample run_…
+    {"msgtype":"m.text","body":"sample-owner/sample-project#​1: sample check looks flaky\n\nsample check failed then passed on one head 1 times; it fails on sample head. A re-run of run sample run_id would call sample call.\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-owner/sample-project#​1: sample check looks flaky</h4>\n<p>sample check failed then passed on one head 1 times; it fails on sample head. A re-run …
 … cut here; `herald preview --destination matrix --kind rerun --sample plain --format wire` prints it all
 ```
 
@@ -1105,11 +1105,11 @@ rerun to matrix, sample rerun (long):
 rerun to matrix, sample rerun (long):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/c77410e25da4e9ba707a9eace771799b6c879b4256dcab05d206645508e307aa
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer [REDACTED:HERALD_MATRIX_TOKEN]
-    Content-Type: application/json
+    Content-Type: application/json; charset=utf-8
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     
-    {"body":"sample-owner/sample-project#​1: sample check looks flaky\n\nsample check failed then passed on one head 1 times; it fails on sample head. A re-run of run sample run_id would call sample call.\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-owner/sample-project#​1: sample check looks flaky</h4>\n<p>sample check failed then passed on one head 1 times; it fails on sample head. A re-run of run sample run_…
+    {"msgtype":"m.text","body":"sample-owner/sample-project#​1: sample check looks flaky\n\nsample check failed then passed on one head 1 times; it fails on sample head. A re-run of run sample run_id would call sample call.\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-owner/sample-project#​1: sample check looks flaky</h4>\n<p>sample check failed then passed on one head 1 times; it fails on sample head. A re-run …
 … cut here; `herald preview --destination matrix --kind rerun --sample long --format wire` prints it all
 ```
 
@@ -1130,11 +1130,11 @@ dequeued to matrix, sample dequeued (plain):
 dequeued to matrix, sample dequeued (plain):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/7ab21de25db644d29142d5af5ca608cfe06e55a38ed3076464d2e5ec134c3194
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer [REDACTED:HERALD_MATRIX_TOKEN]
-    Content-Type: application/json
+    Content-Type: application/json; charset=utf-8
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     
-    {"body":"sample-owner/sample-project#​1 left the merge queue\n\nAdd a sample left the merge queue at sample left: sample reason.\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-owner/sample-project#​1 left the merge queue</h4>\n<p>Add a sample left the merge queue at sample left: sample reason.</p>\n<p><a href=\"https://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.…
+    {"msgtype":"m.text","body":"sample-owner/sample-project#​1 left the merge queue\n\nAdd a sample left the merge queue at sample left: sample reason.\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-owner/sample-project#​1 left the merge queue</h4>\n<p>Add a sample left the merge queue at sample left: sample reason.</p>\n<p><a href=\"https://example.org/pull#herald-…
 … cut here; `herald preview --destination matrix --kind dequeued --sample plain --format wire` prints it all
 ```
 
@@ -1153,11 +1153,11 @@ dequeued to matrix, sample dequeued (long):
 dequeued to matrix, sample dequeued (long):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/7ab21de25db644d29142d5af5ca608cfe06e55a38ed3076464d2e5ec134c3194
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer [REDACTED:HERALD_MATRIX_TOKEN]
-    Content-Type: application/json
+    Content-Type: application/json; charset=utf-8
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     
-    {"body":"sample-owner/sample-project#​1 left the merge queue\n\nAdd a sample left the merge queue at sample left: sample reason.\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-owner/sample-project#​1 left the merge queue</h4>\n<p>Add a sample left the merge queue at sample left: sample reason.</p>\n<p><a href=\"https://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.…
+    {"msgtype":"m.text","body":"sample-owner/sample-project#​1 left the merge queue\n\nAdd a sample left the merge queue at sample left: sample reason.\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-owner/sample-project#​1 left the merge queue</h4>\n<p>Add a sample left the merge queue at sample left: sample reason.</p>\n<p><a href=\"https://example.org/pull#herald-…
 … cut here; `herald preview --destination matrix --kind dequeued --sample long --format wire` prints it all
 ```
 
@@ -1178,11 +1178,11 @@ readiness to matrix, sample readiness (plain):
 readiness to matrix, sample readiness (plain):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/7c4c6665719fd508966375fc75eba8db29a7c72d9576c3133db891a378f7bb9e
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer [REDACTED:HERALD_MATRIX_TOKEN]
-    Content-Type: application/json
+    Content-Type: application/json; charset=utf-8
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     
-    {"body":"queue is not ready\n\n1 still hold the release of queue back; sample milestone_title is due in 1 days, on sample due.\n\nhttps://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>queue is not ready</h4>\n<p>1 still hold the release of queue back; sample milestone_title is due in 1 days, on sample due.</p>\n<p><a href=\"https://example.org/milestone#herald-…
+    {"msgtype":"m.text","body":"queue is not ready\n\n1 still hold the release of queue back; sample milestone_title is due in 1 days, on sample due.\n\nhttps://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>queue is not ready</h4>\n<p>1 still hold the release of queue back; sample milestone_title is due in 1 days, on sample due.</p>\n<p><a href=\"https://example.org/milestone#herald-…
 … cut here; `herald preview --destination matrix --kind readiness --sample plain --format wire` prints it all
 ```
 
@@ -1201,10 +1201,10 @@ readiness to matrix, sample readiness (long):
 readiness to matrix, sample readiness (long):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/7c4c6665719fd508966375fc75eba8db29a7c72d9576c3133db891a378f7bb9e
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer [REDACTED:HERALD_MATRIX_TOKEN]
-    Content-Type: application/json
+    Content-Type: application/json; charset=utf-8
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     
-    {"body":"queue is not ready\n\n1 still hold the release of queue back; sample milestone_title is due in 1 days, on sample due.\n\nhttps://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>queue is not ready</h4>\n<p>1 still hold the release of queue back; sample milestone_title is due in 1 days, on sample due.</p>\n<p><a href=\"https://example.org/milestone#herald-…
+    {"msgtype":"m.text","body":"queue is not ready\n\n1 still hold the release of queue back; sample milestone_title is due in 1 days, on sample due.\n\nhttps://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>queue is not ready</h4>\n<p>1 still hold the release of queue back; sample milestone_title is due in 1 days, on sample due.</p>\n<p><a href=\"https://example.org/milestone#herald-…
 … cut here; `herald preview --destination matrix --kind readiness --sample long --format wire` prints it all
 ```

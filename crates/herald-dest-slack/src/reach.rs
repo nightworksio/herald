@@ -1,19 +1,36 @@
 use std::future::ready;
 
+use herald_chat::settled;
 use herald_core::{Announcement, Chore, Delivery, Entry, Profile, Sent, Step};
 use herald_kinds::{Audience, Probe, Probing, Reach, Signing, Telling};
 use herald_ports::{Answering as _, Base, Boxed, DynMarkers, Unread};
 use lunarlight_http::{DynHttp, Response};
 use serde_json::Value;
 
+use crate::asked::landed;
 use crate::markers::SlackMarkers;
-use crate::read::{json, read, text};
+use crate::read::{json, text};
 use crate::request::{cannot, told};
-use crate::slack::{Slack, UNSETTLED};
+use crate::slack::Slack;
+use crate::target::posting;
+
+/// What Slack answers when part of a request may have taken effect, or
+/// when the answer says nothing about the request itself.
+const UNSETTLED: [&str; 5] = [
+    "fatal_error",
+    "internal_error",
+    "service_unavailable",
+    "request_timeout",
+    "ratelimited",
+];
 
 impl Reach for Slack {
     fn profile(&self) -> Profile {
         Self::profile(self)
+    }
+
+    fn parts(&self, announcement: &Announcement, _: &Delivery) -> u32 {
+        Self::parts(self, announcement)
     }
 
     fn base(&self) -> Base<'_> {
@@ -49,9 +66,12 @@ impl Reach for Slack {
         telling: Telling<'a>,
     ) -> Option<Boxed<'a, Result<Sent, Unread>>> {
         let request = told(self, &telling)?;
-        Some(Box::pin(async move {
-            Ok(read(&http.answer(request).await?, self.waits))
-        }))
+        let telling = async move {
+            let target = posting(self)?;
+            let response = http.answer(request).await?;
+            Ok(landed(&target, &response, self.waits))
+        };
+        Some(Box::pin(async move { settled(telling.await) }))
     }
 
     fn posts<'a>(&'a self, http: &'a dyn DynHttp) -> Box<dyn DynMarkers + 'a> {

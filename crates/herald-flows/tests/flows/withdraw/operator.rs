@@ -7,7 +7,7 @@ use herald_flows::{
     Announced, Budget, Outcome, Ports, Withdrawable, WithdrawablePost, prepare, withdraw,
     withdrawable,
 };
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs, FakeSecrets};
 
 use super::{DELETED, entry, kept, message};
 use crate::harness::{Failing, Fault, NOON, Script, healthy};
@@ -84,7 +84,7 @@ fn asked(
 ) -> Result<Vec<Announced>, Vec<Withdrawable>> {
     let config = config();
     let prepared =
-        pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Announces)).unwrap();
+        pollster::block_on(prepare(&config, &secrets(), &FakeMacs, Uses::Announces)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
@@ -92,7 +92,7 @@ fn asked(
         recorded: None,
         store,
         clock: &FakeClock::at(NOON),
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget::UNBOUNDED,
     };
     let route = route.map(RouteId::new);
@@ -239,7 +239,7 @@ fn a_dry_run_over_a_ledger_it_cannot_read_stops() {
     store.fault = Fault::Reads;
     let config = config();
     let prepared =
-        pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Announces)).unwrap();
+        pollster::block_on(prepare(&config, &secrets(), &FakeMacs, Uses::Announces)).unwrap();
     let connected = prepared
         .connect(|_| Ok::<_, ()>(Script::default()))
         .unwrap();
@@ -249,7 +249,7 @@ fn a_dry_run_over_a_ledger_it_cannot_read_stops() {
         recorded: None,
         store: &store,
         clock: &FakeClock::at(NOON),
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget::UNBOUNDED,
     };
     let target = (
@@ -262,7 +262,7 @@ fn a_dry_run_over_a_ledger_it_cannot_read_stops() {
 /// What a round at noon did with what the store holds, under `config`.
 fn round(config: &Config, store: &Failing) -> Vec<herald_flows::Swept> {
     let prepared =
-        pollster::block_on(prepare(config, &secrets(), &FakeSigner, Uses::Announces)).unwrap();
+        pollster::block_on(prepare(config, &secrets(), &FakeMacs, Uses::Announces)).unwrap();
     let connected = prepared
         .connect(|_| Ok::<_, ()>(Script::default()))
         .unwrap();
@@ -272,7 +272,7 @@ fn round(config: &Config, store: &Failing) -> Vec<herald_flows::Swept> {
         recorded: None,
         store,
         clock: &FakeClock::at(NOON),
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget::UNBOUNDED,
     };
     pollster::block_on(herald_flows::announce_held(

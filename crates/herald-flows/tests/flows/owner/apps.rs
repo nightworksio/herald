@@ -45,8 +45,7 @@ fn token(expires: Timestamp) -> String {
 }
 
 fn connected(config: &Config, script: &Script) -> Connected<Script> {
-    let prepared =
-        pollster::block_on(prepare(config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(config, &secrets(), &FakeMacs, Uses::Polls)).unwrap();
     prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap()
 }
 
@@ -57,7 +56,7 @@ fn round(
     store: &Failing,
     at: Timestamp,
 ) -> Vec<(Option<String>, Sweep)> {
-    round_signed(config, connected, (store, &FakeSigner), at)
+    round_signed(config, connected, (store, &FakeMacs), at)
 }
 
 /// [`round`], signing with `signer`.
@@ -231,7 +230,7 @@ fn doctor_online_mints_the_app_s_token_before_it_lists_the_owner() {
         let script = Script::answering(&all);
         let found = pollster::block_on(herald_flows::online(
             &connected(&config, &script),
-            (&FakeSigner, NOON),
+            (&FakeMacs, NOON),
             (
                 &herald_ports::Unstreamed,
                 &herald_testing::FakeClock::at(NOON),
@@ -326,7 +325,7 @@ fn an_app_keeping_its_tokens_mints_none_while_the_kept_one_is_good_and_again_onc
     };
     let elsewhere = format!("github_apps.herald/owner/other|{expires}");
     let moved = pollster::block_on(herald_ports::sealed_with(
-        &FakeSigner,
+        &FakeMacs,
         &herald_testing::rsa_key("HERALD_APP_KEY", 2),
         Sealing::new(
             "herald github-app installation token v1",
@@ -476,7 +475,7 @@ fn doctor_online_names_an_app_whose_tokens_the_store_does_not_keep() {
         let script = Script::answering(&minting);
         pollster::block_on(herald_flows::kept_tokens(
             &connected(&config, &script),
-            (&FakeSigner, Some(store), NOON),
+            (&FakeMacs, Some(store), NOON),
             "sqlite",
         ))
     };
@@ -539,7 +538,7 @@ fn sources_reading_one_installation_of_one_app_share_its_token() {
     ]);
     let found = pollster::block_on(herald_flows::kept_tokens(
         &connected(&config, &script),
-        (&FakeSigner, Some(&healthy()), NOON),
+        (&FakeMacs, Some(&healthy()), NOON),
         "sqlite",
     ));
     assert_eq!(found.gaps, []);
@@ -561,7 +560,7 @@ fn a_fixed_installation_is_minted_for_at_once_and_its_token_kept_under_its_id() 
     let script = Script::answering(&[(MINT, 201, &token(NOON + SignedDuration::from_hours(1)))]);
     let found = pollster::block_on(herald_flows::kept_tokens(
         &connected(&config, &script),
-        (&FakeSigner, Some(&store), NOON),
+        (&FakeMacs, Some(&store), NOON),
         "sqlite",
     ));
     assert_eq!(found.gaps, []);
@@ -600,5 +599,5 @@ fn a_source_naming_an_app_the_config_lacks_reads_without_a_token() {
 #[test]
 fn a_server_reads_no_webhook_secret_for_an_app_that_names_none() {
     let config = installed("HERALD_APP_KEY");
-    assert!(pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Serves)).is_ok());
+    assert!(pollster::block_on(prepare(&config, &secrets(), &FakeMacs, Uses::Serves)).is_ok());
 }

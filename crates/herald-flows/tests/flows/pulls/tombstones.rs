@@ -9,7 +9,7 @@ use herald_core::{DestinationName, Identity, RouteId, SourceName, Step, Tombston
 use herald_flows::{Announced, Outcome, Ports, Remembered, Stop, Sweep, announce, prepare};
 use herald_peers::keys::method;
 use herald_ports::{Cursors as _, Published as _};
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs, FakeSecrets};
 use jiff::SignedDuration;
 use serde_json::{Value, json};
 
@@ -357,7 +357,7 @@ projects = ["php-mutation-gate"]
 fn shared(config: &herald_config::Config, store: &Failing, event: &herald_core::Event) -> Outcome {
     let secrets = FakeSecrets::default().with("HERALD_KEY", &herald_testing::ed25519_pem(0x66));
     let prepared =
-        pollster::block_on(prepare(config, &secrets, &FakeSigner, Uses::Announces)).unwrap();
+        pollster::block_on(prepare(config, &secrets, &FakeMacs, Uses::Announces)).unwrap();
     let connected = prepared
         .connect(|_| Ok::<_, ()>(Script::default()))
         .unwrap();
@@ -367,7 +367,7 @@ fn shared(config: &herald_config::Config, store: &Failing, event: &herald_core::
         recorded: None,
         store,
         clock: &FakeClock::at(NOON),
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     let announced = pollster::block_on(announce(

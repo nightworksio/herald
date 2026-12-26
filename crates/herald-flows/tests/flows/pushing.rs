@@ -10,7 +10,7 @@ use herald_flows::{Connected, Outcome, Ports, Stop, announce, prepare, trial};
 use herald_kinds::{DestinationKind as _, Permit, declares};
 use herald_peers::keys::{ed25519_public, method};
 use herald_ports::Ledger;
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner, path_of};
+use herald_testing::{FakeClock, FakeMacs, FakeSecrets, path_of};
 use jiff::SignedDuration;
 use lunarlight_crypto::Signer;
 use lunarlight_rand::Random;
@@ -146,7 +146,7 @@ impl Sender {
             .with(lunarlight_ci::GITHUB_REQUEST_URL, url)
             .with(lunarlight_ci::GITHUB_REQUEST_TOKEN, asking);
         let prepared =
-            pollster::block_on(prepare(&config, &secrets, &FakeSigner, Uses::Announces)).unwrap();
+            pollster::block_on(prepare(&config, &secrets, &FakeMacs, Uses::Announces)).unwrap();
         let script = Script::answering(answers);
         let handed = script.clone();
         let connected = prepared
@@ -161,7 +161,7 @@ impl Sender {
     }
 
     pub(crate) fn announced(&self, event: &Event) -> Outcome {
-        self.signed(&FakeSigner, event)
+        self.signed(&FakeMacs, event)
     }
 
     /// What each route did with `event`.
@@ -172,7 +172,7 @@ impl Sender {
             recorded: None,
             store: &self.store,
             clock: &FakeClock::at(NOON),
-            signer: &FakeSigner,
+            signer: &FakeMacs,
             budget: herald_flows::Budget::UNBOUNDED,
         };
         pollster::block_on(announce(
@@ -219,7 +219,7 @@ impl Sender {
             recorded: None,
             store: &self.store,
             clock: &FakeClock::at(NOON),
-            signer: &FakeSigner,
+            signer: &FakeMacs,
             budget: herald_flows::Budget::UNBOUNDED,
         };
         pollster::block_on(trial(&self.config, &self.connected, &ports, "doctor"))
@@ -689,7 +689,7 @@ fn doctor_counts_a_route_to_a_push_as_federation_s() {
     let shown = pollster::block_on(herald_flows::federation(
         &sender.config,
         &layer,
-        (&secrets, &FakeSigner),
+        (&secrets, &FakeMacs),
         &[],
     ))
     .unwrap();

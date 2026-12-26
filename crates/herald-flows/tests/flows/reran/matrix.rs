@@ -10,7 +10,7 @@ use herald_core::{Confirm, DestinationName, Offer, OfferId, PlannedJob, SourceNa
 use herald_flows::{Connected, Did, Inbound, Job, Ports, Presses, Serving, answer, prepare, work};
 use herald_ports::{Actions as _, Base};
 use herald_records::MemoryKeyring;
-use herald_testing::{FakeClock, FakeSigner, FakeVerifier};
+use herald_testing::{FakeClock, FakeMacs, FakeVerifier};
 use jiff::SignedDuration;
 use serde_json::{Value, json};
 
@@ -118,7 +118,7 @@ fn offer() -> Offer {
 fn pushed(store: &Failing, script: &Script, transaction: &str, event: &Value) -> Did {
     let config = config();
     let prepared =
-        pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Serves)).unwrap();
+        pollster::block_on(prepare(&config, &secrets(), &FakeMacs, Uses::Serves)).unwrap();
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
@@ -127,7 +127,7 @@ fn pushed(store: &Failing, script: &Script, transaction: &str, event: &Value) ->
         recorded: None,
         store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     let keyring = MemoryKeyring::new(8);

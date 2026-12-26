@@ -8,6 +8,8 @@ use herald_testing::{Answer, Exchange, Fixture, Recorded, Replay};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
+use crate::announced;
+
 const CHANNEL: &str = "C0123456789";
 const POST: &str = "1793448000.000100";
 const REPLY: &str = "1793448000.000200";
@@ -55,7 +57,7 @@ fn edit(part: u32) -> Step {
 }
 
 fn request(slack: &Slack, step: &Step, entry: &Entry) -> Recorded {
-    Recorded::of(&slack.request(step, &announcement(), entry).unwrap())
+    Recorded::of(&slack.request(step, &announced(step), entry).unwrap())
 }
 
 fn sending(step: &Step, body: Value) -> Sent {
@@ -71,7 +73,7 @@ fn sending(step: &Step, body: Value) -> Sent {
             },
         }],
     });
-    let answer = pollster::block_on(slack.send(&replay, step, &announcement(), &entry)).unwrap();
+    let answer = pollster::block_on(slack.send(&replay, step, &announced(step), &entry)).unwrap();
     replay.finish().unwrap();
     answer
 }
@@ -91,7 +93,7 @@ fn a_bot_updates_the_post_and_each_reply_and_deletes_a_reply_no_longer_needed() 
     let reply = request(&slack, &edit(1), &entry).body.unwrap();
     assert_eq!(
         (&reply["ts"], &reply["text"]),
-        (&json!(REPLY), &json!("- the gate"))
+        (&json!(REPLY), &json!("• the gate"))
     );
     let deleted = request(&slack, &Step::Delete(1), &entry);
     assert_eq!(deleted.url, "https://slack.com/api/chat.delete");

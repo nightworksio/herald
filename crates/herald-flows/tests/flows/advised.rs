@@ -8,7 +8,7 @@ use herald_config::{Config, Uses, load};
 use herald_core::{Board, Listed, Listing, Membership, Owner, SourceName, Visibility};
 use herald_flows::{Budget, Connected, Outcome, Ports, Sweep, Swept, prepare, recalls};
 use herald_ports::{Cursors, Store};
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs, FakeSecrets};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_http::Response;
 use serde_json::{Value, json};
@@ -135,7 +135,7 @@ fn queued(config: &Config, store: &Failing, answers: &[(String, u16, String)]) -
         .collect();
     let script = Script::answering(&answers);
     let secrets = FakeSecrets::default().with("HERALD_GITHUB_TOKEN", "ghp_x");
-    let prepared = pollster::block_on(prepare(config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(config, &secrets, &FakeMacs, Uses::Polls)).unwrap();
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
@@ -144,7 +144,7 @@ fn queued(config: &Config, store: &Failing, answers: &[(String, u16, String)]) -
         recorded: None,
         store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget::UNBOUNDED,
     };
     let board = pollster::block_on(herald_flows::queue(
@@ -224,7 +224,7 @@ fn read_from(config: &Config, forge: &Script) -> Board {
 /// `forge`, `store` holding the owner's members.
 fn read_with(config: &Config, forge: &Script, store: &Failing) -> Board {
     let secrets = FakeSecrets::default().with("HERALD_GITHUB_TOKEN", "ghp_x");
-    let prepared = pollster::block_on(prepare(config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
+    let prepared = pollster::block_on(prepare(config, &secrets, &FakeMacs, Uses::Polls)).unwrap();
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(forge.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
@@ -233,7 +233,7 @@ fn read_with(config: &Config, forge: &Script, store: &Failing) -> Board {
         recorded: None,
         store,
         clock: &clock,
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: Budget::UNBOUNDED,
     };
     pollster::block_on(herald_flows::queue(

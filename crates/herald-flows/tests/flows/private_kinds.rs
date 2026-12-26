@@ -1,7 +1,7 @@
 use herald_config::{Config, Guard};
 use herald_core::{Draft, Event, Kind, SourceName};
 use herald_flows::{Outcome, Ports, announce, prepare};
-use herald_testing::{FakeClock, FakeSigner};
+use herald_testing::{FakeClock, FakeMacs};
 
 use crate::harness::*;
 
@@ -32,7 +32,7 @@ fn announced(config: &Config, event: &Event) -> Outcome {
     let prepared = pollster::block_on(prepare(
         config,
         &secrets(),
-        &FakeSigner,
+        &FakeMacs,
         herald_config::Uses::Polls,
     ))
     .unwrap();
@@ -43,7 +43,7 @@ fn announced(config: &Config, event: &Event) -> Outcome {
         recorded: None,
         store: &store,
         clock: &FakeClock::at(NOON),
-        signer: &FakeSigner,
+        signer: &FakeMacs,
         budget: herald_flows::Budget::UNBOUNDED,
     };
     let announced = pollster::block_on(announce(
