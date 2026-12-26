@@ -41,7 +41,10 @@ Read at Lunarlight `ebc0f0bf6`:
    `[http]`'s largest body.
 4. **A blob URL is HTTPS**, also where it names this machine, which
    Lunarlight lets be plain HTTP.
-5. **A refusal is said in herald's words**, and quotes neither the token,
+5. **A lookup finds no generation only where the service says so.** An
+   answer without `ok` is refused, where Lunarlight reads it as a no: herald
+   would go on from no records, and announce again what they held.
+6. **A refusal is said in herald's words**, and quotes neither the token,
    nor a signed URL, nor what the service said.
 
 ## Differences
@@ -53,8 +56,7 @@ Read at Lunarlight `ebc0f0bf6`:
 | An `ACTIONS_RUNTIME_TOKEN` that is empty or that no header carries | the first request failed | refused when the store opens, "ACTIONS_RUNTIME_TOKEN is empty, or holds a character a header cannot carry as it is written" |
 | The order of a request's headers to the service | `User-Agent`, then `Authorization` | `Authorization`, then `User-Agent` |
 | A save GitHub denies the job, answered `cache write denied:` | read as another run's save, a lost race | refused, "GitHub denied this run's job a save to the Actions cache, …" |
-| A lookup answered without `ok`, or with `ok` null | refused as a record that could not be read | the cache holds no generation |
-| A reservation answered so | refused as a record that could not be read | another run's save |
+| A reservation answered without `ok`, or with `ok` null | refused as a record that could not be read | another run's save |
 | A finalization answered so | refused as a record that could not be read | "the Actions cache did not keep …" |
 | An answer that is not the JSON its method answers | the parser's detail, "missing field `ok` at line 1 column 2" | "the Actions cache's answer: it is not the JSON its method answers" |
 | An answer whose `Content-Type` is not JSON | read | refused in the same words |
@@ -67,24 +69,19 @@ The runner sets the URL and the token of the first three rows. The service
 is not documented, so whether it ever gives an answer of the rows from the
 sixth on is unknown.
 
-## Open for the owner
-
-Every row above is open. Two change what a run does, not only what it says:
-
-- **A denied save is refused.** The write fails and says why, where it was
-  taken for a race another run won.
-- **A lookup answered without `ok` finds no generation.** herald then goes on
-  from no records, and could announce again what they held, where it refused
-  the answer.
+The owner accepted every row above on 2026-12-26. One changes what a run
+does, not only what it says: a denied save is refused. The write fails and
+says why, where it was taken for a race another run won.
 
 ## Alternatives
 
 - **Keep herald's own client.** It is a second copy of an undocumented
   service's calls, to be kept in step with GitHub's toolkit beside
   Lunarlight's.
-- **Read `ok` and the parser's detail beside Lunarlight's reader**, so that
-  the rows on an answer keep what they were. herald then parses each answer
-  twice.
+- **Read every answer's `ok` and the parser's detail beside Lunarlight's
+  reader**, so that the rows on an answer keep what they were. herald then
+  parses each answer twice, where only a lookup's missing `ok` could have an
+  announcement made again.
 - **Send a lookup again where it failed in a way that may pass**, as
   Lunarlight marks it. It only reads, but ADR-0125 decision 1 names a `GET`
   and a GraphQL query alone.

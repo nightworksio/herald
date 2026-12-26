@@ -6,7 +6,7 @@ use lunarlight_ci::results::{
 };
 use lunarlight_http::{Http, Request, Response};
 use lunarlight_secret::{Secret, SecretText};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::cache::{CacheRecords, Generation};
 use crate::mode::denied;
@@ -22,6 +22,8 @@ const ANSWER: &str = "the Actions cache's answer";
 const SIGNED: &str = "the Actions cache's signed URL";
 /// Why a blob URL is asked nothing.
 const NOT_HTTPS: &str = "the Actions cache named a blob URL that is not HTTPS";
+/// Why an answer of the service is not read.
+const UNREAD: &str = "it is not the JSON its method answers";
 /// The media type a generation is put as.
 const BYTES: &str = "application/octet-stream";
 
@@ -29,12 +31,32 @@ fn encoded(what: &str, value: &impl Serialize) -> Result<Vec<u8>, StoreError> {
     serde_json::to_vec(value).map_err(|error| StoreError::unreadable(what, error))
 }
 
+/// Whether the service did what it was asked, in its own words: an answer
+/// that leaves `ok` out is not read as one that says no.
+#[derive(Deserialize)]
+struct Said {
+    ok: bool,
+}
+
+/// None, where `response` to a lookup says in so many words that the cache
+/// holds no generation.
+///
+/// # Errors
+///
+/// Where it does not: records taken as empty would be announced again.
+fn none_held(response: &Response) -> Result<Option<Generation>, StoreError> {
+    match serde_json::from_slice(response.whole()) {
+        Ok(Said { ok: false }) => Ok(None),
+        _ => Err(StoreError::unreadable(ANSWER, UNREAD)),
+    }
+}
+
 /// `error` of an answer of the service, in herald's words.
 fn unread(error: &ResultsError) -> StoreError {
     match (error.reason(), error.status()) {
         (ResultsKind::Refused, Some(status)) => StoreError::answered(CACHE, status),
         (ResultsKind::Address, _) => StoreError::unavailable(NOT_HTTPS),
-        _ => StoreError::unreadable(ANSWER, "it is not the JSON its method answers"),
+        _ => StoreError::unreadable(ANSWER, UNREAD),
     }
 }
 
@@ -94,7 +116,7 @@ impl<H: Http + Send> CacheRecords<'_, H> {
         let lookup = self.cache.results.lookup(&prefix, &[&prefix], VERSION);
         let response = self.call(lookup).await?;
         let Some(hit) = read_lookup(&response).map_err(|error| unread(&error))? else {
-            return Ok(None);
+            return none_held(&response);
         };
         let number: u64 = hit
             .key()

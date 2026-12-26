@@ -421,14 +421,32 @@ mod conformance {
     }
 
     #[test]
-    fn an_answer_that_leaves_ok_out_says_no_and_one_that_leaves_out_what_it_names_is_unread() {
-        let entry = Entry::new(key("a"));
+    fn a_lookup_that_leaves_ok_out_is_never_taken_as_a_cache_that_holds_nothing() {
+        for said in ["{}", r#"{"ok":null}"#, r#"{"message":"no such method"}"#] {
+            assert_eq!(
+                pollster::block_on(
+                    store(&failing("GetCacheEntryDownloadURL", 200, said)).entry(&key("a"))
+                ),
+                Err(StoreError::unreadable(
+                    "the Actions cache's answer",
+                    "it is not the JSON its method answers"
+                )),
+                "{said}"
+            );
+        }
         assert_eq!(
             pollster::block_on(
-                store(&failing("GetCacheEntryDownloadURL", 200, "{}")).entry(&key("a"))
+                store(&failing("GetCacheEntryDownloadURL", 200, r#"{"ok":false}"#))
+                    .entry(&key("a"))
             ),
             Ok(None)
         );
+    }
+
+    #[test]
+    fn a_save_whose_answer_leaves_ok_out_is_not_kept_and_one_that_leaves_out_what_it_names_is_unread()
+     {
+        let entry = Entry::new(key("a"));
         assert_eq!(
             pollster::block_on(
                 store(&failing("CreateCacheEntry", 200, "{}")).put_entry(&entry, None)
