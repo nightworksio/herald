@@ -698,6 +698,7 @@ dependencies = [
  "herald-kinds",
  "herald-ports",
  "herald-records",
+ "lunarlight-ci",
  "lunarlight-crypto",
  "lunarlight-http",
  "lunarlight-secret",

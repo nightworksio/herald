@@ -260,6 +260,7 @@ const DESTINATIONS: &[&str] = &[
 /// The outside crates the stores layer may name.
 const STORES: &[&str] = &[
     "jiff",
+    "lunarlight-ci",
     "lunarlight-clock",
     "lunarlight-crypto",
     "lunarlight-http",

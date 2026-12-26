@@ -1,69 +1,72 @@
-use herald_core::Address;
 use herald_core::itself::USER_AGENT;
-use herald_core::{media, status};
-use herald_ports::{Answered as _, Answering as _, Asking as _, StoreError};
+use herald_ports::{Answered as _, Answering as _, Outbound, StoreError};
 use herald_records::Wrote;
-use lunarlight_http::{Http, Method, Request, Response};
+use lunarlight_ci::results::{
+    Reservation, ResultsError, ResultsKind, Signed, read_finalized, read_lookup, read_reserved,
+};
+use lunarlight_http::{Http, Request, Response};
 use lunarlight_secret::{Secret, SecretText};
-use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
-use serde_json::json;
 
 use crate::cache::{CacheRecords, Generation};
+use crate::mode::denied;
 
-/// The cache service's Twirp methods' common path.
-const SERVICE: &str = "/twirp/github.actions.results.api.v1.CacheService/";
 /// The version every generation is saved under: the SHA-256 of
 /// `herald/actions-cache/v1`.
 const VERSION: &str = "514567f3aac3eee4eded2f7416de16186bc488fbfc99341324de7a200c712123";
 /// The service, as its errors name it.
 const CACHE: &str = "the Actions cache";
-/// What a Twirp method answers, as its errors name it.
+/// What a method of the service answers, as its errors name it.
 const ANSWER: &str = "the Actions cache's answer";
 /// The name a signed URL is redacted under.
 const SIGNED: &str = "the Actions cache's signed URL";
-
-/// What the Actions cache answers a lookup of a key.
-#[derive(Deserialize)]
-struct CacheLookup {
-    ok: bool,
-    #[serde(default, alias = "signedDownloadUrl")]
-    signed_download_url: String,
-    #[serde(default, alias = "matchedKey")]
-    matched_key: String,
-}
-
-#[derive(Deserialize)]
-struct Reserved {
-    ok: bool,
-    #[serde(default, alias = "signedUploadUrl")]
-    signed_upload_url: String,
-}
-
-#[derive(Deserialize)]
-struct Finalized {
-    ok: bool,
-}
+/// Why a blob URL is asked nothing.
+const NOT_HTTPS: &str = "the Actions cache named a blob URL that is not HTTPS";
+/// Why an answer of the service is not read.
+const UNREAD: &str = "it is not the JSON its method answers";
+/// The media type a generation is put as.
+const BYTES: &str = "application/octet-stream";
 
 fn encoded(what: &str, value: &impl Serialize) -> Result<Vec<u8>, StoreError> {
     serde_json::to_vec(value).map_err(|error| StoreError::unreadable(what, error))
 }
 
-fn read<T: DeserializeOwned>(what: &str, response: &Response) -> Result<T, StoreError> {
-    if !response.succeeded() {
-        return Err(StoreError::answered(CACHE, response.status));
-    }
-    serde_json::from_slice(response.whole()).map_err(|error| StoreError::unreadable(what, error))
+/// Whether the service did what it was asked, in its own words: an answer
+/// that leaves `ok` out is not read as one that says no.
+#[derive(Deserialize)]
+struct Said {
+    ok: bool,
 }
 
-/// The origin of a signed blob URL, which must be HTTPS.
-fn origin(url: &str) -> Result<String, StoreError> {
-    Address::parse(url)
-        .filter(|address| address.scheme() == "https")
-        .map(|address| address.origin())
-        .ok_or_else(|| {
-            StoreError::unavailable("the Actions cache named a blob URL that is not HTTPS")
-        })
+/// None, where `response` to a lookup says in so many words that the cache
+/// holds no generation.
+///
+/// # Errors
+///
+/// Where it does not: records taken as empty would be announced again.
+fn none_held(response: &Response) -> Result<Option<Generation>, StoreError> {
+    match serde_json::from_slice(response.whole()) {
+        Ok(Said { ok: false }) => Ok(None),
+        _ => Err(StoreError::unreadable(ANSWER, UNREAD)),
+    }
+}
+
+/// `error` of an answer of the service, in herald's words.
+fn unread(error: &ResultsError) -> StoreError {
+    match (error.reason(), error.status()) {
+        (ResultsKind::Refused, Some(status)) => StoreError::answered(CACHE, status),
+        (ResultsKind::Address, _) => StoreError::unavailable(NOT_HTTPS),
+        _ => StoreError::unreadable(ANSWER, UNREAD),
+    }
+}
+
+/// `response` of a blob URL, where it succeeded.
+fn succeeded(response: Response) -> Result<Response, StoreError> {
+    if response.succeeded() {
+        Ok(response)
+    } else {
+        Err(StoreError::answered(CACHE, response.status))
+    }
 }
 
 impl<H: Http + Send> CacheRecords<'_, H> {
@@ -71,47 +74,63 @@ impl<H: Http + Send> CacheRecords<'_, H> {
         format!("{}-{number:020}", self.cache.prefix)
     }
 
-    async fn call(&self, method: &str, body: &serde_json::Value) -> Result<Response, StoreError> {
-        let request = Request::new(
-            Method::Post,
-            SecretText::plain(format!("{}{SERVICE}{method}", self.cache.results)),
-        )
-        .header("Content-Type", SecretText::plain(media::JSON))
-        .accepting(media::JSON)
+    /// The answer to `request` of the service, which is sent once, as
+    /// ADR-0125 sends no `POST` again but a GraphQL query, and read as far
+    /// as the config lets any answer be read.
+    async fn call(&self, request: Request) -> Result<Response, StoreError> {
+        let request = Request {
+            repeatable: false,
+            ..request
+        }
         .identified(USER_AGENT)
-        .bearing(self.cache.token.clone())
-        .body(body.to_string());
+        .at_most(Outbound::BODY_MOST);
         self.service
             .answer(request)
             .await
             .map_err(StoreError::unavailable)
     }
 
-    async fn blob(&self, request: Request, url: &str) -> Result<Response, StoreError> {
-        let http = (self.blobs)(&origin(url)?).map_err(StoreError::unavailable)?;
-        http.answer(request).await.map_err(StoreError::unavailable)
+    /// The answer to `request` of the blob at `address`, which is HTTPS and
+    /// is shown under herald's name for it.
+    async fn blob(&self, address: &Signed, request: Request) -> Result<Response, StoreError> {
+        let origin = address.origin();
+        if !origin.starts_with("https://") {
+            return Err(StoreError::unavailable(NOT_HTTPS));
+        }
+        let http = (self.blobs)(&origin).map_err(StoreError::unavailable)?;
+        let url = Secret::named(SIGNED, address.expose().expose().clone());
+        let request = Request {
+            url: SecretText::secret(url),
+            ..request
+        };
+        let response = http
+            .answer(request)
+            .await
+            .map_err(StoreError::unavailable)?;
+        succeeded(response)
     }
 
     /// The newest generation, if the cache holds one.
     pub(crate) async fn latest(&self) -> Result<Option<Generation>, StoreError> {
         let prefix = format!("{}-", self.cache.prefix);
-        let body = json!({ "key": prefix, "restore_keys": [prefix], "version": VERSION });
-        let response = self.call("GetCacheEntryDownloadURL", &body).await?;
-        let found: CacheLookup = read(ANSWER, &response)?;
-        if !found.ok {
-            return Ok(None);
-        }
-        let number: u64 = found
-            .matched_key
+        let lookup = self.cache.results.lookup(&prefix, &[&prefix], VERSION);
+        let response = self.call(lookup).await?;
+        let Some(hit) = read_lookup(&response).map_err(|error| unread(&error))? else {
+            return none_held(&response);
+        };
+        let number: u64 = hit
+            .key()
             .strip_prefix(&prefix)
             .and_then(|number| number.parse().ok())
             .ok_or_else(|| {
-                StoreError::unreadable(&found.matched_key, "not a generation of herald's records")
+                StoreError::unreadable(hit.key(), "not a generation of herald's records")
             })?;
-        let url = Secret::named(SIGNED, found.signed_download_url);
-        let request = Request::new(Method::Get, SecretText::secret(url.clone()));
-        let downloaded = self.blob(request, url.expose()).await?;
-        let mut generation: Generation = read(&found.matched_key, &downloaded)?;
+        let address = hit.address();
+        let downloaded = self
+            .blob(address, address.download(Outbound::BODY_MOST))
+            .await?;
+        let mut generation: Generation = serde_json::from_slice(downloaded.whole())
+            .map_err(|error| StoreError::unreadable(hit.key(), error))?;
         generation.number = number;
         Ok(Some(generation))
     }
@@ -120,38 +139,23 @@ impl<H: Http + Send> CacheRecords<'_, H> {
     /// that generation first.
     pub(crate) async fn publish(&self, generation: &Generation) -> Result<Wrote, StoreError> {
         let key = self.key(generation.number);
-        let body = json!({ "key": key, "version": VERSION });
-        let response = self.call("CreateCacheEntry", &body).await?;
-        if response.status == status::CONFLICT {
-            return Ok(Wrote::Conflict);
-        }
-        let reserved: Reserved = read(ANSWER, &response)?;
-        if !reserved.ok {
-            return Ok(Wrote::Conflict);
-        }
+        let results = &self.cache.results;
+        let response = self.call(results.reserve(&key, VERSION)).await?;
+        let address = match read_reserved(&response).map_err(|error| unread(&error))? {
+            Reservation::Upload(address) => address,
+            Reservation::Denied => return Err(StoreError::refused(denied())),
+            _ => return Ok(Wrote::Conflict),
+        };
         let bytes = encoded("the cache's generation", generation)?;
-        let size = bytes.len();
-        let url = Secret::named(SIGNED, reserved.signed_upload_url);
-        let request = Request::new(Method::Put, SecretText::secret(url.clone()))
-            .header("x-ms-blob-type", SecretText::plain("BlockBlob"))
-            .header(
-                "Content-Type",
-                SecretText::plain("application/octet-stream"),
-            )
-            .body(bytes);
-        let uploaded = self.blob(request, url.expose()).await?;
-        if !uploaded.succeeded() {
-            return Err(StoreError::answered(CACHE, uploaded.status));
-        }
-        let body = json!({ "key": key, "version": VERSION, "size_bytes": size.to_string() });
-        let response = self.call("FinalizeCacheEntryUpload", &body).await?;
-        let finalized: Finalized = read(ANSWER, &response)?;
-        if finalized.ok {
-            Ok(Wrote::Written)
-        } else {
-            Err(StoreError::unavailable(format_args!(
-                "the Actions cache did not keep {key}"
-            )))
+        let size = bytes.len() as u64;
+        self.blob(&address, address.upload(bytes, BYTES)).await?;
+        let response = self.call(results.finalize(&key, VERSION, size)).await?;
+        match read_finalized(&response) {
+            Ok(_) => Ok(Wrote::Written),
+            Err(error) if error.reason() == ResultsKind::NotKept => Err(StoreError::unavailable(
+                format_args!("the Actions cache did not keep {key}"),
+            )),
+            Err(error) => Err(unread(&error)),
         }
     }
 }
