@@ -202,6 +202,7 @@ dependencies = [
  "lunarlight-chat",
  "lunarlight-http",
  "lunarlight-markdown",
+ "serde_json",
 ]
 
 [[package]]
