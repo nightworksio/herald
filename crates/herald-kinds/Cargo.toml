@@ -20,6 +20,7 @@ lunarlight-http.workspace = true
 lunarlight-secret.workspace = true
 lunarlight-socket.workspace = true
 lunarlight-store.workspace = true
+lunarlight-webhook.workspace = true
 
 [dev-dependencies]
 herald-testing.workspace = true

@@ -1,8 +1,8 @@
 use std::future::ready;
 
 use herald_core::{
-    ActLine, Answering, Asked, DestinationName, KeyForm, Markup, Measure, Profile, Room, Scheme,
-    SecretRef, Signed, Symbols, Text, WaitOptions,
+    ActLine, Answering, Asked, DestinationName, Markup, Measure, Profile, Room, SecretRef, Symbols,
+    Text, WaitOptions,
 };
 use herald_kinds::{
     Carried, Checking, DestinationConfig, DestinationKind, Endpoint, Fault, Host, Interacted,
@@ -12,6 +12,7 @@ use herald_kinds::{
 use herald_ports::{Boxed, Credential};
 use lunarlight_http::{Request, Response};
 use lunarlight_secret::{DynSecrets, Secret, SecretError};
+use lunarlight_webhook::{Scheme, vendors};
 
 use crate::discord::{self, DISCORD, Discord};
 use crate::held::Joined;
@@ -21,14 +22,7 @@ use crate::options::{DestinationOptions, RouteOptions};
 use crate::setup::Setting;
 
 /// A Discord interaction: `X-Signature-Ed25519` over `X-Signature-Timestamp` and the body.
-pub const SCHEME: Scheme = Scheme {
-    name: "discord",
-    signed: Signed::Ed25519 {
-        signature: "X-Signature-Ed25519",
-        timestamp: "X-Signature-Timestamp",
-    },
-    key: KeyForm::Hex,
-};
+pub const SCHEME: Scheme<'static> = vendors::DISCORD;
 
 /// The kind of a Discord destination, as the config spells it.
 pub const KIND: &str = "discord";
@@ -376,7 +370,7 @@ impl Interacts for Interacting {
         self.defer(replying, public)
     }
 
-    fn posted(&self, endpoint: Endpoint) -> Option<Result<(Scheme, &str), &'static str>> {
+    fn posted(&self, endpoint: Endpoint) -> Option<Result<(Scheme<'static>, &str), &'static str>> {
         (endpoint == Endpoint::Posted).then(|| {
             self.key()
                 .map(|key| (SCHEME, key))

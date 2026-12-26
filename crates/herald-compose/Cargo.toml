@@ -69,6 +69,7 @@ serde_json.workspace = true
 futures-util.workspace = true
 herald-testing.workspace = true
 lunarlight-crypto.workspace = true
+lunarlight-webhook.workspace = true
 pollster.workspace = true
 
 [lints]

@@ -153,6 +153,7 @@ const FLOWS: &[&str] = &[
     "lunarlight-signature",
     "lunarlight-socket",
     "lunarlight-store",
+    "lunarlight-webhook",
 ];
 
 /// The outside crates the composition layer may name.
@@ -208,6 +209,7 @@ const KITS: &[&str] = &[
     "lunarlight-socket",
     "lunarlight-store",
     "lunarlight-version",
+    "lunarlight-webhook",
     "lunarlight-xml",
     "lunarlight-yaml",
     "serde",
@@ -227,6 +229,7 @@ const SOURCES: &[&str] = &[
     "lunarlight-redact",
     "lunarlight-secret",
     "lunarlight-signature",
+    "lunarlight-webhook",
     "lunarlight-xml",
     "lunarlight-yaml",
     "quick-xml",
@@ -246,8 +249,10 @@ const DESTINATIONS: &[&str] = &[
     "lunarlight-http",
     "lunarlight-mail",
     "lunarlight-secret",
+    "lunarlight-signature",
     "lunarlight-socket",
     "lunarlight-url",
+    "lunarlight-webhook",
     "lunarlight-xml",
     "schemars",
     "serde",
@@ -257,6 +262,7 @@ const DESTINATIONS: &[&str] = &[
 /// The outside crates the stores layer may name.
 const STORES: &[&str] = &[
     "jiff",
+    "lunarlight-ci",
     "lunarlight-clock",
     "lunarlight-crypto",
     "lunarlight-http",

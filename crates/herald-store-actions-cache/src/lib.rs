@@ -14,8 +14,8 @@
 mod kind;
 mod mode;
 
-pub use kind::{ActionsCacheKind, DEFAULT_BRANCH, REF, RESULTS, RUNTIME_TOKEN};
-pub use mode::MODE;
+pub use kind::{ActionsCacheKind, DEFAULT_BRANCH, REF};
+pub use lunarlight_ci::results::RUNTIME_TOKEN;
 
 mod cache;
 mod options;

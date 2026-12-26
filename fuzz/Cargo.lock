@@ -309,6 +309,7 @@ dependencies = [
  "jiff",
  "lunarlight-http",
  "lunarlight-secret",
+ "lunarlight-webhook",
  "schemars",
  "serde",
  "serde_json",
@@ -349,6 +350,7 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-http",
  "lunarlight-secret",
+ "lunarlight-signature",
  "lunarlight-url",
  "schemars",
  "serde",
@@ -380,6 +382,7 @@ dependencies = [
  "jiff",
  "lunarlight-http",
  "lunarlight-secret",
+ "lunarlight-webhook",
  "schemars",
  "serde",
  "serde_json",
@@ -394,6 +397,7 @@ dependencies = [
  "herald-ports",
  "lunarlight-http",
  "lunarlight-secret",
+ "lunarlight-webhook",
  "schemars",
  "serde",
  "serde_json",
@@ -449,6 +453,7 @@ dependencies = [
  "lunarlight-signature",
  "lunarlight-socket",
  "lunarlight-store",
+ "lunarlight-webhook",
 ]
 
 [[package]]
@@ -508,6 +513,7 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-socket",
  "lunarlight-store",
+ "lunarlight-webhook",
 ]
 
 [[package]]
@@ -643,6 +649,7 @@ dependencies = [
  "lunarlight-forge",
  "lunarlight-http",
  "lunarlight-secret",
+ "lunarlight-webhook",
  "lunarlight-yaml",
  "schemars",
  "serde",
@@ -692,6 +699,7 @@ dependencies = [
  "herald-kinds",
  "herald-ports",
  "herald-records",
+ "lunarlight-ci",
  "lunarlight-crypto",
  "lunarlight-http",
  "lunarlight-secret",
