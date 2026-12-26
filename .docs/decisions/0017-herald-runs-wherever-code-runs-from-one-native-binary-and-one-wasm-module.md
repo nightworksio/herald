@@ -68,9 +68,10 @@ and Azure's timers call the function to poll.
    a `wasi:http` component, serving `wasmtime serve`, wasmCloud and any other
    `wasi:http` host with the stores that need only `Http`. Built with its `spin`
    feature it also keeps records in the SQLite and Postgres Spin offers, through
-   Lunarlight's Spin stores, and reads Spin's variables, key-value store and
-   models through `herald-spin`, which holds their generated bindings apart
-   from the code that forbids `unsafe`. Built with its `spin-postgres` feature in place of
+   Lunarlight's Spin stores, reads Spin's variables and key-value store
+   through `herald-spin`, which holds their generated bindings apart from
+   the code that forbids `unsafe`, and asks Spin's models through
+   Lunarlight's `lunarlight-llm-spin`. Built with its `spin-postgres` feature in place of
    `spin`, it reads Spin's variables and keeps records in Postgres alone, and
    imports neither Spin's SQLite nor its models interface, for a Spin host
    that offers neither, as Akamai Functions. `herald-fastly` serves Fastly

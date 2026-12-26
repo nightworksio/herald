@@ -5,12 +5,11 @@ use std::fmt;
 
 use herald_core::{Event, KindSpec, RELEASE_LINK, Size, Visibility, unreserved};
 use jiff::Timestamp;
-use lunarlight_json::Kind;
+use lunarlight_json::{Integers, Kind, canonical};
 use lunarlight_signature::proof::PROOF;
 use serde_json::{Map, Value, json};
 
 use crate::discovery::{API, Instance, address};
-use crate::jcs::canonical;
 
 mod shown;
 
@@ -279,7 +278,7 @@ fn public(event: &Event, spec: Option<&KindSpec>) -> Map<String, Value> {
 
 /// The bytes `envelope` takes in its canonical form.
 fn measured(envelope: &Map<String, Value>) -> Result<usize, Unenveloped> {
-    canonical(&Value::Object(envelope.clone()))
+    canonical(&Value::Object(envelope.clone()), Integers::Exact)
         .map(|text| text.len())
         .map_err(Unenveloped::Uncanonical)
 }

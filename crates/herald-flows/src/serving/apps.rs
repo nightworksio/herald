@@ -4,12 +4,13 @@
 //! an event no route of its app takes is answered so, not dropped (ADR-0121).
 
 use herald_config::{App, Config, Taking};
-use herald_core::{Event, IdToken, Identity, Key, RouteId, Standing, Untaken, digest, same};
+use herald_core::{Event, IdToken, Identity, Key, RouteId, Standing, Untaken, digest};
 use herald_core::{media, status};
 use herald_ports::{Ledger, Store};
 use lunarlight_clock::Clock;
 use lunarlight_crypto::{DynVerifier, Verifier};
 use lunarlight_http::Http;
+use lunarlight_secret::same;
 
 use super::jobs::Job;
 use super::replies::{Answered, refusal, refused, replied, text_reply};

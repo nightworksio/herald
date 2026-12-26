@@ -1,4 +1,5 @@
-use herald_testing::{ScriptedHttp, unscripted};
+use herald_core::media;
+use herald_testing::{FakeSigner, ScriptedHttp, rsa_key, unscripted};
 use lunarlight_crypto::decode_base64url;
 use lunarlight_http::{Headers, Response};
 use serde_json::{Value, json};
@@ -34,9 +35,23 @@ fn mint(
 #[test]
 fn an_app_asserts_itself_with_an_rs256_jwt_issued_a_minute_back_for_nine_minutes() {
     let now: Timestamp = "2026-11-16T12:00:00Z".parse().unwrap();
-    let assertion = assertion("Iv23liABCDEF", now);
-    let (header, claims) = assertion.split_once('.').unwrap();
-    assert_eq!(decode_base64url(header).unwrap(), HEADER.as_bytes());
+    let signed = |issuer: &str, key: &str| {
+        pollster::block_on(asserted(
+            &FakeSigner,
+            ("JWT", issuer, &rsa_key(key, 1)),
+            now,
+        ))
+    };
+    let jwt = signed("Iv23liABCDEF", "KEY").unwrap();
+    assert_eq!(jwt.name(), Some("JWT"));
+    let parts: Vec<&str> = jwt.expose().split('.').collect();
+    let [header, claims, signature] = parts[..] else {
+        panic!("a JWT of {} parts", parts.len());
+    };
+    assert_eq!(
+        decode_base64url(header).unwrap(),
+        br#"{"alg":"RS256","typ":"JWT"}"#
+    );
     let claims: Value = serde_json::from_slice(&decode_base64url(claims).unwrap()).unwrap();
     assert_eq!(
         claims,
@@ -46,9 +61,40 @@ fn an_app_asserts_itself_with_an_rs256_jwt_issued_a_minute_back_for_nine_minutes
             "iss": "Iv23liABCDEF",
         })
     );
-    let signed = jwt("JWT", &assertion, &[0xfb, 0xff]);
-    assert_eq!(signed.expose().as_str(), format!("{assertion}.-_8"));
-    assert_eq!(signed.name(), Some("JWT"));
+    assert_ne!(decode_base64url(signature).unwrap(), [] as [u8; 0]);
+    let refused = signed("Iv23liABCDEF", "BAD").unwrap_err();
+    assert!(refused.contains("BAD"), "{refused}");
+    assert_eq!(signed("", "KEY").unwrap_err(), UNASSERTED);
+    let unread = pollster::block_on(asserted(
+        &FakeSigner,
+        ("JWT", "7", &Secret::named("ODD", "no key")),
+        now,
+    ))
+    .unwrap_err();
+    assert!(unread.contains("ODD"), "{unread}");
+}
+
+/// The JSON body `narrowed` is minted with.
+fn body_of(narrowed: &Narrowed) -> Value {
+    let scripted = ScriptedHttp::new(vec![answer(201, &token())]);
+    pollster::block_on(minted_narrowed(
+        &scripted,
+        (API, Installation::Fixed(9), None),
+        ("herald", &jwt_of()),
+        narrowed,
+    ))
+    .unwrap()
+    .unwrap_err();
+    serde_json::from_slice(&scripted.requests()[0].body).unwrap()
+}
+
+/// The repositories `names` of the owner `o`, as GitHub's answer names those a
+/// token reaches.
+fn reaching(names: &[&str]) -> Value {
+    names
+        .iter()
+        .map(|name| json!({ "id": 1, "name": name, "full_name": format!("o/{name}") }))
+        .collect()
 }
 
 #[test]
@@ -135,8 +181,17 @@ fn an_app_installed_nowhere_or_refused_mints_nothing_and_says_why() {
             status: 401
         }))
     );
+    let malformed = |what| {
+        Err(Unminted::unreadable(&SourceError::Unreadable {
+            what,
+            reason: "the forge's answer is not the JSON it should be".to_owned(),
+        }))
+    };
     let scripted = ScriptedHttp::new(vec![answer(200, &json!({ "id": "x" }))]);
-    assert!(mint(&scripted, Installation::Repository("o/r"), None).is_err());
+    assert_eq!(
+        mint(&scripted, Installation::Repository("o/r"), None),
+        malformed(INSTALLATION)
+    );
     let scripted = ScriptedHttp::new(vec![answer(403, &json!({}))]);
     assert_eq!(
         mint(&scripted, Installation::Fixed(1), None),
@@ -146,7 +201,10 @@ fn an_app_installed_nowhere_or_refused_mints_nothing_and_says_why() {
         }))
     );
     let scripted = ScriptedHttp::new(vec![answer(201, &json!({ "token": "t" }))]);
-    assert!(mint(&scripted, Installation::Fixed(1), None).is_err());
+    assert_eq!(
+        mint(&scripted, Installation::Fixed(1), None),
+        malformed(MINTED)
+    );
     let scripted = ScriptedHttp::new(Vec::new());
     assert_eq!(
         mint(&scripted, Installation::Fixed(1), None),
@@ -190,19 +248,24 @@ fn mint_narrowed(answered: &Value) -> (ScriptedHttp, Narrowing) {
 fn a_narrowed_token_names_its_permissions_and_repositories_and_a_whole_one_sends_no_body() {
     let narrowed = rerunning("r");
     assert_eq!(
-        serde_json::from_str::<Value>(narrowed.body()).unwrap(),
+        body_of(&narrowed),
         json!({ "permissions": { "actions": "write" }, "repositories": ["r"] })
     );
     let (scripted, held) = mint_narrowed(&narrowed_token(
         &json!({ "actions": "write", "metadata": "read" }),
-        &json!([{ "name": "r", "full_name": "o/r" }]),
+        &reaching(&["r"]),
     ));
     assert_eq!(held.unwrap().unwrap().installation, 9);
     let request = &scripted.requests()[0];
-    assert_eq!(request.body, narrowed.body().as_bytes());
-    assert!(request.headers.iter().any(|(name, value)| {
-        name == "Content-Type" && value.expose().as_str() == herald_core::media::JSON
-    }));
+    assert_eq!(
+        serde_json::from_slice::<Value>(&request.body).unwrap(),
+        body_of(&narrowed)
+    );
+    assert!(
+        request.headers.iter().any(|(name, value)| {
+            name == "Content-Type" && value.expose().as_str() == media::JSON
+        })
+    );
     let scripted = ScriptedHttp::new(vec![answer(201, &token())]);
     mint(&scripted, Installation::Fixed(9), None).unwrap();
     assert_eq!(scripted.requests()[0].body, b"");
@@ -210,7 +273,7 @@ fn a_narrowed_token_names_its_permissions_and_repositories_and_a_whole_one_sends
 
 #[test]
 fn a_narrowed_token_holding_more_than_re_running_on_the_one_repository_is_refused() {
-    let one = json!([{ "name": "r" }]);
+    let one = reaching(&["r"]);
     let actions = json!({ "actions": "write" });
     assert!(matches!(
         mint_narrowed(&narrowed_token(&actions, &one)).1,
@@ -228,8 +291,10 @@ fn a_narrowed_token_holding_more_than_re_running_on_the_one_repository_is_refuse
         (json!({ "actions": "read" }), one.clone()),
         (json!({ "metadata": "read" }), one.clone()),
         (json!({}), one.clone()),
-        (actions.clone(), json!([{ "name": "r" }, { "name": "s" }])),
-        (actions.clone(), json!([{ "name": "s" }])),
+        (actions.clone(), reaching(&["r", "s"])),
+        (actions.clone(), reaching(&["s"])),
+        (actions.clone(), reaching(&["R"])),
+        (actions.clone(), reaching(&["r", "r"])),
         (actions.clone(), json!([])),
     ] {
         let (scripted, refused) = mint_narrowed(&narrowed_token(&permissions, &repositories));
@@ -289,7 +354,7 @@ fn an_installation_s_app_is_named_by_its_lookup_or_asked_for_by_its_id() {
         answer(404, &json!({})),
     ]);
     let erased = &scripted as &dyn DynHttp;
-    let app = |id| pollster::block_on(app_of(&erased, (API, id), &jwt_of()));
+    let app = |id| pollster::block_on(app_of(&erased, (&format!("{API}/"), id), &jwt_of()));
     assert_eq!(app(9), Ok(90));
     assert!(matches!(app(9), Err(Unminted::Unreadable(ref reason)) if reason.contains("no App")));
     assert!(app(9).is_err());
@@ -313,22 +378,23 @@ fn an_app_lookup_or_a_revocation_that_reaches_nothing_or_reads_nothing_says_so()
             unscripted("https://api.github.com/installation/token").to_string()
         ))
     );
-    let unread = ScriptedHttp::new(vec![answer(200, &json!({ "id": "x" }))]);
+    let unread = ScriptedHttp::new(vec![answer(200, &json!({ "id": 9, "app_id": "x" }))]);
     let erased = &unread as &dyn DynHttp;
-    assert!(matches!(
-        pollster::block_on(app_of(&erased, (API, 9), &jwt_of())),
-        Err(Unminted::Unreadable(_))
-    ));
+    let refused = pollster::block_on(app_of(&erased, (API, 9), &jwt_of())).unwrap_err();
+    assert!(
+        matches!(&refused, Unminted::Unreadable(reason) if !reason.contains("no App")),
+        "{refused:?}"
+    );
 }
 
 #[test]
 fn a_hand_off_s_token_holds_contents_and_pull_requests_write_on_the_one_repository_alone() {
     let narrowed = handing_off("r");
     assert_eq!(
-        serde_json::from_str::<Value>(narrowed.body()).unwrap(),
+        body_of(&narrowed),
         json!({ "permissions": { "contents": "write", "pull_requests": "write" }, "repositories": ["r"] })
     );
-    let one = json!([{ "name": "r" }]);
+    let one = reaching(&["r"]);
     let both = json!({ "contents": "write", "pull_requests": "write", "metadata": "read" });
     let held = |permissions: &Value, repositories: &Value| {
         let scripted = ScriptedHttp::new(vec![answer(
@@ -354,7 +420,7 @@ fn a_hand_off_s_token_holds_contents_and_pull_requests_write_on_the_one_reposito
             json!({ "contents": "write", "pull_requests": "write", "actions": "write" }),
             one.clone(),
         ),
-        (both.clone(), json!([{ "name": "s" }])),
+        (both.clone(), reaching(&["s"])),
     ] {
         let refused = held(&permissions, &repositories);
         assert!(
@@ -368,10 +434,10 @@ fn a_hand_off_s_token_holds_contents_and_pull_requests_write_on_the_one_reposito
 fn an_import_s_token_holds_secrets_write_and_hooks_read_on_the_one_repository_and_is_dropped() {
     let narrowed = storing("r");
     assert_eq!(
-        serde_json::from_str::<Value>(narrowed.body()).unwrap(),
+        body_of(&narrowed),
         json!({ "permissions": { "secrets": "write", "repository_hooks": "read", "metadata": "read" }, "repositories": ["r"] })
     );
-    let one = json!([{ "name": "r" }]);
+    let one = reaching(&["r"]);
     let asked = json!({ "secrets": "write", "repository_hooks": "read", "metadata": "read" });
     let held = |permissions: &Value| {
         let scripted = ScriptedHttp::new(vec![answer(201, &narrowed_token(permissions, &one))]);
@@ -400,7 +466,7 @@ fn an_import_s_token_holds_secrets_write_and_hooks_read_on_the_one_repository_an
 fn the_variables_store_s_token_holds_variables_write_on_the_one_repository_alone() {
     let narrowed = keeping_variables("r");
     assert_eq!(
-        serde_json::from_str::<Value>(narrowed.body()).unwrap(),
+        body_of(&narrowed),
         json!({ "permissions": { "actions_variables": "write" }, "repositories": ["r"] })
     );
     assert_eq!(VARIABLES_PERMISSIONS.titled, "Variables: write");
@@ -416,7 +482,7 @@ fn the_variables_store_s_token_holds_variables_write_on_the_one_repository_alone
             &narrowed,
         ))
     };
-    let one = json!([{ "name": "r" }]);
+    let one = reaching(&["r"]);
     assert!(matches!(
         held(
             &json!({ "actions_variables": "write", "metadata": "read" }),
@@ -432,7 +498,7 @@ fn the_variables_store_s_token_holds_variables_write_on_the_one_repository_alone
         ),
         (
             json!({ "actions_variables": "write" }),
-            json!([{ "name": "r" }, { "name": "s" }]),
+            reaching(&["r", "s"]),
         ),
     ] {
         let refused = held(&permissions, &repositories);
@@ -518,4 +584,101 @@ fn each_permission_a_token_is_minted_with_is_named_as_github_names_it_for_an_app
         }
     }
     assert!(!GITHUB_REPOSITORY_PERMISSIONS.contains(&"variables"));
+}
+
+#[test]
+fn an_enterprise_s_installation_named_by_its_id_names_its_app() {
+    let account = json!({ "id": 1, "slug": "acme", "name": "Acme" });
+    let scripted = ScriptedHttp::new(vec![answer(
+        200,
+        &json!({ "id": 9, "app_id": 90, "account": account, "target_type": "Enterprise" }),
+    )]);
+    let app = pollster::block_on(app_of(&scripted, (API, 9), &jwt_of()));
+    assert_eq!(app, Ok(90));
+}
+
+#[test]
+fn a_request_goes_to_the_api_as_a_client_reaches_it_as_herald_and_reads_as_much_as_it_parses() {
+    for (api, reached) in [
+        ("https://ghe.example/api/v3/", "https://ghe.example/api/v3"),
+        ("http://127.0.0.1:3000", "http://127.0.0.1:3000"),
+        (
+            "https://g\u{ef}t.example/api/v3",
+            "https://xn--gt-tja.example/api/v3",
+        ),
+    ] {
+        let scripted = ScriptedHttp::new(vec![answer(201, &token())]);
+        pollster::block_on(minted(
+            &scripted,
+            (api, Installation::Fixed(9), None),
+            ("herald", &jwt_of()),
+        ))
+        .unwrap();
+        let request = &scripted.requests()[0];
+        assert_eq!(
+            request.url.expose().as_str(),
+            format!("{reached}/app/installations/9/access_tokens")
+        );
+        assert_eq!(request.most, Some(PARSE_LIMIT));
+        let agent = request.headers.get("User-Agent").unwrap();
+        assert_eq!(agent.expose().as_str(), USER_AGENT);
+    }
+}
+
+#[test]
+fn what_is_never_asked_of_github_says_why() {
+    let nothing = ScriptedHttp::new(Vec::new());
+    let mint = |api: &str, id| {
+        pollster::block_on(minted(
+            &nothing,
+            (api, Installation::Fixed(id), None),
+            ("herald", &jwt_of()),
+        ))
+        .unwrap_err()
+        .to_string()
+    };
+    assert_eq!(
+        mint(API, u64::MAX),
+        "the App's installation token could not be read: it names nothing the forge has; check the names and ids the config gives"
+    );
+    assert_eq!(
+        mint("https://user@ghe.example/api/v3", 9),
+        "the App's installation token could not be read: the API's address is not a web address that names no user, no query and no fragment"
+    );
+    let unnamed = pollster::block_on(installation_id(
+        &nothing,
+        (API, Installation::Repository("o"), None),
+        &jwt_of(),
+    ));
+    assert_eq!(
+        unnamed.unwrap_err().to_string(),
+        "the App's installation could not be read: it names nothing the forge has; check the names and ids the config gives"
+    );
+    assert_eq!(nothing.requests().len(), 0);
+}
+
+#[test]
+fn an_answer_longer_than_herald_parses_and_one_of_no_token_are_refused() {
+    let mint = |answered: Response| {
+        let scripted = ScriptedHttp::new(vec![answered]);
+        mint(&scripted, Installation::Fixed(1), None).unwrap_err()
+    };
+    let long = Response {
+        most: PARSE_LIMIT,
+        body: None,
+        ..answer(201, &token())
+    };
+    assert_eq!(
+        mint(long),
+        Unminted::unreadable(&SourceError::TooLarge {
+            what: MINTED,
+            limit: PARSE_LIMIT,
+        })
+    );
+    let mut empty = token();
+    empty["token"] = json!("");
+    assert_eq!(
+        mint(answer(201, &empty)).to_string(),
+        "the App's installation token could not be read: the forge answered with no token a header can carry"
+    );
 }

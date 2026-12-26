@@ -2,8 +2,7 @@ use std::sync::Arc;
 
 use herald_core::itself::USER_AGENT;
 use herald_core::{
-    Address, Cursor, Event, KeyForm, Polled, PrereleaseRule, Scheme, Selection, Signal, Signed,
-    Validators, unreserved,
+    Address, Cursor, Event, Polled, PrereleaseRule, Selection, Signal, Validators, unreserved,
 };
 use herald_core::{media, status};
 use herald_kinds::{Credential, Hooked, Minted, Unpolled};
@@ -11,42 +10,12 @@ use herald_ports::{Answered as _, Asking as _};
 use herald_wire::{Reading, SourceError};
 use lunarlight_http::{Method, Request, Response};
 use lunarlight_secret::{Secret, SecretText};
+use lunarlight_webhook::{Scheme, vendors};
 use serde::Deserialize;
 
 use crate::options::{Signals, SourceOptions};
 use crate::wire::{ForgeRelease, event, read};
 use crate::{forgejo, github, gitlab};
-
-/// A GitHub webhook: `X-Hub-Signature-256: sha256=<hex>`, an HMAC-SHA256 of the body.
-const GITHUB: Scheme = Scheme {
-    name: "github",
-    signed: Signed::Body {
-        headers: &["X-Hub-Signature-256"],
-        prefix: "sha256=",
-    },
-    key: KeyForm::Bytes,
-};
-
-/// A GitLab webhook signed with a signing token, as Standard Webhooks sign.
-const GITLAB: Scheme = Scheme {
-    name: "gitlab",
-    signed: Signed::StandardWebhooks {
-        id: "webhook-id",
-        timestamp: "webhook-timestamp",
-        signature: "webhook-signature",
-    },
-    key: KeyForm::Whsec,
-};
-
-/// A Forgejo or Gitea webhook: `X-Forgejo-Signature` or `X-Gitea-Signature`, the hex HMAC-SHA256 of the body.
-const FORGEJO: Scheme = Scheme {
-    name: "forgejo",
-    signed: Signed::Body {
-        headers: &["X-Forgejo-Signature", "X-Gitea-Signature"],
-        prefix: "",
-    },
-    key: KeyForm::Bytes,
-};
 
 /// Why a GitLab webhook may go unserved (ADR-0007).
 const UNSIGNED: &str = "GitLab signs a webhook only with a signing token, which an older self-managed instance does not offer; where it cannot sign, remove webhook and let herald poll the project.";
@@ -180,11 +149,11 @@ pub struct Origin {
 impl Forge {
     /// Who signs its webhooks, and how.
     #[must_use]
-    pub const fn scheme(self) -> Scheme {
+    pub const fn scheme(self) -> Scheme<'static> {
         match self {
-            Self::GitHub => GITHUB,
-            Self::GitLab => GITLAB,
-            Self::Forgejo => FORGEJO,
+            Self::GitHub => vendors::GITHUB,
+            Self::GitLab => vendors::GITLAB,
+            Self::Forgejo => vendors::FORGEJO_GITEA,
         }
     }
 

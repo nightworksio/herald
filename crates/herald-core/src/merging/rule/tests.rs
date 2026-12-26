@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use serde_json::{Value, json};
 
 use super::*;
+use crate::bump::proposed;
 
 const NOW: Timestamp = Timestamp::constant(1_793_448_000, 0);
 
@@ -163,6 +164,43 @@ fn a_grouped_bump_is_its_largest_member_s_size_and_every_package_must_match() {
         ]),
         NOW
     ));
+}
+
+#[test]
+fn a_dependabot_group_is_taken_only_where_its_message_is_read_whole_and_each_step_known() {
+    let sized = rule(json!({ "name": "patches", "bump": ["patch"] })).unwrap();
+    let named = rule(json!({ "name": "serde", "packages": ["serde"] })).unwrap();
+    let barring = rule(json!({
+        "name": "barring", "bot": true, "not": { "packages": ["hyper"] }
+    }))
+    .unwrap();
+    let serde = "- dependency-name: serde\n  dependency-version: 1.0.2\n  update-type: version-update:semver-patch\n";
+    let read = |updates: usize, entries: &str| Facts {
+        bumps: proposed(
+            &format!(
+                "Bump the weekly group with {updates} updates\n\n---\nupdated-dependencies:\n{serde}{entries}...\n"
+            ),
+            Some(vec![moved("serde", Some("1.0.1"), "1.0.2")]),
+        ),
+        ..upgrade()
+    };
+    let whole = read(1, "");
+    for rule in [&sized, &named, &barring] {
+        assert!(rule.holds(&whole, NOW), "{}", rule.name);
+    }
+    let partial = [
+        read(2, ""),
+        read(1, "- dependency-name: hyper and more\n"),
+        read(1, "- dependency-type: indirect\n"),
+    ];
+    for facts in &partial {
+        for rule in [&sized, &named, &barring] {
+            assert!(!rule.holds(facts, NOW), "{} {facts:?}", rule.name);
+        }
+    }
+    let unsized_step = read(2, "- dependency-name: serde_json\n");
+    assert!(!sized.holds(&unsized_step, NOW));
+    assert!(barring.holds(&unsized_step, NOW));
 }
 
 #[test]

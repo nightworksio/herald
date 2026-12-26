@@ -163,7 +163,7 @@ fn w3c_s_eddsa_jcs_2022_example_proves_as_the_specification_shows() {
         "66ab154f5c2890a140cb8388a22a160454f80575f6eae09e5a097cabe539a1db59b7cb6251b8991add1ce0bc83107e3db9dbbab5bd2c28f687db1a03abc92f19"
     );
     let signature = sign(&key, ready.message());
-    let proved = proved(&ready, &signature).unwrap();
+    let proved = proved(credential, &ready, &signature);
     assert_eq!(
         proved["proof"]["proofValue"],
         "z2HnFSSPPBzR36zdDgK8PbEHeXbR56YF24jwMpt3R1eHXQzJDMWS93FCzpvJpwTWd3GAVFuUfjoJdcnTMuVor51aX"
@@ -190,14 +190,15 @@ fn a_rotation_statement_signed_by_the_pinned_key_checks_out_and_one_by_another_d
         refresh: 3600,
         keys: vec![public(&new), public(&old)],
     };
+    let document = next.document("herald.example");
     let ready = unproved(
-        &next.document("herald.example"),
+        &document,
         &method("herald.example", &public(&old)),
         jiff::Timestamp::UNIX_EPOCH,
     )
     .unwrap();
-    let forged = proved(&ready, &sign(&new, ready.message())).unwrap();
-    let statement = proved(&ready, &sign(&old, ready.message())).unwrap();
+    let forged = proved(document.clone(), &ready, &sign(&new, ready.message()));
+    let statement = proved(document, &ready, &sign(&old, ready.message()));
     let rotated = rotation(&statement, &pinned, "herald.example").unwrap();
     assert!(verify(
         &rotated.by,

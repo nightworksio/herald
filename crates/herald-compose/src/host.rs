@@ -3,11 +3,12 @@ use std::future::{Future, ready};
 use std::sync::Arc;
 
 use herald_kinds::{KvAt, SqlAt};
-use herald_ports::{Base, Binding, DynInfer, Heard, Outbound, Unstreamed};
+use herald_ports::{Base, Binding, Heard, Outbound, Unstreamed};
 use lunarlight_clock::{Clock, DynTimer};
 use lunarlight_crypto::{Sealer, Signer, Verifier};
 use lunarlight_egress::Proxy;
 use lunarlight_http::Http;
+use lunarlight_llm::DynInfer;
 use lunarlight_rand::Random;
 use lunarlight_redact::Learned;
 use lunarlight_secret::Secrets;
@@ -130,7 +131,7 @@ pub trait Host: Sync {
     /// # Errors
     ///
     /// Where it runs no model through such a binding, saying why.
-    fn inference(&self, binding: Binding<'_>) -> Result<Arc<dyn DynInfer>, String> {
+    fn inference(&self, binding: Binding<'_>) -> Result<Arc<dyn DynInfer + Send>, String> {
         Err(unbound(binding))
     }
 }

@@ -70,10 +70,12 @@ fn a_server_is_reached_over_tls_on_465_where_nothing_else_is_said() {
 }
 
 #[test]
-fn a_host_the_config_takes_and_no_connection_is_made_to_is_dialled_by_none() {
-    let numbered = json!({ "host": "mail.123" });
-    assert_eq!(faults(&numbered), []);
-    assert_eq!(options(&numbered).streams_to(), None);
+fn a_host_that_ends_in_a_number_is_no_name_and_is_dialled_by_none() {
+    for host in ["mail.123", "10.1", "mail.0x7f"] {
+        let numbered = json!({ "host": host });
+        assert_eq!(keys(&numbered), ["host"], "{host}");
+        assert_eq!(options(&numbered).streams_to(), None, "{host}");
+    }
 }
 
 #[test]
@@ -115,6 +117,7 @@ fn a_host_port_and_greeting_name_are_written_as_they_must_be() {
         keys(&json!({ "hello": "herald.example.org\r\nMAIL FROM:<x@example.org>" })),
         ["hello"]
     );
+    assert_eq!(keys(&json!({ "hello": "192.0.2.25" })), ["hello"]);
 }
 
 #[test]

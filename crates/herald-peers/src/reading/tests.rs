@@ -150,7 +150,10 @@ fn a_page_lists_at_most_as_many_as_any_page_does_newest_first() {
 #[test]
 fn an_envelope_takes_at_most_the_bytes_any_envelope_may() {
     let wrapped = |text: String| json!({ "t": text });
-    let room = ENVELOPE_MOST - canonical(&wrapped(String::new())).unwrap().len();
+    let room = ENVELOPE_MOST
+        - canonical(&wrapped(String::new()), Integers::Exact)
+            .unwrap()
+            .len();
     let fits = wrapped("a".repeat(room));
     assert!(page(written(&[(1, fits)], None, false).as_bytes(), FEED).is_ok());
     let over = wrapped("a".repeat(room + 1));

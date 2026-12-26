@@ -119,7 +119,6 @@ const CORE: &[&str] = &[
     "serde",
     "serde_json",
     "toml_datetime",
-    "unicode-segmentation",
 ];
 
 /// The outside crates the ports layer may name.
@@ -129,7 +128,6 @@ const PORTS: &[&str] = &[
     "lunarlight-crypto",
     "lunarlight-egress",
     "lunarlight-http",
-    "lunarlight-llm",
     "lunarlight-pace",
     "lunarlight-redact",
     "lunarlight-secret",
@@ -147,6 +145,7 @@ const FLOWS: &[&str] = &[
     "lunarlight-clock",
     "lunarlight-crypto",
     "lunarlight-http",
+    "lunarlight-json",
     "lunarlight-llm",
     "lunarlight-rand",
     "lunarlight-redact",
@@ -154,6 +153,7 @@ const FLOWS: &[&str] = &[
     "lunarlight-signature",
     "lunarlight-socket",
     "lunarlight-store",
+    "lunarlight-webhook",
 ];
 
 /// The outside crates the composition layer may name.
@@ -198,6 +198,7 @@ const KITS: &[&str] = &[
     "lunarlight-aws",
     "lunarlight-clock",
     "lunarlight-crypto",
+    "lunarlight-forge",
     "lunarlight-http",
     "lunarlight-json",
     "lunarlight-llm",
@@ -208,6 +209,7 @@ const KITS: &[&str] = &[
     "lunarlight-socket",
     "lunarlight-store",
     "lunarlight-version",
+    "lunarlight-webhook",
     "lunarlight-xml",
     "lunarlight-yaml",
     "serde",
@@ -221,11 +223,13 @@ const SOURCES: &[&str] = &[
     "lunarlight-codeowners",
     "lunarlight-crypto",
     "lunarlight-feed",
+    "lunarlight-forge",
     "lunarlight-http",
     "lunarlight-markdown",
     "lunarlight-redact",
     "lunarlight-secret",
     "lunarlight-signature",
+    "lunarlight-webhook",
     "lunarlight-xml",
     "lunarlight-yaml",
     "quick-xml",
@@ -245,8 +249,10 @@ const DESTINATIONS: &[&str] = &[
     "lunarlight-http",
     "lunarlight-mail",
     "lunarlight-secret",
+    "lunarlight-signature",
     "lunarlight-socket",
     "lunarlight-url",
+    "lunarlight-webhook",
     "lunarlight-xml",
     "schemars",
     "serde",
@@ -256,6 +262,7 @@ const DESTINATIONS: &[&str] = &[
 /// The outside crates the stores layer may name.
 const STORES: &[&str] = &[
     "jiff",
+    "lunarlight-ci",
     "lunarlight-clock",
     "lunarlight-crypto",
     "lunarlight-http",
@@ -270,6 +277,7 @@ const STORES: &[&str] = &[
 /// The outside crates the config layer may name.
 const CONFIG: &[&str] = &[
     "jiff",
+    "lunarlight-aws",
     "lunarlight-egress",
     "lunarlight-files",
     "lunarlight-http",

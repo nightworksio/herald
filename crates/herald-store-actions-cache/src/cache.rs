@@ -4,6 +4,7 @@ use std::sync::{Mutex, PoisonError};
 use herald_core::RecordKind;
 use herald_ports::StoreError;
 use herald_records::{Blob, RecordBackend, RecordStore, Wrote};
+use lunarlight_ci::results::{RESULTS_URL, RUNTIME_TOKEN, Results, ResultsKind};
 use lunarlight_crypto::{decode_base64, encode_base64};
 use lunarlight_http::Http;
 use lunarlight_secret::Secret;
@@ -17,27 +18,38 @@ pub type Blobs<'a, H> = Box<dyn Fn(&str) -> Result<H, String> + Send + Sync + 'a
 
 /// Where the records are kept: the Actions cache of the run, reached at its
 /// results service with its runtime token.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct ActionsCache {
-    pub(crate) results: String,
-    pub(crate) token: Secret<String>,
+    pub(crate) results: Results,
     pub(crate) prefix: String,
     keeps: Vec<RecordKind>,
     refused: Option<String>,
 }
 
 impl ActionsCache {
-    /// The cache of the results service at `results`, reached with the run's
-    /// runtime `token`, its generations keyed by `prefix` or `herald-state`.
-    #[must_use]
-    pub fn new(results: &str, token: Secret<String>, prefix: Option<&str>) -> Self {
-        Self {
-            results: results.trim_end_matches('/').to_owned(),
-            token,
+    /// The cache of the results service at the origin of `results`, reached
+    /// with the run's runtime `token`, its generations keyed by `prefix` or
+    /// `herald-state`.
+    ///
+    /// # Errors
+    ///
+    /// Where the token may not be sent to `results`, or no header carries
+    /// it, quoting neither.
+    pub fn new(results: &str, token: Secret<String>, prefix: Option<&str>) -> Result<Self, String> {
+        let results = Results::new(results, token).map_err(|error| match error.reason() {
+            ResultsKind::BadToken => format!(
+                "{RUNTIME_TOKEN} is empty, or holds a character a header cannot carry as it is written"
+            ),
+            _ => format!(
+                "{RESULTS_URL} is not an address the run's token is sent to: an https one, or an http one on localhost, 127.0.0.1 or [::1], with its scheme in lowercase and no user or fragment"
+            ),
+        })?;
+        Ok(Self {
+            results,
             prefix: prefix.unwrap_or(PREFIX).to_owned(),
             keeps: Vec::new(),
             refused: None,
-        }
+        })
     }
 
     /// The cache, taking none of the run's writes where `refused` says
@@ -54,12 +66,6 @@ impl ActionsCache {
     pub fn keeping(mut self, keeps: &[RecordKind]) -> Self {
         self.keeps = keeps.to_vec();
         self
-    }
-
-    /// The base URL of the results service.
-    #[must_use]
-    pub fn results(&self) -> &str {
-        &self.results
     }
 
     /// The store kept in the cache, reaching the results service through

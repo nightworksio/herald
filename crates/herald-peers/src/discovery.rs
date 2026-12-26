@@ -4,9 +4,10 @@
 use std::net::Ipv4Addr;
 
 use herald_core::{Address, domain};
-use lunarlight_activitypub::nodeinfo::links;
+use lunarlight_activitypub::nodeinfo::{NodeInfo, Software, Usage, links};
 use lunarlight_activitypub::webfinger::{Jrd, Link, Resource, SELF};
 use lunarlight_http::media::JSON;
+use lunarlight_json::New;
 use serde_json::{Map, Value, json};
 
 use crate::keys::{KeySet, Rotation, Unkeyed, Unrotated, WELL_KNOWN, rotation};
@@ -195,26 +196,37 @@ impl Instance<'_> {
         links(&format!("https://{}{}{NODEINFO}", self.domain, self.base))
     }
 
-    /// Its NodeInfo document, counting `actors` ActivityPub actors served
-    /// on its domain, and naming the feeds named `feeds` it serves.
+    /// Its NodeInfo document, its members sorted, counting `actors`
+    /// ActivityPub actors served on its domain, and naming the feeds named
+    /// `feeds` it serves. A count no JSON reader holds exactly leaves the
+    /// members in the schema's order.
     #[must_use]
     pub fn nodeinfo(&self, actors: usize, feeds: &[&str]) -> String {
         let feeds: Vec<String> = feeds.iter().map(|name| self.feed(name)).collect();
-        let protocols: Vec<&str> = (actors > 0).then_some(ACTIVITYPUB).into_iter().collect();
-        json!({
-            "version": "2.1",
-            "software": {
-                "name": self.software,
-                "version": self.version,
-                "repository": self.repository,
+        let discovery = self.discovery();
+        let metadata = [
+            ("discovery", New::String(&discovery)),
+            ("feeds", New::strings(&feeds)),
+        ];
+        let info = NodeInfo {
+            software: Software {
+                name: self.software.to_owned(),
+                version: Some(self.version.to_owned()),
+                repository: Some(self.repository.to_owned()),
+                ..Software::default()
             },
-            "protocols": protocols,
-            "services": { "inbound": Value::Array(Vec::new()), "outbound": Value::Array(Vec::new()) },
-            "openRegistrations": false,
-            "usage": { "users": { "total": actors } },
-            "metadata": { "discovery": self.discovery(), "feeds": feeds },
-        })
-        .to_string()
+            protocols: (actors > 0)
+                .then(|| ACTIVITYPUB.to_owned())
+                .into_iter()
+                .collect(),
+            usage: Usage {
+                users: u64::try_from(actors).ok(),
+                ..Usage::default()
+            },
+            ..NodeInfo::default()
+        };
+        info.to_json_sorted_with(&metadata)
+            .unwrap_or_else(|_| info.to_json_with(&metadata))
     }
 }
 

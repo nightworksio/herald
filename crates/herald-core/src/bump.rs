@@ -4,7 +4,7 @@
 
 use std::sync::LazyLock;
 
-use lunarlight_version::PatternError;
+use lunarlight_version::{Bumps, Evidence, PatternError, Step, Update};
 use schemars::JsonSchema;
 use serde::Deserialize;
 
@@ -140,6 +140,17 @@ impl BumpSize {
         }
     }
 
+    /// The size of a move by `step`: none for one of no major, minor or
+    /// patch part.
+    const fn stepped(step: Step) -> Option<Self> {
+        match step {
+            Step::Major => Some(Self::Major),
+            Step::Minor => Some(Self::Minor),
+            Step::Patch => Some(Self::Patch),
+            _ => None,
+        }
+    }
+
     /// The size of a move from `from` to `to`: none where either is not a
     /// version of one to three dot-separated numbers, or they are one.
     #[must_use]
@@ -201,39 +212,45 @@ impl From<&Moved> for Bumped {
     }
 }
 
+impl From<&Update> for Bumped {
+    fn from(update: &Update) -> Self {
+        Self {
+            package: update.bump.package.clone(),
+            size: sized(update),
+        }
+    }
+}
+
+/// How far `update` moves its package: the larger of the step the metadata's
+/// `update-type` names and the one its versions make. None where the
+/// metadata names the package and no step of it, or where the message's text
+/// and its metadata name different versions; a package the text alone names
+/// moves as its versions do.
+fn sized(update: &Update) -> Option<BumpSize> {
+    let said = update.semver_step().and_then(BumpSize::stepped);
+    let read = update.bump.size().and_then(BumpSize::stepped);
+    match update.evidence {
+        Evidence::TextOverMetadata => None,
+        Evidence::Text if update.update_type.is_none() => read,
+        _ => said.max(said.and(read)),
+    }
+}
+
 /// The line Dependabot opens its commit metadata with.
 const UPDATED: &str = "updated-dependencies:";
 
-/// The packages Dependabot's commit metadata in the commit message
-/// `message` says it bumps, each with its size where its `update-type`
-/// names one: none where the message holds no such metadata.
+/// The packages a pull request bumps, `titled` those its title names and
+/// `message` its head commit's: every package a message with Dependabot's
+/// metadata names, each with its size where that is known, and otherwise
+/// `titled`. None where such a message is not read whole, as a package it
+/// leaves out is one no rule judges.
 #[must_use]
-pub fn dependabot(message: &str) -> Option<Vec<Bumped>> {
-    let mut lines = message.lines().skip_while(|line| line.trim() != UPDATED);
-    lines.next()?;
-    let mut bumped: Vec<Bumped> = Vec::new();
-    for line in lines {
-        let line = line.trim();
-        if line == "..." || line == "---" {
-            break;
-        }
-        if let Some(package) = line.strip_prefix("- dependency-name:") {
-            bumped.push(Bumped {
-                package: package.trim().to_owned(),
-                size: None,
-            });
-        } else if let Some(kind) = line.strip_prefix("update-type: version-update:semver-")
-            && let Some(last) = bumped.last_mut()
-        {
-            last.size = match kind.trim() {
-                "major" => Some(BumpSize::Major),
-                "minor" => Some(BumpSize::Minor),
-                "patch" => Some(BumpSize::Patch),
-                _ => None,
-            };
-        }
+pub fn proposed(message: &str, titled: Option<Vec<Bumped>>) -> Option<Vec<Bumped>> {
+    if !message.lines().any(|line| line.trim() == UPDATED) {
+        return titled;
     }
-    (!bumped.is_empty()).then_some(bumped)
+    let bumps = Bumps::read(message).filter(Bumps::complete)?;
+    Some(bumps.updates.iter().map(Bumped::from).collect())
 }
 
 /// The bump and its start `title` names by the first of `own` that reads

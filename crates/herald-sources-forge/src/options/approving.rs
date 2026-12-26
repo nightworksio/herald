@@ -237,7 +237,8 @@ impl SourceOptions {
         }
         match &sign_in.web {
             Some(web) if !web_url(web) => Err(format!(
-                "approve_sign_in.web \"{web}\" is not a web address; give the forge's web root, such as https://github.com or https://gitlab.com"
+                "approve_sign_in.web {} is not a web address; give the forge's web root, such as https://github.com or https://gitlab.com",
+                herald_core::quoted_url(web)
             )),
             _ => Ok(()),
         }

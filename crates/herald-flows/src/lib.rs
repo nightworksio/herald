@@ -135,6 +135,7 @@ pub use standings::stood;
 pub use status_link::{kept_key, opens, replaced_key, signed_link};
 pub use trial::{Tried, trial, trial_previewed};
 pub use verification::{
-    Admission, Checking, Keys, Rejected, Verified, activity_verified, admitted, released, verified,
+    Admission, Checking, Keys, Posting, Rejected, Verified, activity_verified, admitted, released,
+    verified,
 };
 pub use withdraw::{Withdrawable, WithdrawablePost, withdraw, withdrawable};

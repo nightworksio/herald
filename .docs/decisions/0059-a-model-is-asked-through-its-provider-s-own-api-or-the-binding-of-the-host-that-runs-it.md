@@ -34,13 +34,15 @@ HTTP request: it has no URL, headers or status.
    sent where it is set). A `key` is a Bedrock API key, sent as a bearer
    token in place of a signature. An answer a prompt router gave is kept
    as the model it invoked.
-3. **A host's own models are a port.** `Infer` in `herald-ports` takes
-   an `Inference` (the model's id, its inputs as the binding takes them,
-   `tokens` and `most`) and answers at most `most` bytes. A host offers
-   one through `Host::inference(Binding)`; every host refuses by default.
-   A Worker answers `Binding::WorkersAi(<binding>)` through the shim's
-   `ai(binding).run(model, inputs)`, and a Spin component answers
-   `Binding::SpinLlm` through `fermyon:spin/llm@2.0.0`.
+3. **A host's own models are a port.** `lunarlight_llm::Infer` takes an
+   `Inference` (the model's id, its inputs or prompt as the binding takes
+   them, `tokens` and `most`) and answers what the model wrote, read
+   within `most` bytes and held to the schema. A host offers one through
+   `Host::inference(Binding)`; every host refuses by default. A Worker
+   answers `Binding::WorkersAi(<binding>)` with
+   `lunarlight_llm_workers::WorkersAi` over the shim's `ai(binding)`, and
+   a Spin component answers `Binding::SpinLlm` with
+   `lunarlight_llm_spin::SpinLlm` through `fermyon:spin/llm@2.0.0`.
 4. **Config.** `kind = "workers-ai"` with `binding` asks Workers AI
    through the Worker's binding, with the messages and a JSON schema in
    `response_format`; without `binding` it stays the OpenAI-compatible

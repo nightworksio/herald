@@ -1,8 +1,8 @@
 use herald_core::{Event, KindSpec};
+use lunarlight_json::{Integers, canonical};
 use serde_json::{Value, json};
 
 use super::*;
-use crate::jcs::canonical;
 
 const INSTANCE: Instance<'static> = Instance {
     domain: "herald.example",
@@ -36,7 +36,7 @@ fn release() -> KindSpec {
 }
 
 fn size(envelope: &Value) -> usize {
-    canonical(envelope).unwrap().len()
+    canonical(envelope, Integers::Exact).unwrap().len()
 }
 
 #[test]

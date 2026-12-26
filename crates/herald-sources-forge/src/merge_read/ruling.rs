@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use herald_core::merging::{Facts, MOST_ENTERED, Needs};
-use herald_core::{Bumped, dependabot, read_moved};
+use herald_core::{Bumped, proposed, read_moved};
 use herald_kinds::{Branched, Candidate, Holds, Proved, RuleAsked, Unpolled};
 use lunarlight_http::DynHttp;
 use serde::Deserialize;
@@ -123,7 +123,7 @@ impl ForgeMergeReader {
         } = asked.needs;
         let mut bumped = titled(&pull.title);
         if bumps && !sized(bumped.as_deref()) {
-            bumped = dependabot(&self.message(http, &pull.head).await?).or(bumped);
+            bumped = proposed(&self.message(http, &pull.head).await?, bumped);
         }
         let changed = if paths {
             self.changed(http, &pull).await?

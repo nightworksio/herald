@@ -30,7 +30,8 @@ impl Room {
 #[must_use]
 pub fn chunk(markdown: &str, markup: Markup, room: Room) -> Vec<Text> {
     markup
-        .chat(Symbols::DEFAULT)
+        .spelled(Symbols::DEFAULT)
+        .profile()
         .length(room.measure, room.rest)
         .first(room.first)
         .chunk_or_literal(markdown)
@@ -48,7 +49,8 @@ pub(crate) fn chunk_in(
     fits: &dyn Fn(&Text, bool) -> bool,
 ) -> Vec<Text> {
     markup
-        .chat(symbols)
+        .spelled(symbols)
+        .profile()
         .chunk_fitting_or_literal(markdown, |text, part| fits(text, part == Part::First))
         .into_written()
 }

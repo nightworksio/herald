@@ -205,7 +205,10 @@ impl HeraldOptions {
                 let at = feed_at(&url).ok_or_else(|| {
                     Fault::at(
                         "url",
-                        format!("\"{url}\" is not a feed's URL; give https://, its domain and the path of the feed, such as \"https://herald.example/v1/feeds/releases\""),
+                        format!(
+                            "{} is not a feed's URL; give https://, its domain and the path of the feed, such as \"https://herald.example/v1/feeds/releases\"",
+                            herald_core::quoted_url(&url)
+                        ),
                     )
                 })?;
                 (None, String::new(), at, pinned(&file.keys)?)

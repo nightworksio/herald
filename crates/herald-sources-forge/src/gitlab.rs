@@ -6,6 +6,7 @@ use serde::{Deserialize, Deserializer};
 use crate::forge::{Api, Repository};
 use herald_core::unreserved;
 use herald_wire::SourceError;
+use lunarlight_http::base::graphql_endpoint;
 
 use crate::wire::{ForgeRelease, Released, read};
 
@@ -107,14 +108,13 @@ pub(crate) fn when<'de, D: Deserializer<'de>>(
 /// branch.
 pub(crate) const DEFAULT_REF: &str = "HEAD";
 
+/// The segment a GitLab serves its REST API under.
+const VERSION: &str = "v4";
+
 /// The GraphQL endpoint beside `api`, a GitLab REST API: `/api/graphql`
 /// beside `/api/v4`, under any relative root the instance is served at.
 pub(crate) fn graphql(api: &str) -> String {
-    let api = api.trim_end_matches('/');
-    match api.strip_suffix("/v4") {
-        Some(base) => format!("{base}/graphql"),
-        None => format!("{api}/graphql"),
-    }
+    graphql_endpoint(api, VERSION)
 }
 
 /// What a project's or a group's access token bot's username holds.

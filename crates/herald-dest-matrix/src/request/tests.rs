@@ -47,6 +47,19 @@ fn a_post_of_a_destination_taking_commands_names_those_that_press_its_buttons() 
     );
 }
 
+#[test]
+fn a_matrix_to_pill_in_told_text_is_its_text_alone_never_a_link() {
+    let pill = "[pill](https://matrix.to/#/@a:b)";
+    assert_eq!(
+        convert(pill, crate::matrix::MARKUP).html(),
+        Some("<p>pill</p>")
+    );
+    assert_ne!(
+        convert(pill, herald_core::Markup::HTML).html(),
+        Some("<p>pill</p>")
+    );
+}
+
 fn acts() -> Acts {
     let offered = |verb, snoozes| Offered {
         verb,

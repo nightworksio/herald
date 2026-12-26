@@ -46,10 +46,9 @@ pub(crate) const ROUTE: &[StandIn] = &[
 
 #[cfg(test)]
 mod tests {
-    use lunarlight_mail::{Address, Mailbox};
+    use lunarlight_mail::{Address, Mailbox, is_host_name};
 
     use super::*;
-    use crate::address::host_name;
 
     #[test]
     fn each_stand_in_is_an_address_or_a_domain_as_herald_writes_one() {
@@ -57,7 +56,7 @@ mod tests {
             for stand_in in DESTINATION.iter().chain(ROUTE) {
                 let value = (stand_in.value)(n);
                 if stand_in.key == "tenant" {
-                    assert!(host_name(&value), "{value}");
+                    assert!(is_host_name(&value), "{value}");
                 } else {
                     assert!(Address::parse(&value).is_ok(), "{value}");
                     assert!(Mailbox::parse_utf8(&value).is_ok(), "{value}");

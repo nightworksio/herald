@@ -1,5 +1,5 @@
 use herald_core::{
-    Announcement, Bullet, Chore, Declined, Delivery, Emphases, Entry, Escape, Features, Fences,
+    Announcement, Bullet, ChatProfile, Chore, Declined, Delivery, Entry, Escape, Features, Fences,
     Heading, Limits, Links, Markup, Measure, MentionStyle, PinLookups, Pins, Profile, ReadBack,
     Sent, Step, Threads, Waits, Wording,
 };
@@ -16,18 +16,13 @@ use crate::unpin::unpinned;
 
 /// Discord's Markdown: punctuation escaped, links bracketed, headings hashed.
 pub const MARKUP: Markup = Markup {
-    escape: Escape::Backslash,
-    links: Links::Bracketed,
-    heading: Heading::Hashes(3),
-    marks: Emphases {
-        emphasis: "*",
-        strong: "**",
-        strike: "~~",
-    },
-    fences: Fences::Labelled,
-    bullet: Bullet::Fixed("- "),
-    html: false,
-    pills: None,
+    chat: ChatProfile::new(Escape::Backslash, Links::Bracketed)
+        .heading(Heading::Hashes(3))
+        .emphasis("*")
+        .strong("**")
+        .strike("~~")
+        .fences(Fences::Labelled),
+    bullet: Bullet::Fixed,
 };
 
 /// The API herald speaks, at the version it was written against.

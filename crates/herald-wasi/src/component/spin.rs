@@ -1,29 +1,18 @@
 //! The databases Spin offers, through Lunarlight's Spin stores, and the
-//! models it runs, the application variables it holds and the secrets its
-//! key-value store keeps in pieces, through its own stable interfaces:
-//! Postgres, the variables and the key-value store in every Spin build,
-//! SQLite and the models in one with the `spin` feature.
+//! application variables it holds and the secrets its key-value store
+//! keeps in pieces, through its own stable interfaces: Postgres, the
+//! variables and the key-value store in every Spin build, SQLite in one
+//! with the `spin` feature.
 
-#[cfg(feature = "spin")]
-use std::future::{Future, ready};
-
-#[cfg(feature = "spin")]
-use herald_ports::Infer;
 use herald_ports::{BYTES, unbytes};
 #[cfg(feature = "spin")]
 use jiff::SignedDuration;
-#[cfg(feature = "spin")]
-use lunarlight_http::TooLong;
-#[cfg(feature = "spin")]
-use lunarlight_llm::{Error, Inference};
 use lunarlight_store::{Answer, Dialect, Sql, Statement, StoreError};
 #[cfg(feature = "spin")]
 use lunarlight_store_spin::SpinSqlite;
 use lunarlight_store_spin::{Quoting, SpinPostgres, SpinPostgresSql};
 
 use herald_pieces::{STORE, joined, spin_name};
-#[cfg(feature = "spin")]
-use herald_spin::llm;
 use herald_spin::{key_value, variables};
 
 /// A database Spin offers, kept by Lunarlight's Spin stores: an answer is
@@ -71,48 +60,6 @@ impl Sql for SpinSql {
             Self::Postgres(sql) => sql.transaction(statements).await?,
         };
         unbytes(answers, BYTES)
-    }
-}
-
-/// What Spin's `llm` interface is asked with but the most tokens: Spin's
-/// own defaults.
-#[cfg(feature = "spin")]
-const PARAMS: llm::InferencingParams = llm::InferencingParams {
-    max_tokens: 100,
-    repeat_penalty: 1.1,
-    repeat_penalty_last_n_token_count: 64,
-    temperature: 0.8,
-    top_k: 40,
-    top_p: 0.9,
-};
-
-/// What Spin's `llm` interface says of an inference that carries no
-/// prompt, the only input it takes.
-#[cfg(feature = "spin")]
-const UNPROMPTED: &str = "Spin's llm interface is handed a prompt alone";
-
-/// The models Spin runs beside herald, through its `llm` interface
-/// (ADR-0059).
-#[cfg(feature = "spin")]
-#[derive(Debug)]
-pub(super) struct SpinLlm;
-
-#[cfg(feature = "spin")]
-impl Infer for SpinLlm {
-    fn infer(&self, inference: &Inference) -> impl Future<Output = Result<Vec<u8>, Error>> + Send {
-        let most = inference.read_within().most_answer();
-        let params = llm::InferencingParams {
-            max_tokens: inference.most_tokens(),
-            ..PARAMS
-        };
-        let Some(prompt) = inference.prompt() else {
-            return ready(Err(inference.failed(UNPROMPTED)));
-        };
-        ready(match llm::infer(inference.model(), prompt, Some(params)) {
-            Ok(inferred) if inferred.text.len() > most => Err(TooLong::new(most).into()),
-            Ok(inferred) => Ok(inferred.text.into_bytes()),
-            Err(error) => Err(inference.failed(&format!("{error:?}"))),
-        })
     }
 }
 

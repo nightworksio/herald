@@ -16,13 +16,3 @@ pub struct Keys {
     /// A session token, where the credentials are temporary.
     pub session_token: Option<Secret<String>>,
 }
-
-/// Whether `region` is written as AWS writes a region's name: lowercase
-/// letters, digits and hyphens, from a letter.
-#[must_use]
-pub fn region(region: &str) -> bool {
-    region.starts_with(|first: char| first.is_ascii_lowercase())
-        && region
-            .bytes()
-            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
-}

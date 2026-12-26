@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use herald_core::{
     Cursor, Draft, Duration, Event, Glob, KEEP_MEMBERS, Kind, Listed, Listing, Owner, PACKAGE,
     PACKAGE_TYPE, Polled, ProjectName, RELEASE_LINK, Sandbox, SecretRef, Selection, Signal, Size,
-    Visibility, path_of_names, prerelease_version, status, versioned, web_url,
+    Visibility, api_url, path_of_names, prerelease_version, status, versioned,
 };
 use herald_kinds::{
     Bound, Call, Credential, Expand, Expanded, Fault, Host, Job, Permit, Poll, Polling, Remembers,
@@ -116,9 +116,10 @@ impl GhcrOptions {
                 self.owner
             ));
         }
-        if let Some(api) = self.api.as_ref().filter(|api| !web_url(api)) {
+        if let Some(api) = self.api.as_ref().filter(|api| !api_url(api)) {
             return Err(format!(
-                "\"{api}\" is not a web address; give GitHub's REST API, such as https://ghe.example/api/v3"
+                "{} is not a web address; give GitHub's REST API, such as https://ghe.example/api/v3",
+                herald_core::quoted_url(api)
             ));
         }
         if let Some(registry) = self

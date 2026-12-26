@@ -20,7 +20,7 @@ fn proved_at(envelope: &Value, created: Timestamp) -> Value {
     let unproved =
         proof::unproved(envelope, &herald_peers::keys::method(DOMAIN, &KEY), created).unwrap();
     let signature = fake_ed25519(&KEY, unproved.message());
-    proof::proved(&unproved, &signature).unwrap()
+    proof::proved(envelope.clone(), &unproved, &signature)
 }
 
 fn tombstone(identity: &str, created: Timestamp) -> Value {
@@ -44,7 +44,7 @@ fn relayed(envelope: &Value) -> Value {
     )
     .unwrap();
     let signature = fake_ed25519(&ORIGIN_KEY, unproved.message());
-    proof::proved(&unproved, &signature).unwrap()
+    proof::proved(envelope, &unproved, &signature)
 }
 
 fn holding(proofs: &[(&str, i64)]) -> Cursor {

@@ -14,9 +14,9 @@ use lunarlight_mail::vendors::{
     MOST_POSTMARK_RECIPIENTS, MOST_RESEND_BYTES, MOST_RESEND_TO, MOST_SES_BYTES,
     MOST_SES_RECIPIENTS, POSTMARK_API, RESEND_API,
 };
-use lunarlight_mail::{Address, Mailbox, Recipients};
+use lunarlight_mail::{Address, Mailbox, Recipients, is_host_name};
 
-use crate::address::{host_name, unparsed};
+use crate::address::unparsed;
 use crate::copies::Copying;
 use crate::email::{self, Addressing, Carrier, EMAIL, Email, UNCHECKED};
 use crate::gmail::{GMAIL, Gmail, Grant, SEND_SCOPE};
@@ -47,9 +47,6 @@ const SECRET_ACCESS_KEY: &str = "AWS_SECRET_ACCESS_KEY";
 
 /// The longest message stream id herald writes.
 const STREAM_MOST: usize = 256;
-
-/// The longest domain name (RFC 1035 §2.3.4: 255 bytes on the wire).
-pub(crate) const DOMAIN_MOST: usize = 253;
 
 /// The transports each key that is not every transport's belongs to.
 const SES_ONLY: &[Transport] = &[Transport::Ses];
@@ -529,7 +526,7 @@ impl DestinationOptions {
                 "an app signs in under its tenant; give its id or a domain of it, such as \
                  \"contoso.onmicrosoft.com\"",
             )),
-            Some(tenant) if tenant.len() > DOMAIN_MOST || !host_name(tenant) => {
+            Some(tenant) if !is_host_name(tenant) => {
                 faults.push(Fault::at(
                     "tenant",
                     "it is no tenant's id or domain; give one, such as \"contoso.onmicrosoft.com\"",
@@ -623,7 +620,7 @@ impl DestinationOptions {
                 "domain",
                 format!("{MAILGUN} sends as a domain; give it, such as \"mg.example.org\""),
             )),
-            Some(domain) if domain.len() > DOMAIN_MOST || !host_name(domain) => {
+            Some(domain) if !is_host_name(domain) => {
                 faults.push(Fault::at(
                     "domain",
                     "it is not a domain's name; give one, such as \"mg.example.org\"",

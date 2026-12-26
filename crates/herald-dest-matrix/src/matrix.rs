@@ -1,8 +1,7 @@
 use herald_core::status;
 use herald_core::{
-    Announcement, Bullet, Declined, Emphases, Entry, Escape, Facts, Features, Fences, Heading,
-    Limits, Links, Marker, Markup, Measure, MentionRoom, MentionStyle, PinLookups, Pins, Profile,
-    ReadBack, Sent, Step, Threads, Waits, Wording,
+    Announcement, Declined, Entry, Facts, Features, Limits, Marker, Markup, Measure, MentionRoom,
+    MentionStyle, PinLookups, Pins, Profile, ReadBack, Sent, Step, Threads, Waits, Wording,
 };
 use herald_ports::{Answering as _, Learned, Unread};
 use lunarlight_http::{Http, Request};
@@ -21,18 +20,8 @@ pub(crate) const MATRIX: &str = "Matrix";
 
 /// Matrix's HTML beside a plain body, its `matrix.to` pills never linked.
 pub const MARKUP: Markup = Markup {
-    escape: Escape::Neutral,
-    links: Links::Spelled,
-    heading: Heading::Bare,
-    marks: Emphases {
-        emphasis: "",
-        strong: "",
-        strike: "",
-    },
-    fences: Fences::None,
-    bullet: Bullet::Symbol('-'),
-    html: true,
-    pills: Some(MATRIX_TO),
+    chat: Markup::HTML.chat.mentions(&[MATRIX_TO]),
+    ..Markup::HTML
 };
 
 /// An answer read, a reason to stop with, or no answer at all.

@@ -370,8 +370,8 @@ impl OciOptions {
                 return Err((
                     "registry",
                     format!(
-                        "\"{}\" is not a web address; give the registry's base URL, such as https://registry.example",
-                        self.registry
+                        "{} is not a web address; give the registry's base URL, such as https://registry.example",
+                        herald_core::quoted_url(&self.registry)
                     ),
                 ));
             }
@@ -480,7 +480,8 @@ impl OciOptions {
             return Err((
                 "auth",
                 format!(
-                    "\"{auth}\" is not a web address naming no user; give the base URL of the registry's token service, such as https://auth.docker.io"
+                    "{} is not a web address naming no user; give the base URL of the registry's token service, such as https://auth.docker.io",
+                    herald_core::quoted_url(auth)
                 ),
             ));
         }
@@ -493,7 +494,8 @@ impl OciOptions {
             Some(blob) => Err((
                 "blobs",
                 format!(
-                    "\"{blob}\" is not a web address naming no user; give the base URL a blob is redirected to, such as https://cdn.registry.example"
+                    "{} is not a web address naming no user; give the base URL a blob is redirected to, such as https://cdn.registry.example",
+                    herald_core::quoted_url(blob)
                 ),
             )),
             None => Ok(()),

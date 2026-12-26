@@ -442,7 +442,7 @@ pub struct GithubApp {
 
 impl GithubApp {
     /// The REST API an App's tokens are minted at where `api` is absent.
-    pub const API: &str = "https://api.github.com";
+    pub const API: &str = herald_wire::github::API;
 }
 
 impl App {

@@ -22,7 +22,7 @@ use jiff::Timestamp;
 use lunarlight_clock::Clock;
 use lunarlight_crypto::Signer;
 use lunarlight_http::{Http, Request};
-use lunarlight_llm::BEDROCK_SERVICE;
+use lunarlight_llm::{BEDROCK_SERVICE, Infer as _};
 
 use crate::announce::Ports;
 use crate::merging::with_left;
@@ -211,8 +211,8 @@ async fn asked<H: Http>(
             sent.answers(&response).ok()
         }
         (Asked::Bound(bound), Asking::Bound(infer)) => {
-            let answered = infer.infer_boxed(bound.inference()).await.ok()?;
-            bound.answers(&answered).ok()
+            let answered = infer.infer(bound.inference()).await.ok()?;
+            Some(bound.answers(&answered))
         }
         (Asked::Sent(_) | Asked::Bound(_), _) => None,
     }

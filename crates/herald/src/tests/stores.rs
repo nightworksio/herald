@@ -535,7 +535,7 @@ fn written_as_an_app(permissions: &str) -> (Setup, World) {
             (
                 201,
                 format!(
-                    r#"{{"token":"ghs_variables","expires_at":"2099-01-01T00:00:00Z","permissions":{permissions},"repositories":[{{"name":"cli"}}]}}"#
+                    r#"{{"token":"ghs_variables","expires_at":"2099-01-01T00:00:00Z","permissions":{permissions},"repositories":[{{"id":1,"name":"cli","full_name":"cli/cli"}}]}}"#
                 ),
             ),
         );

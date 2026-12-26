@@ -643,7 +643,7 @@ fn what_no_request_can_be_signed_with_is_said_and_nothing_is_signed() {
         "headers": {},
         "isBase64Encoded": false,
     });
-    let region = "AWS_REGION is set, but it is no AWS region; write it with ASCII letters, digits and `-` alone, such as \"eu-west-1\"";
+    let region = "AWS_REGION is set, but it is no AWS region; write it as AWS names it, in lower-case ASCII letters, digits and `-`, such as \"eu-west-1\"";
     let endpoint = "AWS_ENDPOINT_URL_LAMBDA or AWS_ENDPOINT_URL names an endpoint for lambda, but it is not an http:// or https:// URL with a host; give the endpoint's base URL, such as \"http://localhost:8000\"";
     for ((name, value), told) in [
         (("AWS_REGION", Some("eu west")), region),

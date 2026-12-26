@@ -140,13 +140,9 @@ fn a_set_of_another_shape_or_instance_is_refused_by_what_is_wrong() {
 }
 
 fn statement(next: &KeySet, by: &Key) -> Value {
-    let ready = unproved(
-        &next.document(DOMAIN),
-        &method(DOMAIN, by),
-        jiff::Timestamp::UNIX_EPOCH,
-    )
-    .unwrap();
-    proved(&ready, &[7; SIGNATURE_LENGTH]).unwrap()
+    let document = next.document(DOMAIN);
+    let ready = unproved(&document, &method(DOMAIN, by), jiff::Timestamp::UNIX_EPOCH).unwrap();
+    proved(document, &ready, &[7; SIGNATURE_LENGTH])
 }
 
 #[test]

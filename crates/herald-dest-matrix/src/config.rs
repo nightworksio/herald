@@ -1,6 +1,6 @@
 use herald_core::{
-    AnswerButton, Answering, DestinationName, KeyForm, Markup, Pressed, Profile, Room, Scheme,
-    SecretRef, Signed, Symbols, Text, WaitOptions,
+    AnswerButton, Answering, DestinationName, Markup, Pressed, Profile, Room, SecretRef, Symbols,
+    Text, WaitOptions,
 };
 use herald_core::{allowed, status};
 use herald_kinds::{
@@ -12,6 +12,7 @@ use herald_ports::Boxed;
 use jiff::SignedDuration;
 use lunarlight_http::{Request, Response};
 use lunarlight_secret::{DynSecrets, Secret, SecretError};
+use lunarlight_webhook::{Scheme, vendors};
 
 use crate::held::Syncing;
 use crate::interact::{self, Heard, Interacting, accepted};
@@ -21,13 +22,7 @@ use crate::options::{DestinationOptions, RouteOptions, room_stand_in};
 use crate::setup::Setting;
 
 /// A homeserver's transaction: `Authorization: Bearer <hs_token>`.
-pub const SCHEME: Scheme = Scheme {
-    name: "matrix",
-    signed: Signed::Bearer {
-        header: "Authorization",
-    },
-    key: KeyForm::Bytes,
-};
+pub const SCHEME: Scheme<'static> = vendors::MATRIX_APPSERVICE;
 
 /// What a homeserver is answered for a call that went through.
 const EMPTY: &str = "{}";
@@ -308,7 +303,7 @@ impl Interacts for Interacting {
         accepted(response)
     }
 
-    fn posted(&self, endpoint: Endpoint) -> Option<Result<(Scheme, &str), &'static str>> {
+    fn posted(&self, endpoint: Endpoint) -> Option<Result<(Scheme<'static>, &str), &'static str>> {
         (endpoint == Endpoint::Pushed).then(|| {
             self.homeserver_token()
                 .map(|token| (SCHEME, token.expose().as_str()))

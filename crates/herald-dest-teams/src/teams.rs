@@ -1,7 +1,7 @@
 use std::fmt;
 
 use herald_core::{
-    Announcement, Bullet, Emphases, Entry, Escape, Facts, Features, Fences, Heading, Limits, Links,
+    Announcement, Bullet, ChatProfile, Entry, Escape, Facts, Features, Heading, Limits, Links,
     Markup, Measure, MentionRoom, MentionStyle, Pins, Profile, Sent, Step, Symbols, Threads, Waits,
 };
 use herald_ports::{Answered as _, Answering as _, Base, Unread};
@@ -19,18 +19,12 @@ use crate::request::request;
 /// written bold, code as plain text, no strike and no HTML (ADR-0093;
 /// <https://learn.microsoft.com/en-us/microsoftteams/platform/task-modules-and-cards/cards/cards-format>).
 pub const MARKUP: Markup = Markup {
-    escape: Escape::Backslash,
-    links: Links::Shown,
-    heading: Heading::Wrapped("**"),
-    marks: Emphases {
-        emphasis: "_",
-        strong: "**",
-        strike: "",
-    },
-    fences: Fences::None,
-    bullet: Bullet::Fixed("- "),
-    html: false,
-    pills: None,
+    chat: ChatProfile::new(Escape::Backslash, Links::Shown)
+        .heading(Heading::Wrapped("**"))
+        .emphasis("_")
+        .strong("**")
+        .targets_as_written(),
+    bullet: Bullet::Fixed,
 };
 
 /// The most bytes a message to a Workflows webhook holds: 28 KB, read as

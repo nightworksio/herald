@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex};
 
-use herald_ports::{Binding, DynInfer, Infer};
-use lunarlight_llm::{Error, Inference};
+use herald_ports::Binding;
+use lunarlight_llm::{Answer, DynInfer, Error, Infer, Inference};
 
 use super::*;
 
@@ -52,11 +52,10 @@ struct Runs {
 }
 
 impl Infer for Runs {
-    async fn infer(&self, inference: &Inference) -> Result<Vec<u8>, Error> {
+    async fn infer(&self, inference: &Inference) -> Result<Answer, Error> {
         self.asked.lock().unwrap().push(inference.clone());
-        self.answer
-            .map(|answer| answer.as_bytes().to_vec())
-            .ok_or_else(|| inference.failed("down"))
+        let answer = self.answer.ok_or_else(|| inference.failed("down"))?;
+        inference.read(answer.as_bytes())
     }
 }
 
@@ -111,7 +110,7 @@ fn a_model_its_host_runs_is_asked_through_the_binding_it_was_given() {
     let reached = connected(&config, &signing(), &script)
         .bind(|name, binding| {
             bound_to.push((name.to_owned(), format!("{binding:?}")));
-            Ok::<Arc<dyn DynInfer>, ()>(match binding {
+            Ok::<Arc<dyn DynInfer + Send>, ()>(match binding {
                 Binding::SpinLlm => Arc::new(spin.clone()),
                 Binding::WorkersAi(_) => Arc::new(ai.clone()),
             })

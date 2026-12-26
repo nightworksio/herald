@@ -406,7 +406,7 @@ mod conformance {
         assert_eq!(
             pollster::block_on(Dynamodb::reached(&StoreOptions::default(), &secrets)).err(),
             Some(
-                "AWS_REGION is set, but it is no AWS region; write it with ASCII letters, digits and `-` alone, such as \"eu-west-1\""
+                "AWS_REGION is set, but it is no AWS region; write it as AWS names it, in lower-case ASCII letters, digits and `-`, such as \"eu-west-1\""
                     .to_owned()
             )
         );

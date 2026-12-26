@@ -45,21 +45,6 @@ pub fn unparsed(error: &Error) -> String {
     }
 }
 
-/// Whether `text` is a host name: labels of letters, digits and hyphens, none
-/// starting or ending with a hyphen, joined by single dots (RFC 1123 §2.1,
-/// RFC 5321 §4.1.2 `Domain`).
-pub(crate) fn host_name(text: &str) -> bool {
-    text.split('.').all(|label| {
-        !label.is_empty()
-            && label.len() <= MOST_LABEL
-            && !label.starts_with('-')
-            && !label.ends_with('-')
-            && label
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
-    })
-}
-
 /// The mailbox `text` writes, for a reader of the config, its address
 /// beyond ASCII checked as the config loads: why it is none, without
 /// repeating it, otherwise.

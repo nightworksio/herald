@@ -1,11 +1,10 @@
 use lunarlight_crypto::Hash;
-use lunarlight_json::Kind;
+use lunarlight_json::{Integers, Kind, canonical};
 use lunarlight_signature::multibase;
 use lunarlight_signature::proof::{PROOF, SIGNATURE_LENGTH, Shape};
 use serde_json::{Map, json};
 
 use super::*;
-use crate::jcs::canonical;
 
 const KEY_ID: &str = "https://herald.example/.well-known/herald#z6Mkkey";
 
@@ -38,8 +37,16 @@ fn options() -> Value {
 fn the_message_is_the_hash_of_the_proof_options_with_the_object_s_context_then_of_the_object() {
     let ready = unproved(&event(), KEY_ID, at());
     let expected = [
-        Hash::Sha256.digest(canonical(&options()).unwrap_or_default().as_bytes()),
-        Hash::Sha256.digest(canonical(&event()).unwrap_or_default().as_bytes()),
+        Hash::Sha256.digest(
+            canonical(&options(), Integers::Exact)
+                .unwrap_or_default()
+                .as_bytes(),
+        ),
+        Hash::Sha256.digest(
+            canonical(&event(), Integers::Exact)
+                .unwrap_or_default()
+                .as_bytes(),
+        ),
     ]
     .concat();
     assert_eq!(ready.map(|ready| ready.message().to_vec()), Ok(expected));
@@ -59,14 +66,14 @@ fn a_proved_object_carries_its_assertion_made_at_its_second_and_its_signature_in
     if let Some(members) = expected.as_object_mut() {
         members.insert(PROOF.to_owned(), proof);
     }
-    assert_eq!(proved(&ready, &SIGNATURE).ok(), Some(expected));
+    assert_eq!(proved(event(), &ready, &SIGNATURE), expected);
 }
 
 #[test]
 fn a_shown_proof_names_its_key_and_the_same_message_it_was_made_over() {
     for document in [event(), json!({ "identity": "x", "n": 1.5 })] {
         let ready = unproved(&document, KEY_ID, at()).unwrap();
-        let shown = shown(&proved(&ready, &SIGNATURE).unwrap()).unwrap();
+        let shown = shown(&proved(document, &ready, &SIGNATURE)).unwrap();
         assert_eq!(shown.method(), KEY_ID);
         assert_eq!(shown.created(), Some("2023-02-24T23:36:38Z"));
         assert_eq!(shown.signature(), SIGNATURE);
@@ -77,7 +84,7 @@ fn a_shown_proof_names_its_key_and_the_same_message_it_was_made_over() {
 #[test]
 fn proving_again_replaces_the_proof_the_object_carried() {
     let first = unproved(&event(), KEY_ID, at()).unwrap();
-    let proved = proved(&first, &SIGNATURE).unwrap();
+    let proved = proved(event(), &first, &SIGNATURE);
     assert_eq!(
         unproved(&proved, KEY_ID, at()).map(|again| again.message().to_vec()),
         Ok(first.message().to_vec())

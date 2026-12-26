@@ -1,105 +1,87 @@
 use lunarlight_markdown::chat;
-pub use lunarlight_markdown::chat::{Escape, Fences, Links, Measure};
+pub use lunarlight_markdown::chat::{
+    Escape, Fences, Heading, Links, Measure, Profile as ChatProfile,
+};
 
 use crate::symbols::Symbols;
 
-/// The markup a destination renders, as data: how its text is escaped,
-/// how links, headings, emphasis, code and list items are written, and
-/// whether HTML is written beside a plain body.
+/// The markup a destination renders, as data: Lunarlight's chat profile of
+/// it, and whether its list items take the bullet a config sets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Markup {
-    /// How text is escaped, and inline code written.
-    pub escape: Escape,
-    /// How a link is written.
-    pub links: Links,
-    /// How a heading is written.
-    pub heading: Heading,
-    /// The marks around emphasis, strong text and struck text.
-    pub marks: Emphases,
-    /// How a code block is fenced.
-    pub fences: Fences,
+    /// How text is escaped and Markdown written, with Lunarlight's own
+    /// characters for tasks and rules.
+    pub chat: chat::Profile<'static>,
     /// How a list item without a number starts.
     pub bullet: Bullet,
-    /// Whether HTML is written beside the plain body.
-    pub html: bool,
-    /// The prefix of links that mention rather than lead somewhere, which
-    /// are never kept as links.
-    pub pills: Option<&'static str>,
 }
 
 impl Markup {
-    /// The markup as Lunarlight writes it, with `symbols` where it has
-    /// none of its own; a piece no part holds is cut rather than refused.
-    /// A markup that escapes entities writes its mentions in angle
-    /// brackets, which it escapes, so it breaks no sigil.
+    /// Plain text: nothing escaped, each link spelled out, a list item
+    /// after `-` or the bullet a config sets.
+    pub const PLAIN: Self = Self {
+        chat: chat::Profile::new(Escape::Neutral, Links::Spelled),
+        bullet: Bullet::Symbol('-'),
+    };
+
+    /// Plain text with the same text as HTML beside it.
+    pub const HTML: Self = Self {
+        chat: Self::PLAIN.chat.html(),
+        ..Self::PLAIN
+    };
+
+    /// The markup with `symbols` where it has none of its own.
     #[must_use]
-    pub fn chat(&self, symbols: Symbols) -> chat::Profile {
-        let heading = match self.heading {
-            Heading::Hashes(most) => chat::Heading::Hashes(most),
-            Heading::Wrapped(mark) => chat::Heading::Wrapped(mark.to_owned()),
-            Heading::Bare => chat::Heading::Bare,
-        };
-        let bullet = match self.bullet {
-            Bullet::Fixed(marker) => marker.to_owned(),
-            Bullet::Symbol(bullet) => format!("{} ", symbols.bullet.unwrap_or(bullet)),
-        };
-        let mut profile = chat::Profile::new(self.escape, self.links)
-            .heading(heading)
-            .fences(self.fences)
-            .bullet(&bullet)
-            .tasks(&symbols.done.to_string(), &symbols.todo.to_string())
-            .rule(&symbols.rule.to_string().repeat(3))
+    pub fn spelled(&self, symbols: Symbols) -> Spelled {
+        Spelled {
+            chat: self.chat,
+            bullet: match self.bullet {
+                Bullet::Fixed => None,
+                Bullet::Symbol(bullet) => Some(format!("{} ", symbols.bullet.unwrap_or(bullet))),
+            },
+            done: symbols.done.to_string(),
+            todo: symbols.todo.to_string(),
+            rule: symbols.rule.to_string().repeat(3),
+        }
+    }
+}
+
+/// A markup with the characters a config sets where it has none of its own.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Spelled {
+    chat: chat::Profile<'static>,
+    bullet: Option<String>,
+    done: String,
+    todo: String,
+    rule: String,
+}
+
+impl Spelled {
+    /// The markup as Lunarlight writes it; a piece no part holds is cut
+    /// rather than refused. A markup that escapes entities writes its
+    /// mentions in angle brackets, which it escapes, so it breaks no sigil.
+    #[must_use]
+    pub fn profile(&self) -> chat::Profile<'_> {
+        let mut profile = self
+            .chat
+            .tasks(&self.done, &self.todo)
+            .rule(&self.rule)
             .last_resort(chat::LastResort::Cut);
-        if !self.marks.emphasis.is_empty() {
-            profile = profile.emphasis(self.marks.emphasis);
+        if let Some(bullet) = &self.bullet {
+            profile = profile.bullet(bullet);
         }
-        if !self.marks.strong.is_empty() {
-            profile = profile.strong(self.marks.strong);
-        }
-        if !self.marks.strike.is_empty() {
-            profile = profile.strike(self.marks.strike);
-        }
-        if let Some(pills) = self.pills {
-            profile = profile.mentions(pills);
-        }
-        if self.html {
-            profile = profile.html();
-        }
-        if self.escape == Escape::Entities {
+        if profile.escape() == Escape::Entities {
             profile = profile.sigils(&[]);
         }
         profile
     }
 }
 
-/// How a heading is written.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Heading {
-    /// Behind as many hashes as its level, at most this many.
-    Hashes(u8),
-    /// Between these marks.
-    Wrapped(&'static str),
-    /// As plain text.
-    Bare,
-}
-
-/// The marks around emphasis, strong text and struck text; an empty mark
-/// writes none.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Emphases {
-    /// Around emphasis.
-    pub emphasis: &'static str,
-    /// Around strong text.
-    pub strong: &'static str,
-    /// Around struck text.
-    pub strike: &'static str,
-}
-
 /// How a list item without a number starts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Bullet {
-    /// With this marker, whatever the symbols say.
-    Fixed(&'static str),
+    /// As the chat profile writes it, whatever the symbols say.
+    Fixed,
     /// With the symbols' bullet, else this one.
     Symbol(char),
 }
@@ -516,71 +498,41 @@ pub(crate) mod fixtures {
     //! Each destination's markup as its own crate writes it, for the core's
     //! tests.
 
-    use super::{Bullet, Emphases, Escape, Fences, Heading, Links, Markup};
+    use super::{Bullet, Escape, Fences, Heading, Links, Markup, chat::Profile};
 
     pub(crate) const DISCORD: Markup = Markup {
-        escape: Escape::Backslash,
-        links: Links::Bracketed,
-        heading: Heading::Hashes(3),
-        marks: Emphases {
-            emphasis: "*",
-            strong: "**",
-            strike: "~~",
-        },
-        fences: Fences::Labelled,
-        bullet: Bullet::Fixed("- "),
-        html: false,
-        pills: None,
+        chat: Profile::new(Escape::Backslash, Links::Bracketed)
+            .heading(Heading::Hashes(3))
+            .emphasis("*")
+            .strong("**")
+            .strike("~~")
+            .fences(Fences::Labelled),
+        bullet: Bullet::Fixed,
     };
 
     pub(crate) const SLACK: Markup = Markup {
-        escape: Escape::Entities,
-        links: Links::Piped,
-        heading: Heading::Wrapped("*"),
-        marks: Emphases {
-            emphasis: "_",
-            strong: "*",
-            strike: "~",
-        },
-        fences: Fences::Bare,
+        chat: Profile::new(Escape::Entities, Links::Piped)
+            .heading(Heading::Wrapped("*"))
+            .emphasis("_")
+            .strong("*")
+            .strike("~")
+            .fences(Fences::Bare),
         bullet: Bullet::Symbol('•'),
-        html: false,
-        pills: None,
     };
 
-    pub(crate) const PLAIN: Markup = Markup {
-        escape: Escape::Neutral,
-        links: Links::Spelled,
-        heading: Heading::Bare,
-        marks: Emphases {
-            emphasis: "",
-            strong: "",
-            strike: "",
-        },
-        fences: Fences::None,
-        bullet: Bullet::Symbol('-'),
-        html: false,
-        pills: None,
-    };
+    pub(crate) const PLAIN: Markup = Markup::PLAIN;
 
     pub(crate) const MATRIX: Markup = Markup {
-        html: true,
-        pills: Some("https://matrix.to/"),
-        ..PLAIN
+        chat: Markup::HTML.chat.mentions(&["https://matrix.to/"]),
+        ..Markup::HTML
     };
 
     pub(crate) const TEAMS: Markup = Markup {
-        escape: Escape::Backslash,
-        links: Links::Shown,
-        heading: Heading::Wrapped("**"),
-        marks: Emphases {
-            emphasis: "_",
-            strong: "**",
-            strike: "",
-        },
-        fences: Fences::None,
-        bullet: Bullet::Fixed("- "),
-        html: false,
-        pills: None,
+        chat: Profile::new(Escape::Backslash, Links::Shown)
+            .heading(Heading::Wrapped("**"))
+            .emphasis("_")
+            .strong("**")
+            .targets_as_written(),
+        bullet: Bullet::Fixed,
     };
 }

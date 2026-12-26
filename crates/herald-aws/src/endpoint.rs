@@ -1,5 +1,5 @@
 use herald_core::Address;
-use lunarlight_aws::dns_suffix;
+use lunarlight_aws::{dns_suffix, is_region};
 
 /// The base URL of `service`'s own endpoint in `region`, in the region's
 /// partition.
@@ -9,16 +9,12 @@ pub fn endpoint(service: &str, region: &str) -> String {
 }
 
 /// Why no request for `region` can be signed, where none can: a region is
-/// named with ASCII letters, digits and `-` alone, as a signature's scope
-/// holds it and the signer takes it (ADR-0143).
+/// named as `lunarlight_aws::is_region` reads one, as the signer takes it
+/// (ADR-0143).
 #[must_use]
 pub fn region_refused(region: &str) -> Option<&'static str> {
-    let named = !region.is_empty()
-        && region
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-');
-    (!named).then_some(
-        "it is no AWS region; write it with ASCII letters, digits and `-` alone, such as \"eu-west-1\"",
+    (!is_region(region)).then_some(
+        "it is no AWS region; write it as AWS names it, in lower-case ASCII letters, digits and `-`, such as \"eu-west-1\"",
     )
 }
 
@@ -123,7 +119,7 @@ mod tests {
         assert_eq!(
             region_refused("eu_west_1"),
             Some(
-                "it is no AWS region; write it with ASCII letters, digits and `-` alone, such as \"eu-west-1\""
+                "it is no AWS region; write it as AWS names it, in lower-case ASCII letters, digits and `-`, such as \"eu-west-1\""
             )
         );
     }
