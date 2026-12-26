@@ -329,6 +329,84 @@ fn a_message_not_read_whole_names_no_bump_whatever_the_title_does() {
     }
 }
 
+/// Three of Dependabot's messages for a group of one update, as herald's
+/// own history holds them, each with the package it moves and how far.
+const ONE_UPDATE: [(&str, &str, BumpSize); 3] = [
+    (
+        "build(deps): Bump actions/setup-node\n\nBumps the actions group with 1 update: [actions/setup-node](https://github.com/actions/setup-node).\n\n\nUpdates `actions/setup-node` from 7.1.0 to 7.2.0\n- [Release notes](https://github.com/actions/setup-node/releases)\n\n---\nupdated-dependencies:\n- dependency-name: actions/setup-node\n  dependency-version: 7.2.0\n  dependency-type: direct:production\n  update-type: version-update:semver-minor\n  dependency-group: actions\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>",
+        "actions/setup-node",
+        BumpSize::Minor,
+    ),
+    (
+        "build(deps): Bump crate-ci/typos\n\nBumps the actions group with 1 update: [crate-ci/typos](https://github.com/crate-ci/typos).\n\n\nUpdates `crate-ci/typos` from 1.52.2 to 1.53.0\n- [Release notes](https://github.com/crate-ci/typos/releases)\n- [Changelog](https://github.com/crate-ci/typos/blob/main/CHANGELOG.md)\n\n---\nupdated-dependencies:\n- dependency-name: crate-ci/typos\n  dependency-version: 1.53.0\n  dependency-type: direct:production\n  update-type: version-update:semver-minor\n  dependency-group: actions\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>",
+        "crate-ci/typos",
+        BumpSize::Minor,
+    ),
+    (
+        "build(deps-dev): Bump wrangler in /deploy/tools in the npm group\n\nBumps the npm group in /deploy/tools with 1 update: [wrangler](https://github.com/cloudflare/workers-sdk/tree/HEAD/packages/wrangler).\n\n\nUpdates `wrangler` from 4.169.0 to 4.169.1\n- [Release notes](https://github.com/cloudflare/workers-sdk/releases)\n\n---\nupdated-dependencies:\n- dependency-name: wrangler\n  dependency-version: 4.169.1\n  dependency-type: direct:development\n  update-type: version-update:semver-patch\n  dependency-group: npm\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>",
+        "wrangler",
+        BumpSize::Patch,
+    ),
+];
+
+#[test]
+fn a_group_of_one_update_is_read_whole_though_its_subject_names_no_version() {
+    for (message, package, step) in ONE_UPDATE {
+        assert_eq!(
+            proposed(message, None),
+            Some(vec![sizing(package, Some(step))]),
+            "{package}"
+        );
+    }
+}
+
+#[test]
+fn a_subject_that_names_one_package_is_refused_where_anything_else_disagrees() {
+    let subject = "Bump serde";
+    let text = "Updates `serde` from 1.0.1 to 1.0.2";
+    let patch = entry("serde", "1.0.2", "patch");
+    let hyper = entry("hyper", "2.0.0", "major");
+    let titled = Some(vec![sizing("serde", Some(BumpSize::Patch))]);
+    for (what, message) in [
+        ("the metadata alone", dependabot(subject, "", &patch)),
+        (
+            "metadata of another package",
+            dependabot(subject, text, &hyper),
+        ),
+        (
+            "a second package in the metadata",
+            dependabot(subject, text, &format!("{patch}{hyper}")),
+        ),
+        (
+            "a second package in the text",
+            dependabot(
+                subject,
+                &format!("{text}\nUpdates `hyper` from 1.0.0 to 2.0.0"),
+                &patch,
+            ),
+        ),
+        (
+            "a sentence of another package that is not read",
+            dependabot(subject, &format!("{text}\nUpdates `hyper` to"), &patch),
+        ),
+        (
+            "a body that declares a second update",
+            dependabot(
+                subject,
+                &format!("Bumps the npm group with 2 updates.\n\n{text}"),
+                &patch,
+            ),
+        ),
+    ] {
+        assert_eq!(proposed(&message, titled.clone()), None, "{what}");
+    }
+    assert_eq!(
+        proposed(&dependabot(subject, text, &patch), None),
+        titled,
+        "the text and the metadata agree"
+    );
+}
+
 #[test]
 fn a_package_moves_by_the_larger_of_what_its_metadata_and_its_versions_say() {
     let said = |from: &str, to: &str, entry: &str| {
