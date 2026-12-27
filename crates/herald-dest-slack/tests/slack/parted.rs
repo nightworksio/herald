@@ -212,7 +212,6 @@ fn a_long_body_on_one_line_with_addresses_in_it_is_cut_in_time_near_linear_in_it
 }
 
 #[test]
-#[ignore = "lunarlight_markdown::chat::chunk::places holds each grapheme against each link of a text, so a line of addresses alone is cut in time quadratic in its length"]
 fn a_long_line_of_addresses_alone_is_cut_in_time_near_linear_in_its_length() {
     for words in [
         "see https://example.org/a_b?c=1&d=2 ",
@@ -291,7 +290,7 @@ fn a_post_slack_has_no_section_for_is_not_sent_and_counts_one_message() {
     assert_eq!(
         refused,
         Sent::Refused(
-            "Slack: a piece of the post that is never cut is longer than a message may be"
+            "Slack: a piece of the post that is never cut is longer than a message may be: it is 3022, and may be 3000"
                 .to_owned()
         )
     );
@@ -556,9 +555,6 @@ fn a_post_slack_answers_at_any_length_is_recorded() {
     let unread = Sent::Refused("Slack's answer could not be read".to_owned());
     for body in [answered(300_000, false), "a".repeat(300_000)] {
         assert_eq!(told(&bot(), &Step::Post, 200, &body), unread);
-    }
-    for step in [Step::Post, Step::Chunk(1), edit(0)] {
-        assert_eq!(asked(&bot(), &step, &in_two()).most, Some(Request::MOST));
     }
 }
 

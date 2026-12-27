@@ -67,31 +67,21 @@ fn a_request_goes_to_the_webhook_with_its_query_whole() {
             SecretText::plain(format!("{UNADDRESSED}{rest}")),
         )
     };
-    let shown = |rest: &str, buttons: bool| {
-        let request = addressed(&hook(), request(rest), buttons).unwrap();
-        (request.url.redacted(), request.url.expose().to_string())
-    };
-    for (rest, buttons, query) in [
-        ("?wait=true", false, "?wait=true"),
-        ("/messages/1", false, "/messages/1"),
-        ("/messages/1", true, "/messages/1?with_components=true"),
-        (
-            "/messages/1?thread_id=2",
-            true,
-            "/messages/1?thread_id=2&with_components=true",
-        ),
+    for query in [
+        "?wait=true",
+        "/messages/1",
+        "/messages/1?thread_id=2&with_components=true",
     ] {
+        let sent = addressed(&hook(), request(query)).unwrap().url;
+        assert_eq!(sent.redacted(), format!("[REDACTED:HOOK]{query}"));
         assert_eq!(
-            shown(rest, buttons),
-            (
-                format!("[REDACTED:HOOK]{query}"),
-                format!("https://discord.com/api/webhooks/1/x{query}")
-            )
+            sent.expose().to_string(),
+            format!("https://discord.com/api/webhooks/1/x{query}")
         );
     }
     let elsewhere = Request::new(Method::Post, SecretText::plain("https://other.example/x"));
     assert_eq!(
-        addressed(&hook(), elsewhere, false).unwrap_err(),
+        addressed(&hook(), elsewhere).unwrap_err(),
         Untaken::Unwritten(ELSEWHERE.to_owned())
     );
     let thread =

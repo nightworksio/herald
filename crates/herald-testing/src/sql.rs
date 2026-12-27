@@ -67,10 +67,8 @@ mod tests {
 
     #[test]
     fn each_transaction_gets_the_next_answer_and_is_kept() {
-        let sql = ScriptedSql::default().answering(Ok(vec![Answer {
-            rows: vec![vec![Value::Integer(1)]],
-            changed: 0,
-        }]));
+        let sql =
+            ScriptedSql::default().answering(Ok(vec![Answer::rows(vec![vec![Value::Integer(1)]])]));
         let statement = Statement::query("SELECT 1", vec![]);
         let answer = pollster::block_on(sql.transaction(vec![statement.clone()])).unwrap();
         assert_eq!(answer[0].rows, [[Value::Integer(1)]]);

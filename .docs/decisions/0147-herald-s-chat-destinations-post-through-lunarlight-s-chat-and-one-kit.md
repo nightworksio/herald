@@ -42,8 +42,8 @@ what, the buttons that act, and what the ledger records.
 | --- | --- | --- |
 | JSON members of a card; a preview's headers | sorted; `User-Agent` before `Content-Type` | Lunarlight's order |
 | a part whose card passes 28 KB (80 KB for the bot) | refused | cut into more messages |
-| a title and links that alone pass it | refused, naming both sizes | refused: "Microsoft Teams: a piece of the post that is never cut is longer than a message may be" |
-| a link longer than 512 characters, or past 25 buttons | a button | shown under the text as a link |
+| a title and links that alone pass it | refused, naming both sizes | refused: "Microsoft Teams: a piece of the post that is never cut is longer than a message may be: it is …, and may be …" |
+| a link past 25 buttons | a button | shown under the text as a link |
 | a button's URL holding a character no URL holds | written as given | percent-encoded |
 | a `*`, `~`, `` ` ``, `[` or `]` in the text of a link shown under the post | as written | escaped, so it shows as it is |
 | a scheme written `HTTPS:` in a post's link | written as given | lower case |
@@ -112,8 +112,10 @@ what, the buttons that act, and what the ledger records.
 | an answer with `M_LIMIT_EXCEEDED` under a status other than 429 | refused | a wait |
 | a redaction's transaction | `{key}.redact.{part}.{digest of the event}` | Lunarlight's, drawn from the event; a redaction retried across the upgrade is sent again, which removes nothing more |
 | the room's pinned events in a success that cannot be read whole: not JSON, `pinned` no list, an entry no text, or a member named twice | read as none or in part, so a pin wrote over the pins others made | refused: "the homeserver's list of the room's pinned events could not be read, so herald changes no pin in it" |
+| the room's pinned events answered with 404 and no `M_NOT_FOUND`, as by what is no homeserver | read as none | refused as any other 404 |
+| each page of `read_back` | one request, for 100 events | up to seven, for 15 events each, so a page is read however long its events are |
 | a page of the room's timeline that cannot be read: not JSON, no `chunk`, a member named twice, or nested deeper than 64 | read as none, so an announcement could be posted again | refused: "Matrix's answer could not be read" |
-| a page of the room's timeline past 4 MiB, the room's pinned events past 64 KiB (some 1,400 pins), or an earlier pin's event past 64 KiB as the homeserver gives it | read, up to 32 MiB | not read, as no answer: no pin is changed and the step is taken again |
+| a page of the room's timeline past 4 MiB, or the room's pinned events past 1 MiB (some 22,000 pins) | read, up to 32 MiB | not read, as no answer: no pin is changed and the step is taken again |
 | an event of the bot's own with no `body`, or whose id is not one Matrix gives | read back | not read; herald writes neither |
 | a pinned event that carries the route's mark and no post's marker | unpinned as the route's | kept; herald writes both marks |
 | an earlier pin that is no event id | looked up; an empty one or a dot segment refused the unpin | passed over, unasked |
@@ -132,7 +134,7 @@ what, the buttons that act, and what the ledger records.
 | a channel's name in a post's text, such as `#general` | plain text Slack may link to the channel | plain text Slack leaves as it is |
 | an edit | `unfurl_links` and `unfurl_media` sent, no `metadata` | neither sent; the post's own marks sent again as its `metadata` |
 | a scheme written `HTTPS:` in a post's link | written as given | lower case |
-| a post's link longer than a section's 3,000 characters | sent, past what Slack documents a section to hold | refused: "Slack: a piece of the post that is never cut is longer than a message may be" |
+| a post's link longer than a section's 3,000 characters | sent, past what Slack documents a section to hold | refused: "Slack: a piece of the post that is never cut is longer than a message may be: it is …, and may be …" |
 | a post with a blank title | a blank title | the project's name |
 | a title holding a tab or a run of spaces | as written | one space; none at either end |
 | a member named twice | mentioned twice | mentioned once |
@@ -173,8 +175,8 @@ The owner accepted every difference above on 2026-12-26.
   that only mentions members, a preview that names a webhook's secret in
   place of its URL, and a cut made before a bot has its token; on Discord, a
   forum post named apart from its title, a button's id naming a project
-  outside ASCII, a webhook's edit that keeps its buttons, the server a
-  channel is in, and a line told as a message or a reply; on Matrix, a line
+  outside ASCII, the server a channel is in, and a line told as a message
+  or a reply; on Matrix, a line
   told in a post's thread, the commands a member sends and herald's answers
   to them, a redaction under herald's own transaction, and messages that
   mention whom a post has no room for; on Slack, a preview that names a
@@ -182,15 +184,6 @@ The owner accepted every difference above on 2026-12-26.
   a project's name, the confirm dialog of a button that acts, a line told in
   a post's thread, the commands and presses members send and herald's
   answers to them, and Socket Mode.
-- On Matrix, herald checks that the room's pinned events it read are the
-  whole list before it writes the list back, as Lunarlight reads a list it
-  cannot read as one with no pins; and it reads past a page of the
-  timeline that holds no event while the homeserver names a page before
-  it.
 - On Slack, herald counts a message as its own by its app beside its bot
   (ADR-0011), as Lunarlight reads the bot alone: it asks `bots.info` for the
   app, and keeps of each page Lunarlight reads the messages that name it.
-- Slack's answer to a message repeats the message, and Lunarlight reads 64
-  KiB of an answer; herald reads the whole and hands Lunarlight whether
-  Slack took it and its timestamp, so a post is recorded however long its
-  answer is.

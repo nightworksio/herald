@@ -29,7 +29,7 @@ fn read_back(events: &[String]) -> BTreeMap<String, Response> {
         answer(r#"{"user_id":"@herald:matrix.example"}"#),
     );
     keyed.insert(
-        format!("{CLIENT}/messages?dir=b&limit=100"),
+        format!("{CLIENT}/messages?dir=b&limit=15"),
         answer(&format!(r#"{{"chunk":[{}]}}"#, events.join(","))),
     );
     keyed.insert(

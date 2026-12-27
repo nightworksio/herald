@@ -9,6 +9,7 @@ use herald_chat::{Cuts, Untaken, linked, post, web};
 use herald_core::{Announcement, AnswerButton, Profile, Wording, mention_label};
 use lunarlight_chat::{
     Button, Error, MOST_BUTTONS, MOST_MENTION_NAME_CHARS, Mention, Post, Style, Target, Thread,
+    Vendor,
 };
 use serde_json::{Map, Value, json};
 
@@ -89,7 +90,7 @@ fn posted(announcement: &Announcement, offers: Offers<'_>) -> Result<Post, Error
         post(announcement)?,
         &announcement.buttons,
         &Wording::default(),
-        MOST_BUTTONS.saturating_sub(acting.len()),
+        (Vendor::Teams, MOST_BUTTONS.saturating_sub(acting.len())),
     );
     if let Some(link) = &announcement.link
         && announcement.buttons.is_empty()

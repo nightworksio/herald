@@ -234,7 +234,7 @@ fn a_matrix_route_keeps_no_thread_chores_and_its_room_lists_no_threads() {
             200,
             r#"{"user_id":"@herald:matrix.example"}"#,
         ),
-        ("/messages?dir=b&limit=100", 200, page.as_str()),
+        ("/messages?dir=b&limit=15", 200, page.as_str()),
     ]);
     let read = pollster::block_on(reached.read(&cut_short).entry(&key, &marker));
     let Err(herald_ports::MarkersError::Unreadable { reason }) = read else {

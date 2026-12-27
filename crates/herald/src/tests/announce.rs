@@ -498,7 +498,7 @@ fn on_actions_each_secret_is_masked_as_the_exact_value_the_runner_reads_back() {
         (
             "100% \r carriage\nline %0A literal",
             '\r',
-            &["100% \r carriage", "line %0A literal"],
+            &["100% ", " carriage", "line %0A literal"],
         ),
     ];
     for (value, dropped, lines) in cases {

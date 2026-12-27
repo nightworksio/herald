@@ -73,14 +73,13 @@ fn uncached(answered: &Answered) {
 
 #[test]
 fn a_store_token_runs_herald_s_statements_in_the_worker_s_database() {
-    let world = keeping(ScriptedSql::default().answering(Ok(vec![Answer {
-        rows: vec![vec![
+    let world = keeping(
+        ScriptedSql::default().answering(Ok(vec![Answer::rows(vec![vec![
             Value::Text("{}".to_owned()),
             Value::Text("e".to_owned()),
             Value::Integer(4),
-        ]],
-        changed: 0,
-    }])));
+        ]])])),
+    );
     let body = asked(READ);
     let answered = world.answer(&posted(&BEARER, &body));
     assert_eq!(

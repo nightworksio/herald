@@ -1,7 +1,7 @@
 //! The `[merge_queues.<name>]` table the wizard writes into herald.toml,
 //! in place of the one of that name, every other line kept as it was.
 
-use lunarlight_config::toml::Value;
+use lunarlight_toml::Value;
 
 use crate::edited::{put, read, table, tabled};
 

@@ -6,7 +6,7 @@ use std::io::Write;
 use std::path::Path;
 
 use herald_core::Lines;
-use lunarlight_config::toml::Value;
+use lunarlight_toml::Value;
 use tokio::io::AsyncBufRead;
 
 use crate::asking::Asking;

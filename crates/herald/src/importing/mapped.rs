@@ -7,9 +7,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use herald_core::Signal;
-use lunarlight_config::Toml;
-use lunarlight_config::toml::Value;
 use lunarlight_redact::reference::{MOST_BYTES, MOST_WORD_BYTES};
+use lunarlight_toml::Toml;
+use lunarlight_toml::Value;
 
 use crate::edited::{inline, listed, put, secret, table, tabled, text};
 

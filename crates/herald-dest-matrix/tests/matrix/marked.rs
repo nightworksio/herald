@@ -8,6 +8,7 @@ use herald_dest_matrix::{Matrix, MatrixMarkers, RouteOptions};
 use herald_ports::{Markers, MarkersError};
 use herald_testing::ScriptedHttp;
 use herald_testing::sample::{announcement, marker};
+use lunarlight_chat::MOST_ANSWER_BYTES;
 use lunarlight_http::{Headers, Response};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
@@ -131,6 +132,27 @@ fn a_post_carries_the_very_marks_a_released_herald_writes_and_finds() {
 }
 
 #[test]
+fn a_page_of_read_back_reaches_a_hundred_events_back_though_a_homeserver_sends_fifteen_at_a_time() {
+    let read = |others: usize| {
+        let one_page = matrix().reading_back(ReadBack::new(1).unwrap());
+        let others = (0..others).map(|_| page(&[], Some("t1")));
+        let post = page(&[event("$post", &content(MARKS))], None);
+        let answers = std::iter::once(whoami())
+            .chain(others)
+            .chain([post, pinned(&json!([]))])
+            .collect();
+        let http = ScriptedHttp::new(answers);
+        let markers = MatrixMarkers::new(&one_page, &http);
+        let entry = pollster::block_on(markers.entry(&announcement().key, &marker()));
+        let timeline = |(_, path): &(&str, String)| path.ends_with("/messages");
+        let pages = http.called().iter().filter(|call| timeline(call)).count();
+        (entry.unwrap().is_some(), pages)
+    };
+    assert_eq!(read(6), (true, 7));
+    assert_eq!(read(7), (false, 7));
+}
+
+#[test]
 fn a_post_a_released_herald_made_is_found_with_its_thread_and_its_pin() {
     let timeline = [
         event("$second", &reply()),
@@ -171,7 +193,7 @@ fn a_page_that_holds_nothing_is_read_past_while_the_room_may_hold_more() {
     let held = found(vec![
         page(&[], Some("t1")),
         page(&timeline, None),
-        answer(404, "{}"),
+        answer(404, r#"{"errcode":"M_NOT_FOUND"}"#),
     ]);
     assert_eq!(held.unwrap(), Some(posted()));
     assert_eq!(found(vec![page(&[], None)]).unwrap(), None);
@@ -236,7 +258,7 @@ fn a_room_whose_pins_cannot_be_read_keeps_them() {
         r#"{"pinned":["$other",7]}"#,
         r#"{"pinned":null}"#,
         r#"{"pinned":[],"pinned":["$other"]}"#,
-        &json!({ "pinned": [" ".repeat(65_536)] }).to_string(),
+        &json!({ "pinned": [" ".repeat(MOST_ANSWER_BYTES)] }).to_string(),
     ];
     for unread in unreadable {
         for step in [Step::Pin, Step::Unpin, Step::Delete(0)] {

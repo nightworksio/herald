@@ -52,7 +52,7 @@ impl Identity {
         let asked = get(
             slack,
             BOTS_INFO,
-            &format!("bot={}", unreserved(account.id())),
+            &format!("bot={}", unreserved(account.id().unwrap_or_default())),
         );
         let app = reading
             .asked(asked, |response| {

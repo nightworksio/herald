@@ -19,7 +19,7 @@
     {
       "request": {
         "method": "GET",
-        "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/messages?dir=b&limit=100",
+        "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/messages?dir=b&limit=15",
         "headers": {
           "Authorization": "Bearer [REDACTED:HERALD_MATRIX_TOKEN]",
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
@@ -209,7 +209,7 @@
     {
       "request": {
         "method": "GET",
-        "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/messages?dir=b&limit=100",
+        "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/messages?dir=b&limit=15",
         "headers": {
           "Authorization": "Bearer [REDACTED:HERALD_MATRIX_TOKEN]",
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
@@ -245,7 +245,7 @@
     {
       "request": {
         "method": "GET",
-        "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/messages?dir=b&limit=100",
+        "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/messages?dir=b&limit=15",
         "headers": {
           "Authorization": "Bearer [REDACTED:HERALD_MATRIX_TOKEN]",
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
@@ -299,7 +299,7 @@
     {
       "request": {
         "method": "GET",
-        "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/messages?dir=b&limit=100",
+        "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/messages?dir=b&limit=15",
         "headers": {
           "Authorization": "Bearer [REDACTED:HERALD_MATRIX_TOKEN]",
           "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"

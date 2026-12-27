@@ -3,7 +3,7 @@
 
 use std::fmt;
 
-use herald_core::{Declined, ReadBack, Sent, Waits};
+use herald_core::{Declined, Sent, Waits};
 use herald_ports::{Answering as _, Learned, MarkersError, Unread};
 use lunarlight_chat::{Account, Cursor, Error, Found, Kind, Page, Target};
 use lunarlight_http::{Http, IdempotencyKeyError, Request, Response};
@@ -137,8 +137,8 @@ pub struct Reading<'a, H: ?Sized> {
     pub http: &'a H,
     /// How long it waits where the vendor names no wait.
     pub waits: Waits,
-    /// How many pages of a listing it reads.
-    pub read_back: ReadBack,
+    /// How many pages of a listing, as the vendor sends them, it reads.
+    pub pages: usize,
     /// Whom the bot's token names, once it was asked.
     pub account: &'a Learned<Account>,
     /// What is said where the vendor names no account for the token.
@@ -174,7 +174,7 @@ impl<H: Http + ?Sized> Reading<'_, H> {
             .asked(target.whoami()?, |response| {
                 match target.read_whoami(response) {
                     Err(error) if error.reason() == Kind::BadId => Ok(None),
-                    read => read.map(Some),
+                    read => read.map(|account| account.id().is_some().then_some(account)),
                 }
             })
             .await?
@@ -196,7 +196,7 @@ impl<H: Http + ?Sized> Reading<'_, H> {
     ) -> Result<Vec<Found>, Stopped> {
         let mut messages = Vec::new();
         let mut from = None;
-        for _ in 0..self.read_back.get() {
+        for _ in 0..self.pages {
             let page = self.asked(list(from.as_ref())?, &read).await?;
             let Listed { found, next } = page.into();
             from = next.filter(|_| !found.iter().any(&sought));

@@ -4,35 +4,14 @@
 
 use herald_chat::{Reading, Stopped};
 use herald_core::{Announcement, Facts, Marker, PinLookups, Sent, status};
-use herald_ports::Answered as _;
 use lunarlight_chat::{Pins, Posted, Target, Vendor};
-use lunarlight_http::{Http, Response};
-use serde::Deserialize;
-use serde_json::Value;
+use lunarlight_http::Http;
 
 use crate::target::once;
 
 /// Why no pin is changed: what the homeserver says is pinned is not the
 /// whole of a list.
 const UNREAD: &str = "the homeserver's list of the room's pinned events could not be read, so herald changes no pin in it";
-
-/// The content of the room's pinned events.
-#[derive(Deserialize)]
-struct Pinned {
-    #[serde(default)]
-    pinned: Vec<String>,
-}
-
-/// Whether `pins`, read from `response`, are every event it says is pinned;
-/// a room that never pinned one has no list.
-fn complete(pins: &Pins, response: &Response) -> bool {
-    response.status == status::NOT_FOUND
-        || serde_json::from_slice::<Value>(response.whole())
-            .ok()
-            .filter(Value::is_object)
-            .and_then(|read| Pinned::deserialize(read).ok())
-            .is_some_and(|listed| listed.pinned == pins.events())
-}
 
 /// The route's room and its pins, read and written through `reading`.
 pub(crate) struct Pinning<'a, H: ?Sized> {
@@ -46,8 +25,10 @@ impl<H: Http + ?Sized> Pinning<'_, H> {
     pub(crate) async fn held(&self) -> Result<Pins, Stopped> {
         self.reading
             .asked(self.target.pins()?, |response| {
-                let pins = self.target.read_pins(response)?;
-                Ok(complete(&pins, response).then_some(pins))
+                match self.target.read_pins(response) {
+                    Err(_) if response.succeeded() => Ok(None),
+                    read => read.map(Some),
+                }
             })
             .await?
             .ok_or_else(|| Stopped::Told(Sent::Refused(UNREAD.to_owned())))

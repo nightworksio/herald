@@ -68,7 +68,8 @@ struct Answered {
     answers: Vec<WiredAnswer>,
 }
 
-/// What one statement answered, as a response's body carries it.
+/// What one statement answered, as a response's body carries it: its rows
+/// without the names of their columns, as herald reads each by its place.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct WiredAnswer {
@@ -150,6 +151,7 @@ impl TryFrom<Answer> for WiredAnswer {
 impl From<WiredAnswer> for Answer {
     fn from(answer: WiredAnswer) -> Self {
         Self {
+            names: Vec::new(),
             rows: answer
                 .rows
                 .into_iter()

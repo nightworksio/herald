@@ -16,23 +16,20 @@ fn laid_out(layout: Value) -> Result<Vec<Answer>, lunarlight_store::StoreError> 
         Answer::default(),
         Answer::default(),
         Answer::default(),
-        Answer {
-            rows: vec![vec![layout]],
-            changed: 0,
-        },
+        Answer::rows(vec![vec![layout]]),
     ])
 }
 
 fn rows(rows: Vec<Vec<Value>>) -> Result<Vec<Answer>, lunarlight_store::StoreError> {
-    Ok(vec![Answer { rows, changed: 0 }])
+    Ok(vec![Answer::rows(rows)])
 }
 
 fn changed(counts: &[u64]) -> Result<Vec<Answer>, lunarlight_store::StoreError> {
     Ok(counts
         .iter()
         .map(|&changed| Answer {
-            rows: vec![],
             changed,
+            ..Answer::default()
         })
         .collect())
 }
@@ -186,10 +183,7 @@ fn a_write_or_removal_reads_what_the_database_changed() {
             changed(&[1]),
             Ok(vec![
                 Answer::default(),
-                Answer {
-                    rows: vec![vec![Value::Integer(9)]],
-                    changed: 0,
-                },
+                Answer::rows(vec![vec![Value::Integer(9)]]),
             ]),
             changed(&[1, 0]),
             changed(&[0, 0]),

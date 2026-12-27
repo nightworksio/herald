@@ -11,10 +11,10 @@ use std::path::Path;
 
 use herald_core::Lines;
 use herald_sources_forge::Forge;
-use lunarlight_config::Toml;
-use lunarlight_config::toml::Value;
 use lunarlight_redact::Learned;
 use lunarlight_secret::Secret;
+use lunarlight_toml::Toml;
+use lunarlight_toml::Value;
 use tokio::io::{AsyncBufRead, AsyncBufReadExt as _};
 
 use self::hooks::{Held, Holding, Reading, Scope};

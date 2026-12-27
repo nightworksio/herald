@@ -25,6 +25,7 @@ lunarlight-secret.workspace = true
 lunarlight-socket.workspace = true
 lunarlight-store.workspace = true
 lunarlight-store-postgres.workspace = true
+lunarlight-store-postgres-dialect.workspace = true
 lunarlight-store-sqlite.workspace = true
 tokio = { workspace = true, features = ["io-util", "net", "rt", "sync", "time"] }
 

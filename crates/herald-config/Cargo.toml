@@ -58,7 +58,7 @@ herald-store-postgres.workspace = true
 herald-store-repo-variables.workspace = true
 herald-store-sqlite.workspace = true
 lunarlight-pace.workspace = true
-lunarlight-store.workspace = true
+lunarlight-store-postgres-dialect.workspace = true
 
 [lints]
 workspace = true

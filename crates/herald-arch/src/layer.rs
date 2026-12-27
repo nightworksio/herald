@@ -273,6 +273,7 @@ const STORES: &[&str] = &[
     "lunarlight-secret",
     "lunarlight-store",
     "lunarlight-store-dynamodb",
+    "lunarlight-store-postgres-dialect",
     "schemars",
     "serde",
     "serde_json",

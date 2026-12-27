@@ -34,6 +34,7 @@ fn a_transaction_is_one_request_carrying_its_statements_and_reads_back_each_answ
     assert_eq!(
         answers,
         [Answer {
+            names: Vec::new(),
             rows: vec![
                 vec![
                     Value::Text("{}".to_owned()),
@@ -124,6 +125,7 @@ fn a_refusal_a_body_that_is_no_answer_or_a_short_answer_is_the_database_unavaila
 fn the_endpoint_runs_herald_s_statements_in_one_transaction_and_answers_each() {
     let sql = ScriptedSql::default().answering(Ok(vec![
         Answer {
+            names: vec!["record".to_owned(), "etag".to_owned(), "version".to_owned()],
             rows: vec![vec![
                 Value::Text("{}".to_owned()),
                 Value::Null,
@@ -132,6 +134,7 @@ fn the_endpoint_runs_herald_s_statements_in_one_transaction_and_answers_each() {
             changed: 0,
         },
         Answer {
+            names: Vec::new(),
             rows: Vec::new(),
             changed: 1,
         },

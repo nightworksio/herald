@@ -2,8 +2,8 @@
 //! revoked keys added to `[federation] revoked`, every other line kept as
 //! it was.
 
-use lunarlight_config::Toml;
-use lunarlight_config::toml::Value;
+use lunarlight_toml::Toml;
+use lunarlight_toml::Value;
 
 use crate::edited::{listed, put, read, tabled, untabled};
 
