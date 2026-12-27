@@ -163,8 +163,11 @@ impl Default for Outbound {
 
 #[cfg(test)]
 mod tests {
+    use std::future::ready;
     use std::time::Duration;
 
+    use lunarlight_egress::Egress;
+    use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response};
     use lunarlight_secret::SecretText;
 
     use super::*;
@@ -220,6 +223,28 @@ mod tests {
         assert_eq!(small.public().body, 1024);
         assert_eq!(Outbound::BODY_MOST, 128 << 20);
         assert_eq!(brisk.public().total, SignedDuration::from_secs(2));
+    }
+
+    /// A server that answers every request it is sent.
+    struct Answers;
+
+    impl Http for Answers {
+        fn send(&self, _: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
+            ready(Ok(Response::new(204, Headers::new(), Vec::new())))
+        }
+    }
+
+    #[test]
+    fn a_base_of_one_label_is_reached_as_a_container_s_name_is() {
+        let asked = |outward| {
+            let policy = Policy::STANDARD.outward(outward);
+            let client = Egress::hosted(Answers, policy).unwrap();
+            let url = SecretText::plain("https://db/api");
+            pollster::block_on(client.send(Request::new(Method::Get, url)))
+        };
+        let configured = Outbound::STANDARD.policy().outward;
+        assert_eq!(asked(configured).unwrap().status, 204);
+        assert!(asked(Outward::NamesUnchecked).is_err());
     }
 
     #[test]
