@@ -7,7 +7,9 @@ use herald_records::{Blob, RecordBackend, RecordStore, Wrote};
 use herald_wire::github::{self, GITHUB};
 use herald_wire::{SourceError, github_app};
 use jiff::Timestamp;
-use lunarlight_forge::{Error, Kind, Limits, Listed, Repository, Variable, VariableOptions};
+use lunarlight_forge::{
+    Error, GITHUB_VARIABLES_PAGE, Kind, Limits, Listed, Repository, Variable, VariableOptions,
+};
 use lunarlight_http::{Flow, Http, Request, Response, Step, run};
 use lunarlight_secret::Secret;
 
@@ -194,8 +196,10 @@ fn held(variable: &Variable) -> Result<&str, StoreError> {
 
 impl<H: Http> VariableRecords<'_, H> {
     /// The repository, asked with what the writer gives now, a listing of
-    /// it read within `limits`.
+    /// it read within `limits`, by pages of as many variables as GitHub
+    /// lists on one: a full page is told by that, and is not the last.
     async fn repository(&self, limits: Limits) -> Result<Repository, StoreError> {
+        let limits = limits.page(GITHUB_VARIABLES_PAGE);
         let variables = &self.variables;
         let token = self.writer.token().await?;
         github_app::reached(&variables.api, &token)
