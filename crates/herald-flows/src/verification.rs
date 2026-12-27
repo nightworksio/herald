@@ -268,11 +268,13 @@ pub async fn activity_verified<V: Verifier, H: Http, K: Keyring>(
         headers: &headers,
         body,
     };
-    let signed = inbox(addressed.audience, bounds)
+    let (signed, delivery) = inbox(addressed.audience, bounds)
         .check(delivery, &At(now))
+        .and_then(|signed| {
+            let name = signed_as(&signed, addressed, &headers)?;
+            Ok((signed, name))
+        })
         .map_err(|error| untaken(error, bounds))?;
-    let delivery =
-        signed_as(&signed, addressed, &headers).map_err(|error| untaken(error, bounds))?;
     let named = signed.key_id();
     let unkept = |error: StoreError| Rejected::Unkept {
         reason: error.to_string(),
