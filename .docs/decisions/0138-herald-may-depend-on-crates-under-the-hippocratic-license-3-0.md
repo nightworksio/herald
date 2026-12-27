@@ -1,6 +1,6 @@
 # ADR-0138: herald may depend on crates under the Hippocratic License 3.0
 
-**Status:** Accepted; extends [ADR-0007](0007-secrets-stay-out-of-reach-and-every-inbound-request-is-verified-first.md) decision 6; decision 2, for Lunarlight's crates, amended in place on 2026-12-10 by [ADR-0143](0143-herald-takes-lunarlight-components-behind-its-own-apis.md)
+**Status:** Superseded by [ADR-0152](0152-herald-links-crates-under-permissive-licences-alone.md); extended [ADR-0007](0007-secrets-stay-out-of-reach-and-every-inbound-request-is-verified-first.md) decision 6; decision 2, for Lunarlight's crates, amended in place on 2026-12-10 by [ADR-0143](0143-herald-takes-lunarlight-components-behind-its-own-apis.md)
 **Date:** 2026-12-07
 
 ## Context
