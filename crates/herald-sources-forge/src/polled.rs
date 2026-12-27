@@ -20,7 +20,7 @@ use crate::packages::{Asking, PackageList, Packaging, merged, packaged_of};
 use crate::paging::{Back, Before, Further, Held, Stamp, back, once};
 use crate::pulls;
 use crate::runs;
-use crate::tags::{Listed, Pointed};
+use crate::tags::Listed;
 use crate::wire::{ForgeTag, tag_event};
 use crate::{Forge, Origin, Signals, Token};
 
@@ -185,46 +185,15 @@ impl Releases {
     }
 
     /// The tag `listed`, read in full through `http` where its listing
-    /// leaves something out.
+    /// names it alone.
     async fn read(&self, http: &(dyn DynHttp + '_), listed: Listed) -> Result<ForgeTag, Unpolled> {
-        let (forge, token) = (self.origin.forge(), self.token.as_ref());
-        let read = match listed {
+        let name = match listed {
             Listed::Read(tag) => return Ok(tag),
-            Listed::Referenced(name) => {
-                let reference = self
-                    .ask(http, self.origin.reference_request(&name, token)?)
-                    .await?;
-                match forge.pointed(&reference).map_err(Unpolled::unread)? {
-                    Pointed::Tag(sha) => {
-                        let object = self
-                            .ask(http, self.origin.tag_object_request(&sha, token)?)
-                            .await?;
-                        forge
-                            .tag_object(&object, None)
-                            .map(|tag| ForgeTag { name, ..tag })
-                    }
-                    Pointed::Commit(sha) => {
-                        let commit = self
-                            .ask(http, self.origin.commit_request(&sha, token)?)
-                            .await?;
-                        forge.committed(&commit, &name)
-                    }
-                }
-            }
-            Listed::Annotated {
-                name,
-                object,
-                message,
-            } => {
-                let object = self
-                    .ask(http, self.origin.tag_object_request(&object, token)?)
-                    .await?;
-                forge
-                    .tag_object(&object, message)
-                    .map(|tag| ForgeTag { name, ..tag })
-            }
+            Listed::Named(name) => name,
         };
-        read.map_err(Unpolled::unread)
+        let asked = self.origin.tag(&name, self.token.as_ref());
+        let what = self.origin.forge().api().tag;
+        Ok(crate::asked::found(http, what, asked).await?.into())
     }
 
     /// The releases listing whose first page is `first`, the answer to the
@@ -359,7 +328,7 @@ impl Releases {
                     parse,
                 };
                 let (names, cut) = graphed.names(http, (read_before, &seen)).await?;
-                (names.into_iter().map(Listed::Referenced).collect(), cut)
+                (names.into_iter().map(Listed::Named).collect(), cut)
             }
             Tags::Listed { answer, url, dated } => {
                 let path = self.origin.tags_path();
@@ -466,13 +435,6 @@ pub async fn tag_event_of(
         .ask(&http, origin.repository_request(token)?)
         .await?;
     let repository = forge.repository(&described).map_err(Unpolled::unread)?;
-    let listed = match forge {
-        Forge::GitHub => Listed::Referenced(tag.to_owned()),
-        Forge::GitLab | Forge::Forgejo => {
-            let answer = releases.ask(&http, origin.tag_request(tag, token)?).await?;
-            forge.tag(tag, &answer).map_err(Unpolled::unread)?
-        }
-    };
     let page = repository.page.as_deref().ok_or_else(|| {
         Unpolled::Unreadable(format!(
             "{} names no web page of the repository",
@@ -481,7 +443,7 @@ pub async fn tag_event_of(
     })?;
     let origin = origin.described(&described).map_err(Unpolled::unreadable)?;
     let url = forge.tag_page(page, tag);
-    let read = releases.read(&http, listed).await?;
+    let read = releases.read(&http, Listed::Named(tag.to_owned())).await?;
     tag_event(forge.api().tags, &repository, (read, url), rule)
         .map(|event| event.from_origin(origin))
         .map_err(Unpolled::unreadable)

@@ -245,7 +245,7 @@ fn a_forgejo_owner_s_activity_feed_names_the_members_that_published_a_release_or
         activity(10, "commit_repo", 5),
         activity(8, PUBLISH_RELEASE, 6),
     ];
-    let http = ScriptedHttp::new(vec![answer(&feed, "\"f2\"")]);
+    let http = ScriptedHttp::new(vec![answer(&feed, "\"f2\""), answer(&[], "")]);
     assert_eq!(
         fed(&http, (Owner::Organization, true), Some(&last(9))),
         Ok(Changed::Named {
@@ -258,12 +258,19 @@ fn a_forgejo_owner_s_activity_feed_names_the_members_that_published_a_release_or
     );
     assert_eq!(
         http.asked(),
-        [(
-            "https://codeberg.org/api/v1/orgs/forgejo/activities/feeds?limit=50".to_owned(),
-            Some("\"e1\"".to_owned())
-        )]
+        [
+            (
+                "https://codeberg.org/api/v1/orgs/forgejo/activities/feeds?limit=50".to_owned(),
+                Some("\"e1\"".to_owned())
+            ),
+            (
+                "https://codeberg.org/api/v1/orgs/forgejo/activities/feeds?limit=50&page=2"
+                    .to_owned(),
+                None
+            )
+        ]
     );
-    let http = ScriptedHttp::new(vec![answer(&feed, "\"f2\"")]);
+    let http = ScriptedHttp::new(vec![answer(&feed, "\"f2\""), answer(&[], "")]);
     let Ok(Changed::Named { ids, .. }) = fed(&http, (Owner::User, false), Some(&last(9))) else {
         panic!("the feed reaches back");
     };

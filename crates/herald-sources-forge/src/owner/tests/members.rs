@@ -114,11 +114,8 @@ fn a_member_file_on_the_forge_is_asked_raw_at_its_reference_on_each_forge() {
             assert!(said.contains("it names nothing the forge has"), "{said}");
         }
         for sha in ["..", ".", ""] {
-            assert!(origin.tag_request(sha, None).is_err());
-            assert!(origin.reference_request(sha, None).is_err());
+            assert!(origin.tag(sha, None).is_err());
             assert!(origin.release_request(sha, None).is_err());
-            assert!(origin.commit_request(sha, None).is_err());
-            assert!(origin.tag_object_request(sha, None).is_err());
         }
         assert_eq!(request.url.redacted(), url);
         let headers: Vec<(&str, String)> = request

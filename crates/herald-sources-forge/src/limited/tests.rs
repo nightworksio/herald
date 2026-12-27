@@ -110,7 +110,7 @@ fn gitlab_s_limit_is_a_429_resetting_when_its_ratelimit_headers_say() {
         ],
         PRIMARY,
     );
-    assert_eq!(said(Forge::GitLab, &github_s), None);
+    assert_eq!(said(Forge::GitLab, &github_s), Some(resetting("5m")));
     assert_eq!(
         said(
             Forge::GitLab,
@@ -121,10 +121,10 @@ fn gitlab_s_limit_is_a_429_resetting_when_its_ratelimit_headers_say() {
 }
 
 #[test]
-fn forgejo_s_limit_is_a_429_or_a_403_asking_to_wait_and_no_header_of_another_forge() {
+fn forgejo_s_limit_is_a_429_or_a_403_asking_to_wait_or_with_no_request_left() {
     let waiting = answer(429, &[("Retry-After", "7")], "");
     assert_eq!(said(Forge::Forgejo, &waiting), Some(resetting("7s")));
-    let unsaid_reset = answer(
+    let reset = answer(
         429,
         &[
             DATE,
@@ -133,7 +133,7 @@ fn forgejo_s_limit_is_a_429_or_a_403_asking_to_wait_and_no_header_of_another_for
         ],
         "",
     );
-    assert_eq!(said(Forge::Forgejo, &unsaid_reset), Some(unsaid()));
+    assert_eq!(said(Forge::Forgejo, &reset), Some(resetting("5m")));
     assert_eq!(
         said(Forge::Forgejo, &answer(403, &[("Retry-After", "7")], "")),
         Some(resetting("7s"))
@@ -143,7 +143,7 @@ fn forgejo_s_limit_is_a_429_or_a_403_asking_to_wait_and_no_header_of_another_for
         &[("X-RateLimit-Remaining", "0"), ("RateLimit-Remaining", "0")],
         PRIMARY,
     );
-    assert_eq!(said(Forge::Forgejo, &spent), None);
+    assert_eq!(said(Forge::Forgejo, &spent), Some(unsaid()));
 }
 
 #[test]
@@ -231,4 +231,10 @@ fn a_github_graphql_200_carrying_errors_with_no_request_left_or_a_wait_is_a_rate
         ),
         None
     );
+}
+
+#[test]
+fn a_403_asking_to_wait_in_words_no_client_reads_is_a_refusal() {
+    let unread = answer(403, &[("Retry-After", "a while")], DENIED);
+    assert_eq!(said(Forge::GitHub, &unread), None);
 }
