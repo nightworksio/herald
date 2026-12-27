@@ -85,6 +85,15 @@ fn the_scripted_database_passes_sending_each_statement_as_its_database_writes_it
 }
 
 #[test]
+fn a_database_that_names_its_columns_passes() {
+    let mut named = kept();
+    if let Ok(answers) = &mut named[0] {
+        answers[4].names = vec!["k".to_owned(), "n".to_owned(), "t".to_owned()];
+    }
+    assert_eq!(run(named), Ok(()));
+}
+
+#[test]
 fn a_database_that_breaks_its_promises_is_refused() {
     let mut stale = kept();
     stale[0] = Ok(vec![

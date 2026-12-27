@@ -89,7 +89,7 @@ export function host(vars) {
       const stub = {
         async transaction(asked) {
           return {
-            answers: asked.map((statement, index) => ({ rows: [statement.params], changed: index })),
+            answers: asked.map((statement, index) => ({ names: statement.params.map((_, at) => `c${at}`), rows: [statement.params], changed: index })),
           };
         },
       };
