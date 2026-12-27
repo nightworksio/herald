@@ -167,7 +167,7 @@ impl Announcing<'_> {
         let (target, message) = self.hooked_message(part)?;
         let request = target.edit(&*self.thread()?, at(part), &message)?;
         Ok(Asked {
-            request: addressed(url, self.edited(request, part == 0)?)?,
+            request: addressed(url, request)?,
             target,
             reads: Reads::Message { opens: false },
         })
