@@ -671,9 +671,6 @@ fn stored(config: &Config, layer: &Layer, findings: &mut Findings) {
     if let Some(note) = config.store.note() {
         findings.notes.push(note.to_owned());
     }
-    findings
-        .notes
-        .extend(config.store.needs().map(ToOwned::to_owned));
     findings.notes.extend(config.store.writes_with());
 }
 

@@ -76,7 +76,7 @@ impl StoreConfig for StoreOptions {
         self.secrets().to_vec()
     }
 
-    fn needs(&self) -> Option<&'static str> {
+    fn note(&self) -> Option<&'static str> {
         Some(REACHED)
     }
 
@@ -123,8 +123,7 @@ mod tests {
                 "AWS_SESSION_TOKEN"
             ]
         );
-        assert_eq!(options.note(), None);
-        assert_eq!(options.needs(), Some(REACHED));
+        assert_eq!(options.note(), Some(REACHED));
         assert!(options.keeps(RecordKind::Notes));
         assert_eq!(options.kept_by(RecordKind::Notes), None);
         assert!(!options.reads_posts());

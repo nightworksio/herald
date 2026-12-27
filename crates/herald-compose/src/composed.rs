@@ -193,10 +193,7 @@ where
             .in_repository(host.var(GITHUB_REPOSITORY).as_deref());
         let kind = keeping.run(uses);
         let missed = host.missed().unwrap_or_default();
-        let log = log
-            .missing(missed.clone())
-            .unfilled(unfilled)
-            .starting(crate::told::needing(&config));
+        let log = log.missing(missed.clone()).unfilled(unfilled);
         let records = match keeping {
             Keeping::Stored(hosting) => {
                 let opener = Opener::new(

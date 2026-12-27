@@ -206,21 +206,13 @@ fn a_release_is_announced_once_through_a_dynamodb_table() {
     ] {
         setup.vars.insert(name.to_owned(), value.to_owned());
     }
-    let needs = "herald keeps its records in DynamoDB: every herald must reach the table in one region, or it must be a global table with multi-Region strong consistency (MRSC); over any other global table, two in different regions can each think they were first, and post the same announcement twice\n";
     let first = herald(&setup, &world, &ANNOUNCE);
     assert_eq!(
         (first.code, first.out.as_str(), first.err.as_str()),
-        (
-            DONE,
-            format!("{needs}releases: announced (post)\n").as_str(),
-            ""
-        )
+        (DONE, "releases: announced (post)\n", "")
     );
     let again = herald(&setup, &world, &ANNOUNCE);
-    assert_eq!(
-        again.out,
-        format!("{needs}releases: already announced; nothing sent\n")
-    );
+    assert_eq!(again.out, "releases: already announced; nothing sent\n");
     assert!(!world.state.lock().unwrap().items.is_empty());
 }
 

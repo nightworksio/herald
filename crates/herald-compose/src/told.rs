@@ -60,13 +60,6 @@ pub fn configured(config: &herald_config::Config) -> Told {
     ))
 }
 
-/// What must hold of where `config` keeps its records that herald cannot
-/// see, where its store names anything, for a run to say as it starts.
-#[must_use]
-pub fn needing(config: &herald_config::Config) -> Option<Told> {
-    config.store.needs().map(Told::info)
-}
-
 /// What a run heard as it went, as a `debug` line: a request by its
 /// method, host, answer and time, never its path or query; a route that
 /// passed over an event of a public repository by the key of its filter
