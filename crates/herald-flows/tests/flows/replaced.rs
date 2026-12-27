@@ -299,7 +299,7 @@ fn a_reposted_post_that_landed_unrecorded_is_read_back_never_posted_twice() {
         r#"{{"chunk":[{{"type":"m.room.message","sender":"@herald:matrix.example","event_id":"$two","content":{}}}]}}"#,
         sent[0]
     );
-    keyed.insert(format!("{CLIENT}/messages?dir=b&limit=100"), answer(&event));
+    keyed.insert(format!("{CLIENT}/messages?dir=b&limit=15"), answer(&event));
     let resumed = held(&[(CLIENT, "invite")], (&alerts(false), keyed), &[]);
     round(&config(true), &store, &resumed, later);
     assert_eq!(

@@ -1,11 +1,10 @@
-use herald_chat::{Listed, Stopped};
+use herald_chat::Stopped;
 use herald_core::{Entry, Facts, Key, Marker, Step};
 use herald_ports::{MarkedThread, Markers, MarkersError};
-use lunarlight_chat::{Cursor, Error, Found, Posted};
-use lunarlight_http::{Http, Response};
+use lunarlight_chat::{Found, Posted};
+use lunarlight_http::Http;
 
 use crate::matrix::Matrix;
-use crate::read::{json, text};
 use crate::target::placed;
 
 /// A Matrix room read back for the markers herald's own messages carry
@@ -37,10 +36,7 @@ impl<'a, H: Http> MatrixMarkers<'a, H> {
         let own = reading
             .messages(
                 |from| target.history(&account, from),
-                |response| {
-                    let page = target.read_history(&account, response)?;
-                    Ok::<_, Error>(continued(page.into(), response))
-                },
+                |response| target.read_history(&account, response),
                 carries,
             )
             .await?;
@@ -60,16 +56,6 @@ impl<'a, H: Http> MatrixMarkers<'a, H> {
             .await?
             .holds(post);
         Ok(Some((post.clone(), replies, pinned)))
-    }
-}
-
-/// `page`, read from `response`, and the page after it, which the
-/// homeserver names by `end` for as long as the room may hold more, however
-/// few of its events the page holds.
-fn continued(page: Listed, response: &Response) -> Listed {
-    Listed {
-        next: text(&json(response), "end").map(Cursor::new),
-        ..page
     }
 }
 

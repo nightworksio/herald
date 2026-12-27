@@ -3,11 +3,10 @@
 
 use herald_chat::{Untaken, kept, sent};
 use herald_core::{Announcement, Declined, Entry, Facts, NO_PART, Sent, Step, Waits};
-use herald_ports::{Answered as _, Answering as _, Credential, Unread};
-use lunarlight_chat::{Act, MOST_ANSWER_BYTES, Posted, Target, Vendor};
+use herald_ports::{Answering as _, Credential, Unread};
+use lunarlight_chat::{Act, Posted, Target, Vendor};
 use lunarlight_http::{Http, Request, Response};
 use lunarlight_secret::{Secret, SecretText};
-use serde::{Deserialize, Serialize};
 
 use crate::post::{offering, thread};
 use crate::request::{cannot, webhook_cannot};
@@ -34,33 +33,9 @@ pub(crate) fn posted(entry: &Entry) -> Result<Posted, Untaken> {
     recorded(entry.message(&Step::Post).ok_or(NO_POST)?)
 }
 
-/// Whether Slack took a message, and the timestamp it gave it.
-#[derive(Deserialize, Serialize)]
-struct Taken {
-    ok: bool,
-    ts: String,
-}
-
-/// `response`, Slack's answer to a message, which repeats the message: what
-/// it says of taking it alone, where the whole is longer than Lunarlight
-/// reads.
-fn shortened(response: &Response) -> Option<Response> {
-    let whole = response.whole();
-    if whole.len() <= MOST_ANSWER_BYTES {
-        return None;
-    }
-    let taken: Taken = serde_json::from_slice(whole).ok()?;
-    let body = serde_json::to_vec(&taken).ok()?;
-    Some(Response::new(
-        response.status,
-        response.headers.clone(),
-        body,
-    ))
-}
-
 /// What Slack's `response` to a message sent to `target` says landed.
 pub(crate) fn landed(target: &Target, response: &Response, waits: Waits) -> Sent {
-    match target.read(shortened(response).as_ref().unwrap_or(response)) {
+    match target.read(response) {
         Ok(posted) if posted.id().is_none() && !target.is_webhook() => {
             Sent::Refused(NO_TIMESTAMP.to_owned())
         }
@@ -244,7 +219,7 @@ impl Announcing<'_> {
             request
         };
         Ok(Asked {
-            request: request.at_most(Request::MOST),
+            request,
             target,
             reads: Reads::Message,
         })

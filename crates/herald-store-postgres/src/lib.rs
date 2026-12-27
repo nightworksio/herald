@@ -11,7 +11,7 @@ pub use kind::PostgresKind;
 
 use herald_core::{Duration, SecretRef};
 use jiff::SignedDuration;
-use lunarlight_store::postgres::MOST_TIMEOUT_SIGNED;
+use lunarlight_store_postgres_dialect::MOST_TIMEOUT_SIGNED;
 use schemars::JsonSchema;
 use serde::Deserialize;
 

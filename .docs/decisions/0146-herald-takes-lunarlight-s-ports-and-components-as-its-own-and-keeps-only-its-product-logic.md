@@ -435,9 +435,9 @@ the decisions above say:
 - On GitHub Actions, the masks are written as Lunarlight's `masks`
   writes them, each secret's whole value and then each of its lines, one
   secret after another, where herald wrote every value and line of them
-  together, the longest first. The runner masks the same values. A warning
-  annotation is Lunarlight's `Annotation`, its title escaped as a
-  property is; herald's two titles hold nothing that is escaped.
+  together, the longest first. A lone carriage return ends a line too. A
+  warning annotation is Lunarlight's `Annotation`, its title escaped as
+  a property is; herald's two titles hold nothing that is escaped.
 
 - A line the CLI says starts no workflow command, as Lunarlight's `inert`
   writes it: one that starts with `::`, after any white space, has a `\`
@@ -512,7 +512,7 @@ the decisions above say:
   keeps them, with the statement timeout put before them, where herald
   left such an address without a statement timeout.
 
-- `herald peers` edits `herald.toml` through `lunarlight-config`'s
+- `herald peers` edits `herald.toml` through `lunarlight-toml`'s
   `Toml`: a file it cannot read is refused as `line L, column C: the
   TOML reader refuses the file`, where herald quoted `toml_edit`'s
   message.
@@ -620,7 +620,7 @@ the decisions above say:
   (2026-12-17).
 - **herald.toml is edited by Lunarlight's Toml.** `herald import`,
   `herald init`, `herald queue setup`, `herald peers` and `herald preset
-  eject` write through `lunarlight_config::Toml`. A file that defines a
+  eject` write through `lunarlight_toml::Toml`. A file that defines a
   key twice is refused, as TOML refuses it; an import checks that each
   section it writes into is a table, and `routes` an array of tables,
   before it writes anything; an eject splices a preset's expanded

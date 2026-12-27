@@ -241,7 +241,7 @@ impl Slack {
         Reading {
             http,
             waits: self.waits,
-            read_back: self.read_back,
+            pages: self.read_back.get(),
             account: &self.account,
             unnamed: UNNAMED,
         }

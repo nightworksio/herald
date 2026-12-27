@@ -1,4 +1,4 @@
-use herald_core::{Declined, ReadBack, Sent, Waits};
+use herald_core::{Declined, Sent, Waits};
 use herald_ports::{Learned, MarkersError, Unread};
 use herald_testing::ScriptedHttp;
 use jiff::SignedDuration;
@@ -49,7 +49,7 @@ fn reading<'a>(
     Reading {
         http,
         waits: WAITS,
-        read_back: ReadBack::new(pages).unwrap(),
+        pages: usize::from(pages),
         account,
         unnamed: UNNAMED,
     }

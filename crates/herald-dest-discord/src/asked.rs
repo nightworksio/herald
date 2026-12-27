@@ -146,7 +146,7 @@ impl Announcing<'_> {
         let request = target.request(&*self.thread()?, 0, &[])?;
         let request = self.worded(request, opens.then_some(Opening::Hooked))?;
         Ok(Asked {
-            request: addressed(url, request, false)?,
+            request: addressed(url, request)?,
             target,
             reads: Reads::Message { opens },
         })
@@ -157,7 +157,7 @@ impl Announcing<'_> {
         let target = hooked(self.discord, opened.is_some())?;
         let request = target.request(&*self.thread()?, at(index), opened.as_slice())?;
         Ok(Asked {
-            request: addressed(url, request, false)?,
+            request: addressed(url, request)?,
             target,
             reads: Reads::Message { opens: false },
         })
@@ -166,9 +166,8 @@ impl Announcing<'_> {
     fn hooked_edit(self, url: &Secret<String>, part: u32) -> Result<Asked, Untaken> {
         let (target, message) = self.hooked_message(part)?;
         let request = target.edit(&*self.thread()?, at(part), &message)?;
-        let first = part == 0;
         Ok(Asked {
-            request: addressed(url, self.edited(request, first)?, first)?,
+            request: addressed(url, request)?,
             target,
             reads: Reads::Message { opens: false },
         })
@@ -177,7 +176,7 @@ impl Announcing<'_> {
     fn hooked_deletion(self, url: &Secret<String>, part: u32) -> Result<Asked, Untaken> {
         let (target, message) = self.hooked_message(part)?;
         Ok(Asked {
-            request: addressed(url, target.delete(&message)?, false)?,
+            request: addressed(url, target.delete(&message)?)?,
             target,
             reads: done(chat::Act::Delete),
         })

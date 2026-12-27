@@ -2,9 +2,16 @@ use lunarlight_store::{Answer, Dialect, EXACT_INTEGER, Sql, Statement, StoreErro
 
 use super::{Checks, Failure};
 
-/// What the database `answered`, or the suite's failure for its error.
-fn answered<T>(answered: Result<T, StoreError>) -> Result<T, Failure> {
-    answered.map_err(|error| Failure(format!("the database failed: {error}")))
+/// What the database `answered`, or the suite's failure for its error. The
+/// names of the columns are left out: herald reads a row by its places, and a
+/// database may name none.
+fn answered(answered: Result<Vec<Answer>, StoreError>) -> Result<Vec<Answer>, Failure> {
+    let answers = answered.map_err(|error| Failure(format!("the database failed: {error}")))?;
+    let unnamed = |answer: Answer| Answer {
+        names: Vec::new(),
+        ..answer
+    };
+    Ok(answers.into_iter().map(unnamed).collect())
 }
 
 /// The table the suite makes, and drops again.

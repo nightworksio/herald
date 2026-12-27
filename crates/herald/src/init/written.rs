@@ -6,7 +6,7 @@ use herald_config::Preset;
 use herald_core::Signal;
 use herald_kinds::{Key, Lands, Written};
 use herald_sources_forge::Forge;
-use lunarlight_config::toml::Value;
+use lunarlight_toml::Value;
 
 use crate::edited::{listed, put, read, secret, table, text};
 

@@ -59,28 +59,17 @@ fn held(discord: &Discord, target: Target) -> Target {
         .limits(limits(&discord.profile()))
 }
 
-/// `request`, written by a [`hooked`] target, sent to the webhook `url`,
-/// asked to show the message's buttons where `buttons`.
+/// `request`, written by a [`hooked`] target, sent to the webhook `url`.
 ///
 /// # Errors
 ///
 /// Where no [`hooked`] target wrote it.
-pub(crate) fn addressed(
-    url: &Secret<String>,
-    mut request: Request,
-    buttons: bool,
-) -> Result<Request, Untaken> {
+pub(crate) fn addressed(url: &Secret<String>, mut request: Request) -> Result<Request, Untaken> {
     let written = request.url.expose();
     let rest = written
         .strip_prefix(UNADDRESSED)
         .ok_or_else(|| Untaken::Unwritten(ELSEWHERE.to_owned()))?;
-    let asked = if buttons {
-        let joint = if rest.contains('?') { '&' } else { '?' };
-        format!("{rest}{joint}with_components=true")
-    } else {
-        rest.to_owned()
-    };
-    request.url = SecretText::secret(url.clone()).and(asked);
+    request.url = SecretText::secret(url.clone()).and(rest);
     Ok(request)
 }
 

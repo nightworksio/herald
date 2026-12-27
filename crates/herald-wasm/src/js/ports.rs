@@ -170,6 +170,7 @@ impl Sql for JsSql {
             Ok(Array::from(&answered)
                 .iter()
                 .map(|changed| Answer {
+                    names: Vec::new(),
                     rows: Array::from(&member(&changed, "rows"))
                         .iter()
                         .map(|row| Array::from(&row).iter().map(|value| read(&value)).collect())

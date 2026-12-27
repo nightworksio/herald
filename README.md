@@ -862,21 +862,33 @@ at your option. Copyright NightWorksIO.
 
 herald's builds also link crates of
 [Lunarlight](https://github.com/nightworksio/lunarlight), under the Hippocratic
-License 3.0 (`LicenseRef-Hippocratic-3.0`): `lunarlight-aws`,
-`lunarlight-backoff`, `lunarlight-bytes`, `lunarlight-calendar`,
-`lunarlight-cbor`, `lunarlight-ci`, `lunarlight-clock`, `lunarlight-codeowners`,
-`lunarlight-crypto`, `lunarlight-egress`, `lunarlight-feed`,
+License 3.0 (`LicenseRef-Hippocratic-3.0`): `lunarlight-activitypub`,
+`lunarlight-aws`, `lunarlight-aws-lambda`, `lunarlight-backoff`,
+`lunarlight-bytes`, `lunarlight-calendar`, `lunarlight-cbor`, `lunarlight-chat`,
+`lunarlight-ci`, `lunarlight-clock`, `lunarlight-codeowners`,
+`lunarlight-crypto`, `lunarlight-crypto-native`, `lunarlight-crypto-rustcrypto`,
+`lunarlight-crypto-webcrypto`, `lunarlight-csv`, `lunarlight-doctor`,
+`lunarlight-egress`, `lunarlight-egress-reqwest`, `lunarlight-egress-spin`,
+`lunarlight-egress-tokio`, `lunarlight-egress-workers`, `lunarlight-encoding`,
+`lunarlight-feed`, `lunarlight-files`, `lunarlight-forge`, `lunarlight-gateway`,
 `lunarlight-gitconfig`, `lunarlight-glob`, `lunarlight-http`,
-`lunarlight-ident`, `lunarlight-ip`, `lunarlight-json`, `lunarlight-lines`,
+`lunarlight-ident`, `lunarlight-idna`, `lunarlight-ip`, `lunarlight-json`,
+`lunarlight-lines`, `lunarlight-llm`, `lunarlight-llm-spin`,
+`lunarlight-llm-workers`, `lunarlight-lock`, `lunarlight-mail`,
 `lunarlight-markdown`, `lunarlight-named`, `lunarlight-native`,
 `lunarlight-oauth`, `lunarlight-oci`, `lunarlight-pace`, `lunarlight-port`,
-`lunarlight-rand`, `lunarlight-redact`, `lunarlight-secret`, `lunarlight-shown`,
-`lunarlight-socket`, `lunarlight-store`, `lunarlight-store-d1`,
-`lunarlight-store-deno-kv`, `lunarlight-store-dynamodb`,
+`lunarlight-rand`, `lunarlight-redact`, `lunarlight-schema`,
+`lunarlight-secret`, `lunarlight-shown`, `lunarlight-signature`,
+`lunarlight-slack`, `lunarlight-socket`, `lunarlight-store`,
+`lunarlight-store-d1`, `lunarlight-store-deno-kv`,
+`lunarlight-store-durable-object`, `lunarlight-store-dynamodb`,
 `lunarlight-store-fastly-kv`, `lunarlight-store-js`,
-`lunarlight-store-postgres`, `lunarlight-store-sqlite`, `lunarlight-token`,
-`lunarlight-units`, `lunarlight-version`, `lunarlight-webhook`, `lunarlight-xml`
-and `lunarlight-yaml`. Each build links those its own crates use.
+`lunarlight-store-postgres`, `lunarlight-store-postgres-dialect`,
+`lunarlight-store-spin`, `lunarlight-store-sqlite`,
+`lunarlight-store-sqlite-dialect`, `lunarlight-token`, `lunarlight-toml`,
+`lunarlight-unicode`, `lunarlight-units`, `lunarlight-url`,
+`lunarlight-version`, `lunarlight-webhook`, `lunarlight-xml` and
+`lunarlight-yaml`. Each build links those its own crates use.
 
 Unless you explicitly state otherwise, any contribution you intentionally
 submit for inclusion in herald, as defined in the Apache-2.0 licence, is

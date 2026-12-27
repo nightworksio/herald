@@ -114,7 +114,11 @@ const WHOAMI: (&str, u16, &str) = (
     r#"{"user_id":"@herald:matrix.example"}"#,
 );
 /// The room's pins, of which there are none yet.
-const NO_PINS: (&str, u16, &str) = ("/state/m.room.pinned_events", 404, "{}");
+const NO_PINS: (&str, u16, &str) = (
+    "/state/m.room.pinned_events",
+    404,
+    r#"{"errcode":"M_NOT_FOUND"}"#,
+);
 
 /// The room read back before a message is sent again, holding the post's
 /// first message, which carries the marks `posted` wrote, and none after
@@ -143,7 +147,7 @@ fn a_post_begun_as_fewer_messages_posts_each_it_did_not_and_none_again() {
     ));
     unplan(&store, "roomed", &Step::Chunk(2));
     let timeline = timeline(&stopping);
-    let read = ("/messages?dir=b&limit=100", 200, timeline.as_str());
+    let read = ("/messages?dir=b&limit=15", 200, timeline.as_str());
     let resuming = Script::answering(&[WHOAMI, read, NO_PINS, SECOND, THIRD]);
     assert_eq!(
         announced_of(&config, &store, &resuming, &release),

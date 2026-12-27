@@ -94,10 +94,7 @@ fn opening() -> ScriptedSql {
         Answer::default(),
         Answer::default(),
         Answer::default(),
-        Answer {
-            rows: vec![vec![Value::Integer(herald_records::LAYOUT)]],
-            changed: 0,
-        },
+        Answer::rows(vec![vec![Value::Integer(herald_records::LAYOUT)]]),
     ]))
 }
 

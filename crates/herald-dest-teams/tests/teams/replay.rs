@@ -195,7 +195,7 @@ fn a_card_whose_title_and_links_pass_what_a_message_holds_is_refused_before_it_i
     assert_eq!(
         send(&teams(), &replay, &Step::Post, &announcement),
         refused(
-            "Microsoft Teams: a piece of the post that is never cut is longer than a message may be"
+            "Microsoft Teams: a piece of the post that is never cut is longer than a message may be: it is 28474, and may be 28000"
         )
     );
     assert_eq!(
@@ -206,20 +206,24 @@ fn a_card_whose_title_and_links_pass_what_a_message_holds_is_refused_before_it_i
 }
 
 #[test]
-fn a_link_longer_than_a_button_takes_is_shown_beside_the_buttons() {
+fn a_link_of_any_length_a_message_holds_is_a_button() {
     let mut announcement = sample::announcement();
     let far = format!("https://example.org/{}", "a".repeat(493));
     announcement.buttons.push(leading(far.clone()));
     let cards = cards(&teams(), &announcement);
     let (body, texts) = &cards[0];
-    assert_eq!(texts.last(), Some(&format!("[{far}]({far})")));
+    assert!(texts.iter().all(|text| !text.contains(&far)), "{texts:?}");
     let body: Value = serde_json::from_str(body).unwrap();
     assert_eq!(
         body["attachments"][0]["content"]["actions"]
             .as_array()
             .unwrap()
             .len(),
-        2
+        3
+    );
+    assert_eq!(
+        body["attachments"][0]["content"]["actions"][2]["url"],
+        far.as_str()
     );
 }
 

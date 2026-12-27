@@ -39,7 +39,7 @@ pub(crate) async fn merging(
     )
     .await?;
     let read = if apply {
-        composed.merge_apply(asked, &TokioTimer).await
+        Box::pin(composed.merge_apply(asked, &TokioTimer)).await
     } else {
         composed.merge_queues(asked).await
     }

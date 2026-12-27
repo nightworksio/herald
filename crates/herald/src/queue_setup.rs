@@ -16,7 +16,7 @@ use herald_core::{Duration, Lasting, Lines, Permission, Printed, kind_name};
 use herald_flows::BranchSaid;
 use herald_kinds::{MergeAsked, Merging, Source};
 use jiff::SignedDuration;
-use lunarlight_config::toml::Value;
+use lunarlight_toml::Value;
 use schemars::JsonSchema;
 use serde::de::DeserializeOwned;
 use tokio::io::AsyncBufRead;

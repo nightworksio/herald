@@ -46,7 +46,6 @@ lunarlight-aws.workspace = true
 lunarlight-aws-lambda.workspace = true
 lunarlight-ci.workspace = true
 lunarlight-clock.workspace = true
-lunarlight-config.workspace = true
 lunarlight-crypto.workspace = true
 lunarlight-crypto-rustcrypto = { workspace = true, features = ["sealed-box"] }
 lunarlight-doctor.workspace = true
@@ -58,6 +57,7 @@ lunarlight-redact.workspace = true
 lunarlight-secret.workspace = true
 lunarlight-shown.workspace = true
 lunarlight-socket.workspace = true
+lunarlight-toml.workspace = true
 lunarlight-yaml.workspace = true
 rpassword.workspace = true
 same-file.workspace = true

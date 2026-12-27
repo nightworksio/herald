@@ -1,8 +1,8 @@
 //! `herald.toml` edited in place through Lunarlight's `Toml`: a value set
 //! or a table added, every other line kept as it was.
 
-use lunarlight_config::toml::Value;
-use lunarlight_config::{Limits, Toml};
+use lunarlight_toml::Value;
+use lunarlight_toml::{Limits, Toml};
 
 /// `text` read as a TOML file.
 pub(crate) fn read(text: &str) -> Result<Toml, String> {

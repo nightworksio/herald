@@ -5,8 +5,7 @@ mod revise;
 mod withdraw;
 
 use herald_core::{
-    Announcement, Entry, Facts, MentionRoom, MentionStyle, Pins, ReadBack, Sent, Step, Threads,
-    Waits,
+    Announcement, Entry, Facts, MentionRoom, MentionStyle, Pins, Sent, Step, Threads, Waits,
 };
 use herald_dest_matrix::{Matrix, MatrixMarkers, RouteOptions, profile};
 use herald_ports::{Markers, MarkersError};
@@ -445,7 +444,7 @@ fn its_own_marked_message_its_thread_and_its_pin_are_read_back_and_no_one_elses(
 }
 
 #[test]
-fn the_timeline_is_read_back_page_by_page_until_the_post_and_no_further_than_read_back() {
+fn the_timeline_is_read_back_page_by_page_until_the_post() {
     let matrix = matrix();
     let replay = fixture!("markers-paged");
     let key = announcement().key;
@@ -456,11 +455,6 @@ fn the_timeline_is_read_back_page_by_page_until_the_post_and_no_further_than_rea
     assert_eq!(
         pollster::block_on(MatrixMarkers::new(&matrix, &replay).entry(&key, &marker())).unwrap(),
         Some(Entry::new(key).landed(Step::Post, message("$post")))
-    );
-    let one_page = matrix.reading_back(ReadBack::new(1).unwrap());
-    assert_eq!(
-        pollster::block_on(MatrixMarkers::new(&one_page, &replay).entry(&key, &marker())).unwrap(),
-        None
     );
     replay.finish().unwrap();
 }

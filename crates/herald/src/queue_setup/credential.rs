@@ -3,7 +3,7 @@
 
 use std::num::NonZeroU64;
 
-use lunarlight_config::toml::Value;
+use lunarlight_toml::Value;
 
 use super::table::Keys;
 use super::{Answers, Sourced, asking_of, merged, question};

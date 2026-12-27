@@ -60,7 +60,7 @@ mod tests {
 
     #[test]
     fn a_timeout_is_held_to_what_postgres_holds_as_the_config_holds_it() {
-        let most = lunarlight_store::postgres::MOST_TIMEOUT_SIGNED;
+        let most = lunarlight_store_postgres_dialect::MOST_TIMEOUT_SIGNED;
         assert_eq!(most.unsigned_abs(), Timeout::MOST);
         assert_eq!(
             timed("statement", most).map(Timeout::get),

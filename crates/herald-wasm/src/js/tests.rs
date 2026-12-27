@@ -18,7 +18,7 @@ use lunarlight_http::{Http as _, HttpError, Method, Request, UnansweredKind};
 use lunarlight_llm::{Api, Ask, Infer as _, Kind, Limits, Message, Schema};
 use lunarlight_rand::Random as _;
 use lunarlight_secret::{Secret, SecretError, SecretText, Secrets as _};
-use lunarlight_store::{Answer, Dialect, Kv as _, Sql as _, Statement, Value, Versionstamp};
+use lunarlight_store::{Answer, Dialect, Kv as _, Sql, Statement, Value, Versionstamp};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
 use wasm_bindgen_test::wasm_bindgen_test;
@@ -89,7 +89,7 @@ export function host(vars) {
       const stub = {
         async transaction(asked) {
           return {
-            answers: asked.map((statement, index) => ({ rows: [statement.params], changed: index })),
+            answers: asked.map((statement, index) => ({ names: statement.params.map((_, at) => `c${at}`), rows: [statement.params], changed: index })),
           };
         },
       };

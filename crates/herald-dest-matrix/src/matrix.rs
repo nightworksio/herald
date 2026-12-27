@@ -5,7 +5,7 @@ use herald_core::{
     already_deleted,
 };
 use herald_ports::{Answering as _, Learned, Unread};
-use lunarlight_chat::{Account, Target};
+use lunarlight_chat::{Account, PAGE_EVENTS, PAGE_MESSAGES, Target};
 use lunarlight_http::{Http, Request};
 use lunarlight_secret::Secret;
 
@@ -33,6 +33,10 @@ const TITLE: usize = 256;
 /// The longest text of one message, in bytes. A message carries its text
 /// twice, as its body and its HTML, within an event's 65,536 bytes.
 const TEXT: usize = 16_384;
+
+/// How many of the pages a homeserver is asked for hold as many events as a
+/// page of another chat holds messages, which is what `read_back` counts.
+const SENT_PAGES: usize = PAGE_MESSAGES.div_ceil(PAGE_EVENTS);
 
 /// The most bytes an event holds.
 const EVENT: usize = 65_536;
@@ -234,12 +238,13 @@ impl Matrix {
         Ok(landed(&target, &response, self.waits))
     }
 
-    /// The bot reading its room through `http`.
+    /// The bot reading its room through `http`: as many events for each page
+    /// of `read_back` as another chat sends messages in one.
     pub(crate) fn reading<'a, H: ?Sized>(&'a self, http: &'a H) -> Reading<'a, H> {
         Reading {
             http,
             waits: self.waits,
-            read_back: self.read_back,
+            pages: self.read_back.get() * SENT_PAGES,
             account: &self.account,
             unnamed: UNNAMED,
         }

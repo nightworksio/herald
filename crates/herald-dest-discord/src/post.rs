@@ -6,8 +6,8 @@ use std::sync::Arc;
 use herald_chat::{Untaken, leading, linked, post};
 use herald_core::{Announcement, Delivery, Measure, Phrase, RoleId, shortened};
 use lunarlight_chat::{
-    Button, Error, MOST_BUTTON_URL_CHARS, MOST_BUTTONS, MOST_DISCORD_THREAD_NAME_CHARS, Mention,
-    Post, Style, Thread,
+    Button, Error, MOST_BUTTONS, MOST_DISCORD_BUTTON_URL_CHARS, MOST_DISCORD_THREAD_NAME_CHARS,
+    Mention, Post, Style, Thread, Vendor,
 };
 use lunarlight_http::Request;
 use serde_json::{Map, Value, json};
@@ -41,7 +41,7 @@ fn written(
     let links: Vec<_> = announcement
         .buttons
         .iter()
-        .filter(|link| link.url.len() <= MOST_BUTTON_URL_CHARS)
+        .filter(|link| link.url.len() <= MOST_DISCORD_BUTTON_URL_CHARS)
         .cloned()
         .collect();
     let [_, red, green, blue] = discord.look.colour(announcement.prerelease).0.to_be_bytes();
@@ -49,7 +49,7 @@ fn written(
         post(announcement)?,
         &links,
         &discord.wording,
-        MOST_BUTTONS.saturating_sub(asking.len()),
+        (Vendor::Discord, MOST_BUTTONS.saturating_sub(asking.len())),
     )
     .color(red, green, blue)
     .time(announcement.occurred);

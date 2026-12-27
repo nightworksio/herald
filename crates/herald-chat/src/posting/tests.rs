@@ -1,6 +1,6 @@
 use herald_core::{Announcement, Button, Title, Wording};
 use herald_testing::sample;
-use lunarlight_chat::{Kind, MOST_BUTTON_URL_CHARS, MOST_BUTTONS, Post};
+use lunarlight_chat::{Kind, MOST_BUTTONS, MOST_DISCORD_BUTTON_URL_CHARS, Post, Vendor};
 
 use super::{leading, linked, post, web};
 
@@ -13,12 +13,12 @@ fn button(name: &str, url: &str) -> Button {
 }
 
 fn with(links: &[Button], room: usize) -> Post {
-    linked(
-        Post::new("t", "m").unwrap(),
-        links,
-        &Wording::default(),
-        room,
-    )
+    on(Vendor::Discord, links, room)
+}
+
+fn on(vendor: Vendor, links: &[Button], room: usize) -> Post {
+    let post = Post::new("t", "m").unwrap();
+    linked(post, links, &Wording::default(), (vendor, room))
 }
 
 #[test]
@@ -101,9 +101,9 @@ fn each_link_is_a_button_leading_where_it_is_written_or_else_encoded() {
 fn a_link_past_the_room_or_longer_than_a_button_takes_is_shown_in_the_footer() {
     let base = "https://example.org/";
     let long = |length: usize| format!("{base}{}", "a".repeat(length - base.len()));
-    let held = with(&[button("a", &long(MOST_BUTTON_URL_CHARS))], 1);
+    let held = with(&[button("a", &long(MOST_DISCORD_BUTTON_URL_CHARS))], 1);
     assert_eq!((held.buttons().len(), held.footer_text()), (1, None));
-    let far = long(MOST_BUTTON_URL_CHARS + 1);
+    let far = long(MOST_DISCORD_BUTTON_URL_CHARS + 1);
     let post = with(
         &[
             button("far", &far),
@@ -118,4 +118,14 @@ fn a_link_past_the_room_or_longer_than_a_button_takes_is_shown_in_the_footer() {
         post.footer_text(),
         Some(format!("<{far}>\n\n<https://example.org/2>").as_str())
     );
+    let grown = format!("{base}{}", "\u{e9}".repeat(200));
+    let post = with(&[button("grown", &grown)], 1);
+    assert_eq!(post.buttons().len(), 0);
+    assert_eq!(
+        post.footer_text(),
+        Some(format!("<{}>", web(&grown)).as_str())
+    );
+    let unbounded = on(Vendor::Teams, &[button("far", &far)], 1);
+    assert_eq!(unbounded.buttons()[0].url(), Some(far.as_str()));
+    assert_eq!(unbounded.footer_text(), None);
 }
