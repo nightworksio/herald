@@ -1,17 +1,8 @@
 use super::*;
 
-#[wasm_bindgen_test]
-async fn a_durable_object_is_reached_from_the_worker_through_lunarlight_s_store_and_another_database_is_refused()
- {
-    let hosted = hosted();
-    let sql = hosted
-        .sql(SqlAt::DurableObject {
-            binding: "KEPT",
-            object: "herald",
-        })
-        .await
-        .unwrap();
-    assert_eq!(sql.dialect(), Dialect::Sqlite);
+/// Asserts that `sql` answers a query with each kind of value, under its
+/// columns' names, and a change with how many rows it `changed`.
+async fn answers_each_kind(sql: &impl Sql, changed: u64) {
     let answered = sql
         .transaction(vec![
             Statement::query(
@@ -33,9 +24,24 @@ async fn a_durable_object_is_reached_from_the_worker_through_lunarlight_s_store_
                     Value::Text("t".to_owned()),
                 ]]
             ),
-            Answer::changed(1),
+            Answer::changed(changed),
         ]
     );
+}
+
+#[wasm_bindgen_test]
+async fn a_durable_object_is_reached_from_the_worker_through_lunarlight_s_store_and_another_database_is_refused()
+ {
+    let hosted = hosted();
+    let sql = hosted
+        .sql(SqlAt::DurableObject {
+            binding: "KEPT",
+            object: "herald",
+        })
+        .await
+        .unwrap();
+    assert_eq!(sql.dialect(), Dialect::Sqlite);
+    answers_each_kind(&sql, 1).await;
     assert_eq!(
         sql.transaction(vec![Statement::query(
             "SELECT ?1",
@@ -121,30 +127,7 @@ async fn a_d1_binding_runs_statements_through_lunarlight_s_d1_store_and_refuses_
     let hosted = hosted();
     let d1 = hosted.sql(SqlAt::D1("HERALD_DB")).await.unwrap();
     assert_eq!(d1.dialect(), Dialect::Sqlite);
-    let answered = d1
-        .transaction(vec![
-            Statement::query(
-                "SELECT ?1, ?2, ?3",
-                vec![Value::Null, Value::Integer(-5), Value::Text("t".to_owned())],
-            ),
-            Statement::change("UPDATE t SET a = 1", vec![]),
-        ])
-        .await
-        .unwrap();
-    assert_eq!(
-        answered,
-        [
-            Answer::named(
-                ["c0", "c1", "c2"],
-                vec![vec![
-                    Value::Null,
-                    Value::Integer(-5),
-                    Value::Text("t".to_owned()),
-                ]]
-            ),
-            Answer::changed(3),
-        ]
-    );
+    answers_each_kind(&d1, 3).await;
     assert_eq!(
         d1.transaction(vec![Statement::query(
             "SELECT ?1, 1.5 AS fraction",
