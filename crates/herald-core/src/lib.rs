@@ -131,7 +131,7 @@ pub use id_token::{
     IdToken, KeptKeys, KeySet, RsaKey, TokenAlgorithm, TokenRules, Untaken, discovery_of, jwks_uri,
     jwks_uri_on, same_origin, signs_with,
 };
-pub use inbound::{Addressed, Claim, Refusal, activity_claim, actor_public_key, bearer};
+pub use inbound::bearer;
 pub use installation::Installation;
 pub use interact::{
     AnnouncedHere, AnswerButton, Answering, Asked, Command, Doing, Member, Place, Replies, Said,

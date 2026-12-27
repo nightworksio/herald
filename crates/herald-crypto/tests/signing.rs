@@ -3,10 +3,12 @@
 //! and a value sealed on the web opened here.
 
 use herald_crypto::{RingSigner, RingVerifier, SystemRandom};
+use herald_testing::FakeClock;
+use lunarlight_activitypub::{Context, Delivery, Inbox, Owned, Rules};
 use lunarlight_crypto::der::{Reader, Tag, whole};
 use lunarlight_crypto::{
-    Algorithm, Cipher, CryptoError, KeyKind, Material, PrivateKey, Sealing, SharedKey, Signer as _,
-    SigningKey, encode_base64,
+    Algorithm, Cipher, CryptoError, KeyKind, Material, PrivateKey, PublicKey, Sealing, SharedKey,
+    Signer as _, SigningKey, encode_base64,
 };
 use lunarlight_http::Headers;
 use lunarlight_rand::Random as _;
@@ -236,7 +238,7 @@ const SPKI: &str = include_str!("../fixtures/rsa-2048-spki.test.pem");
 
 #[test]
 fn an_activity_signed_by_its_actors_key_verifies_through_the_pem_it_publishes() {
-    let body = b"{\"type\":\"Follow\"}";
+    let body = br#"{"type":"Follow","actor":"https://social.example/users/ana"}"#;
     let digest = format!(
         "SHA-256={}",
         encode_base64(lunarlight_crypto::Digest::of(body).as_bytes())
@@ -250,32 +252,42 @@ fn an_activity_signed_by_its_actors_key_verifies_through_the_pem_it_publishes() 
     let signature = format!(
         r#"keyId="https://social.example/users/ana#main-key",algorithm="rsa-sha256",headers="(request-target) host date digest",signature="{signed}""#
     );
-    let headers = [
+    let headers = Headers::received([
         ("Host", "herald.example"),
         ("Date", date),
         ("Digest", digest.as_str()),
         ("Signature", signature.as_str()),
-    ];
-    let now = "2027-01-15T08:00:00Z".parse().unwrap();
-    let public = herald_core::actor_public_key(SPKI).unwrap();
-    for (body, holds) in [(body.as_slice(), true), (b"{\"type\":\"Undo\"}", false)] {
-        let to = herald_core::Addressed {
-            target: "post /inbox",
-            audience: "herald.example",
+    ]);
+    let clock = FakeClock::at("2027-01-15T08:00:00Z".parse().unwrap());
+    let rules = Rules {
+        context: Context::Assumed,
+        ..Rules::new()
+    };
+    let owned = Owned::kept(
+        "https://social.example/users/ana#main-key",
+        "https://social.example/users/ana",
+        PublicKey::from_pem(SPKI).unwrap(),
+        &rules,
+    )
+    .unwrap();
+    let taken = |body: &[u8]| {
+        let delivery = Delivery {
+            method: "POST",
+            path: "/inbox",
+            headers: &headers,
+            body,
         };
-        match herald_core::activity_claim(to, &headers, body, now, &herald_core::Inbound::DEFAULT) {
-            Ok(claim) => assert_eq!(
-                verify(
-                    Algorithm::RsaPkcs1Sha256,
-                    &public,
-                    &claim.message,
-                    &claim.signature
-                ),
-                holds
-            ),
-            Err(refusal) => assert!(!holds, "{refusal}"),
-        }
-    }
+        let signed = Inbox::new("herald.example").check(delivery, &clock)?;
+        pollster::block_on(signed.verify(&RingVerifier::verifying(), &owned, &rules))
+    };
+    assert_eq!(
+        taken(body).unwrap().actor(),
+        "https://social.example/users/ana"
+    );
+    assert_eq!(
+        taken(br#"{"type":"Undo"}"#).unwrap_err().kind(),
+        "digest_mismatch"
+    );
 }
 
 fn public(algorithm: Algorithm, key: &Secret<String>) -> Result<Vec<u8>, CryptoError> {

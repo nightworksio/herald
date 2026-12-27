@@ -484,7 +484,7 @@ async fn work_the_queue_has_no_place_for_is_refused_and_its_delivery_released() 
         said(&heard),
         [
             "listening",
-            "refused: the request carries no Signature",
+            "refused: the delivery's signature is refused: the request carries no Signature header",
             "refused: the queue has no place for the work it leaves",
         ]
     );

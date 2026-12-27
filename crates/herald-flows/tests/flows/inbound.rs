@@ -1,11 +1,11 @@
 use std::fmt::Write as _;
 
-use herald_core::Refusal;
-use herald_flows::{Checking, Keys, Rejected, Verified, activity_verified};
+use herald_flows::{Addressed, Checking, Keys, Rejected, Verified, activity_verified};
 use herald_ports::{Keyring, KnownKey, StoreError};
 use herald_records::MemoryKeyring;
 use herald_testing::FakeVerifier;
 use jiff::Timestamp;
+use lunarlight_crypto::{PublicKey, encode_base64};
 
 use crate::harness::keys_in;
 
@@ -34,13 +34,21 @@ pub(crate) const ANA: &str = "https://social.example/users/ana";
 pub(crate) const ANA_KEY: &str = "https://social.example/users/ana#main-key";
 pub(crate) const FOLLOW: &[u8] = br#"{"type":"Follow","actor":"https://social.example/users/ana"}"#;
 /// Where the activities here are sent: herald's inbox, on its own host.
-const TO: herald_core::Addressed<'static> = herald_core::Addressed {
-    target: "post /inbox",
+const TO: Addressed<'static> = Addressed {
+    path: "/inbox",
     audience: "herald.example",
 };
 
 pub(crate) fn at() -> Timestamp {
     "2027-01-15T08:00:00Z".parse().unwrap()
+}
+
+/// The `Digest` header naming `body`.
+fn digest_of(body: &[u8]) -> String {
+    format!(
+        "SHA-256={}",
+        encode_base64(lunarlight_crypto::Digest::of(body).as_bytes())
+    )
 }
 
 /// The headers of `body` signed with `key_id` by the fake verifier's
@@ -50,11 +58,7 @@ pub(crate) fn activity(
     key_id: &str,
     signature: Option<&str>,
 ) -> Vec<(String, String)> {
-    use lunarlight_crypto::encode_base64;
-    let digest = format!(
-        "SHA-256={}",
-        encode_base64(lunarlight_crypto::Digest::of(body).as_bytes())
-    );
+    let digest = digest_of(body);
     let signing = |signature: &str| {
         vec![
             ("Host".to_owned(), "herald.example".to_owned()),
@@ -79,18 +83,18 @@ pub(crate) fn activity(
 
 /// What Ana's key signs `body`'s activity as, as [`FakeMacs`] spells it.
 fn signed(body: &[u8]) -> Vec<u8> {
-    let probe = activity(body, ANA_KEY, Some("AA=="));
-    let message = herald_core::activity_claim(
-        TO,
-        &borrowed(&probe),
-        body,
-        at(),
-        &herald_core::Inbound::DEFAULT,
-    )
-    .unwrap()
-    .message;
-    let public = herald_core::actor_public_key(ACTOR_KEY).unwrap();
-    [b"RsaPkcs1Sha256|".as_slice(), &public, b"|", &message].concat()
+    let message = format!(
+        "(request-target): post /inbox\nhost: herald.example\ndate: Fri, 15 Jan 2027 08:00:00 GMT\ndigest: {}",
+        digest_of(body)
+    );
+    let public = PublicKey::from_pem(ACTOR_KEY).unwrap().to_pkcs1().unwrap();
+    [
+        b"RsaPkcs1Sha256|".as_slice(),
+        &public,
+        b"|",
+        message.as_bytes(),
+    ]
+    .concat()
 }
 
 pub(crate) fn borrowed(headers: &[(String, String)]) -> Vec<(&str, &str)> {
@@ -455,7 +459,11 @@ fn a_key_that_cannot_be_read_lets_no_activity_through_and_says_why() {
     })
     .to_string();
     let cases: [(&str, Vec<Answer>, &str); 4] = [
-        (ANA_KEY, vec![(ANA, 410, "")], "its server answered 410"),
+        (
+            ANA_KEY,
+            vec![(ANA, 410, "")],
+            "the server did not answer with a success (410)",
+        ),
         (
             ANA_KEY,
             vec![],
@@ -464,12 +472,12 @@ fn a_key_that_cannot_be_read_lets_no_activity_through_and_says_why() {
         (
             ANA_KEY,
             vec![(ANA, 200, elsewhere.as_str())],
-            "the document is not the one it was read from, or names another actor as the key's owner",
+            "the document is not the one it was fetched as, or names another actor as the key's owner",
         ),
         (
             "http://social.example/users/ana#main-key",
             vec![(ANA, 200, owned.as_str())],
-            "http://social.example/users/ana#main-key is not an HTTPS URL naming a host",
+            "the id is not an HTTPS URL naming a host, written as a URL parser writes it",
         ),
     ];
     for (key_id, answers, reason) in cases {
@@ -495,10 +503,8 @@ fn a_key_that_cannot_be_read_lets_no_activity_through_and_says_why() {
     assert_eq!(checked, Err(Rejected::Unkeyed));
     let (refused, seen) = checked_activity(FOLLOW, &[], &[]);
     assert_eq!(
-        refused,
-        Err(Rejected::Refused(Refusal::Unsigned {
-            header: "Signature"
-        }))
+        refused.unwrap_err().to_string(),
+        "the delivery's signature is refused: the request carries no Signature header"
     );
     assert_eq!(seen, Vec::<String>::new());
 }
@@ -516,7 +522,7 @@ fn a_key_served_as_anything_but_activitypub_json_is_not_read() {
         assert_eq!(
             checked,
             Err(Rejected::Unfetched {
-                reason: "its server did not answer it as ActivityPub JSON".to_owned()
+                reason: "the server did not answer the document as ActivityPub JSON".to_owned()
             }),
             "{content_type}"
         );
@@ -562,7 +568,7 @@ fn a_key_s_own_document_is_its_owner_s_only_where_the_owner_lists_it() {
     assert_eq!(
         gone,
         Err(Rejected::Unfetched {
-            reason: "its server answered 404".to_owned()
+            reason: "the server did not answer with a success (404)".to_owned()
         })
     );
 }
@@ -593,5 +599,152 @@ fn an_activity_whose_own_id_is_on_another_origin_than_its_actor_is_impersonated(
         &activity(actorless, ANA_KEY, None),
         &[(ANA, 200, owned.as_str())],
     );
-    assert_eq!(checked, Err(Rejected::Impersonated));
+    assert_eq!(
+        checked.unwrap_err().to_string(),
+        "the document lacks a member that is read"
+    );
+}
+
+/// Why a follow Ana signed is refused once `changed` has changed its
+/// headers.
+fn refused(changed: impl Fn(&str, &str) -> String) -> Rejected {
+    let headers: Vec<(String, String)> = activity(FOLLOW, ANA_KEY, None)
+        .into_iter()
+        .map(|(name, value)| {
+            let value = changed(&name, &value);
+            (name, value)
+        })
+        .collect();
+    let (checked, seen) = checked_activity(FOLLOW, &headers, &[]);
+    assert_eq!(seen, [] as [String; 0]);
+    checked.unwrap_err()
+}
+
+#[test]
+fn an_activity_not_signed_as_an_inbox_takes_one_is_refused_before_any_key_is_read() {
+    let replacing = |header: &'static str, from: &'static str, to: &'static str| {
+        refused(move |name, value| {
+            if name == header {
+                value.replace(from, to)
+            } else {
+                value.to_owned()
+            }
+        })
+        .to_string()
+    };
+    for (header, from, to, said) in [
+        (
+            "Host",
+            "herald.example",
+            "victim.example",
+            "the delivery was signed for another host",
+        ),
+        (
+            "Signature",
+            " date digest",
+            " date",
+            "the delivery's signature is refused: the signature does not cover digest",
+        ),
+        (
+            "Digest",
+            "SHA-256=",
+            "SHA-256=AAAA",
+            "the delivery's digest does not name its body",
+        ),
+        (
+            "Date",
+            "Fri, 15 Jan 2027",
+            "one day",
+            "the delivery's signature is refused: the date header is not in its form",
+        ),
+    ] {
+        let told = replacing(header, from, to);
+        assert!(told.starts_with(said), "{told}");
+    }
+}
+
+#[test]
+fn an_activity_signed_outside_the_window_either_way_is_taken_for_a_replay() {
+    let window = herald_core::Inbound::DEFAULT.replay_window;
+    for (date, stale) in [
+        ("07:54:59", true),
+        ("07:55:00", false),
+        ("08:05:00", false),
+        ("08:05:01", true),
+    ] {
+        let headers: Vec<(String, String)> = activity(FOLLOW, ANA_KEY, None)
+            .into_iter()
+            .map(|(name, value)| (name, value.replace("08:00:00", date)))
+            .collect();
+        let owned = document(ANA);
+        let (checked, _) = checked_activity(FOLLOW, &headers, &[(ANA, 200, owned.as_str())]);
+        let expected = if stale {
+            Rejected::Stale { window }
+        } else {
+            Rejected::Forged
+        };
+        assert_eq!(checked, Err(expected), "{date}");
+    }
+    assert_eq!(
+        Rejected::Stale { window }.to_string(),
+        "the request was signed more than 5 minutes from now, so it is taken for a replay; check that the sender's clock and herald's are set right"
+    );
+}
+
+#[test]
+fn a_kept_key_that_no_longer_reads_as_one_is_read_again_from_its_document() {
+    let owned = document(ANA);
+    let headers = activity(FOLLOW, ANA_KEY, None);
+    let unreadable = KnownKey {
+        pem: "not a key".to_owned(),
+        ..known(ANA, at())
+    };
+    let foreign = known("https://elsewhere.example/users/ana", at());
+    for kept in [unreadable, foreign] {
+        let keyring = MemoryKeyring::new(8);
+        pollster::block_on(keyring.know(ANA_KEY, &kept)).unwrap();
+        let (checked, seen) = kept_by(
+            &keyring,
+            FOLLOW,
+            &headers,
+            &[(ANA, 200, owned.as_str())],
+            JSON,
+        );
+        assert_eq!(checked, Ok(followed()));
+        assert_eq!(seen, [format!("GET {ANA}")]);
+        assert_eq!(
+            pollster::block_on(keyring.known(ANA_KEY)).unwrap(),
+            Some(known(ANA, at()))
+        );
+    }
+}
+
+#[test]
+fn an_activity_is_read_as_far_as_its_own_body_whatever_a_document_may_hold() {
+    let owned = document(ANA);
+    let long = format!(
+        r#"{{"type":"Follow","actor":"{ANA}","summary":"{}"}}"#,
+        "a".repeat(herald_core::Inbound::DEFAULT.document)
+    );
+    let (checked, _) = checked_activity(
+        long.as_bytes(),
+        &activity(long.as_bytes(), ANA_KEY, None),
+        &[(ANA, 200, owned.as_str())],
+    );
+    assert_eq!(checked.unwrap().signer.as_deref(), Some(ANA));
+}
+
+#[test]
+fn an_activity_with_a_key_written_twice_is_refused_though_its_signature_holds() {
+    let owned = document(ANA);
+    let twice = br#"{"type":"Follow","actor":"https://social.example/users/bob","actor":"https://social.example/users/ana"}"#;
+    let (checked, _) = checked_activity(
+        twice,
+        &activity(twice, ANA_KEY, None),
+        &[(ANA, 200, owned.as_str())],
+    );
+    assert_eq!(
+        checked.unwrap_err().to_string(),
+        "the document has an object with a key more than once"
+    );
 }

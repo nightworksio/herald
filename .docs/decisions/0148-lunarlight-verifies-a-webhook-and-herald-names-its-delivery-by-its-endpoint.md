@@ -1,6 +1,6 @@
 # ADR-0148: Lunarlight verifies a webhook, and herald names its delivery by its endpoint
 
-**Status:** Accepted; extends [ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md) to what herald is sent, and supersedes in part [ADR-0013](0013-a-webhook-delivery-is-admitted-once-released-when-it-fails-and-kept-for-a-week.md), decision 1
+**Status:** Accepted; extends [ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md) to what herald is sent, and supersedes in part [ADR-0013](0013-a-webhook-delivery-is-admitted-once-released-when-it-fails-and-kept-for-a-week.md), decision 1; decision 4 superseded in part by [ADR-0151](0151-lunarlight-checks-an-activity-posted-to-an-inbox-and-herald-keeps-the-keys-it-was-checked-with.md)
 **Date:** 2026-12-26
 
 ## Context

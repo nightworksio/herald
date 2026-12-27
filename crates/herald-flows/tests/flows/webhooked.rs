@@ -1,4 +1,3 @@
-use herald_core::Refusal;
 use herald_flows::{
     Admission, Checking, Posting, Rejected, Verified, admitted, released, verified,
 };
@@ -231,9 +230,9 @@ fn a_signed_time_is_held_to_the_configs_replay_window_either_way() {
         for outside in [-window - 1, window + 1] {
             assert_eq!(
                 slack_at(1_800_000_000 + outside, &bounds),
-                Err(Rejected::Refused(Refusal::Stale {
+                Err(Rejected::Stale {
                     window: bounds.replay_window
-                })),
+                }),
                 "{window} {outside}"
             );
         }

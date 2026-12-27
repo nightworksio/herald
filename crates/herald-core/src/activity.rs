@@ -1,17 +1,4 @@
-//! How an activity names its body and its algorithm, and an actor its key
-//! (ADR-0004, ADR-0007).
-
-use lunarlight_crypto::{Digest, encode_base64};
-
-/// `body`'s SHA-256, in base64, as `Digest: SHA-256=<it>` carries it.
-#[must_use]
-pub(crate) fn body_sha256(body: &[u8]) -> String {
-    encode_base64(Digest::of(body).as_bytes())
-}
-
-/// The algorithm an activity is signed with, as its `Signature` header names
-/// it.
-pub(crate) const RSA_SHA256: &str = "rsa-sha256";
+//! How an actor publishes its key (ADR-0004).
 
 /// The DER `SubjectPublicKeyInfo` `der` as PEM, as an actor's
 /// `publicKeyPem` publishes it.

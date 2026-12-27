@@ -1,11 +1,12 @@
 use std::sync::Mutex;
 
-use herald_core::{Addressed, Entry, Sent, Step, activity_claim, actor_public_key, public_pem};
+use herald_core::{Entry, Sent, Step, public_pem};
 use herald_crypto::{RingSigner, RingVerifier, SystemRandom};
 use herald_dest_fediverse::{ActivityPub, ActorRouteOptions};
 use herald_ports::{public_half, signature, verified};
-use herald_testing::sample;
-use lunarlight_crypto::Algorithm;
+use herald_testing::{FakeClock, sample};
+use lunarlight_activitypub::{Delivery, Owned};
+use lunarlight_crypto::{Algorithm, PublicKey};
 use lunarlight_http::{Headers, Http, HttpError, Request, Response};
 use lunarlight_secret::Secret;
 
@@ -76,25 +77,10 @@ fn a_delivery_herald_signs_is_one_its_own_inbox_takes_under_the_key_its_actor_pu
         .map(|(name, value)| (name.clone(), value.redacted()))
         .chain([("Host".to_owned(), "social.example:8443".to_owned())])
         .collect();
-    let named: Vec<(&str, &str)> = headers
-        .iter()
-        .map(|(name, value)| (name.as_str(), value.as_str()))
-        .collect();
-    let to = Addressed {
-        target: "post /inbox",
-        audience: "social.example:8443",
-    };
-    let claim = activity_claim(
-        to,
-        &named,
-        &request.body,
-        now,
-        &herald_core::Inbound::DEFAULT,
-    )
-    .unwrap();
-    assert_eq!(
-        claim.signer,
-        "https://herald.example/users/php-mutation-gate#main-key"
+    let headers = Headers::received(
+        headers
+            .iter()
+            .map(|(name, value)| (name.as_str(), value.as_str())),
     );
     let published = pollster::block_on(public_half(
         &RingSigner::new(SystemRandom),
@@ -102,18 +88,34 @@ fn a_delivery_herald_signs_is_one_its_own_inbox_takes_under_the_key_its_actor_pu
         &secret,
     ))
     .unwrap();
-    let public = actor_public_key(&public_pem(&published)).unwrap();
-    let holds = |body: &[u8]| {
-        pollster::block_on(verified(
-            &RingVerifier::verifying(),
-            Algorithm::RsaPkcs1Sha256,
-            &public,
-            &claim.message,
-            &claim.signature,
-        )) && activity_claim(to, &named, body, now, &herald_core::Inbound::DEFAULT).is_ok()
+    let key_id = "https://herald.example/users/php-mutation-gate#main-key";
+    let rules = herald_dest_fediverse::rules(request.body.len());
+    let owned = Owned::kept(
+        key_id,
+        "https://herald.example/users/php-mutation-gate",
+        PublicKey::from_pem(&public_pem(&published)).unwrap(),
+        &rules,
+    )
+    .unwrap();
+    let inbox = herald_dest_fediverse::inbox("social.example:8443", &herald_core::Inbound::DEFAULT);
+    let taken = |body: &[u8]| {
+        let delivery = Delivery {
+            method: "POST",
+            path: "/inbox",
+            headers: &headers,
+            body,
+        };
+        let signed = inbox.check(delivery, &FakeClock::at(now))?;
+        pollster::block_on(signed.verify(&RingVerifier::verifying(), &owned, &rules))
     };
-    assert!(holds(&request.body));
-    assert!(!holds(b"{\"type\":\"Undo\"}"));
+    assert_eq!(
+        taken(&request.body).unwrap().actor(),
+        "https://herald.example/users/php-mutation-gate"
+    );
+    assert_eq!(
+        taken(b"{\"type\":\"Undo\"}").unwrap_err().kind(),
+        "digest_mismatch"
+    );
 }
 
 #[test]
@@ -264,7 +266,10 @@ fn each_composition_signs_with_the_key_its_config_names_when_it_is_composed() {
     let (signature, after) = composed(ROTATED);
     assert_ne!(before, after);
     let holds = |published: &[u8]| {
-        let key = actor_public_key(&public_pem(published)).unwrap();
+        let key = PublicKey::from_pem(&public_pem(published))
+            .unwrap()
+            .to_pkcs1()
+            .unwrap();
         pollster::block_on(verified(
             &RingVerifier::verifying(),
             Algorithm::RsaPkcs1Sha256,

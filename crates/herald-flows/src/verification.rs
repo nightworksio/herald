@@ -3,17 +3,20 @@
 
 use std::fmt;
 
-use herald_core::{Addressed, Claim, Inbound, Refusal, activity_claim, actor_public_key};
-use herald_dest_fediverse::{
-    ActorError, ActorKey, KeyOwner, activity_json, actor_key, actor_of, confirms, key_request,
-    same_origin,
-};
+use herald_core::Inbound;
+use herald_core::itself::USER_AGENT;
+use herald_dest_fediverse::{inbox, rules};
 use herald_ports::{Admitted, Answering as _, Deliveries, Keyring, KnownKey, Store, StoreError};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_activitypub::{
+    Delivery, Error, Found, Kind, Owned, Rules, Signed, answered, fetch, key,
+};
 use lunarlight_clock::Clock;
-use lunarlight_crypto::{Algorithm, Verifier};
+use lunarlight_crypto::{PublicKey, Verifier, encode_hex};
 use lunarlight_http::{Headers, Http};
-use lunarlight_secret::{Secret, SecretText};
+use lunarlight_secret::Secret;
+use lunarlight_signature::cavage;
+use lunarlight_signature::cavage::SignatureError;
 use lunarlight_webhook::{Refused, Scheme, verify};
 
 /// When an inbound request is checked, and the bounds it is held to.
@@ -46,12 +49,28 @@ pub struct Posting<'a> {
     pub key: &'a str,
 }
 
+/// Where an activity was sent, as the driver read it from the request itself
+/// and from its config, never from the sender's headers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Addressed<'a> {
+    /// The path with its query, as it was sent.
+    pub path: &'a str,
+    /// The host herald serves, from its config, which the signed `Host`
+    /// must be.
+    pub audience: &'a str,
+}
+
 /// Why an inbound request is not let through to a parser.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Rejected {
-    /// It is refused before its signature is checked, or for the time it
-    /// was signed at.
-    Refused(Refusal),
+    /// Its signed timestamp lies outside the replay window, this wide either
+    /// way.
+    Stale {
+        /// The replay window.
+        window: SignedDuration,
+    },
+    /// It is no activity its sender signed as an inbox takes one.
+    Untaken(Error),
     /// It is not in the form its service signs a request in.
     Unread(Refused),
     /// Its signature is not its sender's.
@@ -130,7 +149,12 @@ pub struct Verified {
 impl fmt::Display for Rejected {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Refused(refusal) => refusal.fmt(f),
+            Self::Stale { window } => write!(
+                f,
+                "the request was signed more than {} minutes from now, so it is taken for a replay; check that the sender's clock and herald's are set right",
+                window.as_mins()
+            ),
+            Self::Untaken(error) => error.fmt(f),
             Self::Unread(refused) => refused.fmt(f),
             Self::Forged => f.write_str("the request's signature is not its sender's"),
             Self::Unkeyed => f.write_str(
@@ -198,9 +222,9 @@ pub async fn verified<V: Verifier>(
     .map_err(|refused| match refused {
         Refused::WrongSignature => Rejected::Forged,
         Refused::UnusableKey => Rejected::Unkeyed,
-        Refused::OutsideTolerance { .. } => Rejected::Refused(Refusal::Stale {
+        Refused::OutsideTolerance { .. } => Rejected::Stale {
             window: bounds.replay_window,
-        }),
+        },
         refused => Rejected::Unread(refused),
     })?;
     Ok(Verified {
@@ -210,17 +234,16 @@ pub async fn verified<V: Verifier>(
 }
 
 /// Whether an ActivityPub activity sent to `addressed`, with its `headers`
-/// and raw `body`, is signed as `checking` holds it by the key its signature names, served
-/// as ActivityPub JSON read from that key's
-/// document through `http`, which reaches only public addresses, and
-/// names that key's owner as its actor, with its own id, where it has one,
-/// on that actor's origin (ADR-0007). A key whose own
-/// document names its owner is that owner's only where the owner's own
-/// document lists it. A key `keys` keeps, read within its refresh, is used
-/// without reading its document again; where the activity does not hold
-/// under it, its document is read again, as a key rotated since, unless it
-/// was read within `keys.reread`, when the activity is refused. Only an
-/// activity this lets through may reach a parser.
+/// and raw `body`, is signed as `checking` holds it by the key its signature
+/// names, served as ActivityPub JSON read from that key's document through
+/// `http`, which reaches only public addresses, and names that key's owner
+/// as its actor, with its own id, where it has one, on that actor's origin
+/// (ADR-0007). A key whose own document names its owner is that owner's only
+/// where the owner's own document lists it. A key `keys` keeps, read within
+/// its refresh, is used without reading its document again; where the
+/// activity does not hold under it, its document is read again, as a key
+/// rotated since, unless it was read within `keys.reread`, when the activity
+/// is refused. Only an activity this lets through may reach a parser.
 ///
 /// # Errors
 ///
@@ -234,91 +257,103 @@ pub async fn activity_verified<V: Verifier, H: Http, K: Keyring>(
     body: &[u8],
     checking: Checking<'_>,
 ) -> Result<Verified, Rejected> {
-    let now = checking.now;
-    let claim = activity_claim(addressed, headers, body, now, checking.bounds)
-        .map_err(Rejected::Refused)?;
-    let named = claim.signer.as_str();
+    let Checking { now, bounds } = checking;
+    let headers = Headers::received(headers.iter().copied());
+    let delivery = Delivery {
+        method: "POST",
+        path: addressed.path,
+        headers: &headers,
+        body,
+    };
+    let signed = inbox(addressed.audience, bounds)
+        .check(delivery, &At(now))
+        .map_err(|error| untaken(error, bounds))?;
+    let named = signed.key_id();
     let unkept = |error: StoreError| Rejected::Unkept {
         reason: error.to_string(),
     };
+    let within = |fetched: Timestamp, long: SignedDuration| {
+        fetched.checked_add(long).is_ok_and(|until| until > now)
+    };
     let kept = kept_nowhere(keys.keyring.known(named).await)
         .map_err(unkept)?
-        .filter(|known| {
-            known
-                .fetched
-                .checked_add(keys.refreshed)
-                .is_ok_and(|stale| stale > now)
-        });
-    if let Some(known) = kept {
-        let recent = known
-            .fetched
-            .checked_add(keys.reread)
-            .is_ok_and(|after| after > now);
-        let owned = ActorKey {
-            actor: known.owner,
-            pem: known.pem,
-        };
-        let checked = owned_by(verifier, &claim, owned, body).await;
-        if checked.is_ok() || recent {
+        .filter(|known| within(known.fetched, keys.refreshed))
+        .and_then(|known| Some((owned(named, &known)?, known.fetched)));
+    let activity = rules(body.len());
+    if let Some((owned, fetched)) = kept {
+        let checked = held(verifier, &signed, &owned, &activity, bounds).await;
+        if checked.is_ok() || within(fetched, keys.reread) {
             return checked;
         }
     }
-    let owned = read_key(http, named, checking.bounds).await?;
+    let owned = read_key(http, named, bounds).await?;
     let known = KnownKey {
-        owner: owned.actor.clone(),
-        pem: owned.pem.clone(),
+        owner: owned.actor().to_owned(),
+        pem: owned.key().to_pem(),
         fetched: now,
     };
     kept_nowhere(keys.keyring.know(named, &known).await).map_err(unkept)?;
-    owned_by(verifier, &claim, owned, body).await
+    held(verifier, &signed, &owned, &activity, bounds).await
+}
+
+/// The key `named` as herald keeps it, where what is kept still reads as one.
+fn owned(named: &str, known: &KnownKey) -> Option<Owned> {
+    let key = PublicKey::from_pem(&known.pem).ok()?;
+    Owned::kept(named, &known.owner, key, &rules(0)).ok()
+}
+
+/// Why an activity `error` refuses is not let through, held to `bounds`.
+fn untaken(error: Error, bounds: &Inbound) -> Rejected {
+    match (error.reason(), error.signature()) {
+        (Kind::Forged, _) => Rejected::Forged,
+        (Kind::Impersonated, _) => Rejected::Impersonated,
+        (_, Some(SignatureError::Refused(cavage::Refused::Early | cavage::Refused::Stale))) => {
+            Rejected::Stale {
+                window: bounds.replay_window,
+            }
+        }
+        _ => Rejected::Untaken(error),
+    }
 }
 
 /// The key `named` names, read from its document through `http`, and its
 /// owner, confirmed by the owner's own document where the key's names it.
-async fn read_key<H: Http>(http: &H, named: &str, bounds: &Inbound) -> Result<ActorKey, Rejected> {
+async fn read_key<H: Http>(http: &H, named: &str, bounds: &Inbound) -> Result<Owned, Rejected> {
     let unfetched = |reason: String| Rejected::Unfetched { reason };
-    let found = actor_key(
-        &fetched(http, named, bounds).await.map_err(unfetched)?,
-        named,
-    )
-    .map_err(|error| unfetched(error.to_string()))?;
-    match found {
-        KeyOwner::Held(owned) => Ok(owned),
-        KeyOwner::Claimed { owner, pem } => {
-            if !confirms(
-                &fetched(http, &owner, bounds).await.map_err(unfetched)?,
-                &owner,
-                named,
-            ) {
-                return Err(unfetched(ActorError::Unconfirmed.to_string()));
-            }
-            Ok(ActorKey { actor: owner, pem })
+    let unread = |error: Error| match error.reason() {
+        Kind::BadKey => Rejected::Unkeyed,
+        _ => unfetched(error.to_string()),
+    };
+    let rules = rules(bounds.document);
+    let document = fetched(http, named, bounds).await.map_err(unfetched)?;
+    match key(&document, named, &rules).map_err(unread)? {
+        Found::Held(owned) => Ok(owned),
+        Found::Claimed(claimed) => {
+            let owner = fetched(http, claimed.owner(), bounds)
+                .await
+                .map_err(unfetched)?;
+            claimed.confirm(&owner, &rules).map_err(unread)
         }
     }
 }
 
-/// Whether `claim` holds under `owned`, and the activity `body` names that
-/// key's owner as its actor, with its own id on that actor's origin.
-async fn owned_by<V: Verifier>(
+/// Whether `signed` holds under `owned`, and its activity, read as `rules`
+/// say, names that key's owner as its actor, with its own id on that
+/// actor's origin. A delivery is named by its signature, in hex.
+async fn held<V: Verifier>(
     verifier: &V,
-    claim: &Claim,
-    owned: ActorKey,
-    body: &[u8],
+    signed: &Signed<'_>,
+    owned: &Owned,
+    rules: &Rules,
+    bounds: &Inbound,
 ) -> Result<Verified, Rejected> {
-    let key = actor_public_key(&owned.pem).ok_or(Rejected::Unkeyed)?;
-    let algorithm = Algorithm::RsaPkcs1Sha256;
-    if !herald_ports::verified(verifier, algorithm, &key, &claim.message, &claim.signature).await {
-        return Err(Rejected::Forged);
-    }
-    let Some((actor, own)) = actor_of(body) else {
-        return Err(Rejected::Impersonated);
-    };
-    if actor != owned.actor || own.is_some_and(|own| !same_origin(&own, &actor)) {
-        return Err(Rejected::Impersonated);
-    }
+    let sender = signed
+        .verify(verifier, owned, rules)
+        .await
+        .map_err(|error| untaken(error, bounds))?;
     Ok(Verified {
-        delivery: Some(claim.delivery.clone()),
-        signer: Some(owned.actor),
+        delivery: Some(encode_hex(signed.presented().signature())),
+        signer: Some(sender.actor().to_owned()),
     })
 }
 
@@ -329,20 +364,15 @@ pub(crate) async fn fetched<H: Http>(
     id: &str,
     bounds: &Inbound,
 ) -> Result<Vec<u8>, String> {
-    let request = key_request(id, bounds.document)
-        .ok_or_else(|| format!("{id} is not an HTTPS URL naming a host"))?;
+    let rules = rules(bounds.document);
+    let request = fetch(id, &rules, USER_AGENT).map_err(|error| error.to_string())?;
     let response = http
         .answer(request)
         .await
         .map_err(|error| error.to_string())?;
-    if !response.succeeded() {
-        return Err(format!("its server answered {}", response.status));
-    }
-    let kind = response.headers.get("content-type").map(SecretText::expose);
-    if !activity_json(kind.as_deref().map(String::as_str)) {
-        return Err("its server did not answer it as ActivityPub JSON".to_owned());
-    }
-    Ok(response.body.unwrap_or_default())
+    answered(&response, &rules)
+        .map(<[u8]>::to_vec)
+        .map_err(|error| error.to_string())
 }
 
 /// Admits a request `verified` let through, by the delivery it names among
