@@ -80,7 +80,9 @@ preformatted text, block quotes or HTML
    origin of the bot's service URL, so nothing herald sends a member's
    activity goes elsewhere. The keys are read again within a day. Any
    failure is refused, saying nothing of why. Each activity is admitted
-   once by its conversation and id. This is a new row of ADR-0007
+   once by its conversation and id. Nothing signs either, so this tells
+   a resend by Teams from a new activity and stops no one who holds a token:
+   the token's own expiry is what ends a replay. This is a new row of ADR-0007
    decision 3's inbound table.
    A command is a `message` activity's text, read only where it mentions
    the bot (the mention entity naming the activity's recipient, its text

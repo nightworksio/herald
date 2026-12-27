@@ -5,8 +5,7 @@ use lunarlight_ci::results::{
     Reservation, ResultsError, ResultsKind, Signed, read_finalized, read_lookup, read_reserved,
 };
 use lunarlight_http::{Http, Request, Response};
-use lunarlight_secret::{Secret, SecretText};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use crate::cache::{CacheRecords, Generation};
 use crate::mode::denied;
@@ -29,26 +28,6 @@ const BYTES: &str = "application/octet-stream";
 
 fn encoded(what: &str, value: &impl Serialize) -> Result<Vec<u8>, StoreError> {
     serde_json::to_vec(value).map_err(|error| StoreError::unreadable(what, error))
-}
-
-/// Whether the service did what it was asked, in its own words: an answer
-/// that leaves `ok` out is not read as one that says no.
-#[derive(Deserialize)]
-struct Said {
-    ok: bool,
-}
-
-/// None, where `response` to a lookup says in so many words that the cache
-/// holds no generation.
-///
-/// # Errors
-///
-/// Where it does not: records taken as empty would be announced again.
-fn none_held(response: &Response) -> Result<Option<Generation>, StoreError> {
-    match serde_json::from_slice(response.whole()) {
-        Ok(Said { ok: false }) => Ok(None),
-        _ => Err(StoreError::unreadable(ANSWER, UNREAD)),
-    }
 }
 
 /// `error` of an answer of the service, in herald's words.
@@ -90,19 +69,19 @@ impl<H: Http + Send> CacheRecords<'_, H> {
             .map_err(StoreError::unavailable)
     }
 
-    /// The answer to `request` of the blob at `address`, which is HTTPS and
-    /// is shown under herald's name for it.
-    async fn blob(&self, address: &Signed, request: Request) -> Result<Response, StoreError> {
-        let origin = address.origin();
-        if !origin.starts_with("https://") {
-            return Err(StoreError::unavailable(NOT_HTTPS));
-        }
-        let http = (self.blobs)(&origin).map_err(StoreError::unavailable)?;
-        let url = Secret::named(SIGNED, address.expose().expose().clone());
-        let request = Request {
-            url: SecretText::secret(url),
-            ..request
-        };
+    /// The answer to the request `asked` makes of the blob at `address`,
+    /// which is HTTPS and is shown under herald's name for it.
+    async fn blob(
+        &self,
+        address: Signed,
+        asked: impl FnOnce(&Signed) -> Request + Send,
+    ) -> Result<Response, StoreError> {
+        let address = address
+            .named(SIGNED)
+            .https_only()
+            .map_err(|error| unread(&error))?;
+        let http = (self.blobs)(&address.origin()).map_err(StoreError::unavailable)?;
+        let request = asked(&address);
         let response = http
             .answer(request)
             .await
@@ -116,7 +95,7 @@ impl<H: Http + Send> CacheRecords<'_, H> {
         let lookup = self.cache.results.lookup(&prefix, &[&prefix], VERSION);
         let response = self.call(lookup).await?;
         let Some(hit) = read_lookup(&response).map_err(|error| unread(&error))? else {
-            return none_held(&response);
+            return Ok(None);
         };
         let number: u64 = hit
             .key()
@@ -125,9 +104,10 @@ impl<H: Http + Send> CacheRecords<'_, H> {
             .ok_or_else(|| {
                 StoreError::unreadable(hit.key(), "not a generation of herald's records")
             })?;
-        let address = hit.address();
         let downloaded = self
-            .blob(address, address.download(Outbound::BODY_MOST))
+            .blob(hit.address().clone(), |address| {
+                address.download(Outbound::BODY_MOST)
+            })
             .await?;
         let mut generation: Generation = serde_json::from_slice(downloaded.whole())
             .map_err(|error| StoreError::unreadable(hit.key(), error))?;
@@ -148,7 +128,8 @@ impl<H: Http + Send> CacheRecords<'_, H> {
         };
         let bytes = encoded("the cache's generation", generation)?;
         let size = bytes.len() as u64;
-        self.blob(&address, address.upload(bytes, BYTES)).await?;
+        self.blob(address, |address| address.upload(bytes, BYTES))
+            .await?;
         let response = self.call(results.finalize(&key, VERSION, size)).await?;
         match read_finalized(&response) {
             Ok(_) => Ok(Wrote::Written),

@@ -1,6 +1,6 @@
 # ADR-0150: herald asks the Actions cache through Lunarlight's results client, and keeps its generations byte for byte
 
-**Status:** Accepted; extends [ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md) to `lunarlight-ci`'s results service
+**Status:** Accepted; extends [ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md) to `lunarlight-ci`'s results service; decision 5 and the differences amended in place on 2026-12-27, as Lunarlight refuses an answer without `ok`
 **Date:** 2026-12-26
 
 ## Context
@@ -13,13 +13,13 @@ the lookup, the reservation and the finalization of an entry, and the signed
 address its bytes are put at and read from. ADR-0146 decision 2 keeps the
 store herald's, so its client alone is Lunarlight's to give.
 
-Read at Lunarlight `ebc0f0bf6`:
+Read at Lunarlight `9ddc24706`:
 
 - `Results::new` asks the service at the origin of its address. It refuses
   an address with an upper-case scheme, a login or a fragment, and a token
   that is empty or that no header carries as it is written.
-- A field an answer leaves out is at its default, as protobuf's JSON writes
-  it, so an answer without `ok` says no.
+- An answer without `ok`, or with one that is no boolean, is refused: it
+  says neither yes nor no.
 - An answer that is not the method's is refused without the parser's
   detail, and a refused address without its fault.
 - `Results::lookup` is marked as one that may be sent again, and each
@@ -42,8 +42,8 @@ Read at Lunarlight `ebc0f0bf6`:
 4. **A blob URL is HTTPS**, also where it names this machine, which
    Lunarlight lets be plain HTTP.
 5. **A lookup finds no generation only where the service says so.** An
-   answer without `ok` is refused, where Lunarlight reads it as a no: herald
-   would go on from no records, and announce again what they held.
+   answer without `ok` is refused, as Lunarlight refuses it: herald would
+   go on from no records, and announce again what they held.
 6. **A refusal is said in herald's words**, and quotes neither the token,
    nor a signed URL, nor what the service said.
 
@@ -56,13 +56,10 @@ Read at Lunarlight `ebc0f0bf6`:
 | An `ACTIONS_RUNTIME_TOKEN` that is empty or that no header carries | the first request failed | refused when the store opens, "ACTIONS_RUNTIME_TOKEN is empty, or holds a character a header cannot carry as it is written" |
 | The order of a request's headers to the service | `User-Agent`, then `Authorization` | `Authorization`, then `User-Agent` |
 | A save GitHub denies the job, answered `cache write denied:` | read as another run's save, a lost race | refused, "GitHub denied this run's job a save to the Actions cache, …" |
-| A reservation answered without `ok`, or with `ok` null | refused as a record that could not be read | another run's save |
-| A finalization answered so | refused as a record that could not be read | "the Actions cache did not keep …" |
 | An answer that is not the JSON its method answers | the parser's detail, "missing field `ok` at line 1 column 2" | "the Actions cache's answer: it is not the JSON its method answers" |
 | An answer whose `Content-Type` is not JSON | read | refused in the same words |
 | An answer that names the same field twice | refused | read: `snake_case` before `camelCase`, and the last of one spelling |
 | A lookup without `matched_key`, or an entry named with no address | "not a generation of herald's records", or "a blob URL that is not HTTPS" | refused as not the JSON its method answers |
-| A finalization whose `entry_id` is no number | written | refused in the same words, though the entry may be kept |
 | A blob URL with an upper-case scheme, a login, a fragment, a character that is not printable ASCII or a `\` | asked | refused, "the Actions cache named a blob URL that is not HTTPS" |
 
 The runner sets the URL and the token of the first three rows. The service

@@ -444,15 +444,8 @@ mod conformance {
     }
 
     #[test]
-    fn a_save_whose_answer_leaves_ok_out_is_not_kept_and_one_that_leaves_out_what_it_names_is_unread()
-     {
+    fn an_answer_that_leaves_out_ok_or_what_it_names_is_unread() {
         let entry = Entry::new(key("a"));
-        assert_eq!(
-            pollster::block_on(
-                store(&failing("CreateCacheEntry", 200, "{}")).put_entry(&entry, None)
-            ),
-            Ok(Written::Conflict)
-        );
         for unnamed in [
             r#"{"ok":true,"signed_download_url":"https://blobs.example/x"}"#,
             r#"{"ok":true,"matched_key":"herald-state-1"}"#,
@@ -465,17 +458,25 @@ mod conformance {
             );
         }
         for (method, answered) in [
+            ("CreateCacheEntry", "{}"),
+            ("CreateCacheEntry", r#"{"ok":null}"#),
             ("CreateCacheEntry", r#"{"ok":true}"#),
-            (
-                "FinalizeCacheEntryUpload",
-                r#"{"ok":true,"entry_id":"none"}"#,
-            ),
+            ("FinalizeCacheEntryUpload", "{}"),
         ] {
             assert_eq!(
                 pollster::block_on(store(&failing(method, 200, answered)).put_entry(&entry, None)),
                 Err(unread()),
-                "{method}"
+                "{method} {answered}"
             );
+        }
+    }
+
+    #[test]
+    fn a_save_kept_under_an_id_that_cannot_be_read_is_written() {
+        for kept in [r#"{"ok":true,"entry_id":"none"}"#, r#"{"ok":true}"#] {
+            let cache = failing("FinalizeCacheEntryUpload", 200, kept);
+            let put = pollster::block_on(store(&cache).put_entry(&Entry::new(key("a")), None));
+            assert!(matches!(put, Ok(Written::Written(_))), "{kept}: {put:?}");
         }
     }
 

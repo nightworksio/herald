@@ -13,11 +13,16 @@ exclude_loopback = true
 # per-host accept, so the one blog link ADR-0094 cites there is excluded.
 # developer.fermyon.com answers GitHub's runners 400 at times for a page it
 # holds, so the one page deploy/README.md cites there is excluded.
+# shields.io draws the README's Scorecard and MSRV badges as they are asked for,
+# and times out where what they are drawn from is slow, so those two images are
+# excluded; the pages they link to are checked.
 exclude = [
   '^https://raw\.githubusercontent\.com/nightworksio/herald/main/',
   '^https://nightworksio\.github\.io/herald/decisions\.html$',
   '^https://techcommunity\.microsoft\.com/blog/Exchange/updated-exchange-online-smtp-auth-basic-authentication-deprecation-timeline/4489835$',
   '^https://developer\.fermyon\.com/cloud/variables$',
+  '^https://api\.securityscorecards\.dev/projects/github\.com/nightworksio/herald/badge$',
+  """^https://img\\.shields\\.io/badge/dynamic/toml\\?url=https%3A%2F%2Fraw\\.githubusercontent\\.com%2Fnightworksio%2Fherald%2Fmain%2FCargo\\.toml&query=%24\\.workspace\\.package%5B(%27|')rust-version(%27|')%5D&label=MSRV$""",
 ]
 max_retries = 3
 retry_wait_time = 3
