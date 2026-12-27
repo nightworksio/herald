@@ -244,7 +244,12 @@ pub async fn asserted<S: Signer + ?Sized>(
 
 /// GitHub's REST API at `api`, as a client reaches it, each request carrying
 /// `token`.
-fn reached(api: &str, token: &Secret<String>) -> Result<Api, Error> {
+///
+/// # Errors
+///
+/// Where `api` is no address it can be asked at, or no header carries
+/// `token`.
+pub fn reached(api: &str, token: &Secret<String>) -> Result<Api, Error> {
     let address = Address::parse(api);
     let base = address.as_ref().map_or(api, Address::written);
     Api::at_allowing_http(Forge::GitHub, base)?

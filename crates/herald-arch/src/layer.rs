@@ -269,6 +269,7 @@ const STORES: &[&str] = &[
     "lunarlight-ci",
     "lunarlight-clock",
     "lunarlight-crypto",
+    "lunarlight-forge",
     "lunarlight-http",
     "lunarlight-secret",
     "lunarlight-store",

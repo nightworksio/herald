@@ -58,6 +58,8 @@ mod conformance {
         on_read: Option<OnRead>,
         lock_reads: usize,
         on_write: Option<OnWrite>,
+        gone: Option<String>,
+        endless: bool,
         full: Option<u16>,
     }
 
@@ -97,9 +99,8 @@ mod conformance {
             }
             if let Some(query) = path.strip_prefix('?') {
                 let page: usize = query
-                    .rsplit('=')
-                    .next()
-                    .and_then(|page| page.parse().ok())
+                    .split_once("&page=")
+                    .and_then(|(_, page)| page.parse().ok())
                     .unwrap_or(1);
                 let all: Vec<Value> = self
                     .variables
@@ -107,7 +108,11 @@ mod conformance {
                     .map(|(name, (value, created))| shown(name, value, created.as_ref()))
                     .collect();
                 let total = all.len();
-                let listed: Vec<Value> = all.into_iter().skip((page - 1) * 30).take(30).collect();
+                let listed: Vec<Value> = if self.endless {
+                    all.into_iter().take(1).cycle().take(30).collect()
+                } else {
+                    all.into_iter().skip((page - 1) * 30).take(30).collect()
+                };
                 return answer(
                     200,
                     &json!({ "total_count": total, "variables": listed }),
@@ -142,6 +147,9 @@ mod conformance {
                 Some((value, created)) => answer(200, &shown(name, value, created.as_ref()), dated),
                 None => answer(404, &Value::Null, dated),
             };
+            if self.gone.as_deref() == Some(name) {
+                self.variables.remove(name);
+            }
             if name == LOCK {
                 self.lock_reads += 1;
             }
@@ -503,6 +511,89 @@ mod conformance {
         assert_eq!(
             pollster::block_on(records.write("pins/r.json", b"two", Some("one"))),
             Ok(Wrote::Written)
+        );
+    }
+
+    #[test]
+    fn a_record_removed_while_it_is_written_again_is_another_run_s_change() {
+        let (github, store) = shared(Model::default());
+        let records = store.records();
+        assert_eq!(
+            pollster::block_on(records.write("pins/r.json", b"one", None)),
+            Ok(Wrote::Written)
+        );
+        let kept = github
+            .model
+            .lock()
+            .unwrap()
+            .variables
+            .keys()
+            .next()
+            .cloned();
+        github.model.lock().unwrap().gone = kept;
+        assert_eq!(
+            pollster::block_on(records.write("pins/r.json", b"two", Some("one"))),
+            Ok(Wrote::Conflict)
+        );
+        assert_eq!(holder(&github), None);
+    }
+
+    #[test]
+    fn a_listing_that_never_ends_names_no_records() {
+        let mut model = Model {
+            endless: true,
+            ..Model::default()
+        };
+        model
+            .variables
+            .insert("DEPLOY_TARGET".to_owned(), ("prod".to_owned(), None));
+        assert_eq!(
+            pollster::block_on(store(model).records().list("pins")),
+            Err(StoreError::Unavailable {
+                reason: "GitHub listed more variables than a repository keeps, so not every record was read".to_owned()
+            })
+        );
+    }
+
+    #[test]
+    fn a_variable_shown_without_its_value_and_a_repository_that_is_none_are_told() {
+        struct Answering(u16, &'static str, &'static [(&'static str, &'static str)]);
+
+        impl Http for Answering {
+            async fn send(&self, _: Request) -> Result<Response, HttpError> {
+                Ok(Response::new(
+                    self.0,
+                    lunarlight_http::Headers::received(self.2.iter().copied()),
+                    self.1.as_bytes().to_vec(),
+                ))
+            }
+        }
+
+        let read = |repository: &str, github: Answering| {
+            let store = RepoVariables::new(repository, None).store(github, THIS_RUN, writer());
+            pollster::block_on(store.records().read("pins/r.json")).unwrap_err()
+        };
+        assert!(matches!(
+            read("o/r", Answering(200, r#"{"name":"HERALD_A"}"#, &[])),
+            StoreError::Corrupt { reason } if reason == "HERALD_A: it is shown without its value"
+        ));
+        assert_eq!(
+            read("o/r", Answering(403, "{}", &[("Retry-After", "60")])),
+            StoreError::Unavailable {
+                reason: "GitHub answered 403: its rate limit was reached".to_owned()
+            }
+        );
+        assert!(matches!(
+            read("o", Answering(200, "{}", &[])),
+            StoreError::Unavailable { reason } if reason.contains("names nothing the forge has")
+        ));
+        let missing =
+            RepoVariables::new("o/r", None).store(Answering(404, "{}", &[]), THIS_RUN, writer());
+        assert_eq!(
+            pollster::block_on(missing.records().list("pins")),
+            Err(StoreError::Unavailable {
+                reason: "GitHub answered 404".to_owned()
+            })
         );
     }
 

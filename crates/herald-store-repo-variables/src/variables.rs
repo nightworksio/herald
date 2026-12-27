@@ -2,23 +2,27 @@ use std::fmt;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use herald_core::status;
-use herald_ports::{Answered as _, Answering as _, Boxed, StoreError};
+use herald_ports::{Boxed, StoreError};
 use herald_records::{Blob, RecordBackend, RecordStore, Wrote};
 use herald_wire::github::{self, GITHUB};
+use herald_wire::{SourceError, github_app};
 use jiff::Timestamp;
-use lunarlight_http::{Http, Method, Response};
+use lunarlight_forge::{Error, Kind, Limits, Listed, Repository, Variable, VariableOptions};
+use lunarlight_http::{Flow, Http, Request, Response, Step, run};
 use lunarlight_secret::Secret;
-use serde::Deserialize;
-use serde_json::json;
 
 use crate::lock::{LockLease, LockPatience};
 use crate::name;
 
-/// The most variables GitHub lists in one page.
-const PAGE: usize = 30;
+/// What the store reads GitHub's answers as.
+const VARIABLES: &str = "the repository's variables";
 
 /// The most variables GitHub keeps in one repository.
-const MOST_VARIABLES: usize = 500;
+const MOST_VARIABLES: u64 = 500;
+
+/// Why a listing of the variables that was cut short names no records.
+const CUT: &str =
+    "GitHub listed more variables than a repository keeps, so not every record was read";
 
 /// What frees room where the repository holds as many variables as GitHub
 /// keeps.
@@ -139,120 +143,160 @@ enum Lock {
 /// The store [`RepoVariables`] keep.
 pub type RepoVariablesStore<'a, H> = RecordStore<VariableRecords<'a, H>>;
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-struct Variable {
-    name: String,
-    value: String,
-    #[serde(default)]
-    created_at: Option<Timestamp>,
+/// The flow `F`, found with the time GitHub's last answer was sent at.
+struct Dated<F>(F);
+
+impl<F: Flow> Flow for Dated<F> {
+    type Output = (F::Output, Option<Timestamp>);
+    type Error = F::Error;
+
+    fn start(&mut self) -> Request {
+        self.0.start()
+    }
+
+    fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Self::Error> {
+        let date = response.date();
+        Ok(match self.0.answer(response)? {
+            Step::Done(found) => Step::Done((found, date)),
+            Step::Send(request) => Step::Send(request),
+        })
+    }
 }
 
-#[derive(Deserialize)]
-struct Listed {
-    total_count: usize,
-    variables: Vec<Variable>,
-}
-
-fn answered(response: &Response) -> StoreError {
-    if response.status == status::FORBIDDEN {
-        return StoreError::unavailable(
+/// Lunarlight's `error` of asking GitHub for `what`, as the store says it.
+fn told(what: &str, error: &Error) -> StoreError {
+    if let Some(unanswered) = error.unanswered_by() {
+        return StoreError::unavailable(unanswered);
+    }
+    match (error.reason(), error.status()) {
+        (Kind::RateLimited, Some(status)) => StoreError::unavailable(format_args!(
+            "{GITHUB} answered {status}: its rate limit was reached"
+        )),
+        (_, Some(status::FORBIDDEN)) => StoreError::unavailable(
             "GitHub answered 403: the token cannot write the repository's variables; give the store a token with the Variables permission, or its App Variables: write on the repository",
-        );
+        ),
+        (_, Some(status)) => StoreError::answered(GITHUB, status),
+        (Kind::Malformed, None) => StoreError::unreadable(what, error.reason()),
+        (_, None) => StoreError::unavailable(SourceError::of_forge(VARIABLES, error)),
     }
-    StoreError::answered(GITHUB, response.status)
 }
 
-fn done(response: &Response) -> Result<Wrote, StoreError> {
-    if response.succeeded() || response.status == status::NOT_FOUND {
-        Ok(Wrote::Written)
-    } else {
-        Err(answered(response))
-    }
+/// What `variable` holds.
+///
+/// # Errors
+///
+/// Where GitHub shows no value of it.
+fn held(variable: &Variable) -> Result<&str, StoreError> {
+    variable
+        .value()
+        .ok_or_else(|| StoreError::unreadable(variable.name(), "it is shown without its value"))
 }
 
 impl<H: Http> VariableRecords<'_, H> {
-    async fn send(
-        &self,
-        method: Method,
-        path: &str,
-        body: Option<serde_json::Value>,
-    ) -> Result<Response, StoreError> {
+    /// The repository, asked with what the writer gives now, a listing of
+    /// it read within `limits`.
+    async fn repository(&self, limits: Limits) -> Result<Repository, StoreError> {
         let variables = &self.variables;
-        let mut request = github::request(
-            method,
-            format!(
-                "{}/repos/{}/actions/variables{path}",
-                variables.api, variables.repository
-            ),
-            self.writer.token().await?,
-        );
-        if let Some(body) = body {
-            request = request.body(body.to_string());
-        }
-        self.http
-            .answer(request)
-            .await
-            .map_err(StoreError::unavailable)
+        let token = self.writer.token().await?;
+        github_app::reached(&variables.api, &token)
+            .and_then(|api| api.limits(limits).repository(&variables.repository))
+            .map_err(|error| told(VARIABLES, &error))
     }
 
-    async fn variable(&self, name: &str) -> Result<Option<(Variable, Response)>, StoreError> {
-        let response = self.send(Method::Get, &format!("/{name}"), None).await?;
-        if response.status == status::NOT_FOUND {
-            return Ok(None);
-        }
-        if !response.succeeded() {
-            return Err(answered(&response));
-        }
-        let variable = serde_json::from_slice(response.whole())
-            .map_err(|error| StoreError::unreadable(name, error))?;
-        Ok(Some((variable, response)))
+    /// The variable `name`, where there is one, with the time GitHub's
+    /// answer was sent at.
+    async fn variable(
+        &self,
+        name: &str,
+    ) -> Result<(Option<Variable>, Option<Timestamp>), StoreError> {
+        let refused = |error: Error| told(name, &error);
+        let asked = self
+            .repository(Limits::new())
+            .await?
+            .variable(name)
+            .map_err(refused)?;
+        run(Dated(asked), &self.http).await.map_err(refused)
+    }
+
+    /// The repository's variables, a listing of them read within `limits`.
+    async fn listed(&self, limits: Limits) -> Result<Listed<Variable>, StoreError> {
+        run(self.repository(limits).await?.variables(), &self.http)
+            .await
+            .map_err(|error| told(VARIABLES, &error))?
+            .ok_or_else(|| StoreError::answered(GITHUB, status::NOT_FOUND))
+    }
+
+    /// Whether the repository holds as many variables as GitHub keeps in
+    /// one.
+    async fn full(&self) -> Result<bool, StoreError> {
+        let first = self.listed(Limits::new().pages(1)).await?;
+        Ok(first.total().is_some_and(|total| total >= MOST_VARIABLES))
     }
 
     async fn created(&self, name: &str, value: &str) -> Result<Wrote, StoreError> {
-        let body = json!({ "name": name, "value": value });
-        let response = self.send(Method::Post, "", Some(body)).await?;
-        if response.succeeded() {
+        let making = self
+            .repository(Limits::new())
+            .await?
+            .create_variable(name, value, VariableOptions::new())
+            .map_err(|error| told(name, &error))?;
+        let Err(refused) = run(making, &self.http).await else {
             return Ok(Wrote::Written);
+        };
+        if refused.status().is_none() {
+            return Err(told(name, &refused));
         }
-        if response.status == status::CONFLICT && self.variable(name).await?.is_some() {
+        let conflict = refused.reason() == Kind::Conflict;
+        if conflict && self.variable(name).await?.0.is_some() {
             return Ok(Wrote::Conflict);
         }
-        if self.page(1).await?.total_count >= MOST_VARIABLES {
+        if self.full().await? {
             return Err(StoreError::refused(format_args!(
                 "the repository holds {MOST_VARIABLES} variables, the most GitHub keeps in one, and each record herald keeps is one; {FULL}"
             )));
         }
-        match response.status {
-            status::CONFLICT => Ok(Wrote::Conflict),
-            _ => Err(answered(&response)),
+        if conflict {
+            Ok(Wrote::Conflict)
+        } else {
+            Err(told(name, &refused))
         }
     }
 
-    async fn page(&self, page: usize) -> Result<Listed, StoreError> {
-        let response = self
-            .send(Method::Get, &format!("?per_page={PAGE}&page={page}"), None)
-            .await?;
-        if !response.succeeded() {
-            return Err(answered(&response));
+    /// The variable `name` set to `value`: a conflict where another run has
+    /// removed it.
+    async fn updated(&self, name: &str, value: &str) -> Result<Wrote, StoreError> {
+        let setting = self
+            .repository(Limits::new())
+            .await?
+            .update_variable(name, value, VariableOptions::new())
+            .map_err(|error| told(name, &error))?;
+        match run(setting, &self.http).await {
+            Ok(()) => Ok(Wrote::Written),
+            Err(error) if error.reason() == Kind::Missing => Ok(Wrote::Conflict),
+            Err(error) => Err(told(name, &error)),
         }
-        serde_json::from_slice(response.whole())
-            .map_err(|error| StoreError::unreadable("the repository's variables", error))
     }
 
+    /// The variable `name` removed, by this run or before it.
     async fn deleted(&self, name: &str) -> Result<Wrote, StoreError> {
-        let response = self.send(Method::Delete, &format!("/{name}"), None).await?;
-        done(&response)
+        let removing = self
+            .repository(Limits::new())
+            .await?
+            .delete_variable(name)
+            .map_err(|error| told(name, &error))?;
+        match run(removing, &self.http).await {
+            Err(error) if error.reason() != Kind::Missing => Err(told(name, &error)),
+            _ => Ok(Wrote::Written),
+        }
     }
 
     /// What the lock is: abandoned once held longer than its lease, by the
     /// clock of GitHub's own answer, or, where there is no time to judge
     /// by, once found held and unchanged as many times as its patience.
     async fn lock(&self) -> Result<Lock, StoreError> {
-        let Some((lock, response)) = self.variable(name::LOCK).await? else {
+        let (Some(lock), now) = self.variable(name::LOCK).await? else {
             return Ok(Lock::Free);
         };
-        let now = response.date();
-        let lapsed = if let (Some(created), Some(now)) = (lock.created_at, now) {
+        let lapsed = if let (Some(created), Some(now)) = (lock.created(), now) {
             now.duration_since(created) > self.variables.lease.get()
         } else {
             let mut sighted = self.sighted.lock().unwrap_or_else(PoisonError::into_inner);
@@ -275,7 +319,8 @@ impl<H: Http> VariableRecords<'_, H> {
         Ok(self
             .variable(name::LOCK)
             .await?
-            .is_some_and(|(lock, _)| lock.value == self.holder))
+            .0
+            .is_some_and(|lock| lock.value() == Some(self.holder.as_str())))
     }
 
     /// Takes the lock, unless another run holds it: an abandoned lock is
@@ -288,8 +333,8 @@ impl<H: Http> VariableRecords<'_, H> {
         match self.lock().await? {
             Lock::Held => return Ok(false),
             Lock::Free => {}
-            Lock::Abandoned(stale) => match self.variable(name::LOCK).await? {
-                Some((lock, _)) if lock == stale => {
+            Lock::Abandoned(stale) => match self.variable(name::LOCK).await?.0 {
+                Some(lock) if lock == stale => {
                     self.deleted(name::LOCK).await?;
                 }
                 Some(_) => return Ok(false),
@@ -320,11 +365,9 @@ impl<H: Http> VariableRecords<'_, H> {
 
     async fn change(&self, change: Change<'_>) -> Result<Wrote, StoreError> {
         let name = name::of(change.path);
-        let current = self
-            .variable(&name)
-            .await?
-            .map(|(variable, _)| variable.value);
-        if current.as_deref() != change.replacing {
+        let (current, _) = self.variable(&name).await?;
+        let current = current.as_ref().map(held).transpose()?;
+        if current != change.replacing {
             return Ok(match (change.value, change.replacing) {
                 (None, _) if current.is_none() => Wrote::Written,
                 _ => Wrote::Conflict,
@@ -332,13 +375,7 @@ impl<H: Http> VariableRecords<'_, H> {
         }
         match (change.value, current) {
             (Some(value), None) => self.created(&name, value).await,
-            (Some(value), Some(_)) => {
-                let body = json!({ "name": name, "value": value });
-                let response = self
-                    .send(Method::Patch, &format!("/{name}"), Some(body))
-                    .await?;
-                done(&response)
-            }
+            (Some(value), Some(_)) => self.updated(&name, value).await,
             (None, _) => self.deleted(&name).await,
         }
     }
@@ -359,25 +396,24 @@ impl<H: Http> RecordBackend for VariableRecords<'_, H> {
     }
 
     async fn read(&self, path: &str) -> Result<Option<Blob>, StoreError> {
-        Ok(self
-            .variable(&name::of(path))
-            .await?
-            .map(|(variable, _)| Blob {
-                bytes: variable.value.clone().into_bytes(),
-                token: variable.value,
-            }))
+        let (variable, _) = self.variable(&name::of(path)).await?;
+        let value = variable.as_ref().map(held).transpose()?;
+        Ok(value.map(|value| Blob {
+            bytes: value.as_bytes().to_vec(),
+            token: value.to_owned(),
+        }))
     }
 
     async fn list(&self, directory: &str) -> Result<Vec<String>, StoreError> {
         let inside = format!("{directory}/");
-        let first = self.page(1).await?;
-        let mut variables = first.variables;
-        for page in 2..=first.total_count.div_ceil(PAGE) {
-            variables.extend(self.page(page).await?.variables);
+        let listed = self.listed(Limits::new()).await?;
+        if !listed.whole() {
+            return Err(StoreError::unavailable(CUT));
         }
-        Ok(variables
+        Ok(listed
+            .items()
             .iter()
-            .filter_map(|variable| name::path(&variable.name))
+            .filter_map(|variable| name::path(variable.name()))
             .filter(|path| path.starts_with(&inside))
             .collect())
     }
