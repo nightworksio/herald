@@ -3,6 +3,7 @@
 use herald_core::Kind;
 use herald_core::PrereleaseRule;
 use herald_core::itself::unversioned;
+use herald_ports::Asking as _;
 use herald_sources_forge::{Forge, Hooked, Origin, Repository, Signals, SourceOptions, Token};
 use herald_wire::SourceError;
 use lunarlight_http::{Headers, Response};
@@ -221,7 +222,7 @@ fn the_requests_carry_a_forgejo_token_and_ask_codeberg_where_no_api_is_named() {
             &source(None)
                 .releases_request(None, Some(&named))
                 .unwrap()
-                .to_string()
+                .shown()
         ),
         [
             "GET https://codeberg.org/api/v1/repos/forgejo/forgejo/releases?limit=30",
@@ -237,7 +238,7 @@ fn the_requests_carry_a_forgejo_token_and_ask_codeberg_where_no_api_is_named() {
         unversioned(
             &own.release_request("v17.0.1", Some(&run))
                 .unwrap()
-                .to_string()
+                .shown()
         ),
         [
             "GET https://forge.example/api/v1/repos/forgejo/forgejo/releases/tags/v17.0.1",

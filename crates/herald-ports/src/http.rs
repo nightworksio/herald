@@ -26,8 +26,10 @@ pub trait Asking {
     /// where it is sealed; none where it has no body.
     fn shown_body(&self) -> Option<String>;
 
-    /// The request as a dry run shows it: as its `Display` shows it, with
-    /// its body as [`Asking::shown_body`] shows it.
+    /// The request as a dry run shows it: its URL, query and all, and its
+    /// headers with each secret redacted, and its body as
+    /// [`Asking::shown_body`] shows it. Its `Display` is for a log, and shows
+    /// no query.
     fn shown(&self) -> String;
 
     /// Why herald's own connections do not send it: it is unsendable, as

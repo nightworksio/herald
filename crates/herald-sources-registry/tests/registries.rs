@@ -5,6 +5,7 @@
 mod registries {
     use herald_core::itself::unversioned;
     use herald_core::{Cursor, Kind, Problem};
+    use herald_ports::Asking as _;
     use herald_sources_registry::{Declared, Package, Registry, RegistryOptions};
     use herald_wire::SourceError;
     use herald_wire::back::Back;
@@ -281,7 +282,7 @@ mod registries {
             unversioned(
                 &package(registry, name, None)
                     .versions_request(Some(&cursor), Some(&token))
-                    .to_string(),
+                    .shown(),
             )
         };
         let head = |url: &str| {
@@ -332,7 +333,7 @@ mod registries {
         );
         let plain = package(Registry::Npm, "left-pad", None).versions_request(None, None);
         assert_eq!(
-            unversioned(&plain.to_string()),
+            unversioned(&plain.shown()),
             head("https://registry.npmjs.org/left-pad")
         );
         assert_eq!(plain.most, Some(herald_ports::Outbound::BODY));
