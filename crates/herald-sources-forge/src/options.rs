@@ -317,7 +317,7 @@ pub struct SourceOptions {
     #[schemars(with = "Option<NonZeroUsize>")]
     pub graphql_batch: Option<NonZeroUsize>,
     /// How many activities one page of a Forgejo owner's feed asks for
-    /// under `transport = "feed"`; 50 where absent, and at most 200.
+    /// under `transport = "feed"`; 50 where absent, and at most 100.
     #[schemars(with = "Option<NonZeroUsize>")]
     pub feed_page: Option<NonZeroUsize>,
     /// How many pages of a Forgejo owner's feed a round reads back before

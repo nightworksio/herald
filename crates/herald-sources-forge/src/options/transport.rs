@@ -21,9 +21,16 @@ pub const GRAPHQL_BATCH_ALLOWED: usize = 100;
 /// `feed_page` is absent: as many as an instance answers by default.
 pub const FEED_PAGE: NonZeroUsize = NonZeroUsize::new(50).unwrap();
 
+/// The most `feed_page` may be: the most items a page of any listing is
+/// asked for.
+pub const FEED_PAGE_ALLOWED: usize = lunarlight_forge::MOST_PAGE;
+
 /// How many pages of a Forgejo feed a round reads back where `feed_pages`
 /// is absent.
 pub const FEED_PAGES: NonZeroUsize = NonZeroUsize::new(3).unwrap();
+
+/// The most `feed_pages` may be: four times its default.
+pub const FEED_PAGES_ALLOWED: usize = 4 * FEED_PAGES.get();
 
 /// How an owner's members are polled.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Deserialize, schemars::JsonSchema)]
@@ -139,12 +146,12 @@ impl SourceOptions {
     }
 
     /// Whether `feed_page` and `feed_pages` are given only where the
-    /// source reads a feed, and within four times their defaults.
+    /// source reads a feed, and within the most each may be.
     pub(super) fn feed_check(&self) -> Result<(), String> {
         let read = self.transport == Some(Transport::Feed);
-        for (key, given, default) in [
-            ("feed_page", self.feed_page, FEED_PAGE),
-            ("feed_pages", self.feed_pages, FEED_PAGES),
+        for (key, given, most) in [
+            ("feed_page", self.feed_page, FEED_PAGE_ALLOWED),
+            ("feed_pages", self.feed_pages, FEED_PAGES_ALLOWED),
         ] {
             let Some(given) = given else {
                 continue;
@@ -154,7 +161,6 @@ impl SourceOptions {
                     "{key} is how a feed is read; set transport = \"feed\" on a Forgejo owner, or remove it"
                 ));
             }
-            let most = 4 * default.get();
             if given.get() > most {
                 return Err(format!("{key} is at most {most}; lower it"));
             }

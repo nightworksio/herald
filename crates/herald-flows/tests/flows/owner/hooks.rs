@@ -30,7 +30,7 @@ fn each_member_without_a_webhook_to_herald_is_given_one_once() {
         releases("herald", &[("v1", NOON)]),
         releases("gate", &[("v1", NOON)]),
     );
-    let found = json!([{ "url": HOOKED }]).to_string();
+    let found = json!([{ "id": 9, "url": HOOKED }]).to_string();
     let script = Script::answering(&[
         (LISTING, 200, &two),
         (&hooks(1), 200, "[]"),

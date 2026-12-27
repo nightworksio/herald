@@ -53,7 +53,8 @@ pub enum SourceError {
 impl SourceError {
     /// Lunarlight's `error` of asking a forge for `what`, one that came to an
     /// answer or was never asked, as herald words it.
-    pub(crate) fn of_forge(what: &'static str, error: &Error) -> Self {
+    #[must_use]
+    pub fn of_forge(what: &'static str, error: &Error) -> Self {
         if let Some(limit) = error.most() {
             return Self::TooLarge { what, limit };
         }
@@ -61,7 +62,7 @@ impl SourceError {
             return Self::Answered { what, status };
         }
         let reason = match error.reason() {
-            Kind::BadName | Kind::BadRepository => UNNAMED.to_owned(),
+            Kind::BadName | Kind::BadPath | Kind::BadRepository => UNNAMED.to_owned(),
             Kind::BadUrl => UNADDRESSED.to_owned(),
             kind => kind.to_string(),
         };

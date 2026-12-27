@@ -13,6 +13,7 @@ use herald_ports::Answering as _;
 use herald_ports::Boxed;
 use herald_wire::{Reading, SourceError};
 use jiff::SignedDuration;
+use lunarlight_forge::HookEvent;
 use lunarlight_http::{DynHttp, Method, Request, Response};
 use lunarlight_secret::{Secret, SecretText};
 
@@ -126,35 +127,30 @@ impl Owned {
                 etag: None,
             });
         };
-        let asked = file
-            .origin
-            .file_request(
-                (&file.path, file.reference.as_deref()),
-                self.token.as_ref(),
-                etag,
-            )
-            .map_err(Unlisted::Failed)?;
-        let answer = http
-            .answer(asked)
+        let asked = file.origin.raw(
+            (&file.path, file.reference.as_deref()),
+            self.token.as_ref(),
+            file.origin.reading().parse,
+        );
+        let raw = crate::asked::file(http, self.forge.api().file, asked, etag)
             .await
-            .map_err(|error| Unlisted::Failed(Unpolled::unreachable(error)))?;
-        if etag.is_some() && Forge::unchanged(&answer) {
+            .map_err(|unasked| Unlisted::Failed(unasked.into()))?;
+        let Some(raw) = raw else {
             return Ok(Read {
                 names: None,
                 etag: etag.map(ToOwned::to_owned),
             });
-        }
-        crate::limited::answered(self.forge, self.forge.api().file, &answer).map_err(failed)?;
+        };
         let names = crate::members::names(
             &file.path,
-            &String::from_utf8_lossy(answer.whole()),
+            &String::from_utf8_lossy(raw.content()),
             &self.options.tables,
             self.options.key(),
         )
         .map_err(|reason| Unlisted::Failed(Unpolled::Unreadable(reason)))?;
         Ok(Read {
             names: Some(names),
-            etag: herald_wire::validators(&answer).etag,
+            etag: raw.etag().map(ToOwned::to_owned),
         })
     }
 
@@ -578,21 +574,20 @@ impl Owned {
 
     /// What a hook herald registers on the member named `name` sends,
     /// beside its releases and tags.
-    fn sent(&self, name: &str) -> Vec<crate::hooks::Sent> {
-        use crate::hooks::Sent;
+    fn sent(&self, name: &str) -> Vec<HookEvent> {
         let signals = self.options.signals_of(name);
         let confidential = self.options.issue_choice().confidential;
         [
-            (Sent::Pipelines, signals.takes(Signal::Run)),
-            (Sent::Vulnerabilities, signals.takes(Signal::Alert)),
-            (Sent::MergeRequests, signals.takes(Signal::PullRequest)),
-            (Sent::Issues, signals.takes(Signal::Issue)),
+            (HookEvent::Pipeline, signals.takes(Signal::Run)),
+            (HookEvent::Vulnerability, signals.takes(Signal::Alert)),
+            (HookEvent::MergeRequest, signals.takes(Signal::PullRequest)),
+            (HookEvent::Issue, signals.takes(Signal::Issue)),
             (
-                Sent::ConfidentialIssues,
+                HookEvent::ConfidentialIssue,
                 signals.takes(Signal::Issue) && confidential,
             ),
-            (Sent::Milestones, signals.takes(Signal::Milestone)),
-            (Sent::Deployments, signals.takes(Signal::Deployment)),
+            (HookEvent::Milestone, signals.takes(Signal::Milestone)),
+            (HookEvent::Deployment, signals.takes(Signal::Deployment)),
         ]
         .into_iter()
         .filter_map(|(sent, taken)| taken.then_some(sent))

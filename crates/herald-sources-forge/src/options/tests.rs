@@ -863,7 +863,7 @@ fn a_poll_watches_releases_for_an_edit_only_where_a_route_edits_them_and_at_most
 }
 
 #[test]
-fn a_forgejo_feed_is_paged_as_its_settings_say_within_four_times_their_defaults() {
+fn a_forgejo_feed_is_paged_as_its_settings_say_within_the_most_each_may_be() {
     let fed = |page: usize, pages: usize| SourceOptions {
         transport: Some(Transport::Feed),
         feed_page: NonZeroUsize::new(page),
@@ -874,15 +874,15 @@ fn a_forgejo_feed_is_paged_as_its_settings_say_within_four_times_their_defaults(
     assert_eq!(owner("a").feed_pages(), FEED_PAGES);
     assert_eq!(
         (
-            fed(200, 12).feed_page().get(),
-            fed(200, 12).feed_pages().get()
+            fed(100, 12).feed_page().get(),
+            fed(100, 12).feed_pages().get()
         ),
-        (200, 12)
+        (100, 12)
     );
-    assert_eq!(fed(200, 12).check(Forge::Forgejo), Ok(()));
+    assert_eq!(fed(100, 12).check(Forge::Forgejo), Ok(()));
     assert_eq!(
-        fed(201, 12).check(Forge::Forgejo),
-        Err("feed_page is at most 200; lower it".to_owned())
+        fed(101, 12).check(Forge::Forgejo),
+        Err("feed_page is at most 100; lower it".to_owned())
     );
     assert_eq!(
         fed(10, 13).check(Forge::Forgejo),

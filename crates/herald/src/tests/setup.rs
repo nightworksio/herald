@@ -489,7 +489,7 @@ fn a_gitlab_owner_s_members_are_each_given_a_webhook_to_herald_once() {
             (
                 "/projects/2/hooks?per_page=100",
                 200,
-                r#"[{"url":"https://herald.example/hooks/group"}]"#,
+                r#"[{"id":5,"url":"https://herald.example/hooks/group"}]"#,
             ),
         ],
     );

@@ -104,10 +104,6 @@ pub(crate) fn when<'de, D: Deserializer<'de>>(
     parsed.map(Some).map_err(serde::de::Error::custom)
 }
 
-/// The reference GitLab reads a file at where none is named: the default
-/// branch.
-pub(crate) const DEFAULT_REF: &str = "HEAD";
-
 /// The segment a GitLab serves its REST API under.
 const VERSION: &str = "v4";
 

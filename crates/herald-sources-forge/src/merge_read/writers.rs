@@ -4,17 +4,16 @@
 //! App installed on the repository's owner with Contents write.
 
 use herald_kinds::{Unpolled, Writers, WritingApp};
-use herald_ports::{Answered as _, Answering as _};
 use herald_wire::yaml::{MOST_BYTES, options, why};
 use lunarlight_ci::workflow::{Access, Workflow, WorkflowKind};
+use lunarlight_forge::Raw;
 use lunarlight_http::DynHttp;
 use lunarlight_yaml::Kind;
 use serde::Deserialize;
 
 use super::ForgeMergeReader;
-use crate::Forge;
+use crate::asked::file;
 use crate::forge::whole;
-use crate::limited::checked;
 
 /// Where GitHub keeps a repository's workflow files.
 const WORKFLOWS: &str = ".github/workflows";
@@ -193,19 +192,20 @@ async fn text(
     http: &(dyn DynHttp + '_),
     (path, branch): (&str, &str),
 ) -> Result<String, String> {
-    let request = reader
-        .origin
-        .file_request((path, Some(branch)), reader.token.as_ref(), None)
-        .map_err(Unpolled::into_reason)?;
-    let answer = http
-        .answer(request)
+    let asked = reader.origin.raw(
+        (path, Some(branch)),
+        reader.token.as_ref(),
+        reader.origin.reading().parse,
+    );
+    let content = file(http, WORKFLOW, asked, None)
         .await
-        .map_err(|error| Unpolled::unreachable(error).into_reason())?;
-    checked(Forge::GitHub, WORKFLOW, &answer).map_err(Unpolled::into_reason)?;
-    if u64::try_from(answer.whole().len()).unwrap_or(u64::MAX) > MOST_BYTES {
+        .map_err(|unasked| Unpolled::from(unasked).into_reason())?
+        .map(Raw::into_content)
+        .unwrap_or_default();
+    if u64::try_from(content.len()).unwrap_or(u64::MAX) > MOST_BYTES {
         return Err(format!("it is larger than {MOST_BYTES} bytes"));
     }
-    String::from_utf8(answer.body.unwrap_or_default()).map_err(|_| "it is not UTF-8".to_owned())
+    String::from_utf8(content).map_err(|_| "it is not UTF-8".to_owned())
 }
 
 /// Whether the jobs of the workflow `text` may write the repository's

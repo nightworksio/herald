@@ -24,7 +24,7 @@ request per member per round.
 3. **Forgejo offers `transport = "feed"`.** The owner's activity feed
    (`/orgs/<owner>/activities/feeds`, or `/users/<owner>/...`) is read once
    a round, `feed_page` activities to a page (50 where absent, at most
-   200) and at most `feed_pages` pages back (3, at most 12), and only
+   100) and at most `feed_pages` pages back (3, at most 12), and only
    the members it names publishing a Release, or pushing a tag where a
    member takes tags, are polled, with those never polled; a feed that
    does not reach back to the last read polls every member. REST per

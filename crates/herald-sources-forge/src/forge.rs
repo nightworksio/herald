@@ -8,11 +8,13 @@ use herald_core::{media, status};
 use herald_kinds::{Credential, Hooked, Minted, Unpolled};
 use herald_ports::{Answered as _, Asking as _};
 use herald_wire::{Reading, SourceError};
+use lunarlight_forge::{Error, Limits, ReadRaw};
 use lunarlight_http::{Method, Request, Response};
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_webhook::{Scheme, vendors};
 use serde::Deserialize;
 
+use crate::asked::at;
 use crate::options::{Signals, SourceOptions};
 use crate::wire::{ForgeRelease, event, read};
 use crate::{forgejo, github, gitlab};
@@ -126,6 +128,16 @@ impl Token {
             Credential::Named(secret) => Self::Named(secret),
             Credential::Minted(minted) => Self::Minted(minted),
         }
+    }
+
+    /// What a request through Lunarlight's client carries, where it holds a
+    /// secret now.
+    pub(crate) fn carried(&self) -> Option<lunarlight_forge::Token> {
+        let secret = self.held()?;
+        Some(match self {
+            Self::Run(_) => lunarlight_forge::Token::Job(secret),
+            Self::Named(_) | Self::Minted(_) => lunarlight_forge::Token::Access(secret),
+        })
     }
 
     /// The secret it reads with now, where it holds one.
@@ -638,8 +650,6 @@ pub(crate) const REPOSITORY: &str = "repository's path";
 pub(crate) const OWNER: &str = "owner";
 /// What a request names a commit or tag object.
 const SHA: &str = "object id";
-/// What a request names a file.
-const FILE: &str = "file path";
 
 /// `text` as one segment of a URL's path, `/` encoded too, as the `what`
 /// a request names; or why it names nothing (ADR-0067).
@@ -907,40 +917,23 @@ impl Origin {
         self.get(&format!("/git/commits/{}", whole(sha, SHA)?), token)
     }
 
-    /// The request for the raw bytes of the file at `path`, at `reference`
-    /// or the default branch, conditional on `etag` where there is one.
+    /// The read of the file at `path` on `reference`, or on the default
+    /// branch, with `token`, no further than `most` bytes.
     ///
     /// # Errors
     ///
-    /// Where the path names nothing in a URL path.
-    pub fn file_request(
+    /// Where the path, the reference or the repository's path names nothing
+    /// in a URL path (ADR-0067).
+    pub(crate) fn raw(
         &self,
         (path, reference): (&str, Option<&str>),
         token: Option<&Token>,
-        etag: Option<&str>,
-    ) -> Result<Request, Unpolled> {
-        let segments = named(path, FILE)?;
-        let at = |given: Option<&str>| {
-            given.map_or_else(String::new, |reference| {
-                format!("?ref={}", unreserved(reference))
-            })
-        };
-        let file = match self.forge {
-            Forge::GitHub => format!("/contents/{segments}{}", at(reference)),
-            Forge::GitLab => format!(
-                "/repository/files/{}/raw{}",
-                whole(path, FILE)?,
-                at(Some(reference.unwrap_or(gitlab::DEFAULT_REF)))
-            ),
-            Forge::Forgejo => format!("/raw/{segments}{}", at(reference)),
-        };
-        let request = self.get(&file, token)?.conditional(etag, None);
-        Ok(match self.forge {
-            Forge::GitHub => {
-                request.replacing("Accept", SecretText::plain(herald_wire::github::RAW))
-            }
-            Forge::GitLab | Forge::Forgejo => request,
-        })
+        most: usize,
+    ) -> Result<ReadRaw, Error> {
+        let limits = Limits::new().answer(most);
+        at(self.forge, &self.api, token, limits)?
+            .repository(&self.repository)?
+            .raw(path, reference)
     }
 
     /// The request for the release tagged `tag`.

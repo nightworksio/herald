@@ -592,8 +592,8 @@ fn a_gitlab_owner_asks_its_members_hooks_and_its_token_s_scopes_at_its_api() {
     };
     let url = "https://herald.example/hooks/group";
     let scripted = herald_testing::ScriptedHttp::new(vec![
-        answer(&format!(r#"[{{"url":"{url}"}}]"#)),
-        answer(r#"{"scopes":["api"]}"#),
+        answer(&format!(r#"[{{"id":1,"url":"{url}"}}]"#)),
+        answer(r#"{"name":"bot","scopes":["api"]}"#),
         answer("[]"),
     ]);
     assert_eq!(

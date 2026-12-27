@@ -99,7 +99,7 @@ load with `transport = "graphql"`. A Forgejo owner polls each member over
 REST; `transport = "feed"` reads the organization's or user's activity
 feed once a round instead and polls only the members it names publishing a
 Release (or pushing a tag, where a member takes tags), as GitHub's events
-do: `feed_page` activities to a page (50, at most 200) and `feed_pages`
+do: `feed_page` activities to a page (50, at most 100) and `feed_pages`
 pages back (3, at most 12).
 
 `[sources.<owner>.repositories."<glob>"]` overrides `project`, `signals`,

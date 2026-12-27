@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use super::*;
 
 fn event(id: u64, kind: &str, action: &str, repo: u64) -> Value {
-    json!({ "id": id.to_string(), "type": kind, "repo": { "id": repo }, "payload": { "action": action } })
+    json!({ "id": id.to_string(), "type": kind, "repo": { "id": repo, "name": "lemonfiber/a" }, "payload": { "action": action } })
 }
 
 fn answer(events: &[Value], etag: &str) -> Response {
@@ -70,7 +70,7 @@ fn a_first_read_of_an_owner_s_events_is_a_gap_remembering_how_far_it_read() {
     assert_eq!(
         http.asked(),
         [(
-            "https://api.github.com/orgs/lemonfiber/events?per_page=100&page=1".to_owned(),
+            "https://api.github.com/orgs/lemonfiber/events?per_page=100".to_owned(),
             None
         )]
     );
@@ -89,7 +89,7 @@ fn unchanged_events_name_no_member_and_keep_how_far_they_were_read() {
     assert_eq!(
         http.asked(),
         [(
-            "https://api.github.com/users/lemonfiber/events?per_page=100&page=1".to_owned(),
+            "https://api.github.com/users/lemonfiber/events?per_page=100".to_owned(),
             Some("\"e1\"".to_owned())
         )]
     );
@@ -175,21 +175,21 @@ fn events_that_cannot_be_reached_or_read_fail() {
         Err(Unpolled::RateLimited(_))
     ));
     let worded = ScriptedHttp::new(vec![answer(
-        &[json!({ "id": "x", "type": "PushEvent", "repo": { "id": 1 } })],
+        &[json!({ "id": "x", "type": "PushEvent", "repo": { "id": 1, "name": "lemonfiber/a" } })],
         "",
     )]);
     let Err(Unpolled::Unreadable(reason)) = changed_by(&worded, Owner::Organization, None) else {
         panic!("an id that is not a number is unreadable");
     };
     assert!(
-        reason.contains("an event's id \"x\" is not a number"),
+        reason.starts_with("GitHub's events could not be read"),
         "{reason}"
     );
 }
 
 #[test]
 fn a_tag_made_names_its_member_only_where_a_member_may_announce_tags() {
-    let created = |id: u64, ref_type: &str, repo: u64| json!({ "id": id.to_string(), "type": CREATE, "repo": { "id": repo }, "payload": { "ref_type": ref_type } });
+    let created = |id: u64, ref_type: &str, repo: u64| json!({ "id": id.to_string(), "type": CREATE, "repo": { "id": repo, "name": "lemonfiber/a" }, "payload": { "ref_type": ref_type } });
     let page = || {
         answer(
             &[
@@ -245,7 +245,7 @@ fn a_forgejo_owner_s_activity_feed_names_the_members_that_published_a_release_or
         activity(10, "commit_repo", 5),
         activity(8, PUBLISH_RELEASE, 6),
     ];
-    let http = ScriptedHttp::new(vec![answer(&feed, "\"f2\"")]);
+    let http = ScriptedHttp::new(vec![answer(&feed, "\"f2\""), answer(&[], "")]);
     assert_eq!(
         fed(&http, (Owner::Organization, true), Some(&last(9))),
         Ok(Changed::Named {
@@ -258,19 +258,26 @@ fn a_forgejo_owner_s_activity_feed_names_the_members_that_published_a_release_or
     );
     assert_eq!(
         http.asked(),
-        [(
-            "https://codeberg.org/api/v1/orgs/forgejo/activities/feeds?limit=50&page=1".to_owned(),
-            Some("\"e1\"".to_owned())
-        )]
+        [
+            (
+                "https://codeberg.org/api/v1/orgs/forgejo/activities/feeds?limit=50".to_owned(),
+                Some("\"e1\"".to_owned())
+            ),
+            (
+                "https://codeberg.org/api/v1/orgs/forgejo/activities/feeds?limit=50&page=2"
+                    .to_owned(),
+                None
+            )
+        ]
     );
-    let http = ScriptedHttp::new(vec![answer(&feed, "\"f2\"")]);
+    let http = ScriptedHttp::new(vec![answer(&feed, "\"f2\""), answer(&[], "")]);
     let Ok(Changed::Named { ids, .. }) = fed(&http, (Owner::User, false), Some(&last(9))) else {
         panic!("the feed reaches back");
     };
     assert_eq!(ids, BTreeSet::from(["3".to_owned()]));
     assert_eq!(
         http.asked()[0].0,
-        "https://codeberg.org/api/v1/users/forgejo/activities/feeds?limit=50&page=1"
+        "https://codeberg.org/api/v1/users/forgejo/activities/feeds?limit=50"
     );
     let full: Vec<Value> = (0..50)
         .map(|offset| activity(200 - offset, "commit_repo", 1))
@@ -304,8 +311,41 @@ fn an_owner_named_by_a_dot_segment_has_no_events_asked() {
         parse: 1 << 20,
         tags: false,
     };
+    let http = ScriptedHttp::new(Vec::new());
     assert!(matches!(
-        asking.request(1, None),
-        Err(Unpolled::Unreadable(reason)) if reason.contains("dot segment")
+        pollster::block_on(changed(&http, &asking, None)),
+        Err(Unpolled::Unreadable(reason)) if reason.contains("names nothing the forge has")
     ));
+    assert_eq!(http.asked(), Vec::new());
+}
+
+#[test]
+fn events_said_to_be_unchanged_since_no_read_are_no_events_read() {
+    let kept = EventsRead {
+        etag: None,
+        newest: 5,
+    };
+    for last in [None, Some(&kept)] {
+        let http = ScriptedHttp::new(vec![Response::new(304, Headers::new(), Vec::new())]);
+        assert!(matches!(
+            changed_by(&http, Owner::Organization, last),
+            Err(Unpolled::Answered { status: 304, .. })
+        ));
+    }
+}
+
+#[test]
+fn a_read_reaches_back_at_an_older_event_where_the_one_last_read_is_gone() {
+    let http = ScriptedHttp::new(vec![answer(
+        &[
+            event(12, RELEASE, PUBLISHED, 7),
+            event(4, RELEASE, PUBLISHED, 8),
+        ],
+        "\"e2\"",
+    )]);
+    let Ok(Changed::Named { ids, read }) = changed_by(&http, Owner::Organization, Some(&last(5)))
+    else {
+        panic!("an older event is reached");
+    };
+    assert_eq!((ids, read.newest), (BTreeSet::from(["7".to_owned()]), 12));
 }
