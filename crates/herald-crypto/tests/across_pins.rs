@@ -5,13 +5,15 @@
 //! config through `Address`, built from a request's `Host` header, or one
 //! of the two forms Lunarlight reads otherwise since that pin.
 
-use herald_core::{Address, Addressed, Inbound, activity_claim, actor_public_key, public_pem};
+use herald_core::{Address, public_pem};
 use herald_crypto::{RingSigner, RingVerifier, SystemRandom};
 use herald_peers::keys::method;
 use herald_peers::message::{Covered, Message, presented};
 use herald_peers::{answer, request};
+use herald_testing::FakeClock;
 use jiff::Timestamp;
-use lunarlight_crypto::{Algorithm, encode_base64};
+use lunarlight_activitypub::{Delivery, Inbox};
+use lunarlight_crypto::{Algorithm, PublicKey, VerifyingKey, encode_base64};
 use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
 use lunarlight_signature::cavage::{self, AlgorithmName, Input};
@@ -274,40 +276,44 @@ fn rsa_verifies(vector: &Value) -> bool {
     let Some(address) = Address::parse(text(vector, "inbox")) else {
         return false;
     };
-    let host = address.authority();
-    let target = format!("post {}", address.target());
-    let headers = [
+    let headers = Headers::received([
         ("Host", text(vector, "host")),
         ("Date", DATE),
         ("Digest", text(vector, "digest")),
         ("Content-Type", ACTIVITY_JSON),
         ("Signature", text(vector, "signature")),
-    ];
-    activity_claim(
-        Addressed {
-            target: &target,
-            audience: &host,
-        },
-        &headers,
-        BODY.as_bytes(),
-        Timestamp::from_second(1_700_000_000).unwrap_or_default(),
-        &Inbound::DEFAULT,
-    )
-    .is_ok_and(|claim| {
-        verify(
-            Algorithm::RsaPkcs1Sha256,
-            &rsa_published(),
-            &claim.message,
-            &claim.signature,
-        )
-    })
+    ]);
+    let delivery = Delivery {
+        method: "POST",
+        path: address.target(),
+        headers: &headers,
+        body: BODY.as_bytes(),
+    };
+    let Ok(signed) =
+        Inbox::new(&address.authority()).check(delivery, &FakeClock::at(second(1_700_000_000)))
+    else {
+        return false;
+    };
+    let request = cavage::Request {
+        method: "POST",
+        target: address.written(),
+        headers: &headers,
+    };
+    let Some(published) = rsa_published() else {
+        return false;
+    };
+    pollster::block_on(signed.presented().verify(
+        &RingVerifier::verifying(),
+        Algorithm::RsaPkcs1Sha256,
+        VerifyingKey::Public(&published),
+        &request,
+    )) == Ok(true)
 }
 
-/// The actor's public key as herald's inbox reads it from the PEM the
-/// actor publishes.
-fn rsa_published() -> Vec<u8> {
-    let published = public_pem(&public(Algorithm::RsaPkcs1Sha256, &rsa_key()));
-    actor_public_key(&published).unwrap_or_default()
+/// The actor's public key as an inbox reads it from the PEM the actor
+/// publishes.
+fn rsa_published() -> Option<PublicKey> {
+    PublicKey::from_pem(&public_pem(&public(Algorithm::RsaPkcs1Sha256, &rsa_key()))).ok()
 }
 
 fn listed(value: &Value, member: &str) -> Vec<Value> {

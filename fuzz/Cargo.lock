@@ -493,6 +493,8 @@ dependencies = [
  "herald-wire",
  "jiff",
  "libfuzzer-sys",
+ "lunarlight-activitypub",
+ "lunarlight-clock",
  "lunarlight-http",
  "lunarlight-mail",
  "lunarlight-markdown",

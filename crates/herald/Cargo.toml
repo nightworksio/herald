@@ -74,6 +74,7 @@ herald-records.workspace = true
 herald-store-git-branch.workspace = true
 herald-store-postgres.workspace = true
 herald-testing.workspace = true
+lunarlight-activitypub.workspace = true
 lunarlight-crypto.workspace = true
 lunarlight-schema.workspace = true
 lunarlight-signature.workspace = true

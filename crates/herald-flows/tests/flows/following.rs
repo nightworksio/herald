@@ -293,7 +293,9 @@ fn a_follower_whose_document_cannot_be_read_is_not_kept() {
     let script = served(&[(ANA, 404, "")]);
     assert_eq!(
         taken(&store, &script, &signed_by(Some(ANA)), &follow(ACTOR)),
-        Err(FollowError::Unfetched("its server answered 404".to_owned()))
+        Err(FollowError::Unfetched(
+            "the server did not answer with a success (404)".to_owned()
+        ))
     );
     assert_eq!(kept(&store), vec![]);
 }
@@ -305,8 +307,9 @@ fn a_follow_that_could_not_be_taken_reads_as_a_sentence() {
         "the follower could not be kept: broken"
     );
     assert_eq!(
-        FollowError::Unfetched("its server answered 404".to_owned()).to_string(),
-        "the follower's document could not be read: its server answered 404"
+        FollowError::Unfetched("the server did not answer with a success (404)".to_owned())
+            .to_string(),
+        "the follower's document could not be read: the server did not answer with a success (404)"
     );
 }
 

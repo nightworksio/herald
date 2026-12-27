@@ -25,10 +25,7 @@ pub use activitypub::{
     FollowerCaps, InboxActivity, Mode, Policy, SharedList, accept, actor_document, actor_profile,
     asked, create, follow_id, followed_by, note, webfinger,
 };
-pub use actor::{
-    ActorError, ActorKey, Inboxes, KeyOwner, activity_json, actor_key, actor_of, confirms,
-    document, inboxes, key_request, origin, same_origin,
-};
+pub use actor::{inbox, inboxes, rules};
 pub use audience::ASKS;
 pub use config::{ACTIVITYPUB, ActorKind, MASTODON, MastodonKind};
 pub use markers::MastodonMarkers;

@@ -2,7 +2,7 @@
 //! documents, Notes, outboxes, followers, inboxes and WebFinger.
 
 use herald_core::status;
-use herald_core::{Addressed, DestinationName, Key};
+use herald_core::{DestinationName, Key};
 use herald_kinds::Federates;
 use herald_peers::discovery::ACCOUNT;
 use herald_ports::{Keyring, Notes, Outboxed, Store, StoreError, Subscriptions};
@@ -18,7 +18,7 @@ use super::replies::{Answered, gone, missing, refusal, refused, replied, text_re
 use super::{Inbound, Serving};
 use crate::acting::{Found, Standing, Wanted, found};
 use crate::prepare::Connected;
-use crate::verification::{Checking, activity_verified, admitted};
+use crate::verification::{Addressed, Checking, activity_verified, admitted};
 
 /// What a request to an actor's inbox is kept as sent to.
 const INBOX: &str = "inbox";
@@ -197,12 +197,12 @@ pub(super) async fn inboxed<S: Store, C: Clock, G, V: Verifier, H, P: Http, K: K
     inbound: &Inbound<'_>,
     audience: &str,
 ) -> Answered {
-    let target = match inbound.query {
-        Some(query) => format!("post {}?{query}", inbound.path),
-        None => format!("post {}", inbound.path),
+    let path = match inbound.query {
+        Some(query) => format!("{}?{query}", inbound.path),
+        None => inbound.path.to_owned(),
     };
     let addressed = Addressed {
-        target: &target,
+        path: &path,
         audience,
     };
     let now = serving.ports.clock.now();

@@ -102,11 +102,7 @@ impl Federates for ActivityPub {
     }
 
     fn inboxes(&self, document: &[u8], follower: &str) -> Option<Inboxes> {
-        let found = inboxes(document, follower)?;
-        Some(Inboxes {
-            delivered: found.delivered().to_owned(),
-            personal: found.personal,
-        })
+        inboxes(document, follower)
     }
 
     fn answer(&self, id: &str, follower: &str, accept: bool) -> String {

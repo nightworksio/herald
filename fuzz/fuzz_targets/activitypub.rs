@@ -6,10 +6,9 @@
 
 #![no_main]
 
-use herald_dest_fediverse::{
-    InboxActivity, KeyOwner, actor_key, actor_of, asked, confirms, document, inboxes, same_origin,
-};
+use herald_dest_fediverse::{InboxActivity, asked, inboxes, rules};
 use libfuzzer_sys::fuzz_target;
+use lunarlight_activitypub::{Found, document_of, key};
 
 fuzz_target!(|data: &[u8]| {
     let (named, body) = match data.iter().position(|&byte| byte == 0) {
@@ -17,18 +16,18 @@ fuzz_target!(|data: &[u8]| {
         None => (&[][..], data),
     };
     let named = String::from_utf8_lossy(named);
-    match actor_key(body, &named) {
-        Ok(KeyOwner::Held(key)) => assert_eq!(key.actor, document(&named)),
-        Ok(KeyOwner::Claimed { owner, .. }) => assert!(same_origin(&owner, &named)),
+    let rules = rules(body.len());
+    match key(body, &named, &rules) {
+        Ok(Found::Held(owned)) => assert_eq!(owned.actor(), document_of(&named)),
+        Ok(Found::Claimed(claimed)) => {
+            assert!(rules.ids.same_origin(claimed.owner(), &named));
+            let _ = claimed.confirm(body, &rules);
+        }
         Err(_) => {}
     }
-    let _ = confirms(body, &named, &named);
-    let _ = actor_of(body);
     if let Some(found) = inboxes(body, &named) {
-        assert!(same_origin(&found.personal, &named));
-        if let Some(shared) = &found.shared {
-            assert!(same_origin(shared, &named));
-        }
+        assert!(rules.ids.same_origin(&found.personal, &named));
+        assert!(rules.ids.same_origin(&found.delivered, &named));
     }
     if let InboxActivity::Undo { follower, .. } = asked(body, &named) {
         assert_eq!(follower, named);
