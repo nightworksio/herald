@@ -168,6 +168,23 @@ mod tests {
             pollster::block_on(records.list("pins")),
             Ok(vec!["pins/a.json".to_owned(), "pins/b.json".to_owned()])
         );
+        assert_eq!(
+            pollster::block_on(records.kv.list(&[])),
+            Err(lunarlight_store::StoreError::refused(
+                "a value was asked for"
+            ))
+        );
+        let kept = pollster::block_on(records.read("pins/a.json"))
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            pollster::block_on(records.remove("pins/a.json", &kept.token)),
+            Ok(Wrote::Written)
+        );
+        assert_eq!(
+            pollster::block_on(records.list("pins")),
+            Ok(vec!["pins/b.json".to_owned()])
+        );
     }
 
     #[test]

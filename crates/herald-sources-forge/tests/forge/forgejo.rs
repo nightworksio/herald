@@ -235,11 +235,7 @@ fn the_requests_carry_a_forgejo_token_and_ask_codeberg_where_no_api_is_named() {
     let run = Token::Run(Secret::named("GITHUB_TOKEN", "hunter2"));
     let own = source(Some("https://forge.example/api/v1"));
     assert_eq!(
-        unversioned(
-            &own.release_request("v17.0.1", Some(&run))
-                .unwrap()
-                .shown()
-        ),
+        unversioned(&own.release_request("v17.0.1", Some(&run)).unwrap().shown()),
         [
             "GET https://forge.example/api/v1/repos/forgejo/forgejo/releases/tags/v17.0.1",
             "Accept: application/json",
