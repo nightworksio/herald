@@ -27,7 +27,11 @@ herald holds from an earlier delivery.
 4. **An activity is read as far as its body**, which the server has already
    bounded; `document` bounds only what herald fetches.
 5. **A follower's inboxes are read by `lunarlight_activitypub::Actor`.**
-6. **A delivery is named by its signature in hex**, as before.
+6. **A delivery is named by the SHA-256 of what its signature covers**: its
+   target, its host, its date and its body's digest. Whoever sees an ECDSA
+   signature can write a second one that holds over the same bytes, so a
+   signature's own bytes would let one delivery through twice; and no
+   signature covers the key's id, so the id is no part of the name either.
 
 ## Differences
 
@@ -61,6 +65,9 @@ Refused where herald took it:
 
 Said otherwise:
 
+- A delivery let through before the update and sent again within the replay
+  window after it is let through once more. A follow taken twice is kept
+  once.
 - A refusal is in Lunarlight's words ("the delivery was signed for another
   host"). It names no longer the URL of a key that is no HTTPS id.
 - An activity that is no JSON object, or names no actor, is refused as that,

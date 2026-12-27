@@ -1,6 +1,6 @@
 # ADR-0013: A webhook delivery is admitted once, released when it fails, and kept for a week
 
-**Status:** Accepted; what names a webhook's delivery, a Discord interaction and a Slack request superseded in part by [ADR-0148](0148-lunarlight-verifies-a-webhook-and-herald-names-its-delivery-by-its-endpoint.md); refused inbound requests recorded, extended by [ADR-0099](0099-herald-keeps-what-it-did-with-each-event-never-what-the-event-said-and-shows-it-to-the-operator-alone.md)
+**Status:** Accepted; what names a webhook's delivery, a Discord interaction and a Slack request superseded in part by [ADR-0148](0148-lunarlight-verifies-a-webhook-and-herald-names-its-delivery-by-its-endpoint.md); refused inbound requests recorded, extended by [ADR-0099](0099-herald-keeps-what-it-did-with-each-event-never-what-the-event-said-and-shows-it-to-the-operator-alone.md); what names an ActivityPub activity's delivery superseded in part by [ADR-0151](0151-lunarlight-checks-an-activity-posted-to-an-inbox-and-herald-keeps-the-keys-it-was-checked-with.md)
 **Date:** 2026-11-01
 
 ## Context

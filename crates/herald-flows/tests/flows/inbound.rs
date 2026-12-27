@@ -1,11 +1,11 @@
-use std::fmt::Write as _;
-
 use herald_flows::{Addressed, Checking, Keys, Rejected, Verified, activity_verified};
 use herald_ports::{Keyring, KnownKey, StoreError};
 use herald_records::MemoryKeyring;
 use herald_testing::FakeVerifier;
 use jiff::Timestamp;
-use lunarlight_crypto::{PublicKey, encode_base64};
+use lunarlight_crypto::{
+    Algorithm, CryptoError, Curve, PublicKey, Verifier, VerifyingKey, encode_base64, encode_hex,
+};
 
 use crate::harness::keys_in;
 
@@ -19,10 +19,9 @@ pub(crate) fn checking(now: Timestamp) -> Checking<'static> {
 /// What a follow signed with Ana's key is let through as.
 fn followed() -> Verified {
     Verified {
-        delivery: Some(signed(FOLLOW).iter().fold(String::new(), |mut hex, byte| {
-            let _ = write!(hex, "{byte:02x}");
-            hex
-        })),
+        delivery: Some(encode_hex(
+            lunarlight_crypto::Digest::of(signing_string(FOLLOW).as_bytes()).as_bytes(),
+        )),
         signer: Some(ANA.to_owned()),
     }
 }
@@ -81,12 +80,17 @@ pub(crate) fn activity(
     }
 }
 
-/// What Ana's key signs `body`'s activity as, as [`FakeMacs`] spells it.
-fn signed(body: &[u8]) -> Vec<u8> {
-    let message = format!(
+/// What a signature of `body`'s activity covers.
+fn signing_string(body: &[u8]) -> String {
+    format!(
         "(request-target): post /inbox\nhost: herald.example\ndate: Fri, 15 Jan 2027 08:00:00 GMT\ndigest: {}",
         digest_of(body)
-    );
+    )
+}
+
+/// What Ana's key signs `body`'s activity as, as [`FakeMacs`] spells it.
+fn signed(body: &[u8]) -> Vec<u8> {
+    let message = signing_string(body);
     let public = PublicKey::from_pem(ACTOR_KEY).unwrap().to_pkcs1().unwrap();
     [
         b"RsaPkcs1Sha256|".as_slice(),
@@ -747,4 +751,69 @@ fn an_activity_with_a_key_written_twice_is_refused_though_its_signature_holds() 
         checked.unwrap_err().to_string(),
         "the document has an object with a key more than once"
     );
+}
+
+/// A verifier under which every signature holds, as more than one of ECDSA's
+/// does over the same bytes.
+struct Lenient;
+
+impl Verifier for Lenient {
+    async fn verify(
+        &self,
+        algorithm: Algorithm,
+        _: VerifyingKey<'_>,
+        _: &[u8],
+        _: &[u8],
+    ) -> Result<bool, CryptoError> {
+        Ok(algorithm == Algorithm::EcdsaP256Sha256)
+    }
+}
+
+#[test]
+fn a_delivery_signed_again_over_the_same_bytes_is_the_same_delivery() {
+    let point = [&[0x04][..], &[7; 64]].concat();
+    let pem = PublicKey::ec(Curve::P256, &point).unwrap().to_pem();
+    let named = |s: u8| {
+        let keyring = MemoryKeyring::new(8);
+        let kept = KnownKey {
+            pem: pem.clone(),
+            ..known(ANA, at())
+        };
+        pollster::block_on(keyring.know(ANA_KEY, &kept)).unwrap();
+        let signature = encode_base64(&[0x30, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01, s]);
+        let headers = activity(FOLLOW, ANA_KEY, Some(&signature));
+        pollster::block_on(activity_verified(
+            &Lenient,
+            &crate::harness::Script::answering(&[]),
+            &keys_in(&keyring),
+            TO,
+            &borrowed(&headers),
+            FOLLOW,
+            checking(at()),
+        ))
+    };
+    assert_eq!(named(1), Ok(followed()));
+    assert_eq!(named(2), Ok(followed()));
+}
+
+#[test]
+fn a_delivery_sent_again_under_another_id_of_its_key_is_the_same_delivery() {
+    let other = "https://social.example/users/ana#key-2";
+    let listing = serde_json::json!({
+        "id": ANA,
+        "type": "Person",
+        "publicKey": [
+            { "id": ANA_KEY, "owner": ANA, "publicKeyPem": ACTOR_KEY },
+            { "id": other, "owner": ANA, "publicKeyPem": ACTOR_KEY },
+        ],
+    })
+    .to_string();
+    for key_id in [ANA_KEY, other] {
+        let (checked, _) = checked_activity(
+            FOLLOW,
+            &activity(FOLLOW, key_id, None),
+            &[(ANA, 200, listing.as_str())],
+        );
+        assert_eq!(checked, Ok(followed()), "{key_id}");
+    }
 }

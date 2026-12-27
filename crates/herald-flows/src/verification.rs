@@ -12,7 +12,7 @@ use lunarlight_activitypub::{
     Delivery, Error, Found, Kind, Owned, Rules, Signed, answered, fetch, key,
 };
 use lunarlight_clock::Clock;
-use lunarlight_crypto::{PublicKey, Verifier, encode_hex};
+use lunarlight_crypto::{Digest, PublicKey, Verifier, encode_hex};
 use lunarlight_http::{Headers, Http};
 use lunarlight_secret::Secret;
 use lunarlight_signature::cavage;
@@ -233,6 +233,9 @@ pub async fn verified<V: Verifier>(
     })
 }
 
+/// The method an activity is delivered by.
+const METHOD: &str = "POST";
+
 /// Whether an ActivityPub activity sent to `addressed`, with its `headers`
 /// and raw `body`, is signed as `checking` holds it by the key its signature
 /// names, served as ActivityPub JSON read from that key's document through
@@ -260,7 +263,7 @@ pub async fn activity_verified<V: Verifier, H: Http, K: Keyring>(
     let Checking { now, bounds } = checking;
     let headers = Headers::received(headers.iter().copied());
     let delivery = Delivery {
-        method: "POST",
+        method: METHOD,
         path: addressed.path,
         headers: &headers,
         body,
@@ -268,6 +271,8 @@ pub async fn activity_verified<V: Verifier, H: Http, K: Keyring>(
     let signed = inbox(addressed.audience, bounds)
         .check(delivery, &At(now))
         .map_err(|error| untaken(error, bounds))?;
+    let delivery =
+        signed_as(&signed, addressed, &headers).map_err(|error| untaken(error, bounds))?;
     let named = signed.key_id();
     let unkept = |error: StoreError| Rejected::Unkept {
         reason: error.to_string(),
@@ -281,9 +286,11 @@ pub async fn activity_verified<V: Verifier, H: Http, K: Keyring>(
         .and_then(|known| Some((owned(named, &known)?, known.fetched)));
     let activity = rules(body.len());
     if let Some((owned, fetched)) = kept {
-        let checked = held(verifier, &signed, &owned, &activity, bounds).await;
+        let checked = held(verifier, &signed, &owned, &activity)
+            .await
+            .map_err(|error| untaken(error, bounds));
         if checked.is_ok() || within(fetched, keys.reread) {
-            return checked;
+            return checked.map(|signer| named_by(&delivery, signer));
         }
     }
     let owned = read_key(http, named, bounds).await?;
@@ -293,7 +300,36 @@ pub async fn activity_verified<V: Verifier, H: Http, K: Keyring>(
         fetched: now,
     };
     kept_nowhere(keys.keyring.know(named, &known).await).map_err(unkept)?;
-    held(verifier, &signed, &owned, &activity, bounds).await
+    held(verifier, &signed, &owned, &activity)
+        .await
+        .map(|signer| named_by(&delivery, signer))
+        .map_err(|error| untaken(error, bounds))
+}
+
+/// What `signed` signs, as the SHA-256 in hex of its signing string: its
+/// target, its host, its date and its body's digest, all of which it covers.
+/// The signature's own bytes name no delivery, as whoever sees an ECDSA
+/// signature can write another that holds as well.
+fn signed_as(
+    signed: &Signed<'_>,
+    addressed: Addressed<'_>,
+    headers: &Headers,
+) -> Result<String, Error> {
+    let request = cavage::Request {
+        method: METHOD,
+        target: &format!("https://{}{}", addressed.audience, addressed.path),
+        headers,
+    };
+    let string = signed.presented().signing_string(&request)?;
+    Ok(encode_hex(Digest::of(string.expose()).as_bytes()))
+}
+
+/// An activity let through as `delivery`, sent by `signer`.
+fn named_by(delivery: &str, signer: String) -> Verified {
+    Verified {
+        delivery: Some(delivery.to_owned()),
+        signer: Some(signer),
+    }
 }
 
 /// The key `named` as herald keeps it, where what is kept still reads as one.
@@ -337,24 +373,17 @@ async fn read_key<H: Http>(http: &H, named: &str, bounds: &Inbound) -> Result<Ow
     }
 }
 
-/// Whether `signed` holds under `owned`, and its activity, read as `rules`
-/// say, names that key's owner as its actor, with its own id on that
-/// actor's origin. A delivery is named by its signature, in hex.
+/// The sender of `signed`, where it holds under `owned`, and its activity,
+/// read as `rules` say, names that key's owner as its actor, with its own id
+/// on that actor's origin.
 async fn held<V: Verifier>(
     verifier: &V,
     signed: &Signed<'_>,
     owned: &Owned,
     rules: &Rules,
-    bounds: &Inbound,
-) -> Result<Verified, Rejected> {
-    let sender = signed
-        .verify(verifier, owned, rules)
-        .await
-        .map_err(|error| untaken(error, bounds))?;
-    Ok(Verified {
-        delivery: Some(encode_hex(signed.presented().signature())),
-        signer: Some(sender.actor().to_owned()),
-    })
+) -> Result<String, Error> {
+    let sender = signed.verify(verifier, owned, rules).await?;
+    Ok(sender.actor().to_owned())
 }
 
 /// The document `id` names, read through `http`, no further than `bounds`
