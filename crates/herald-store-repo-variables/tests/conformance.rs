@@ -514,12 +514,16 @@ mod conformance {
         );
     }
 
-    #[test]
-    fn a_record_removed_while_it_is_written_again_is_another_run_s_change() {
+    /// A store over a model that keeps `one` at `pins/r.json`, the model,
+    /// and the name of the variable it is kept in.
+    fn keeping() -> (
+        std::sync::Arc<GitHub>,
+        RepoVariablesStore<'static, Shared>,
+        String,
+    ) {
         let (github, store) = shared(Model::default());
-        let records = store.records();
         assert_eq!(
-            pollster::block_on(records.write("pins/r.json", b"one", None)),
+            pollster::block_on(store.records().write("pins/r.json", b"one", None)),
             Ok(Wrote::Written)
         );
         let kept = github
@@ -530,12 +534,48 @@ mod conformance {
             .keys()
             .next()
             .cloned();
-        github.model.lock().unwrap().gone = kept;
+        (github, store, kept.unwrap())
+    }
+
+    #[test]
+    fn a_record_removed_while_it_is_written_again_is_another_run_s_change() {
+        let (github, store, kept) = keeping();
+        github.model.lock().unwrap().gone = Some(kept);
         assert_eq!(
-            pollster::block_on(records.write("pins/r.json", b"two", Some("one"))),
+            pollster::block_on(store.records().write("pins/r.json", b"two", Some("one"))),
             Ok(Wrote::Conflict)
         );
         assert_eq!(holder(&github), None);
+    }
+
+    #[test]
+    fn a_record_another_run_removes_first_is_removed() {
+        let (github, store, kept) = keeping();
+        github.model.lock().unwrap().gone = Some(kept);
+        assert_eq!(
+            pollster::block_on(store.records().remove("pins/r.json", "one")),
+            Ok(Wrote::Written)
+        );
+    }
+
+    #[test]
+    fn a_change_github_refuses_is_neither_made_nor_another_run_s() {
+        for (method, value) in [("PATCH", Some(&b"two"[..])), ("DELETE", None)] {
+            let (github, store, _) = keeping();
+            github.model.lock().unwrap().fail = Some((method.to_owned(), 500));
+            let records = store.records();
+            let changed = match value {
+                Some(value) => pollster::block_on(records.write("pins/r.json", value, Some("one"))),
+                None => pollster::block_on(records.remove("pins/r.json", "one")),
+            };
+            assert_eq!(
+                changed,
+                Err(StoreError::Unavailable {
+                    reason: "GitHub answered 500".to_owned()
+                }),
+                "{method}"
+            );
+        }
     }
 
     #[test]
