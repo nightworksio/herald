@@ -143,9 +143,8 @@ mod tests {
         }
 
         async fn list(&self, _: &[String]) -> Result<Vec<Pair>, lunarlight_store::StoreError> {
-            Err(lunarlight_store::StoreError::refused(
-                "a value was asked for",
-            ))
+            let refused = lunarlight_store::StoreError::refused("a value was asked for");
+            std::future::ready(Err(refused)).await
         }
 
         async fn keys(
