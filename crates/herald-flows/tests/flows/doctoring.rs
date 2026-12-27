@@ -868,7 +868,7 @@ fn an_owner_registering_member_webhooks_is_checked_online_for_its_token_and_each
         Script::answering(&all)
     };
     let two = repositories(&[(1, "herald"), (2, "gate")]);
-    let found = r#"[{"url":"https://herald.example/hooks/gate"}]"#;
+    let found = r#"[{"id":5,"url":"https://herald.example/hooks/gate"}]"#;
     let round = listed_online(
         &hooked(herald_sources_forge::MemberHooks::Round),
         &probed(&[
@@ -907,6 +907,13 @@ fn an_owner_registering_member_webhooks_is_checked_online_for_its_token_and_each
             .any(|gap| gap.key == "sources.gate.member_hooks"
                 && gap.feature == "nightworksio/gate's webhooks")
     );
+    for read in [&round, &setup] {
+        assert!(
+            read.gaps
+                .iter()
+                .all(|gap| gap.feature != "nightworksio/herald's webhooks")
+        );
+    }
 }
 
 mod addressed;
