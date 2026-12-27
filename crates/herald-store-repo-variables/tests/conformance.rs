@@ -60,6 +60,7 @@ mod conformance {
         on_write: Option<OnWrite>,
         gone: Option<String>,
         endless: bool,
+        silent: Option<Method>,
         full: Option<u16>,
     }
 
@@ -219,6 +220,9 @@ mod conformance {
                     .map(|(_, value)| value.redacted()),
                 Some("Bearer [REDACTED:HERALD_STATE_TOKEN]".to_owned())
             );
+            if self.model.lock().unwrap().silent == Some(request.method) {
+                return Err(herald_testing::late());
+            }
             let url = request.url.expose().to_string();
             let path = url.strip_prefix(PREFIX).unwrap_or(&url).to_owned();
             let body: Value = serde_json::from_slice(&request.body).unwrap_or(Value::Null);
@@ -746,18 +750,10 @@ mod conformance {
 
     #[test]
     fn a_write_github_never_answers_is_not_said_to_be_another_run_s() {
-        struct Silent;
-
-        impl Http for Silent {
-            async fn send(&self, request: Request) -> Result<Response, HttpError> {
-                match request.method {
-                    Method::Get => Ok(answer(404, &Value::Null, true)),
-                    _ => Err(herald_testing::late()),
-                }
-            }
-        }
-
-        let store = RepoVariables::new("o/r", None).store(Silent, THIS_RUN, writer());
+        let store = store(Model {
+            silent: Some(Method::Post),
+            ..Model::default()
+        });
         assert_eq!(
             pollster::block_on(store.records().write("pins/r.json", b"one", None)),
             Err(StoreError::Unavailable {
