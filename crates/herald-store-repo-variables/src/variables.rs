@@ -207,19 +207,25 @@ impl<H: Http> VariableRecords<'_, H> {
             .map_err(|error| told(VARIABLES, &error))
     }
 
+    /// What the flow `ask` makes of the repository finds, or why GitHub
+    /// did not answer with it.
+    async fn asked<F: Flow<Error = Error>>(
+        &self,
+        ask: impl FnOnce(&Repository) -> Result<F, Error>,
+    ) -> Result<Result<F::Output, Error>, StoreError> {
+        let repository = self.repository(Limits::new()).await?;
+        Ok(async { run(ask(&repository)?, &self.http).await }.await)
+    }
+
     /// The variable `name`, where there is one, with the time GitHub's
     /// answer was sent at.
     async fn variable(
         &self,
         name: &str,
     ) -> Result<(Option<Variable>, Option<Timestamp>), StoreError> {
-        let refused = |error: Error| told(name, &error);
-        let asked = self
-            .repository(Limits::new())
+        self.asked(|repository| repository.variable(name).map(Dated))
             .await?
-            .variable(name)
-            .map_err(refused)?;
-        run(Dated(asked), &self.http).await.map_err(refused)
+            .map_err(|error| told(name, &error))
     }
 
     /// The repository's variables, a listing of them read within `limits`.
@@ -238,12 +244,10 @@ impl<H: Http> VariableRecords<'_, H> {
     }
 
     async fn created(&self, name: &str, value: &str) -> Result<Wrote, StoreError> {
-        let making = self
-            .repository(Limits::new())
-            .await?
-            .create_variable(name, value, VariableOptions::new())
-            .map_err(|error| told(name, &error))?;
-        let Err(refused) = run(making, &self.http).await else {
+        let made = self
+            .asked(|repository| repository.create_variable(name, value, VariableOptions::new()))
+            .await?;
+        let Err(refused) = made else {
             return Ok(Wrote::Written);
         };
         if refused.status().is_none() {
@@ -268,12 +272,10 @@ impl<H: Http> VariableRecords<'_, H> {
     /// The variable `name` set to `value`: a conflict where another run has
     /// removed it.
     async fn updated(&self, name: &str, value: &str) -> Result<Wrote, StoreError> {
-        let setting = self
-            .repository(Limits::new())
-            .await?
-            .update_variable(name, value, VariableOptions::new())
-            .map_err(|error| told(name, &error))?;
-        match run(setting, &self.http).await {
+        let set = self
+            .asked(|repository| repository.update_variable(name, value, VariableOptions::new()))
+            .await?;
+        match set {
             Ok(()) => Ok(Wrote::Written),
             Err(error) if error.reason() == Kind::Missing => Ok(Wrote::Conflict),
             Err(error) => Err(told(name, &error)),
@@ -282,12 +284,10 @@ impl<H: Http> VariableRecords<'_, H> {
 
     /// The variable `name` removed, by this run or before it.
     async fn deleted(&self, name: &str) -> Result<Wrote, StoreError> {
-        let removing = self
-            .repository(Limits::new())
+        match self
+            .asked(|repository| repository.delete_variable(name))
             .await?
-            .delete_variable(name)
-            .map_err(|error| told(name, &error))?;
-        match run(removing, &self.http).await {
+        {
             Err(error) if error.reason() != Kind::Missing => Err(told(name, &error)),
             _ => Ok(Wrote::Written),
         }
@@ -444,5 +444,54 @@ impl<H: Http> RecordBackend for VariableRecords<'_, H> {
             replacing: Some(replacing),
         })
         .await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use lunarlight_http::{Headers, HttpError, Method};
+    use lunarlight_secret::SecretText;
+
+    use super::*;
+
+    /// A flow of as many requests as it holds, which finds nothing.
+    struct Asking(usize);
+
+    impl Asking {
+        fn request() -> Request {
+            Request::new(Method::Get, SecretText::plain("https://api.example/"))
+        }
+    }
+
+    impl Flow for Asking {
+        type Output = ();
+        type Error = HttpError;
+
+        fn start(&mut self) -> Request {
+            Self::request()
+        }
+
+        fn answer(&mut self, _: Response) -> Result<Step<()>, HttpError> {
+            self.0 = self.0.saturating_sub(1);
+            Ok(if self.0 == 0 {
+                Step::Done(())
+            } else {
+                Step::Send(Self::request())
+            })
+        }
+    }
+
+    #[test]
+    fn a_flow_is_dated_by_its_last_answer() {
+        let http = herald_testing::ScriptedHttp::new(
+            [
+                "Sun, 01 Nov 2026 12:00:00 GMT",
+                "Sun, 01 Nov 2026 12:00:05 GMT",
+            ]
+            .map(|date| Response::new(200, Headers::received([("Date", date)]), Vec::new()))
+            .into(),
+        );
+        let ((), date) = pollster::block_on(run(Dated(Asking(2)), &http)).unwrap();
+        assert_eq!(date, "2026-11-01T12:00:05Z".parse().ok());
     }
 }

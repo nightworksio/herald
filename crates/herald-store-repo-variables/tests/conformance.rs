@@ -745,6 +745,29 @@ mod conformance {
     }
 
     #[test]
+    fn a_write_github_never_answers_is_not_said_to_be_another_run_s() {
+        struct Silent;
+
+        impl Http for Silent {
+            async fn send(&self, request: Request) -> Result<Response, HttpError> {
+                match request.method {
+                    Method::Get => Ok(answer(404, &Value::Null, true)),
+                    _ => Err(herald_testing::late()),
+                }
+            }
+        }
+
+        let store = RepoVariables::new("o/r", None).store(Silent, THIS_RUN, writer());
+        assert_eq!(
+            pollster::block_on(store.records().write("pins/r.json", b"one", None)),
+            Err(StoreError::Unavailable {
+                reason: "https://elsewhere.example did not answer in time: no answer is scripted"
+                    .to_owned()
+            })
+        );
+    }
+
+    #[test]
     fn a_minted_writer_is_asked_as_the_store_writes_and_its_refusal_leaves_the_store_unavailable() {
         use std::sync::Arc;
         use std::sync::atomic::{AtomicUsize, Ordering};
