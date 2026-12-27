@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 
 use clap::{Args, ValueEnum};
-use herald_compose::{Composed, Host, Hosting, ServingOn, Through, told};
+use herald_compose::{Composed, Host, Hosting, ServingOn, Through, Told, told};
 use herald_config::{Config, Rotation, Uses};
 use herald_core::{Facts, Lines, web_url};
 use herald_crypto::{RingSigner, SystemRandom};
@@ -342,6 +342,17 @@ pub(crate) fn warning(run: &Running, vars: &BTreeMap<String, String>) -> Option<
             Some(Hosting::Actions)
         }
     }
+}
+
+/// What the store `config` names for the layer `run` runs on needs, for a
+/// command that warns of its gaps to say as it starts.
+pub(crate) fn needing(
+    config: &Config,
+    run: &Running,
+    vars: &BTreeMap<String, String>,
+) -> Option<Told> {
+    let layer = warning(run, vars)?;
+    told::needing(&config.clone().on(layer.name()))
 }
 
 /// The gaps `config` leaves on `layer`, as every command warns of them.

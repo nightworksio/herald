@@ -12,7 +12,7 @@ use lunarlight_activitypub::{
     Delivery, Error, Found, Kind, Owned, Rules, Signed, answered, fetch, key,
 };
 use lunarlight_clock::Clock;
-use lunarlight_crypto::{Digest, PublicKey, Verifier, encode_hex};
+use lunarlight_crypto::{PublicKey, Verifier, encode_hex};
 use lunarlight_http::{Headers, Http};
 use lunarlight_secret::Secret;
 use lunarlight_signature::cavage;
@@ -268,12 +268,8 @@ pub async fn activity_verified<V: Verifier, H: Http, K: Keyring>(
         headers: &headers,
         body,
     };
-    let (signed, delivery) = inbox(addressed.audience, bounds)
+    let signed = inbox(addressed.audience, bounds)
         .check(delivery, &At(now))
-        .and_then(|signed| {
-            let name = signed_as(&signed, addressed, &headers)?;
-            Ok((signed, name))
-        })
         .map_err(|error| untaken(error, bounds))?;
     let named = signed.key_id();
     let unkept = |error: StoreError| Rejected::Unkept {
@@ -292,7 +288,7 @@ pub async fn activity_verified<V: Verifier, H: Http, K: Keyring>(
             .await
             .map_err(|error| untaken(error, bounds));
         if checked.is_ok() || within(fetched, keys.reread) {
-            return checked.map(|signer| named_by(&delivery, signer));
+            return checked;
         }
     }
     let owned = read_key(http, named, bounds).await?;
@@ -304,34 +300,7 @@ pub async fn activity_verified<V: Verifier, H: Http, K: Keyring>(
     kept_nowhere(keys.keyring.know(named, &known).await).map_err(unkept)?;
     held(verifier, &signed, &owned, &activity)
         .await
-        .map(|signer| named_by(&delivery, signer))
         .map_err(|error| untaken(error, bounds))
-}
-
-/// What `signed` signs, as the SHA-256 in hex of its signing string: its
-/// target, its host, its date and its body's digest, all of which it covers.
-/// The signature's own bytes name no delivery, as whoever sees an ECDSA
-/// signature can write another that holds as well.
-fn signed_as(
-    signed: &Signed<'_>,
-    addressed: Addressed<'_>,
-    headers: &Headers,
-) -> Result<String, Error> {
-    let request = cavage::Request {
-        method: METHOD,
-        target: &format!("https://{}{}", addressed.audience, addressed.path),
-        headers,
-    };
-    let string = signed.presented().signing_string(&request)?;
-    Ok(encode_hex(Digest::of(string.expose()).as_bytes()))
-}
-
-/// An activity let through as `delivery`, sent by `signer`.
-fn named_by(delivery: &str, signer: String) -> Verified {
-    Verified {
-        delivery: Some(delivery.to_owned()),
-        signer: Some(signer),
-    }
 }
 
 /// The key `named` as herald keeps it, where what is kept still reads as one.
@@ -375,17 +344,22 @@ async fn read_key<H: Http>(http: &H, named: &str, bounds: &Inbound) -> Result<Ow
     }
 }
 
-/// The sender of `signed`, where it holds under `owned`, and its activity,
-/// read as `rules` say, names that key's owner as its actor, with its own id
-/// on that actor's origin.
+/// What `signed` lets through, where it holds under `owned`, and its
+/// activity, read as `rules` say, names that key's owner as its actor, with
+/// its own id on that actor's origin: a delivery named by what its signature
+/// covers, and not by the signature, which whoever sees an ECDSA one can
+/// write another of.
 async fn held<V: Verifier>(
     verifier: &V,
     signed: &Signed<'_>,
     owned: &Owned,
     rules: &Rules,
-) -> Result<String, Error> {
+) -> Result<Verified, Error> {
     let sender = signed.verify(verifier, owned, rules).await?;
-    Ok(sender.actor().to_owned())
+    Ok(Verified {
+        delivery: Some(encode_hex(sender.name().as_bytes())),
+        signer: Some(sender.actor().to_owned()),
+    })
 }
 
 /// The document `id` names, read through `http`, no further than `bounds`

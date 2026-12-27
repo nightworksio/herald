@@ -219,6 +219,7 @@ async fn stopping(
         ControlFlow::Break(code) => return code,
     };
     let log = log.unfilled(config.left_out());
+    let log = log.starting(doctoring::needing(&config, &run, vars));
     let done = {
         let out = &mut Logged::new(out, &log);
         out.told(&herald_compose::told::configured(&config));

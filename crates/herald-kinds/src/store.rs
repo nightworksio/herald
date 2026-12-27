@@ -124,6 +124,13 @@ pub trait StoreConfig: fmt::Debug + Send + Sync + Itself {
         None
     }
 
+    /// What must hold of where it keeps its records that herald cannot see,
+    /// for a claim to be made once: said as each run starts, and by the
+    /// doctor.
+    fn needs(&self) -> Option<&'static str> {
+        None
+    }
+
     /// What it writes its records with, as the doctor says it, where its
     /// options choose among credentials.
     fn writes_with(&self) -> Option<String> {

@@ -130,7 +130,7 @@ impl Host for Native<'_> {
             }
             SqlAt::D1(_) | SqlAt::DurableObject { .. } => return Err(UNOFFERED.to_owned()),
         }
-        .map_err(|error| error.to_string())
+        .map_err(|error| herald_ports::mended(&error))
     }
 
     fn kv(&self, _: KvAt<'_>) -> impl Future<Output = Result<Unoffered, String>> {

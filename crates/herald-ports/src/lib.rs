@@ -40,7 +40,7 @@ pub use operator::{OPERATOR_TOKEN, OperatorToken};
 pub use outbound::Outbound;
 pub use record_options::RecordOptions;
 pub use scrub::{Handed, Scrubs, scrubber};
-pub use sql::{BYTES, unbytes};
+pub use sql::{BYTES, mended, unbytes};
 pub use store::{
     Actions, Activity, Admitted, Announcements, Cursors, Decisions, Deliveries, Held, Inboxes,
     Keeper, Keeping, Ledger, LinkKeys, Notes, Outboxed, Pins, Positions, Published, Pulls, Recalls,

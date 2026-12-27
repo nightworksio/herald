@@ -381,6 +381,32 @@ fn each_value_still_to_fill_is_said_once_before_what_the_run_did() {
 }
 
 #[test]
+fn a_run_starts_by_saying_what_its_store_needs_where_it_needs_anything() {
+    let needs = |store: &str| {
+        let config = herald_config::load(
+            "herald.toml",
+            &format!("version = 1\n[store]\nkind = \"{store}\"\n"),
+            &|_| Err(String::new()),
+            &crate::kinds(),
+        )
+        .unwrap();
+        let log = Log::unconfigured(|_| None, clock()).starting(crate::told::needing(&config));
+        (
+            log.lines([Told::info("ran")]),
+            log.lines([Told::info("ran")]),
+        )
+    };
+    let (first, second) = needs("dynamodb");
+    assert_eq!(first.len(), 2);
+    assert!(
+        first[0].contains("multi-Region strong consistency (MRSC)"),
+        "{first:?}"
+    );
+    assert_eq!(second, ["ran"]);
+    assert_eq!(needs("markers").0, ["ran"]);
+}
+
+#[test]
 fn a_value_handed_to_the_log_is_left_where_it_stands_alone() {
     let shown = format!("ghs_{}", "h8Kp".repeat(9));
     let handed = herald_ports::Handed::default();

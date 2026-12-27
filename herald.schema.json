@@ -15972,7 +15972,7 @@
               "$ref": "#/$defs/Duration"
             },
             "url": {
-              "description": "The secret holding the database's connection URL, such as\n`postgres://herald:…@db.example/herald`. herald reaches it over TLS\nunless the URL sets `sslmode=disable`.",
+              "description": "The secret holding the database's connection URL, such as\n`postgres://herald:…@db.example/herald`. herald reaches it over TLS\nunless the URL sets `sslmode=disable`. It names the primary server,\nwhich takes writes: a standby is refused, as its records may be old.",
               "$ref": "#/$defs/SecretRef"
             }
           },
@@ -16384,7 +16384,7 @@
               "$ref": "#/$defs/SecretRef"
             },
             "table": {
-              "description": "The table, with the string partition key `pk` and the string sort key\n`sk`; `herald` where absent.",
+              "description": "The table, with the string partition key `pk` and the string sort key\n`sk`; `herald` where absent. Every herald reaches it in one region, or\nit is a global table with multi-Region strong consistency (MRSC): over\nany other global table, two in different regions can each think they\nwere first, and post the same announcement twice.",
               "type": [
                 "string",
                 "object"

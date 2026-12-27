@@ -4,7 +4,8 @@ use herald_records::MemoryKeyring;
 use herald_testing::FakeVerifier;
 use jiff::Timestamp;
 use lunarlight_crypto::{
-    Algorithm, CryptoError, Curve, PublicKey, Verifier, VerifyingKey, encode_base64, encode_hex,
+    Algorithm, CryptoError, Curve, Framing, Parts, PublicKey, Verifier, VerifyingKey,
+    encode_base64, encode_hex,
 };
 
 use crate::harness::keys_in;
@@ -20,7 +21,10 @@ pub(crate) fn checking(now: Timestamp) -> Checking<'static> {
 fn followed() -> Verified {
     Verified {
         delivery: Some(encode_hex(
-            lunarlight_crypto::Digest::of(signing_string(FOLLOW).as_bytes()).as_bytes(),
+            Parts::new(Framing::BigEndian, "activitypub/delivery/1")
+                .part(signing_string(FOLLOW))
+                .digest()
+                .as_bytes(),
         )),
         signer: Some(ANA.to_owned()),
     }

@@ -27,7 +27,8 @@ herald holds from an earlier delivery.
 4. **An activity is read as far as its body**, which the server has already
    bounded; `document` bounds only what herald fetches.
 5. **A follower's inboxes are read by `lunarlight_activitypub::Actor`.**
-6. **A delivery is named by the SHA-256 of what its signature covers**: its
+6. **A delivery is named by what its signature covers**, as
+   `lunarlight_activitypub::Verified::name` digests it: its
    target, its host, its date and its body's digest. Whoever sees an ECDSA
    signature can write a second one that holds over the same bytes, so a
    signature's own bytes would let one delivery through twice; and no

@@ -86,7 +86,7 @@ impl PartialEq<String> for Told {
 /// each, what scrubs each and what it leaves on purpose, the clock a JSON
 /// line takes its time from, what hears what a run does for its `debug`
 /// lines, and what hears an activity entry the run could not keep, and the
-/// values still to fill it says once.
+/// lines it says once as a run starts.
 #[derive(Clone)]
 pub struct Log {
     level: Level,
@@ -96,7 +96,7 @@ pub struct Log {
     clock: Arc<dyn Clock + Send>,
     heard: Heard,
     missed: Missed,
-    unfilled: Arc<Mutex<Vec<String>>>,
+    starting: Arc<Mutex<Vec<Told>>>,
 }
 
 /// The log's clock, as what hears a run times each request by it.
@@ -163,7 +163,7 @@ impl Log {
             heard: hearing(level, &clock),
             clock,
             missed: Missed::default(),
-            unfilled: Arc::default(),
+            starting: Arc::default(),
             handed: Handed::default(),
         })
     }
@@ -192,7 +192,7 @@ impl Log {
             heard: hearing(level, &clock),
             clock,
             missed: Missed::default(),
-            unfilled: Arc::default(),
+            starting: Arc::default(),
             handed: Handed::default(),
         }
     }
@@ -227,19 +227,23 @@ impl Log {
     /// that keeps a route, board or destination out of the run (ADR-0006).
     #[must_use]
     pub fn unfilled(self, unfilled: Vec<String>) -> Self {
-        Self {
-            unfilled: Arc::new(Mutex::new(unfilled)),
-            ..self
-        }
+        self.starting(unfilled.into_iter().map(Told::warn))
     }
 
-    /// The warning for each value still to fill not said yet.
+    /// The same log, saying once each of `lines` as the run starts.
     #[must_use]
-    pub fn filling(&self) -> Vec<Told> {
-        std::mem::take(&mut *self.unfilled.lock().unwrap_or_else(PoisonError::into_inner))
-            .into_iter()
-            .map(Told::warn)
-            .collect()
+    pub fn starting(self, lines: impl IntoIterator<Item = Told>) -> Self {
+        self.starting
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .extend(lines);
+        self
+    }
+
+    /// Each line the run starts with not said yet.
+    #[must_use]
+    pub fn started(&self) -> Vec<Told> {
+        std::mem::take(&mut *self.starting.lock().unwrap_or_else(PoisonError::into_inner))
     }
 
     /// What hears an activity entry the run could not keep.
@@ -330,7 +334,7 @@ impl Log {
         self.crowded()
             .into_iter()
             .chain(self.unkept())
-            .chain(self.filling())
+            .chain(self.started())
             .chain(self.noted())
             .chain(told)
             .chain(self.stored())

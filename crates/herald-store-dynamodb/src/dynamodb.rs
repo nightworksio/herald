@@ -124,7 +124,8 @@ impl Dynamodb {
             region: self.region,
             endpoint: Some(self.endpoint.url().to_owned()),
         };
-        let kept = DynamoDb::with_nonce(table, credentials, http, clock, nonce)
+        let kept = DynamoDb::one_region_or_mrsc(table, credentials, http, clock, Undrawn)
+            .and_then(|kept| kept.with_nonce(nonce))
             .map_err(|refused| refused.reason().to_owned())?;
         Ok(KvRecords::kept(kept, None, options))
     }

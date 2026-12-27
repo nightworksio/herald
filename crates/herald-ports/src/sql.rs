@@ -22,6 +22,18 @@ pub fn unbytes(answers: Vec<Answer>, why: &str) -> Result<Vec<Answer>, StoreErro
     Ok(answers)
 }
 
+/// What to do where the database asked is a standby.
+const PRIMARY: &str = "give the store the address of the primary server, which takes its writes";
+
+/// What `error` says, and where a standby answered, what mends it.
+#[must_use]
+pub fn mended(error: &StoreError) -> String {
+    match error.failed() {
+        FailedKind::Standby => format!("{error}; {PRIMARY}"),
+        _ => error.to_string(),
+    }
+}
+
 /// A key-value store or a database that did not do what it was asked, as
 /// a store that could not be reached: for its reason where it could not be
 /// reached, and for all it said where it failed otherwise.
@@ -29,7 +41,7 @@ impl From<StoreError> for crate::StoreError {
     fn from(error: StoreError) -> Self {
         match error.failed() {
             FailedKind::Unavailable => Self::unavailable(error.reason()),
-            _ => Self::unavailable(error),
+            _ => Self::unavailable(mended(&error)),
         }
     }
 }
@@ -71,6 +83,10 @@ mod tests {
         assert_eq!(
             crate::StoreError::from(StoreError::refused("no such table: t")).to_string(),
             "the store could not be reached: the store refused: no such table: t"
+        );
+        assert_eq!(
+            crate::StoreError::from(StoreError::standby("it is in recovery")).to_string(),
+            "the store could not be reached: the store's server is not the one written to: it is in recovery; give the store the address of the primary server, which takes its writes"
         );
     }
 }

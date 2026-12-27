@@ -8,6 +8,10 @@ use lunarlight_http::Method;
 
 use crate::{Dynamodb, StoreOptions};
 
+/// What the table must be for one herald to claim an announcement, which
+/// DynamoDB does not say of it.
+const REACHED: &str = "herald keeps its records in DynamoDB: every herald must reach the table in one region, or it must be a global table with multi-Region strong consistency (MRSC); over any other global table, two in different regions can each think they were first, and post the same announcement twice";
+
 /// DynamoDB, as a kind of store.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DynamodbKind {}
@@ -72,6 +76,10 @@ impl StoreConfig for StoreOptions {
         self.secrets().to_vec()
     }
 
+    fn needs(&self) -> Option<&'static str> {
+        Some(REACHED)
+    }
+
     fn open<'s, 'o: 's>(
         &'s self,
         opening: Arc<dyn Opening + 'o>,
@@ -116,6 +124,7 @@ mod tests {
             ]
         );
         assert_eq!(options.note(), None);
+        assert_eq!(options.needs(), Some(REACHED));
         assert!(options.keeps(RecordKind::Notes));
         assert_eq!(options.kept_by(RecordKind::Notes), None);
         assert!(!options.reads_posts());
