@@ -58,6 +58,9 @@ mod conformance {
         on_read: Option<OnRead>,
         lock_reads: usize,
         on_write: Option<OnWrite>,
+        gone: Option<String>,
+        endless: bool,
+        silent: Option<Method>,
         full: Option<u16>,
     }
 
@@ -97,9 +100,8 @@ mod conformance {
             }
             if let Some(query) = path.strip_prefix('?') {
                 let page: usize = query
-                    .rsplit('=')
-                    .next()
-                    .and_then(|page| page.parse().ok())
+                    .split_once("&page=")
+                    .and_then(|(_, page)| page.parse().ok())
                     .unwrap_or(1);
                 let all: Vec<Value> = self
                     .variables
@@ -107,7 +109,11 @@ mod conformance {
                     .map(|(name, (value, created))| shown(name, value, created.as_ref()))
                     .collect();
                 let total = all.len();
-                let listed: Vec<Value> = all.into_iter().skip((page - 1) * 30).take(30).collect();
+                let listed: Vec<Value> = if self.endless {
+                    all.into_iter().take(1).cycle().take(30).collect()
+                } else {
+                    all.into_iter().skip((page - 1) * 30).take(30).collect()
+                };
                 return answer(
                     200,
                     &json!({ "total_count": total, "variables": listed }),
@@ -142,6 +148,9 @@ mod conformance {
                 Some((value, created)) => answer(200, &shown(name, value, created.as_ref()), dated),
                 None => answer(404, &Value::Null, dated),
             };
+            if self.gone.as_deref() == Some(name) {
+                self.variables.remove(name);
+            }
             if name == LOCK {
                 self.lock_reads += 1;
             }
@@ -211,6 +220,9 @@ mod conformance {
                     .map(|(_, value)| value.redacted()),
                 Some("Bearer [REDACTED:HERALD_STATE_TOKEN]".to_owned())
             );
+            if self.model.lock().unwrap().silent == Some(request.method) {
+                return Err(herald_testing::late());
+            }
             let url = request.url.expose().to_string();
             let path = url.strip_prefix(PREFIX).unwrap_or(&url).to_owned();
             let body: Value = serde_json::from_slice(&request.body).unwrap_or(Value::Null);
@@ -506,6 +518,129 @@ mod conformance {
         );
     }
 
+    /// A store over a model that keeps `one` at `pins/r.json`, the model,
+    /// and the name of the variable it is kept in.
+    fn keeping() -> (
+        std::sync::Arc<GitHub>,
+        RepoVariablesStore<'static, Shared>,
+        String,
+    ) {
+        let (github, store) = shared(Model::default());
+        assert_eq!(
+            pollster::block_on(store.records().write("pins/r.json", b"one", None)),
+            Ok(Wrote::Written)
+        );
+        let kept = github
+            .model
+            .lock()
+            .unwrap()
+            .variables
+            .keys()
+            .next()
+            .cloned();
+        (github, store, kept.unwrap())
+    }
+
+    #[test]
+    fn a_record_removed_while_it_is_written_again_is_another_run_s_change() {
+        let (github, store, kept) = keeping();
+        github.model.lock().unwrap().gone = Some(kept);
+        assert_eq!(
+            pollster::block_on(store.records().write("pins/r.json", b"two", Some("one"))),
+            Ok(Wrote::Conflict)
+        );
+        assert_eq!(holder(&github), None);
+    }
+
+    #[test]
+    fn a_record_another_run_removes_first_is_removed() {
+        let (github, store, kept) = keeping();
+        github.model.lock().unwrap().gone = Some(kept);
+        assert_eq!(
+            pollster::block_on(store.records().remove("pins/r.json", "one")),
+            Ok(Wrote::Written)
+        );
+    }
+
+    #[test]
+    fn a_change_github_refuses_is_neither_made_nor_another_run_s() {
+        for (method, value) in [("PATCH", Some(&b"two"[..])), ("DELETE", None)] {
+            let (github, store, _) = keeping();
+            github.model.lock().unwrap().fail = Some((method.to_owned(), 500));
+            let records = store.records();
+            let changed = match value {
+                Some(value) => pollster::block_on(records.write("pins/r.json", value, Some("one"))),
+                None => pollster::block_on(records.remove("pins/r.json", "one")),
+            };
+            assert_eq!(
+                changed,
+                Err(StoreError::Unavailable {
+                    reason: "GitHub answered 500".to_owned()
+                }),
+                "{method}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_listing_that_never_ends_names_no_records() {
+        let mut model = Model {
+            endless: true,
+            ..Model::default()
+        };
+        model
+            .variables
+            .insert("DEPLOY_TARGET".to_owned(), ("prod".to_owned(), None));
+        assert_eq!(
+            pollster::block_on(store(model).records().list("pins")),
+            Err(StoreError::Unavailable {
+                reason: "GitHub listed more variables than a repository keeps, so not every record was read".to_owned()
+            })
+        );
+    }
+
+    #[test]
+    fn a_variable_shown_without_its_value_and_a_repository_that_is_none_are_told() {
+        struct Answering(u16, &'static str, &'static [(&'static str, &'static str)]);
+
+        impl Http for Answering {
+            async fn send(&self, _: Request) -> Result<Response, HttpError> {
+                Ok(Response::new(
+                    self.0,
+                    lunarlight_http::Headers::received(self.2.iter().copied()),
+                    self.1.as_bytes().to_vec(),
+                ))
+            }
+        }
+
+        let read = |repository: &str, github: Answering| {
+            let store = RepoVariables::new(repository, None).store(github, THIS_RUN, writer());
+            pollster::block_on(store.records().read("pins/r.json")).unwrap_err()
+        };
+        assert!(matches!(
+            read("o/r", Answering(200, r#"{"name":"HERALD_A"}"#, &[])),
+            StoreError::Corrupt { reason } if reason == "HERALD_A: it is shown without its value"
+        ));
+        assert_eq!(
+            read("o/r", Answering(403, "{}", &[("Retry-After", "60")])),
+            StoreError::Unavailable {
+                reason: "GitHub answered 403: its rate limit was reached".to_owned()
+            }
+        );
+        assert!(matches!(
+            read("o", Answering(200, "{}", &[])),
+            StoreError::Unavailable { reason } if reason.contains("names nothing the forge has")
+        ));
+        let missing =
+            RepoVariables::new("o/r", None).store(Answering(404, "{}", &[]), THIS_RUN, writer());
+        assert_eq!(
+            pollster::block_on(missing.records().list("pins")),
+            Err(StoreError::Unavailable {
+                reason: "GitHub answered 404".to_owned()
+            })
+        );
+    }
+
     fn failing(at: &str, status: u16) -> RepoVariablesStore<'static, GitHub> {
         store(Model {
             fail: Some((at.to_owned(), status)),
@@ -606,6 +741,21 @@ mod conformance {
                     .store(Unreachable, THIS_RUN, writer())
                     .entry(&key())
             ),
+            Err(StoreError::Unavailable {
+                reason: "https://elsewhere.example did not answer in time: no answer is scripted"
+                    .to_owned()
+            })
+        );
+    }
+
+    #[test]
+    fn a_write_github_never_answers_is_not_said_to_be_another_run_s() {
+        let store = store(Model {
+            silent: Some(Method::Post),
+            ..Model::default()
+        });
+        assert_eq!(
+            pollster::block_on(store.records().write("pins/r.json", b"one", None)),
             Err(StoreError::Unavailable {
                 reason: "https://elsewhere.example did not answer in time: no answer is scripted"
                     .to_owned()

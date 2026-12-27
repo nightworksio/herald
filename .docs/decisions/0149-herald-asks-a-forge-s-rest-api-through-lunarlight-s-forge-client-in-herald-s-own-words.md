@@ -73,6 +73,10 @@ Read at Lunarlight `ebc0f0bf6`:
     herald beside them.
 11. **An answer that nothing changed is refused where nothing was kept to
     ask with.** It is no file and no event read.
+12. **The `repo-variables` store asks for its variables through the same
+    client.** The variables' names, what each holds, the lock and its
+    abandonment, the token minted for a write and the advice a refusal gives
+    stay herald's, and a record is kept as it was, byte for byte.
 
 ## Differences
 
@@ -92,6 +96,9 @@ Read at Lunarlight `ebc0f0bf6`:
 | An owner's feed whose event last read is gone | read back to an older event | read back up to `feed_pages` pages, and judged by the same older event |
 | A 403 of GitLab or Forgejo whose `x-ratelimit-remaining` is 0 | a refusal | a rate limit |
 | A `Retry-After` of a 403 that is no wait | a rate limit | a refusal, where nothing else says a limit |
+| A record of the `repo-variables` store written again while another run removes it | said to be written, and lost | another run's change, and tried again |
+| A 403 of GitHub's variables that is its rate limit | "the token cannot write the repository's variables" | "its rate limit was reached" |
+| A repository given to the `repo-variables` store that is not `owner/name` | asked, and answered `404` | not asked, "it names nothing the forge has; check the names and ids the config gives" |
 
 GitHub's documented answers hold every field the fifth row names. A token
 kept in the store is read, sealed and named as before.
@@ -112,7 +119,8 @@ kept in the store is read, sealed and named as before.
 
 ## Consequences
 
-- `herald-wire` and `herald-sources-forge` name `lunarlight-forge`, and
-  `herald-arch` allows it to the kits and the sources.
+- `herald-wire`, `herald-sources-forge` and `herald-store-repo-variables`
+  name `lunarlight-forge`, and `herald-arch` allows it to the kits, the
+  sources and the stores.
 - herald holds no JWT header, claims or installation answer of its own but
   the `app_id` of decision 7.

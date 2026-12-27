@@ -2081,6 +2081,7 @@ dependencies = [
  "herald-testing",
  "herald-wire",
  "jiff",
+ "lunarlight-forge",
  "lunarlight-http",
  "lunarlight-secret",
  "pollster",

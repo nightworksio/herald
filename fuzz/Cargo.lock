@@ -877,11 +877,11 @@ dependencies = [
  "herald-records",
  "herald-wire",
  "jiff",
+ "lunarlight-forge",
  "lunarlight-http",
  "lunarlight-secret",
  "schemars",
  "serde",
- "serde_json",
 ]
 
 [[package]]
