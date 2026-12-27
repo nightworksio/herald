@@ -106,11 +106,6 @@ fn seen(identities: &[&str]) -> Cursor {
     }
 }
 
-/// The sha of a commit a tag points at.
-const COMMIT: &str = "cccccccccccccccccccccccccccccccccccccccc";
-/// The sha of an annotated tag's object.
-const OBJECT: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-
 #[test]
 fn a_repository_answer_that_names_no_origin_fails_the_poll_and_the_tag() {
     let unreadable = || {
@@ -203,14 +198,10 @@ fn a_tag_with_a_release_is_the_release_s_and_a_tag_without_one_is_read_in_full()
             Some("t1"),
         ),
         repository(Forge::GitHub),
+        answer(200, &json!({"object": {"type": "tag", "sha": "o2"}}), None),
         answer(
             200,
-            &json!({"object": {"type": "tag", "sha": OBJECT}}),
-            None,
-        ),
-        answer(
-            200,
-            &json!({"tag": "renamed", "message": "Candidate", "tagger": {"date": "2026-11-02T10:00:00Z"}, "object": {"type": "commit", "sha": COMMIT}}),
+            &json!({"tag": "renamed", "message": "Candidate", "tagger": {"date": "2026-11-02T10:00:00Z"}}),
             None,
         ),
     ]);
@@ -252,7 +243,7 @@ fn a_tag_with_a_release_is_the_release_s_and_a_tag_without_one_is_read_in_full()
             "https://forge.example/api/repos/o/r/tags?per_page=30",
             "https://forge.example/api/repos/o/r",
             "https://forge.example/api/repos/o/r/git/ref/tags/v2-rc.1",
-            &format!("https://forge.example/api/repos/o/r/git/tags/{OBJECT}"),
+            "https://forge.example/api/repos/o/r/git/tags/o2",
         ]
     );
 }
@@ -264,7 +255,7 @@ fn a_lightweight_github_tag_takes_its_commit_s_date() {
         repository(Forge::GitHub),
         answer(
             200,
-            &json!({"object": {"type": "commit", "sha": COMMIT}}),
+            &json!({"object": {"type": "commit", "sha": "c3"}}),
             None,
         ),
         answer(
@@ -287,9 +278,7 @@ fn a_lightweight_github_tag_takes_its_commit_s_date() {
     assert_eq!(found.etag, None);
     assert_eq!(
         http.asked().last().map(|(url, _)| url.clone()),
-        Some(format!(
-            "https://forge.example/api/repos/o/r/git/commits/{COMMIT}"
-        ))
+        Some("https://forge.example/api/repos/o/r/git/commits/c3".to_owned())
     );
 }
 
@@ -344,12 +333,7 @@ fn a_seen_tag_is_left_out_and_a_forgejo_annotated_tag_reads_its_object() {
         repository(Forge::Forgejo),
         answer(
             200,
-            &json!({"name": "v2", "message": "Two", "id": OBJECT, "commit": {"sha": COMMIT}}),
-            None,
-        ),
-        answer(
-            200,
-            &json!({"tag": "renamed", "message": "", "tagger": {"date": "2026-11-02T10:00:00Z"}, "object": {"type": "commit", "sha": COMMIT}}),
+            &json!({"tag": "renamed", "message": "", "tagger": {"date": "2026-11-02T10:00:00Z"}}),
             None,
         ),
     ]);
@@ -370,13 +354,9 @@ fn a_seen_tag_is_left_out_and_a_forgejo_annotated_tag_reads_its_object() {
         http.asked()[0].0,
         "https://forge.example/api/repos/o/r/tags?limit=30"
     );
-    let asked: Vec<String> = http.asked().into_iter().map(|(url, _)| url).collect();
     assert_eq!(
-        asked[2..],
-        [
-            "https://forge.example/api/repos/o/r/tags/v2".to_owned(),
-            format!("https://forge.example/api/repos/o/r/git/tags/{OBJECT}"),
-        ]
+        http.asked()[2].0,
+        "https://forge.example/api/repos/o/r/git/tags/obj"
     );
 }
 
@@ -466,7 +446,7 @@ fn a_repository_without_a_page_or_an_unreadable_tag_fails_the_poll() {
         repository(Forge::GitHub),
         answer(
             200,
-            &json!({"object": {"type": "commit", "sha": COMMIT}}),
+            &json!({"object": {"type": "commit", "sha": "c"}}),
             None,
         ),
         answer(200, &json!({}), None),
@@ -525,7 +505,7 @@ fn one_tag_is_read_in_full_on_each_forge() {
         repository(Forge::GitLab),
         answer(
             200,
-            &json!({"name": "v1-rc.1", "message": "One", "created_at": "2026-11-01T10:00:00Z", "commit": {"id": COMMIT}}),
+            &json!({"name": "v1-rc.1", "message": "One", "created_at": "2026-11-01T10:00:00Z"}),
             None,
         ),
     ]);
@@ -562,7 +542,7 @@ fn one_tag_is_read_in_full_on_each_forge() {
         repository(Forge::GitHub),
         answer(
             200,
-            &json!({"object": {"type": "commit", "sha": COMMIT}}),
+            &json!({"object": {"type": "commit", "sha": "c"}}),
             None,
         ),
         answer(

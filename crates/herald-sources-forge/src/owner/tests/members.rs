@@ -114,8 +114,11 @@ fn a_member_file_on_the_forge_is_asked_raw_at_its_reference_on_each_forge() {
             assert!(said.contains("it names nothing the forge has"), "{said}");
         }
         for sha in ["..", ".", ""] {
-            assert!(origin.tag(sha, None).is_err());
+            assert!(origin.tag_request(sha, None).is_err());
+            assert!(origin.reference_request(sha, None).is_err());
             assert!(origin.release_request(sha, None).is_err());
+            assert!(origin.commit_request(sha, None).is_err());
+            assert!(origin.tag_object_request(sha, None).is_err());
         }
         assert_eq!(request.url.redacted(), url);
         let headers: Vec<(&str, String)> = request
@@ -163,6 +166,8 @@ fn a_member_file_on_the_forge_that_changed_reads_the_listing_whole() {
     };
     assert_eq!(missing, ["Gone"]);
     assert_eq!(file.as_deref(), Some("\"f2\""));
+    let parse = source.file.as_ref().unwrap().origin.reading().parse;
+    assert_eq!(http.requests()[0].most, Some(parse));
     let asked = http.asked();
     assert_eq!(asked[0].1.as_deref(), Some("\"f1\""));
     assert_eq!(asked[1].1, None);

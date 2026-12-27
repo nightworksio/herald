@@ -47,10 +47,10 @@ fn a_first_listing_s_members_remember_their_tags_unread_and_a_member_that_joins_
         (
             "/repos/nightworksio/gate/git/ref/tags/v2",
             200,
-            r#"{"object":{"type":"commit","sha":"cccccccccccccccccccccccccccccccccccccccc"}}"#,
+            r#"{"object":{"type":"commit","sha":"c2"}}"#,
         ),
         (
-            "/repos/nightworksio/gate/git/commits/cccccccccccccccccccccccccccccccccccccccc",
+            "/repos/nightworksio/gate/git/commits/c2",
             200,
             &tagged_before,
         ),

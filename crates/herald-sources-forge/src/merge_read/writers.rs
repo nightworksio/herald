@@ -195,7 +195,7 @@ async fn text(
     let asked = reader.origin.raw(
         (path, Some(branch)),
         reader.token.as_ref(),
-        reader.origin.parse(),
+        reader.origin.reading().parse,
     );
     let content = file(http, WORKFLOW, asked, None)
         .await

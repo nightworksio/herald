@@ -56,6 +56,23 @@ Read at Lunarlight `ebc0f0bf6`:
    GitHub's answer itself, and nothing of its `account`, so an
    enterprise's installation is read as any other. Lunarlight owes reading
    an `account` without a `login`.
+8. **Webhooks, files and owner events are read by Lunarlight's flows.** A GitLab project's webhooks and a token's own scopes; the bytes
+   of a member file, a CODEOWNERS file and a workflow; and an owner's
+   events on GitHub and its activity feed on Forgejo. A listing of webhooks
+   cut short is refused, as it does not say whether one points at herald.
+   One tag is read by herald: Lunarlight refuses an annotated tag of GitHub
+   that points at no commit as an answer that is not readable, and a poll
+   would fail on it every round.
+9. **An owner's event is new by herald's own number.** herald keeps the
+   newest event's id alone, so an event is new where its id is past that
+   one, and a read reaches back at any older event. Lunarlight's own
+   judgement compares ids for equality and is not taken.
+10. **A rate limit is told by the answer's status and headers**, of either
+    family and whichever forge sent it, as `lunarlight-http` reads them.
+    GitHub's message of a 403 and its GraphQL answer of 200 are read by
+    herald beside them.
+11. **An answer that nothing changed is refused where nothing was kept to
+    ask with.** It is no file and no event read.
 
 ## Differences
 
@@ -69,6 +86,12 @@ Read at Lunarlight `ebc0f0bf6`:
 | A minted token that is empty, or that a header cannot carry | failed at its first use | refused, "the forge answered with no token a header can carry" |
 | `installation = <id>` past 2^53 - 1 | asked, and answered `404` | not asked, "it names nothing the forge has; check the names and ids the config gives" |
 | Whether a GitHub API is a GitHub Enterprise Server's, as a merge queue and `herald init` ask | its path ends in `/v3` | its origin is neither github.com's nor a GHE.com tenant's |
+| A webhook to herald past a project's first hundred | not found, and registered again | found |
+| A listing of webhooks cut short | said to hold none | refused, "it has more than herald reads, so whether one points at herald is not known" |
+| `feed_page` from 101 to 200 | loaded | refused at load, "feed_page is at most 100; lower it" |
+| An owner's feed whose event last read is gone | read back to an older event | read back up to `feed_pages` pages, and judged by the same older event |
+| A 403 of GitLab or Forgejo whose `x-ratelimit-remaining` is 0 | a refusal | a rate limit |
+| A `Retry-After` of a 403 that is no wait | a rate limit | a refusal, where nothing else says a limit |
 
 GitHub's documented answers hold every field the fifth row names. A token
 kept in the store is read, sealed and named as before.

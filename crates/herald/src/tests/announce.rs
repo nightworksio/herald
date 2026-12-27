@@ -552,10 +552,10 @@ fn with_tag(world: &World) {
         (
             "/repos/cli/cli/git/ref/tags/v1",
             200,
-            r#"{"object":{"type":"commit","sha":"cccccccccccccccccccccccccccccccccccccccc"}}"#,
+            r#"{"object":{"type":"commit","sha":"c1"}}"#,
         ),
         (
-            "/repos/cli/cli/git/commits/cccccccccccccccccccccccccccccccccccccccc",
+            "/repos/cli/cli/git/commits/c1",
             200,
             r#"{"committer":{"date":"2026-11-15T12:00:00Z"}}"#,
         ),

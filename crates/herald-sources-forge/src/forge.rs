@@ -8,7 +8,7 @@ use herald_core::{media, status};
 use herald_kinds::{Credential, Hooked, Minted, Unpolled};
 use herald_ports::{Answered as _, Asking as _};
 use herald_wire::{Reading, SourceError};
-use lunarlight_forge::{Error, Limits, ReadRaw, Tagging};
+use lunarlight_forge::{Error, Limits, ReadRaw};
 use lunarlight_http::{Method, Request, Response};
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_webhook::{Scheme, vendors};
@@ -648,6 +648,8 @@ pub(crate) const TAG: &str = "tag";
 pub(crate) const REPOSITORY: &str = "repository's path";
 /// What a request names the owner it asks of.
 pub(crate) const OWNER: &str = "owner";
+/// What a request names a commit or tag object.
+const SHA: &str = "object id";
 
 /// `text` as one segment of a URL's path, `/` encoded too, as the `what`
 /// a request names; or why it names nothing (ADR-0067).
@@ -869,6 +871,52 @@ impl Origin {
         }
     }
 
+    /// The request for the tag `tag` on GitLab or Forgejo; GitHub reads a
+    /// tag through its reference.
+    ///
+    /// # Errors
+    ///
+    /// Where the tag names nothing in a URL path.
+    pub fn tag_request(&self, tag: &str, token: Option<&Token>) -> Result<Request, Unpolled> {
+        let path = match self.forge {
+            Forge::GitLab => format!("/repository/tags/{}", whole(tag, TAG)?),
+            Forge::GitHub | Forge::Forgejo => format!("/tags/{}", named(tag, TAG)?),
+        };
+        self.get(&path, token)
+    }
+
+    /// The request for GitHub's reference of the tag `tag`, naming what it
+    /// points at.
+    ///
+    /// # Errors
+    ///
+    /// Where the tag names nothing in a URL path.
+    pub fn reference_request(&self, tag: &str, token: Option<&Token>) -> Result<Request, Unpolled> {
+        self.get(&format!("/git/ref/tags/{}", named(tag, TAG)?), token)
+    }
+
+    /// The request for the annotated tag object `sha`.
+    ///
+    /// # Errors
+    ///
+    /// Where the sha names nothing in a URL path.
+    pub fn tag_object_request(
+        &self,
+        sha: &str,
+        token: Option<&Token>,
+    ) -> Result<Request, Unpolled> {
+        self.get(&format!("/git/tags/{}", whole(sha, SHA)?), token)
+    }
+
+    /// The request for GitHub's commit `sha`.
+    ///
+    /// # Errors
+    ///
+    /// Where the sha names nothing in a URL path.
+    pub fn commit_request(&self, sha: &str, token: Option<&Token>) -> Result<Request, Unpolled> {
+        self.get(&format!("/git/commits/{}", whole(sha, SHA)?), token)
+    }
+
     /// The read of the file at `path` on `reference`, or on the default
     /// branch, with `token`, no further than `most` bytes.
     ///
@@ -882,32 +930,10 @@ impl Origin {
         token: Option<&Token>,
         most: usize,
     ) -> Result<ReadRaw, Error> {
-        self.asked(token, most)?.raw(path, reference)
-    }
-
-    /// The read of the tag `name` with `token`: its commit, and what an
-    /// annotated one says of itself.
-    ///
-    /// # Errors
-    ///
-    /// Where the tag or the repository's path names nothing in a URL path.
-    pub(crate) fn tag(&self, name: &str, token: Option<&Token>) -> Result<Tagging, Error> {
-        self.asked(token, self.reading.parse)?.tag(name)
-    }
-
-    /// The repository, asked with `token` through Lunarlight's client, each
-    /// answer read no further than `most` bytes.
-    fn asked(
-        &self,
-        token: Option<&Token>,
-        most: usize,
-    ) -> Result<lunarlight_forge::Repository, Error> {
-        at(self.forge, &self.api, token, Limits::new().answer(most))?.repository(&self.repository)
-    }
-
-    /// The most bytes of an answer read.
-    pub(crate) const fn parse(&self) -> usize {
-        self.reading.parse
+        let limits = Limits::new().answer(most);
+        at(self.forge, &self.api, token, limits)?
+            .repository(&self.repository)?
+            .raw(path, reference)
     }
 
     /// The request for the release tagged `tag`.

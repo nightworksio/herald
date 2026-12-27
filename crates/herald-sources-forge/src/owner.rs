@@ -130,7 +130,7 @@ impl Owned {
         let asked = file.origin.raw(
             (&file.path, file.reference.as_deref()),
             self.token.as_ref(),
-            file.origin.parse(),
+            file.origin.reading().parse,
         );
         let raw = crate::asked::file(http, self.forge.api().file, asked, etag)
             .await
