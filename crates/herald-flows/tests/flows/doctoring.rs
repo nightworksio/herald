@@ -876,7 +876,7 @@ fn an_owner_registering_member_webhooks_is_checked_online_for_its_token_and_each
             (
                 "/personal_access_tokens/self",
                 200,
-                r#"{"scopes":["read_api"]}"#,
+                r#"{"name":"bot","scopes":["read_api"]}"#,
             ),
             ("/projects/1/hooks?per_page=100", 200, found),
             ("/projects/2/hooks?per_page=100", 200, "[]"),

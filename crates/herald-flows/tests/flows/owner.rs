@@ -894,7 +894,7 @@ fn a_source_whose_records_cannot_be_read_withholds_every_member_that_round() {
 
 #[test]
 fn an_owner_following_its_events_polls_only_the_members_they_name() {
-    const EVENTS: &str = "/orgs/nightworksio/events?per_page=100&page=1";
+    const EVENTS: &str = "/orgs/nightworksio/events?per_page=100";
     let store = healthy();
     let config = owned(|options| {
         options.transport = Some(herald_sources_forge::Transport::Events);
@@ -907,7 +907,7 @@ fn an_owner_following_its_events_polls_only_the_members_they_name() {
         (
             EVENTS,
             200,
-            r#"[{"id":"10","type":"PushEvent","repo":{"id":1}}]"#,
+            r#"[{"id":"10","type":"PushEvent","repo":{"id":1,"name":"nightworksio/a"}}]"#,
         ),
         (&released("herald"), 200, &release),
         ("/repos/nightworksio/herald", 200, &described(1, "herald")),
@@ -946,7 +946,7 @@ fn an_owner_following_its_events_polls_only_the_members_they_name() {
         (
             EVENTS,
             200,
-            r#"[{"id":"12","type":"ReleaseEvent","repo":{"id":1},"payload":{"action":"published"}},{"id":"10","type":"PushEvent","repo":{"id":1}}]"#,
+            r#"[{"id":"12","type":"ReleaseEvent","repo":{"id":1,"name":"nightworksio/a"},"payload":{"action":"published"}},{"id":"10","type":"PushEvent","repo":{"id":1,"name":"nightworksio/a"}}]"#,
         ),
         (&released("herald"), 304, ""),
     ]);

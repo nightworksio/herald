@@ -10,7 +10,7 @@ pub(super) const PACKAGES: &str =
     "/orgs/nightworksio/packages?package_type=container&per_page=100&page=1";
 pub(super) const VERSIONS: &str =
     "/orgs/nightworksio/packages/container/gate-image/versions?per_page=30";
-const EVENTS: &str = "/orgs/nightworksio/events?per_page=100&page=1";
+const EVENTS: &str = "/orgs/nightworksio/events?per_page=100";
 
 #[test]
 fn an_owner_following_its_events_polls_each_member_its_package_listing_names() {
@@ -40,7 +40,7 @@ fn an_owner_following_its_events_polls_each_member_its_package_listing_names() {
         (
             EVENTS,
             200,
-            r#"[{"id":"10","type":"PushEvent","repo":{"id":1}}]"#,
+            r#"[{"id":"10","type":"PushEvent","repo":{"id":1,"name":"nightworksio/a"}}]"#,
         ),
         (PACKAGES, 200, &listed_packages),
         (

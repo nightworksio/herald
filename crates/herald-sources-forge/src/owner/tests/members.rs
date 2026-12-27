@@ -1,5 +1,6 @@
 //! An owner's member file, project templates and GraphQL batches.
 
+use lunarlight_forge::Flow as _;
 use lunarlight_http::Headers;
 
 use super::*;
@@ -92,26 +93,25 @@ fn a_member_file_on_the_forge_is_asked_raw_at_its_reference_on_each_forge() {
         ),
     ] {
         let source = filed(forge, reference);
-        let request = source
+        let mut asked = source
             .file
             .as_ref()
             .unwrap()
             .origin
-            .file_request(
+            .raw(
                 ("30-repos/repos list.toml", reference),
                 source.token.as_ref(),
-                Some("\"f1\""),
+                1024,
             )
-            .unwrap();
+            .unwrap()
+            .conditional("\"f1\"");
+        let request = asked.start();
+        assert_eq!(request.most, Some(1024));
         let origin = &source.file.as_ref().unwrap().origin;
         for named in ["a/../b", ".", "a//b"] {
-            let refused = origin
-                .file_request((named, reference), None, None)
-                .unwrap_err();
-            assert!(
-                format!("{refused:?}").contains("names nothing in a URL path"),
-                "{refused:?}"
-            );
+            let refused = origin.raw((named, reference), None, 1024).unwrap_err();
+            let said = SourceError::of_forge("the file", &refused).to_string();
+            assert!(said.contains("it names nothing the forge has"), "{said}");
         }
         for sha in ["..", ".", ""] {
             assert!(origin.tag_request(sha, None).is_err());

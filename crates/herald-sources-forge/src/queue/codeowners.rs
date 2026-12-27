@@ -5,11 +5,12 @@ use herald_core::{
     AreaKind, Codeowners, Dialect, KeptCodeowners, MOST_CODEOWNERS_READ, status, unreserved,
 };
 use herald_kinds::{Codeowning, Found, Unpolled};
-use herald_ports::{Answered as _, Answering as _, Unread};
-use herald_wire::answered;
+use herald_ports::{Answered as _, Answering as _};
+use herald_wire::{SourceError, answered};
 use lunarlight_http::DynHttp;
 
-use crate::limited::{checked, limited};
+use crate::asked::{Unasked, file};
+use crate::limited::limited;
 use crate::{Forge, Origin, Token};
 
 /// What a CODEOWNERS file is called in an error.
@@ -57,22 +58,25 @@ pub(crate) async fn found(
         let mut etag = kept
             .filter(|kept| kept.path == *path)
             .map(|kept| kept.etag.as_str());
-        let answer = loop {
-            let asked = origin
-                .file_request((path, reference), token, etag)?
-                .at_most(codeowning.most.max(MOST_CODEOWNERS_READ));
-            let answer = match http.answer(asked).await {
-                Err(Unread::Larger { .. }) => {
+        let most = codeowning.most.max(MOST_CODEOWNERS_READ);
+        let read = loop {
+            let asked = origin.raw((path, reference), token, most);
+            let read = match file(http, FILE, asked, etag).await {
+                Err(Unasked::Unread(SourceError::TooLarge { .. })) => {
                     return Ok(Some(Found {
                         path: path.clone(),
                         file: Codeowners::longer(dialect, codeowning.most),
                         etag: None,
                     }));
                 }
-                sent => sent.map_err(Unpolled::unreachable)?,
+                Err(Unasked::Unread(SourceError::Answered {
+                    status: status::NOT_FOUND,
+                    ..
+                })) => break None,
+                read => read?,
             };
-            if etag.is_none() || !Forge::unchanged(&answer) {
-                break answer;
+            if read.is_some() {
+                break read;
             }
             if let Some(file) = kept.and_then(KeptCodeowners::file) {
                 return Ok(Some(Found {
@@ -83,15 +87,13 @@ pub(crate) async fn found(
             }
             etag = None;
         };
-        if answer.status == status::NOT_FOUND {
-            continue;
+        if let Some(raw) = read {
+            return Ok(Some(Found {
+                path: path.clone(),
+                file: Codeowners::within(dialect, raw.content(), codeowning.bounds()),
+                etag: raw.etag().map(ToOwned::to_owned),
+            }));
         }
-        checked(origin.forge(), FILE, &answer)?;
-        return Ok(Some(Found {
-            path: path.clone(),
-            file: Codeowners::within(dialect, answer.whole(), codeowning.bounds()),
-            etag: herald_wire::validators(&answer).etag,
-        }));
     }
     Ok(None)
 }

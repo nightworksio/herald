@@ -12321,7 +12321,7 @@
               }
             },
             "feed_page": {
-              "description": "How many activities one page of a Forgejo owner's feed asks for\nunder `transport = \"feed\"`; 50 where absent, and at most 200.",
+              "description": "How many activities one page of a Forgejo owner's feed asks for\nunder `transport = \"feed\"`; 50 where absent, and at most 100.",
               "type": "integer",
               "format": "uint",
               "minimum": 1
@@ -12871,7 +12871,7 @@
               }
             },
             "feed_page": {
-              "description": "How many activities one page of a Forgejo owner's feed asks for\nunder `transport = \"feed\"`; 50 where absent, and at most 200.",
+              "description": "How many activities one page of a Forgejo owner's feed asks for\nunder `transport = \"feed\"`; 50 where absent, and at most 100.",
               "type": "integer",
               "format": "uint",
               "minimum": 1
@@ -13421,7 +13421,7 @@
               }
             },
             "feed_page": {
-              "description": "How many activities one page of a Forgejo owner's feed asks for\nunder `transport = \"feed\"`; 50 where absent, and at most 200.",
+              "description": "How many activities one page of a Forgejo owner's feed asks for\nunder `transport = \"feed\"`; 50 where absent, and at most 100.",
               "type": "integer",
               "format": "uint",
               "minimum": 1

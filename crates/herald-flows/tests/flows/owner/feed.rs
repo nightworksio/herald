@@ -21,7 +21,7 @@ fn fed() -> Config {
 #[test]
 fn a_forgejo_owner_following_its_feed_polls_only_the_members_it_names() {
     const LISTED: &str = "/orgs/nightworksio/repos?limit=50&page=1";
-    const FEED: &str = "/orgs/nightworksio/activities/feeds?limit=50&page=1";
+    const FEED: &str = "/orgs/nightworksio/activities/feeds?limit=50";
     let store = healthy();
     let config = fed();
     let two = json!([

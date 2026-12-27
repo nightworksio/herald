@@ -91,13 +91,17 @@ fn resets(forge: Forge, answer: &Response) -> Option<SignedDuration> {
 /// forge's rate limit was reached: with when it resets, where the forge
 /// said.
 fn said(forge: Forge, what: &str, answer: &Response) -> Option<String> {
-    reached(forge, answer).then(|| {
-        let when = resets(forge, answer).map_or_else(
-            || "it did not say when the limit resets".to_owned(),
-            |wait| format!("the limit resets in {wait:#}"),
-        );
-        format!("{what} could not be read: the forge's rate limit was reached; {when}")
-    })
+    reached(forge, answer).then(|| limit_reached(what, resets(forge, answer)))
+}
+
+/// The sentence of a read of `what` that a forge's rate limit stopped, which
+/// resets in `resets` where the forge said.
+pub(crate) fn limit_reached(what: &str, resets: Option<SignedDuration>) -> String {
+    let when = resets.map_or_else(
+        || "it did not say when the limit resets".to_owned(),
+        |wait| format!("the limit resets in {wait:#}"),
+    );
+    format!("{what} could not be read: the forge's rate limit was reached; {when}")
 }
 
 /// The stop of a read of `what` that `forge` answered with `answer`, where
