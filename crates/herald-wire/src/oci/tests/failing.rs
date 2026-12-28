@@ -115,6 +115,25 @@ fn a_repository_s_first_tag_is_asked_for_alone() {
 }
 
 #[test]
+fn a_tag_no_registry_takes_is_asked_for_nowhere() {
+    let reached = registry();
+    let http = ScriptedHttp::new(Vec::new());
+    let repository = Repository {
+        reached: &reached,
+        name: "acme/app",
+    };
+    let mut session = repository.session(&http).unwrap();
+    assert_eq!(
+        pollster::block_on(session.dated("a b")).unwrap_err(),
+        Failure::at(
+            "repository",
+            "an image's manifest could not be read: the tag is not one a registry takes"
+        )
+    );
+    assert_eq!(http.requests().len(), 0);
+}
+
+#[test]
 fn a_catalog_is_listed_to_the_most_it_may_name_each_once() {
     let listed = |most: usize, answers: Vec<Response>| {
         pollster::block_on(registry().catalog(&ScriptedHttp::new(answers), most))
