@@ -4,14 +4,19 @@
 
 use std::num::NonZeroUsize;
 
+mod failure;
+mod reached;
 mod repository;
-mod session;
 pub mod wire;
 
-pub use repository::{Dated, Listed, Pulled, Repository};
-pub use session::{Blob, Failure, Reach, Reached, Session, origin_of};
+pub use failure::Failure;
+pub use reached::{NotListed, Reach, Reached, origin_of, registry_at};
+pub use repository::{Dated, Listed, Pulled, Repository, Session};
 
-pub use lunarlight_oci::{DOCKER_HUB_AUTH, GHCR, GHCR_BLOBS};
+pub use lunarlight_oci::{
+    DOCKER_HUB_AUTH, DOCKER_HUB_BLOBS, GHCR, GHCR_BLOBS, PassedOver,
+    repository_written as names_repository,
+};
 
 /// The tags never announced where a source names none: `latest`, which
 /// moves from one image to the next, and the `sha256-<digest>` tags a
@@ -28,13 +33,6 @@ pub const MOST_TAGS: NonZeroUsize = NonZeroUsize::new(lunarlight_oci::MOST_TAGS)
 
 /// The most a source's `most_tags` may be.
 pub const MOST_TAGS_ALLOWED: usize = 100_000;
-
-/// Whether `repository` is written as a registry names a repository: names
-/// of letters, digits, '.', '_' and '-', joined by '/'.
-#[must_use]
-pub fn names_repository(repository: &str) -> bool {
-    herald_core::path_of_names(repository, 1..=usize::MAX)
-}
 
 #[cfg(test)]
 mod tests;

@@ -511,6 +511,7 @@ impl Images {
             pages,
             file: None,
             missing: Vec::new(),
+            notes: Vec::new(),
         })
     }
 }

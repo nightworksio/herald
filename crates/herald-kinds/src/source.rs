@@ -785,10 +785,23 @@ pub enum Expanded {
         file: Option<String>,
         /// The names the member file lists that the owner does not hold.
         missing: Vec<String>,
+        /// What the doctor says of the listing beside its members, each a
+        /// sentence without its full stop.
+        notes: Vec<String>,
     },
 }
 
 impl Expanded {
+    /// What the doctor says of the listing beside its members; nothing
+    /// where it was unchanged.
+    #[must_use]
+    pub fn notes(&self) -> &[String] {
+        match self {
+            Self::Unchanged => &[],
+            Self::Listed { notes, .. } => notes,
+        }
+    }
+
     /// The members the listing takes; none where it was unchanged.
     #[must_use]
     pub fn members(self) -> Vec<Listed> {

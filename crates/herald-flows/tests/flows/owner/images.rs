@@ -26,7 +26,11 @@ fn catalogued() -> Config {
 fn annotated(created: &str) -> String {
     json!({
         "annotations": {"org.opencontainers.image.created": created},
-        "config": {"digest": "sha256:c0ffee"}
+        "config": {
+            "mediaType": "application/vnd.oci.image.config.v1+json",
+            "digest": format!("sha256:{}", herald_core::digest("{}")),
+            "size": 2
+        }
     })
     .to_string()
 }
@@ -243,6 +247,55 @@ fn an_image_a_repository_s_package_signal_and_an_oci_source_on_ghcr_both_see_is_
         ),
     ];
     assert_eq!(posted(&config, answers), 1);
+}
+
+#[test]
+fn a_catalog_s_name_no_registry_takes_is_told_online() {
+    let config = catalogued();
+    let first = r#"{"repositories":[]}"#;
+    let all = r#"{"repositories":["Acme/App","acme/app"]}"#;
+    let script = Script::answering(&[
+        ("/users/@me", 200, r#"{"id":"99"}"#),
+        (
+            "/channels/1566200000000000100",
+            200,
+            r#"{"id":"1566200000000000100","guild_id":"1","type":5}"#,
+        ),
+        (CATALOG, 200, all),
+        ("/v2/_catalog?n=1", 200, first),
+    ]);
+    let prepared = pollster::block_on(prepare(
+        &config,
+        &crate::harness::secrets(),
+        &FakeMacs,
+        Uses::Polls,
+    ))
+    .unwrap();
+    let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
+    let findings = pollster::block_on(herald_flows::online(
+        &connected,
+        (&FakeMacs, NOON),
+        (
+            &herald_ports::Unstreamed,
+            &herald_testing::FakeClock::at(NOON),
+            None,
+        ),
+        None,
+    ));
+    assert!(
+        findings.notes.contains(
+            &r#"For the source gate, the registry's catalog names "Acme/App", which no registry takes as a repository's name and herald leaves out."#.to_owned()
+        ),
+        "{:?}",
+        findings.notes
+    );
+    assert!(
+        findings
+            .notes
+            .contains(&"The source gate takes 1 repository.".to_owned()),
+        "{:?}",
+        findings.notes
+    );
 }
 
 #[test]

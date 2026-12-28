@@ -1,7 +1,6 @@
 use herald_kinds::{Probed, Unpolled};
-use herald_ports::Answered as _;
 use herald_testing::ScriptedHttp;
-use herald_wire::oci::{Blob, Failure, Reached, Session};
+use herald_wire::oci::{Dated, Failure, Listed, Reached, Repository, Session};
 use lunarlight_http::Method;
 
 use super::*;
@@ -32,10 +31,12 @@ fn reached(options: &OciOptions) -> Reached {
     reaching(options, None)
 }
 
-fn sent(reached: &Reached, http: &ScriptedHttp, path: &str) -> Result<Response, Failure> {
-    let mut session = Session::new(reached, http, "repository:x:pull".to_owned());
-    let request = session.get(path);
-    pollster::block_on(session.send(request))
+fn session<'a>(reached: &'a Reached, http: &'a ScriptedHttp) -> Session<'a> {
+    Repository { reached, name: "x" }.session(http).unwrap()
+}
+
+fn sent(reached: &Reached, http: &ScriptedHttp) -> Result<Option<Listed>, Failure> {
+    pollster::block_on(session(reached, http).listed())
 }
 
 #[test]
@@ -44,20 +45,18 @@ fn an_anonymous_bearer_challenge_is_answered_from_the_trusted_realm_and_asked_ag
     let http = ScriptedHttp::new(vec![
         challenged(HUB_CHALLENGE),
         answer(200, r#"{"token":"anon"}"#),
-        answer(200, "{}"),
-        answer(200, "[]"),
+        answer(200, r#"{"tags":["1"]}"#),
+        answer(200, &manifest("{}", Some("2025-01-01T00:00:00Z"))),
     ]);
-    let mut session = Session::new(&reached, &http, "repository:library/caddy:pull".to_owned());
-    let request = session.get("/v2/library/caddy/tags/list");
-    assert_eq!(
-        pollster::block_on(session.send(request)).unwrap().status,
-        200
-    );
-    let again = session.get("/v2/library/caddy/manifests/1");
-    assert_eq!(
-        pollster::block_on(session.send(again)).unwrap().whole(),
-        b"[]"
-    );
+    let repository = Repository {
+        reached: &reached,
+        name: "library/caddy",
+    };
+    let mut session = repository.session(&http).unwrap();
+    let listed = pollster::block_on(session.listed()).unwrap().unwrap();
+    assert_eq!(listed.tags, ["1"]);
+    let dated = pollster::block_on(session.dated("1")).unwrap().unwrap();
+    assert_eq!(dated.created, "2025-01-01T00:00:00Z".parse().ok());
     let requests = http.requests();
     assert_eq!(
         requests[1].url.expose().as_str(),
@@ -75,7 +74,7 @@ fn an_anonymous_bearer_challenge_is_answered_from_the_trusted_realm_and_asked_ag
     );
     assert_eq!(
         requests[2].url.expose().as_str(),
-        "https://registry-1.docker.io/v2/library/caddy/tags/list"
+        "https://registry-1.docker.io/v2/library/caddy/tags/list?n=1000"
     );
     assert!(!requests[2].url.redacted().contains("anon"));
     assert!(!format!("{:?}", requests[2]).contains("anon"));
@@ -97,7 +96,7 @@ fn a_bearer_challenge_takes_the_username_and_token_to_its_realm_and_the_session_
         answer(200, r#"{"access_token":"issued"}"#),
         answer(200, "{}"),
     ]);
-    assert!(sent(&reached, &http, "/v2/acme/app/tags/list").is_ok());
+    assert!(sent(&reached, &http).is_ok());
     let requests = http.requests();
     assert_eq!(
         requests[1].url.expose().as_str(),
@@ -134,7 +133,7 @@ fn a_realm_neither_on_the_registry_nor_on_auth_s_origin_is_refused_at_auth() {
     ] {
         let http = ScriptedHttp::new(vec![challenged(&format!(r#"Bearer realm="{realm}""#))]);
         assert_eq!(
-            sent(&reached, &http, "/v2/").unwrap_err(),
+            sent(&reached, &http).unwrap_err(),
             Failure::at(
                 "auth",
                 format!(
@@ -158,7 +157,7 @@ fn a_realm_neither_on_the_registry_nor_on_auth_s_origin_is_refused_at_auth() {
         answer(200, r#"{"token":"t"}"#),
         answer(200, "{}"),
     ]);
-    assert!(sent(&trusting, &http, "/v2/").is_ok());
+    assert!(sent(&trusting, &http).is_ok());
 }
 
 #[test]
@@ -166,7 +165,7 @@ fn a_token_service_refusing_or_failing_says_which_key_to_look_at() {
     let reached = hub(None);
     let refused = ScriptedHttp::new(vec![challenged(HUB_CHALLENGE), answer(401, "")]);
     assert_eq!(
-        sent(&reached, &refused, "/v2/").unwrap_err(),
+        sent(&reached, &refused).unwrap_err(),
         Failure::answered(
             "token",
             401,
@@ -174,17 +173,17 @@ fn a_token_service_refusing_or_failing_says_which_key_to_look_at() {
         )
     );
     let failing = ScriptedHttp::new(vec![challenged(HUB_CHALLENGE), answer(500, "")]);
-    assert_eq!(sent(&reached, &failing, "/v2/").unwrap_err().key, "auth");
+    assert_eq!(sent(&reached, &failing).unwrap_err().key, "auth");
     let tokenless = ScriptedHttp::new(vec![challenged(HUB_CHALLENGE), answer(200, "{}")]);
     assert_eq!(
-        sent(&reached, &tokenless, "/v2/").unwrap_err(),
+        sent(&reached, &tokenless).unwrap_err(),
         Failure::at(
             "auth",
-            "the registry's token could not be read: it issues no token"
+            "the registry's token could not be read: the token service answered without a token"
         )
     );
     let silent = ScriptedHttp::new(vec![challenged(HUB_CHALLENGE)]);
-    let failure = sent(&reached, &silent, "/v2/").unwrap_err();
+    let failure = sent(&reached, &silent).unwrap_err();
     assert_eq!(failure.key, "auth");
     assert!(failure.unreachable);
 }
@@ -198,7 +197,7 @@ fn a_credential_refused_after_its_challenge_is_answered_says_to_give_one_that_re
         answer(403, ""),
     ]);
     assert_eq!(
-        sent(&reached, &http, "/v2/").unwrap_err(),
+        sent(&reached, &http).unwrap_err(),
         Failure::answered(
             "token",
             403,
@@ -219,7 +218,7 @@ fn a_basic_challenge_takes_the_username_and_token_and_without_them_says_to_give_
         challenged(r#"Basic realm="Registry""#),
         answer(200, "{}"),
     ]);
-    assert!(sent(&reached, &http, "/v2/").is_ok());
+    assert!(sent(&reached, &http).is_ok());
     assert_eq!(
         header(&http.requests()[1], "Authorization").as_deref(),
         Some(format!("Basic {}", herald_core::basic("me", "secret")).as_str())
@@ -227,7 +226,7 @@ fn a_basic_challenge_takes_the_username_and_token_and_without_them_says_to_give_
     let anonymous = reaching(&of("https://registry.example", "acme/app"), None);
     let http = ScriptedHttp::new(vec![challenged(r#"Basic realm="Registry""#)]);
     assert_eq!(
-        sent(&anonymous, &http, "/v2/").unwrap_err(),
+        sent(&anonymous, &http).unwrap_err(),
         Failure::at(
             "token",
             "the registry asks for a username and password; give username and token"
@@ -236,81 +235,120 @@ fn a_basic_challenge_takes_the_username_and_token_and_without_them_says_to_give_
 }
 
 #[test]
-fn an_answer_without_a_challenge_herald_answers_is_handed_back() {
+fn an_answer_without_a_challenge_herald_answers_is_read_as_the_registry_s() {
     let reached = hub(None);
     for unanswered in [
         answer(401, ""),
         challenged(r#"Digest realm="r""#),
-        answer(404, ""),
+        challenged("Bearer"),
+        challenged("="),
     ] {
-        let status = unanswered.status;
         let http = ScriptedHttp::new(vec![unanswered]);
-        assert_eq!(sent(&reached, &http, "/v2/").unwrap().status, status);
+        let failure = sent(&reached, &http).unwrap_err();
+        assert_eq!((failure.key, failure.status), ("repository", Some(401)));
         assert_eq!(http.requests().len(), 1);
     }
+    let http = ScriptedHttp::new(vec![answer(404, "")]);
+    assert!(sent(&reached, &http).unwrap().is_none());
     let silent = ScriptedHttp::new(Vec::new());
     assert_eq!(
-        sent(&reached, &silent, "/v2/").unwrap_err(),
+        sent(&reached, &silent).unwrap_err(),
         Failure::unreached(
             "registry",
-            herald_testing::unscripted("https://registry-1.docker.io/v2/")
+            herald_testing::unscripted("https://registry-1.docker.io/v2/x/tags/list?n=1000")
         )
     );
 }
 
-fn blob(reached: &Reached, http: &ScriptedHttp) -> Result<Blob, Failure> {
-    let mut session = Session::new(reached, http, "repository:x:pull".to_owned());
-    let request = session.get("/v2/x/blobs/sha256:a");
-    pollster::block_on(session.blob(request))
+#[test]
+fn a_registry_at_no_address_or_a_credential_no_header_carries_is_asked_for_nothing() {
+    let http = ScriptedHttp::new(Vec::new());
+    let refused = |reached: &Reached, name: &str| {
+        let failure = Repository { reached, name }.session(&http).err().unwrap();
+        assert!(!failure.unreachable);
+        failure.key
+    };
+    let mut reached = hub(None);
+    assert_eq!(refused(&reached, "Acme/App"), "repository");
+    reached.auth = Some("auth.docker.io".to_owned());
+    assert_eq!(refused(&reached, "x"), "registry");
+    "https://registry.example?a=b".clone_into(&mut reached.registry);
+    assert_eq!(refused(&reached, "x"), "registry");
+    let carrying = hub(Some(Secret::named("TOKEN", "a\nb")));
+    assert_eq!(refused(&carrying, "x"), "token");
+    assert_eq!(http.requests().len(), 0);
+}
+
+/// An image's config, and when it says the image was created.
+const MADE: (&str, &str) = (
+    r#"{"created":"2025-01-01T00:00:00Z"}"#,
+    "2025-01-01T00:00:00Z",
+);
+
+/// What `reached` says of an image whose manifest it serves, `before`
+/// asked, and whose config it answers with `answers`.
+fn blob(
+    reached: &Reached,
+    before: Vec<Response>,
+    answers: Vec<Response>,
+) -> (Result<Dated, Failure>, Vec<Request>) {
+    let served = vec![answer(200, &manifest(MADE.0, None))];
+    let http = ScriptedHttp::new([before, served, answers].concat());
+    let dated = pollster::block_on(session(reached, &http).dated("1"));
+    (dated.map(Option::unwrap), http.requests())
 }
 
 fn redirect(location: &str) -> Response {
     with(answer(307, ""), "Location", location)
 }
 
-#[test]
-fn a_blob_redirected_to_a_cdn_blobs_names_is_fetched_without_the_registry_s_credential() {
-    let reached = hub(None);
-    let http = ScriptedHttp::new(vec![
+fn tokened() -> Vec<Response> {
+    vec![
         challenged(HUB_CHALLENGE),
         answer(200, r#"{"token":"anon"}"#),
-        redirect("https://production.cloudfront.docker.com/blobs/a?sig=s3cret"),
-        answer(200, r#"{"created":"2025-01-01T00:00:00Z"}"#),
-    ]);
-    let Blob::Read(read) = blob(&reached, &http).unwrap() else {
-        panic!("the blob is read");
-    };
-    assert_eq!(read.status, 200);
-    let requests = http.requests();
-    assert_eq!(requests[3].method, Method::Get);
+    ]
+}
+
+#[test]
+fn a_blob_redirected_to_a_cdn_blobs_names_is_fetched_without_the_registry_s_credential() {
+    let (dated, requests) = blob(
+        &hub(None),
+        tokened(),
+        vec![
+            redirect("https://production.cloudfront.docker.com/blobs/a?sig=s3cret"),
+            answer(200, MADE.0),
+        ],
+    );
+    assert_eq!(dated.unwrap().created, MADE.1.parse().ok());
+    let followed = &requests[4];
+    assert_eq!(followed.method, Method::Get);
     assert_eq!(
-        requests[3].url.expose().as_str(),
+        followed.url.expose().as_str(),
         "https://production.cloudfront.docker.com/blobs/a?sig=s3cret"
     );
-    assert!(!requests[3].url.redacted().contains("s3cret"));
-    assert_eq!(header(&requests[3], "Authorization"), None);
-    assert!(header(&requests[3], "User-Agent").is_some());
+    assert!(!followed.url.redacted().contains("s3cret"));
+    assert_eq!(header(followed, "Authorization"), None);
+    assert!(header(followed, "User-Agent").is_some());
 }
 
 #[test]
 fn a_blob_redirected_on_the_registry_is_asked_with_its_credential() {
-    let reached = hub(None);
-    let http = ScriptedHttp::new(vec![
-        challenged(HUB_CHALLENGE),
-        answer(200, r#"{"token":"anon"}"#),
-        redirect("/storage/a"),
-        answer(200, "{}"),
-    ]);
-    assert!(matches!(blob(&reached, &http).unwrap(), Blob::Read(_)));
-    let requests = http.requests();
-    assert_eq!(
-        requests[3].url.expose().as_str(),
-        "https://registry-1.docker.io/storage/a"
-    );
-    assert_eq!(
-        credential(&requests[3]),
-        Some(("Bearer".to_owned(), "anon".to_owned()))
-    );
+    for location in ["/storage/a", "../../../../storage/a"] {
+        let (dated, requests) = blob(
+            &hub(None),
+            tokened(),
+            vec![redirect(location), answer(200, MADE.0)],
+        );
+        assert_eq!(dated.unwrap().created, MADE.1.parse().ok());
+        assert_eq!(
+            requests[4].url.expose().as_str(),
+            "https://registry-1.docker.io/storage/a"
+        );
+        assert_eq!(
+            credential(&requests[4]),
+            Some(("Bearer".to_owned(), "anon".to_owned()))
+        );
+    }
 }
 
 #[test]
@@ -322,36 +360,44 @@ fn a_blob_redirected_elsewhere_is_not_followed_and_names_where() {
             "https://cdn.example/a?Signature=s3cret",
             "https://cdn.example",
         ),
-        ("//cdn.example/a?Signature=s3cret", unparsed),
-        ("relative/a?Signature=s3cret", unparsed),
+        ("//cdn.example/a?Signature=s3cret", "https://cdn.example"),
         ("https://me:s3cret@cdn.example/a", unparsed),
     ] {
-        let http = ScriptedHttp::new(vec![redirect(location)]);
-        let Blob::Redirected(origin) = blob(&reached, &http).unwrap() else {
-            panic!("{location} is not followed");
-        };
+        let (dated, requests) = blob(&reached, Vec::new(), vec![redirect(location)]);
+        let origin = dated.unwrap().redirected.unwrap();
         assert_eq!(origin, named);
         assert!(!origin.contains("s3cret"), "{origin}");
-        assert_eq!(http.requests().len(), 1);
+        assert_eq!(requests.len(), 2);
     }
-    let http = ScriptedHttp::new(vec![answer(302, "")]);
-    assert!(matches!(
-        blob(&reached, &http).unwrap(),
-        Blob::Redirected(origin) if origin == unparsed
-    ));
-    for status in [301, 303, 308] {
-        let http = ScriptedHttp::new(vec![with(
-            answer(status, ""),
-            "Location",
-            "https://cdn.example/a",
-        )]);
-        assert!(matches!(
-            blob(&reached, &http).unwrap(),
-            Blob::Redirected(_)
-        ));
+    for status in [301, 302, 303, 308] {
+        let elsewhere = with(answer(status, ""), "Location", "https://cdn.example/a");
+        let (dated, _) = blob(&reached, Vec::new(), vec![elsewhere]);
+        assert!(dated.unwrap().redirected.is_some());
     }
-    let http = ScriptedHttp::new(vec![answer(404, "")]);
-    assert!(matches!(blob(&reached, &http).unwrap(), Blob::Read(read) if read.status == 404));
+    let (dated, _) = blob(&reached, Vec::new(), vec![answer(302, "")]);
+    assert_eq!(dated.unwrap().redirected.as_deref(), Some(unparsed));
+}
+
+#[test]
+fn a_blob_no_registry_has_or_whose_content_is_another_s_is_not_read() {
+    let reached = reached(&of("https://registry.example", "acme/app"));
+    let (gone, _) = blob(&reached, Vec::new(), vec![answer(404, "")]);
+    assert_eq!(
+        gone.unwrap_err(),
+        Failure::answered(
+            "repository",
+            404,
+            "an image's config was answered with 404; check the names and ids the config gives"
+        )
+    );
+    let (other, _) = blob(&reached, Vec::new(), vec![answer(200, "{}")]);
+    assert_eq!(
+        other.unwrap_err(),
+        Failure::at(
+            "repository",
+            "an image's config could not be read: the content's digest is not the one it was asked for by"
+        )
+    );
 }
 
 #[test]
@@ -361,8 +407,12 @@ fn a_cdn_that_cannot_be_reached_fails_at_blobs() {
         ..of("https://registry.example", "acme/app")
     };
     let reached = reaching(&options, None);
-    let http = ScriptedHttp::new(vec![redirect("https://cdn.example/a")]);
-    let failure = blob(&reached, &http).err().unwrap();
+    let (dated, _) = blob(
+        &reached,
+        Vec::new(),
+        vec![redirect("https://cdn.example/a")],
+    );
+    let failure = dated.unwrap_err();
     assert_eq!(failure.key, "blobs");
     assert!(failure.unreachable);
     assert_eq!(

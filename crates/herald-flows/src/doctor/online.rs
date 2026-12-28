@@ -399,6 +399,10 @@ async fn owned<H: Http, G: Signer + Sealer>(
                         missing.join(", ")
                     ));
                 }
+                let notes = expanded.notes().iter();
+                findings
+                    .notes
+                    .extend(notes.map(|note| format!("For the source {name}, {note}.")));
                 let members = expanded.members();
                 if let Some((url, secret)) = &source.hook {
                     findings.extend(

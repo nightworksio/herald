@@ -529,6 +529,7 @@ impl Owned {
             pages,
             file: read.etag,
             missing,
+            notes: Vec::new(),
         })
     }
 

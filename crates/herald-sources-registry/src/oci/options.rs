@@ -6,8 +6,8 @@ use herald_core::{
 };
 use herald_wire::Reading;
 use herald_wire::oci::{
-    DOCKER_HUB_AUTH, GHCR, GHCR_BLOBS, LISTED_PAGE, MOST_TAGS, MOST_TAGS_ALLOWED, MOVING, Reach,
-    Reached, names_repository, origin_of,
+    DOCKER_HUB_AUTH, DOCKER_HUB_BLOBS, GHCR, GHCR_BLOBS, LISTED_PAGE, MOST_TAGS, MOST_TAGS_ALLOWED,
+    MOVING, Reach, Reached, names_repository, origin_of, registry_at,
 };
 use jiff::SignedDuration;
 use lunarlight_secret::Secret;
@@ -31,12 +31,6 @@ const DOCKER_HUB: [&str; 4] = [
     "index.docker.io",
     "registry.hub.docker.com",
     docker_hub::REGISTRY,
-];
-
-/// Where Docker Hub's registry redirects a blob to.
-const DOCKER_HUB_BLOBS: [&str; 2] = [
-    "https://production.cloudfront.docker.com",
-    "https://production.cloudflare.docker.com",
 ];
 
 /// The keys only a catalog source may give.
@@ -198,7 +192,7 @@ impl OciOptions {
     pub fn blobs(&self) -> Vec<String> {
         self.blobs.clone().unwrap_or_else(|| {
             let defaults: &[&str] = if self.docker_hub() {
-                &DOCKER_HUB_BLOBS
+                DOCKER_HUB_BLOBS
             } else if self.host() == GHCR {
                 GHCR_BLOBS
             } else {
@@ -381,6 +375,12 @@ impl OciOptions {
                     "the registry's URL names a user; give username and token instead".to_owned(),
                 ));
             }
+            Some(_) if registry_at(&self.registry).is_none() => {
+                return Err((
+                    "registry",
+                    "the registry's URL holds a query or a fragment; give its base URL alone, such as https://registry.example".to_owned(),
+                ));
+            }
             Some(_) => {}
         }
         self.repository_check()?;
@@ -422,7 +422,7 @@ impl OciOptions {
                     return Err((
                         "repository",
                         format!(
-                            "\"{repository}\" is not a repository; give it as names of letters, digits, '.', '_' and '-' joined by '/', such as acme/app"
+                            "\"{repository}\" is not a repository; give it as names joined by '/', each of lower-case letters and digits parted by '.', '_', '__' or dashes, such as acme/app"
                         ),
                     ));
                 }
@@ -465,6 +465,11 @@ impl OciOptions {
             (Some(_), None) => Err((
                 "username",
                 "a username is sent with its token; give token, or remove username".to_owned(),
+            )),
+            (Some(username), Some(_)) if username.contains(|c: char| c == ':' || c.is_control()) => Err((
+                "username",
+                "the username holds a ':' or a control character, which HTTP Basic cannot carry; correct it"
+                    .to_owned(),
             )),
             (None, Some(_)) => Err((
                 "token",

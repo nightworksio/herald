@@ -253,6 +253,7 @@ impl Namespaced {
             pages,
             file: None,
             missing: Vec::new(),
+            notes: Vec::new(),
         })
     }
 
