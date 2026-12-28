@@ -107,6 +107,20 @@ fn the_actions_cache_and_repository_variables_note_what_they_cannot_hold() {
 }
 
 #[test]
+fn a_dynamodb_store_notes_what_its_table_must_be() {
+    let noted = doctored(&on("dynamodb", ""), &layer(&["dynamodb"]));
+    assert_eq!(noted.gaps, []);
+    assert!(
+        noted
+            .notes
+            .iter()
+            .any(|note| note.contains("multi-Region strong consistency (MRSC)")),
+        "{:?}",
+        noted.notes
+    );
+}
+
+#[test]
 fn a_store_this_herald_does_not_serve_is_a_gap() {
     let findings = doctored(&on("sqlite", ""), &layer(&STORES));
     assert_eq!(

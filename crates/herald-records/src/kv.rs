@@ -59,11 +59,11 @@ impl<K: Kv> RecordBackend for KvRecords<K> {
     }
 
     async fn list(&self, directory: &str) -> Result<Vec<String>, StoreError> {
-        let pairs = self.kv.list(&self.key(directory)).await?;
-        let mut paths: Vec<String> = pairs
+        let keys = self.kv.keys(&self.key(directory)).await?;
+        let mut paths: Vec<String> = keys
             .into_iter()
-            .filter_map(|pair| {
-                let path = pair.key.get(self.prefix.len()..)?.join("/");
+            .filter_map(|key| {
+                let path = key.get(self.prefix.len()..)?.join("/");
                 (path.len() > directory.len()).then_some(path)
             })
             .collect();
@@ -110,8 +110,82 @@ impl<K: Kv> RecordBackend for KvRecords<K> {
 #[cfg(test)]
 mod tests {
     use herald_testing::{FakeKv, store_conformance};
+    use lunarlight_store::{Pair, Stamped};
 
     use super::*;
+
+    /// A store that lists its keys, and no value with them.
+    struct Keyed(FakeKv);
+
+    impl Kv for Keyed {
+        async fn get(
+            &self,
+            key: &[String],
+        ) -> Result<Option<Stamped>, lunarlight_store::StoreError> {
+            self.0.get(key).await
+        }
+
+        async fn set_if(
+            &self,
+            key: &[String],
+            value: Vec<u8>,
+            expected: Option<Versionstamp>,
+        ) -> Result<Option<Versionstamp>, lunarlight_store::StoreError> {
+            self.0.set_if(key, value, expected).await
+        }
+
+        async fn delete_if(
+            &self,
+            key: &[String],
+            expected: Versionstamp,
+        ) -> Result<bool, lunarlight_store::StoreError> {
+            self.0.delete_if(key, expected).await
+        }
+
+        async fn list(&self, _: &[String]) -> Result<Vec<Pair>, lunarlight_store::StoreError> {
+            let refused = lunarlight_store::StoreError::refused("a value was asked for");
+            std::future::ready(Err(refused)).await
+        }
+
+        async fn keys(
+            &self,
+            prefix: &[String],
+        ) -> Result<Vec<Vec<String>>, lunarlight_store::StoreError> {
+            self.0.keys(prefix).await
+        }
+    }
+
+    #[test]
+    fn a_directory_is_listed_with_no_record_read() {
+        let records = KvRecords::new(Keyed(FakeKv::default()), PREFIX);
+        for path in ["pins/b.json", "pins/a.json", "ledger/c.json"] {
+            assert_eq!(
+                pollster::block_on(records.write(path, b"{}", None)),
+                Ok(Wrote::Written)
+            );
+        }
+        assert_eq!(
+            pollster::block_on(records.list("pins")),
+            Ok(vec!["pins/a.json".to_owned(), "pins/b.json".to_owned()])
+        );
+        assert_eq!(
+            pollster::block_on(records.kv.list(&[])),
+            Err(lunarlight_store::StoreError::refused(
+                "a value was asked for"
+            ))
+        );
+        let kept = pollster::block_on(records.read("pins/a.json"))
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            pollster::block_on(records.remove("pins/a.json", &kept.token)),
+            Ok(Wrote::Written)
+        );
+        assert_eq!(
+            pollster::block_on(records.list("pins")),
+            Ok(vec!["pins/b.json".to_owned()])
+        );
+    }
 
     #[test]
     fn a_kept_store_keeps_its_records_under_the_prefix_named_or_else_herald() {

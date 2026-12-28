@@ -3,6 +3,7 @@
 use herald_core::PrereleaseRule;
 use herald_core::itself::unversioned;
 use herald_core::{Cursor, Kind, Polled, Problem, prerelease_version};
+use herald_ports::Asking as _;
 use herald_sources_forge::{Forge, Hooked, Origin, Repository, Signals, SourceOptions, Token};
 use herald_wire::SourceError;
 use lunarlight_http::{Headers, Response};
@@ -600,7 +601,7 @@ fn the_requests_ask_conditionally_with_herald_s_user_agent() {
         .releases_request(Some(&cursor), Some(&token))
         .unwrap();
     assert_eq!(
-        unversioned(&request.to_string()),
+        unversioned(&request.shown()),
         [
             "GET https://api.github.com/repos/neovim/neovim/releases?per_page=30",
             "Accept: application/vnd.github+json",

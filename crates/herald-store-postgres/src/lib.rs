@@ -31,7 +31,8 @@ pub const ANSWER_TIMEOUT: SignedDuration = SignedDuration::from_mins(5);
 pub struct StoreOptions {
     /// The secret holding the database's connection URL, such as
     /// `postgres://herald:…@db.example/herald`. herald reaches it over TLS
-    /// unless the URL sets `sslmode=disable`.
+    /// unless the URL sets `sslmode=disable`. It names the primary server,
+    /// which takes writes: a standby is refused, as its records may be old.
     pub url: SecretRef,
     /// How long making a connection may take; 10s where absent, and at
     /// most 2147483647ms, the longest Postgres holds.

@@ -1689,7 +1689,7 @@ A Postgres database.
 | `layers.<name>.store.key.secret` | string | The secret's name. |
 | `layers.<name>.store.kind` | string |  |
 | `layers.<name>.store.statement_timeout` | [Duration](#duration) | How long one statement may run before the database cancels it; 30s where absent, and at most 2147483647ms, the longest Postgres holds. |
-| `layers.<name>.store.url` | table | The secret holding the database's connection URL, such as `postgres://herald:…@db.example/herald`. herald reaches it over TLS unless the URL sets `sslmode=disable`. |
+| `layers.<name>.store.url` | table | The secret holding the database's connection URL, such as `postgres://herald:…@db.example/herald`. herald reaches it over TLS unless the URL sets `sslmode=disable`. It names the primary server, which takes writes: a standby is refused, as its records may be old. |
 | `layers.<name>.store.url.secret` | string | The secret's name. |
 
 ### `layers.<name>.store` of kind `d1`
@@ -1888,7 +1888,7 @@ An AWS DynamoDB table.
 | `layers.<name>.store.secret_access_key.secret` | string | The secret's name. |
 | `layers.<name>.store.session_token` | table | The secret holding a session token, sent where it is set; `AWS_SESSION_TOKEN` where absent. |
 | `layers.<name>.store.session_token.secret` | string | The secret's name. |
-| `layers.<name>.store.table` | string | The table, with the string partition key `pk` and the string sort key `sk`; `herald` where absent. |
+| `layers.<name>.store.table` | string | The table, with the string partition key `pk` and the string sort key `sk`; `herald` where absent. Every herald reaches it in one region, or it is a global table with multi-Region strong consistency (MRSC): over any other global table, two in different regions can each think they were first, and post the same announcement twice. |
 
 ### `layers.<name>.store` of kind `git-branch`
 
@@ -3905,7 +3905,7 @@ A Postgres database.
 | `store.key.secret` | string | The secret's name. |
 | `store.kind` | string |  |
 | `store.statement_timeout` | [Duration](#duration) | How long one statement may run before the database cancels it; 30s where absent, and at most 2147483647ms, the longest Postgres holds. |
-| `store.url` | table | The secret holding the database's connection URL, such as `postgres://herald:…@db.example/herald`. herald reaches it over TLS unless the URL sets `sslmode=disable`. |
+| `store.url` | table | The secret holding the database's connection URL, such as `postgres://herald:…@db.example/herald`. herald reaches it over TLS unless the URL sets `sslmode=disable`. It names the primary server, which takes writes: a standby is refused, as its records may be old. |
 | `store.url.secret` | string | The secret's name. |
 
 ### `store` of kind `d1`
@@ -4087,7 +4087,7 @@ An AWS DynamoDB table.
 | `store.secret_access_key.secret` | string | The secret's name. |
 | `store.session_token` | table | The secret holding a session token, sent where it is set; `AWS_SESSION_TOKEN` where absent. |
 | `store.session_token.secret` | string | The secret's name. |
-| `store.table` | string | The table, with the string partition key `pk` and the string sort key `sk`; `herald` where absent. |
+| `store.table` | string | The table, with the string partition key `pk` and the string sort key `sk`; `herald` where absent. Every herald reaches it in one region, or it is a global table with multi-Region strong consistency (MRSC): over any other global table, two in different regions can each think they were first, and post the same announcement twice. |
 
 ### `store` of kind `git-branch`
 

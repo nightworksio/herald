@@ -3,6 +3,7 @@
 use herald_core::PrereleaseRule;
 use herald_core::itself::unversioned;
 use herald_core::{Cursor, Kind};
+use herald_ports::Asking as _;
 use herald_sources_forge::{Forge, Hooked, Origin, Repository, Signals, SourceOptions, Token};
 use herald_wire::SourceError;
 use lunarlight_http::{Headers, Response};
@@ -360,7 +361,7 @@ fn a_named_token_is_a_bearer_and_the_run_s_own_is_a_job_token() {
             &source(None)
                 .releases_request(Some(&cursor), Some(&named))
                 .unwrap()
-                .to_string()
+                .shown()
         ),
         [
             "GET https://gitlab.com/api/v4/projects/gitlab-org%2Fcli/releases?per_page=30",
@@ -376,7 +377,7 @@ fn a_named_token_is_a_bearer_and_the_run_s_own_is_a_job_token() {
     assert_eq!(managed.api(), "https://gitlab.example/api/v4");
     assert_eq!(managed.forge(), Forge::GitLab);
     assert_eq!(
-        unversioned(&managed.repository_request(Some(&run)).unwrap().to_string()),
+        unversioned(&managed.repository_request(Some(&run)).unwrap().shown()),
         [
             "GET https://gitlab.example/api/v4/projects/gitlab-org%2Fcli",
             "Accept: application/json",

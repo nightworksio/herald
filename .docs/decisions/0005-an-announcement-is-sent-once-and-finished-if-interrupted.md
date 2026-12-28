@@ -106,6 +106,12 @@ all still has the destination, and the destination holds the posts.
    | `actions-cache` | generations of the Actions cache | Actions | creating the next generation, which the cache service refuses if it exists |
    | `repo-variables` | repository variables | Actions, with a token that may write variables or one herald mints as a GitHub App (ADR-0118) | a lock variable, whose creation the API refuses if it exists |
 
+   A claim is one only where a read is of the last write. A `postgres` whose
+   server is a standby is refused. A `dynamodb` table is one every herald
+   reaches in one region, or a global table with multi-Region strong
+   consistency (MRSC); DynamoDB does not say which it is, so `herald doctor`
+   says what it needs.
+
    SQLite, Postgres and D1 stores are written over the `Sql` port, Deno KV over
    `Kv`, and the rest over `Http`. The driver supplies the connection
    (ADR-0001).

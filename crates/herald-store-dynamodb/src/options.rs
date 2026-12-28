@@ -11,7 +11,10 @@ pub const TABLE: &str = "herald";
 #[serde(deny_unknown_fields)]
 pub struct StoreOptions {
     /// The table, with the string partition key `pk` and the string sort key
-    /// `sk`; `herald` where absent.
+    /// `sk`; `herald` where absent. Every herald reaches it in one region, or
+    /// it is a global table with multi-Region strong consistency (MRSC): over
+    /// any other global table, two in different regions can each think they
+    /// were first, and post the same announcement twice.
     pub table: Option<String>,
     /// The region, such as `eu-west-1`; the `AWS_REGION` the platform sets
     /// where absent.
