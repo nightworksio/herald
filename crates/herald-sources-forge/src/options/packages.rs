@@ -3,7 +3,7 @@
 use std::num::NonZeroUsize;
 
 use herald_core::{Glob, Signal, domain};
-use herald_wire::oci::{MOST_TAGS, MOST_TAGS_ALLOWED, MOVING};
+use herald_wire::oci::{MOST_TAGS, MOST_TAGS_ALLOWED, MOVING, names_repository};
 
 use super::{SourceOptions, globs};
 use crate::Forge;
@@ -61,21 +61,6 @@ const PACKAGED: [&str; 8] = [
     "packages_through",
     "most_tags",
 ];
-
-/// Whether `name` is an image's whole name as the OCI Distribution API
-/// writes one: path components of lowercase letters and digits, each
-/// beginning and ending with one, joined inside by `.`, `_` or `-`.
-pub(crate) fn image_name(name: &str) -> bool {
-    name.split('/').all(|component| {
-        component.starts_with(|character: char| {
-            character.is_ascii_lowercase() || character.is_ascii_digit()
-        }) && component.ends_with(|character: char| {
-            character.is_ascii_lowercase() || character.is_ascii_digit()
-        }) && component.bytes().all(|byte| {
-            byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'.' | b'_' | b'-')
-        })
-    })
-}
 
 /// Whether `registry` is a registry's host: a domain, and a port where
 /// one follows it.
@@ -211,7 +196,7 @@ impl SourceOptions {
                 "{THROUGH} reads the images packages names, and it names none; name each image"
             ));
         }
-        if let Some(name) = self.packages.iter().find(|name| !image_name(name)) {
+        if let Some(name) = self.packages.iter().find(|name| !names_repository(name)) {
             return Err(format!(
                 "packages \"{name}\" is not an image's whole name, which {THROUGH} reads; name each image as the registry does, in lowercase"
             ));

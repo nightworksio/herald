@@ -8,7 +8,6 @@ use jiff::SignedDuration;
 
 use super::super::catalog::Catalogued;
 use super::*;
-use herald_wire::oci::Failure;
 
 const REGISTRY: &str = "https://registry.example";
 
@@ -74,13 +73,14 @@ fn a_catalog_is_listed_page_by_page_and_taken_as_its_selection_says() {
         pages,
         file,
         missing,
+        notes,
         ..
     } = &expanded
     else {
         panic!("the catalog is listed");
     };
     assert_eq!(*owner, herald_core::Owner::Organization);
-    assert!(pages.is_empty() && file.is_none() && missing.is_empty());
+    assert!(pages.is_empty() && file.is_none() && missing.is_empty() && notes.is_empty());
     assert_eq!(
         members(expanded),
         [
@@ -132,7 +132,7 @@ fn a_catalog_read_with_a_token_takes_its_repositories_as_private_and_asks_for_ca
     );
     assert_eq!(
         http.requests()[1].url.expose().as_str(),
-        "https://registry.example/token?scope=registry%3Acatalog%3A%2A"
+        "https://registry.example/token?scope=registry%3Acatalog%3A*"
     );
 }
 
@@ -188,7 +188,7 @@ fn a_catalog_over_its_caps_repeating_a_name_or_unanswered_refuses_the_round() {
             &ScriptedHttp::new(vec![names(&["a"]), names(&["a"])])
         ),
         Err(Unlisted::Failed(Unpolled::Unreadable(
-            "the registry's catalog named \"a\" twice; it does not page its catalog by last"
+            "the registry's catalog names a repository twice; it does not page its catalog by last"
                 .to_owned()
         )))
     );
@@ -290,7 +290,7 @@ fn checking_a_catalog_checks_its_first_repository_and_nothing_where_it_lists_non
     let (probed, asked) = check(vec![
         names(&["acme/app"]),
         with(answer(200, r#"{"tags":["1.0"]}"#), "Date", DATE),
-        answer(200, r#"{"config":{"digest":"sha256:c"}}"#),
+        answer(200, &manifest("{}", None)),
         with(answer(307, ""), "Location", "https://cdn.example/b"),
     ]);
     assert_eq!(probed.len(), 1);
@@ -308,9 +308,35 @@ fn checking_a_catalog_checks_its_first_repository_and_nothing_where_it_lists_non
 }
 
 #[test]
-fn a_failure_unlists_the_catalog_as_its_poll_would_fail() {
+fn a_name_no_registry_takes_is_left_out_of_the_catalog_and_told() {
+    let source = catalog(&catalogued(REGISTRY), None);
+    let told = |listed_names: &[&str]| {
+        let http = ScriptedHttp::new(vec![names(listed_names)]);
+        let Expanded::Listed { members, notes, .. } = listed(&source, &http).unwrap() else {
+            panic!("the catalog is listed");
+        };
+        (
+            members
+                .into_iter()
+                .map(|member| member.path)
+                .collect::<Vec<_>>(),
+            notes,
+        )
+    };
     assert_eq!(
-        super::super::catalog::unlisted(Failure::at("catalog", "refused")),
-        Unlisted::Failed(Unpolled::Unreadable("refused".to_owned()))
+        told(&["Acme/App", "acme/app", "a..b\n"]),
+        (
+            vec!["acme/app".to_owned()],
+            vec![
+                r#"the registry's catalog names "Acme/App", "a..b\n", which no registry takes as a repository's name and herald leaves out"#.to_owned()
+            ]
+        )
+    );
+    let many: Vec<String> = (0..103).map(|at| format!("A{at}")).collect();
+    let (members, notes) = told(&many.iter().map(String::as_str).collect::<Vec<_>>());
+    assert_eq!(members, Vec::<String>::new());
+    assert!(
+        notes[0].contains(r#""A99" and 3 more, which no registry takes"#),
+        "{notes:?}"
     );
 }

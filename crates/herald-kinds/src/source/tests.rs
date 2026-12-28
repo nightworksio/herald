@@ -314,6 +314,7 @@ fn a_listing_takes_its_members_and_an_unchanged_one_none() {
             pages: Vec::new(),
             file: None,
             missing: Vec::new(),
+            notes: Vec::new(),
         }
         .members(),
         [member]

@@ -1,23 +1,18 @@
 //! Every repository a registry's catalog lists, each polled on its own as
 //! an owner's members are (ADR-0042).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use herald_core::{Listed, Listing, Origin, Owner, Selection, unreserved};
+use herald_core::{Listed, Listing, Origin, Owner, Selection};
 use herald_kinds::{Expand, Expanded, Poll, Probed, Unlisted, Unpolled};
-use herald_ports::{Answered as _, Boxed};
-use herald_wire::answered;
-use herald_wire::oci::wire;
-use herald_wire::oci::{Failure, Reached, Session};
+use herald_ports::Boxed;
+use herald_wire::oci::{PassedOver, Reached, Uncatalogued};
 use jiff::SignedDuration;
 use lunarlight_http::DynHttp;
 
 use super::image::Image;
 use super::options::OciOptions;
-
-/// The scope of a token that reads the catalog.
-const SCOPE: &str = "registry:catalog:*";
 
 /// Every repository a registry's catalog lists that the selection takes.
 #[derive(Debug)]
@@ -63,51 +58,21 @@ impl Catalogued {
         }
     }
 
-    /// The repositories the catalog names, page by page, through `session`.
-    async fn names(&self, session: &mut Session<'_>) -> Result<Vec<String>, Unlisted> {
-        let page = self.reached.listed_page;
-        let most_listed = self.options.most_listed();
-        let mut names: Vec<String> = Vec::new();
-        let mut known = BTreeSet::new();
-        loop {
-            let last = names
-                .last()
-                .map(|last| format!("&last={}", unreserved(last)))
-                .unwrap_or_default();
-            let request = session
-                .get(&format!("/v2/_catalog?n={page}{last}"))
-                .accepting(herald_core::media::JSON);
-            let answer = session.send(request).await.map_err(unlisted)?;
-            let listed = answered(wire::CATALOG, &answer)
-                .and_then(|()| wire::catalog(self.reached.reading.parse, answer.whole()))
-                .map_err(|error| unlisted(Failure::read("catalog", &error)))?;
-            if let Some(repeated) = listed.iter().find(|name| known.contains(*name)) {
-                return Err(unlisted(Failure::at(
-                    "catalog",
-                    format!(
-                        "the registry's catalog named \"{repeated}\" twice; it does not page its catalog by last"
-                    ),
-                )));
-            }
-            let more = !listed.is_empty()
-                && (herald_wire::link::next(&answer).is_some() || listed.len() >= page);
-            known.extend(listed.iter().cloned());
-            names.extend(listed);
-            if names.len() > most_listed.get() {
-                return Err(Unlisted::Over(format!(
-                    "the registry's catalog lists more than {most_listed} repositories, most_listed; raise it"
-                )));
-            }
-            if !more {
-                return Ok(names);
-            }
-        }
-    }
-
     async fn list(&self, http: &dyn DynHttp) -> Result<Expanded, Unlisted> {
-        let mut session = Session::new(&self.reached, http, SCOPE.to_owned());
-        let names = self.names(&mut session).await?;
-        let members: Vec<Listed> = names
+        let most_listed = self.options.most_listed();
+        let listing = self
+            .reached
+            .catalog(http, most_listed.get())
+            .await
+            .map_err(|why| match why {
+                Uncatalogued::Over => Unlisted::Over(format!(
+                    "the registry's catalog lists more than {most_listed} repositories, most_listed; raise it"
+                )),
+                Uncatalogued::Failed(failure) => Unlisted::Failed(Unpolled::unread(failure)),
+            })?;
+        let notes = passed_over(listing.passed_over());
+        let members: Vec<Listed> = listing
+            .into_entries()
             .into_iter()
             .map(|name| self.member_of(name))
             .filter(|repository| self.selection.takes(repository))
@@ -125,6 +90,7 @@ impl Catalogued {
             pages: Vec::new(),
             file: None,
             missing: Vec::new(),
+            notes,
         })
     }
 
@@ -132,20 +98,32 @@ impl Catalogued {
     /// nothing where the catalog names none or cannot be listed, which its
     /// listing reports.
     async fn check(&self, http: &dyn DynHttp) -> Vec<Probed> {
-        let mut session = Session::new(&self.reached, http, SCOPE.to_owned());
-        let request = session.get("/v2/_catalog?n=1");
-        let first = match session.send(request).await {
-            Ok(answer) => answered(wire::CATALOG, &answer)
-                .and_then(|()| wire::catalog(self.reached.reading.parse, answer.whole()))
-                .ok()
-                .and_then(|names| names.into_iter().next()),
-            Err(_) => None,
-        };
-        match first {
+        match self.reached.first_catalogued(http).await {
             Some(name) => self.image(&self.member_of(name)).check(http).await,
             None => Vec::new(),
         }
     }
+}
+
+/// What the doctor says of the names a catalog holds that no request can
+/// ask a registry for, `passed` over.
+fn passed_over(passed: &PassedOver) -> Vec<String> {
+    let names: Vec<String> = passed
+        .names()
+        .iter()
+        .map(|name| format!("{name:?}"))
+        .collect();
+    if names.is_empty() {
+        return Vec::new();
+    }
+    let more = match passed.count() - names.len() {
+        0 => String::new(),
+        unnamed => format!(" and {unnamed} more"),
+    };
+    vec![format!(
+        "the registry's catalog names {}{more}, which no registry takes as a repository's name and herald leaves out",
+        names.join(", ")
+    )]
 }
 
 impl Expand for Catalogued {
@@ -210,9 +188,4 @@ impl Expand for Catalogued {
     fn probed<'a>(&'a self, http: &'a dyn DynHttp) -> Boxed<'a, Vec<Probed>> {
         Box::pin(self.check(http))
     }
-}
-
-/// Why a listing failed, as `failure` says.
-pub(crate) fn unlisted(failure: Failure) -> Unlisted {
-    Unlisted::Failed(Unpolled::unread(failure))
 }

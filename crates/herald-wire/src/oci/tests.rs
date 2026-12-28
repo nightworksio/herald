@@ -30,11 +30,22 @@ fn tags(tags: &[&str]) -> Response {
     )
 }
 
-fn created(at: &str) -> Response {
+/// The manifest of an image whose config is `{}`, annotated with
+/// `annotations`.
+fn manifest(annotations: &serde_json::Value) -> Response {
+    let config = serde_json::json!({
+        "mediaType": "application/vnd.oci.image.config.v1+json",
+        "digest": lunarlight_oci::Digest::sha256(b"{}").to_string(),
+        "size": 2,
+    });
     answer(
         200,
-        &format!(r#"{{"annotations":{{"org.opencontainers.image.created":"{at}"}}}}"#),
+        &serde_json::json!({"config": config, "annotations": annotations}).to_string(),
     )
+}
+
+fn created(at: &str) -> Response {
+    manifest(&serde_json::json!({"org.opencontainers.image.created": at}))
 }
 
 fn now() -> Timestamp {
@@ -137,12 +148,8 @@ fn a_repository_the_registry_has_none_of_lists_nothing_and_fails_a_pull() {
         name: "acme/app",
     };
     let http = ScriptedHttp::new(vec![answer(404, r#"{"errors":[{"code":"NAME_UNKNOWN"}]}"#)]);
-    let mut session = repository.session(&http);
-    assert!(
-        pollster::block_on(repository.listed(&mut session))
-            .unwrap()
-            .is_none()
-    );
+    let mut session = repository.session(&http).unwrap();
+    assert!(pollster::block_on(session.listed()).unwrap().is_none());
     let http = ScriptedHttp::new(vec![answer(404, "")]);
     let failure = pulled(&reached, &http, &|_| true, 30).unwrap_err();
     assert_eq!(failure.key, "repository");
@@ -157,8 +164,8 @@ fn a_repository_the_registry_has_none_of_lists_nothing_and_fails_a_pull() {
         ..tags(&["1.0"])
     };
     let http = ScriptedHttp::new(vec![paged, answer(404, "")]);
-    let mut session = repository.session(&http);
-    let failure = pollster::block_on(repository.listed(&mut session)).unwrap_err();
+    let mut session = repository.session(&http).unwrap();
+    let failure = pollster::block_on(session.listed()).unwrap_err();
     assert_eq!(failure.key, "repository");
     assert_eq!(http.requests().len(), 2);
 }
@@ -213,68 +220,11 @@ fn a_public_registry_asks_its_own_origin_and_ghcr_s_blob_host() {
     );
 }
 
-fn blob(reached: &Reached, http: &ScriptedHttp) -> Result<Blob, Failure> {
-    let mut session = Session::new(reached, http, "repository:acme/app:pull".to_owned());
-    let request = session.get("/v2/acme/app/blobs/sha256:a");
-    pollster::block_on(session.blob(request))
-}
-
 fn redirect(location: &str) -> Response {
     Response {
         most: usize::MAX,
         headers: Headers::received(vec![("Location".to_owned(), location.to_owned())]),
         ..answer(307, "")
-    }
-}
-
-#[test]
-fn a_blob_redirected_on_the_registry_is_asked_with_its_token_and_on_its_blob_host_without_it() {
-    let reached = Reached::naming(GHCR_URL, None);
-    let hosted = format!("{}/ghcr1/blobs/a?sig=s3cret", GHCR_BLOBS[0]);
-    for (location, asked, token) in [
-        (
-            "/storage/a",
-            "https://ghcr.io/storage/a",
-            Some("Bearer anon"),
-        ),
-        (hosted.as_str(), hosted.as_str(), None),
-    ] {
-        let http = ScriptedHttp::new(vec![
-            challenged(),
-            answer(200, r#"{"token":"anon"}"#),
-            redirect(location),
-            answer(200, "{}"),
-        ]);
-        let Blob::Read(read) = blob(&reached, &http).unwrap() else {
-            panic!("{location} is followed");
-        };
-        assert_eq!(read.status, 200);
-        let requests = http.requests();
-        assert_eq!(requests.len(), 4);
-        assert_eq!(requests[3].url.expose().as_str(), asked);
-        assert_eq!(authorization(&requests[3]).as_deref(), token);
-    }
-}
-
-#[test]
-fn a_blob_redirected_anywhere_else_or_to_an_address_naming_a_user_is_not_followed() {
-    let reached = Reached::naming(GHCR_URL, None);
-    let unparsed = "an address that is not a web URL";
-    let user = GHCR_BLOBS[0].replacen("https://", "https://me:s3cret@", 1);
-    for (location, named) in [
-        (
-            "https://cdn.example/a?Signature=s3cret",
-            "https://cdn.example",
-        ),
-        (user.as_str(), unparsed),
-        ("relative/a?Signature=s3cret", unparsed),
-    ] {
-        let http = ScriptedHttp::new(vec![redirect(location)]);
-        let Blob::Redirected(origin) = blob(&reached, &http).unwrap() else {
-            panic!("{location} is not followed");
-        };
-        assert_eq!(origin, named);
-        assert_eq!(http.requests().len(), 1);
     }
 }
 
@@ -321,6 +271,48 @@ fn a_token_is_asked_of_the_auth_the_registry_trusts_and_of_no_other_origin() {
 }
 
 #[test]
+fn an_answer_longer_than_is_read_says_how_much_is_and_whose_it_is() {
+    let reached = Reached::naming(GHCR_URL, None);
+    let long = || Response {
+        most: 9,
+        body: None,
+        ..answer(200, "")
+    };
+    let http = ScriptedHttp::new(vec![long()]);
+    let failure = pulled(&reached, &http, &|_| false, 30).unwrap_err();
+    assert_eq!(
+        failure,
+        Failure::at(
+            "repository",
+            "the registry's tags of a repository is larger than the 9 bytes herald reads"
+        )
+    );
+    let http = ScriptedHttp::new(vec![challenged(), long()]);
+    let failure = pulled(&reached, &http, &|_| false, 30).unwrap_err();
+    assert_eq!(
+        failure,
+        Failure::at(
+            "auth",
+            "the registry's token is larger than the 9 bytes herald reads"
+        )
+    );
+}
+
+#[test]
+fn a_token_service_that_does_not_answer_is_named_by_the_origin_it_is_on() {
+    let unanswered = |reached: &Reached, realm: &str| {
+        let http = ScriptedHttp::new(vec![challenged_from(realm)]);
+        let failure = pulled(reached, &http, &|_| false, 30).unwrap_err();
+        assert!(failure.unreachable);
+        failure.key
+    };
+    let mut reached = Reached::naming("https://registry.example", None);
+    assert_eq!(unanswered(&reached, "https://registry.example"), "registry");
+    reached.auth = Some("https://auth.example".to_owned());
+    assert_eq!(unanswered(&reached, "https://auth.example"), "auth");
+}
+
+#[test]
 fn a_listing_may_hold_as_many_tags_as_most_tags_and_not_one_more() {
     let mut reached = Reached::naming(GHCR_URL, None);
     reached.most_tags = 2;
@@ -347,7 +339,7 @@ fn a_tag_whose_image_names_no_time_is_dated_when_the_registry_answered_for_it() 
             "Date".to_owned(),
             "Tue, 17 Nov 2026 11:00:00 GMT".to_owned(),
         )]),
-        ..answer(200, r#"{"config":{"digest":"sha256:a"}}"#)
+        ..manifest(&serde_json::json!({}))
     };
     let http = ScriptedHttp::new(vec![
         tags(&["1.0"]),

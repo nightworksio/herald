@@ -37,8 +37,7 @@ pub use owner::{
     KEEP_MEMBERS, KEY, MOST_LISTED, MOST_MEMBERS, MOST_MEMBERS_ALLOWED, Members, Values,
 };
 pub(crate) use packages::{
-    CONTAINER, GITHUB_PACKAGE_TYPES, MOST_PACKAGES, MOST_PACKAGES_ALLOWED, image_name,
-    registry_host,
+    CONTAINER, GITHUB_PACKAGE_TYPES, MOST_PACKAGES, MOST_PACKAGES_ALLOWED, registry_host,
 };
 pub use packages::{PackageVisibility, PackagesThrough};
 pub(crate) use pulls::PullChoice;

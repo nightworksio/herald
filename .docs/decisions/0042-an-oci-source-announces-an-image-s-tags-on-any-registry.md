@@ -1,6 +1,6 @@
 # ADR-0042: An oci source announces an image's tags on any registry
 
-**Status:** Accepted; decision 2's default `moving` and decision 1's wait for a repository's first tag amended in place on 2026-12-06; decision 3's fitting extended on 2026-12-13 to every source that remembers what a poll lists by identity alone, under [ADR-0128](0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md)
+**Status:** Accepted; decision 2's default `moving` and decision 1's wait for a repository's first tag amended in place on 2026-12-06; decision 3's fitting extended on 2026-12-13 to every source that remembers what a poll lists by identity alone, under [ADR-0128](0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md); decisions 1 and 8 amended in place on 2026-12-28 under [ADR-0153](0153-herald-asks-an-oci-registry-through-lunarlight-and-keeps-which-tag-it-announces-and-when.md)
 **Date:** 2026-11-17
 
 ## Context
@@ -19,8 +19,10 @@ is the one the forge's `package` signal, ghcr and Docker Hub give
 1. **`kind = "oci"` takes one `repository` or, with `catalog = true`, every
    repository the registry's `/v2/_catalog` lists,** each polled on its own
    as an owner's members are (ADR-0029), with `include` and `exclude` globs on
-   the full path, `most_listed`, `most_members` and `keep_members`. `registry`
-   is the registry's base URL. A source naming one `repository` may wait
+   the full path, `most_listed`, `most_members` and `keep_members`. A
+   repository whose name no registry takes is left out of a catalog, and
+   `herald doctor --online` names it (ADR-0153). `registry` is the
+   registry's base URL. A source naming one `repository` may wait
    for its first tag with `unpublished = "wait"` (ADR-0122).
 2. **Tags are listed page by page with `n` and `last`.** `listed_page` sets
    the page size (1000, at most 10000). A listing over `most_tags` (10000, at
@@ -66,8 +68,9 @@ is the one the forge's `package` signal, ghcr and Docker Hub give
    for Docker Hub's registry hosts. A realm anywhere else is refused, and
    `doctor --online` names it at `auth`. `username` and `token` go to the
    realm as HTTP Basic, or to the registry where it challenges for Basic.
-8. **A config blob redirect is followed once, without the registry's
-   credential, only to an origin `blobs` names.** The defaults are Docker
+8. **A config blob redirect is followed, up to five times, only to an
+   origin `blobs` names, without the registry's credential, or on the
+   registry's own origin with it** (ADR-0153). The defaults are Docker
    Hub's and GitHub's CDNs for their registries. `doctor --online` reads one
    tag and names any other origin a blob is redirected to. The source's
    `Http` reaches the registry, `auth` and `blobs` (ADR-0007).

@@ -785,6 +785,9 @@ pub enum Expanded {
         file: Option<String>,
         /// The names the member file lists that the owner does not hold.
         missing: Vec<String>,
+        /// What the doctor says of the listing beside its members, each a
+        /// sentence without its full stop.
+        notes: Vec<String>,
     },
 }
 

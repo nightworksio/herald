@@ -432,6 +432,7 @@ fn a_listing_reads_every_page_the_forge_names_and_keeps_what_the_selection_takes
             pages: vec![Some("\"p1\"".to_owned()), Some("\"p2\"".to_owned())],
             file: None,
             missing: Vec::new(),
+            notes: Vec::new(),
         }
     );
     assert_eq!(http.asked().len(), 2);

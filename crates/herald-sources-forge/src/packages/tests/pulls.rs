@@ -27,7 +27,14 @@ fn tags(tags: &[&str]) -> Response {
 }
 
 fn created(at: &str) -> Response {
-    ok(&json!({"annotations": {"org.opencontainers.image.created": at}}))
+    ok(&json!({
+        "annotations": {"org.opencontainers.image.created": at},
+        "config": {
+            "mediaType": "application/vnd.oci.image.config.v1+json",
+            "digest": format!("sha256:{}", herald_core::digest("{}")),
+            "size": 2
+        }
+    }))
 }
 
 fn pulled() -> SourceOptions {
@@ -36,6 +43,18 @@ fn pulled() -> SourceOptions {
         packages_through: Some(crate::PackagesThrough::Registry),
         ..SourceOptions::default()
     }
+}
+
+/// The whole URL of each request `http` was asked, a token service's among
+/// them, each at a path the forges declare.
+fn asked(http: &ScriptedHttp) -> Vec<String> {
+    let urls: Vec<String> = http
+        .requests()
+        .iter()
+        .map(|request| request.url.expose().to_string())
+        .collect();
+    assert_eq!(crate::declared::unknown(&urls), Vec::<String>::new());
+    urls
 }
 
 #[test]
@@ -71,7 +90,7 @@ fn a_github_repository_reads_the_images_it_names_through_the_registry_with_no_cr
     );
     assert_eq!(rc.link("release"), None);
     assert_eq!(
-        urls(&http),
+        asked(&http),
         [
             "https://api.github.com/repos/o/r",
             "https://ghcr.io/v2/o/app/tags/list?n=1000",
@@ -336,4 +355,33 @@ fn a_source_reading_through_the_registry_reaches_its_hosts_beside_the_api() {
     );
     let listing = releases(Forge::GitHub, SourceOptions::default());
     assert_eq!(herald_kinds::Poll::bases(&listing), [] as [String; 0]);
+}
+
+#[test]
+fn an_image_whose_manifest_names_no_time_is_dated_by_its_config() {
+    let releases = releases(Forge::GitHub, pulled());
+    let config = r#"{"created":"2025-12-31T00:00:00Z"}"#;
+    let digest = format!("sha256:{}", herald_core::digest(config));
+    let http = ScriptedHttp::new(vec![
+        github_repository("Organization"),
+        tags(&["v1.0.0"]),
+        ok(&json!({"config": {
+            "mediaType": "application/vnd.oci.image.config.v1+json",
+            "digest": digest,
+            "size": config.len()
+        }})),
+        Response::new(200, Headers::new(), config.as_bytes().to_vec()),
+    ]);
+    let round: jiff::Timestamp = "2026-01-03T00:00:00Z".parse().unwrap();
+    let found = pollster::block_on(releases.polled(&http, None, round))
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        found.events[0].occurred(),
+        "2025-12-31T00:00:00Z".parse().unwrap()
+    );
+    assert_eq!(
+        asked(&http)[3],
+        format!("https://ghcr.io/v2/o/app/blobs/{digest}")
+    );
 }

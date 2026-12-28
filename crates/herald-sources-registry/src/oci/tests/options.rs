@@ -29,7 +29,45 @@ fn a_registry_is_a_web_address_naming_no_user() {
             "the registry's URL names a user; give username and token instead".to_owned()
         )
     );
-    assert_eq!(of("https://registry.example", "acme/app").check(), Ok(()));
+    for more in ["https://registry.example?a=b", "https://registry.example#a"] {
+        assert_eq!(
+            refused(&of(more, "acme/app")),
+            (
+                "registry",
+                "the registry's URL holds a query or a fragment; give its base URL alone, such as https://registry.example".to_owned()
+            ),
+            "{more}"
+        );
+    }
+    for taken in [
+        "https://registry.example",
+        "HTTPS://Registry.example/",
+        "http://localhost:5000/registry",
+    ] {
+        assert_eq!(of(taken, "acme/app").check(), Ok(()), "{taken}");
+    }
+}
+
+#[test]
+fn a_repository_is_written_as_every_registry_takes_one() {
+    for name in ["Acme/App", "a..b", "a___b", "a.-b", "-a", "a/", "a b"] {
+        assert_eq!(
+            refused(&of("https://registry.example", name)),
+            (
+                "repository",
+                format!(
+                    "\"{name}\" is not a repository; give it as names joined by '/', each of lower-case letters and digits parted by '.', '_', '__' or dashes, such as acme/app"
+                )
+            )
+        );
+    }
+    for name in ["app", "acme/app", "a/b/c", "a__b", "a--b.c_d"] {
+        assert_eq!(
+            of("https://registry.example", name).check(),
+            Ok(()),
+            "{name}"
+        );
+    }
 }
 
 #[test]
@@ -191,11 +229,22 @@ fn a_username_and_a_token_come_together() {
         OciOptions {
             username: Some("me".to_owned()),
             token: Some(token()),
-            ..one
+            ..one.clone()
         }
         .check(),
         Ok(())
     );
+    for carried in ["me:you", "me\n"] {
+        assert_eq!(
+            refused(&OciOptions {
+                username: Some(carried.to_owned()),
+                token: Some(token()),
+                ..one.clone()
+            })
+            .0,
+            "username"
+        );
+    }
 }
 
 #[test]
@@ -384,8 +433,8 @@ fn docker_hub_s_registry_trusts_its_auth_redirects_to_its_cdns_and_names_its_ima
         assert_eq!(
             hub.blobs(),
             [
-                "https://production.cloudfront.docker.com",
-                "https://production.cloudflare.docker.com"
+                "https://production.cloudflare.docker.com",
+                "https://production.cloudfront.docker.com"
             ]
         );
         assert_eq!(hub.registry_name(), "docker.io");

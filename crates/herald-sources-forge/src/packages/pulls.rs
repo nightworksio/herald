@@ -8,13 +8,13 @@ use std::collections::BTreeSet;
 
 use herald_core::{Cursor, Identity, Visibility};
 use herald_kinds::Unpolled;
-use herald_wire::oci::{Failure, GHCR, Reached, Repository};
+use herald_wire::oci::{Failure, GHCR, Reached, Repository, names_repository};
 use jiff::Timestamp;
 use lunarlight_http::DynHttp;
 
 use super::{Asking, Found, Packaged, container};
 use crate::Token;
-use crate::options::{CONTAINER, image_name};
+use crate::options::CONTAINER;
 
 /// The username sent beside the source's token to ghcr.io's token
 /// service, which reads the token alone.
@@ -68,7 +68,7 @@ impl Asking<'_> {
             return Ok(Vec::new());
         };
         let owner = login.to_ascii_lowercase();
-        if owner.contains('/') || !image_name(&owner) {
+        if owner.contains('/') || !names_repository(&owner) {
             return Err(Unpolled::Unreadable(format!(
                 "{} names the owner \"{login}\", which no image's path begins with",
                 self.origin.forge().api().repository

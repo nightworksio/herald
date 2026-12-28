@@ -25,6 +25,31 @@ pub(super) fn answer(status: u16, body: &str) -> Response {
     }
 }
 
+/// The digest a registry serves `body` by.
+pub(super) fn digest(body: &str) -> String {
+    format!("sha256:{}", herald_core::digest(body))
+}
+
+/// What points at `body`, of `media_type`, as a manifest writes it.
+pub(super) fn pointing(media_type: &str, body: &str) -> serde_json::Value {
+    serde_json::json!({"mediaType": media_type, "digest": digest(body), "size": body.len()})
+}
+
+/// The manifest of an image whose config is `config`, annotated as created
+/// at `created` where that says when.
+pub(super) fn manifest(config: &str, created: Option<&str>) -> String {
+    let annotations: serde_json::Map<String, serde_json::Value> = created
+        .map(|at| ("org.opencontainers.image.created".to_owned(), at.into()))
+        .into_iter()
+        .collect();
+    serde_json::json!({
+        "schemaVersion": 2,
+        "config": pointing("application/vnd.oci.image.config.v1+json", config),
+        "annotations": annotations,
+    })
+    .to_string()
+}
+
 /// `response` with the header `name` set to `value`.
 pub(super) fn with(mut response: Response, name: &str, value: &str) -> Response {
     response.headers.add(name, SecretText::plain(value));
@@ -191,8 +216,8 @@ fn a_repository_is_polled_as_one_and_a_catalog_as_each_repository_at_the_registr
         herald_ports::Base::Among(&[
             "https://registry-1.docker.io".to_owned(),
             "https://auth.docker.io".to_owned(),
-            "https://production.cloudfront.docker.com".to_owned(),
             "https://production.cloudflare.docker.com".to_owned(),
+            "https://production.cloudfront.docker.com".to_owned(),
         ])
     );
     let catalog = OciSource::new(catalogued("https://registry.example"));

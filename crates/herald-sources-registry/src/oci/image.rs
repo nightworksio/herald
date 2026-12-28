@@ -6,10 +6,9 @@ use herald_core::{
     Problem, RELEASE_LINK, Visibility, prerelease_version, status, versioned,
 };
 use herald_kinds::{Poll, Probed, Unpolled};
-use herald_ports::{Answered as _, Boxed};
-use herald_wire::oci::wire;
-use herald_wire::oci::{Dated, Failure, Reached, Repository};
-use herald_wire::{SourceError, answered};
+use herald_ports::Boxed;
+use herald_wire::SourceError;
+use herald_wire::oci::{Failure, Reached, Repository, wire};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_http::DynHttp;
 
@@ -100,9 +99,8 @@ impl Image {
         cursor: Option<&Cursor>,
         now: Timestamp,
     ) -> Result<Polled, Failure> {
-        let repository = self.repository();
-        let mut session = repository.session(http);
-        let Some(listed) = repository.listed(&mut session).await? else {
+        let mut session = self.repository().session(http)?;
+        let Some(listed) = session.listed().await? else {
             return match self.waits.filter(|_| unseen(cursor)) {
                 Some(window) => waiting(window, cursor, now).map_err(|since| {
                     Failure::answered(
@@ -153,7 +151,7 @@ impl Image {
         };
         let mark = cursor.and_then(|cursor| cursor.newest);
         for (identity, tag) in read {
-            let Some(dated) = repository.dated(&mut session, tag).await? else {
+            let Some(dated) = session.dated(tag).await? else {
                 continue;
             };
             let occurred = dated.occurred(listed.answered, now);
@@ -207,50 +205,45 @@ impl Image {
     /// may not trust, a credential the registry refuses, or a config blob
     /// redirected to an origin `blobs` does not name.
     pub(crate) async fn check(&self, http: &dyn DynHttp) -> Vec<Probed> {
-        let repository = self.repository();
-        let mut session = repository.session(http);
-        let request = session.get(&format!("/v2/{}/tags/list?n=1", self.name));
-        let answer = match session.send(request).await {
-            Ok(answer) => answer,
-            Err(failure) => return vec![probed(failure)],
-        };
-        if answer.status == status::NOT_FOUND {
-            return vec![match self.waits {
-                Some(window) => Probed::note(
-                    "unpublished",
-                    format!(
-                        "{} has no repository {} yet; the source waits for its first image up to {} from the poll that first finds it missing",
-                        self.reached.name,
-                        self.name,
-                        herald_core::Duration(window).written()
-                    ),
+        self.checked(http)
+            .await
+            .unwrap_or_else(|failure| Some(probed(failure)))
+            .into_iter()
+            .collect()
+    }
+
+    /// What reaching the repository finds of its first tag, where that is
+    /// worth telling.
+    async fn checked(&self, http: &dyn DynHttp) -> Result<Option<Probed>, Failure> {
+        let mut session = self.repository().session(http)?;
+        let Some(first) = session.first().await? else {
+            let window = self.waits.ok_or_else(|| self.missing())?;
+            return Ok(Some(Probed::note(
+                "unpublished",
+                format!(
+                    "{} has no repository {} yet; the source waits for its first image up to {} from the poll that first finds it missing",
+                    self.reached.name,
+                    self.name,
+                    herald_core::Duration(window).written()
                 ),
-                None => probed(self.missing()),
-            }];
-        }
-        let tag = answered(wire::TAGS, &answer)
-            .and_then(|()| wire::tags(self.reached.reading.parse, answer.whole()));
-        let tag = match tag {
-            Ok(tags) => tags.into_iter().next(),
-            Err(error) => return vec![probed(Failure::read("repository", &error))],
+            )));
         };
-        let Some(tag) = tag else {
-            return Vec::new();
+        let Some(tag) = first else {
+            return Ok(None);
         };
-        match repository.dated(&mut session, &tag).await {
-            Ok(Some(Dated {
-                redirected: Some(origin),
-                ..
-            })) => vec![Probed::gap(
+        let redirected = session
+            .dated(&tag)
+            .await?
+            .and_then(|dated| dated.redirected);
+        Ok(redirected.map(|origin| {
+            Probed::gap(
                 "blobs",
                 format!(
                     "the registry redirects {}'s config blobs to {origin}, which blobs does not name, so its tags take the time they are first seen; add it to blobs where it is the registry's own",
                     self.name
                 ),
-            )],
-            Ok(_) => Vec::new(),
-            Err(failure) => vec![probed(failure)],
-        }
+            )
+        }))
     }
 }
 

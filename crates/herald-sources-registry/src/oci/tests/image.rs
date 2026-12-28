@@ -14,9 +14,8 @@ use super::*;
 
 const REGISTRY: &str = "https://registry.example";
 
-const CONFIG: &str = "sha256:c0ffee";
-
-const PLATFORM: &str = "sha256:beef";
+/// An image's config that names no time past the epoch.
+const EPOCH: &str = r#"{"created":"1970-01-01T00:00:00Z"}"#;
 
 fn image(options: &OciOptions, token: Option<Secret<String>>) -> Image {
     let repository = options.repository.clone().unwrap_or_default();
@@ -39,27 +38,31 @@ fn tags(tags: &[&str]) -> Response {
 }
 
 fn annotated(created: &str) -> Response {
-    answer(
-        200,
-        &format!(
-            r#"{{"annotations":{{"org.opencontainers.image.created":"{created}"}},"config":{{"digest":"{CONFIG}"}}}}"#
-        ),
-    )
+    answer(200, &manifest(EPOCH, Some(created)))
+}
+
+/// The index of the one image or index `body`.
+fn indexing(body: &str) -> String {
+    let entry = pointing("application/vnd.oci.image.manifest.v1+json", body);
+    serde_json::json!({"schemaVersion": 2, "manifests": [entry]}).to_string()
 }
 
 fn index() -> Response {
-    answer(
-        200,
-        &format!(r#"{{"manifests":[{{"digest":"{PLATFORM}"}}]}}"#),
-    )
+    answer(200, &indexing(&manifest(EPOCH, None)))
+}
+
+/// An index of an index, then the index it names.
+fn nested() -> [Response; 2] {
+    let inner = indexing(&manifest(EPOCH, None));
+    [answer(200, &indexing(&inner)), answer(200, &inner)]
 }
 
 fn configured() -> Response {
-    answer(200, &format!(r#"{{"config":{{"digest":"{CONFIG}"}}}}"#))
+    answer(200, &manifest(EPOCH, None))
 }
 
-fn config(created: &str) -> Response {
-    answer(200, &format!(r#"{{"created":"{created}"}}"#))
+fn config() -> Response {
+    answer(200, EPOCH)
 }
 
 fn undated(response: Response) -> Response {
@@ -184,7 +187,7 @@ fn a_first_poll_with_a_backfill_reads_the_last_page_of_tags_newest_first() {
         annotated("2025-03-01T00:00:00Z"),
         index(),
         configured(),
-        config("1970-01-01T00:00:00Z"),
+        config(),
     ]);
     let polled = poll(&image, &http, None).unwrap();
     assert_eq!(
@@ -198,13 +201,21 @@ fn a_first_poll_with_a_backfill_reads_the_last_page_of_tags_newest_first() {
         [
             "https://registry.example/v2/acme/app/manifests/c",
             "https://registry.example/v2/acme/app/manifests/b",
-            "https://registry.example/v2/acme/app/manifests/sha256:beef",
-            "https://registry.example/v2/acme/app/blobs/sha256:c0ffee",
+            &format!(
+                "https://registry.example/v2/acme/app/manifests/{}",
+                digest(&manifest(EPOCH, None))
+            ),
+            &format!(
+                "https://registry.example/v2/acme/app/blobs/{}",
+                digest(EPOCH)
+            ),
         ]
     );
     assert_eq!(
-        header(&http.requests()[1], "Accept").as_deref(),
-        Some(herald_wire::oci::wire::MANIFESTS)
+        header(&http.requests()[1], "Accept").map(|accept| {
+            ["oci.image.index.v1", "distribution.manifest.v2"].map(|named| accept.contains(named))
+        }),
+        Some([true, true])
     );
     let event = &polled.events[0];
     assert_eq!(event.identity(), &identity("b"));
@@ -293,14 +304,12 @@ fn a_cursor_that_saw_nothing_reads_a_page_and_records_the_rest() {
 #[test]
 fn a_tag_gone_before_it_is_read_is_left_out_and_one_no_answer_dates_takes_the_round_s_time() {
     let image = image(&app(), None);
+    let [outer, inner] = nested();
     let http = ScriptedHttp::new(vec![
         undated(tags(&["a", "b", "c"])),
         answer(404, ""),
-        undated(index()),
-        undated(answer(
-            200,
-            &format!(r#"{{"manifests":[{{"digest":"{PLATFORM}"}}]}}"#),
-        )),
+        undated(outer),
+        undated(inner),
     ]);
     let later = at("2026-11-17T13:00:00Z");
     let polled = poll_at(&image, &http, Some(&cursor(&["a"], None)), later).unwrap();
@@ -319,11 +328,8 @@ fn a_tag_whose_blob_is_redirected_elsewhere_takes_the_time_it_was_first_seen() {
     ]);
     let polled = poll(&image, &http, Some(&cursor(&["z"], None))).unwrap();
     assert_eq!(tagged(&polled.events), [("a", date())]);
-    let listed_only = ScriptedHttp::new(vec![
-        tags(&["a"]),
-        undated(configured()),
-        undated(config("1970-01-01T00:00:00Z")),
-    ]);
+    let listed_only =
+        ScriptedHttp::new(vec![tags(&["a"]), undated(configured()), undated(config())]);
     let polled = poll(&image, &listed_only, Some(&cursor(&["z"], None))).unwrap();
     assert_eq!(tagged(&polled.events), [("a", date())]);
 }
@@ -355,7 +361,7 @@ fn a_listing_over_most_tags_or_repeating_a_tag_refuses_the_poll() {
     assert_eq!(
         poll(&image(&paged, None), &http, None).unwrap_err(),
         Unpolled::Unreadable(
-            "the registry listed acme/app's tag \"b\" twice; it does not page its tags by last"
+            "the registry listed a tag of acme/app twice; it does not page its tags by last"
                 .to_owned()
         )
     );
@@ -368,14 +374,30 @@ fn a_listing_manifest_or_config_the_registry_does_not_answer_refuses_the_poll() 
         vec![answer(500, "")],
         vec![answer(200, "[]")],
         vec![tags(&["a"]), answer(500, "")],
+        vec![tags(&["a", "a b"])],
         vec![tags(&["a"]), index(), answer(200, "{}")],
+        vec![tags(&["a"]), index(), answer(404, "")],
+        vec![
+            tags(&["a"]),
+            answer(200, r#"{"schemaVersion":2,"manifests":[]}"#),
+        ],
         vec![tags(&["a"]), configured(), answer(500, "")],
-        vec![tags(&["a"]), configured(), answer(200, "[]")],
+        vec![tags(&["a"]), configured(), answer(404, "")],
+        vec![tags(&["a"]), configured(), answer(200, "{}")],
+        vec![
+            tags(&["a"]),
+            answer(200, &manifest("[]", None)),
+            answer(200, "[]"),
+        ],
     ] {
         let http = ScriptedHttp::new(answers);
         assert!(matches!(
             poll(&image, &http, Some(&cursor(&["z"], None))),
-            Err(Unpolled::Unreadable(_) | Unpolled::Answered { status: 500, .. })
+            Err(Unpolled::Unreadable(_)
+                | Unpolled::Answered {
+                    status: 404 | 500,
+                    ..
+                })
         ));
     }
     let silent = ScriptedHttp::new(Vec::new());
@@ -450,7 +472,7 @@ fn image_named(repository: &str) -> Image {
 #[test]
 fn an_index_naming_another_index_takes_the_time_its_tag_was_first_seen() {
     let image = image(&app(), None);
-    let http = ScriptedHttp::new(vec![tags(&["a"]), index(), index()]);
+    let http = ScriptedHttp::new([vec![tags(&["a"])], nested().to_vec()].concat());
     let polled = poll(&image, &http, Some(&cursor(&["z"], None))).unwrap();
     assert_eq!(tagged(&polled.events), [("a", date())]);
 }
@@ -600,11 +622,7 @@ fn an_undated_tag_takes_the_time_its_manifest_was_answered_not_its_listing() {
     let image = image(&app(), None);
     let later =
         |response: Response| with(undated(response), "Date", "Tue, 17 Nov 2026 12:03:00 GMT");
-    let http = ScriptedHttp::new(vec![
-        tags(&["a"]),
-        later(configured()),
-        config("1970-01-01T00:00:00Z"),
-    ]);
+    let http = ScriptedHttp::new(vec![tags(&["a"]), later(configured()), config()]);
     let polled = poll_at(
         &image,
         &http,
