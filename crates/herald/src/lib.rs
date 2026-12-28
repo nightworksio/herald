@@ -380,7 +380,15 @@ async fn ran(
         Running::Merge => merging::round(&config, vars, connect, out).await,
         Running::Housekeep => housekeeping(&config, vars, connect, out).await,
         Running::Server { listen } => {
-            serving(&config, vars, connect, listen.as_deref(), out, stop).await
+            Box::pin(serving(
+                &config,
+                vars,
+                connect,
+                listen.as_deref(),
+                out,
+                stop,
+            ))
+            .await
         }
         Running::Lambda => Box::pin(lambda::lambda(config, vars, connect, out)).await,
         Running::Followers(asked) => {

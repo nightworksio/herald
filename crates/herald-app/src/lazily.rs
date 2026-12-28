@@ -60,7 +60,7 @@ impl<C: Composing> Lazily<C> {
     }
 
     /// herald, composed now where no request composed it.
-    async fn started(&self) -> Result<Arc<Composed<'static, C::Host>>, Answer> {
+    async fn started(&self) -> Result<Arc<Composed<'static, C::Host>>, Box<Answer>> {
         if let Some(composed) = self.composed() {
             return Ok(composed);
         }
@@ -68,7 +68,7 @@ impl<C: Composing> Lazily<C> {
             .composing
             .composed()
             .await
-            .map_err(|why| unstarted(&why))?;
+            .map_err(|why| Box::new(unstarted(&why)))?;
         let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
         Ok(Arc::clone(kept.get_or_insert_with(|| Arc::new(composed))))
     }
@@ -86,14 +86,14 @@ impl<C: Composing> Engine for Lazily<C> {
         }
         match self.started().await {
             Ok(composed) => composed.answer(by, inbound, admission).await,
-            Err(refused) => refused,
+            Err(refused) => *refused,
         }
     }
 
     async fn round(&self, round: Round, authorization: Option<&str>) -> Answer {
         match self.started().await {
             Ok(composed) => composed.round(round, authorization).await,
-            Err(refused) => refused,
+            Err(refused) => *refused,
         }
     }
 }

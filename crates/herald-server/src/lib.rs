@@ -55,7 +55,7 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{Notify, mpsc, oneshot};
 use tokio::time::{Instant, Interval, MissedTickBehavior, interval_at, sleep_until};
 
-use crate::asks::awaited;
+use crate::asks::wanted;
 pub use crate::asks::{Ask, Asked, Asks, Work};
 use crate::sessions::Queued;
 
@@ -267,6 +267,19 @@ impl Drop for Held<'_> {
     }
 }
 
+/// The work an answered request leaves, its place held. It waits in the
+/// queue once this is dropped, whatever became of the answer: its delivery is
+/// admitted, and nothing else would do the work or release it.
+struct Left<'a>(Option<(Held<'a>, Job)>);
+
+impl Drop for Left<'_> {
+    fn drop(&mut self) {
+        if let Some((held, job)) = self.0.take() {
+            held.fill(job);
+        }
+    }
+}
+
 /// A round a host's own timer asked for, and what hears that it ran.
 type Timed = (Round, oneshot::Sender<()>);
 
@@ -371,7 +384,8 @@ async fn collected(mut body: Incoming, most: usize) -> Option<Vec<u8>> {
 }
 
 /// What the server's task answers `ask`, given up where its connection is
-/// gone.
+/// gone. The work it leaves waits in `queue` once the connection has its
+/// answer, so no work is done before its request is answered.
 async fn taken<S, C, G, V, H, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     ask: Ask,
@@ -387,20 +401,31 @@ async fn taken<S, C, G, V, H, P, K>(
     P: Http,
     K: Keyring,
 {
-    let done = done(serving, ask.work, queue, limits, rounds);
-    awaited(ask.answer, async { done.await.into() }).await;
+    let Ask {
+        work,
+        mut answer,
+        taken,
+    } = ask;
+    let done = done(serving, work, queue, limits, rounds);
+    let Some((answered, left)) = wanted(&mut answer, done).await else {
+        return;
+    };
+    if answer.send(answered.into()).is_ok() {
+        let _ = taken.await;
+    }
+    drop(left);
 }
 
-/// The answer to `work`, a request's work left waiting in `queue`: a request
-/// that may leave work is answered 503 where the queue has no place for it,
-/// and a round asked for without its secret is refused.
-async fn done<S, C, G, V, H, P, K>(
+/// The answer to `work`, and the work a request leaves, its place in `queue`
+/// held: a request that may leave work is answered 503 where the queue has no
+/// place for it, and a round asked for without its secret is refused.
+async fn done<'q, S, C, G, V, H, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     work: Work,
-    queue: &Queue,
+    queue: &'q Queue,
     limits: Limits<'_>,
     rounds: &Rounds<'_>,
-) -> Answered
+) -> (Answered, Option<Left<'q>>)
 where
     S: Store,
     C: Clock,
@@ -415,24 +440,24 @@ where
             asked
                 .through(async |by, inbound| {
                     let mut answered = answer(serving, by, inbound).await;
-                    if let Some(job) = answered.job.take() {
-                        let Some(held) = queue.hold() else {
-                            return unplaced(serving, &job).await;
-                        };
-                        held.fill(job);
+                    let Some(job) = answered.job.take() else {
+                        return (answered, None);
+                    };
+                    match queue.hold() {
+                        Some(held) => (answered, Some(Left(Some((held, job))))),
+                        None => (unplaced(serving, &job).await, None),
                     }
-                    answered
                 })
                 .await
         }
         Work::Round(_, authorization)
             if !Round::allowed(authorization.as_deref(), limits.secret) =>
         {
-            refusal(status::UNAUTHORIZED, round::unasked())
+            (refusal(status::UNAUTHORIZED, round::unasked()), None)
         }
         Work::Round(round, _) => {
             rounds.ran(serving, round).await;
-            round::ran()
+            (round::ran(), None)
         }
     }
 }
@@ -441,7 +466,7 @@ where
 /// where the timer's connection is gone.
 async fn timed_round<S, C, G, V, H, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
-    (round, ran): Timed,
+    (round, mut ran): Timed,
     rounds: &Rounds<'_>,
 ) where
     S: Store,
@@ -451,7 +476,9 @@ async fn timed_round<S, C, G, V, H, P, K>(
     H: Http,
     K: Keyring,
 {
-    awaited(ran, rounds.ran(serving, round)).await;
+    if wanted(&mut ran, rounds.ran(serving, round)).await.is_some() {
+        let _ = ran.send(());
+    }
 }
 
 /// Which rounds are running, so that one of each kind runs at a time, and
@@ -809,7 +836,7 @@ mod tests {
     use futures_util::FutureExt as _;
     use herald_flows::{Job, Verified};
 
-    use super::{HostTimers, Queue, RUN, named, round, rounds};
+    use super::{HostTimers, Left, Queue, RUN, named, round, rounds};
 
     fn job(body: &[u8]) -> Job {
         Job::Follow {
@@ -863,6 +890,17 @@ mod tests {
         let first = named();
         assert!(first.starts_with(&format!("{RUN}/")), "{first}");
         assert_ne!(named(), first);
+    }
+
+    #[test]
+    fn work_left_by_an_answer_keeps_its_place_and_waits_once_it_is_dropped() {
+        let queue = Queue::new(1);
+        let left = Left(queue.hold().map(|held| (held, job(b"1"))));
+        assert!(queue.hold().is_none());
+        assert_eq!(queue.next(), None);
+        drop(left);
+        assert_eq!(queue.next(), Some(job(b"1")));
+        assert!(queue.hold().is_some());
     }
 
     #[test]

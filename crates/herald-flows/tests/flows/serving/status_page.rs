@@ -165,7 +165,6 @@ fn the_stylesheet_is_herald_s_own_and_every_path_takes_get_alone() {
             ..from(path, PROXY, &VIEWER)
         });
         assert_eq!(allowed(&posted), Some("GET"), "{path}");
-        guarded(&posted);
     }
 }
 

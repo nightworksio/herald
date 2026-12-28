@@ -80,6 +80,8 @@ pub struct Ask {
     pub work: Work,
     /// Where the answer goes.
     pub answer: oneshot::Sender<Answer>,
+    /// Closed once whoever asked took the answer, or is gone.
+    pub taken: oneshot::Receiver<()>,
 }
 
 /// Where herald's application asks its host's task.
@@ -96,21 +98,28 @@ impl Asks {
     /// What the host's task answers `work`: a refusal where it stopped.
     async fn ask(&self, work: Work) -> Answer {
         let (answer, answered) = oneshot::channel();
-        drop(self.0.send(Ask { work, answer }));
+        let (_taking, taken) = oneshot::channel();
+        drop(self.0.send(Ask {
+            work,
+            answer,
+            taken,
+        }));
         answered.await.unwrap_or_else(|_| {
             refusal(status::UNAVAILABLE, "the host stopped before it answered").into()
         })
     }
 }
 
-/// What `work` comes to sent to `answer`, or `work` dropped once nothing
-/// waits for it: a connection past `[server] held` ends what it asked for.
-pub(crate) async fn awaited<T>(mut answer: oneshot::Sender<T>, work: impl Future<Output = T>) {
-    let done = tokio::select! {
-        () = answer.closed() => return,
-        done = work => done,
-    };
-    drop(answer.send(done));
+/// What `work` comes to, or none where whoever waits at `answer` is gone
+/// first: a connection past `[server] held` ends what it asked for.
+pub(crate) async fn wanted<T, U>(
+    answer: &mut oneshot::Sender<T>,
+    work: impl Future<Output = U>,
+) -> Option<U> {
+    tokio::select! {
+        () = answer.closed() => None,
+        done = work => Some(done),
+    }
 }
 
 impl Engine for Asks {
@@ -135,13 +144,24 @@ mod tests {
     use super::*;
 
     #[tokio::test]
-    async fn work_nothing_waits_for_is_dropped_and_any_other_is_answered() {
-        let (answer, answered) = oneshot::channel();
-        awaited(answer, async { 7 }).await;
-        assert_eq!(answered.await, Ok(7));
-        let (answer, answered) = oneshot::channel::<()>();
+    async fn work_nothing_waits_for_is_dropped_and_any_other_is_done() {
+        let (mut answer, answered) = oneshot::channel::<()>();
+        assert_eq!(wanted(&mut answer, async { 7 }).await, Some(7));
         drop(answered);
-        awaited(answer, std::future::pending()).await;
+        let never = wanted(&mut answer, std::future::pending::<u8>());
+        assert_eq!(never.await, None);
+    }
+
+    #[tokio::test]
+    async fn an_answer_is_taken_once_whoever_asked_has_it() {
+        let (asks, mut asked) = Asks::new();
+        let host = async {
+            let ask = asked.recv().await.unwrap();
+            drop(ask.answer.send(refusal(200, "").into()));
+            ask.taken.await.unwrap_err();
+        };
+        let (answer, ()) = tokio::join!(asks.round(Round::Poll, None), host);
+        assert_eq!(answer.reply.status, 200);
     }
 
     #[tokio::test]

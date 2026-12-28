@@ -32,13 +32,8 @@ pub(crate) async fn answer<
         .filter_map(|route| {
             let template: PathTemplate = route.template().parse().unwrap();
             let named = template.matches(path)?;
-            Some((
-                route,
-                named
-                    .into_iter()
-                    .map(|(_, value)| decode_text(value).unwrap())
-                    .collect(),
-            ))
+            let named = named.into_iter().map(|(_, value)| decode_text(value));
+            Some((route, named.collect::<Result<_, _>>().ok()?))
         })
         .collect();
     let method = if inbound.method == "HEAD" {

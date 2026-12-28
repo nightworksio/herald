@@ -181,19 +181,19 @@ fn a_path_no_route_has_and_a_method_none_takes_are_refused_in_herald_s_words() {
     assert_eq!(refused("GET", "/inbox"), "POST");
     assert_eq!(refused("PUT", "/hand-over/a/b"), "GET, HEAD, POST");
     assert_eq!(refused("GET", "/round/poll"), "POST");
-    assert_eq!(seen(&app), [String::new(); 0]);
+    assert_eq!(seen(&app), Vec::<String>::new());
 }
 
 #[test]
 fn a_body_too_large_or_broken_off_is_refused_and_the_log_says_why_and_of_which_request() {
-    let app = application("body = 2", Asked::default(), false);
+    let app = application("body = \"1KiB\"", Asked::default(), false);
     let whole = HostRequest {
-        body: b"{}".to_vec(),
+        body: vec![b' '; 1024],
         ..asking("POST", "/hooks/gate")
     };
     assert_eq!(reach(&app, whole.clone()).response.status(), 200);
     let large = HostRequest {
-        body: b"{ }".to_vec(),
+        body: vec![b' '; 1025],
         ..whole
     };
     let reached = reach(&app, large);
@@ -204,7 +204,7 @@ fn a_body_too_large_or_broken_off_is_refused_and_the_log_says_why_and_of_which_r
     assert_eq!(
         reached.refused,
         Some(format!(
-            "its body is larger than [server] body, 2 bytes (request {ID})"
+            "its body is larger than [server] body, 1024 bytes (request {ID})"
         ))
     );
     let head = Request::post("/hooks/gate").body(()).unwrap();
@@ -224,7 +224,7 @@ fn what_is_no_request_is_refused_and_nothing_is_asked() {
         reached.refused.as_deref(),
         Some("it is no request herald reads: invalid HTTP method")
     );
-    assert_eq!(seen(&app), [String::new(); 0]);
+    assert_eq!(seen(&app), Vec::<String>::new());
 }
 
 #[test]

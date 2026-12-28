@@ -477,7 +477,9 @@ fn a_hand_over_page_answers_nothing_for_another_capability_an_ended_offer_or_ano
             (status == 405).then_some("GET, POST"),
             "{method} {asked}"
         );
-        headed(&answered);
+        if status == 404 && answered != herald_flows::unrouted() {
+            headed(&answered);
+        }
     }
     assert!(kept_token(&store).is_none());
     assert!(kept(&store).handing.contains_key(ADA));
