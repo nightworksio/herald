@@ -23,6 +23,47 @@ pub(crate) fn kind(path: &str) -> &str {
     first.strip_suffix(".json").unwrap_or(first)
 }
 
+/// Each directory at the root that a record's path starts with.
+pub(crate) const DIRECTORIES: [&str; 34] = [
+    ACTIVITY,
+    "actions",
+    "approve-tokens",
+    AUDITS,
+    BASES,
+    "chats",
+    CODEOWNERS,
+    "cursors",
+    DECISIONS,
+    DELIVERIES,
+    "flights",
+    "gestures",
+    "inboxes",
+    KEYS,
+    LATEST,
+    LEDGER,
+    "left",
+    "listings",
+    NOTES,
+    "offers",
+    "outbox",
+    "peers",
+    PENDING,
+    "pins",
+    "positions",
+    "published",
+    PULLS,
+    "reconciled",
+    "rules",
+    SCHEDULES,
+    "snoozes",
+    "subscriptions",
+    "tokens",
+    "windows",
+];
+
+/// Each record kept at the root, in no directory.
+pub(crate) const ALONE: [&str; 3] = [STANDINGS, RECALLS, LINK_KEY];
+
 pub(crate) const LEDGER: &str = "ledger";
 
 pub(crate) fn entry(key: &Key) -> String {

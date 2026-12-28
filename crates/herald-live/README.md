@@ -85,7 +85,7 @@ Lambda and Spin checks the release's file their row of
 | `spin::a_deployed_app_answers` | the release's Spin component, deployed by `spin cloud deploy` with the tag's `spin.toml` as an app of its own on Fermyon Cloud with a `sqlite` store in a database linked to it, answers `/healthz`; the app and the database are deleted after | Fermyon Cloud |
 | `gitlab::a_branch_store_announces_a_release_once` | `announce --from gitlab` with the `gitlab-branch` store posts a release once, keeps its records on the branch, and a second run sends nothing | GitLab, Discord |
 | `gitlab::a_branch_store_starts_in_an_empty_project` | the same, the store in a new empty project | GitLab, Discord |
-| `gitlab::a_branch_store_reads_a_directory_past_its_first_page` | 101 ledger entries seeded on a new branch in herald's record format, the one GitLab's first page of 100 leaves out sealed with another key: `housekeep` names that one alone as unreadable | GitLab, Discord |
+| `gitlab::a_branch_store_reads_a_directory_past_its_first_page` | 101 ledger entries seeded on a new branch as herald 0.3.1 kept them, the one GitLab's first page of 100 leaves out sealed with another key: `housekeep` rewrites the branch and names that one alone as unreadable | GitLab, Discord |
 | `forgejo::a_branch_store_starts_in_an_empty_repository_and_announces_a_release_once` | `announce --from forgejo` with the `forgejo-branch` store, in a new empty repository, posts a release of a second new repository once, its first write making the store's branch, and a second run sends nothing | Forgejo, Discord |
 
 ## What each needs

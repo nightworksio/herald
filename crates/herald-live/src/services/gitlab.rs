@@ -250,7 +250,7 @@ fn twice(
                 .ok()?
                 .json()?;
             ensure(
-                tree.as_array().is_some_and(|files| !files.is_empty()),
+                tree.as_array().is_some_and(|files| records::kept(files)),
                 || format!("the branch {branch} of {} holds no record", kept.path),
             )
         },

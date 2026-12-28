@@ -187,7 +187,7 @@ fn twice(
             ensure(
                 tree.pointer("/tree")
                     .and_then(Value::as_array)
-                    .is_some_and(|files| !files.is_empty()),
+                    .is_some_and(|files| records::kept(files)),
                 || format!("the branch {BRANCH} of {} holds no record", store.path),
             )
         },

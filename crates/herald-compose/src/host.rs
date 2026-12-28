@@ -27,7 +27,7 @@ pub trait Host: Send + Sync {
     /// The time.
     type Clock: Clock + Clone + Send + 'static;
     /// What signs, seals and draws random bytes.
-    type Signer: Signer + Sealer + Random + Clone + Send;
+    type Signer: Signer + Sealer + Random + Clone + Send + 'static;
     /// What verifies.
     type Verifier: Verifier + Send;
     /// A database the platform offers.

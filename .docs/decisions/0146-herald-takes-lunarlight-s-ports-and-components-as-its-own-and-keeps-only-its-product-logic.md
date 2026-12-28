@@ -1,6 +1,6 @@
 # ADR-0146: herald takes Lunarlight's ports and components as its own, and keeps only its product logic
 
-**Status:** Accepted; supersedes [ADR-0143](0143-herald-takes-lunarlight-components-behind-its-own-apis.md) decisions 1, 3 and 8 and its `public` row, and [ADR-0027](0027-the-layer-rules-place-every-crate-and-ship-no-fakes.md) decision 6 (the bridges layer); amends [ADR-0005](0005-an-announcement-is-sent-once-and-finished-if-interrupted.md), [ADR-0090](0090-a-forgejo-repository-keeps-herald-s-records-on-a-branch-as-a-github-one-does.md) and [ADR-0103](0103-a-gitlab-project-keeps-herald-s-records-on-a-branch-as-numbered-versions-each-written-by-one-commit.md) on how a branch holds herald's records; extended to `lunarlight-forge` by [ADR-0149](0149-herald-asks-a-forge-s-rest-api-through-lunarlight-s-forge-client-in-herald-s-own-words.md) and to `lunarlight-ci`'s results service by [ADR-0150](0150-herald-asks-the-actions-cache-through-lunarlight-s-results-client-and-keeps-its-generations-byte-for-byte.md) and to `lunarlight-moth` by [ADR-0155](0155-herald-is-a-moth-application-that-every-host-answers-through.md)
+**Status:** Accepted; supersedes [ADR-0143](0143-herald-takes-lunarlight-components-behind-its-own-apis.md) decisions 1, 3 and 8 and its `public` row, and [ADR-0027](0027-the-layer-rules-place-every-crate-and-ship-no-fakes.md) decision 6 (the bridges layer); amends [ADR-0005](0005-an-announcement-is-sent-once-and-finished-if-interrupted.md), [ADR-0090](0090-a-forgejo-repository-keeps-herald-s-records-on-a-branch-as-a-github-one-does.md) and [ADR-0103](0103-a-gitlab-project-keeps-herald-s-records-on-a-branch-as-numbered-versions-each-written-by-one-commit.md) on how a branch holds herald's records; extended to `lunarlight-forge` by [ADR-0149](0149-herald-asks-a-forge-s-rest-api-through-lunarlight-s-forge-client-in-herald-s-own-words.md) and to `lunarlight-ci`'s results service by [ADR-0150](0150-herald-asks-the-actions-cache-through-lunarlight-s-results-client-and-keeps-its-generations-byte-for-byte.md) and to `lunarlight-moth` by [ADR-0155](0155-herald-is-a-moth-application-that-every-host-answers-through.md); decision 5 carried out by [ADR-0156](0156-a-branch-keeps-herald-s-records-in-lunarlight-s-branch-store-and-herald-rewrites-what-an-earlier-herald-kept-there.md)
 **Date:** 2026-12-14
 
 ## Context
@@ -56,8 +56,8 @@ Read at Lunarlight `88f21c6e1`:
    previews, `herald doctor` and every page of the documentation.
 5. **A branch keeps herald's records as `BranchKv` keeps a value**, with
    its write stamp on the first line, on GitHub, GitLab and Forgejo. A
-   branch written before this decision is rewritten once, as the
-   `## Migration` section of the change that makes it says.
+   branch written before this decision is rewritten by herald itself as
+   the store opens, before its first read (ADR-0156).
 6. **An address is public where Lunarlight's `outward::internal` says it
    is.** herald's own refusal of `::/96` is removed; Lunarlight's rule
    refuses every IPv4-compatible address itself.

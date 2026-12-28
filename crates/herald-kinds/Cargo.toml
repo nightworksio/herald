@@ -17,6 +17,7 @@ lunarlight-activitypub.workspace = true
 lunarlight-clock.workspace = true
 lunarlight-crypto.workspace = true
 lunarlight-http.workspace = true
+lunarlight-rand.workspace = true
 lunarlight-secret.workspace = true
 lunarlight-socket.workspace = true
 lunarlight-store.workspace = true

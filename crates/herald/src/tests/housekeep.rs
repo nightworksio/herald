@@ -1,6 +1,5 @@
 use herald_core::Chore;
 use herald_ports::Keyring as _;
-use lunarlight_crypto::encode_base64;
 use lunarlight_http::Method;
 
 use super::world::*;
@@ -81,10 +80,10 @@ fn housekeeping_says_which_records_it_skipped_as_corrupt() {
     let setup = setup(CONFIG);
     let world = World::default();
     scheduled(&world, &[("releases", "9", Chore::Lock, DISTANT)]);
-    world.state.lock().unwrap().files.insert(
-        "schedules/bad.json".to_owned(),
-        ("sha-bad".to_owned(), encode_base64(b"not json")),
-    );
+    world.state.lock().unwrap().branch.0.put([(
+        "_schedules/_bad%2Ejson/value",
+        format!("{}\nnot json", "0".repeat(32)),
+    )]);
     let kept = herald(&setup, &world, &["housekeep"]);
     assert_eq!(kept.code, DONE, "{}", kept.err);
     assert_eq!(

@@ -249,7 +249,7 @@ fn a_poll_whose_deadline_passes_while_it_waits_says_the_next_poll_takes_the_rest
         .lock()
         .unwrap()
         .unanswered
-        .push("/contents/cursors/cli.json?ref=herald-state".to_owned());
+        .push("/contents/_cursors/_cli%252Ejson/value?ref=herald-state".to_owned());
     let late = herald_paced(&setup, &world, &POLL);
     assert_eq!(late.code, DONE, "{}", late.out);
     assert!(

@@ -2,23 +2,48 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
 use herald_core::{Chore, Identity, Key, RouteId, Schedule};
-use herald_ports::{Keyring, Schedules, Store};
-use herald_store_git_branch::GitBranch;
+use herald_ports::{RecordOptions, Schedules as _};
+use herald_records::{Branch, BranchStore, Seal};
+use herald_testing::FakeSigner;
+use lunarlight_forge::{Forge, Limits, Token};
 use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, UnansweredKind};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 use crate::*;
 
+#[allow(
+    dead_code,
+    reason = "the CLI's tests ask of the model of the forges what GitHub alone answers"
+)]
+#[path = "../../../herald-records/tests/forge/mod.rs"]
+pub(super) mod forge;
+
+use forge::{Holds, Model};
+
 pub(super) const NOON: &str = "2026-10-31T12:00:00Z";
 
 pub(super) const EVENT: &str =
     include_str!("../../../herald-sources-forge/fixtures/github/release-event.reference.json");
 
+/// The branch the store keeps its records on, in a repository that holds
+/// others and not yet this one.
+#[derive(Debug)]
+pub(super) struct StateBranch(pub(super) Model);
+
+impl Default for StateBranch {
+    fn default() -> Self {
+        let model = Model::new(Forge::GitHub, "https://api.github.com", "cli/cli");
+        Self(model.with(|state| state.holds = Holds::Others))
+    }
+}
+
+/// The listing a store opens with.
+const ROOT: &str = "/repos/cli/cli/git/trees/herald-state";
+
 #[derive(Debug, Default)]
 pub(super) struct State {
-    pub(super) branch: bool,
-    pub(super) files: BTreeMap<String, (String, String)>,
+    pub(super) branch: StateBranch,
     pub(super) made: u64,
     pub(super) discord: Vec<(String, u16, String)>,
     pub(super) seen: Vec<String>,
@@ -68,67 +93,33 @@ impl State {
         format!("sha{}", self.made)
     }
 
-    fn github(&mut self, method: Method, path: &str, body: &Value) -> Response {
-        let file = path
-            .strip_prefix("/repos/cli/cli/contents/")
-            .map(|file| file.trim_end_matches("?ref=herald-state").to_owned());
-        if self.failing == Some(method) {
-            return answer(500, &json!({}));
+    /// What GitHub's API answers `request` to `path`: what the store's branch
+    /// does where it reads the request, but for the listing it opens with
+    /// `failing` where that says.
+    fn github(&mut self, request: &Request, path: &str) -> Result<Response, HttpError> {
+        let method = request.method;
+        if self.failing == Some(method) && path != ROOT {
+            return Ok(answer(500, &json!({})));
         }
         if let Some((status, body)) = self.forge.get(path) {
-            return answer(*status, &serde_json::from_str(body).unwrap_or(Value::Null));
+            return Ok(answer(
+                *status,
+                &serde_json::from_str(body).unwrap_or(Value::Null),
+            ));
         }
         if let Some(text) = self.raw.get(path) {
-            return Response::new(200, Headers::new(), text.clone().into_bytes());
+            return Ok(Response::new(
+                200,
+                Headers::new(),
+                text.clone().into_bytes(),
+            ));
         }
-        if (method, path) == (Method::Get, "/repos/cli/cli/git/ref/heads/herald-state") {
-            return if self.branch {
-                answer(200, &json!({ "object": { "sha": "head" } }))
-            } else {
-                answer(404, &json!({}))
-            };
+        let kept = self.branch.0.answered(request)?;
+        if kept.status == 400 && method == Method::Post {
+            let sha = self.sha();
+            return Ok(answer(201, &json!({ "sha": sha })));
         }
-        if let (Method::Get, Some(directory)) = (
-            method,
-            path.strip_prefix("/repos/cli/cli/git/trees/herald-state:"),
-        ) {
-            let inside: Vec<Value> = self
-                .files
-                .keys()
-                .filter_map(|path| path.strip_prefix(&format!("{directory}/")))
-                .map(|name| json!({ "path": name, "type": "blob" }))
-                .collect();
-            return if inside.is_empty() {
-                answer(404, &json!({}))
-            } else {
-                answer(200, &json!({ "tree": inside, "truncated": false }))
-            };
-        }
-        match (method, file) {
-            (Method::Get, Some(file)) => match self.files.get(&file) {
-                Some((sha, content)) if self.branch => {
-                    answer(200, &json!({ "sha": sha, "content": content }))
-                }
-                _ => answer(404, &json!({})),
-            },
-            (Method::Delete, Some(file)) => {
-                self.files.remove(&file);
-                answer(200, &json!({}))
-            }
-            (Method::Put, Some(_)) if !self.branch => answer(404, &json!({})),
-            (Method::Put, Some(file)) => {
-                let sha = self.sha();
-                let content = body["content"].as_str().unwrap_or_default().to_owned();
-                self.files.insert(file, (sha, content));
-                answer(201, &json!({}))
-            }
-            (Method::Post, None) => {
-                self.branch |= path.ends_with("/git/refs");
-                let sha = self.sha();
-                answer(201, &json!({ "sha": sha }))
-            }
-            _ => answer(400, &json!({})),
-        }
+        Ok(kept)
     }
 
     fn results(&mut self, method: &str, body: &Value) -> Response {
@@ -366,7 +357,7 @@ impl Http for World {
             }
         }
         if let Some(path) = url.strip_prefix("https://api.github.com") {
-            return Ok(state.github(request.method, path, &body));
+            return state.github(&request, path);
         }
         if url.starts_with("https://herald.peer.example/") {
             return state.peer.clone().ok_or(herald_testing::late());
@@ -542,18 +533,24 @@ pub(super) const OVERDUE: &str = "2020-01-01T00:00:00Z";
 pub(super) const DISTANT: &str = "2100-01-01T00:00:00Z";
 
 /// The store [`CONFIG`] names, reached through `world`.
-pub(super) fn kept(world: &World) -> impl Store + Keyring + Schedules {
-    GitBranch::new(
-        "cli/cli",
-        Secret::named("GITHUB_TOKEN", "github-token"),
-        None,
-        None,
+pub(super) fn kept(world: &World) -> BranchStore<Connection, FakeSigner> {
+    let token = Token::Access(Secret::named("GITHUB_TOKEN", "github-token"));
+    let api = herald_wire::api::at(
+        Forge::GitHub,
+        "https://api.github.com",
+        Some(token),
+        Limits::new(),
     )
-    .store(Connection::new(world.clone()))
-    .sealed(herald_records::Seal::new(Secret::named(
-        "HERALD_STORE_KEY",
-        "store-key",
-    )))
+    .unwrap();
+    let branch = Branch::new(api, "cli/cli", None).unwrap();
+    let store = branch.opened(
+        Connection::new(world.clone()),
+        FakeSigner,
+        RecordOptions::default(),
+    );
+    pollster::block_on(store)
+        .unwrap()
+        .sealed(Seal::new(Secret::named("HERALD_STORE_KEY", "store-key")))
 }
 
 pub(super) fn scheduled(world: &World, schedules: &[(&str, &str, Chore, &str)]) {

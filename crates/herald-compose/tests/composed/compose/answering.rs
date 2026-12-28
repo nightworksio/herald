@@ -7,9 +7,20 @@ use std::task::{Context, Poll};
 
 use lunarlight_http::{Headers, Http, HttpError, Request, Response};
 
+/// The listing of the root of the branch a store on GitHub or Forgejo keeps
+/// its records on, and of the one a store on GitLab does, each with nothing
+/// on it.
+const ROOTS: [(&str, &str); 2] = [
+    (
+        "/git/trees/herald-state",
+        r#"{"sha":"t","tree":[],"truncated":false}"#,
+    ),
+    ("/repository/tree", "[]"),
+];
+
 /// Answers each request with the body of the first path its URL holds,
-/// `{}` where it holds none, and with a 503 where its URL holds the path
-/// it says is unavailable.
+/// a store's branch with nothing on it, `{}` where it holds none, and with a
+/// 503 where its URL holds the path it says is unavailable.
 #[derive(Debug, Clone, Default)]
 pub(super) struct Answering {
     bodies: Arc<Vec<(&'static str, &'static str)>>,
@@ -59,10 +70,12 @@ impl Http for Answering {
         if self.unavailable.is_some_and(|path| url.contains(path)) {
             return Ok(Response::new(503, Headers::new(), Vec::new()));
         }
+        let path = url.split('?').next().unwrap_or_default();
         let body = self
             .bodies
             .iter()
             .find(|(path, _)| url.contains(path))
+            .or_else(|| ROOTS.iter().find(|(root, _)| path.ends_with(root)))
             .map_or("{}", |(_, body)| body);
         Ok(Response::new(200, Headers::new(), body.as_bytes().to_vec()))
     }

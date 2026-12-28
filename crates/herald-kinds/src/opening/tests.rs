@@ -2,7 +2,7 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::future::ready;
 
-use herald_testing::{FakeClock, FakeKv, FakeSecrets, ScriptedSql};
+use herald_testing::{FakeClock, FakeKv, FakeSecrets, FakeSigner, ScriptedSql};
 use jiff::Timestamp;
 use lunarlight_secret::Secrets as _;
 use lunarlight_store::{DynSql, Kv as _, Sql as _};
@@ -36,6 +36,10 @@ impl Opening for Bare {
 
     fn nonce(&self) -> String {
         "nonce".to_owned()
+    }
+
+    fn random(&self) -> Box<dyn Random + Send> {
+        Box::new(FakeSigner)
     }
 
     fn sql<'a>(&'a self, _: SqlAt<'a>) -> Local<'a, Result<Box<dyn DynSql + Send>, String>> {
@@ -105,6 +109,7 @@ fn what_a_host_opens_answers_as_the_ports_it_erases() {
     );
     assert_eq!(host.clock().now(), Timestamp::UNIX_EPOCH);
     assert_eq!(host.nonce(), "nonce");
+    assert_eq!(host.random().bytes(16).map(|drawn| drawn.len()), Ok(16));
     let sql = pollster::block_on(host.sql(SqlAt::D1("DB"))).unwrap();
     let unscripted = pollster::block_on(sql.transaction(Vec::new())).unwrap_err();
     assert!(

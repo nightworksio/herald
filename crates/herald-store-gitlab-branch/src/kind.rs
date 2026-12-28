@@ -1,18 +1,24 @@
 use std::borrow::Cow;
+use std::fmt;
 use std::sync::Arc;
 
 use herald_core::SecretRef;
 use herald_kinds::{
     Host, Job, Local, Opened, Opening, Permit, StoreConfig, StoreKind, When, api_checked, call,
+    unopened,
 };
 use herald_ports::RecordOptions;
+use herald_records::Branch;
+use herald_wire::api;
 use herald_wire::gitlab::{self, CI_API_V4_URL, CI_PROJECT_PATH};
+use lunarlight_forge::{Forge, Limits, Token};
 use lunarlight_http::Method;
+use lunarlight_secret::Secret;
 
-use crate::{GitLabBranch, StoreOptions};
+use crate::StoreOptions;
 
 /// What every run keeping its records on a GitLab branch is told.
-const LISTED: &str = "Each record is a directory on the branch holding its newest version, read with two requests and written with one commit; each kind of record is one directory, listed 100 entries a request, up to 10000 records a directory. A write racing another on the branch is refused, and GitLab answers that refusal 400: the run says the store refused it, and the next run writes again. GitLab.com's Free plan takes 100 API requests a minute; keep few records with the store's retention, or choose a database for many.";
+const LISTED: &str = "Each record is a directory of its own on the branch, read with one request and written with three; each kind of record is one directory, listed 100 records a request, up to 100000 records a directory. A write racing another on the branch is tried again. GitLab.com's Free plan takes 100 API requests a minute; keep few records with the store's retention, or choose a database for many.";
 
 /// The most bytes of a record it keeps: as many as the git-branch store's,
 /// well within the 20 MB past which GitLab takes 3 commits each 30
@@ -26,14 +32,15 @@ pub enum GitLabBranchKind {}
 impl StoreKind for GitLabBranchKind {
     const NAME: &str = "gitlab-branch";
     const DESCRIPTION: &str =
-        "Numbered versions of each record on a `herald-state` branch of a GitLab project.";
+        "One directory per record on a `herald-state` branch of a GitLab project.";
     const PERMITS: &[Permit] = &[Permit {
-        feature: "keep each record as numbered versions on the branch, each written by one commit",
+        feature: "keep each record in a directory of its own on the branch, make the branch in an empty project, and rewrite the records an earlier herald kept on it",
         platform_permission: &["`api`, with the Developer role or above"],
         why: "GitLab's scope page gives `write_repository` Git-over-HTTP and the repository files API alone, and `api` the commits API; its permissions page lets the Developer role push to a branch that is not protected",
         documented: &[
             "https://docs.gitlab.com/security/tokens/access_token_scopes/",
             "https://docs.gitlab.com/api/commits/",
+            "https://docs.gitlab.com/api/repository_files/",
             "https://docs.gitlab.com/user/permissions/",
         ],
         when: When::Always,
@@ -41,8 +48,10 @@ impl StoreKind for GitLabBranchKind {
         calls: &[
             call(Method::Get, "/projects/{}/repository/branches/{}"),
             call(Method::Get, "/projects/{}/repository/tree"),
-            call(Method::Get, "/projects/{}/repository/blobs/{}/raw"),
+            call(Method::Get, "/projects/{}/repository/files/{}"),
             call(Method::Post, "/projects/{}/repository/commits"),
+            call(Method::Get, "/projects/{}"),
+            call(Method::Post, "/api/graphql"),
         ],
     }];
     const HOSTS: &[Host] = &[Host {
@@ -53,6 +62,7 @@ impl StoreKind for GitLabBranchKind {
         "the token as `Authorization: Bearer`, and herald's `User-Agent`",
         "the project's path and the branch's name in the path",
         "each record, sealed with the store's key, and its path",
+        "a random stamp of each write",
         "a commit message naming the record's path",
     ];
 
@@ -60,10 +70,12 @@ impl StoreKind for GitLabBranchKind {
 }
 
 impl StoreOptions {
-    /// The branch these options name, reached through `opening`: its
-    /// project and API, each where given and else the run's own, and its
-    /// token.
-    async fn branch(&self, opening: &dyn Opening) -> Result<GitLabBranch, String> {
+    /// The project these options name, the API it is reached at, each where
+    /// given and else the run's own, and the token, as `opening` gives them.
+    async fn reached<'a>(
+        &'a self,
+        opening: &'a dyn Opening,
+    ) -> Result<(Cow<'a, str>, Cow<'a, str>, Secret<String>), String> {
         let repository = match &self.repository {
             Some(repository) => Cow::Borrowed(repository.as_str()),
             None => opening.var(CI_PROJECT_PATH).ok_or_else(|| {
@@ -83,12 +95,7 @@ impl StoreOptions {
                 "the gitlab-branch store needs a token that may create commits through GitLab's API",
             )
             .await?;
-        Ok(GitLabBranch::new(
-            &repository,
-            token,
-            self.branch.as_deref(),
-            &api,
-        ))
+        Ok((repository, api, token))
     }
 }
 
@@ -107,9 +114,22 @@ impl StoreConfig for StoreOptions {
         options: RecordOptions,
     ) -> Local<'s, Result<Opened<'o>, String>> {
         Box::pin(async move {
-            let branch = self.branch(opening.as_ref()).await?;
-            let http = opening.connect(branch.api())?;
-            Ok(Opened::Kept(Box::new(branch.store(http).with(options))))
+            let (repository, base, token) = self.reached(opening.as_ref()).await?;
+            let unopened = |error: &dyn fmt::Display| unopened(GitLabBranchKind::NAME, error);
+            let api = api::at(
+                Forge::GitLab,
+                &base,
+                Some(Token::Access(token)),
+                Limits::new(),
+            )
+            .map_err(|error| unopened(&error))?;
+            let http = opening.connect(api.base())?;
+            let store = Branch::new(api, &repository, self.branch.as_deref())
+                .map_err(|error| unopened(&error))?
+                .opened(http, opening.random(), options)
+                .await
+                .map_err(|error| unopened(&error))?;
+            Ok(Opened::Kept(Box::new(store)))
         })
     }
 
@@ -135,7 +155,6 @@ mod tests {
     use herald_core::RecordKind;
 
     use super::*;
-    use crate::commits::MOST_LISTED;
 
     fn secret(name: &str) -> SecretRef {
         SecretRef {
@@ -180,7 +199,7 @@ mod tests {
         assert_eq!(options.key(), Some(&secret("K")));
         assert_eq!(options.named(), vec!["T"]);
         assert_eq!(options.note(), Some(LISTED));
-        assert!(LISTED.contains(&MOST_LISTED.to_string()));
+        assert!(LISTED.contains(&Branch::MOST_LISTED.to_string()));
         assert!(options.keeps(RecordKind::Notes));
         assert_eq!(options.kept_by(RecordKind::Notes), None);
         assert!(!options.reads_posts());

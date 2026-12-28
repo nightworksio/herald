@@ -1,6 +1,6 @@
 # ADR-0005: An announcement is sent once, finished if interrupted, and kept in any of nine stores
 
-**Status:** Accepted; decisions 5 and 7 superseded in part by [ADR-0011](0011-markers-count-only-on-herald-s-own-posts-a-route-keeps-one-pin-and-a-lock-archives.md); the stores extended by [ADR-0017](0017-herald-runs-wherever-code-runs-from-one-native-binary-and-one-wasm-module.md); a read-back that fails extended by [ADR-0022](0022-a-read-back-that-fails-stops-the-step-and-pin-lookups-are-bounded.md); routes at once and session positions extended by [ADR-0025](0025-routes-and-sources-go-at-once-within-limits-and-a-session-keeps-where-it-stands.md); write attempts, the repo-variables lock and the fastly-kv tombstone made settings by [ADR-0026](0026-a-store-s-write-attempts-lock-and-tombstone-are-settings.md); the git-branch store's Forgejo counterpart, `forgejo-branch`, added by [ADR-0090](0090-a-forgejo-repository-keeps-herald-s-records-on-a-branch-as-a-github-one-does.md); its GitLab counterpart, `gitlab-branch`, added by [ADR-0103](0103-a-gitlab-project-keeps-herald-s-records-on-a-branch-as-numbered-versions-each-written-by-one-commit.md); the `d1` store, and ADR-0017's `durable-object`, reached from the CLI at the Worker's store endpoint under [ADR-0119](0119-the-cli-reaches-a-store-a-worker-keeps-through-the-worker-s-store-endpoint-with-a-store-token.md); the `repo-variables` store's GitHub App tokens added by [ADR-0118](0118-a-repo-variables-store-writes-with-a-token-herald-mints-as-a-github-app-holding-variables-write-on-the-repository-alone.md); the `git-branch` store's reads after a run's own write amended in place on 2026-12-10; DynamoDB taken out of decision 5's stores that count writes on 2026-12-11 by [ADR-0143](0143-herald-takes-lunarlight-components-behind-its-own-apis.md); decision 3's complete entry marked found again, and its expiry, amended in place on 2026-12-13 under [ADR-0128](0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md); how a branch holds herald's records amended by [ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md) on 2026-12-14
+**Status:** Accepted; decisions 5 and 7 superseded in part by [ADR-0011](0011-markers-count-only-on-herald-s-own-posts-a-route-keeps-one-pin-and-a-lock-archives.md); the stores extended by [ADR-0017](0017-herald-runs-wherever-code-runs-from-one-native-binary-and-one-wasm-module.md); a read-back that fails extended by [ADR-0022](0022-a-read-back-that-fails-stops-the-step-and-pin-lookups-are-bounded.md); routes at once and session positions extended by [ADR-0025](0025-routes-and-sources-go-at-once-within-limits-and-a-session-keeps-where-it-stands.md); write attempts, the repo-variables lock and the fastly-kv tombstone made settings by [ADR-0026](0026-a-store-s-write-attempts-lock-and-tombstone-are-settings.md); the git-branch store's Forgejo counterpart, `forgejo-branch`, added by [ADR-0090](0090-a-forgejo-repository-keeps-herald-s-records-on-a-branch-as-a-github-one-does.md); its GitLab counterpart, `gitlab-branch`, added by [ADR-0103](0103-a-gitlab-project-keeps-herald-s-records-on-a-branch-as-numbered-versions-each-written-by-one-commit.md); the `d1` store, and ADR-0017's `durable-object`, reached from the CLI at the Worker's store endpoint under [ADR-0119](0119-the-cli-reaches-a-store-a-worker-keeps-through-the-worker-s-store-endpoint-with-a-store-token.md); the `repo-variables` store's GitHub App tokens added by [ADR-0118](0118-a-repo-variables-store-writes-with-a-token-herald-mints-as-a-github-app-holding-variables-write-on-the-repository-alone.md); the `git-branch` store's reads after a run's own write amended in place on 2026-12-10; DynamoDB taken out of decision 5's stores that count writes on 2026-12-11 by [ADR-0143](0143-herald-takes-lunarlight-components-behind-its-own-apis.md); decision 3's complete entry marked found again, and its expiry, amended in place on 2026-12-13 under [ADR-0128](0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md); how a branch holds herald's records amended by [ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md) on 2026-12-14; the `git-branch` store kept in Lunarlight's branch store under [ADR-0156](0156-a-branch-keeps-herald-s-records-in-lunarlight-s-branch-store-and-herald-rewrites-what-an-earlier-herald-kept-there.md)
 **Date:** 2026-10-31
 
 ## Context
@@ -102,7 +102,7 @@ all still has the destination, and the destination holds the posts.
    | `dynamodb` | an AWS DynamoDB table | the Lambda and the CLI | conditional writes, over `Http` with SigV4 |
    | `deno-kv` | Deno KV | the Deno driver | an atomic check of versionstamps over `Kv` |
    | `markers` | the destination's own posts | every layer | the destination's own idempotency |
-   | `git-branch` | one file per record on a `herald-state` branch | Actions, and the CLI anywhere with a token that may push | a write naming the blob it replaces, which the contents API refuses once the file has changed |
+   | `git-branch` | one directory per record on a `herald-state` branch (ADR-0156) | Actions, and the CLI anywhere with a token that may push | a write naming the blob it replaces, whose stamp no other write has, which the contents API refuses once the file has changed |
    | `actions-cache` | generations of the Actions cache | Actions | creating the next generation, which the cache service refuses if it exists |
    | `repo-variables` | repository variables | Actions, with a token that may write variables or one herald mints as a GitHub App (ADR-0118) | a lock variable, whose creation the API refuses if it exists |
 
@@ -117,9 +117,9 @@ all still has the destination, and the destination holds the posts.
    (ADR-0001).
 
    The `git-branch` store makes its branch. Before its first write a run
-   reads the branch's reference through GitHub's Git references API. Where
-   there is none, it makes one commit with no parent, holding only a
-   `README.md`, and names it by creating the reference. GitHub refuses a
+   reads the branch. Where there is none, it makes one commit with no
+   parent, holding only a `README.md`, and names it by creating the
+   reference. GitHub refuses a
    reference that exists, so of two runs making the branch at once one
    names it and the other writes on that one's branch. GitHub makes no
    reference in an empty repository, so there a first commit on any branch
@@ -127,13 +127,12 @@ all still has the destination, and the destination holds the posts.
 
    GitHub may answer a read of the branch with a record as it was before
    a write it has just taken, while it checks each write against the
-   branch's head. So a run reads a record it wrote at the commit its last
-   write of that record made, and lists a directory it wrote in at the
-   newest commit it made; it reads every other record, and lists every
-   other directory, at the branch. A record another run wrote since is
-   still refused at the run's next write of it. A write that made no
-   commit, refused or not answered, sends the record's next read to the
-   branch.
+   branch's head. So where the branch answers a record as it was before the
+   run's own last write of it, the run reads the record at the commit that
+   write made, and a directory it lists holds what it wrote. A record
+   another run wrote since is still refused at the run's next write of it.
+   A write that made no commit, refused or not answered, sends the record's
+   next read to the branch.
 
    Every write to `actions-cache` uploads every record it keeps, and each
    generation counts against the cache's quota. So by default it keeps only

@@ -49,13 +49,58 @@ impl<K: Kv> KvRecords<K> {
     }
 }
 
+/// The record `kv` keeps at `key`, the token of its value's versionstamp.
+pub(crate) async fn read<K: Kv>(
+    kv: &K,
+    key: &[String],
+) -> Result<Option<Blob>, lunarlight_store::StoreError> {
+    let stamped = kv.get(key).await?;
+    Ok(stamped.map(|stamped| Blob {
+        token: stamped.versionstamp.0,
+        bytes: stamped.value,
+    }))
+}
+
+/// `bytes` written at `key` in `kv` where its value is still the one
+/// `replacing` names, or where it has none when `replacing` is `None`.
+pub(crate) async fn write<K: Kv>(
+    kv: &K,
+    key: &[String],
+    bytes: &[u8],
+    replacing: Option<&str>,
+) -> Result<Wrote, lunarlight_store::StoreError> {
+    let expected = replacing.map(|token| Versionstamp(token.to_owned()));
+    let written = kv.set_if(key, bytes.to_vec(), expected).await?;
+    Ok(if written.is_some() {
+        Wrote::Written
+    } else {
+        Wrote::Conflict
+    })
+}
+
+/// The value at `key` removed from `kv` where it is still the one
+/// `replacing` names; one already gone counts as removed.
+pub(crate) async fn remove<K: Kv>(
+    kv: &K,
+    key: &[String],
+    replacing: &str,
+) -> Result<Wrote, lunarlight_store::StoreError> {
+    if kv
+        .delete_if(key, Versionstamp(replacing.to_owned()))
+        .await?
+    {
+        return Ok(Wrote::Written);
+    }
+    Ok(if kv.get(key).await?.is_none() {
+        Wrote::Written
+    } else {
+        Wrote::Conflict
+    })
+}
+
 impl<K: Kv> RecordBackend for KvRecords<K> {
     async fn read(&self, path: &str) -> Result<Option<Blob>, StoreError> {
-        let stamped = self.kv.get(&self.key(path)).await?;
-        Ok(stamped.map(|stamped| Blob {
-            token: stamped.versionstamp.0,
-            bytes: stamped.value,
-        }))
+        Ok(read(&self.kv, &self.key(path)).await?)
     }
 
     async fn list(&self, directory: &str) -> Result<Vec<String>, StoreError> {
@@ -77,33 +122,11 @@ impl<K: Kv> RecordBackend for KvRecords<K> {
         bytes: &[u8],
         replacing: Option<&str>,
     ) -> Result<Wrote, StoreError> {
-        let expected = replacing.map(|token| Versionstamp(token.to_owned()));
-        let written = self
-            .kv
-            .set_if(&self.key(path), bytes.to_vec(), expected)
-            .await?;
-        Ok(if written.is_some() {
-            Wrote::Written
-        } else {
-            Wrote::Conflict
-        })
+        Ok(write(&self.kv, &self.key(path), bytes, replacing).await?)
     }
 
     async fn remove(&self, path: &str, replacing: &str) -> Result<Wrote, StoreError> {
-        let key = self.key(path);
-        let deleted = self
-            .kv
-            .delete_if(&key, Versionstamp(replacing.to_owned()))
-            .await?;
-        if deleted {
-            return Ok(Wrote::Written);
-        }
-        let left = self.kv.get(&key).await?;
-        Ok(if left.is_none() {
-            Wrote::Written
-        } else {
-            Wrote::Conflict
-        })
+        Ok(remove(&self.kv, &self.key(path), replacing).await?)
     }
 }
 

@@ -1,6 +1,5 @@
 use herald_core::{DestinationName, Subscription};
 use herald_ports::Subscriptions as _;
-use herald_store_git_branch::GitBranch;
 use lunarlight_secret::Secret;
 
 use super::activitypub::pkcs8;
@@ -43,17 +42,7 @@ fn followed() -> Setup {
 }
 
 fn kept(world: &World, follower: &str, pending: Option<&str>) {
-    let store = GitBranch::new(
-        "cli/cli",
-        Secret::named("GITHUB_TOKEN", "github-token"),
-        None,
-        None,
-    )
-    .store(Connection::new(world.clone()))
-    .sealed(herald_records::Seal::new(Secret::named(
-        "HERALD_STORE_KEY",
-        "store-key",
-    )));
+    let store = super::world::kept(world);
     pollster::block_on(store.subscribe(&Subscription {
         destination: DestinationName::new("fedi"),
         project: "gate".to_owned(),

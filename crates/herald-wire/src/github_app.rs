@@ -4,7 +4,6 @@
 
 use std::fmt;
 
-use herald_core::itself::USER_AGENT;
 use herald_core::{Address, Installation};
 use herald_ports::{Answered as _, Answering as _};
 use jiff::Timestamp;
@@ -252,10 +251,13 @@ pub async fn asserted<S: Signer + ?Sized>(
 pub fn reached(api: &str, token: &Secret<String>) -> Result<Api, Error> {
     let address = Address::parse(api);
     let base = address.as_ref().map_or(api, Address::written);
-    Api::at_allowing_http(Forge::GitHub, base)?
-        .identified(USER_AGENT)
-        .limits(Limits::new().answer(PARSE_LIMIT))
-        .token(Token::Access(token.clone()))
+    let limits = Limits::new().answer(PARSE_LIMIT);
+    crate::api::at(
+        Forge::GitHub,
+        base,
+        Some(Token::Access(token.clone())),
+        limits,
+    )
 }
 
 /// What the flow `asked` finds of `what` through `http`.

@@ -525,6 +525,7 @@ dependencies = [
  "lunarlight-clock",
  "lunarlight-crypto",
  "lunarlight-http",
+ "lunarlight-rand",
  "lunarlight-secret",
  "lunarlight-socket",
  "lunarlight-store",
@@ -612,9 +613,12 @@ dependencies = [
  "herald-ports",
  "jiff",
  "lunarlight-crypto",
+ "lunarlight-forge",
  "lunarlight-http",
+ "lunarlight-rand",
  "lunarlight-secret",
  "lunarlight-store",
+ "lunarlight-store-forge",
  "serde",
  "serde_json",
 ]
@@ -799,12 +803,11 @@ dependencies = [
  "herald-ports",
  "herald-records",
  "herald-wire",
- "lunarlight-crypto",
+ "lunarlight-forge",
  "lunarlight-http",
  "lunarlight-secret",
  "schemars",
  "serde",
- "serde_json",
 ]
 
 [[package]]
@@ -816,12 +819,10 @@ dependencies = [
  "herald-ports",
  "herald-records",
  "herald-wire",
- "lunarlight-crypto",
+ "lunarlight-forge",
  "lunarlight-http",
- "lunarlight-secret",
  "schemars",
  "serde",
- "serde_json",
 ]
 
 [[package]]
@@ -833,12 +834,11 @@ dependencies = [
  "herald-ports",
  "herald-records",
  "herald-wire",
- "lunarlight-crypto",
+ "lunarlight-forge",
  "lunarlight-http",
  "lunarlight-secret",
  "schemars",
  "serde",
- "serde_json",
 ]
 
 [[package]]
@@ -1612,6 +1612,18 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-store",
  "serde_json",
+]
+
+[[package]]
+name = "lunarlight-store-forge"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=cf25fa72d7467d3559c95af712a8059773f3370c#cf25fa72d7467d3559c95af712a8059773f3370c"
+dependencies = [
+ "lunarlight-encoding",
+ "lunarlight-forge",
+ "lunarlight-http",
+ "lunarlight-rand",
+ "lunarlight-store",
 ]
 
 [[package]]

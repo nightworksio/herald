@@ -1,14 +1,18 @@
+use std::fmt;
 use std::sync::Arc;
 
 use herald_core::SecretRef;
 use herald_kinds::{
     Entry, GITHUB_TOKEN, Grant, Host, Job, JobPermission, Local, Opened, Opening, Permit,
-    StoreConfig, StoreKind, When, api_checked, call,
+    StoreConfig, StoreKind, When, api_checked, call, unopened,
 };
 use herald_ports::RecordOptions;
+use herald_records::Branch;
+use herald_wire::{api, github};
+use lunarlight_forge::{Forge, Limits, Token};
 use lunarlight_http::Method;
 
-use crate::{GitBranch, StoreOptions};
+use crate::StoreOptions;
 
 /// What one listing of a kind of record holds at most.
 const LISTED: &str = "Each kind of record is one directory on the branch, listed in one answer of GitHub's Git Trees API, which GitHub cuts short past its own limit: a directory that outgrows it can no longer be listed. Keep few records with the store's retention, or choose a database for many.";
@@ -21,27 +25,36 @@ impl StoreKind for GitBranchKind {
     const NAME: &str = "git-branch";
     const DESCRIPTION: &str = "One file per record on a `herald-state` branch.";
     const PERMITS: &[Permit] = &[Permit {
-        feature: "keep each record as a file on the branch, and make the branch where it is missing",
+        feature: "keep each record as a file on the branch, make the branch where it is missing, and rewrite the records an earlier herald kept on it",
         platform_permission: &["Contents: write", "a classic token's `repo`"],
-        why: "GitHub's contents, trees, commits and references boxes name Contents: write for each write; a workflow's GITHUB_TOKEN takes it from `permissions: contents: write`",
+        why: "GitHub's contents, blobs, trees, commits and references boxes name Contents: write for each write; a workflow's GITHUB_TOKEN takes it from `permissions: contents: write`",
         documented: &[
             "https://docs.github.com/en/rest/repos/contents#create-or-update-file-contents--fine-grained-access-tokens",
             "https://docs.github.com/en/rest/repos/contents#delete-a-file--fine-grained-access-tokens",
+            "https://docs.github.com/en/rest/git/blobs#create-a-blob--fine-grained-access-tokens",
             "https://docs.github.com/en/rest/git/trees#create-a-tree--fine-grained-access-tokens",
             "https://docs.github.com/en/rest/git/commits#create-a-commit--fine-grained-access-tokens",
             "https://docs.github.com/en/rest/git/refs#create-a-reference--fine-grained-access-tokens",
+            "https://docs.github.com/en/rest/git/refs#update-a-reference--fine-grained-access-tokens",
+            "https://docs.github.com/en/graphql/guides/forming-calls-with-graphql#authenticating-with-graphql",
         ],
         when: When::Always,
         job: Job::Token(Grant::Entries(PUSHES)),
         calls: &[
+            call(Method::Get, "/repos/{}/{}/branches/*"),
             call(Method::Get, "/repos/{}/{}/contents/*"),
             call(Method::Put, "/repos/{}/{}/contents/*"),
             call(Method::Delete, "/repos/{}/{}/contents/*"),
             call(Method::Get, "/repos/{}/{}/git/trees/*"),
             call(Method::Post, "/repos/{}/{}/git/trees"),
+            call(Method::Get, "/repos/{}/{}/git/blobs/*"),
+            call(Method::Post, "/repos/{}/{}/git/blobs"),
+            call(Method::Get, "/repos/{}/{}/git/commits/*"),
             call(Method::Post, "/repos/{}/{}/git/commits"),
-            call(Method::Get, "/repos/{}/{}/git/ref/*"),
             call(Method::Post, "/repos/{}/{}/git/refs"),
+            call(Method::Patch, "/repos/{}/{}/git/refs/*"),
+            call(Method::Post, "/graphql"),
+            call(Method::Post, "/api/graphql"),
         ],
     }];
     const HOSTS: &[Host] = &[Host {
@@ -52,6 +65,7 @@ impl StoreKind for GitBranchKind {
         "the token as `Authorization: Bearer`, GitHub's `Accept` and API version headers, and herald's `User-Agent`",
         "the repository's name in the path",
         "each record, sealed with the store's key, and its path",
+        "a random stamp of each write",
         "a commit message naming the record's path",
     ];
 
@@ -113,14 +127,22 @@ impl StoreConfig for StoreOptions {
                     "the git-branch store needs a token that may push",
                 )
                 .await?;
-            let branch = GitBranch::new(
-                &repository,
-                token,
-                self.branch.as_deref(),
-                self.api.as_deref(),
-            );
-            let http = opening.connect(branch.api())?;
-            Ok(Opened::Kept(Box::new(branch.store(http).with(options))))
+            let base = github::api(self.api.as_deref());
+            let unopened = |error: &dyn fmt::Display| unopened(GitBranchKind::NAME, error);
+            let api = api::at(
+                Forge::GitHub,
+                &base,
+                Some(Token::Access(token)),
+                Limits::new(),
+            )
+            .map_err(|error| unopened(&error))?;
+            let http = opening.connect(api.base())?;
+            let store = Branch::new(api, &repository, self.branch.as_deref())
+                .map_err(|error| unopened(&error))?
+                .opened(http, opening.random(), options)
+                .await
+                .map_err(|error| unopened(&error))?;
+            Ok(Opened::Kept(Box::new(store)))
         })
     }
 }

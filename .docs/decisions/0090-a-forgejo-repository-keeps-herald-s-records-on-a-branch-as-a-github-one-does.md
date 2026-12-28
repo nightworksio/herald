@@ -1,6 +1,6 @@
 # ADR-0090: A Forgejo repository keeps herald's records on a branch, as a GitHub one does
 
-**Status:** Accepted; decision 5 superseded by [ADR-0103](0103-a-gitlab-project-keeps-herald-s-records-on-a-branch-as-numbered-versions-each-written-by-one-commit.md); how a branch holds herald's records amended by [ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md) on 2026-12-14
+**Status:** Accepted; decision 5 superseded by [ADR-0103](0103-a-gitlab-project-keeps-herald-s-records-on-a-branch-as-numbered-versions-each-written-by-one-commit.md); how a branch holds herald's records amended by [ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md) on 2026-12-14; decisions 1 to 4 amended by [ADR-0156](0156-a-branch-keeps-herald-s-records-in-lunarlight-s-branch-store-and-herald-rewrites-what-an-earlier-herald-kept-there.md): the layout, the requests, the first commit, the pages and what a refusal says
 **Date:** 2026-11-27
 
 ## Context

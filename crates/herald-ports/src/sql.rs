@@ -35,12 +35,15 @@ pub fn mended(error: &StoreError) -> String {
 }
 
 /// A key-value store or a database that did not do what it was asked, as
-/// a store that could not be reached: for its reason where it could not be
-/// reached, and for all it said where it failed otherwise.
+/// a record that could not be read where what stands there is not one it
+/// wrote, and as a store that could not be reached otherwise: for its
+/// reason where it could not be reached, and for all it said where it
+/// failed in another way.
 impl From<StoreError> for crate::StoreError {
     fn from(error: StoreError) -> Self {
         match error.failed() {
             FailedKind::Unavailable => Self::unavailable(error.reason()),
+            FailedKind::Foreign => Self::corrupt(error.reason()),
             _ => Self::unavailable(mended(&error)),
         }
     }
@@ -79,6 +82,10 @@ mod tests {
         assert_eq!(
             crate::StoreError::from(StoreError::unavailable("down")),
             crate::StoreError::unavailable("down")
+        );
+        assert_eq!(
+            crate::StoreError::from(StoreError::foreign("it holds no stamp")),
+            crate::StoreError::corrupt("it holds no stamp")
         );
         assert_eq!(
             crate::StoreError::from(StoreError::refused("no such table: t")).to_string(),
