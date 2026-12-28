@@ -170,11 +170,6 @@ impl Model {
         self.state().commit(changes);
     }
 
-    /// Takes the file at `path` away, as another writer would.
-    pub fn take(&self, path: &str) {
-        self.state().commit(vec![(path.to_owned(), None)]);
-    }
-
     /// Each file on the branch, by its path.
     pub fn files(&self) -> BTreeMap<String, Vec<u8>> {
         let state = self.state();
@@ -209,7 +204,7 @@ impl Model {
     ///
     /// Where it goes unanswered.
     pub fn answered(&self, request: &Request) -> Result<Response, HttpError> {
-        let url = request.url.expose().clone();
+        let url = request.url.expose().to_string();
         let mut state = self.state();
         let queried = url == self.graphql;
         let below = if queried {

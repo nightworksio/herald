@@ -2,6 +2,7 @@ use herald_compose::Hosting;
 use serde_json::{Value, json};
 
 use super::setup_queue::DEFAULTS;
+use super::world::forge::Holds;
 use super::world::*;
 use crate::*;
 

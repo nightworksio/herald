@@ -23,8 +23,8 @@ pub fn at(forge: Forge, base: &str, token: Option<Token>, limits: Limits) -> Res
 
 #[cfg(test)]
 mod tests {
-    use lunarlight_forge::Kind;
-    use lunarlight_http::Method;
+    use herald_testing::ScriptedHttp;
+    use lunarlight_forge::{Kind, run};
     use lunarlight_secret::Secret;
 
     use super::*;
@@ -34,7 +34,10 @@ mod tests {
     fn asked(token: Option<Token>) -> Result<String, Error> {
         let api = at(Forge::Forgejo, API, token, Limits::new().answer(7))?;
         assert_eq!(api.read_within().most_answer(), 7);
-        Ok(api.request(Method::Get, "/version")?.to_string())
+        let scripted = ScriptedHttp::new(Vec::new());
+        let reading = api.repository("o/r")?.branch("b")?;
+        pollster::block_on(run(reading, &scripted)).unwrap_err();
+        Ok(scripted.requests()[0].to_string())
     }
 
     #[test]
@@ -42,7 +45,7 @@ mod tests {
         let named = Token::Access(Secret::named("TOKEN", "t0ken-value"));
         let carrying = asked(Some(named)).unwrap();
         assert!(
-            carrying.starts_with("GET http://forge.example/api/v1/version\n"),
+            carrying.starts_with("GET http://forge.example/api/v1/repos/o/r/branches/b\n"),
             "{carrying}"
         );
         assert!(

@@ -1,6 +1,5 @@
 use herald_core::{DestinationName, Subscription};
 use herald_ports::Subscriptions as _;
-use lunarlight_secret::Secret;
 
 use super::activitypub::pkcs8;
 use super::world::*;
