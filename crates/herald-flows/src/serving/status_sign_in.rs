@@ -9,12 +9,11 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use herald_config::StatusSignIn;
-use herald_core::{allowed, challenge, form_field, media, status};
+use herald_core::{challenge, form_field, media, status};
 use herald_kinds::Unpolled;
 use herald_kinds::{Authorizing, Device, Exchanging, Polled, Viewer, Viewing};
 use herald_pages::{
-    DEVICE, DONE, Held, Linked, PENDING_PURPOSE, Pending, REDIRECT, SIGNED_IN, Viewed, carried,
-    ended, named,
+    Held, Linked, PENDING_PURPOSE, Pending, SIGNED_IN, Viewed, carried, ended, named,
 };
 use herald_ports::{
     Activity as _, Base, LinkKeys as _, OperatorToken, Store, opened_with, sealed_with, signature,
@@ -27,13 +26,10 @@ use lunarlight_http::Http;
 use lunarlight_rand::Random;
 use lunarlight_secret::{DynSecrets, Secret, same};
 
-use super::replies::{Answered, LOCATION, missing, refusal, replied, unmethodical};
-use super::{Inbound, Serving};
+use super::replies::{Answered, LOCATION, refusal, replied};
+use super::{Inbound, Route, Serving};
 use crate::budget::Budgeted;
 use crate::status_link::{NAME, kept_key, unread};
-
-/// The paths the sign-in is served at, under the server's base.
-pub(super) const PATHS: [&str; 4] = [DEVICE, DONE, REDIRECT, SIGNED_IN];
 
 /// How many random bytes a key, a state, a verifier or a form's token is
 /// drawn from.
@@ -106,22 +102,19 @@ struct Reached<'s, H> {
     secrets: &'s dyn DynSecrets,
 }
 
-/// The reply to `inbound` at `path`, one of [`PATHS`], where the page is
-/// read by `sign_in`.
+/// The reply to `inbound`, which came by `route`, where the page is read by
+/// `sign_in`.
 pub(super) async fn signing<S: Store, C: Clock, G: Signer + Sealer + Random, V, H: Http, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     sign_in: &StatusSignIn,
-    path: &str,
+    route: Route,
     inbound: &Inbound<'_>,
 ) -> Answered {
-    match (inbound.method, path) {
-        ("POST", DEVICE) if sign_in.device => device(serving, sign_in, inbound).await,
-        ("POST", DONE) if sign_in.device => done(serving, sign_in, inbound).await,
-        ("GET", REDIRECT) if sign_in.redirect => redirect(serving, sign_in).await,
-        ("GET", SIGNED_IN) if sign_in.redirect => called_back(serving, sign_in, inbound).await,
-        (_, DEVICE | DONE) if sign_in.device => unmethodical(allowed::POST),
-        (_, REDIRECT | SIGNED_IN) if sign_in.redirect => unmethodical(allowed::GET),
-        _ => missing("such page"),
+    match route {
+        Route::SignInByDevice => device(serving, sign_in, inbound).await,
+        Route::SignInDone => done(serving, sign_in, inbound).await,
+        Route::SignInByRedirect => redirect(serving, sign_in).await,
+        _ => called_back(serving, sign_in, inbound).await,
     }
 }
 

@@ -20,6 +20,7 @@ use herald_testing::{FakeClock, FakeMacs, FakeSecrets, FakeVerifier, ScriptedSoc
 use lunarlight_clock::Timer;
 use lunarlight_http::{Headers, Http, HttpError, Request, Response, UnansweredKind};
 use lunarlight_socket::Received;
+use send_wrapper::SendWrapper;
 use serde_json::{Value, json};
 use tokio::sync::Notify;
 
@@ -235,10 +236,10 @@ impl Timer for Sleeping {
 /// the sessions said.
 struct Taken<'a> {
     most: usize,
-    held: Cell<usize>,
-    jobs: RefCell<VecDeque<Job>>,
+    held: SendWrapper<Cell<usize>>,
+    jobs: Mutex<VecDeque<Job>>,
     arrived: Notify,
-    hear: &'a dyn Fn(String),
+    hear: SendWrapper<&'a dyn Fn(String)>,
 }
 
 impl Taker for Taken<'_> {
@@ -249,7 +250,7 @@ impl Taker for Taken<'_> {
     }
 
     fn fill(&self, (): (), job: Job) {
-        self.jobs.borrow_mut().push_back(job);
+        self.jobs.lock().unwrap().push_back(job);
         self.arrived.notify_one();
     }
 
@@ -342,10 +343,10 @@ impl World {
         };
         let taken = Taken {
             most: jobs,
-            held: Cell::new(0),
-            jobs: RefCell::default(),
+            held: SendWrapper::new(Cell::new(0)),
+            jobs: Mutex::default(),
             arrived: Notify::new(),
-            hear: &hear,
+            hear: SendWrapper::new(&hear),
         };
         let holding = Sessions::new(&serving, &taken, &Sleeping);
         let mut sessions = pin!(holding.held(&self.sockets));
@@ -354,7 +355,7 @@ impl World {
             FuturesUnordered::new();
         let until = async {
             loop {
-                let jobs: Vec<Job> = taken.jobs.borrow_mut().drain(..).collect();
+                let jobs: Vec<Job> = taken.jobs.lock().unwrap().drain(..).collect();
                 for job in jobs {
                     running.push(Box::pin(work(&serving, job, "test")));
                 }

@@ -32,6 +32,7 @@ use lunarlight_clock::Clock as _;
 use lunarlight_redact::Learned;
 use lunarlight_secret::Secret;
 use same_file::Handle;
+use send_wrapper::SendWrapper;
 
 mod actions_policy;
 mod announce;
@@ -852,7 +853,7 @@ async fn polling(
     .await?;
     let began = SystemClock.now();
     let swept = {
-        let live = RefCell::new(&mut *out);
+        let live = SendWrapper::new(RefCell::new(&mut *out));
         composed
             .poll_heard(&|swept: &Swept| live.borrow_mut().all(polled_as(swept, printed)))
             .await

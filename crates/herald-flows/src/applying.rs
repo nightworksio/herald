@@ -114,7 +114,7 @@ pub struct Applying<'a, H, T> {
     /// What waits between asks.
     pub timer: &'a T,
     /// Where the operator is shown how to sign in.
-    pub told: &'a dyn Fn(SigningIn<'_>),
+    pub told: &'a (dyn Fn(SigningIn<'_>) + Sync),
 }
 
 /// The rules `rule` names: that one, where it plans re-runs, or every rule

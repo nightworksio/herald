@@ -5,13 +5,13 @@
 //! deleted; and an ended one refused (ADR-0110).
 
 use herald_core::{ApproveToken, ApproveTokenKey, PressAnswer};
-use herald_flows::{Answered, Inbound, Serving, Webhooks, answer};
+use herald_flows::{Answered, Inbound, Serving, Webhooks};
 use herald_records::MemoryKeyring;
 use herald_testing::FakeVerifier;
 use lunarlight_crypto::Sealing;
 
 use super::*;
-use crate::harness::keys_in;
+use crate::harness::{answer, keys_in};
 
 mod failing;
 

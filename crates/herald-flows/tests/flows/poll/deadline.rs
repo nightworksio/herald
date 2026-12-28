@@ -3,7 +3,7 @@
 //! stops; a poll keeps what each project last announced once, and tells
 //! each source as it finishes (ADR-0133).
 
-use std::cell::RefCell;
+use std::sync::Mutex;
 
 use herald_core::RunKind;
 use herald_flows::{Budget, Entries, Missed, Recorded, RefusalCounts, Requests, Swept, poll_heard};
@@ -50,15 +50,15 @@ fn polled_with(
         signer: &FakeMacs,
         budget,
     };
-    let heard = RefCell::new(Vec::new());
+    let heard = Mutex::new(Vec::new());
     let mut swept = pollster::block_on(poll_heard(
         (config, &connected, &ports),
         &herald_testing::FakeVerifier,
         "r1",
-        &|swept: &Swept| heard.borrow_mut().push(swept.clone()),
+        &|swept: &Swept| heard.lock().unwrap().push(swept.clone()),
     ));
     assert_eq!(
-        heard.into_inner(),
+        heard.into_inner().unwrap(),
         swept,
         "each sweep is heard as it is done"
     );

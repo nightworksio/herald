@@ -10,12 +10,15 @@ authors.workspace = true
 publish.workspace = true
 
 [dependencies]
+herald-app.workspace = true
+herald-compose.workspace = true
 herald-environment.workspace = true
 herald-native.workspace = true
 futures-util.workspace = true
 herald-core.workspace = true
 herald-flows.workspace = true
 herald-ports.workspace = true
+http.workspace = true
 http-body-util = "0.1"
 hyper = { version = "1", features = ["http1", "server"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
@@ -23,13 +26,14 @@ jiff.workspace = true
 lunarlight-clock.workspace = true
 lunarlight-crypto.workspace = true
 lunarlight-http.workspace = true
-lunarlight-rand.workspace = true
+lunarlight-moth.workspace = true
+lunarlight-rand = { workspace = true, features = ["system"] }
 lunarlight-secret.workspace = true
 lunarlight-socket.workspace = true
+send_wrapper.workspace = true
 tokio = { workspace = true, features = ["macros", "net", "rt", "sync", "time"] }
 
 [dev-dependencies]
-herald-compose.workspace = true
 herald-config.workspace = true
 herald-pages.workspace = true
 herald-records.workspace = true

@@ -4,24 +4,22 @@
 //! records with, run in the Worker's own database, and every reply
 //! uncached (ADR-0119).
 
-use herald_core::{allowed, bearer, media, status};
+use herald_core::{bearer, media, status};
 use herald_pages::HEADERS;
-use herald_records::Served;
 
-use super::replies::{Answered, headed, refusal, replied, unmethodical};
+use super::replies::{Answered, headed, missing, refusal, replied};
 use super::{Inbound, Serving};
 
-/// The reply to `inbound` at the store endpoint, over `served`.
+/// The reply to `inbound` at the store endpoint, over the database this run
+/// serves.
 pub(super) async fn kept<S, C, G, V, H, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
-    served: Served<'_>,
     inbound: &Inbound<'_>,
 ) -> Answered {
-    let answered = if inbound.method != "POST" {
-        unmethodical(allowed::POST)
-    } else if !presented(serving, inbound) {
-        unpresented()
-    } else {
+    let Some(served) = serving.served else {
+        return missing("store");
+    };
+    let answered = if presented(serving, inbound) {
         match served.answer(inbound.body).await {
             Ok(body) => replied(status::OK, media::JSON, body),
             Err(unserved) => refusal(
@@ -29,6 +27,8 @@ pub(super) async fn kept<S, C, G, V, H, P, K>(
                 format!("the store ran nothing: {unserved}"),
             ),
         }
+    } else {
+        unpresented()
     };
     headed(answered, &HEADERS)
 }

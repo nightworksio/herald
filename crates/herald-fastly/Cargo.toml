@@ -11,6 +11,7 @@ publish.workspace = true
 
 [target.'cfg(all(target_arch = "wasm32", target_os = "wasi"))'.dependencies]
 fastly = "0.13"
+herald-app.workspace = true
 herald-compose.workspace = true
 herald-core.workspace = true
 herald-flows.workspace = true

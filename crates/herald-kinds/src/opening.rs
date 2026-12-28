@@ -48,16 +48,16 @@ pub trait Opening: Send + Sync {
     fn secrets(&self) -> &dyn DynSecrets;
 
     /// The time.
-    fn clock(&self) -> Box<dyn Clock>;
+    fn clock(&self) -> Box<dyn Clock + Send>;
 
     /// A nonce no other run or job takes (ADR-0005).
     fn nonce(&self) -> String;
 
     /// The database at `at`.
-    fn sql<'a>(&'a self, at: SqlAt<'a>) -> Local<'a, Result<Box<dyn DynSql>, String>>;
+    fn sql<'a>(&'a self, at: SqlAt<'a>) -> Local<'a, Result<Box<dyn DynSql + Send>, String>>;
 
     /// The key-value store at `at`.
-    fn kv<'a>(&'a self, at: KvAt<'a>) -> Local<'a, Result<Box<dyn DynKv>, String>>;
+    fn kv<'a>(&'a self, at: KvAt<'a>) -> Local<'a, Result<Box<dyn DynKv + Send>, String>>;
 
     /// The secret `name`, which the store needs as `why` says.
     fn secret<'a>(
@@ -111,7 +111,7 @@ pub trait Opening: Send + Sync {
 /// A store, opened.
 pub enum Opened<'a> {
     /// It keeps its records itself.
-    Kept(Box<dyn DynStore + 'a>),
+    Kept(Box<dyn DynStore + Send + 'a>),
     /// It reads the routes' own posts, as each run connects them.
     Posts,
 }

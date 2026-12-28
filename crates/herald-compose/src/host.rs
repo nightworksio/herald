@@ -19,21 +19,21 @@ use lunarlight_store::{
 
 /// What a platform gives herald: its ports, its variables, and the
 /// databases it offers.
-pub trait Host: Sync {
+pub trait Host: Send + Sync {
     /// What reaches one base URL, or every public address.
-    type Http: Http + Clone;
+    type Http: Http + Clone + Send + 'static;
     /// Where secrets are read.
-    type Secrets: Secrets;
+    type Secrets: Secrets + Send;
     /// The time.
-    type Clock: Clock + Clone;
+    type Clock: Clock + Clone + Send + 'static;
     /// What signs, seals and draws random bytes.
-    type Signer: Signer + Sealer + Random + Clone;
+    type Signer: Signer + Sealer + Random + Clone + Send;
     /// What verifies.
-    type Verifier: Verifier;
+    type Verifier: Verifier + Send;
     /// A database the platform offers.
-    type Sql: Sql;
+    type Sql: Sql + Send + 'static;
     /// A key-value store the platform offers.
-    type Kv: Kv;
+    type Kv: Kv + Send + 'static;
 
     /// What reaches `base`, within `outbound`'s bounds, through its proxy
     /// and trusting its roots.

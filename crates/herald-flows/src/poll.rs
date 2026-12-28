@@ -574,7 +574,13 @@ pub async fn poll<S: Store, C: Clock, G: Signer + Sealer + Random, H: Http>(
 
 /// [`poll`], each sweep heard by `heard` as soon as it is done, so a run
 /// stopped part-way has told what it did (ADR-0133).
-pub async fn poll_heard<S: Store, C: Clock, G: Signer + Sealer + Random, H: Http, F: Fn(&Swept)>(
+pub async fn poll_heard<
+    S: Store,
+    C: Clock,
+    G: Signer + Sealer + Random,
+    H: Http,
+    F: Fn(&Swept) + Sync,
+>(
     (config, connected, ports): (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     verifier: &dyn DynVerifier,
     run: &str,
@@ -677,7 +683,7 @@ pub(crate) async fn polled<
     C: Clock,
     G: Signer + Sealer + Random,
     H: Http,
-    F: Fn(&Swept),
+    F: Fn(&Swept) + Sync,
 >(
     config: &Config,
     connected: &Connected<H>,
@@ -694,27 +700,23 @@ pub(crate) async fn polled<
     released.iter().for_each(heard);
     let minted = |source: &PreparedSource| !unminted.contains_key(&source.name);
     let at_once = at_once(ports.store, config.run.sources).get();
-    let owners: Vec<(&SourceName, Result<members::Owning, Vec<Swept>>)> = stream::iter(
-        connected
-            .sources
-            .iter()
-            .filter(|(source, _)| minted(source))
-            .filter_map(|(source, http)| match &source.poll {
-                Polling::Many(expand) => Some((source, expand, http)),
-                Polling::One(_) | Polling::Pull(_) | Polling::Unpolled => None,
-            })
-            .map(|(source, expand, http)| async move {
-                (
-                    &source.name,
-                    members::reconciled(flow, (source, expand.as_ref(), http)).await,
-                )
-            }),
-    )
-    .buffered(at_once)
-    .collect()
-    .await;
+    let owning: Vec<_> = connected
+        .sources
+        .iter()
+        .filter(|(source, _)| minted(source))
+        .filter_map(|(source, http)| match &source.poll {
+            Polling::Many(expand) => Some((source, expand, http)),
+            Polling::One(_) | Polling::Pull(_) | Polling::Unpolled => None,
+        })
+        .map(|(source, expand, http)| async move {
+            (
+                &source.name,
+                members::reconciled(flow, (source, expand.as_ref(), http)).await,
+            )
+        })
+        .collect();
     let mut owners: BTreeMap<&SourceName, Result<members::Owning, Vec<Swept>>> =
-        owners.into_iter().collect();
+        stream::iter(owning).buffered(at_once).collect().await;
     let mut claims = Claims::of(config);
     let mut rounds = Vec::new();
     for (source, http) in &connected.sources {
@@ -750,8 +752,9 @@ pub(crate) async fn polled<
         }
     }
     let claims = &claims;
-    let swept: Vec<Vec<Swept>> =
-        stream::iter(rounds.into_iter().map(|(source, http, round)| async move {
+    let sweeping: Vec<_> = rounds
+        .into_iter()
+        .map(|(source, http, round)| async move {
             match round {
                 Round::One(reader, cursor) => {
                     let one: Vec<Swept> = sweep(flow, (source, *cursor), reader, http, run)
@@ -777,10 +780,9 @@ pub(crate) async fn polled<
                     stopped
                 }
             }
-        }))
-        .buffered(at_once)
-        .collect()
-        .await;
+        })
+        .collect();
+    let swept: Vec<Vec<Swept>> = stream::iter(sweeping).buffered(at_once).collect().await;
     released.extend(swept.into_iter().flatten());
     released
 }

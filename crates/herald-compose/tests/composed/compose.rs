@@ -22,12 +22,12 @@ use std::future::{Future, ready};
 use std::sync::{Arc, Mutex};
 
 use answering::Answering;
-use herald_compose::{
-    Composed, Host, HostRequest, KvAt, Left, Opener, ServingOn, SqlAt, Through, reached,
-};
+use herald_compose::{Composed, Host, KvAt, Left, Opener, ServingOn, SqlAt, Through, reached};
 use herald_config::{Config, Uses, load};
 use herald_core::DestinationName;
-use herald_flows::{Admission, Did, Housekept, Inbound, Job, Stop, Sweep, Taker, Worked};
+use herald_flows::{
+    Admission, Did, Housekept, Inbound, Job, Round, Route, Stop, Sweep, Taker, Worked,
+};
 use herald_kinds::{Opening, StoreKind};
 use herald_ports::{Base, Heard, Outbound};
 use herald_testing::{
@@ -452,7 +452,8 @@ fn a_composed_herald_answers_polls_and_keeps_house_with_keys_kept_either_way() {
             body: &[],
             peer: None,
         };
-        let answered = pollster::block_on(composed.answer(&health, Admission::Once));
+        let answered =
+            pollster::block_on(composed.answer((Route::Up, &[]), &health, Admission::Once));
         assert_eq!(answered.reply.status, 200);
         assert!(answered.left.is_none());
         assert_eq!(pollster::block_on(composed.poll()), Vec::new());
@@ -603,7 +604,8 @@ fn a_composed_herald_works_over_every_store_with_keys_kept_either_way() {
                 body: &[],
                 peer: None,
             };
-            let answered = pollster::block_on(composed.answer(&health, Admission::Once));
+            let answered =
+                pollster::block_on(composed.answer((Route::Up, &[]), &health, Admission::Once));
             assert_eq!(answered.reply.status, 200, "{store}");
             assert_eq!(pollster::block_on(composed.poll()), Vec::new(), "{store}");
             let housekept = pollster::block_on(composed.housekeep());
@@ -651,61 +653,31 @@ fn a_composed_herald_works_over_every_store_with_keys_kept_either_way() {
     );
 }
 
-fn asked(method: &str, target: &str, authorization: Option<&str>) -> HostRequest {
-    HostRequest {
-        method: method.to_owned(),
-        target: target.to_owned(),
-        headers: authorization
-            .map(|value| ("Authorization".to_owned(), value.to_owned()))
-            .into_iter()
-            .collect(),
-        body: Vec::new(),
-    }
-}
-
 #[test]
-fn a_request_is_answered_or_runs_the_round_it_holds_the_secret_for() {
-    let unset = pollster::block_on(Composed::new(
-        Hosting::default(),
-        config("kind = \"deno-kv\""),
-        NODE,
-        Uses::Serves,
-        "test",
-    ))
-    .unwrap();
-    let reach = |composed: &Composed<'_, Hosting>, asked: &HostRequest| {
-        pollster::block_on(composed.reached(asked))
+fn a_round_runs_for_a_request_that_holds_its_secret() {
+    let composed = |secrets: FakeSecrets| {
+        let host = Hosting {
+            secrets,
+            ..Hosting::default()
+        };
+        let config = config("kind = \"deno-kv\"");
+        pollster::block_on(Composed::new(host, config, NODE, Uses::Serves, "test")).unwrap()
     };
-    let health = reach(&unset, &asked("GET", "/healthz?x=1", None));
-    assert_eq!(health.reply.status, 200);
-    assert_eq!(health.said, Vec::<String>::new());
-    let round = asked("POST", "/round/poll", Some("Bearer s3cret"));
-    assert_eq!(reach(&unset, &round).reply.status, 401);
-    let host = Hosting {
-        secrets: FakeSecrets::default().with("HERALD_ROUND_SECRET", "s3cret"),
-        ..Hosting::default()
-    };
-    let composed = pollster::block_on(Composed::new(
-        host,
-        config("kind = \"deno-kv\""),
-        NODE,
-        Uses::Serves,
-        "test",
-    ))
-    .unwrap();
-    let unheld = reach(&composed, &asked("POST", "/round/poll", None));
+    let held = Some("Bearer s3cret");
+    let unset = composed(FakeSecrets::default());
+    let refused = pollster::block_on(unset.round(Round::Poll, held));
+    assert_eq!(refused.reply.status, 401);
+    let composed = composed(FakeSecrets::default().with("HERALD_ROUND_SECRET", "s3cret"));
+    let unheld = pollster::block_on(composed.round(Round::Poll, None));
     assert_eq!(
         (unheld.reply.status, unheld.refused.as_deref()),
         (401, Some(herald_flows::round::unasked().as_str()))
     );
-    for round in ["poll", "report", "merge", "housekeep"] {
-        let held = reach(
-            &composed,
-            &asked("POST", &format!("/round/{round}"), Some("Bearer s3cret")),
-        );
-        assert_eq!(held.reply.status, 200, "{round}");
-        assert_eq!(held.reply.body, b"the round ran");
-        assert!(held.left.is_none());
+    for round in Round::ALL {
+        let ran = pollster::block_on(composed.round(round, held));
+        assert_eq!(ran.reply.status, 200, "{round:?}");
+        assert_eq!(ran.reply.body, b"the round ran");
+        assert!(ran.left.is_none());
     }
 }
 
@@ -744,25 +716,31 @@ body = "{{ event.body }}"
     };
     let composed =
         pollster::block_on(Composed::new(host, config, NODE, Uses::Serves, "test")).unwrap();
-    let mut inbox = asked("POST", "/inbox", None);
-    let unaddressed = pollster::block_on(composed.reached(&inbox));
-    assert_eq!(unaddressed.reply.status, 404);
-    inbox
-        .headers
-        .push(("host".to_owned(), "herald.example".to_owned()));
-    let addressed = pollster::block_on(composed.reached(&inbox));
-    assert_eq!(addressed.reply.status, 401);
+    let status = |headers: &[(&str, &str)]| {
+        let inbox = Inbound {
+            method: "POST",
+            path: "/inbox",
+            query: None,
+            headers,
+            body: &[],
+            peer: None,
+        };
+        let by = (Route::SharedInbox, [].as_slice());
+        let answered = pollster::block_on(composed.answer(by, &inbox, Admission::Once));
+        answered.reply.status
+    };
+    assert_eq!(status(&[]), 404);
+    assert_eq!(status(&[("host", "herald.example")]), 401);
 }
 
 #[test]
-fn a_body_or_work_past_the_server_s_limits_is_refused_and_its_delivery_released() {
+fn work_past_the_server_s_limit_is_refused_and_its_delivery_released() {
     let text = format!(
         r#"version = 1
 [store]
 kind = "deno-kv"
 [server]
 jobs = 1
-body = "1KiB"
 [destinations.chat]
 kind = "slack"
 token = {{ secret = "TOKEN" }}
@@ -807,16 +785,9 @@ body = "{{{{ event.body }}}}"
             body: body.as_bytes(),
             peer: None,
         };
-        pollster::block_on(composed.answer(&inbound, Admission::Once))
+        let by = (Route::EventPosted, ["herald"].as_slice());
+        pollster::block_on(composed.answer(by, &inbound, Admission::Once))
     };
-    let large = post(&"0".repeat(1025));
-    assert_eq!(
-        (large.reply.status, large.reply.body.as_slice()),
-        (413, b"herald does not take this request".as_slice())
-    );
-    let most = post(&format!("{:<1024}", event("0")));
-    assert_eq!(most.reply.status, 202);
-    drop(most);
     let first = post(&event("1"));
     assert_eq!(first.reply.status, 202);
     assert!(first.left.is_some());

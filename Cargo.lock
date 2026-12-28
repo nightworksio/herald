@@ -1054,6 +1054,7 @@ version = "0.3.1"
 dependencies = [
  "clap",
  "futures-util",
+ "herald-app",
  "herald-aws",
  "herald-compose",
  "herald-config",
@@ -1080,6 +1081,7 @@ dependencies = [
  "herald-store-sqlite",
  "herald-testing",
  "herald-wire",
+ "http",
  "jiff",
  "lunarlight-activitypub",
  "lunarlight-aws",
@@ -1106,11 +1108,27 @@ dependencies = [
  "rpassword",
  "same-file",
  "schemars",
+ "send_wrapper",
  "serde",
  "serde_json",
  "tempfile",
  "tokio",
  "toml",
+]
+
+[[package]]
+name = "herald-app"
+version = "0.3.1"
+dependencies = [
+ "herald-compose",
+ "herald-config",
+ "herald-core",
+ "herald-flows",
+ "http",
+ "lunarlight-moth",
+ "lunarlight-rand",
+ "lunarlight-webhook",
+ "pollster",
 ]
 
 [[package]]
@@ -1477,6 +1495,7 @@ name = "herald-fastly"
 version = "0.3.1"
 dependencies = [
  "fastly",
+ "herald-app",
  "herald-compose",
  "herald-config",
  "herald-core",
@@ -1553,6 +1572,7 @@ dependencies = [
  "lunarlight-store",
  "lunarlight-webhook",
  "pollster",
+ "send_wrapper",
  "serde_json",
  "tokio",
 ]
@@ -1757,6 +1777,7 @@ name = "herald-server"
 version = "0.3.1"
 dependencies = [
  "futures-util",
+ "herald-app",
  "herald-compose",
  "herald-config",
  "herald-core",
@@ -1767,6 +1788,7 @@ dependencies = [
  "herald-ports",
  "herald-records",
  "herald-testing",
+ "http",
  "http-body-util",
  "hyper",
  "hyper-util",
@@ -1774,10 +1796,12 @@ dependencies = [
  "lunarlight-clock",
  "lunarlight-crypto",
  "lunarlight-http",
+ "lunarlight-moth",
  "lunarlight-pace",
  "lunarlight-rand",
  "lunarlight-secret",
  "lunarlight-socket",
+ "send_wrapper",
  "serde_json",
  "tokio",
 ]
@@ -2128,6 +2152,7 @@ dependencies = [
 name = "herald-wasi"
 version = "0.3.1"
 dependencies = [
+ "herald-app",
  "herald-compose",
  "herald-config",
  "herald-core",
@@ -2139,6 +2164,7 @@ dependencies = [
  "herald-records",
  "herald-spin",
  "herald-testing",
+ "http",
  "jiff",
  "lunarlight-clock",
  "lunarlight-egress",
@@ -2158,6 +2184,7 @@ dependencies = [
 name = "herald-wasm"
 version = "0.3.1"
 dependencies = [
+ "herald-app",
  "herald-compose",
  "herald-config",
  "herald-core",
@@ -3049,6 +3076,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-exposition"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=feb8b30e03449b38de7371e1b68e8df810b31e30#feb8b30e03449b38de7371e1b68e8df810b31e30"
+dependencies = [
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-lines",
+ "lunarlight-said",
+]
+
+[[package]]
 name = "lunarlight-feed"
 version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?rev=feb8b30e03449b38de7371e1b68e8df810b31e30#feb8b30e03449b38de7371e1b68e8df810b31e30"
@@ -3129,10 +3167,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-gzip"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=feb8b30e03449b38de7371e1b68e8df810b31e30#feb8b30e03449b38de7371e1b68e8df810b31e30"
+dependencies = [
+ "lunarlight-said",
+]
+
+[[package]]
 name = "lunarlight-http"
 version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?rev=feb8b30e03449b38de7371e1b68e8df810b31e30#feb8b30e03449b38de7371e1b68e8df810b31e30"
 dependencies = [
+ "http",
  "jiff",
  "lunarlight-clock",
  "lunarlight-encoding",
@@ -3265,6 +3312,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-moth"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=feb8b30e03449b38de7371e1b68e8df810b31e30#feb8b30e03449b38de7371e1b68e8df810b31e30"
+dependencies = [
+ "http",
+ "lunarlight-clock",
+ "lunarlight-encoding",
+ "lunarlight-gzip",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-port",
+ "lunarlight-rand",
+ "lunarlight-redact",
+ "lunarlight-said",
+ "lunarlight-secret",
+ "lunarlight-shown",
+ "lunarlight-trace",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "lunarlight-named"
 version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?rev=feb8b30e03449b38de7371e1b68e8df810b31e30#feb8b30e03449b38de7371e1b68e8df810b31e30"
@@ -3386,6 +3455,7 @@ dependencies = [
  "lunarlight-named",
  "lunarlight-rand",
  "lunarlight-secret",
+ "lunarlight-trace",
  "regex",
  "serde",
  "serde_json",
@@ -3660,6 +3730,22 @@ dependencies = [
  "lunarlight-calendar",
  "lunarlight-lines",
  "lunarlight-said",
+]
+
+[[package]]
+name = "lunarlight-trace"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=feb8b30e03449b38de7371e1b68e8df810b31e30#feb8b30e03449b38de7371e1b68e8df810b31e30"
+dependencies = [
+ "lunarlight-bytes",
+ "lunarlight-clock",
+ "lunarlight-encoding",
+ "lunarlight-exposition",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "serde_json",
 ]
 
 [[package]]

@@ -33,7 +33,6 @@ mod signing;
 mod steps;
 mod stored;
 
-pub(crate) use stored::HAND_OVER;
 mod telling;
 
 /// Why a press that signs in is refused on a host that reads no write
@@ -56,7 +55,7 @@ enum ReviewApprover {
 }
 
 /// What makes a connection reaching only one base.
-pub(crate) type Connect<'a, H> = &'a dyn Fn(Base<'_>) -> Result<H, String>;
+pub(crate) type Connect<'a, H> = &'a (dyn Fn(Base<'_>) -> Result<H, String> + Sync);
 
 /// What a press that signs in at the forge reaches beside a run's own
 /// connections: the host's secrets, and a connection made for each base.

@@ -227,7 +227,8 @@ impl World {
             serve(&serving, listener, &self.sockets, limits, heard, stop),
         )
         .await
-        .expect("the server stopped within its bound");
+        .expect("the server stopped within its bound")
+        .unwrap();
     }
 }
 
@@ -236,7 +237,6 @@ fn limits() -> Limits<'static> {
         jobs: 4,
         queue: 4,
         connections: 4,
-        body: 1 << 20,
         poll: None,
         housekeep: None,
         keys: Duration::from_secs(3_600),
@@ -375,21 +375,18 @@ async fn an_answer_of_herald_s_api_carries_its_signature_and_digest() {
 
 #[tokio::test]
 async fn a_body_larger_than_the_limit_is_refused() {
-    let world = World::new(Gate::default()).await;
+    let small = config_with("[server]\nbody = \"1KiB\"\n");
+    let world = World::with(small, Gate::default()).await;
     let (listener, address) = listening().await;
     let stop = Notify::new();
     let client = async {
-        let answer = asked(address, &posted("/inbox", &[], b"0123456789")).await;
+        let answer = asked(address, &posted("/inbox", &[], &[b'0'; 1025])).await;
         stop.notify_one();
         answer
     };
-    let small = Limits {
-        body: 4,
-        ..limits()
-    };
     let (answer, ()) = tokio::join!(
         client,
-        world.serve(listener, small, &|_| {}, stop.notified())
+        world.serve(listener, limits(), &|_| {}, stop.notified())
     );
     assert!(answer.starts_with("HTTP/1.1 413 "), "{answer}");
 }

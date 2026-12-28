@@ -1,8 +1,8 @@
 //! `herald server` (ADR-0002, layer 3): the HTTP endpoint every native
 //! driver serves.
 //!
-//! [`serve`] answers each request through [`herald_flows::answer`] on one
-//! task: forge webhooks, commands, herald's ActivityPub actors and their
+//! [`serve`] answers each request through herald's application (ADR-0155) on
+//! one task: forge webhooks, commands, herald's ActivityPub actors and their
 //! inboxes, and health. The work a request or a command a session carries
 //! leaves runs once it is answered, at most [`Limits::jobs`] at once, with
 //! as many again waiting. A request is read and verified before its work
@@ -12,7 +12,6 @@
 //! One round of each kind runs at a time. Sources are polled, threads kept and
 //! keys forgotten on the config's schedule. TLS is a reverse proxy's.
 
-use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::convert::Infallible;
 use std::future::Future;
@@ -21,39 +20,46 @@ use std::net::{IpAddr, SocketAddr};
 use std::ops::ControlFlow;
 use std::pin::{Pin, pin};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use futures_util::future::OptionFuture;
 use futures_util::stream::{FuturesUnordered, StreamExt};
+use herald_app::{Application, Reached};
+use herald_compose::Answer;
 use herald_core::DestinationName;
 use herald_core::{media, status};
 use herald_flows::{
-    Answered, Housekept, Inbound, Job, MergeQueueRead, Round, Running, Serving, Sessions, Stop,
-    Swept, Worked, answer, housekeep, merge_round, next_due, poll, refusal, release_due, report,
-    round, unplaced, unworked, work,
+    Answered, Housekept, Job, MergeQueueRead, Round, Running, Serving, Sessions, Stop, Swept,
+    Worked, answer, housekeep, merge_round, next_due, poll, refusal, release_due, report, round,
+    unplaced, unworked, work,
 };
 use herald_native::TokioTimer as Waiting;
 use herald_ports::{Keyring, Store};
-use http_body_util::{BodyExt, Full, Limited};
+use http::Method;
+use http_body_util::{BodyExt, Full};
 use hyper::body::{Bytes, Incoming};
-use hyper::header::{AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue, RETRY_AFTER};
 use hyper::server::conn::http1;
 use hyper::service::service_fn;
-use hyper::{Method, StatusCode};
 use hyper_util::rt::{TokioIo, TokioTimer};
 use lunarlight_clock::Clock;
 use lunarlight_crypto::{Sealer, Signer, Verifier};
 use lunarlight_http::Http;
-use lunarlight_rand::Random;
+use lunarlight_moth::{Peer, RouteError, Unread};
+use lunarlight_rand::{Random, SystemRandom};
 use lunarlight_secret::Secret;
 use lunarlight_socket::WebSockets;
+use send_wrapper::SendWrapper;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::Notify;
+use tokio::sync::{Notify, mpsc, oneshot};
 use tokio::time::{Instant, Interval, MissedTickBehavior, interval_at, sleep_until};
 
+use crate::asks::awaited;
+pub use crate::asks::{Ask, Asked, Asks, Work};
 use crate::sessions::Queued;
 
+mod asks;
 mod sessions;
 
 /// The name the server takes its leases under.
@@ -104,8 +110,6 @@ pub struct Limits<'a> {
     pub queue: usize,
     /// How many connections are held at once; the next waits to be taken.
     pub connections: usize,
-    /// The most bytes a request's body may hold.
-    pub body: usize,
     /// How often sources are polled, where they are.
     pub poll: Option<Duration>,
     /// How often threads are kept, where they are.
@@ -202,37 +206,47 @@ impl Listener for TcpListener {
 /// The work requests left, waiting to run, and the places held for the
 /// work of requests still being answered.
 struct Queue {
-    jobs: RefCell<VecDeque<Job>>,
-    held: Cell<usize>,
+    waiting: Mutex<Waits>,
     most: usize,
     queued: Notify,
+}
+
+/// What a queue holds: the work waiting, and how many places are held.
+#[derive(Default)]
+struct Waits {
+    jobs: VecDeque<Job>,
+    held: usize,
 }
 
 impl Queue {
     fn new(most: usize) -> Self {
         Self {
-            jobs: RefCell::new(VecDeque::new()),
-            held: Cell::new(0),
+            waiting: Mutex::default(),
             most,
             queued: Notify::new(),
         }
     }
 
+    fn waits(&self) -> MutexGuard<'_, Waits> {
+        self.waiting.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     /// A place for one more piece of work, where the queue has one.
     fn hold(&self) -> Option<Held<'_>> {
-        if self.jobs.borrow().len() + self.held.get() >= self.most {
+        let mut waits = self.waits();
+        if waits.jobs.len().saturating_add(waits.held) >= self.most {
             return None;
         }
-        self.held.set(self.held.get() + 1);
+        waits.held = waits.held.saturating_add(1);
         Some(Held(self))
     }
 
     fn next(&self) -> Option<Job> {
-        self.jobs.borrow_mut().pop_front()
+        self.waits().jobs.pop_front()
     }
 
     fn left(&self) -> Vec<Job> {
-        self.jobs.borrow_mut().drain(..).collect()
+        self.waits().jobs.drain(..).collect()
     }
 }
 
@@ -241,62 +255,152 @@ struct Held<'a>(&'a Queue);
 
 impl Held<'_> {
     fn fill(self, job: Job) {
-        self.0.jobs.borrow_mut().push_back(job);
+        self.0.waits().jobs.push_back(job);
         self.0.queued.notify_one();
     }
 }
 
 impl Drop for Held<'_> {
     fn drop(&mut self) {
-        self.0.held.set(self.0.held.get().saturating_sub(1));
+        let mut waits = self.0.waits();
+        waits.held = waits.held.saturating_sub(1);
     }
 }
 
-fn replied(status: u16, kind: &'static str, body: Vec<u8>) -> hyper::Response<Full<Bytes>> {
-    let mut response = hyper::Response::new(Full::new(Bytes::from(body)));
-    *response.status_mut() =
-        StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
-    response
-        .headers_mut()
-        .insert(CONTENT_TYPE, HeaderValue::from_static(kind));
-    response
+/// A round a host's own timer asked for, and what hears that it ran.
+type Timed = (Round, oneshot::Sender<()>);
+
+/// What each connection's request is answered through: herald's
+/// application, and where the host's own timers have their rounds run.
+struct Answering<'a> {
+    app: Application<Asks>,
+    timed: mpsc::UnboundedSender<Timed>,
+    limits: Limits<'a>,
+    heard: &'a dyn Fn(Heard),
 }
 
-/// The reply `answered` gives, a refusal's reason said through `rounds`.
-fn sent(rounds: &Rounds<'_>, answered: Answered) -> hyper::Response<Full<Bytes>> {
-    if let Some(reason) = answered.refused {
-        (rounds.heard)(Heard::Refused(reason));
-    }
-    let mut response = replied(
-        answered.reply.status,
-        answered.reply.kind,
-        answered.reply.body,
-    );
-    if let Some(after) = answered.reply.retry_after {
-        response
-            .headers_mut()
-            .insert(RETRY_AFTER, HeaderValue::from(after));
-    }
-    let carried = answered.reply.headers.iter().filter_map(|(name, value)| {
-        Some((
-            HeaderName::from_bytes(name.as_bytes()).ok()?,
-            HeaderValue::from_str(value).ok()?,
-        ))
-    });
-    response.headers_mut().extend(carried);
-    response
+/// `response`, as hyper sends it.
+fn sent(response: http::Response<Vec<u8>>) -> hyper::Response<Full<Bytes>> {
+    response.map(|body| Full::new(Bytes::from(body)))
 }
 
-/// The reply to `request` from `peer`, its work left waiting in `queue`: a
-/// request that may leave work is answered 503 where the queue has no place
-/// for it.
-async fn answered<S, C, G, V, H, P, K>(
-    serving: &Serving<'_, S, C, G, V, H, P, K>,
+/// The reply to `request` from `peer`, a refusal's reason said through
+/// `heard`: a round the host's timers ask for, run, the refusal of a path
+/// outside the host's prefix, or what herald's application answers.
+async fn answered(
+    answering: &Answering<'_>,
     (request, peer): (hyper::Request<Incoming>, Option<IpAddr>),
+) -> Result<hyper::Response<Full<Bytes>>, Infallible> {
+    let (mut parts, body) = request.into_parts();
+    let app = &answering.app;
+    let reached = match timed(answering, &mut parts).await {
+        ControlFlow::Break(answer) => Reached::from(answer),
+        ControlFlow::Continue(()) => {
+            if let Some(peer) = peer {
+                parts.extensions.insert(Peer::new(peer));
+            }
+            let most = app.most_body();
+            match tokio::time::timeout(answering.limits.read, collected(body, most)).await {
+                Ok(Some(body)) => app.answer(http::Request::from_parts(parts, body)).await,
+                Ok(None) => {
+                    app.unread(http::Request::from_parts(parts, ()), Unread::Broken)
+                        .await
+                }
+                Err(_) => {
+                    app.unread(http::Request::from_parts(parts, ()), Unread::Late)
+                        .await
+                }
+            }
+        }
+    };
+    if let Some(reason) = reached.refused {
+        (answering.heard)(Heard::Refused(reason));
+    }
+    Ok(sent(reached.response))
+}
+
+/// What ends the request of `parts` before herald's application sees it,
+/// where the host's own timers ask for rounds: a round they ask for, run,
+/// or the refusal of a path outside the host's prefix, which is taken off
+/// any other.
+async fn timed(answering: &Answering<'_>, parts: &mut http::request::Parts) -> ControlFlow<Answer> {
+    let Some(timers) = answering.limits.timers else {
+        return ControlFlow::Continue(());
+    };
+    if parts.method == Method::POST
+        && let Some(round) = timers.round(parts.uri.path())
+    {
+        let (ran, done) = oneshot::channel();
+        drop(answering.timed.send((round, ran)));
+        return ControlFlow::Break(match done.await {
+            Ok(()) => round::ran_as(media::JSON, timers.reply).into(),
+            Err(_) => refusal(
+                status::UNAVAILABLE,
+                "the server stopped before the round ran",
+            )
+            .into(),
+        });
+    }
+    let within = timers.within(parts.uri.path()).and_then(|path| {
+        let query = parts.uri.query().map(|query| format!("?{query}"));
+        format!("{path}{}", query.unwrap_or_default()).parse().ok()
+    });
+    match within {
+        Some(uri) => {
+            parts.uri = uri;
+            ControlFlow::Continue(())
+        }
+        None => ControlFlow::Break(
+            refusal(status::NOT_FOUND, "its path lies outside the host's prefix").into(),
+        ),
+    }
+}
+
+/// The bytes of `body`, read no further than the frame that takes them past
+/// `most`, or none where it broke off.
+async fn collected(mut body: Incoming, most: usize) -> Option<Vec<u8>> {
+    let mut read = Vec::new();
+    while read.len() <= most
+        && let Some(frame) = body.frame().await
+    {
+        if let Ok(data) = frame.ok()?.into_data() {
+            read.extend_from_slice(&data);
+        }
+    }
+    Some(read)
+}
+
+/// What the server's task answers `ask`, given up where its connection is
+/// gone.
+async fn taken<S, C, G, V, H, P, K>(
+    serving: &Serving<'_, S, C, G, V, H, P, K>,
+    ask: Ask,
     queue: &Queue,
     limits: Limits<'_>,
     rounds: &Rounds<'_>,
-) -> Result<hyper::Response<Full<Bytes>>, Infallible>
+) where
+    S: Store,
+    C: Clock,
+    G: Signer + Sealer + Random,
+    V: Verifier,
+    H: Http,
+    P: Http,
+    K: Keyring,
+{
+    let done = done(serving, ask.work, queue, limits, rounds);
+    awaited(ask.answer, async { done.await.into() }).await;
+}
+
+/// The answer to `work`, a request's work left waiting in `queue`: a request
+/// that may leave work is answered 503 where the queue has no place for it,
+/// and a round asked for without its secret is refused.
+async fn done<S, C, G, V, H, P, K>(
+    serving: &Serving<'_, S, C, G, V, H, P, K>,
+    work: Work,
+    queue: &Queue,
+    limits: Limits<'_>,
+    rounds: &Rounds<'_>,
+) -> Answered
 where
     S: Store,
     C: Clock,
@@ -306,49 +410,40 @@ where
     P: Http,
     K: Keyring,
 {
-    let path = match routed(serving, &request, limits, rounds).await {
-        ControlFlow::Continue(path) => path,
-        ControlFlow::Break(response) => return Ok(response),
-    };
-    let (parts, body) = request.into_parts();
-    let body = match collected(body, limits).await {
-        ControlFlow::Continue(body) => body,
-        ControlFlow::Break(refused) => return Ok(sent(rounds, refused)),
-    };
-    let headers = header_pairs(&parts.headers);
-    let borrowed: Vec<(&str, &str)> = headers
-        .iter()
-        .map(|(name, value)| (name.as_str(), value.as_str()))
-        .collect();
-    let inbound = Inbound {
-        method: parts.method.as_str(),
-        path: &path,
-        query: parts.uri.query(),
-        headers: &borrowed,
-        body: &body,
-        peer,
-    };
-    let mut answered = answer(serving, &inbound).await;
-    if let Some(job) = answered.job.take() {
-        let Some(held) = queue.hold() else {
-            return Ok(sent(rounds, unplaced(serving, &job).await));
-        };
-        held.fill(job);
+    match work {
+        Work::Request(asked) => {
+            asked
+                .through(async |by, inbound| {
+                    let mut answered = answer(serving, by, inbound).await;
+                    if let Some(job) = answered.job.take() {
+                        let Some(held) = queue.hold() else {
+                            return unplaced(serving, &job).await;
+                        };
+                        held.fill(job);
+                    }
+                    answered
+                })
+                .await
+        }
+        Work::Round(_, authorization)
+            if !Round::allowed(authorization.as_deref(), limits.secret) =>
+        {
+            refusal(status::UNAUTHORIZED, round::unasked())
+        }
+        Work::Round(round, _) => {
+            rounds.ran(serving, round).await;
+            round::ran()
+        }
     }
-    Ok(sent(rounds, answered))
 }
 
-/// The path herald answers `request` at, or else the reply that ends it:
-/// a round the host's timers or a request carrying the round's secret ask
-/// for, run, or the refusal of a path outside the host's prefix or of a
-/// round asked for without its secret.
-async fn routed<S, C, G, V, H, P, K>(
+/// The round a host's own timer asked for run, and the timer told, given up
+/// where the timer's connection is gone.
+async fn timed_round<S, C, G, V, H, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
-    request: &hyper::Request<Incoming>,
-    limits: Limits<'_>,
+    (round, ran): Timed,
     rounds: &Rounds<'_>,
-) -> ControlFlow<hyper::Response<Full<Bytes>>, String>
-where
+) where
     S: Store,
     C: Clock,
     G: Signer + Sealer + Random,
@@ -356,88 +451,7 @@ where
     H: Http,
     K: Keyring,
 {
-    let posted = request.method() == Method::POST;
-    if let Some(timers) = limits.timers
-        && posted
-        && let Some(round) = timers.round(request.uri().path())
-    {
-        rounds.ran(serving, round).await;
-        return ControlFlow::Break(replied(
-            status::OK,
-            media::JSON,
-            timers.reply.as_bytes().to_vec(),
-        ));
-    }
-    let path = match limits.timers {
-        Some(timers) => match timers.within(request.uri().path()) {
-            Some(path) => path.to_owned(),
-            None => {
-                return ControlFlow::Break(sent(
-                    rounds,
-                    refusal(status::NOT_FOUND, "its path lies outside the host's prefix"),
-                ));
-            }
-        },
-        None => request.uri().path().to_owned(),
-    };
-    if let Some(round) = herald_flows::under(&serving.config.server.base, &path)
-        .and_then(|under| Round::named(request.method().as_str(), under))
-    {
-        let authorization = request
-            .headers()
-            .get(AUTHORIZATION)
-            .and_then(|value| value.to_str().ok());
-        if !Round::allowed(authorization, limits.secret) {
-            return ControlFlow::Break(sent(
-                rounds,
-                refusal(status::UNAUTHORIZED, round::unasked()),
-            ));
-        }
-        rounds.ran(serving, round).await;
-        return ControlFlow::Break(replied(
-            status::OK,
-            media::TEXT,
-            round::RAN.as_bytes().to_vec(),
-        ));
-    }
-    ControlFlow::Continue(path)
-}
-
-/// The bytes of `body`, read within `limits.read` and `limits.body`, or
-/// else the refusal of a body sent too slowly or too large.
-async fn collected(body: Incoming, limits: Limits<'_>) -> ControlFlow<Answered, Bytes> {
-    let Ok(read) =
-        tokio::time::timeout(limits.read, Limited::new(body, limits.body).collect()).await
-    else {
-        return ControlFlow::Break(refusal(
-            status::REQUEST_TIMEOUT,
-            "its body was not sent in time",
-        ));
-    };
-    let Ok(collected) = read else {
-        return ControlFlow::Break(refusal(
-            status::CONTENT_TOO_LARGE,
-            format!(
-                "its body is larger than [server] body, {} bytes, or could not be read",
-                limits.body
-            ),
-        ));
-    };
-    ControlFlow::Continue(collected.to_bytes())
-}
-
-/// Each header of `headers` written in visible ASCII, as its name and
-/// value.
-fn header_pairs(headers: &HeaderMap) -> Vec<(String, String)> {
-    headers
-        .iter()
-        .filter_map(|(name, value)| {
-            value
-                .to_str()
-                .ok()
-                .map(|value| (name.as_str().to_owned(), value.to_owned()))
-        })
-        .collect()
+    awaited(ran, rounds.ran(serving, round)).await;
 }
 
 /// Which rounds are running, so that one of each kind runs at a time, and
@@ -597,26 +611,14 @@ impl<'a> Rounds<'a> {
     }
 }
 
-/// The one request `stream` from `peer` carries, answered, within
-/// `limits.held`.
-async fn connection<S, C, G, V, H, P, K, T>(
-    serving: &Serving<'_, S, C, G, V, H, P, K>,
+/// The one request `stream` from `peer` carries, answered as `answering`
+/// answers it, within its limits.
+async fn connection<T: AsyncRead + AsyncWrite + Unpin>(
+    answering: &Answering<'_>,
     (stream, peer): (T, Option<IpAddr>),
-    queue: &Queue,
-    limits: Limits<'_>,
-    rounds: &Rounds<'_>,
-) where
-    T: AsyncRead + AsyncWrite + Unpin,
-    S: Store,
-    C: Clock,
-    G: Signer + Sealer + Random,
-    V: Verifier,
-    H: Http,
-    P: Http,
-    K: Keyring,
-{
-    let service =
-        service_fn(move |request| answered(serving, (request, peer), queue, limits, rounds));
+) {
+    let limits = answering.limits;
+    let service = service_fn(move |request| answered(answering, (request, peer)));
     let served = http1::Builder::new()
         .timer(TokioTimer::new())
         .header_read_timeout(limits.read)
@@ -653,6 +655,9 @@ async fn round(rounds: &mut Option<Interval>) {
     }
 }
 
+/// What is being answered at once: requests and rounds asked for.
+type Answers<'a> = FuturesUnordered<Pin<Box<dyn Future<Output = ()> + 'a>>>;
+
 /// The work running at once: jobs and rounds, each with what it did to say.
 type Underway<'a> = FuturesUnordered<Pin<Box<dyn Future<Output = Option<Heard>> + 'a>>>;
 
@@ -660,6 +665,10 @@ type Underway<'a> = FuturesUnordered<Pin<Box<dyn Future<Output = Option<Heard>> 
 /// `limits`, each thing worth saying handed to `heard`, until `stop`
 /// completes. Then no request is taken, the work waiting is released to be
 /// delivered again (ADR-0013), and the work running is finished.
+///
+/// # Errors
+///
+/// Where `[server] base` is no path routes lie under.
 pub async fn serve<S, C, G, V, H, P, K, L, So>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     listener: L,
@@ -667,7 +676,8 @@ pub async fn serve<S, C, G, V, H, P, K, L, So>(
     limits: Limits<'_>,
     heard: &dyn Fn(Heard),
     stop: impl Future<Output = ()>,
-) where
+) -> Result<(), RouteError>
+where
     L: Listener,
     So: WebSockets,
     S: Store,
@@ -678,12 +688,21 @@ pub async fn serve<S, C, G, V, H, P, K, L, So>(
     P: Http,
     K: Keyring,
 {
+    let (asks, mut asked) = Asks::new();
+    let (timed, mut timers) = mpsc::unbounded_channel::<Timed>();
+    let answering = Answering {
+        app: Application::new(serving.config, asks, serving.served.is_some(), SystemRandom)?,
+        timed,
+        limits,
+        heard,
+    };
     if let Ok(address) = listener.address() {
         heard(Heard::Listening(address));
     }
     let rounding = Rounds::new(heard);
     let queue = Queue::new(limits.queue);
     let mut connections = FuturesUnordered::new();
+    let mut answers: Answers<'_> = FuturesUnordered::new();
     let mut running: Underway<'_> = FuturesUnordered::new();
     let mut polls = rounds(limits.poll);
     let mut chores = rounds(limits.housekeep);
@@ -691,7 +710,7 @@ pub async fn serve<S, C, G, V, H, P, K, L, So>(
     let mut stop = pin!(stop);
     let queued = Queued {
         queue: &queue,
-        heard,
+        heard: SendWrapper::new(heard),
     };
     let holding = Sessions::new(serving, &queued, &Waiting);
     let mut sessions = pin!(holding.held(sockets));
@@ -704,7 +723,7 @@ pub async fn serve<S, C, G, V, H, P, K, L, So>(
         tokio::select! {
             () = &mut stop => break,
             accepted = listener.take(), if connections.len() < limits.connections => match accepted {
-                Ok((stream, peer)) => connections.push(connection(serving, (stream, peer), &queue, limits, &rounding)),
+                Ok((stream, peer)) => connections.push(connection(&answering, (stream, peer))),
                 Err(error) => {
                     heard(Heard::Unaccepted(error.to_string()));
                     tokio::time::sleep(limits.accept_pause).await;
@@ -713,6 +732,9 @@ pub async fn serve<S, C, G, V, H, P, K, L, So>(
             () = queue.queued.notified() => {}
             () = &mut sessions, if held => held = false,
             Some(()) = connections.next(), if !connections.is_empty() => {}
+            Some(ask) = asked.recv() => answers.push(Box::pin(taken(serving, ask, &queue, limits, &rounding))),
+            Some((round, ran)) = timers.recv() => answers.push(Box::pin(timed_round(serving, (round, ran), &rounding))),
+            Some(()) = answers.next(), if !answers.is_empty() => {}
             Some(done) = running.next(), if !running.is_empty() => {
                 if let Some(said) = done {
                     heard(said);
@@ -739,7 +761,9 @@ pub async fn serve<S, C, G, V, H, P, K, L, So>(
         }
     }
     drop(connections);
+    drop(answers);
     wound_down(serving, &queue, running, heard).await;
+    Ok(())
 }
 
 /// The work waiting in `queue` started, while fewer than `jobs` run.

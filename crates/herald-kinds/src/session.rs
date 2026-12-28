@@ -56,7 +56,7 @@ pub enum Effect {
 /// A session a destination holds where it carries commands without posting
 /// them to herald: what it does as it hears, kept apart from the sockets,
 /// requests and waits that carry it (ADR-0016, ADR-0017).
-pub trait Session: Send {
+pub trait Session: Send + Sync {
     /// How it connects now.
     fn connect(&mut self) -> Connect;
 

@@ -13,13 +13,18 @@ use herald_native::{NativeSockets, TokioTimer};
 use herald_ports::{Keyring, Store};
 use herald_server::{Heard, HostTimers, Limits, serve};
 use lunarlight_secret::Secret;
+use send_wrapper::SendWrapper;
 
 use super::output::Logged;
 use super::stores::composed;
 use super::{Connect, DONE, LISTEN, worded};
 
-/// A server's work: listening, and what it says of what it hears.
-struct Listening<'a, 'o, F> {
+/// A server's work, done on the one thread that started it: its listener,
+/// its connections and what it says are that thread's alone.
+struct Listening<'a, 'o, F>(SendWrapper<Listens<'a, 'o, F>>);
+
+/// What a server listens with, and what it says of what it hears.
+struct Listens<'a, 'o, F> {
     sockets: NativeSockets,
     listener: tokio::net::TcpListener,
     timers: Option<HostTimers<'a>>,
@@ -31,11 +36,21 @@ struct Listening<'a, 'o, F> {
 impl<H: Host, F: Future<Output = Result<(), String>>> Through<H> for Listening<'_, '_, F> {
     type Done = Result<u8, Lines>;
 
-    async fn through<S: Store, K: Keyring>(
+    fn through<S: Store, K: Keyring>(
         self,
         serving: &ServingOn<'_, H, S, K>,
         _: &str,
-    ) -> Self::Done {
+    ) -> impl Future<Output = Self::Done> + Send {
+        SendWrapper::new(self.0.take().serving::<H, S, K>(serving))
+    }
+}
+
+impl<F: Future<Output = Result<(), String>>> Listens<'_, '_, F> {
+    /// The server, until the run is stopped.
+    async fn serving<H: Host, S: Store, K: Keyring>(
+        self,
+        serving: &ServingOn<'_, H, S, K>,
+    ) -> Result<u8, Lines> {
         let config = serving.config;
         let server = &config.server;
         let period = |every: Option<jiff::SignedDuration>| {
@@ -45,7 +60,6 @@ impl<H: Host, F: Future<Output = Result<(), String>>> Through<H> for Listening<'
             jobs: server.jobs,
             queue: server.queue,
             connections: server.connections,
-            body: server.body,
             poll: period(config.schedule.poll),
             housekeep: period(config.schedule.housekeep),
             keys: period(Some(server.keys_refreshed)).unwrap_or_default(),
@@ -63,7 +77,9 @@ impl<H: Host, F: Future<Output = Result<(), String>>> Through<H> for Listening<'
                 *unheard.borrow_mut() = Some(why);
             }
         };
-        serve(serving, self.listener, &self.sockets, limits, &heard, stop).await;
+        serve(serving, self.listener, &self.sockets, limits, &heard, stop)
+            .await
+            .map_err(|error| error.to_string())?;
         unheard
             .into_inner()
             .map_or(Ok(DONE), |why| Err(Lines::from(why)))
@@ -172,13 +188,13 @@ pub(crate) async fn serving(
     let listener = tokio::net::TcpListener::bind(&address)
         .await
         .map_err(|error| format!("herald could not listen on {address}: {error}"))?;
-    let listening = Listening {
+    let listening = Listening(SendWrapper::new(Listens {
         sockets,
         listener,
         timers,
         secret,
         out: RefCell::new(out),
         stop,
-    };
+    }));
     composed.serve(listening, &TokioTimer).await
 }

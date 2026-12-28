@@ -490,7 +490,7 @@ impl Reach for Push {
         false
     }
 
-    fn posts<'a>(&'a self, _: &'a dyn DynHttp) -> Box<dyn DynMarkers + 'a> {
+    fn posts<'a>(&'a self, _: &'a dyn DynHttp) -> Box<dyn DynMarkers + Send + 'a> {
         Box::new(UnreadPosts(UNREAD))
     }
 

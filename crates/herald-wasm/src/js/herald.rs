@@ -1,15 +1,18 @@
 use std::borrow::Cow;
 use std::rc::Rc;
+use std::sync::Arc;
 
-use herald_compose::{Artefact, Composed, Host as _, Hosting, asked_query, public_address, told};
+use herald_app::{Application, HostRequest};
+use herald_compose::{Artefact, Composed, Host as _, Hosting, public_address, told};
 use herald_config::{Files, Reach, Server, UNCONTAINED, Unread, Uses, Within, load_with};
-use herald_flows::{Admission, Inbound};
+use herald_flows::Admission;
 use js_sys::{Array, Function, Promise, Uint8Array};
 use lunarlight_store_durable_object::DurableObject;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::future_to_promise;
 
 use super::bindings::HostObject;
+use super::crypto::WorkerCrypto;
 use super::host::JsHost;
 use super::sessions::{JsSockets, JsTaker, JsTimer};
 use super::{bytes, member, object, pair_array, pairs, strings, strings_of};
@@ -32,16 +35,17 @@ pub fn answer(storage: JsValue, asked: &JsValue) -> JsValue {
 
 use herald_config::CONFIG;
 
-/// herald composed on a JavaScript host.
+/// herald composed on a JavaScript host, and its application.
 #[wasm_bindgen]
 pub struct Herald {
-    composed: Rc<Composed<'static, JsHost>>,
+    app: Rc<Application<Composed<'static, JsHost>>>,
+    composed: Arc<Composed<'static, JsHost>>,
 }
 
 #[cfg(test)]
 impl Herald {
-    pub(crate) fn composed(&self) -> Rc<Composed<'static, JsHost>> {
-        Rc::clone(&self.composed)
+    pub(crate) fn composed(&self) -> Arc<Composed<'static, JsHost>> {
+        Arc::clone(&self.composed)
     }
 }
 
@@ -163,71 +167,71 @@ impl Herald {
         let composed = Composed::new(host, loaded, hosting, Uses::Serves, hosting.name())
             .await
             .map_err(|error| JsError::new(&error.to_string()))?;
+        let config = composed.config().clone();
+        let keeps = composed.keeps();
+        let app = Application::new(&config, composed, keeps, WorkerCrypto::default())
+            .map_err(|error| JsError::new(&error.to_string()))?;
         Ok(Self {
-            composed: Rc::new(composed),
+            composed: Arc::clone(app.engine()),
+            app: Rc::new(app),
         })
     }
 
     /// The answer to `request`, `{ method, path, query?, headers, body }`,
-    /// its delivery admitted again where `again`: `{ status, kind, body,
-    /// retryAfter?, headers, work?, refused?, said, wake }`, `headers` each
-    /// other header as a `[name, value]` pair, `work` settling to what the
+    /// its delivery admitted again where `again`: `{ status, body, headers,
+    /// work?, refused?, said, wake }`, `headers` each header as a
+    /// `[name, value]` pair, `work` settling to what the
     /// work it leaves did, in words, `said` what a round it asked for did,
     /// and `wake` whether the host's alarm is to take the steps of the
     /// merge queues a webhook woke, by [`Herald::wake`] (ADR-0087).
     pub fn answer(&self, request: JsValue, again: bool) -> Promise {
-        let composed = Rc::clone(&self.composed);
+        let (app, composed) = (Rc::clone(&self.app), Arc::clone(&self.composed));
         future_to_promise(async move {
-            let method = member(&request, "method").as_string().unwrap_or_default();
             let path = member(&request, "path").as_string().unwrap_or_default();
-            let query = asked_query(member(&request, "query").as_string());
-            let headers = pairs(&member(&request, "headers"));
-            let headers: Vec<(&str, &str)> = headers
-                .iter()
-                .map(|(name, value)| (name.as_str(), value.as_str()))
-                .collect();
-            let body = bytes(&member(&request, "body"));
-            let inbound = Inbound {
-                method: &method,
-                path: &path,
-                query: query.as_deref(),
-                headers: &headers,
-                body: &body,
-                peer: None,
-            };
-            let admission = if again {
-                Admission::Again
-            } else {
-                Admission::Once
-            };
-            let answered = composed.answer(&inbound, admission).await;
-            let work = answered.left.map_or(JsValue::UNDEFINED, |left| {
-                let composed = Rc::clone(&composed);
+            let query = member(&request, "query").as_string();
+            let reached = app
+                .reach(HostRequest {
+                    method: member(&request, "method").as_string().unwrap_or_default(),
+                    target: query.map_or_else(|| path.clone(), |query| format!("{path}?{query}")),
+                    headers: pairs(&member(&request, "headers")),
+                    body: bytes(&member(&request, "body")),
+                    peer: None,
+                    admission: if again {
+                        Admission::Again
+                    } else {
+                        Admission::Once
+                    },
+                })
+                .await;
+            let refused = reached
+                .refused
+                .as_deref()
+                .and_then(|reason| composed.log().written(&told::refused(reason)))
+                .map_or(JsValue::UNDEFINED, JsValue::from);
+            let said = strings(&composed.log().lines(reached.said));
+            let work = reached.left.map_or(JsValue::UNDEFINED, |left| {
                 future_to_promise(async move {
                     let worked = told::worked(&composed.work(left).await);
                     Ok(strings(&composed.log().lines(worked)).into())
                 })
                 .into()
             });
-            let reply = answered.reply;
-            let refused = answered
-                .refused
-                .as_deref()
-                .and_then(|reason| composed.log().written(&told::refused(reason)))
-                .map_or(JsValue::UNDEFINED, JsValue::from);
+            let (parts, body) = reached.response.into_parts();
+            let headers: Vec<(String, String)> = parts
+                .headers
+                .iter()
+                .filter_map(|(name, value)| {
+                    Some((name.as_str().to_owned(), value.to_str().ok()?.to_owned()))
+                })
+                .collect();
             Ok(object(&[
-                ("status", reply.status.into()),
-                ("kind", reply.kind.into()),
-                ("body", Uint8Array::from(reply.body.as_slice()).into()),
-                (
-                    "retryAfter",
-                    reply.retry_after.map_or(JsValue::UNDEFINED, JsValue::from),
-                ),
-                ("headers", pair_array(&reply.headers).into()),
+                ("status", parts.status.as_u16().into()),
+                ("body", Uint8Array::from(body.as_slice()).into()),
+                ("headers", pair_array(&headers).into()),
                 ("work", work),
                 ("refused", refused),
-                ("said", strings(&composed.log().lines(answered.said)).into()),
-                ("wake", answered.wake.into()),
+                ("said", said.into()),
+                ("wake", reached.wake.into()),
             ]))
         })
     }
@@ -291,14 +295,14 @@ impl Herald {
     /// settles once every session has stopped, and rejects where the egress
     /// cannot be made.
     pub fn hold(&self, connect: Function) -> Promise {
-        let composed = Rc::clone(&self.composed);
+        let composed = Arc::clone(&self.composed);
         future_to_promise(async move {
             let config = composed.config();
             let silence = std::time::Duration::try_from(config.server.silence).unwrap_or_default();
             let sockets = JsSockets::under(config.session_domains(), silence, connect)
                 .map_err(|unkept| JsValue::from_str(&unkept.to_string()))?;
             let taker = JsTaker {
-                composed: Rc::clone(&composed),
+                composed: Arc::clone(&composed),
             };
             composed.hold(&sockets, &taker, &JsTimer).await;
             Ok(JsValue::UNDEFINED)
@@ -308,7 +312,7 @@ impl Herald {
     /// Every source polled, and then a merge round, settling to what each
     /// did, in words.
     pub fn poll(&self) -> Promise {
-        let composed = Rc::clone(&self.composed);
+        let composed = Arc::clone(&self.composed);
         future_to_promise(async move {
             let swept = composed.poll().await;
             let stepped = composed.merge().await;
@@ -322,7 +326,7 @@ impl Herald {
 
     /// A merge round, settling to what it did, in words (ADR-0087).
     pub fn merge(&self) -> Promise {
-        let composed = Rc::clone(&self.composed);
+        let composed = Arc::clone(&self.composed);
         future_to_promise(async move {
             let stepped = composed.merge().await;
             let said = composed.log().lines(stepped.iter().flat_map(told::stepped));
@@ -333,7 +337,7 @@ impl Herald {
     /// The steps of the merge queues webhooks woke, as the host's alarm
     /// takes them, settling to what it did, in words (ADR-0087).
     pub fn wake(&self) -> Promise {
-        let composed = Rc::clone(&self.composed);
+        let composed = Arc::clone(&self.composed);
         future_to_promise(async move {
             let stepped = composed.wake().await;
             let said = composed.log().lines(stepped.iter().flat_map(told::stepped));
@@ -344,7 +348,7 @@ impl Herald {
     /// The store's housekeeping done, and the keys read longest ago
     /// forgotten, settling to what it did, in words.
     pub fn housekeep(&self) -> Promise {
-        let composed = Rc::clone(&self.composed);
+        let composed = Arc::clone(&self.composed);
         future_to_promise(async move {
             let kept = told::kept(&composed.housekeep().await);
             Ok(strings(&composed.log().lines(kept)).into())

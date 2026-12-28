@@ -21,12 +21,6 @@ use crate::serving::{
 use crate::verification::{Checking, Posting, Rejected, Verified, admitted, verified};
 use crate::vouching::vouched;
 
-/// Where requests carrying commands are posted, before the destination's
-/// name.
-pub(crate) const INTERACTIONS: &str = "/interactions/";
-/// Where a server pushes transactions, before the destination's name.
-pub(crate) const MATRIX: &str = "/matrix/";
-
 fn job(destination: &DestinationName, asked: Vec<(Asked, Replying)>) -> Job {
     Job::Interact {
         destination: destination.clone(),
@@ -61,7 +55,7 @@ fn json_reply(said: Said) -> Answered {
     replied(said.status, media::JSON, said.body)
 }
 
-/// A request to `endpoint` for the destination `name`, at `rest` after its
+/// A request to `endpoint` for the destination `name`, at `path` after its
 /// name: verified as its kind names, by the bearer token vouching for it or
 /// by the scheme and secret it signs with, admitted once, and answered as it
 /// reads.
@@ -75,9 +69,8 @@ pub(crate) async fn commanded<
     K: Keyring,
 >(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
-    endpoint: Endpoint,
-    name: &str,
-    rest: &str,
+    (endpoint, name): (Endpoint, &str),
+    path: &[&str],
     inbound: &Inbound<'_>,
 ) -> Answered {
     let destination = DestinationName::new(name);
@@ -124,16 +117,11 @@ pub(crate) async fn commanded<
             }
         }
     };
-    let path: Vec<&str> = if rest.is_empty() {
-        Vec::new()
-    } else {
-        rest.split('/').collect()
-    };
     let read = interacting.read(
         &destination,
         Post {
-            method: inbound.method,
-            path: &path,
+            method: inbound.asked(),
+            path,
             body: inbound.body,
             vouched: vouched.as_ref(),
         },

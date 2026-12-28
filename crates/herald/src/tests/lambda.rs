@@ -60,8 +60,8 @@ fn webhook() -> Value {
     })
 }
 
-fn replied(reply: &herald_flows::Reply) -> Value {
-    serde_json::from_str(&crate::lambda::replied(reply).unwrap().expose()).unwrap()
+fn replied(response: http::Response<Vec<u8>>) -> Value {
+    serde_json::from_str(&crate::lambda::replied(response).unwrap().expose()).unwrap()
 }
 
 fn invoked(world: &World, events: Vec<Value>) {
@@ -369,14 +369,13 @@ fn work_whose_hand_off_times_out_is_done_now_and_an_unread_body_is_not_a_request
 
 #[test]
 fn a_body_that_is_not_text_is_answered_in_base64() {
+    let response = http::Response::builder()
+        .header("content-type", "application/octet-stream")
+        .header("etag", "\"1.0.20\"")
+        .body(vec![0xff, 0x00])
+        .unwrap();
     assert_eq!(
-        replied(&herald_flows::Reply {
-            status: 200,
-            kind: "application/octet-stream",
-            body: vec![0xff, 0x00],
-            retry_after: None,
-            headers: vec![("etag".to_owned(), "\"1.0.20\"".to_owned())],
-        }),
+        replied(response),
         json!({
             "statusCode": 200,
             "headers": { "content-type": "application/octet-stream", "etag": "\"1.0.20\"" },
@@ -388,13 +387,8 @@ fn a_body_that_is_not_text_is_answered_in_base64() {
 
 #[test]
 fn a_reply_whose_status_lambda_does_not_answer_with_fails_unwritten() {
-    let failed = crate::lambda::replied(&herald_flows::Reply {
-        status: 600,
-        kind: "text/plain",
-        body: Vec::new(),
-        retry_after: None,
-        headers: Vec::new(),
-    });
+    let response = http::Response::builder().status(600).body(Vec::new());
+    let failed = crate::lambda::replied(response.unwrap());
     assert_eq!(
         failed.err().map(|failure| failure.kind().to_owned()),
         Some("Runtime.UnwritableResponse".to_owned())
@@ -404,7 +398,7 @@ fn a_reply_whose_status_lambda_does_not_answer_with_fails_unwritten() {
 #[test]
 fn a_reply_with_no_place_for_its_work_asks_its_sender_to_wait() {
     let busy = herald_flows::busy(jiff::SignedDuration::from_secs(30));
-    let replied = replied(&busy.reply);
+    let replied = replied(herald_app::Reached::from(herald_compose::Answer::from(busy)).response);
     assert_eq!(replied["statusCode"], json!(503));
     assert_eq!(replied["headers"]["retry-after"], json!("30"));
 }

@@ -7,11 +7,8 @@
 use std::collections::BTreeSet;
 
 use herald_config::StatusAccess;
-use herald_core::{ActivityDay, allowed, digest, media, status};
-use herald_pages::{
-    CSS, HEADERS, JSON, LINKED, Link, PAGE, Page, SIGN_IN_HEADERS, STYLE, STYLESHEET, Viewed,
-    proxied,
-};
+use herald_core::{ActivityDay, digest, media, status};
+use herald_pages::{CSS, HEADERS, LINKED, Link, Page, SIGN_IN_HEADERS, STYLE, Viewed, proxied};
 use herald_ports::{Activity as _, LinkKeys as _, Store};
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
@@ -20,9 +17,9 @@ use lunarlight_http::Http;
 use lunarlight_rand::Random;
 use lunarlight_secret::same;
 
-use super::replies::{Answered, headed, refusal, replied, unmethodical};
-use super::status_sign_in::{PATHS, forged, offered, signing, viewer};
-use super::{Inbound, Serving};
+use super::replies::{Answered, headed, missing, refusal, replied};
+use super::status_sign_in::{forged, offered, signing, viewer};
+use super::{Inbound, Route, Serving};
 use crate::status_link::{opens, unread};
 
 /// What a page is refused with where its address carries no link.
@@ -36,65 +33,77 @@ const UNOPENED: &str = "the status page's link has ended, or is not signed under
 const KEYLESS: &str =
     "the status page was asked for by link where the store keeps no key for links";
 
-/// The reply to `inbound` at `path`, where it is one of the page's and the
-/// config serves the page.
-pub(super) async fn served<
+/// The headers every reply of the page carries, as its access has them.
+fn guarded<S, C, G, V, H, P, K>(
+    serving: &Serving<'_, S, C, G, V, H, P, K>,
+    answered: Answered,
+) -> Answered {
+    let headers = match serving.config.status.access {
+        StatusAccess::SignIn(_) => &SIGN_IN_HEADERS,
+        StatusAccess::Link | StatusAccess::Proxy(_) => &HEADERS,
+    };
+    headed(answered, headers)
+}
+
+/// The page, to the viewer its access names.
+pub(super) async fn paged<S: Store, C: Clock, G, V: Verifier, H, P, K>(
+    serving: &Serving<'_, S, C, G, V, H, P, K>,
+    inbound: &Inbound<'_>,
+) -> Answered {
+    let answered = match viewing(serving, inbound).await {
+        Ok(None) => {
+            let shown = |days: &[ActivityDay], at, most| Page::of(days, at, most).html(LINKED);
+            read(serving, (media::HTML, shown)).await
+        }
+        Ok(Some((viewed, forged))) => {
+            let shown = |days: &[ActivityDay], at, most| {
+                Page::viewed(days, (at, most), (&viewed, &forged)).html(LINKED)
+            };
+            read(serving, (media::HTML, shown)).await
+        }
+        Err(refused) => *refused,
+    };
+    guarded(serving, answered)
+}
+
+/// The page's JSON, to a token scoped to `status:read`.
+pub(super) async fn told<S: Store, C: Clock, G, V, H, P, K>(
+    serving: &Serving<'_, S, C, G, V, H, P, K>,
+    inbound: &Inbound<'_>,
+) -> Answered {
+    let answered = if presented(serving, inbound) {
+        let shown = |days: &[ActivityDay], at, most| Page::of(days, at, most).json();
+        read(serving, (media::JSON, shown)).await
+    } else {
+        unpresented()
+    };
+    guarded(serving, answered)
+}
+
+/// The page's stylesheet.
+pub(super) fn styled<S, C, G, V, H, P, K>(serving: &Serving<'_, S, C, G, V, H, P, K>) -> Answered {
+    guarded(serving, replied(status::OK, CSS, STYLE))
+}
+
+/// The reply to `inbound`, which came by `route`, one of the sign-in's.
+pub(super) async fn signing_in<
     S: Store,
     C: Clock,
     G: Signer + Sealer + Random,
-    V: Verifier,
+    V,
     H: Http,
     P,
     K,
 >(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
-    path: &str,
+    route: Route,
     inbound: &Inbound<'_>,
-) -> Option<Answered> {
-    let status = &serving.config.status;
-    if !status.serve {
-        return None;
-    }
-    let signing_in = match &status.access {
-        StatusAccess::SignIn(sign_in) => Some(sign_in),
-        StatusAccess::Link | StatusAccess::Proxy(_) => None,
+) -> Answered {
+    let answered = match &serving.config.status.access {
+        StatusAccess::SignIn(sign_in) => signing(serving, sign_in, route, inbound).await,
+        StatusAccess::Link | StatusAccess::Proxy(_) => missing("such page"),
     };
-    let signing_path = signing_in.filter(|_| PATHS.contains(&path));
-    let answered = match (inbound.method, path, signing_path) {
-        (_, _, Some(sign_in)) => signing(serving, sign_in, path, inbound).await,
-        ("GET", STYLESHEET, None) => replied(status::OK, CSS, STYLE),
-        ("GET", JSON, None) if presented(serving, inbound) => {
-            read(
-                serving,
-                (media::JSON, |days, at, most| {
-                    Page::of(days, at, most).json()
-                }),
-            )
-            .await
-        }
-        ("GET", JSON, None) => unpresented(),
-        ("GET", PAGE, None) => match viewing(serving, inbound).await {
-            Ok(None) => {
-                let shown = |days: &[ActivityDay], at, most| Page::of(days, at, most).html(LINKED);
-                read(serving, (media::HTML, shown)).await
-            }
-            Ok(Some((viewed, forged))) => {
-                let shown = |days: &[ActivityDay], at, most| {
-                    Page::viewed(days, (at, most), (&viewed, &forged)).html(LINKED)
-                };
-                read(serving, (media::HTML, shown)).await
-            }
-            Err(refused) => *refused,
-        },
-        (_, PAGE | STYLESHEET | JSON, None) => unmethodical(allowed::GET),
-        (_, _, None) => return None,
-    };
-    let headers = if signing_in.is_some() {
-        &SIGN_IN_HEADERS
-    } else {
-        &HEADERS
-    };
-    Some(headed(answered, headers))
+    guarded(serving, answered)
 }
 
 /// Whether `inbound` presents a token the config scopes to `status:read`,

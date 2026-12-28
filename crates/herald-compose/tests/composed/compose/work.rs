@@ -51,7 +51,8 @@ body = "{{{{ event.body }}}}"
         body: br#"{"id": "1", "project": "herald", "title": "Deployed"}"#,
         peer: None,
     };
-    let answered = pollster::block_on(composed.answer(&inbound, Admission::Once));
+    let by = (Route::EventPosted, ["herald"].as_slice());
+    let answered = pollster::block_on(composed.answer(by, &inbound, Admission::Once));
     let left = answered.left.expect("the event's work");
     let Did::Announced(announced) = pollster::block_on(composed.work(left)).did else {
         panic!("an announcement");

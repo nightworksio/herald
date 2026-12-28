@@ -127,8 +127,8 @@ pub use report::{queue, report};
 pub use room::{Place, Room, Running};
 pub use round::{ROUND_SECRET, Round};
 pub use serving::{
-    Answered, Did, HEALTH, Inbound, Interacted, Job, Member, Pressing, Reply, Serving, Webhooks,
-    Withheld, Worked, answer, busy, refusal, uncomposed, under, unplaced, unworked, work,
+    Answered, Did, HEALTH, Inbound, Interacted, Job, Member, Pressing, Reply, Route, Serving,
+    Webhooks, Withheld, Worked, answer, busy, refusal, unplaced, unrouted, untaken, unworked, work,
 };
 pub use sessions::{Sessions, Taker};
 pub use standings::stood;

@@ -18,7 +18,6 @@ use herald_core::{
     SourceName, Window, status,
 };
 use herald_kinds::{Pulling, Receive, Trust};
-pub(super) use herald_peers::discovery::INBOX;
 use herald_peers::request::{Request, checked};
 use herald_ports::{Admitted, Cursors, Deliveries, Published, Store, Versioned, Written, verified};
 use jiff::{SignedDuration, Timestamp};

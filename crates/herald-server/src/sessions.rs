@@ -3,6 +3,7 @@
 
 use herald_core::DestinationName;
 use herald_flows::{Job, Taker};
+use send_wrapper::SendWrapper;
 
 use crate::{Heard, Held, Queue};
 
@@ -10,7 +11,7 @@ use crate::{Heard, Held, Queue};
 /// they came to.
 pub(crate) struct Queued<'q> {
     pub(crate) queue: &'q Queue,
-    pub(crate) heard: &'q dyn Fn(Heard),
+    pub(crate) heard: SendWrapper<&'q dyn Fn(Heard)>,
 }
 
 impl<'q> Taker for Queued<'q> {
