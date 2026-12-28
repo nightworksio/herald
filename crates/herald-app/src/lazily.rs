@@ -42,6 +42,7 @@ pub struct Lazily<C: Composing> {
 
 impl<C: Composing> Lazily<C> {
     /// herald, not composed yet, as `composing` composes it.
+    #[must_use]
     pub const fn new(composing: C) -> Self {
         Self {
             composing,
@@ -50,6 +51,7 @@ impl<C: Composing> Lazily<C> {
     }
 
     /// herald, where a request composed it.
+    #[must_use]
     pub fn composed(&self) -> Option<Arc<Composed<'static, C::Host>>> {
         self.kept
             .lock()

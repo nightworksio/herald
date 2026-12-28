@@ -219,11 +219,13 @@ impl<E: Engine> Application<E> {
     }
 
     /// What answers each request once its route is found.
+    #[must_use]
     pub const fn engine(&self) -> &Arc<E> {
         self.app.context()
     }
 
     /// The most bytes of a body it takes: a longer one is refused.
+    #[must_use]
     pub const fn most_body(&self) -> usize {
         self.most
     }

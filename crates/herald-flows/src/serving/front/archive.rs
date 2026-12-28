@@ -23,8 +23,8 @@ pub(in crate::serving) async fn archived<S: Store, C, G, V, H, P, K>(
     let Some(instance) = instance(serving, inbound.host()) else {
         return missing("such page");
     };
-    let names = feeds(serving);
-    let wanted = named.or_else(|| names.first().copied());
+    let listed = feeds(serving);
+    let wanted = named.or_else(|| listed.first().copied());
     let Some((feed, listing)) = wanted.and_then(|wanted| {
         serving.connected.routes.iter().find_map(|(route, _)| {
             let listing = route.reached.feeds()?;
@@ -46,7 +46,7 @@ pub(in crate::serving) async fn archived<S: Store, C, G, V, H, P, K>(
     let page = Archive {
         base: &serving.config.server.base,
         domain: instance.domain,
-        feeds: &names,
+        feeds: &listed,
         feed,
         json: instance.feed(feed),
         told: items

@@ -1,3 +1,8 @@
+#![allow(
+    clippy::unused_async_trait_impl,
+    reason = "a fake answers at once, and is written as the async trait it fakes"
+)]
+
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 
