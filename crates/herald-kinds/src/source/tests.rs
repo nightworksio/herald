@@ -306,19 +306,18 @@ fn a_listing_takes_its_members_and_an_unchanged_one_none() {
         language: None,
         linked: None,
     };
+    assert_eq!(Expanded::Unchanged.notes(), Vec::<String>::new());
     assert_eq!(Expanded::Unchanged.members(), Vec::new());
-    assert_eq!(
-        Expanded::Listed {
-            members: vec![member.clone()],
-            owner: herald_core::Owner::User,
-            pages: Vec::new(),
-            file: None,
-            missing: Vec::new(),
-            notes: Vec::new(),
-        }
-        .members(),
-        [member]
-    );
+    let listed = Expanded::Listed {
+        members: vec![member.clone()],
+        owner: herald_core::Owner::User,
+        pages: Vec::new(),
+        file: None,
+        missing: Vec::new(),
+        notes: vec!["one is left out".to_owned()],
+    };
+    assert_eq!(listed.notes(), ["one is left out"]);
+    assert_eq!(listed.members(), [member]);
 }
 
 /// An owner whose every member is polled on its own by a quiet poll.

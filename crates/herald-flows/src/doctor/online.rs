@@ -391,19 +391,18 @@ async fn owned<H: Http, G: Signer + Sealer>(
         let name = source.name.as_str();
         match expand.listed(http, None).await {
             Ok(expanded) => {
-                if let Expanded::Listed { missing, notes, .. } = &expanded {
-                    if !missing.is_empty() {
-                        findings.mistakes.push(format!(
-                            "The source {name}'s member file names {}, which its owner does not hold; correct or remove them.",
-                            missing.join(", ")
-                        ));
-                    }
-                    findings.notes.extend(
-                        notes
-                            .iter()
-                            .map(|note| format!("For the source {name}, {note}.")),
-                    );
+                if let Expanded::Listed { missing, .. } = &expanded
+                    && !missing.is_empty()
+                {
+                    findings.mistakes.push(format!(
+                        "The source {name}'s member file names {}, which its owner does not hold; correct or remove them.",
+                        missing.join(", ")
+                    ));
                 }
+                let notes = expanded.notes().iter();
+                findings
+                    .notes
+                    .extend(notes.map(|note| format!("For the source {name}, {note}.")));
                 let members = expanded.members();
                 if let Some((url, secret)) = &source.hook {
                     findings.extend(
