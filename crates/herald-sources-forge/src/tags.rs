@@ -5,6 +5,7 @@
 use herald_ports::Answered as _;
 use herald_wire::SourceError;
 use jiff::Timestamp;
+use lunarlight_forge::Tag;
 use lunarlight_http::Response;
 use serde::Deserialize;
 
@@ -12,20 +13,13 @@ use crate::Forge;
 use crate::limited::answered;
 use crate::wire::ForgeTag;
 
-/// A tag as a forge's listing names it: read in full, or what reading it
-/// in full asks.
+/// A tag as a forge's listing names it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Listed {
-    /// The listing names all a tag's event takes.
+    /// In full: the listing names all a tag's event takes.
     Read(ForgeTag),
-    /// A GitHub tag, whose reference names what it points at.
-    Referenced(String),
-    /// A Forgejo annotated tag, the tag object `object`, with its message.
-    Annotated {
-        name: String,
-        object: String,
-        message: Option<String>,
-    },
+    /// By its name alone, as a GitHub tag is, to be read in full.
+    Named(String),
 }
 
 impl Listed {
@@ -33,18 +27,19 @@ impl Listed {
     pub(crate) fn name(&self) -> &str {
         match self {
             Self::Read(tag) => &tag.name,
-            Self::Referenced(name) | Self::Annotated { name, .. } => name,
+            Self::Named(name) => name,
         }
     }
 }
 
-/// What a tag reference points at, as GitHub names it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum Pointed {
-    /// An annotated tag object.
-    Tag(String),
-    /// A commit, for a lightweight tag.
-    Commit(String),
+impl From<Tag> for ForgeTag {
+    fn from(tag: Tag) -> Self {
+        Self {
+            name: tag.name().to_owned(),
+            message: tag.message().map(ToOwned::to_owned),
+            date: tag.created().or_else(|| tag.committed()),
+        }
+    }
 }
 
 /// A tag, as GitHub lists it.
@@ -67,7 +62,8 @@ struct GitLabCommit {
     committed_date: Option<Timestamp>,
 }
 
-/// A tag, as Forgejo and Gitea list it.
+/// A tag, as Forgejo and Gitea list it: annotated where its id is not its
+/// commit's.
 #[derive(Deserialize)]
 struct ForgejoTag {
     name: String,
@@ -79,39 +75,9 @@ struct ForgejoTag {
 #[derive(Deserialize)]
 struct ForgejoCommit {
     sha: String,
+    /// When a lightweight tag's commit was committed, or an annotated tag
+    /// was tagged.
     created: Option<Timestamp>,
-}
-
-/// A reference, as GitHub names it.
-#[derive(Deserialize)]
-struct Reference {
-    object: Object,
-}
-
-#[derive(Deserialize)]
-struct Object {
-    #[serde(rename = "type")]
-    kind: String,
-    sha: String,
-}
-
-/// An annotated tag object, as GitHub and Forgejo name it.
-#[derive(Deserialize)]
-struct TagObject {
-    tag: String,
-    message: Option<String>,
-    tagger: Option<Signature>,
-}
-
-/// A commit, as GitHub's git database names it.
-#[derive(Deserialize)]
-struct Commit {
-    committer: Option<Signature>,
-}
-
-#[derive(Deserialize)]
-struct Signature {
-    date: Option<Timestamp>,
 }
 
 /// `message` where it holds more than white space.
@@ -133,41 +99,16 @@ impl From<GitLabTag> for Listed {
 
 impl From<ForgejoTag> for Listed {
     fn from(tag: ForgejoTag) -> Self {
-        if tag.id == tag.commit.sha {
-            Self::Read(ForgeTag {
-                name: tag.name,
-                message: None,
-                date: tag.commit.created,
-            })
-        } else {
-            Self::Annotated {
-                name: tag.name,
-                object: tag.id,
-                message: worded(tag.message),
-            }
-        }
+        let annotated = tag.id != tag.commit.sha;
+        Self::Read(ForgeTag {
+            name: tag.name,
+            message: worded(tag.message).filter(|_| annotated),
+            date: tag.commit.created,
+        })
     }
 }
 
 impl Forge {
-    /// The tag `name` as the forge's answer to [`crate::Origin::tag_request`]
-    /// names it; on GitHub, whose tag is read through its reference, the
-    /// answer is not read.
-    pub(crate) fn tag(self, name: &str, response: &Response) -> Result<Listed, SourceError> {
-        let what = self.api().tag;
-        match self {
-            Self::GitHub => Ok(Listed::Referenced(name.to_owned())),
-            Self::GitLab => {
-                answered(self, what, response)?;
-                crate::wire::read::<GitLabTag>(what, response.whole()).map(Listed::from)
-            }
-            Self::Forgejo => {
-                answered(self, what, response)?;
-                crate::wire::read::<ForgejoTag>(what, response.whole()).map(Listed::from)
-            }
-        }
-    }
-
     /// The tags the forge's answer to [`crate::Origin::tags_request`] lists,
     /// newest first as the forge orders them, parsing no more than `limit`
     /// bytes.
@@ -182,7 +123,7 @@ impl Forge {
         Ok(match self {
             Self::GitHub => herald_wire::read::<Vec<GitHubTag>>(what, limit, body)?
                 .into_iter()
-                .map(|tag| Listed::Referenced(tag.name))
+                .map(|tag| Listed::Named(tag.name))
                 .collect(),
             Self::GitLab => herald_wire::read::<Vec<GitLabTag>>(what, limit, body)?
                 .into_iter()
@@ -192,57 +133,6 @@ impl Forge {
                 .into_iter()
                 .map(Listed::from)
                 .collect(),
-        })
-    }
-
-    /// What the tag reference in GitHub's answer to
-    /// [`crate::Origin::reference_request`] points at.
-    pub(crate) fn pointed(self, response: &Response) -> Result<Pointed, SourceError> {
-        let what = self.api().tag;
-        answered(self, what, response)?;
-        let reference: Reference = crate::wire::read(what, response.whole())?;
-        match reference.object.kind.as_str() {
-            "tag" => Ok(Pointed::Tag(reference.object.sha)),
-            "commit" => Ok(Pointed::Commit(reference.object.sha)),
-            other => Err(SourceError::Unreadable {
-                what,
-                reason: format!("the tag points at a {other}, not a commit or a tag object"),
-            }),
-        }
-    }
-
-    /// The annotated tag in the forge's answer to
-    /// [`crate::Origin::tag_object_request`], with `message` where the
-    /// object holds none.
-    pub(crate) fn tag_object(
-        self,
-        response: &Response,
-        message: Option<String>,
-    ) -> Result<ForgeTag, SourceError> {
-        let what = self.api().tag;
-        answered(self, what, response)?;
-        let object: TagObject = crate::wire::read(what, response.whole())?;
-        Ok(ForgeTag {
-            name: object.tag,
-            message: worded(object.message).or(message),
-            date: object.tagger.and_then(|tagger| tagger.date),
-        })
-    }
-
-    /// The lightweight tag `name`, at the commit in GitHub's answer to
-    /// [`crate::Origin::commit_request`].
-    pub(crate) fn committed(
-        self,
-        response: &Response,
-        name: &str,
-    ) -> Result<ForgeTag, SourceError> {
-        let what = self.api().tag;
-        answered(self, what, response)?;
-        let commit: Commit = crate::wire::read(what, response.whole())?;
-        Ok(ForgeTag {
-            name: name.to_owned(),
-            message: None,
-            date: commit.committer.and_then(|committer| committer.date),
         })
     }
 

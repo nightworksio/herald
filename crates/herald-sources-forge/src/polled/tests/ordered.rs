@@ -14,14 +14,18 @@ fn listed(names: &[&str]) -> Value {
     )
 }
 
-fn pointed(sha: &str) -> Response {
-    answer(200, &json!({"object": {"type": "tag", "sha": sha}}), None)
+fn pointed() -> Response {
+    answer(
+        200,
+        &json!({"object": {"type": "tag", "sha": OBJECT}}),
+        None,
+    )
 }
 
 fn annotated(name: &str) -> Response {
     answer(
         200,
-        &json!({"tag": name, "message": "Notes", "tagger": {"date": "2026-11-02T10:00:00Z"}}),
+        &json!({"tag": name, "message": "Notes", "tagger": {"date": "2026-11-02T10:00:00Z"}, "object": {"type": "commit", "sha": COMMIT}}),
         None,
     )
 }
@@ -58,7 +62,7 @@ fn github_s_tags_by_name_are_read_whole_with_no_validators_so_a_new_one_listed_p
         },
         repository(Forge::GitHub),
         answer(200, &listed(&["v10"]), None),
-        pointed("o10"),
+        pointed(),
         annotated("v10"),
     ]);
     let source = releases(Forge::GitHub, &[Signal::Tag], (PrereleaseRule::Either, 0));
@@ -94,7 +98,7 @@ fn github_s_tags_are_listed_through_graphql_where_the_source_has_a_token() {
     let http = ScriptedHttp::new(vec![
         repository(Forge::GitHub),
         answer(200, &page, None),
-        pointed("o3"),
+        pointed(),
         annotated("v3"),
     ]);
     let found = polled(&source, &http, Some(&kept_tags(&["v2"])))

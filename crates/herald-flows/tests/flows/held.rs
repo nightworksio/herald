@@ -89,10 +89,10 @@ fn found_v1(config: &Config, store: &Failing) -> Vec<Swept> {
         (
             "/repos/nightworksio/php-mutation-gate/git/ref/tags/v1",
             200,
-            r#"{"object":{"type":"commit","sha":"c1"}}"#,
+            r#"{"object":{"type":"commit","sha":"cccccccccccccccccccccccccccccccccccccccc"}}"#,
         ),
         (
-            "/repos/nightworksio/php-mutation-gate/git/commits/c1",
+            "/repos/nightworksio/php-mutation-gate/git/commits/cccccccccccccccccccccccccccccccccccccccc",
             200,
             &commit,
         ),
@@ -201,10 +201,10 @@ fn a_source_preferring_whichever_comes_first_announces_its_tag_at_once() {
         (
             "/repos/nightworksio/php-mutation-gate/git/ref/tags/v1",
             200,
-            r#"{"object":{"type":"commit","sha":"c1"}}"#,
+            r#"{"object":{"type":"commit","sha":"cccccccccccccccccccccccccccccccccccccccc"}}"#,
         ),
         (
-            "/repos/nightworksio/php-mutation-gate/git/commits/c1",
+            "/repos/nightworksio/php-mutation-gate/git/commits/cccccccccccccccccccccccccccccccccccccccc",
             200,
             commit.as_str(),
         ),

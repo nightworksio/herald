@@ -43,7 +43,7 @@ fn a_rate_limited_tag_listing_reference_or_object_stops_the_poll_as_one() {
         repository(Forge::GitHub),
         answer(
             200,
-            &json!({"object": {"type": "commit", "sha": "c"}}),
+            &json!({"object": {"type": "commit", "sha": COMMIT}}),
             None,
         ),
         limited(),

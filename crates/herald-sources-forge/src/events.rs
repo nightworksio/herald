@@ -4,9 +4,8 @@
 
 use std::collections::BTreeSet;
 
-use herald_core::{EventsRead, Owner, status};
+use herald_core::{EventsRead, Owner};
 use herald_kinds::{Changed, Unpolled};
-use herald_wire::SourceError;
 use lunarlight_forge::{Activity, Error, Every, Judged, Limits};
 use lunarlight_http::{Cursor, DynHttp, Validators};
 
@@ -110,17 +109,11 @@ pub(crate) async fn changed(
 ) -> Result<Changed, Unpolled> {
     let what = what(asking.forge);
     let polled = found(http, what, asking.read(last)).await?;
-    if !polled.changed() {
-        return match last.filter(|last| last.etag.is_some()) {
-            Some(last) => Ok(Changed::Named {
-                ids: BTreeSet::new(),
-                read: last.clone(),
-            }),
-            None => Err(Unpolled::unread(SourceError::Answered {
-                what,
-                status: status::NOT_MODIFIED,
-            })),
-        };
+    if let Some(last) = last.filter(|_| !polled.changed()) {
+        return Ok(Changed::Named {
+            ids: BTreeSet::new(),
+            read: last.clone(),
+        });
     }
     let etag = polled.cursor().validators().etag().map(ToOwned::to_owned);
     let events = polled.items();

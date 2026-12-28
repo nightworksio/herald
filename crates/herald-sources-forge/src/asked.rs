@@ -83,24 +83,19 @@ where
 }
 
 /// The file `asked` reads of `what` through `http`, conditional on `etag`
-/// where there is one: none where it is unchanged since. A forge that says
-/// so of a file asked with no `etag` answered with no file.
+/// where there is one: none where it is unchanged since.
 pub(crate) async fn file(
     http: &(dyn DynHttp + '_),
     what: &'static str,
     asked: Result<ReadRaw, Error>,
     etag: Option<&str>,
 ) -> Result<Option<Raw>, Unasked> {
-    let asked = asked.map(|read| match etag {
-        Some(etag) => read.conditional(etag),
-        None => read,
-    });
-    match found(http, what, asked).await? {
-        RawRead::Read(raw) => Ok(Some(raw)),
-        RawRead::Unchanged if etag.is_some() => Ok(None),
-        RawRead::Unchanged => Err(Unasked::Unread(SourceError::Answered {
-            what,
-            status: status::NOT_MODIFIED,
-        })),
-    }
+    let Some(etag) = etag else {
+        return found(http, what, asked).await.map(Some);
+    };
+    let asked = asked.map(|read| read.conditional(etag));
+    Ok(match found(http, what, asked).await? {
+        RawRead::Read(raw) => Some(raw),
+        RawRead::Unchanged => None,
+    })
 }
