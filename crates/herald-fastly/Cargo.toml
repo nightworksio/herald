@@ -22,6 +22,7 @@ herald-ports.workspace = true
 jiff.workspace = true
 lunarlight-store-fastly-kv.workspace = true
 pollster.workspace = true
+send_wrapper.workspace = true
 
 [target.'cfg(all(target_arch = "wasm32", target_os = "wasi"))'.dev-dependencies]
 herald-compose = { workspace = true, features = ["conformance"] }

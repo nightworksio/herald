@@ -6,6 +6,7 @@ use herald_compose::{Artefact, Composed, Host as _, Hosting, Left, Log, Told, to
 use herald_config::{CONFIG, Config, Uses, load};
 use herald_crypto::SystemRandom;
 use herald_environment::SystemClock;
+use send_wrapper::SendWrapper;
 
 use super::host::{HELD, WasiHost};
 
@@ -41,7 +42,8 @@ impl Composing for Component {
 
     async fn composed(&self) -> Result<Composed<'static, WasiHost>, String> {
         let (config, hosting) = (self.config.clone(), self.hosting);
-        Composed::new(host(), config, hosting, Uses::Serves, hosting.name())
+        let composing = Composed::new(host(), config, hosting, Uses::Serves, hosting.name());
+        SendWrapper::new(composing)
             .await
             .map_err(|error| error.to_string())
     }

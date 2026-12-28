@@ -15,6 +15,7 @@ use herald_config::{CONFIG, Config, Uses, load};
 use herald_crypto::SystemRandom;
 use herald_flows::Admission;
 use host::{FastlyHost, STORE};
+use send_wrapper::SendWrapper;
 
 #[expect(
     clippy::print_stderr,
@@ -76,15 +77,16 @@ impl Composing for Service {
 
     async fn composed(&self) -> Result<Composed<'static, FastlyHost>, String> {
         let hosting = Hosting::Fastly;
-        Composed::new(
+        let composing = Composed::new(
             FastlyHost::new(),
             self.config.clone(),
             hosting,
             Uses::Serves,
             hosting.name(),
-        )
-        .await
-        .map_err(|error| error.to_string())
+        );
+        SendWrapper::new(composing)
+            .await
+            .map_err(|error| error.to_string())
     }
 }
 

@@ -1512,6 +1512,7 @@ dependencies = [
  "lunarlight-store",
  "lunarlight-store-fastly-kv",
  "pollster",
+ "send_wrapper",
 ]
 
 [[package]]
