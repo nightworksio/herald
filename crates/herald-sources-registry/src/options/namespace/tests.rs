@@ -31,14 +31,9 @@ fn token() -> SecretRef {
 
 #[test]
 fn a_crates_io_owner_is_a_user_or_a_github_team_as_crates_io_writes_them() {
-    assert_eq!(
-        CratesOwner::of("user:BurntSushi"),
-        Some(CratesOwner::User("BurntSushi"))
-    );
-    assert_eq!(
-        CratesOwner::of("team:github:rust-lang:libs"),
-        Some(CratesOwner::Team("github:rust-lang:libs"))
-    );
+    for owner in ["user:BurntSushi", "team:github:rust-lang:libs"] {
+        assert!(Lister::CratesIo.writes(owner), "{owner}");
+    }
     for owner in [
         "BurntSushi",
         "user:",
@@ -49,7 +44,7 @@ fn a_crates_io_owner_is_a_user_or_a_github_team_as_crates_io_writes_them() {
         "team:github:rust-lang:",
         "team:github:rust-lang:libs:more",
     ] {
-        assert_eq!(CratesOwner::of(owner), None, "{owner}");
+        assert!(!Lister::CratesIo.writes(owner), "{owner}");
     }
 }
 
@@ -444,4 +439,22 @@ fn a_namespace_s_selection_takes_its_globs_and_every_visibility() {
         .selection()
         .is_err()
     );
+}
+
+#[test]
+fn a_listing_api_that_is_no_base_on_its_own_is_refused() {
+    for api in [
+        "https://user@packagist.example",
+        "https://packagist.example/?x=1",
+    ] {
+        let options = RegistryOptions {
+            listing_api: Some(api.to_owned()),
+            ..vendor()
+        };
+        assert_eq!(
+            options.check(Registry::Packagist),
+            Err("listing_api holds a user, a query or a fragment; give the base URL alone, such as https://packagist.org".to_owned()),
+            "{api}"
+        );
+    }
 }

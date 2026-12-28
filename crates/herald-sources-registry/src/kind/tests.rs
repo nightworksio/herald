@@ -1,6 +1,6 @@
 use herald_kinds::{Credential, Fault, Permit, Probed, SourceConfig, SourceKind, declares};
 use herald_testing::{ScriptedHttp, undeclared, unwritten};
-use lunarlight_http::Headers;
+use lunarlight_http::{Headers, Response};
 use lunarlight_secret::Secret;
 
 use super::*;
@@ -91,10 +91,7 @@ fn a_registry_source_names_its_token_and_polls_its_package() {
     let herald_kinds::Polling::One(poll) = source.poller(None, false) else {
         panic!("a source of one is polled as one");
     };
-    assert_eq!(
-        poll.api(),
-        Package::new(Registry::Npm, "left-pad", &source.options).api()
-    );
+    assert_eq!(poll.api(), "https://registry.npmjs.org");
     assert_eq!(
         poll.remembered(),
         source.options.reading(Registry::Npm).remembered
@@ -173,8 +170,12 @@ fn a_waiting_source_finds_nothing_while_its_package_is_missing_then_announces_it
             )
         })
     );
+    let kept = Cursor {
+        etag: Some("\"v1\"".to_owned()),
+        ..cursor
+    };
     assert_eq!(
-        poll_at(&poll, vec![reply(304, "")], Some(&cursor), at(1)),
+        poll_at(&poll, vec![reply(304, "")], Some(&kept), at(1)),
         Ok(None)
     );
 }
@@ -425,23 +426,154 @@ fn every_request_a_registry_source_makes_is_declared_where_its_config_needs_it()
     );
 }
 
+/// Each path `K` declares that none of `called` asked for.
+fn unasked<K: SourceKind>(called: &[(&'static str, String)]) -> Vec<String> {
+    K::PERMITS
+        .iter()
+        .flat_map(|permit| permit.calls.iter().map(move |call| (permit, call)))
+        .filter(|(permit, call)| {
+            let alone = [Permit {
+                calls: std::slice::from_ref(*call),
+                ..**permit
+            }];
+            !called
+                .iter()
+                .any(|(method, path)| declares(&alone, method, path))
+        })
+        .map(|(_, call)| call.path.to_owned())
+        .collect()
+}
+
+/// What each of `sources` asks for, signed in with the token beside it,
+/// where the registry gives the answers beside that.
+fn answered(
+    sources: Vec<(RegistrySource, Option<&str>, Vec<&str>)>,
+) -> Vec<(&'static str, String)> {
+    sources
+        .into_iter()
+        .flat_map(|(source, token, answers)| {
+            let http =
+                ScriptedHttp::new(answers.into_iter().map(|body| reply(200, body)).collect());
+            let credential =
+                token.map(|value| Credential::Named(Secret::named("REGISTRY_TOKEN", value)));
+            match source.poller(credential, false) {
+                herald_kinds::Polling::One(poll) => {
+                    let _ = pollster::block_on(poll.polled(&http, None, at(0)));
+                }
+                herald_kinds::Polling::Many(expand) => {
+                    let _ = pollster::block_on(expand.listed(&http, None));
+                }
+                _ => panic!("a registry source is polled as one or as its packages"),
+            }
+            http.called()
+        })
+        .collect()
+}
+
+fn sourced(registry: Registry, options: RegistryOptions) -> RegistrySource {
+    RegistrySource {
+        registry,
+        options,
+        fitted: None,
+    }
+}
+
 #[test]
-fn every_path_a_registry_source_declares_is_written_in_its_code_or_the_wire_it_reads_with() {
+fn every_path_crates_io_npm_and_pypi_declare_is_one_a_source_asks_for() {
+    let none = Vec::<String>::new();
+    let owned = |owner: &str| {
+        let options = RegistryOptions {
+            owner: Some(owner.to_owned()),
+            ..RegistryOptions::default()
+        };
+        sourced(Registry::CratesIo, options)
+    };
+    let crates = answered(vec![
+        (
+            sourced(Registry::CratesIo, named("jiff", None)),
+            None,
+            vec![],
+        ),
+        (owned("user:o"), None, vec![r#"{"user":{"id":1}}"#]),
+        (owned("team:github:o:t"), None, vec![]),
+    ]);
+    assert_eq!(unasked::<CratesIoKind>(&crates), none);
+    let scope = RegistryOptions {
+        scope: Some("@acme".to_owned()),
+        ..RegistryOptions::default()
+    };
+    let npm = answered(vec![
+        (sourced(Registry::Npm, options(None)), None, vec![]),
+        (sourced(Registry::Npm, scope), None, vec![]),
+    ]);
+    assert_eq!(unasked::<NpmKind>(&npm), none);
+    let index = sourced(Registry::PyPi, named("boto3", None));
+    let pypi = answered(vec![(index, None, vec![])]);
+    assert_eq!(unasked::<PyPiKind>(&pypi), none);
+    assert_eq!(
+        unasked::<PyPiKind>(&npm),
+        ["/simple/{}/", "/simple/{}/"],
+        "a path no source asks for is named"
+    );
+}
+
+#[test]
+fn every_path_packagist_and_docker_hub_declare_is_one_a_source_asks_for() {
+    let none = Vec::<String>::new();
+    let organization = |options: RegistryOptions| {
+        let options = RegistryOptions {
+            api: Some("https://repo.packagist.com/acme".to_owned()),
+            ..options
+        };
+        sourced(Registry::Packagist, options)
+    };
+    let vendor = |listing: Option<crate::VendorListing>| RegistryOptions {
+        vendor: Some("acme".to_owned()),
+        listing,
+        ..RegistryOptions::default()
+    };
+    let composer = || vendor(Some(crate::VendorListing::Composer));
+    let packagist = answered(vec![
+        (
+            sourced(Registry::Packagist, named("acme/a", None)),
+            None,
+            vec![],
+        ),
+        (organization(named("acme/a", None)), None, vec![]),
+        (sourced(Registry::Packagist, vendor(None)), None, vec![]),
+        (sourced(Registry::Packagist, composer()), None, vec![]),
+        (organization(composer()), None, vec![]),
+    ]);
+    assert_eq!(unasked::<PackagistKind>(&packagist), none);
+    let signed = RegistryOptions {
+        username: Some("acme".to_owned()),
+        ..named("acme/a", Some("HUB"))
+    };
+    let hub = RegistryOptions {
+        namespace: Some("acme".to_owned()),
+        ..RegistryOptions::default()
+    };
+    let exchanged = r#"{"access_token":"jwt"}"#;
+    let docker_hub = answered(vec![
+        (
+            sourced(Registry::DockerHub, signed),
+            Some("t"),
+            vec![exchanged],
+        ),
+        (sourced(Registry::DockerHub, hub), None, vec![]),
+    ]);
+    assert_eq!(unasked::<DockerHubKind>(&docker_hub), none);
+}
+
+#[test]
+fn every_path_an_oci_source_declares_is_written_in_its_code_or_the_wire_it_reads_with() {
     let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let src = manifest.join("src");
     let wire = manifest.join("../herald-wire/src");
-    let paths = [
-        PackagistKind::PERMITS,
-        CratesIoKind::PERMITS,
-        NpmKind::PERMITS,
-        DockerHubKind::PERMITS,
-        PyPiKind::PERMITS,
-        crate::OciKind::PERMITS,
-    ]
-    .into_iter()
-    .flatten()
-    .flat_map(|permit| permit.calls)
-    .map(|call| call.path);
+    let paths = crate::OciKind::PERMITS
+        .iter()
+        .flat_map(|permit| permit.calls)
+        .map(|call| call.path);
     assert_eq!(
         unwritten(paths, &[&src, &wire]).unwrap(),
         Vec::<String>::new()
@@ -452,23 +584,27 @@ const SINCE: &str = "2026-01-02T00:00:00Z";
 
 const READ: &str = "2026-01-01T23:59:59Z";
 
+fn versions_as(registry: Registry, name: &str, options: &RegistryOptions) -> Versions {
+    Versions {
+        package: Package::new(registry, name, options),
+        asker: Asker::new(registry, options, None),
+        waits: None,
+    }
+}
+
 fn versions_of(registry: Registry, name: &str, pages: Option<usize>) -> Versions {
     let options = RegistryOptions {
         page: std::num::NonZeroUsize::new(1),
         pages: pages.and_then(std::num::NonZeroUsize::new),
         ..RegistryOptions::default()
     };
-    Versions {
-        package: Package::new(registry, name, &options),
-        token: None,
-        waits: None,
-    }
+    versions_as(registry, name, &options)
 }
 
 fn marked() -> Cursor {
     Cursor {
         reached: std::collections::BTreeMap::from([(
-            Signal::Package.name().to_owned(),
+            herald_core::Signal::Package.name().to_owned(),
             SINCE.parse().unwrap(),
         )]),
         ..Cursor::default()
@@ -555,7 +691,7 @@ fn crates_io_s_versions_are_read_back_by_their_next_page_announcing_each_newer_t
         ["crates-io/jiff/0.3.0", "crates-io/jiff/0.2.9"]
     );
     assert_eq!(
-        polled.reached[Signal::Package.name()].to_string(),
+        polled.reached[herald_core::Signal::Package.name()].to_string(),
         "2026-01-04T00:00:00Z"
     );
     assert!(!polled.cut);
@@ -586,7 +722,7 @@ fn a_registry_read_back_to_its_most_pages_is_cut_and_one_without_a_marker_reads_
     assert_eq!(urls(&first).len(), 1);
     assert_eq!(identities(&polled), ["crates-io/jiff/0.3.0"]);
     assert_eq!(
-        polled.reached[Signal::Package.name()].to_string(),
+        polled.reached[herald_core::Signal::Package.name()].to_string(),
         "2026-01-04T00:00:00Z"
     );
     assert!(!polled.cut);
@@ -629,50 +765,57 @@ fn docker_hub_s_tags_follow_a_next_page_under_its_api_and_are_cut_at_one_elsewhe
 }
 
 #[test]
-fn a_registry_that_lists_no_dates_in_order_is_never_read_back() {
-    let options = RegistryOptions::default();
-    let page = crate_page("0.3.0", "2026-01-04T00:00:00Z", "a");
-    for registry in [Registry::Npm, Registry::Packagist] {
-        let package = Package::new(registry, "left-pad", &options);
-        assert!(package.stamp().is_none());
-        assert!(matches!(package.next(&page, None), Next::Ended));
-    }
-    let by_name = RegistryOptions {
+fn docker_hub_s_tags_by_name_are_read_as_one_page_and_never_cut() {
+    let options = RegistryOptions {
         ordering: Some(crate::options::TagOrdering::Name),
         ..RegistryOptions::default()
     };
-    assert!(
-        Package::new(Registry::DockerHub, "caddy", &by_name)
-            .stamp()
-            .is_none()
+    let http = ScriptedHttp::new(vec![reply(
+        200,
+        r#"{"results":[{"name":"2.10","last_updated":"2026-01-04T00:00:00Z"}],"next":"https://hub.docker.com/v2/namespaces/library/repositories/caddy/tags?page=2"}"#,
+    )]);
+    let caddy = versions_as(Registry::DockerHub, "caddy", &options);
+    let polled = polled_through(&caddy, &http, Some(&marked()));
+    assert_eq!(
+        urls(&http),
+        [
+            "https://hub.docker.com/v2/namespaces/library/repositories/caddy/tags?page_size=30&ordering=name"
+        ]
     );
+    assert_eq!(identities(&polled), ["docker.io/library/caddy/2.10"]);
+    assert!(!polled.cut);
 }
 
 #[test]
-fn a_crates_io_page_that_names_no_next_page_ends_the_read() {
-    let last = Response {
-        most: usize::MAX,
-        status: 200,
-        headers: Headers::new(),
-        body: Some(
-            serde_json::json!({
-                "versions": [{ "num": "0.1.0", "created_at": SINCE, "yanked": false }],
-                "meta": { "next_page": null },
-            })
-            .to_string()
-            .into_bytes(),
-        ),
-    };
-    let package = Package::new(Registry::CratesIo, "jiff", &RegistryOptions::default());
-    assert!(matches!(package.next(&last, None), Next::Ended));
+fn a_crates_io_listing_that_ends_before_the_marker_is_read_whole_and_not_cut() {
+    let last = r#"{"versions":[{"num":"0.3.0","created_at":"2026-01-04T00:00:00Z","yanked":false}],"meta":{"next_page":null}}"#;
+    let http = ScriptedHttp::new(vec![reply(200, last)]);
+    let jiff = versions_of(Registry::CratesIo, "jiff", None);
+    let polled = polled_through(&jiff, &http, Some(&marked()));
+    assert_eq!(urls(&http).len(), 1);
+    assert_eq!(identities(&polled), ["crates-io/jiff/0.3.0"]);
+    assert!(!polled.cut);
+}
+
+#[test]
+fn a_poll_that_finds_no_version_keeps_the_marker_of_the_poll_before() {
+    let http = ScriptedHttp::new(vec![reply(200, "{}")]);
+    let pad = versions_of(Registry::Npm, "left-pad", None);
+    let polled = polled_through(&pad, &http, Some(&marked()));
+    assert_eq!(polled.events, []);
+    assert_eq!(polled.reached, marked().reached);
 }
 
 #[test]
 fn a_package_answered_as_unchanged_polls_nothing() {
     let http = ScriptedHttp::new(vec![Response::new(304, Headers::new(), Vec::new())]);
     let versions = versions_of(Registry::CratesIo, "jiff", None);
+    let cursor = Cursor {
+        last_modified: Some("Tue, 29 Sep 2026 19:21:45 GMT".to_owned()),
+        ..marked()
+    };
     assert_eq!(
-        pollster::block_on(versions.polled(&http, Some(&marked()), jiff::Timestamp::UNIX_EPOCH)),
+        pollster::block_on(versions.polled(&http, Some(&cursor), jiff::Timestamp::UNIX_EPOCH)),
         Ok(None)
     );
 }

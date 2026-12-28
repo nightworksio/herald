@@ -230,6 +230,7 @@ const SOURCES: &[&str] = &[
     "lunarlight-http",
     "lunarlight-markdown",
     "lunarlight-redact",
+    "lunarlight-registry",
     "lunarlight-secret",
     "lunarlight-signature",
     "lunarlight-webhook",

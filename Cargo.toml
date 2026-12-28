@@ -101,6 +101,7 @@ lunarlight-oci = { git = "https://github.com/nightworksio/lunarlight", rev = "fe
 lunarlight-pace = { git = "https://github.com/nightworksio/lunarlight", rev = "feb8b30e03449b38de7371e1b68e8df810b31e30" }
 lunarlight-rand = { git = "https://github.com/nightworksio/lunarlight", rev = "feb8b30e03449b38de7371e1b68e8df810b31e30" }
 lunarlight-redact = { git = "https://github.com/nightworksio/lunarlight", rev = "feb8b30e03449b38de7371e1b68e8df810b31e30" }
+lunarlight-registry = { git = "https://github.com/nightworksio/lunarlight", rev = "feb8b30e03449b38de7371e1b68e8df810b31e30" }
 lunarlight-schema = { git = "https://github.com/nightworksio/lunarlight", rev = "feb8b30e03449b38de7371e1b68e8df810b31e30" }
 lunarlight-secret = { git = "https://github.com/nightworksio/lunarlight", rev = "feb8b30e03449b38de7371e1b68e8df810b31e30" }
 lunarlight-shown = { git = "https://github.com/nightworksio/lunarlight", rev = "feb8b30e03449b38de7371e1b68e8df810b31e30" }

@@ -520,7 +520,11 @@ fn a_registry_is_polled_as_a_forge_is_with_one_request() {
         announced,
         cursor: remembered,
         ..
-    } = swept(&config, &store, &Script::answering(&answers))
+    } = swept(
+        &config,
+        &store,
+        &Script::answering(&answers).headed(&[("ETag", "\"v1\"")]),
+    )
     else {
         panic!("the registry was not polled");
     };

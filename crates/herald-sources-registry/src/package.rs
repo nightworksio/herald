@@ -1,21 +1,21 @@
 use std::collections::BTreeMap;
-use std::collections::BTreeSet;
 
 use herald_core::itself::USER_AGENT;
 use herald_core::{
-    Address, Cursor, Draft, Event, Kind, Origin, Polled, RELEASE_LINK, Signal, Visibility,
-    path_of_names, pep440_prerelease, prerelease_version, versioned,
+    Address, Cursor, Draft, Event, Kind, Origin, Polled, Problem, RELEASE_LINK, Signal, Visibility,
+    pep440_prerelease, prerelease_version, status, versioned,
 };
-use herald_core::{media, status};
-use herald_ports::{Answered as _, Asking as _};
-use herald_wire::back::{Back, Next, Stamp};
-use herald_wire::{Reading, SourceError, answered};
-use jiff::Timestamp;
-use lunarlight_http::{Method, Request, Response};
-use lunarlight_secret::{Secret, SecretText};
+use herald_kinds::Unpolled;
+use herald_wire::{Reading, SourceError};
+use jiff::{SignedDuration, Timestamp};
+use lunarlight_http::DynHttp;
+use lunarlight_registry::{
+    Answered, Api, Limits, MOST_PAGE, Release, Releases, Revisited, normalized_project,
+};
 
-use crate::options::{CratesOwner, RegistryOptions, TagOrdering};
-use crate::{crates_io, docker_hub, npm, packagist, pypi};
+use crate::asked::{Asker, Stopped, found};
+use crate::docker_hub;
+use crate::options::{RegistryOptions, TagOrdering};
 
 /// A registry whose package versions herald announces.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -45,49 +45,41 @@ pub enum Lister {
     DockerHub,
 }
 
-/// The most packages one page of crates.io's and Docker Hub's namespace
-/// listings holds.
-const LISTED_PAGE: usize = 100;
-
-/// How a registry is asked, and what its answer is called in an error.
-pub(crate) struct Api {
-    /// The base URL of the public registry.
-    pub(crate) url: &'static str,
-    /// The most bytes its answer may hold.
-    pub(crate) limit: usize,
-    /// What its answer is called.
-    pub(crate) versions: &'static str,
-}
-
-/// A version, as a registry describes it.
-pub(crate) struct RegistryVersion {
-    pub(crate) version: String,
-    pub(crate) published: Timestamp,
-}
-
 /// One package on one registry, whose versions are asked for.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Package {
+pub(crate) struct Package {
     registry: Registry,
     api: String,
     name: String,
     reading: Reading,
-    username: Option<String>,
     ordering: TagOrdering,
     visibility: Visibility,
 }
 
-impl Registry {
-    /// How many names a package's name holds on the registry.
-    #[must_use]
-    pub const fn names(self) -> std::ops::RangeInclusive<usize> {
-        match self {
-            Self::Packagist => 2..=2,
-            Self::CratesIo | Self::Npm | Self::PyPi => 1..=1,
-            Self::DockerHub => 1..=2,
+/// What a poll finds of a package.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Found {
+    /// Nothing changed since the poll before.
+    Unchanged,
+    /// The registry has no such package.
+    Missing,
+    /// Its newest versions.
+    Versions(Box<Polled>),
+}
+
+impl From<Registry> for lunarlight_registry::Registry {
+    fn from(registry: Registry) -> Self {
+        match registry {
+            Registry::Packagist => Self::Packagist,
+            Registry::CratesIo => Self::CratesIo,
+            Registry::Npm => Self::Npm,
+            Registry::DockerHub => Self::DockerHub,
+            Registry::PyPi => Self::PyPi,
         }
     }
+}
 
+impl Registry {
     /// How a package is written on the registry.
     #[must_use]
     pub const fn shape(self) -> &'static str {
@@ -133,14 +125,44 @@ impl Registry {
         }
     }
 
-    pub(crate) const fn api(self) -> &'static Api {
+    /// What the registry's answer of a package's versions is called.
+    pub(crate) const fn versions(self) -> &'static str {
         match self {
-            Self::Packagist => &packagist::API,
-            Self::CratesIo => &crates_io::API,
-            Self::Npm => &npm::API,
-            Self::DockerHub => &docker_hub::API,
-            Self::PyPi => &pypi::API,
+            Self::Packagist => "Packagist's versions",
+            Self::CratesIo => "crates.io's versions",
+            Self::Npm => "npm's packument",
+            Self::DockerHub => "Docker Hub's tags",
+            Self::PyPi => "the index's project page",
         }
+    }
+
+    /// The page the registry's own site shows `version` of `package` on,
+    /// where `package` is written as the registry names one.
+    pub(crate) fn page(self, package: &str, version: &str) -> Option<String> {
+        self.public().package(package).ok()?.page(version)
+    }
+
+    /// The registry's public API, as Lunarlight asks it.
+    fn public(self) -> Api {
+        Api::public(self.into()).identified(USER_AGENT)
+    }
+
+    /// The base URL of its public API.
+    pub(crate) fn public_api(self) -> &'static str {
+        lunarlight_registry::Registry::from(self).public_api()
+    }
+
+    /// The most bytes of its answer parsed where a source sets no other.
+    pub(crate) fn most_answer(self) -> usize {
+        lunarlight_registry::Registry::from(self).most_answer()
+    }
+
+    /// The most versions one page of its listing holds, where it lists a
+    /// package's versions page by page.
+    pub(crate) fn most_page(self) -> Option<usize> {
+        lunarlight_registry::Registry::from(self)
+            .pages()
+            .then_some(MOST_PAGE)
     }
 
     /// Whether `package` is written as the registry names a package: of
@@ -149,11 +171,7 @@ impl Registry {
     /// beginning and ending with a letter or digit.
     #[must_use]
     pub fn writes_package(self, package: &str) -> bool {
-        match (self, package.strip_prefix('@')) {
-            (Self::Npm, Some(scoped)) => path_of_names(scoped, 2..=2),
-            (Self::PyPi, _) => pypi::writes(package),
-            _ => path_of_names(package, self.names()),
-        }
+        self.public().package(package).is_ok()
     }
 
     /// Whether the registry takes a token.
@@ -186,13 +204,6 @@ impl Registry {
     pub const fn moving_tags(self) -> bool {
         matches!(self, Self::DockerHub)
     }
-
-    /// Whether the registry's answer to [`Package::versions_request`] says
-    /// nothing changed since the cursor's validators.
-    #[must_use]
-    pub fn unchanged(response: &Response) -> bool {
-        response.status == status::NOT_MODIFIED
-    }
 }
 
 impl Lister {
@@ -213,10 +224,10 @@ impl Lister {
     /// What its namespace listing is called in an error.
     pub(crate) const fn listing(self) -> &'static str {
         match self {
-            Self::Packagist => packagist::VENDOR,
-            Self::CratesIo => crates_io::CRATES,
-            Self::Npm => npm::ORG,
-            Self::DockerHub => docker_hub::REPOSITORIES,
+            Self::Packagist => "a vendor's packages",
+            Self::CratesIo => "crates.io's crates of an owner",
+            Self::Npm => "npm's organization packages",
+            Self::DockerHub => "Docker Hub's repositories of a namespace",
         }
     }
 
@@ -245,13 +256,7 @@ impl Lister {
     /// Whether `namespace` is written as the registry writes a namespace.
     #[must_use]
     pub fn writes(self, namespace: &str) -> bool {
-        match self {
-            Self::CratesIo => CratesOwner::of(namespace).is_some(),
-            Self::Npm => namespace
-                .strip_prefix('@')
-                .is_some_and(|scope| path_of_names(scope, 1..=1)),
-            Self::Packagist | Self::DockerHub => path_of_names(namespace, 1..=1),
-        }
+        self.registry().public().namespace(namespace).is_ok()
     }
 
     /// Whether its namespace listing says who may see each package.
@@ -270,7 +275,7 @@ impl Lister {
     #[must_use]
     pub const fn listed_page(self) -> usize {
         match self {
-            Self::CratesIo | Self::DockerHub => LISTED_PAGE,
+            Self::CratesIo | Self::DockerHub => MOST_PAGE,
             Self::Npm | Self::Packagist => usize::MAX,
         }
     }
@@ -278,8 +283,7 @@ impl Lister {
 
 impl Package {
     /// The package `name` on `registry`, asked as `options` say.
-    #[must_use]
-    pub fn new(registry: Registry, name: &str, options: &RegistryOptions) -> Self {
+    pub(crate) fn new(registry: Registry, name: &str, options: &RegistryOptions) -> Self {
         let name = match registry {
             Registry::DockerHub if !name.contains('/') => {
                 format!("{}/{name}", docker_hub::OFFICIAL)
@@ -288,83 +292,26 @@ impl Package {
         };
         Self {
             registry,
-            api: options
-                .api
-                .as_deref()
-                .unwrap_or(registry.api().url)
-                .trim_end_matches('/')
-                .to_owned(),
+            api: options.base(registry),
             name,
             reading: options.reading(registry),
-            username: options.username.clone(),
             ordering: options.ordering.unwrap_or_default(),
             visibility: options.visibility(),
         }
     }
 
-    /// The request that exchanges `token` for the short-lived bearer token
-    /// the registry's API takes, where the registry exchanges one: Docker
-    /// Hub's, sent with the account's username in a sealed body.
-    #[must_use]
-    pub fn token_request(&self, token: &Secret<String>) -> Option<Request> {
-        let username = self.username.as_deref()?;
-        self.registry.exchanges_its_token().then(|| {
-            let body = serde_json::json!({ "identifier": username, "secret": token.expose() });
-            Request::new(
-                Method::Post,
-                SecretText::plain(format!("{}/auth/token", self.api)),
-            )
-            .at_most(docker_hub::TOKEN_ANSWER)
-            .header("Content-Type", SecretText::plain(media::JSON))
-            .identified(USER_AGENT)
-            .sealed_body(body.to_string())
-        })
-    }
-
-    /// The bearer token the registry answered `response` with, named as
-    /// `token`, the secret it was exchanged for.
-    ///
-    /// # Errors
-    ///
-    /// When the registry refused the exchange or answered no token.
-    pub fn exchanged(
-        &self,
-        token: &Secret<String>,
-        response: &Response,
-    ) -> Result<Secret<String>, SourceError> {
-        docker_hub::exchanged(response)
-            .map(|access| Secret::named_if(token.name(), access))
-            .ok_or_else(|| SourceError::Unreadable {
-                what: "Docker Hub's access token",
-                reason: format!(
-                    "Docker Hub answered {} to the exchange of {}; check the username and that the token may read the repository",
-                    response.status,
-                    token.name().unwrap_or_default()
-                ),
-            })
-    }
-
     /// How a poll of it reads.
-    #[must_use]
-    pub const fn reading(&self) -> Reading {
+    pub(crate) const fn reading(&self) -> Reading {
         self.reading
     }
 
     /// The registry.
-    #[must_use]
-    pub const fn registry(&self) -> Registry {
+    pub(crate) const fn registry(&self) -> Registry {
         self.registry
     }
 
-    /// The base URL of everything it asks.
-    #[must_use]
-    pub fn api(&self) -> &str {
-        &self.api
-    }
-
     /// The package's name, as the registry names it.
-    #[must_use]
-    pub fn name(&self) -> &str {
+    pub(crate) fn name(&self) -> &str {
         &self.name
     }
 
@@ -381,14 +328,10 @@ impl Package {
     /// package's scope, vendor or namespace, and the package, seen as the
     /// source sees its packages.
     pub(crate) fn origin(&self) -> Origin {
-        let owner = match self.registry {
-            Registry::DockerHub => docker_hub::namespace(&self.name),
-            Registry::PyPi => "",
-            Registry::Packagist | Registry::CratesIo | Registry::Npm => self
-                .name
-                .rsplit_once('/')
-                .map_or("", |(owner, _)| owner.trim_start_matches('@')),
-        };
+        let owner = self
+            .name
+            .rsplit_once('/')
+            .map_or("", |(owner, _)| owner.trim_start_matches('@'));
         let host = Address::parse(&self.api)
             .as_ref()
             .map(Address::authority)
@@ -399,197 +342,170 @@ impl Package {
         }
     }
 
-    fn public(&self) -> bool {
-        self.api == self.registry.api().url
+    /// The package as Lunarlight asks for it.
+    fn asked(&self, asker: &Asker) -> Result<lunarlight_registry::Package, Stopped> {
+        let limits = Limits::new()
+            .answer(self.reading.parse)
+            .page(self.reading.page)
+            .pages(self.reading.pages)
+            .versions(usize::MAX);
+        Ok(asker.at(limits)?.package(&self.name)?)
     }
 
-    /// `request` authorised by `token` as the registry takes it: as HTTP Basic
-    /// with the user `token` on Packagist, as Private Packagist takes it,
-    /// and with `username` on a Python index, and as a bearer token
-    /// elsewhere.
-    pub(crate) fn authorised(&self, request: Request, token: &Secret<String>) -> Request {
-        let basic = |user: &str| {
-            SecretText::plain("Basic ").and_secret(Secret::named_if(
-                token.name(),
-                herald_core::basic(user, token.expose()),
-            ))
-        };
-        match self.registry {
-            Registry::Packagist => request.header("Authorization", basic("token")),
-            Registry::PyPi => request.header(
-                "Authorization",
-                basic(self.username.as_deref().unwrap_or_default()),
-            ),
-            _ => request.bearing(token.clone()),
-        }
+    /// The moment a poll reads the versions back to, where the poll before
+    /// marked `since` and the registry lists them in an order a moment
+    /// stops: Docker Hub's tags by name are in none. It is just before the
+    /// mark, as a version made at the mark may be one the poll before did
+    /// not read (ADR-0128 decision 2).
+    fn back(&self, since: Option<Timestamp>) -> Option<Timestamp> {
+        since
+            .filter(|_| self.ordering == TagOrdering::LastUpdated)
+            .and_then(|since| since.checked_sub(SignedDuration::from_nanos(1)).ok())
     }
 
-    /// The request for `url`, accepting what the registry answers in and
-    /// carrying `token` where the registry takes one.
-    fn get(&self, url: String, token: Option<&Secret<String>>) -> Request {
-        let accepted = match self.registry {
-            Registry::PyPi => pypi::SIMPLE_JSON,
-            _ => media::JSON,
-        };
-        let request = Request::new(Method::Get, SecretText::plain(url))
-            .at_most(self.reading.parse)
-            .accepting(accepted)
-            .identified(USER_AGENT);
-        match token.filter(|_| self.registry.takes_token()) {
-            Some(token) => self.authorised(request, token),
-            None => request,
-        }
-    }
-
-    /// The request for the newest versions, conditional on the validators
-    /// `cursor` holds, carrying `token` where the registry takes one.
-    #[must_use]
-    pub fn versions_request(
-        &self,
-        cursor: Option<&Cursor>,
-        token: Option<&Secret<String>>,
-    ) -> Request {
-        let path = match self.registry {
-            Registry::Packagist => packagist::path(&self.name),
-            Registry::CratesIo => crates_io::path(&self.name, self.reading.page),
-            Registry::Npm => npm::path(&self.name),
-            Registry::DockerHub => docker_hub::path(&self.name, self.reading.page, self.ordering),
-            Registry::PyPi => pypi::path(&self.name),
-        };
-        self.get(format!("{}{path}", self.api), token).conditional(
-            cursor.and_then(|cursor| cursor.etag.as_deref()),
-            cursor.and_then(|cursor| cursor.last_modified.as_deref()),
-        )
-    }
-
-    /// Where a page of the versions writes when each was made, as the
-    /// listing orders them: on crates.io, listed by date, and on Docker
-    /// Hub, listed the most recently pushed first. None where the registry
-    /// answers every version at once, or lists them by name (ADR-0128).
-    #[must_use]
-    pub const fn stamp(&self) -> Option<Stamp> {
-        match (self.registry, self.ordering) {
-            (Registry::CratesIo, _) => Some(crates_io::STAMP),
-            (Registry::DockerHub, TagOrdering::LastUpdated) => Some(docker_hub::STAMP),
-            (Registry::Packagist | Registry::Npm | Registry::PyPi, _)
-            | (Registry::DockerHub, TagOrdering::Name) => None,
-        }
-    }
-
-    /// The page of versions after `page`, asked with `token`: the one
-    /// crates.io's `meta.next_page` or Docker Hub's `next` names, where it
-    /// is under the registry's API (ADR-0128).
-    #[must_use]
-    pub fn next(&self, page: &Response, token: Option<&Secret<String>>) -> Next {
-        let url = match self.registry {
-            Registry::CratesIo => crates_io::next(&self.name, self.reading.parse, page.whole())
-                .map(|path| format!("{}{path}", self.api)),
-            Registry::DockerHub => docker_hub::next(self.reading.parse, page.whole()),
-            Registry::Packagist | Registry::Npm | Registry::PyPi => None,
-        };
-        match url {
-            None => Next::Ended,
-            Some(url) if url.starts_with(&format!("{}/", self.api)) => {
-                Next::Asked(self.get(url, token))
-            }
-            Some(_) => Next::Unasked,
-        }
-    }
-
-    /// The newest versions on the pages `read` holds, the newest first:
-    /// the newest page of them, and each published at or after `since`,
-    /// when the newest the poll before read was (ADR-0128).
+    /// What `asker` finds of the package through `http`, where it changed
+    /// since `cursor`.
     ///
     /// # Errors
     ///
-    /// When the registry did not answer with the package's versions, or one
-    /// makes no event.
-    pub fn versions(&self, read: &Back, since: Option<Timestamp>) -> Result<Polled, SourceError> {
-        let api = self.registry.api();
-        let mut found = Vec::new();
-        for response in read.pages() {
-            answered(api.versions, response)?;
-            let body = response.whole();
-            found.extend(match self.registry {
-                Registry::Packagist => packagist::found(api, self.reading.parse, &self.name, body)?,
-                Registry::CratesIo => crates_io::found(api, self.reading.parse, body)?,
-                Registry::Npm => npm::found(api, self.reading.parse, body)?,
-                Registry::DockerHub => docker_hub::found(api, self.reading.parse, body)?,
-                Registry::PyPi => pypi::found(api, self.reading.parse, body)?,
-            });
+    /// When the registry is not reached, refuses, or answers what is not the
+    /// package's versions, or a version makes no event.
+    pub(crate) async fn found(
+        &self,
+        http: &dyn DynHttp,
+        asker: &Asker,
+        cursor: Option<&Cursor>,
+    ) -> Result<Found, Unpolled> {
+        let what = self.registry.versions();
+        let unread = |stopped: Stopped| asker.unpolled(what, &stopped);
+        let since = cursor.and_then(|cursor| cursor.reached.get(Signal::Package.name()).copied());
+        let back = self.back(since);
+        let package = self.asked(asker).map_err(unread)?;
+        let mut versions = package.versions().tags_by(self.ordering.into());
+        if let Some(back) = back {
+            versions = versions.since(back);
         }
-        let mut listed = BTreeSet::new();
-        found.retain(|found| listed.insert(found.version.clone()));
-        found.sort_by_key(|found| std::cmp::Reverse(found.published));
-        let newest = since.max(found.first().map(|found| found.published));
-        let events = found
+        let conditional = versions.conditional(
+            cursor.and_then(|cursor| cursor.etag.as_deref()),
+            cursor.and_then(|cursor| cursor.last_modified.as_deref()),
+        );
+        match found(http, conditional).await.map_err(unread)? {
+            Revisited::Unchanged => Ok(Found::Unchanged),
+            Revisited::Answered(Answered::Missing) => Ok(Found::Missing),
+            Revisited::Answered(Answered::Found(releases)) => {
+                let cut = back.is_some() && !releases.reached() && !releases.whole();
+                self.polled(&package, &releases, since)
+                    .map(|polled| Found::Versions(Box::new(Polled { cut, ..polled })))
+                    .map_err(Unpolled::unread)
+            }
+        }
+    }
+
+    /// Why a poll that finds no such package fails.
+    pub(crate) fn missing(&self) -> Unpolled {
+        Unpolled::unread(SourceError::Answered {
+            what: self.registry.versions(),
+            status: status::NOT_FOUND,
+        })
+    }
+
+    /// The newest of `releases`, the newest first: a page of them, and each
+    /// published at or after `since`, when the newest the poll before read
+    /// was (ADR-0128). A version the registry gives no time is left out, but
+    /// on a Python index, whose page is then one herald does not read
+    /// (ADR-0123).
+    fn polled(
+        &self,
+        package: &lunarlight_registry::Package,
+        releases: &Releases,
+        since: Option<Timestamp>,
+    ) -> Result<Polled, SourceError> {
+        let mut dated = Vec::new();
+        for release in releases.releases() {
+            match release.published() {
+                Some(published) => dated.push((release, published)),
+                None if self.registry == Registry::PyPi => {
+                    return Err(SourceError::Unreadable {
+                        what: self.registry.versions(),
+                        reason: format!(
+                            "it gives no upload time for {}, which herald reads as when the version was published; the index must serve the Simple API's JSON at 1.1 or later (PEP 700)",
+                            release.version()
+                        ),
+                    });
+                }
+                None => {}
+            }
+        }
+        let newest = since.max(dated.first().map(|(_, published)| *published));
+        let events = dated
             .into_iter()
             .enumerate()
-            .filter(|(at, found)| {
-                *at < self.reading.page || since.is_some_and(|since| found.published >= since)
+            .filter(|(at, (_, published))| {
+                *at < self.reading.page || since.is_some_and(|since| *published >= since)
             })
-            .map(|(_, found)| self.event(api.versions, found))
+            .map(|(_, (release, published))| self.event(package, release, published))
             .collect::<Result<Vec<Event>, SourceError>>()?;
-        let kept = herald_wire::validators(read.first());
         Ok(Polled {
             events,
-            etag: kept.etag,
-            last_modified: kept.last_modified,
+            etag: releases.etag().map(ToOwned::to_owned),
+            last_modified: releases.last_modified().map(ToOwned::to_owned),
             reached: newest
                 .map(|newest| BTreeMap::from([(Signal::Package.name().to_owned(), newest)]))
                 .unwrap_or_default(),
-            cut: read.cut,
             ..Polled::default()
         })
     }
 
-    fn event(&self, what: &'static str, found: RegistryVersion) -> Result<Event, SourceError> {
+    fn event(
+        &self,
+        package: &lunarlight_registry::Package,
+        release: &Release,
+        published: Timestamp,
+    ) -> Result<Event, SourceError> {
+        let version = release.version();
         let project = self.project();
-        let mut links = BTreeMap::new();
-        if self.public() {
-            let page = match self.registry {
-                Registry::Packagist => packagist::page(&self.name, &found.version),
-                Registry::CratesIo => crates_io::page(&self.name, &found.version),
-                Registry::Npm => npm::page(&self.name, &found.version),
-                Registry::DockerHub => docker_hub::page(&self.name, &found.version),
-                Registry::PyPi => pypi::page(&self.name, &found.version),
-            };
-            links.insert(RELEASE_LINK.to_owned(), page);
-        }
+        let links = package
+            .page(version)
+            .map(|page| (RELEASE_LINK.to_owned(), page))
+            .into_iter()
+            .collect();
         let identity = match self.registry {
             Registry::DockerHub => format!(
-                "{}/{}/{}",
+                "{}/{}/{version}",
                 docker_hub::REGISTRY,
                 self.name.to_ascii_lowercase(),
-                found.version
             ),
             Registry::PyPi => format!(
-                "{}/{}/{}",
+                "{}/{}/{version}",
                 self.registry.kind(),
-                pypi::normalized(&self.name),
-                found.version
+                normalized_project(&self.name),
             ),
-            _ => format!("{}/{}/{}", self.registry.kind(), self.name, found.version),
+            _ => format!("{}/{}/{version}", self.registry.kind(), self.name),
         };
-        let title = format!("{project} {}", found.version);
         let prerelease = match self.registry {
-            Registry::PyPi => pep440_prerelease(&found.version),
-            _ => prerelease_version(&found.version),
+            Registry::PyPi => pep440_prerelease(version),
+            _ => prerelease_version(version),
         };
         let draft = Draft {
             identity,
             kind: Kind::PACKAGE_VERSION,
             project: project.to_owned(),
-            title,
-            attributes: versioned(found.version, prerelease),
+            title: format!("{project} {version}"),
+            attributes: versioned(version.to_owned(), prerelease),
             body: String::new(),
             links,
-            occurred: found.published,
+            occurred: published,
         };
         let fixed = self.registry != Registry::DockerHub;
         Event::normalise(draft)
             .map(|event| event.from_origin(self.origin()))
             .map(|event| if fixed { event.at_fixed_time() } else { event })
-            .map_err(|problem| SourceError::Invalid { what, problem })
+            .map_err(uneventful(self.registry.versions()))
     }
+}
+
+/// Why a version, one of what `what` names, makes no event, as the problem it
+/// is given says.
+pub(crate) fn uneventful(what: &'static str) -> impl Fn(Problem) -> SourceError {
+    move |problem| SourceError::Invalid { what, problem }
 }

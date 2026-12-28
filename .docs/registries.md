@@ -18,7 +18,8 @@ package = "python-dateutil"
 
 `api` names another index by its Simple API base
 (`https://pypi.org/simple` where absent), and `username` with `token`
-signs in to a private one as HTTP Basic. A version is announced once a
+signs in to a private one as HTTP Basic. An index that gives a version no
+upload time fails the poll. A version is announced once a
 file of it not yanked is uploaded, at that file's upload time, and takes
 the identity `pypi/<normalised name>/<version>`; a PEP 440 pre-release
 such as `1.0rc1` is told as one.

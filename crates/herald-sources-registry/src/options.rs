@@ -2,13 +2,14 @@ use std::num::NonZeroUsize;
 
 use herald_core::{Duration, SecretRef, Size, web_url};
 use herald_wire::Reading;
+use lunarlight_registry::TagOrder;
 
 use crate::Registry;
+use crate::asked::based;
 
 mod namespace;
 mod unpublished;
 
-pub(crate) use namespace::CratesOwner;
 pub use namespace::{Declared, VendorListing};
 pub use unpublished::Unpublished;
 pub(crate) use unpublished::{Named, unpublished_check, unseen, waiting, waits};
@@ -25,13 +26,11 @@ pub enum TagOrdering {
     Name,
 }
 
-impl TagOrdering {
-    /// The order as Docker Hub's `ordering` takes it.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::LastUpdated => "last_updated",
-            Self::Name => "name",
+impl From<TagOrdering> for TagOrder {
+    fn from(ordering: TagOrdering) -> Self {
+        match ordering {
+            TagOrdering::LastUpdated => Self::LastUpdated,
+            TagOrdering::Name => Self::Name,
         }
     }
 }
@@ -136,7 +135,7 @@ pub struct RegistryOptions {
     #[serde(default)]
     pub backfill: usize,
     /// How many of the newest versions one page a poll reads asks for; 30
-    /// where absent.
+    /// where absent, and at most 100 on crates.io and Docker Hub.
     #[schemars(with = "Option<NonZeroUsize>")]
     pub page: Option<NonZeroUsize>,
     /// The most pages of crates.io's or Docker Hub's versions one poll
@@ -163,8 +162,9 @@ impl RegistryOptions {
     ///
     /// # Errors
     ///
-    /// When `package` is not a name the registry gives a package, or `api`
-    /// is not a web address.
+    /// When `package` is not a name the registry gives a package, `page` is
+    /// more than one page of the registry's holds, or `api` is not a web
+    /// address on its own.
     pub fn check(&self, registry: Registry) -> Result<(), String> {
         self.namespace_check(registry)?;
         self.unpublished_check()?;
@@ -200,13 +200,33 @@ impl RegistryOptions {
                 registry.kind()
             ));
         }
+        if let Some(most) = registry
+            .most_page()
+            .filter(|most| self.page.is_some_and(|page| page.get() > *most))
+        {
+            return Err(format!(
+                "page is at most {most} on crates.io and Docker Hub; lower it"
+            ));
+        }
         match &self.api {
             Some(api) if !web_url(api) => Err(format!(
                 "{} is not a web address; give the registry's base URL, such as https://registry.example",
                 herald_core::quoted_url(api)
             )),
-            _ => self.reading(registry).check(registry.api().limit),
+            Some(api) if based(registry, api).is_none() => Err(
+                "api holds a user, a query or a fragment; give the registry's base URL alone, such as https://registry.example".to_owned(),
+            ),
+            _ => self.reading(registry).check(registry.most_answer()),
         }
+    }
+
+    /// The base URL the package on `registry` is asked below.
+    pub(crate) fn base(&self, registry: Registry) -> String {
+        self.api
+            .as_deref()
+            .unwrap_or(registry.public_api())
+            .trim_end_matches('/')
+            .to_owned()
     }
 
     /// How a poll of the package on `registry` reads, its cursor
@@ -214,8 +234,13 @@ impl RegistryOptions {
     /// told by its identity alone (ADR-0128).
     #[must_use]
     pub fn reading(&self, registry: Registry) -> Reading {
-        let reading = Reading::of(self.page, self.remembered, self.parse, registry.api().limit)
-            .paging(self.pages);
+        let reading = Reading::of(
+            self.page,
+            self.remembered,
+            self.parse,
+            registry.most_answer(),
+        )
+        .paging(self.pages);
         let listings = usize::from(registry == Registry::DockerHub);
         reading.listing(reading.reach(listings, 0), self.remembered)
     }

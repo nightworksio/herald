@@ -5,11 +5,12 @@ use std::num::NonZeroUsize;
 
 use herald_core::{
     Glob, KEEP_MEMBERS, MOST_LISTED, MOST_MEMBERS, MOST_MEMBERS_ALLOWED, Selection, Visibility,
-    path_of_names, web_url,
+    web_url,
 };
 use jiff::SignedDuration;
 
 use super::RegistryOptions;
+use crate::asked::based;
 use crate::{Lister, Registry};
 
 /// How a Packagist vendor's packages are listed.
@@ -30,32 +31,6 @@ pub enum VendorListing {
 pub enum Declared {
     /// Anyone: the namespace holds only public packages.
     Public,
-}
-
-/// A crates.io owner, as crates.io writes owners.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum CratesOwner<'a> {
-    /// A user, by login.
-    User(&'a str),
-    /// A GitHub team, as `github:<org>:<team>`.
-    Team(&'a str),
-}
-
-impl<'a> CratesOwner<'a> {
-    /// The owner `owner` writes, where it writes one.
-    pub(crate) fn of(owner: &'a str) -> Option<Self> {
-        let named = |name: &str| path_of_names(name, 1..=1);
-        if let Some(login) = owner.strip_prefix("user:") {
-            return named(login).then_some(Self::User(login));
-        }
-        let team = owner.strip_prefix("team:")?;
-        let mut parts = team.split(':');
-        (parts.next() == Some("github")
-            && parts.next().is_some_and(named)
-            && parts.next().is_some_and(named)
-            && parts.next().is_none())
-        .then_some(Self::Team(team))
-    }
 }
 
 /// The keys only a namespace source may give.
@@ -285,6 +260,9 @@ impl RegistryOptions {
                 "{} is not a web address; give the base URL that serves /packages/list.json, such as https://packagist.org",
                 herald_core::quoted_url(api)
             )),
+            Some(api) if based(Registry::Packagist, api).is_none() => Err(
+                "listing_api holds a user, a query or a fragment; give the base URL alone, such as https://packagist.org".to_owned(),
+            ),
             _ => Ok(()),
         }
     }

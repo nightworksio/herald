@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use herald_core::{
@@ -7,14 +7,14 @@ use herald_core::{
 };
 use herald_kinds::{Poll, Probed, Unpolled};
 use herald_ports::Boxed;
-use herald_wire::SourceError;
 use herald_wire::oci::{Failure, Reached, Repository, wire};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_http::DynHttp;
 
 use super::probed;
-use crate::docker_hub;
 use crate::options::{unseen, waiting};
+use crate::package::uneventful;
+use crate::{Registry, docker_hub};
 
 /// The kind of package a container image is.
 const CONTAINER: &str = "container";
@@ -181,11 +181,12 @@ impl Image {
             PACKAGE_TYPE.to_owned(),
             Attribute::Text(CONTAINER.to_owned()),
         );
-        let links = if self.reached.docker_hub && self.visibility == Visibility::Public {
-            BTreeMap::from([(RELEASE_LINK.to_owned(), docker_hub::page(&self.name, tag))])
-        } else {
-            BTreeMap::new()
-        };
+        let links = (self.reached.docker_hub && self.visibility == Visibility::Public)
+            .then(|| Registry::DockerHub.page(&self.name, tag))
+            .flatten()
+            .map(|page| (RELEASE_LINK.to_owned(), page))
+            .into_iter()
+            .collect();
         let draft = Draft {
             identity: self.identity(tag).as_str().to_owned(),
             kind: Kind::PACKAGE_VERSION,
@@ -249,13 +250,7 @@ impl Image {
 
 /// Why a tag makes no event, as `problem` says.
 pub(crate) fn invalid(problem: Problem) -> Failure {
-    Failure::read(
-        "repository",
-        &SourceError::Invalid {
-            what: wire::TAGS,
-            problem,
-        },
-    )
+    Failure::read("repository", &uneventful(wire::TAGS)(problem))
 }
 
 impl Poll for Image {

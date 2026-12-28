@@ -14176,7 +14176,7 @@
               }
             },
             "page": {
-              "description": "How many of the newest versions one page a poll reads asks for; 30\nwhere absent.",
+              "description": "How many of the newest versions one page a poll reads asks for; 30\nwhere absent, and at most 100 on crates.io and Docker Hub.",
               "type": "integer",
               "format": "uint",
               "minimum": 1
@@ -14417,7 +14417,7 @@
               }
             },
             "page": {
-              "description": "How many of the newest versions one page a poll reads asks for; 30\nwhere absent.",
+              "description": "How many of the newest versions one page a poll reads asks for; 30\nwhere absent, and at most 100 on crates.io and Docker Hub.",
               "type": "integer",
               "format": "uint",
               "minimum": 1
@@ -14658,7 +14658,7 @@
               }
             },
             "page": {
-              "description": "How many of the newest versions one page a poll reads asks for; 30\nwhere absent.",
+              "description": "How many of the newest versions one page a poll reads asks for; 30\nwhere absent, and at most 100 on crates.io and Docker Hub.",
               "type": "integer",
               "format": "uint",
               "minimum": 1
@@ -14899,7 +14899,7 @@
               }
             },
             "page": {
-              "description": "How many of the newest versions one page a poll reads asks for; 30\nwhere absent.",
+              "description": "How many of the newest versions one page a poll reads asks for; 30\nwhere absent, and at most 100 on crates.io and Docker Hub.",
               "type": "integer",
               "format": "uint",
               "minimum": 1
@@ -15140,7 +15140,7 @@
               }
             },
             "page": {
-              "description": "How many of the newest versions one page a poll reads asks for; 30\nwhere absent.",
+              "description": "How many of the newest versions one page a poll reads asks for; 30\nwhere absent, and at most 100 on crates.io and Docker Hub.",
               "type": "integer",
               "format": "uint",
               "minimum": 1

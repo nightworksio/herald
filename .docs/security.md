@@ -477,7 +477,7 @@ It calls:
 Its requests carry:
 
 - `username` and `token`, where set, as HTTP Basic
-- `Accept: application/vnd.pypi.simple.v1+json` and herald's `User-Agent`
+- `Accept: application/vnd.pypi.simple.v1+json`, with the Simple API's HTML forms after it, and herald's `User-Agent`
 - `If-None-Match` and `If-Modified-Since` from the last answer
 
 ### `oci`

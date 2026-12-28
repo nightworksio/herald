@@ -812,11 +812,7 @@ fn online_a_namespace_listing_a_package_outside_it_is_a_gap_at_the_namespace_key
                 200,
                 r#"{"id":"1566200000000000100","guild_id":"1","type":5}"#,
             ),
-            (
-                "/namespaces/acme/repositories?page_size=100&page=1",
-                200,
-                listing,
-            ),
+            ("/namespaces/acme/repositories?page_size=100", 200, listing),
         ])
     };
     let findings = listed_online(&config, &answering(own));

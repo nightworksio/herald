@@ -1,6 +1,6 @@
 # ADR-0123: A PyPI source reads a project's versions through the Simple API
 
-**Status:** Accepted
+**Status:** Accepted; decisions 1 and 2 amended by [ADR-0154](0154-herald-asks-a-package-registry-through-lunarlight-and-keeps-which-versions-it-announces.md)
 **Date:** 2026-12-05
 
 ## Context
@@ -23,14 +23,15 @@ which the semver test herald uses elsewhere does not recognise.
 
 1. **`kind = "pypi"`** names one project by `package` and reads its page
    of the Simple API at `api`, the index's Simple API base,
-   `https://pypi.org/simple` where absent, asked for the JSON form. An
-   answer below version 1.1, or of another major version, fails the poll,
-   naming the version herald reads.
+   `https://pypi.org/simple` where absent, asked for the JSON form before
+   the HTML ones. An answer of another major version fails the poll, as does
+   one that gives a version no upload time, which the HTML forms and version
+   1.0 do not.
 2. **A version is published when its first file not yanked was
    uploaded.** A file is of the longest listed version its name holds
    after a `-`; a version whose every file is yanked, or that has none, is
-   not announced, and a file not yanked without an `upload-time` fails the
-   poll.
+   not announced, and a version none of whose files not yanked gives an
+   `upload-time` fails the poll.
 3. **Identity and dedupe.** An event takes the identity
    `pypi/<normalised name>/<version>`, so two sources writing one project
    differently announce it once, and the project as `package` writes it. A

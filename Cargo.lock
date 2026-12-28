@@ -763,7 +763,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1875,6 +1875,7 @@ dependencies = [
  "herald-wire",
  "jiff",
  "lunarlight-http",
+ "lunarlight-registry",
  "lunarlight-secret",
  "pollster",
  "proptest",
@@ -3391,6 +3392,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-registry"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=feb8b30e03449b38de7371e1b68e8df810b31e30#feb8b30e03449b38de7371e1b68e8df810b31e30"
+dependencies = [
+ "jiff",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-named",
+ "lunarlight-secret",
+ "lunarlight-version",
+ "lunarlight-xml",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "lunarlight-said"
 version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?rev=feb8b30e03449b38de7371e1b68e8df810b31e30#feb8b30e03449b38de7371e1b68e8df810b31e30"
@@ -4474,7 +4491,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4530,7 +4547,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5041,7 +5058,7 @@ dependencies = [
  "getrandom 0.4.3",
  "once_cell",
  "rustix",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5724,7 +5741,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

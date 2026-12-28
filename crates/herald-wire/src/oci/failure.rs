@@ -2,12 +2,13 @@
 //! look at and herald's own words.
 
 use herald_core::ReadFailure;
-use lunarlight_http::{DynHttp, Flow, Http as _, Step};
+use lunarlight_http::{DynHttp, Flow};
 use lunarlight_oci::{Error, Kind};
 
 use super::reached::Reached;
 use super::wire;
 use crate::SourceError;
+use crate::flow::run;
 
 /// The key a failure names where the registry is at fault.
 pub(super) const REGISTRY: &str = "registry";
@@ -128,21 +129,13 @@ pub(super) async fn found<F: Flow<Error = Error>>(
     http: &dyn DynHttp,
     flow: Result<F, Error>,
 ) -> Result<F::Output, Stopped> {
-    let asked = REGISTRY;
-    let mut flow = flow.map_err(|error| Stopped { error, asked })?;
-    let mut request = flow.start();
-    loop {
-        let asked = reached.party(&request.url.expose());
-        let stopped = |error| Stopped { error, asked };
-        let response = http
-            .send(request)
-            .await
-            .map_err(|error| stopped(error.into()))?;
-        match flow.answer(response).map_err(stopped)? {
-            Step::Send(next) => request = next,
-            Step::Done(found) => return Ok(found),
-        }
-    }
+    let mut asked = REGISTRY;
+    let flow = flow.map_err(|error| Stopped { error, asked })?;
+    run(http, flow, |request| {
+        asked = reached.party(&request.url.expose());
+    })
+    .await
+    .map_err(|error| Stopped { error, asked })
 }
 
 impl Stopped {
