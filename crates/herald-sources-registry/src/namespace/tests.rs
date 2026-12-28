@@ -943,6 +943,21 @@ fn a_namespace_no_request_can_be_written_for_is_asked_for_nothing() {
 }
 
 #[test]
+fn a_vendor_whose_listing_api_no_request_can_be_written_for_is_asked_for_nothing() {
+    let source = namespaced(
+        Registry::Packagist,
+        &vendor(None, Some("https://packagist.example?x=1")),
+        Some("t"),
+    );
+    let http = ScriptedHttp::new(Vec::new());
+    assert!(matches!(
+        listed(&source, &http, None),
+        Err(Unlisted::Failed(Unpolled::Unreadable(_)))
+    ));
+    assert_eq!(http.requests(), []);
+}
+
+#[test]
 fn a_scope_named_with_no_package_after_it_is_left_out() {
     let source = namespaced(Registry::Npm, &scope(false), None);
     let http = ScriptedHttp::new(vec![answer(
