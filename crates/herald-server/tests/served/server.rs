@@ -316,8 +316,12 @@ fn named(heard: &Heard) -> String {
         Heard::Kept(_) => "kept".to_owned(),
         Heard::Unaccepted(reason) => format!("unaccepted: {reason}"),
         Heard::Refused(reason) => {
-            let (why, id) = reason.split_once(" (request ").unwrap();
-            assert_eq!(id.len(), 33, "{reason}");
+            let why = reason
+                .split_once(" (request ")
+                .map_or(&**reason, |(why, id)| {
+                    assert_eq!(id.len(), 33, "{reason}");
+                    why
+                });
             format!("refused: {why}")
         }
         Heard::Session { destination, said } => format!("{}: {said}", destination.as_str()),

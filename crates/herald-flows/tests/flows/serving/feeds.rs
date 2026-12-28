@@ -265,7 +265,7 @@ fn an_answer_that_cannot_be_signed_is_refused() {
         )
         .unwrap();
         let world = World::with(unfed, Script::default());
-        let answered = world.answer(&get("/v1/other"));
+        let answered = world.answer(&get("/v1/feeds/nowhere"));
         assert_eq!(answered.reply.status, 500, "{key}");
         assert_eq!(
             answered.refused,

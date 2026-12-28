@@ -32,7 +32,7 @@ fn configured(path: &str) -> Result<Config, String> {
 }
 
 /// herald as the component composes it, from the config it read.
-struct Component {
+pub(super) struct Component {
     config: Config,
     hosting: Hosting,
 }

@@ -44,8 +44,10 @@ Lunarlight `feb8b30e0`:
 3. **A refusal is said in herald's words.** herald writes the answer to each
    refusal of Moth's, in the fixed sentence of its status, and the log says why
    ([ADR-0007](0007-secrets-stay-out-of-reach-and-every-inbound-request-is-verified-first.md)).
-4. **Every answer has a request id and security headers**, and is packed with
-   gzip where the client takes it. A header herald writes itself stands, so its
+4. **Every answer of the application has a request id and security headers**,
+   and is packed with gzip where the client takes it. What Azure Functions'
+   timers are answered, and the refusal of a path outside its prefix, are given
+   before the application and have none. A header herald writes itself stands, so its
    pages keep their own policy. An answer that carries a digest is sent as it
    is, so what herald signs is what a peer reads.
 5. **The work after an answer stays herald's**: the places `[server] jobs`
@@ -62,7 +64,7 @@ Lunarlight `feb8b30e0`:
 |------|--------|-----|
 | A `HEAD` where a `GET` is answered | `405` | the `GET`'s answer without its body |
 | The `Allow` of a `405` | the method served | `HEAD` beside `GET` |
-| Every answer | the headers herald writes | and `x-request-id`, `content-security-policy`, `referrer-policy`, `x-content-type-options` and `x-frame-options`, each where herald writes none |
+| Every answer of the application | the headers herald writes | and `x-request-id`, `content-security-policy`, `referrer-policy`, `x-content-type-options` and `x-frame-options`, each where herald writes none |
 | An answer of 1024 bytes or more, to a client that takes gzip, that holds nobody's secret and carries no digest | sent as it is | packed |
 | A name in a path that is percent-encoded | compared as written, but in an app's, a feed's and an inbox's path | decoded everywhere |
 | A method, a header or an address the `http` crate does not hold | routed, or the header left out | `400` |
