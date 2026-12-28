@@ -5,7 +5,7 @@ use herald_sources_registry::{Registry, RegistryOptions, RegistrySource};
 use herald_testing::FakeMacs;
 use serde_json::json;
 
-use super::{first, polled};
+use super::{ETAG, first, polled};
 use crate::harness::*;
 
 fn namespaced(registry: Registry, options: RegistryOptions) -> Config {
@@ -45,7 +45,8 @@ fn a_registry_namespace_is_listed_and_each_package_polled_as_an_owner_s_members_
     .to_string();
     let pushed = json!({"results": [{"name": "1.0", "tag_last_pushed": "2026-10-31T12:00:00Z"}]})
         .to_string();
-    let script = Script::answering(&[(LISTING, 200, &listing), (&tags("api"), 200, &pushed)]);
+    let script = Script::answering(&[(LISTING, 200, &listing), (&tags("api"), 200, &pushed)])
+        .headed(&[ETAG]);
     assert_eq!(
         polled(&config, &store, &script, NOON),
         [
