@@ -177,3 +177,17 @@ fn unread(what: &'static str, error: &Error) -> SourceError {
     };
     SourceError::Unreadable { what, reason }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_base_is_written_as_an_address_is_and_what_is_none_as_it_is_given() {
+        assert_eq!(
+            written("HTTPS://Registry.example"),
+            "https://registry.example/"
+        );
+        assert_eq!(written("registry"), "registry");
+    }
+}

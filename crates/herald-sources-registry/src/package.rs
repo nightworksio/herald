@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use herald_core::itself::USER_AGENT;
 use herald_core::{
-    Address, Cursor, Draft, Event, Kind, Origin, Polled, RELEASE_LINK, Signal, Visibility,
+    Address, Cursor, Draft, Event, Kind, Origin, Polled, Problem, RELEASE_LINK, Signal, Visibility,
     pep440_prerelease, prerelease_version, status, versioned,
 };
 use herald_kinds::Unpolled;
@@ -496,11 +496,16 @@ impl Package {
             links,
             occurred: published,
         };
-        let what = self.registry.versions();
         let fixed = self.registry != Registry::DockerHub;
         Event::normalise(draft)
             .map(|event| event.from_origin(self.origin()))
             .map(|event| if fixed { event.at_fixed_time() } else { event })
-            .map_err(|problem| SourceError::Invalid { what, problem })
+            .map_err(uneventful(self.registry.versions()))
     }
+}
+
+/// Why a version, one of what `what` names, makes no event, as the problem it
+/// is given says.
+pub(crate) fn uneventful(what: &'static str) -> impl Fn(Problem) -> SourceError {
+    move |problem| SourceError::Invalid { what, problem }
 }

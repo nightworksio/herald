@@ -7,13 +7,13 @@ use herald_core::{
 };
 use herald_kinds::{Poll, Probed, Unpolled};
 use herald_ports::Boxed;
-use herald_wire::SourceError;
 use herald_wire::oci::{Failure, Reached, Repository, wire};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_http::DynHttp;
 
 use super::probed;
 use crate::options::{unseen, waiting};
+use crate::package::uneventful;
 use crate::{Registry, docker_hub};
 
 /// The kind of package a container image is.
@@ -250,13 +250,7 @@ impl Image {
 
 /// Why a tag makes no event, as `problem` says.
 pub(crate) fn invalid(problem: Problem) -> Failure {
-    Failure::read(
-        "repository",
-        &SourceError::Invalid {
-            what: wire::TAGS,
-            problem,
-        },
-    )
+    Failure::read("repository", &uneventful(wire::TAGS)(problem))
 }
 
 impl Poll for Image {
