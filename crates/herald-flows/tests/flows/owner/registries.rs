@@ -21,7 +21,7 @@ fn namespaced(registry: Registry, options: RegistryOptions) -> Config {
     config
 }
 
-const LISTING: &str = "/namespaces/acme/repositories?page_size=100&page=1";
+const LISTING: &str = "/namespaces/acme/repositories?page_size=100";
 
 fn tags(repository: &str) -> String {
     format!("/namespaces/acme/repositories/{repository}/tags?page_size=30&ordering=last_updated")

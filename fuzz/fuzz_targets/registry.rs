@@ -10,10 +10,7 @@
 use std::num::NonZeroUsize;
 
 use herald_kinds::{Expanded, Polling, SourceConfig as _, Unlisted};
-use herald_sources_registry::{
-    OciOptions, OciSource, Package, Registry, RegistryOptions, RegistrySource,
-};
-use herald_wire::back::Back;
+use herald_sources_registry::{OciOptions, OciSource, Registry, RegistryOptions, RegistrySource};
 use libfuzzer_sys::fuzz_target;
 use lunarlight_http::{Headers, Http, HttpError, Request, Response};
 
@@ -28,12 +25,34 @@ const REGISTRIES: [Registry; 5] = [
 /// The most packages a fuzzed listing reads, so an endless one ends soon.
 const MOST_LISTED: NonZeroUsize = NonZeroUsize::new(50).unwrap();
 
-/// An `Http` answering every request with the fuzzed bytes.
+/// The media types a Python index answers a project's page in, each read by
+/// a reader of its own.
+const PAGES: [&str; 3] = [
+    "application/vnd.pypi.simple.v1+json",
+    "application/json",
+    "text/html",
+];
+
+/// An `Http` answering every request with the fuzzed bytes, as the first of
+/// [`PAGES`].
 struct Answering(Vec<u8>);
 
-impl Http for Answering {
+/// An `Http` answering every request with the fuzzed bytes, as a media type.
+struct AnsweringAs(&'static str, Vec<u8>);
+
+impl Http for AnsweringAs {
     async fn send(&self, _: Request) -> Result<Response, HttpError> {
-        Ok(Response::new(200, Headers::new(), self.0.clone()))
+        Ok(Response::new(
+            200,
+            Headers::received([("Content-Type", self.0)]),
+            self.1.clone(),
+        ))
+    }
+}
+
+impl Http for Answering {
+    async fn send(&self, request: Request) -> Result<Response, HttpError> {
+        AnsweringAs(PAGES[0], self.0.clone()).send(request).await
     }
 }
 
@@ -144,22 +163,46 @@ fn listed(bytes: &[u8]) {
     }
 }
 
-fuzz_target!(|bytes: &[u8]| {
-    let response = Response::new(200, Headers::new(), bytes.to_vec());
-    let options = RegistryOptions::default();
-    for registry in REGISTRIES {
-        let package = Package::new(registry, "fuzzed/package", &options);
-        if let Ok(polled) = package.versions(&Back::alone(response.clone()), None) {
-            assert!(polled.events.len() <= 30);
-            for event in &polled.events {
-                let identity = event.identity().as_str();
-                assert!(identity.contains("/fuzzed/package/"), "{identity}");
-                assert!(
-                    identity.ends_with(event.version().unwrap_or_default()),
-                    "{identity}"
-                );
-            }
+/// What a poll of a package on `registry` makes of `bytes` answered as
+/// `media`: versions of that package, or an error.
+fn versioned(registry: Registry, media: &'static str, bytes: &[u8]) {
+    let name = match registry {
+        Registry::CratesIo | Registry::Npm | Registry::PyPi => "fuzzed",
+        Registry::Packagist | Registry::DockerHub => "fuzzed/package",
+    };
+    let source = RegistrySource {
+        registry,
+        options: RegistryOptions {
+            package: Some(name.to_owned()),
+            ..RegistryOptions::default()
+        },
+        fitted: None,
+    };
+    let Polling::One(package) = source.poller(None, false) else {
+        panic!("a package is polled as one");
+    };
+    let http = AnsweringAs(media, bytes.to_vec());
+    if let Ok(Some(polled)) =
+        pollster::block_on(package.polled(&http, None, jiff::Timestamp::UNIX_EPOCH))
+    {
+        assert!(polled.events.len() <= 30);
+        for event in &polled.events {
+            let identity = event.identity().as_str();
+            assert!(identity.contains(&format!("/{name}/")), "{identity}");
+            assert!(
+                identity.ends_with(event.version().unwrap_or_default()),
+                "{identity}"
+            );
         }
+    }
+}
+
+fuzz_target!(|bytes: &[u8]| {
+    for registry in REGISTRIES {
+        versioned(registry, PAGES[0], bytes);
+    }
+    for media in &PAGES[1..] {
+        versioned(Registry::PyPi, media, bytes);
     }
     listed(bytes);
     registered(bytes);

@@ -1,19 +1,20 @@
 use std::num::NonZeroUsize;
 use std::sync::Arc;
 
-use herald_core::{Cursor, Kind, Polled, SecretRef, Signal, Visibility, status};
+use herald_core::{Cursor, Kind, Polled, SecretRef, Visibility, status};
 use herald_kinds::{
     Bound, Credential, Fault, Host, Permit, Poll, Polling, Probed, Remembers, Source, SourceConfig,
     SourceKind, Unpolled,
 };
-use herald_ports::{Answered as _, Answering as _, Boxed, Unread};
-use herald_wire::back::{Back, Before, Held, Next, Page, Reach, read};
+use herald_ports::Boxed;
 use jiff::{SignedDuration, Timestamp};
-use lunarlight_http::{DynHttp, Response};
-use lunarlight_secret::Secret;
+use lunarlight_http::DynHttp;
 
+use crate::asked::Asker;
 use crate::namespace::Namespaced;
-use crate::{Lister, Package, Registry, RegistryOptions, docker_hub};
+use crate::options::unseen;
+use crate::package::{Found, Package};
+use crate::{Lister, Registry, RegistryOptions, docker_hub};
 
 /// A package's versions on a registry: the registry, and the options its
 /// table reads into.
@@ -230,7 +231,7 @@ impl SourceConfig for RegistrySource {
                     package.as_deref().unwrap_or_default(),
                     &self.options,
                 ),
-                token,
+                asker: Asker::new(self.registry, &self.options, token),
                 waits: self.options.waits(),
             })),
         }
@@ -242,13 +243,13 @@ impl SourceConfig for RegistrySource {
 #[derive(Debug)]
 pub(crate) struct Versions {
     pub(crate) package: Package,
-    pub(crate) token: Option<Secret<String>>,
+    pub(crate) asker: Asker,
     pub(crate) waits: Option<SignedDuration>,
 }
 
 impl Poll for Versions {
     fn api(&self) -> &str {
-        self.package.api()
+        self.asker.api()
     }
 
     fn remembered(&self) -> usize {
@@ -266,35 +267,14 @@ impl Poll for Versions {
         now: Timestamp,
     ) -> Boxed<'a, Result<Option<Polled>, Unpolled>> {
         Box::pin(async move {
-            let package = &self.package;
-            let ((answer, url), bearer) = self.answer(http, cursor).await?;
-            if Registry::unchanged(&answer) {
-                return Ok(None);
+            match self.package.found(http, &self.asker, cursor).await? {
+                Found::Unchanged => Ok(None),
+                Found::Versions(polled) => Ok(Some(*polled)),
+                Found::Missing => match self.waits.filter(|_| unseen(cursor)) {
+                    Some(window) => self.waiting(window, cursor, now).map(Some),
+                    None => Err(self.package.missing()),
+                },
             }
-            if let Some(window) = self.waits.filter(|_| unpublished(&answer, cursor)) {
-                return self.waiting(window, cursor, now).map(Some);
-            }
-            let since =
-                cursor.and_then(|cursor| cursor.reached.get(Signal::Package.name()).copied());
-            let reading = package.reading();
-            let stamp = package.stamp();
-            let reach = Reach {
-                before: Before::Dated(since),
-                pages: reading.pages,
-            };
-            let next = |(page, _): Page<'_>, _: &Held, _: usize| -> Result<Next, Unpolled> {
-                Ok(package.next(page, bearer.as_ref()))
-            };
-            let held = |page: &Response| {
-                stamp.and_then(|stamp| Held::dated((stamp, reading.parse), page.whole()))
-            };
-            let answered = |sent: Result<Response, Unread>| sent.map_err(Unpolled::unreachable);
-            let first = ((answer, url), reach);
-            let pages = read(http, first, &next, &held, &answered).await?;
-            package
-                .versions(&pages, since)
-                .map(Some)
-                .map_err(Unpolled::unread)
         })
     }
 
@@ -303,29 +283,7 @@ impl Poll for Versions {
     }
 }
 
-/// Whether `answer` says the registry has no such package, of which
-/// `cursor` has seen no version.
-fn unpublished(answer: &Response, cursor: Option<&Cursor>) -> bool {
-    answer.status == status::NOT_FOUND && crate::options::unseen(cursor)
-}
-
 impl Versions {
-    /// The registry's answer through `http` to the request for the
-    /// package's versions since `cursor`, with the URL it was asked at,
-    /// asked with the bearer token its token is exchanged for where the
-    /// registry exchanges one, and that token.
-    async fn answer(
-        &self,
-        http: &dyn DynHttp,
-        cursor: Option<&Cursor>,
-    ) -> Result<((Response, String), Option<Secret<String>>), Unpolled> {
-        let bearer = bearer(&self.package, http, self.token.as_ref()).await?;
-        let request = self.package.versions_request(cursor, bearer.as_ref());
-        let url = request.url.expose().to_string();
-        let answer = http.answer(request).await.map_err(Unpolled::unreachable)?;
-        Ok(((answer, url), bearer))
-    }
-
     /// What a poll at `now` finds of a package the registry does not have
     /// yet: nothing, marked with when a poll first found it missing, until
     /// `window` from then has passed, and then a failure.
@@ -352,56 +310,29 @@ impl Versions {
     /// package the registry does not have, which a source waiting for its
     /// first version is told of as a note.
     async fn check(&self, http: &dyn DynHttp) -> Vec<Probed> {
-        let answer = match self.answer(http, None).await {
-            Ok(((answer, _), _)) => answer,
-            Err(unpolled) => {
-                return vec![Probed::gap("package", unpolled.into_reason())];
-            }
-        };
-        if answer.status == status::NOT_FOUND {
-            let registry = self.package.registry().kind();
-            let name = self.package.name();
-            return vec![match self.waits {
-                Some(window) => Probed::note(
-                    "unpublished",
-                    format!(
-                        "{registry} has no package {name} yet; the source waits for its first version up to {} from the poll that first finds it missing",
-                        herald_core::Duration(window).written()
-                    ),
+        let registry = self.package.registry().kind();
+        let name = self.package.name();
+        match (
+            self.package.found(http, &self.asker, None).await,
+            self.waits,
+        ) {
+            (Ok(Found::Unchanged | Found::Versions(_)), _) => Vec::new(),
+            (Ok(Found::Missing), Some(window)) => vec![Probed::note(
+                "unpublished",
+                format!(
+                    "{registry} has no package {name} yet; the source waits for its first version up to {} from the poll that first finds it missing",
+                    herald_core::Duration(window).written()
                 ),
-                None => Probed::gap(
-                    "package",
-                    format!(
-                        "{registry} has no package {name}; check package, or set unpublished = \"wait\" where its first version is still to come"
-                    ),
+            )],
+            (Ok(Found::Missing), None) => vec![Probed::gap(
+                "package",
+                format!(
+                    "{registry} has no package {name}; check package, or set unpublished = \"wait\" where its first version is still to come"
                 ),
-            }];
-        }
-        match self.package.versions(&Back::alone(answer), None) {
-            Ok(_) => Vec::new(),
-            Err(error) => vec![Probed::gap("package", error.to_string())],
+            )],
+            (Err(unpolled), _) => vec![Probed::gap("package", unpolled.into_reason())],
         }
     }
-}
-
-/// The token `package` is asked with through `http`: the bearer token
-/// `token` is exchanged for, where the registry exchanges one, and `token`
-/// itself otherwise.
-pub(crate) async fn bearer(
-    package: &Package,
-    http: &dyn DynHttp,
-    token: Option<&Secret<String>>,
-) -> Result<Option<Secret<String>>, Unpolled> {
-    let Some((token, request)) =
-        token.and_then(|token| package.token_request(token).map(|request| (token, request)))
-    else {
-        return Ok(token.cloned());
-    };
-    let answer = http.answer(request).await.map_err(Unpolled::unreachable)?;
-    package
-        .exchanged(token, &answer)
-        .map(Some)
-        .map_err(|error| Unpolled::answered(answer.status, error))
 }
 
 #[cfg(test)]

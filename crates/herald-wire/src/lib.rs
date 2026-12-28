@@ -7,6 +7,7 @@
 
 pub mod back;
 mod error;
+pub mod flow;
 pub mod forgejo;
 pub mod git;
 pub mod github;

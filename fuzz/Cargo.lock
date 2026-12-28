@@ -699,6 +699,7 @@ dependencies = [
  "herald-wire",
  "jiff",
  "lunarlight-http",
+ "lunarlight-registry",
  "lunarlight-secret",
  "schemars",
  "serde",
@@ -1487,6 +1488,22 @@ dependencies = [
  "lunarlight-rand",
  "lunarlight-secret",
  "regex",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "lunarlight-registry"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=feb8b30e03449b38de7371e1b68e8df810b31e30#feb8b30e03449b38de7371e1b68e8df810b31e30"
+dependencies = [
+ "jiff",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-named",
+ "lunarlight-secret",
+ "lunarlight-version",
+ "lunarlight-xml",
  "serde",
  "serde_json",
 ]

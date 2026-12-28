@@ -3,11 +3,18 @@ use std::num::NonZeroUsize;
 use herald_core::SecretRef;
 use herald_testing::ScriptedHttp;
 use jiff::Timestamp;
-use lunarlight_http::Headers;
+use lunarlight_http::{Headers, Request, Response};
 use serde_json::{Value, json};
 
 use super::*;
-use crate::{Declared, VendorListing};
+use crate::Declared;
+
+fn failed(error: SourceError) -> Unlisted {
+    Unlisted::Failed(Unpolled::unread(error))
+}
+
+/// Why an answer that is no listing at all is not read.
+const MALFORMED: &str = "the registry's answer is not what it should be";
 
 /// The round each poll here is made in.
 const ROUND: jiff::Timestamp = jiff::Timestamp::UNIX_EPOCH;
@@ -137,7 +144,10 @@ fn an_npm_scope_lists_its_organization_s_scoped_packages_with_its_token() {
         header(&requests[0], "Authorization"),
         Some("Bearer [REDACTED:TOKEN]".to_owned())
     );
-    assert_eq!(header(&requests[0], "Accept"), Some(media::JSON.to_owned()));
+    assert_eq!(
+        header(&requests[0], "Accept"),
+        Some(herald_core::media::JSON.to_owned())
+    );
     let unscoped = namespaced(Registry::Npm, &scope(true), None);
     let http = ScriptedHttp::new(vec![answer(200, &org(), None)]);
     assert_eq!(
@@ -225,7 +235,7 @@ fn npm_s_refusal_to_list_an_organization_says_how_to_list_it_and_other_failures_
     assert_eq!(
         listed(&source, &http, None).unwrap_err(),
         failed(SourceError::Answered {
-            what: npm::ORG,
+            what: Lister::Npm.listing(),
             status: 500
         })
     );
@@ -314,7 +324,7 @@ fn a_composer_repository_lists_a_vendor_s_available_packages_with_its_token() {
     assert_eq!(
         listed(&source, &http, None).unwrap_err(),
         failed(SourceError::Unreadable {
-            what: packagist::VENDOR,
+            what: Lister::Packagist.listing(),
             reason: "the Composer repository names no available-packages; name its packages one by one with package".to_owned()
         })
     );
@@ -360,11 +370,11 @@ fn a_crates_io_owner_is_looked_up_then_its_crates_listed_page_by_page() {
         urls,
         [
             "https://crates.io/api/v1/users/BurntSushi",
-            "https://crates.io/api/v1/crates?user_id=189&per_page=2&page=1",
-            "https://crates.io/api/v1/crates?user_id=189&per_page=2&page=2",
+            "https://crates.io/api/v1/crates?user_id=189&per_page=2",
+            "https://crates.io/api/v1/crates?page=2",
         ]
     );
-    let member = source.member_of("bstr".to_owned(), None);
+    let member = source.member_of("bstr", None);
     assert_eq!(source.origin(&member).owner, "user:BurntSushi");
     let team = namespaced(
         Registry::CratesIo,
@@ -381,7 +391,7 @@ fn a_crates_io_owner_is_looked_up_then_its_crates_listed_page_by_page() {
         urls,
         [
             "https://crates.io/api/v1/teams/github%3Arust-lang%3Alibs",
-            "https://crates.io/api/v1/crates?team_id=11&per_page=2&page=1",
+            "https://crates.io/api/v1/crates?team_id=11&per_page=2",
         ]
     );
 }
@@ -393,7 +403,7 @@ fn a_crates_io_owner_crates_io_does_not_name_lists_nothing() {
     assert_eq!(
         listed(&source, &http, None).unwrap_err(),
         failed(SourceError::Answered {
-            what: crates_io::OWNER,
+            what: OWNER,
             status: 404
         })
     );
@@ -401,8 +411,8 @@ fn a_crates_io_owner_crates_io_does_not_name_lists_nothing() {
     assert_eq!(
         listed(&source, &http, None).unwrap_err(),
         failed(SourceError::Unreadable {
-            what: crates_io::OWNER,
-            reason: "it names no user or team".to_owned()
+            what: OWNER,
+            reason: MALFORMED.to_owned()
         })
     );
     let http = ScriptedHttp::new(vec![answer(200, &json!([]), None)]);
@@ -454,7 +464,7 @@ fn a_docker_hub_namespace_is_listed_with_its_exchanged_token_and_each_repository
     );
     assert_eq!(
         requests[1].url.expose().as_str(),
-        "https://hub.docker.com/v2/namespaces/acme/repositories?page_size=2&page=1"
+        "https://hub.docker.com/v2/namespaces/acme/repositories?page_size=2"
     );
     assert_eq!(
         header(&requests[1], "Authorization"),
@@ -513,7 +523,7 @@ fn docker_hub_s_refusal_to_page_a_namespace_without_a_sign_in_says_to_give_a_tok
     assert_eq!(
         listed(&signed, &http, None).unwrap_err(),
         failed(SourceError::Answered {
-            what: docker_hub::REPOSITORIES,
+            what: Lister::DockerHub.listing(),
             status: 403
         })
     );
@@ -557,6 +567,10 @@ fn doctor_reads_a_docker_hub_namespace_s_first_page_and_names_what_its_listing_d
     let uncounted = probed(&anonymous, vec![answer(200, &json!({"results": []}), None)]);
     assert_eq!(uncounted.len(), 1);
     assert_eq!(uncounted[0].key, "namespace");
+    assert_eq!(
+        uncounted[0].why,
+        "Docker Hub's repositories of a namespace are not counted"
+    );
     assert_eq!(probed(&anonymous, Vec::new()), []);
     assert_eq!(
         probed(&namespaced(Registry::Npm, &scope(false), None), Vec::new()),
@@ -613,9 +627,9 @@ fn each_package_of_a_namespace_is_polled_and_announced_as_its_own() {
         ..hub(None)
     };
     let source = namespaced(Registry::DockerHub, &options, None);
-    let official = source.member_of("library/caddy".to_owned(), None);
+    let official = source.member_of("library/caddy", None);
     assert_eq!(source.project(&official), Ok("caddy".to_owned()));
-    let own = source.member_of("acme/api".to_owned(), Some(Visibility::Private));
+    let own = source.member_of("acme/api", Some(Visibility::Private));
     assert_eq!(source.project(&own), Ok("acme/api".to_owned()));
     assert!(source.takes(&own));
     assert_eq!(source.owner_key(), "namespace");
@@ -634,7 +648,7 @@ fn each_package_of_a_namespace_is_polled_and_announced_as_its_own() {
     );
     assert_eq!(source.member_nouns(), ("package", "packages"));
     assert!(!source.pushed());
-    assert!(!source.takes(&source.member_of("acme/web".to_owned(), None)));
+    assert!(!source.takes(&source.member_of("acme/web", None)));
     let poll = source.member(&own);
     assert_eq!(poll.api(), "https://hub.docker.com/v2");
     assert_eq!(
@@ -736,7 +750,7 @@ fn a_listing_naming_a_package_outside_its_namespace_is_refused_naming_it() {
     assert_eq!(
         listed(&vendor, &http, None).unwrap_err(),
         failed(SourceError::Unreadable {
-            what: packagist::VENDOR,
+            what: Lister::Packagist.listing(),
             reason: "it names evil/b, outside the vendor acme; check that listing_api lists Packagist's vendors".to_owned()
         })
     );
@@ -749,7 +763,7 @@ fn a_listing_naming_a_package_outside_its_namespace_is_refused_naming_it() {
     assert_eq!(
         listed(&hub, &http, None).unwrap_err(),
         failed(SourceError::Unreadable {
-            what: docker_hub::REPOSITORIES,
+            what: Lister::DockerHub.listing(),
             reason: "it names evil/b, outside the namespace acme; check that api lists Docker Hub's namespaces".to_owned()
         })
     );
@@ -790,7 +804,7 @@ fn a_listing_naming_what_is_no_package_s_name_is_refused_naming_it() {
             "{name}"
         );
     };
-    for name in ["@acme/a/b", "@acme/..", "@acme/%2e%2e", "@acme/"] {
+    for name in ["@acme/a/b", "@acme/..", "@acme/%2e%2e"] {
         refused(
             Registry::Npm,
             &scope(false),
@@ -837,4 +851,107 @@ fn a_listing_naming_what_is_no_package_s_name_is_refused_naming_it() {
             name,
         );
     }
+}
+
+#[test]
+fn a_docker_hub_listing_that_does_not_say_who_may_see_a_repository_is_refused() {
+    let source = namespaced(Registry::DockerHub, &hub(None), None);
+    let unsaid = json!({"results": [{"name": "a", "namespace": "acme"}], "next": null});
+    let http = ScriptedHttp::new(vec![answer(200, &unsaid, None)]);
+    assert_eq!(
+        listed(&source, &http, None).unwrap_err(),
+        failed(SourceError::Unreadable {
+            what: Lister::DockerHub.listing(),
+            reason: "it does not say whether acme/a is private".to_owned()
+        })
+    );
+}
+
+#[test]
+fn a_mirror_of_docker_hub_whose_next_page_is_docker_hub_s_is_read_to_its_end() {
+    let options = RegistryOptions {
+        api: Some("https://hub.example/v2".to_owned()),
+        ..hub(None)
+    };
+    let source = namespaced(Registry::DockerHub, &options, None);
+    let http = ScriptedHttp::new(vec![
+        answer(
+            200,
+            &repositories(&[("a", false), ("b", false)], true),
+            None,
+        ),
+        answer(200, &repositories(&[("c", false)], false), None),
+    ]);
+    assert_eq!(members(&listed(&source, &http, None).unwrap()).len(), 3);
+    assert_eq!(
+        http.asked()[1].0,
+        "https://hub.example/v2/namespaces/acme/repositories?page_size=2&page=2"
+    );
+}
+
+#[test]
+fn a_listing_api_under_the_registry_s_own_is_sent_no_token() {
+    let options = RegistryOptions {
+        api: Some("https://packagist.example".to_owned()),
+        ..vendor(None, Some("https://packagist.example"))
+    };
+    let source = namespaced(Registry::Packagist, &options, Some("t"));
+    let http = ScriptedHttp::new(vec![answer(200, &json!({"packageNames": []}), None)]);
+    assert_eq!(members(&listed(&source, &http, None).unwrap()), []);
+    assert_eq!(header(&http.requests()[0], "Authorization"), None);
+}
+
+#[test]
+fn a_crates_io_owner_s_crates_refused_name_the_crates_and_the_owner_refused_the_owner() {
+    let source = namespaced(Registry::CratesIo, &owner("user:o"), None);
+    let refused =
+        |answers: Vec<Response>| listed(&source, &ScriptedHttp::new(answers), None).unwrap_err();
+    let status = 500;
+    assert_eq!(
+        refused(vec![answer(500, &json!({}), None)]),
+        failed(SourceError::Answered {
+            what: OWNER,
+            status
+        })
+    );
+    assert_eq!(
+        refused(vec![
+            answer(200, &json!({"user": {"id": 1}}), None),
+            answer(500, &json!({}), None),
+        ]),
+        failed(SourceError::Answered {
+            what: Lister::CratesIo.listing(),
+            status
+        })
+    );
+}
+
+#[test]
+fn a_namespace_no_request_can_be_written_for_is_asked_for_nothing() {
+    let options = RegistryOptions {
+        api: Some("https://hub.example?x=1".to_owned()),
+        ..hub(None)
+    };
+    let source = namespaced(Registry::DockerHub, &options, None);
+    let http = ScriptedHttp::new(Vec::new());
+    assert!(matches!(
+        listed(&source, &http, None),
+        Err(Unlisted::Failed(Unpolled::Unreadable(_)))
+    ));
+    assert_eq!(probed(&source, Vec::new()), []);
+    assert_eq!(http.requests(), []);
+}
+
+#[test]
+fn a_scope_named_with_no_package_after_it_is_left_out() {
+    let source = namespaced(Registry::Npm, &scope(false), None);
+    let http = ScriptedHttp::new(vec![answer(
+        200,
+        &json!({"@acme/": "write", "@acme/a": "write"}),
+        None,
+    )]);
+    assert_eq!(
+        members(&listed(&source, &http, None).unwrap()),
+        [("@acme/a", "a", Visibility::Public)]
+    );
 }
