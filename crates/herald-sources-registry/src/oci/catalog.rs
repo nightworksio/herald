@@ -7,7 +7,7 @@ use std::sync::Arc;
 use herald_core::{Listed, Listing, Origin, Owner, Selection};
 use herald_kinds::{Expand, Expanded, Poll, Probed, Unlisted, Unpolled};
 use herald_ports::Boxed;
-use herald_wire::oci::{PassedOver, Reached, Uncatalogued};
+use herald_wire::oci::{NotListed, PassedOver, Reached};
 use jiff::SignedDuration;
 use lunarlight_http::DynHttp;
 
@@ -65,10 +65,10 @@ impl Catalogued {
             .catalog(http, most_listed.get())
             .await
             .map_err(|why| match why {
-                Uncatalogued::Over => Unlisted::Over(format!(
+                NotListed::Over => Unlisted::Over(format!(
                     "the registry's catalog lists more than {most_listed} repositories, most_listed; raise it"
                 )),
-                Uncatalogued::Failed(failure) => Unlisted::Failed(Unpolled::unread(failure)),
+                NotListed::Failed(failure) => Unlisted::Failed(Unpolled::unread(failure)),
             })?;
         let notes = passed_over(listing.passed_over());
         let members: Vec<Listed> = listing

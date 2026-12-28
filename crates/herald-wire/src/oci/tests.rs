@@ -4,6 +4,7 @@ use lunarlight_http::{Headers, Response};
 
 use super::*;
 
+mod failing;
 mod wire;
 
 const GHCR_URL: &str = "https://ghcr.io";

@@ -10,7 +10,7 @@ mod repository;
 pub mod wire;
 
 pub use failure::Failure;
-pub use reached::{Reach, Reached, Uncatalogued, origin_of, registry_at};
+pub use reached::{NotListed, Reach, Reached, origin_of, registry_at};
 pub use repository::{Dated, Listed, Pulled, Repository, Session};
 
 pub use lunarlight_oci::{

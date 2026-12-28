@@ -230,13 +230,13 @@ impl Reached {
         &self,
         http: &dyn DynHttp,
         most: usize,
-    ) -> Result<Listing<String>, Uncatalogued> {
+    ) -> Result<Listing<String>, NotListed> {
         let catalog = self.registry(most)?.catalog();
         match found(self, http, Ok(catalog)).await {
             Ok(Some(listing)) => Ok(listing),
             Ok(None) => Err(Failure::missing("catalog", wire::CATALOG).into()),
             Err(stopped) => Err(match stopped.error.reason() {
-                Kind::TooMany => Uncatalogued::Over,
+                Kind::TooMany => NotListed::Over,
                 Kind::Repeated => Failure::at(
                     "catalog",
                     "the registry's catalog names a repository twice; it does not page its catalog by last",
@@ -260,14 +260,14 @@ impl Reached {
 
 /// Why a registry's catalog was not listed.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Uncatalogued {
+pub enum NotListed {
     /// It names more repositories than are read.
     Over,
     /// The listing failed.
     Failed(Failure),
 }
 
-impl From<Failure> for Uncatalogued {
+impl From<Failure> for NotListed {
     fn from(failure: Failure) -> Self {
         Self::Failed(failure)
     }
