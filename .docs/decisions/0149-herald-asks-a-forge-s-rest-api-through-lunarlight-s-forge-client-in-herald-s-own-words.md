@@ -1,6 +1,6 @@
 # ADR-0149: herald asks a forge's REST API through Lunarlight's forge client, in herald's own words
 
-**Status:** Accepted; extends [ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md) to `lunarlight-forge`; narrows [ADR-0041](0041-an-owner-learns-of-its-repositories-by-push-and-reads-as-a-github-app.md) decision 3's `api`
+**Status:** Accepted; decision 8 amended in place on 2026-12-28, as Lunarlight reads one tag; extends [ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md) to `lunarlight-forge`; narrows [ADR-0041](0041-an-owner-learns-of-its-repositories-by-push-and-reads-as-a-github-app.md) decision 3's `api`
 **Date:** 2026-12-26
 
 ## Context
@@ -60,9 +60,9 @@ Read at Lunarlight `ebc0f0bf6`:
    of a member file, a CODEOWNERS file and a workflow; and an owner's
    events on GitHub and its activity feed on Forgejo. A listing of webhooks
    cut short is refused, as it does not say whether one points at herald.
-   One tag is read by herald: Lunarlight refuses an annotated tag of GitHub
-   that points at no commit as an answer that is not readable, and a poll
-   would fail on it every round.
+   One tag is read by `Repository::tag`, where its forge's listing leaves
+   its time or message out, or a webhook names it. A tag's time is its own
+   where it is annotated, and else its commit's.
 9. **An owner's event is new by herald's own number.** herald keeps the
    newest event's id alone, so an event is new where its id is past that
    one, and a read reaches back at any older event. Lunarlight's own
@@ -72,7 +72,7 @@ Read at Lunarlight `ebc0f0bf6`:
     GitHub's message of a 403 and its GraphQL answer of 200 are read by
     herald beside them.
 11. **An answer that nothing changed is refused where nothing was kept to
-    ask with.** It is no file and no event read.
+    ask with**, as Lunarlight refuses it. It is no file and no event read.
 12. **The `repo-variables` store asks for its variables through the same
     client.** The variables' names, what each holds, the lock and its
     abandonment, the token minted for a write and the advice a refusal gives
@@ -99,8 +99,13 @@ Read at Lunarlight `ebc0f0bf6`:
 | A record of the `repo-variables` store written again while another run removes it | said to be written, and lost | another run's change, and tried again |
 | A 403 of GitHub's variables that is its rate limit | "the token cannot write the repository's variables" | "its rate limit was reached" |
 | A repository given to the `repo-variables` store that is not `owner/name` | asked, and answered `404` | not asked, "it names nothing the forge has; check the names and ids the config gives" |
+| A new annotated tag of Forgejo or Gitea | its tag object read for its time | read from the listing, whose `created` is the tag's own time |
+| A tag of GitHub that points at another tag's object | the first object read | followed to what it points at, its time and message the first object's |
+| A tag of GitHub that points at a blob or a tree | refused, "the tag points at a blob, not a commit or a tag object" | refused, "the tag v1 has no time" |
 
-GitHub's documented answers hold every field the fifth row names. A token
+GitHub's documented answers hold every field the fifth row names. On
+2026-12-28 the listing's time was the tagger's for each of 20 annotated tags
+of five repositories on Codeberg and gitea.com, and not their commit's for 17. A token
 kept in the store is read, sealed and named as before.
 
 ## Alternatives

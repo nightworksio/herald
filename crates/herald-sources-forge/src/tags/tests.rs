@@ -29,8 +29,8 @@ fn github_lists_each_tag_by_name_alone() {
     assert_eq!(
         listed,
         [
-            Listed::Referenced("v2".to_owned()),
-            Listed::Referenced("v1".to_owned())
+            Listed::Named("v2".to_owned()),
+            Listed::Named("v1".to_owned())
         ]
     );
     assert_eq!(listed[0].name(), "v2");
@@ -84,7 +84,7 @@ fn gitlab_lists_each_tag_in_full_with_the_annotated_date_before_the_commit_s() {
 }
 
 #[test]
-fn forgejo_lists_a_lightweight_tag_in_full_and_an_annotated_one_by_its_object() {
+fn forgejo_lists_each_tag_in_full_an_annotated_one_s_date_its_own() {
     let listed = Forge::Forgejo
         .tags(
             &answer(
@@ -101,6 +101,12 @@ fn forgejo_lists_a_lightweight_tag_in_full_and_an_annotated_one_by_its_object() 
                         "message": "the commit's message",
                         "id": "c1",
                         "commit": {"sha": "c1", "created": "2026-10-01T10:00:00Z"}
+                    },
+                    {
+                        "name": "wordless",
+                        "message": " \n",
+                        "id": "another",
+                        "commit": {"sha": "c0", "created": "2026-09-01T10:00:00Z"}
                     }
                 ]),
             ),
@@ -110,19 +116,23 @@ fn forgejo_lists_a_lightweight_tag_in_full_and_an_annotated_one_by_its_object() 
     assert_eq!(
         listed,
         [
-            Listed::Annotated {
+            Listed::Read(ForgeTag {
                 name: "v2".to_owned(),
-                object: "tagobject".to_owned(),
                 message: Some("Annotated\n".to_owned()),
-            },
+                date: Some(at("2026-11-01T10:00:00Z")),
+            }),
             Listed::Read(ForgeTag {
                 name: "v1".to_owned(),
                 message: None,
                 date: Some(at("2026-10-01T10:00:00Z")),
             }),
+            Listed::Read(ForgeTag {
+                name: "wordless".to_owned(),
+                message: None,
+                date: Some(at("2026-09-01T10:00:00Z")),
+            }),
         ]
     );
-    assert_eq!(listed[0].name(), "v2");
     assert_eq!(listed[1].name(), "v1");
 }
 
@@ -135,96 +145,6 @@ fn a_tags_answer_that_is_not_a_success_is_named_by_the_forge() {
             .to_string();
         assert!(error.contains(forge.api().tags), "{error}");
     }
-}
-
-#[test]
-fn a_github_reference_points_at_a_tag_object_or_a_commit() {
-    let reference = |kind: &str| answer(200, &json!({"object": {"type": kind, "sha": "s"}}));
-    assert_eq!(
-        Forge::GitHub.pointed(&reference("tag")),
-        Ok(Pointed::Tag("s".to_owned()))
-    );
-    assert_eq!(
-        Forge::GitHub.pointed(&reference("commit")),
-        Ok(Pointed::Commit("s".to_owned()))
-    );
-    assert_eq!(
-        Forge::GitHub.pointed(&reference("tree")).unwrap_err(),
-        SourceError::Unreadable {
-            what: "GitHub's tag",
-            reason: "the tag points at a tree, not a commit or a tag object".to_owned(),
-        }
-    );
-    assert!(
-        Forge::GitHub
-            .pointed(&answer(404, &json!({})))
-            .unwrap_err()
-            .to_string()
-            .contains("GitHub's tag")
-    );
-}
-
-#[test]
-fn a_tag_object_gives_its_message_and_its_tagger_s_date() {
-    let object = |message: serde_json::Value| {
-        answer(
-            200,
-            &json!({"tag": "v1", "message": message, "tagger": {"date": "2026-11-03T10:00:00Z"}}),
-        )
-    };
-    assert_eq!(
-        Forge::Forgejo.tag_object(&object(json!("Notes")), Some("listed".to_owned())),
-        Ok(ForgeTag {
-            name: "v1".to_owned(),
-            message: Some("Notes".to_owned()),
-            date: Some(at("2026-11-03T10:00:00Z")),
-        })
-    );
-    assert_eq!(
-        Forge::Forgejo
-            .tag_object(&object(json!("")), Some("listed".to_owned()))
-            .map(|tag| tag.message),
-        Ok(Some("listed".to_owned()))
-    );
-    assert_eq!(
-        Forge::GitHub
-            .tag_object(&answer(200, &json!({"tag": "v1"})), None)
-            .map(|tag| (tag.message, tag.date)),
-        Ok((None, None))
-    );
-    assert!(
-        Forge::Forgejo
-            .tag_object(&answer(404, &json!({})), None)
-            .unwrap_err()
-            .to_string()
-            .contains("Forgejo's tag")
-    );
-}
-
-#[test]
-fn a_lightweight_tag_takes_its_commit_s_date() {
-    assert_eq!(
-        Forge::GitHub.committed(
-            &answer(200, &json!({"committer": {"date": "2026-11-04T10:00:00Z"}})),
-            "v1"
-        ),
-        Ok(ForgeTag {
-            name: "v1".to_owned(),
-            message: None,
-            date: Some(at("2026-11-04T10:00:00Z")),
-        })
-    );
-    assert_eq!(
-        Forge::GitHub
-            .committed(&answer(200, &json!({})), "v1")
-            .map(|tag| tag.date),
-        Ok(None)
-    );
-    assert!(
-        Forge::GitHub
-            .committed(&answer(500, &json!({})), "v1")
-            .is_err()
-    );
 }
 
 #[test]
@@ -249,23 +169,12 @@ proptest! {
         let response = Response::new(200, Headers::new(), bytes);
         for forge in Forge::ALL {
             let _ = forge.tags(&response, 1 << 20);
-            let _ = forge.pointed(&response);
-            let _ = forge.tag_object(&response, None);
-            let _ = forge.committed(&response, "v1");
         }
     }
 }
 
 #[test]
-fn a_github_tag_is_read_through_its_reference_whatever_its_answer() {
-    assert_eq!(
-        Forge::GitHub.tag("v1", &answer(404, &json!({}))),
-        Ok(Listed::Referenced("v1".to_owned()))
-    );
-}
-
-#[test]
-fn every_tag_read_answered_with_a_rate_limit_says_it_is_one() {
+fn a_tags_listing_answered_with_a_rate_limit_says_it_is_one() {
     let limited = answer(429, &json!({}));
     let said = |error: SourceError| match error {
         SourceError::RateLimited { reason } => reason,
@@ -274,16 +183,5 @@ fn every_tag_read_answered_with_a_rate_limit_says_it_is_one() {
     for forge in Forge::ALL {
         let reason = said(forge.tags(&limited, 1 << 20).unwrap_err());
         assert!(reason.contains(forge.api().tags), "{reason}");
-        for reason in [
-            said(forge.pointed(&limited).unwrap_err()),
-            said(forge.tag_object(&limited, None).unwrap_err()),
-            said(forge.committed(&limited, "v1").unwrap_err()),
-        ] {
-            assert!(reason.contains(forge.api().tag), "{reason}");
-        }
-    }
-    for forge in [Forge::GitLab, Forge::Forgejo] {
-        let reason = said(forge.tag("v1", &limited).unwrap_err());
-        assert!(reason.contains(forge.api().tag), "{reason}");
     }
 }
