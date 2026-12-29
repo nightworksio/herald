@@ -542,25 +542,35 @@ template = "t"
 #[test]
 fn a_round_asked_while_one_of_its_kind_runs_does_nothing() {
     let text = "version = 1\n[store]\nkind = \"git-branch\"\nkey = { secret = \"HERALD_STORE_KEY\" }\n[sources.gate]\nkind = \"github\"\nrepository = \"cli/cli\"\n";
-    let config = load(
-        "herald.toml",
-        text,
-        &|_| Err(String::new()),
-        &herald_compose::kinds(),
-    )
-    .unwrap();
-    let composed =
-        pollster::block_on(Composed::new(github(), config, NODE, Uses::Serves, "test")).unwrap();
+    let composed = || {
+        let config = load(
+            "herald.toml",
+            text,
+            &|_| Err(String::new()),
+            &herald_compose::kinds(),
+        )
+        .unwrap();
+        pollster::block_on(Composed::new(github(), config, NODE, Uses::Serves, "test")).unwrap()
+    };
+    let alone = composed();
+    assert_eq!(pollster::block_on(alone.poll()).len(), 1);
+    let polled = alone.host().answers.sent();
+    assert!(pollster::block_on(alone.housekeep()).is_ok());
+    let housekept = alone.host().answers.sent() - polled;
+    assert_ne!(housekept, 0);
+    let composed = composed();
     let (swept, unswept) =
         pollster::block_on(futures_util::future::join(composed.poll(), composed.poll()));
     assert_eq!(swept.len(), 1);
     assert_eq!(unswept, Vec::new());
+    assert_eq!(composed.host().answers.sent(), polled);
     let (kept, unkept) = pollster::block_on(futures_util::future::join(
         composed.housekeep(),
         composed.housekeep(),
     ));
-    assert_ne!(kept, Ok(Housekept::default()));
+    assert!(kept.is_ok());
     assert_eq!(unkept, Ok(Housekept::default()));
+    assert_eq!(composed.host().answers.sent(), polled + housekept);
     assert_eq!(pollster::block_on(composed.poll()).len(), 1);
 }
 

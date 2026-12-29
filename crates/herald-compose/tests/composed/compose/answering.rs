@@ -3,6 +3,7 @@
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::task::{Context, Poll};
 
 use lunarlight_http::{Headers, Http, HttpError, Request, Response};
@@ -25,6 +26,7 @@ const ROOTS: [(&str, &str); 2] = [
 pub(super) struct Answering {
     bodies: Arc<Vec<(&'static str, &'static str)>>,
     unavailable: Option<&'static str>,
+    sent: Arc<AtomicUsize>,
 }
 
 impl Answering {
@@ -33,6 +35,7 @@ impl Answering {
         Self {
             bodies: Arc::new(bodies),
             unavailable: None,
+            sent: Arc::default(),
         }
     }
 
@@ -42,6 +45,11 @@ impl Answering {
             unavailable: Some(path),
             ..Self::default()
         }
+    }
+
+    /// How many requests it was sent.
+    pub(super) fn sent(&self) -> usize {
+        self.sent.load(Ordering::SeqCst)
     }
 }
 
@@ -65,6 +73,7 @@ impl Future for Yielding {
 
 impl Http for Answering {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
+        self.sent.fetch_add(1, Ordering::SeqCst);
         Yielding(false).await;
         let url = request.url.expose().to_string();
         if self.unavailable.is_some_and(|path| url.contains(path)) {
