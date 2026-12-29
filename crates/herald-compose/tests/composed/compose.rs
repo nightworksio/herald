@@ -638,7 +638,6 @@ fn a_composed_herald_works_over_every_store_with_keys_kept_either_way() {
         }
     }
     let unscripted = "Err(Store(\"the store could not be reached: no answer was scripted\"))";
-    let untreed = "Err(Store(\"a record in the store could not be read: deliveries: missing field `tree` at line 1 column 2\"))";
     let uncounted = "Err(Store(\"a record in the store could not be read: the repository's variables: the forge's answer is not the JSON it should be\"))";
     let kept = "Ok(Housekept { kept: [], skipped: [], released: [] })";
     let variables = "kind = \"repo-variables\"\ntoken = { secret = \"VARIABLES\" }";
@@ -649,11 +648,8 @@ fn a_composed_herald_works_over_every_store_with_keys_kept_either_way() {
             format!("kind = \"sqlite\" store {unscripted}"),
             format!("kind = \"deno-kv\" memory {kept}"),
             format!("kind = \"deno-kv\" store {kept}"),
-            format!("kind = \"git-branch\" memory {untreed}"),
-            format!(
-                "kind = \"git-branch\" store {}",
-                untreed.replace("deliveries", "keys")
-            ),
+            format!("kind = \"git-branch\" memory {kept}"),
+            format!("kind = \"git-branch\" store {kept}"),
             format!("{variables} memory {uncounted}"),
             format!("{variables} store {uncounted}"),
             format!("kind = \"dynamodb\" memory {kept}"),
