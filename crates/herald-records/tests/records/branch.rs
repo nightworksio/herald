@@ -365,6 +365,9 @@ fn a_branch_is_the_one_named_else_herald_state_of_a_repository_the_forge_names()
     let unnamed = named(Forge::GitHub, "o/r", Some("a..b")).unwrap();
     let refused = block(unnamed.opened(model(Forge::GitHub), FakeSigner, RecordOptions::default()));
     assert!(matches!(refused, Err(StoreError::Unavailable { .. })));
+    let empty = named(Forge::GitHub, "o/r", Some("")).unwrap();
+    let refused = block(empty.opened(model(Forge::GitHub), FakeSigner, RecordOptions::default()));
+    assert!(refused.is_err());
 }
 
 #[test]

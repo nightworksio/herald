@@ -271,6 +271,28 @@ fn an_old_file_written_while_it_is_moved_is_moved_as_it_was_written() {
 }
 
 #[test]
+fn a_record_another_writes_anew_while_each_attempt_moves_it_stops_the_rewrite() {
+    let model = model(Forge::GitHub);
+    let place = "_notes/_k%2Ejson/value";
+    model.put(first(Forge::GitHub, "notes/k.json", &sealed("old")));
+    model.put([(place, format!("{}\nfirst", "1".repeat(32)))]);
+    let landing = vec![(
+        place.to_owned(),
+        Some(format!("{}\nsecond", "2".repeat(32)).into_bytes()),
+    )];
+    model.state().landing = Some(landing);
+    let once = RecordOptions {
+        seal: options().seal,
+        ..tried_once()
+    };
+    let refused = opened(Forge::GitHub, &model, once).unwrap_err().to_string();
+    assert!(
+        refused.contains("records kept changing while herald moved them"),
+        "{refused}"
+    );
+}
+
+#[test]
 fn a_record_the_store_holds_already_stands_and_its_old_files_go() {
     for forge in FORGES {
         let model = kept(forge);
