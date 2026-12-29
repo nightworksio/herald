@@ -60,7 +60,7 @@ impl Opening for Host {
         &self.secrets
     }
 
-    fn clock(&self) -> Box<dyn Clock> {
+    fn clock(&self) -> Box<dyn Clock + Send> {
         Box::new(FakeClock::at(jiff::Timestamp::UNIX_EPOCH))
     }
 

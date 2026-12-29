@@ -199,15 +199,14 @@ impl<'a, H: Http> Old<'a, H> {
     pub(super) async fn read(&self, kept: &[Kept]) -> Result<Vec<Moving>, StoreError> {
         let mut moves = Vec::with_capacity(kept.len());
         for (one, text) in kept.iter().zip(self.texts(kept).await?) {
-            let (value, revision) = match (text, &one.revision) {
-                (Some(text), Some(revision)) => (text, revision.clone()),
-                _ => {
-                    let Some(file) = self.file(&one.file).await? else {
-                        continue;
-                    };
-                    let revision = file.revision().clone();
-                    (file.into_content(), revision)
-                }
+            let (value, revision) = if let (Some(text), Some(revision)) = (text, &one.revision) {
+                (text, revision.clone())
+            } else {
+                let Some(file) = self.file(&one.file).await? else {
+                    continue;
+                };
+                let revision = file.revision().clone();
+                (file.into_content(), revision)
             };
             if !seal::sealing(&value) {
                 continue;
