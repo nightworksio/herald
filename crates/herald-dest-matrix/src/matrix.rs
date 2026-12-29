@@ -1,11 +1,10 @@
-use herald_chat::{Cuts, Reading, Stopped, Untaken, settled};
+use herald_chat::{Cuts, Reading, Stopped, Untaken, acted, settled};
 use herald_core::{
     Announcement, Entry, Facts, Features, Limits, Markup, Measure, MentionRoom, MentionStyle,
     PinLookups, Pins, Profile, ReadBack, Sent, Step, Symbols, Threads, Waits, Wording,
-    already_deleted,
 };
 use herald_ports::{Answering as _, Learned, Unread};
-use lunarlight_chat::{Account, PAGE_EVENTS, PAGE_MESSAGES, Target};
+use lunarlight_chat::{Account, Act, PAGE_EVENTS, PAGE_MESSAGES, Target};
 use lunarlight_http::{Http, Request};
 use lunarlight_secret::Secret;
 
@@ -232,10 +231,10 @@ impl Matrix {
         }
         .asked(step)?;
         let response = http.answer(request).await?;
-        if already_deleted(step, response.status) {
-            return Ok(Sent::Landed(Facts::default()));
-        }
-        Ok(landed(&target, &response, self.waits))
+        Ok(match step {
+            Step::Delete(_) => acted(target.read_act(Act::Delete, &response), self.waits),
+            _ => landed(&target, &response, self.waits),
+        })
     }
 
     /// The bot reading its room through `http`: as many events for each page

@@ -454,7 +454,7 @@ impl Bot {
     fn read(&self, step: &Step, answer: &Response, waits: Waits) -> Sent {
         self.target(&bot_profile(self.threads))
             .map_or_else(Sent::from, |target| match step {
-                Step::Delete(_) => acted(step, target.read_act(Act::Delete, answer), waits),
+                Step::Delete(_) => acted(target.read_act(Act::Delete, answer), waits),
                 _ => sent(target.read(answer), waits),
             })
     }

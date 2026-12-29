@@ -5,8 +5,7 @@ use std::sync::Arc;
 
 use herald_chat::{Untaken, sent};
 use herald_core::{
-    Announcement, Chore, Declined, Delivery, Entry, Facts, NO_PART, Sent, Step, Waits,
-    already_deleted, digest,
+    Announcement, Chore, Declined, Delivery, Entry, Facts, NO_PART, Sent, Step, Waits, digest,
 };
 use herald_ports::Credential;
 use lunarlight_chat::{self as chat, Error, MOST_DISCORD_NONCE_CHARS, Posted, Target, Thread};
@@ -53,14 +52,9 @@ pub(crate) struct Asked {
 }
 
 impl Asked {
-    /// What Discord's `response` to `step`, the bot's `act` where a bot took
-    /// it, says landed.
-    pub(crate) fn read(
-        &self,
-        (step, act): (&Step, Option<Act>),
-        response: &Response,
-        waits: Waits,
-    ) -> Sent {
+    /// What Discord's `response` to the bot's `act`, where a bot took the
+    /// step, says landed.
+    pub(crate) fn read(&self, act: Option<Act>, response: &Response, waits: Waits) -> Sent {
         let facts = match &self.reads {
             Reads::Message { opens } => self.target.read(response).map(|posted| {
                 posted.id().map(|message| Facts {
@@ -82,7 +76,6 @@ impl Asked {
         };
         match facts {
             Ok(facts) => facts.map_or_else(|| Sent::Refused(NO_ID.to_owned()), Sent::Landed),
-            Err(_) if already_deleted(step, response.status) => Sent::Landed(Facts::default()),
             Err(error) => failed(&error, act, waits),
         }
     }

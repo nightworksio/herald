@@ -1,4 +1,4 @@
-use herald_core::{Facts, Sent, Step, Waits};
+use herald_core::{Facts, Sent, Waits};
 use jiff::SignedDuration;
 use lunarlight_chat::{Account, Act, Error, Kind, Posted, Target, Vendor};
 use lunarlight_http::{Headers, Response};
@@ -250,28 +250,19 @@ fn a_recorded_id_names_a_message_unless_it_steps_through_a_path_or_is_not_the_ve
 
 #[test]
 fn a_deletion_lands_where_the_message_is_already_gone_and_no_other_step_does() {
-    let read = |step: &Step, act: Act, status: u16| {
-        acted(step, bot().read_act(act, &answer(status, "")), WAITS)
-    };
+    let read = |act: Act, status: u16| acted(bot().read_act(act, &answer(status, "")), WAITS);
     let landed = Sent::Landed(Facts::default());
     for status in [200, 204, 404, 410] {
-        assert_eq!(
-            read(&Step::Delete(1), Act::Delete, status),
-            landed,
-            "{status}"
-        );
+        assert_eq!(read(Act::Delete, status), landed, "{status}");
     }
     assert_eq!(
-        read(&Step::Delete(1), Act::Delete, 400),
+        read(Act::Delete, 400),
         refused("Microsoft Teams refused it with 400")
     );
-    assert_eq!(
-        read(&Step::Delete(1), Act::Delete, 429),
-        Sent::RetryAfter(WAITS.limited)
-    );
+    assert_eq!(read(Act::Delete, 429), Sent::RetryAfter(WAITS.limited));
     let gone: Result<(), Error> = Err(bot().read(&answer(410, "")).unwrap_err());
     assert_eq!(
-        acted(&Step::Pin, gone, WAITS),
+        acted(gone, WAITS),
         refused("Microsoft Teams refused it with 410")
     );
 }

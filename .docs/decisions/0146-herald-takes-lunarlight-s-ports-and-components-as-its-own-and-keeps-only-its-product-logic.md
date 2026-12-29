@@ -970,6 +970,21 @@ the decisions above say:
   | a subject that is no bump, or names one package and no version where the text and the metadata do not both name it alone | judged | refused |
 
   Accepted by the owner (2026-12-21).
+- **A deletion of what is gone is read by Lunarlight** on Microsoft
+  Teams, Discord and Matrix (`Target::read_act`), where herald took any
+  `404` or `410` to a deletion as the message already gone.
+
+  | Answer to a deletion | before | now |
+  | --- | --- | --- |
+  | Discord `404` naming no code, or `0` | landed | refused |
+  | Discord `404` naming `10015`, a webhook that is not there | landed | refused |
+  | Discord `404` naming `10003`, a channel or thread that is not there | landed | landed |
+  | Matrix `404` naming no `errcode`, or `M_UNRECOGNIZED` | landed | refused |
+  | any vendor's `410` | landed | landed |
+
+  A `404` is also what a proxy answers, and a post told as deleted that
+  still stands is not looked for again. Mastodon's deletions are read as
+  before. Accepted by the owner (2026-12-29).
 
 ## Alternatives
 

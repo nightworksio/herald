@@ -193,7 +193,7 @@ impl Discord {
         };
         let act = Act::of(self, step_to_take, entry);
         let response = http.answer(asked.request.clone()).await?;
-        Ok(asked.read((step_to_take, act), &response, self.waits))
+        Ok(asked.read(act, &response, self.waits))
     }
 
     /// Does `housekeeping` to the thread `thread`. A lock unarchives the
