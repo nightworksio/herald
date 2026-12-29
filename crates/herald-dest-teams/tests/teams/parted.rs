@@ -217,11 +217,12 @@ fn a_conversation_that_names_nothing_sends_nothing() {
 #[test]
 fn a_message_already_gone_is_deleted_and_one_kept_is_not() {
     let announcement = sample::announcement();
-    for status in [200, 404, 410] {
+    let gone = r#"{"error":{"code":"ConversationNotFound","message":"Conversation not found."}}"#;
+    for answer in [(200, ""), (404, ""), (404, gone), (410, "")] {
         assert_eq!(
-            answered((status, ""), &Step::Delete(1), &announcement).0,
+            answered(answer, &Step::Delete(1), &announcement).0,
             Sent::Landed(Facts::default()),
-            "{status}"
+            "{answer:?}"
         );
     }
     assert_eq!(

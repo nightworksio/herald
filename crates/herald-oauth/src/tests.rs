@@ -81,6 +81,12 @@ fn a_granted_token_is_named_as_its_service_names_it_and_lasts_at_most_its_longes
     assert_eq!(lasts, SERVICE.longest);
     let (_, lasts) = SERVICE.signed(granted("-5"), Waits::DEFAULT).unwrap();
     assert_eq!(lasts, SignedDuration::ZERO);
+    let (_, lasts) = SERVICE
+        .signed(granted("18446744073709551615"), Waits::DEFAULT)
+        .unwrap();
+    assert_eq!(lasts, SERVICE.longest);
+    let (_, lasts) = SERVICE.signed(granted("\"120\""), Waits::DEFAULT).unwrap();
+    assert_eq!(lasts, SignedDuration::from_secs(120));
     let unnamed = answer(200, &format!(r#"{{"access_token":"{}"}}"#, minted()));
     assert_eq!(
         SERVICE.signed(unnamed, Waits::DEFAULT).unwrap().1,
@@ -94,6 +100,11 @@ fn an_answer_without_a_token_herald_can_send_gives_none() {
         r#"{"expires_in":60}"#,
         r#"{"access_token":"","expires_in":60}"#,
         r#"{"access_token":"a b","expires_in":60}"#,
+        r#"{"access_token":"a\r\nb","expires_in":60}"#,
+        r#"{"access_token":"\u00e9","expires_in":60}"#,
+        r#"{"access_token":"a","expires_in":1.5}"#,
+        r#"{"access_token":"a","scope":["b"]}"#,
+        r#"{"error":"invalid_grant"}"#,
         "not json",
     ] {
         assert_eq!(
@@ -154,6 +165,15 @@ fn a_probe_says_whether_a_token_was_given_and_why_not() {
         .probed(answer(401, r#"{"error":"invalid_client"}"#))
         .unwrap_err();
     assert!(refused.contains("invalid_client"), "{refused}");
+    let limited = Response::new(
+        429,
+        Headers::received([("Retry-After", "7")]),
+        br#"{"error":"slow_down"}"#.to_vec(),
+    );
+    assert_eq!(
+        SERVICE.probed(limited),
+        Err("The sign-in refused it with 429, and asked to wait 7s; herald sent more than the platform takes at once".to_owned())
+    );
 }
 
 #[test]
@@ -390,14 +410,6 @@ fn a_google_service_account_asserts_its_claims_for_an_hour_and_exchanges_them_si
 }
 
 #[test]
-fn a_token_is_sent_only_as_printable_ascii_with_no_space() {
-    assert!(super::sendable("eyJ0.abc-_~+/="));
-    for token in ["", "a b", "a\r\nb", "é", "a\tb"] {
-        assert!(!super::sendable(token), "{token:?}");
-    }
-}
-
-#[test]
 fn a_refusal_is_named_exactly_by_a_short_lowercase_error_and_its_first_code() {
     let long = format!(r#"{{"error":"{}"}}"#, "a".repeat(65));
     let edge = format!(r#"{{"error":"{}"}}"#, "a".repeat(64));
@@ -414,7 +426,19 @@ fn a_refusal_is_named_exactly_by_a_short_lowercase_error_and_its_first_code() {
         (edge.as_str(), "a".repeat(64)),
         ("not json p1", String::new()),
     ] {
-        assert_eq!(super::refused(&answer(401, body)), said, "{body}");
+        let refused = match said.as_str() {
+            "" => "The sign-in refused it with 401".to_owned(),
+            said => format!("The sign-in refused it with 401: {said}"),
+        };
+        let refused =
+            format!("{refused}; check the credential herald sends, and that it has not expired");
+        let answered = || answer(401, body);
+        assert_eq!(SERVICE.probed(answered()), Err(refused.clone()), "{body}");
+        assert_eq!(
+            SERVICE.signed(answered(), Waits::DEFAULT),
+            Err(Sent::Refused(refused)),
+            "{body}"
+        );
     }
 }
 

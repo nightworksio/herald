@@ -154,9 +154,10 @@ what, the buttons that act, and what the ledger records.
 | who may read a channel, where Slack's answer leaves out `is_archived` | read | not read, so no advisories section is sent there |
 | a `symbols` entry that is a letter, a digit, ASCII punctuation other than `-`, `*`, `+`, `_`, `=`, `.`, `,`, `;`, `?`, `^` or `%`, or a character outside ASCII that is no sign, arrow, mathematical operator, shape, dingbat or emoji `lunarlight_markdown` names, such as `done = "x"` or `rule = "€"` | written | refused at load, naming a symbol to give |
 
-The owner accepted every difference above on 2026-12-26.
+The owner accepted every difference above on 2026-12-26, and those below on
+2026-12-29.
 
-### Not yet accepted by the owner
+### Across the destinations
 
 Every destination below refuses a webhook secret that holds no `https` URL,
 or plain `http` to this machine, before its vendor is asked, and so one with
@@ -165,7 +166,6 @@ machine, or has a login or a fragment".
 
 | Destination | What | Before | Now |
 | --- | --- | --- | --- |
-| Teams | a deletion the Bot Connector answers with 404 `ConversationNotFound` | done | refused |
 | Teams | a `conversation` that is empty or a dot segment | "the route's conversation is empty or a dot segment, …" | "Microsoft Teams: the channel, the room or the topic is not one the vendor names" |
 | Teams | a preview's headers for a bot | `Authorization` first | `Authorization` last |
 | Slack | the subscribe button and the buttons that act, on one post | two `actions` blocks | one |
@@ -179,7 +179,7 @@ machine, or has a login or a fragment".
 | Discord | the URL a preview shows for a webhook's edit or deletion | the secret's name, then the path and query | the secret's name |
 | Discord | a `channel` that is empty or a dot segment, read back, unpinned or crossposted | "the Discord id in the request's path is empty or a dot segment, …" | "Discord: the channel, the room or the topic is not one the vendor names" |
 | Discord | doctor, where the server, the channel or the member cannot be judged | "Discord did not say what one of the bot's roles may do", or "… what the channel lets the bot do" | "Discord's answers did not say what the bot may do there" |
-| Discord | doctor, for a bot that is timed out | the permissions its roles give | each permission a time-out takes away named as lacking: "the bot lacks Send Messages in the channel, so herald cannot …; give the bot's role Send Messages there" |
+| Discord | doctor, for a bot that is timed out | nothing of the time-out | "the bot is timed out in the channel's server until …, so herald can only view the channel and read its history until then; end the bot's time-out in the server", beside each permission its roles do not give it |
 | Matrix | `Content-Type` of a line told in a post's thread | `application/json` | `application/json; charset=utf-8` |
 | Matrix | a line told whose content passes 57,344 bytes | sent, and refused by the homeserver past 65,536 | refused before it is asked |
 | Matrix | a `room` that is empty or a dot segment, pinned, unpinned, redacted or read back | "the Matrix id in the request's path is empty or a dot segment, …" | "Matrix: the channel, the room or the topic is not one the vendor names" |
@@ -203,13 +203,10 @@ machine, or has a login or a fragment".
   written already.
 - What Lunarlight does not do stays in herald until it does: on Teams, a
   card that only mentions members; on Discord, a button's id that holds a
-  space, and a deletion of what is gone answered with another code than
-  10008; on Matrix, the commands a member sends and herald's answers to
+  space; on Matrix, the commands a member sends and herald's answers to
   them, and messages that mention whom a post has no room for; on Slack,
   the commands and presses members send and herald's answers to them, and
   Socket Mode.
-- Lunarlight's `Permissions` does not say that a bot is timed out, so
-  doctor names what the bot may not do and not the time-out.
 - On Slack, herald counts a message as its own by its app beside its bot
   (ADR-0011), as Lunarlight reads the bot alone: it asks `bots.info` for the
   app, and keeps of each page Lunarlight reads the messages that name it.

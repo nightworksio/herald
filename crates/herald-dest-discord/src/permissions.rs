@@ -85,6 +85,15 @@ struct Member {
     roles: Vec<String>,
 }
 
+/// What the bot holds: itself as a member, the permissions its roles give it
+/// in the channel, and until when a time-out holds it back from all but
+/// viewing the channel and reading its history.
+struct Held {
+    member: Member,
+    granted: Permissions,
+    timed_out: Option<Timestamp>,
+}
+
 /// The route's channel, as Discord answered for it, and the server it is in.
 #[derive(Clone, Copy)]
 pub(crate) struct Placed<'a> {
@@ -110,7 +119,11 @@ pub(crate) async fn lacking<H: Http + ?Sized>(
     (bot, placed): (&str, Placed<'_>),
     needs: Needs<'_>,
 ) -> Vec<Probe> {
-    let (member, granted) = match held(http, (bot, placed), needs.now).await {
+    let Held {
+        member,
+        granted,
+        timed_out,
+    } = match held(http, (bot, placed), needs.now).await {
         Ok(held) => held,
         Err(why) => {
             return vec![Probe::Said(format!(
@@ -119,21 +132,23 @@ pub(crate) async fn lacking<H: Http + ?Sized>(
         }
     };
     let needed = needed(&acts(discord, needs.delivery, needs.recorded));
-    let mut probes: Vec<Probe> = ORDER
-        .iter()
-        .filter(|permission| !granted.holds(permission.chat))
-        .filter_map(|permission| {
-            let name = permission.name;
-            let uses = needed.get(permission)?;
-            Some(Probe::Route {
-                key: Some("channel"),
-                why: format!(
-                    "the bot lacks {name} in the channel, so herald cannot {}; give the bot's role {name} there",
-                    uses.join(" or ")
-                ),
-            })
-        })
-        .collect();
+    let mut probes: Vec<Probe> = timed_out.map(held_back).into_iter().collect();
+    probes.extend(
+        ORDER
+            .iter()
+            .filter(|permission| !granted.holds(permission.chat))
+            .filter_map(|permission| {
+                let name = permission.name;
+                let uses = needed.get(permission)?;
+                Some(Probe::Route {
+                    key: Some("channel"),
+                    why: format!(
+                        "the bot lacks {name} in the channel, so herald cannot {}; give the bot's role {name} there",
+                        uses.join(" or ")
+                    ),
+                })
+            }),
+    );
     let mentions = granted.holds(chat::Permission::MentionEveryone);
     probes.extend(mentioned(&placed.server.guild, needs.delivery, mentions));
     if let Some(subscribe) = &discord.route.subscribe {
@@ -142,14 +157,24 @@ pub(crate) async fn lacking<H: Http + ?Sized>(
     probes
 }
 
-/// The bot `bot` as a member of the server `placed` names, and the
-/// permissions it holds in the channel at `now`, asked through `http`; or
-/// why they are not read.
+/// What a time-out that ends at `until` keeps the bot from.
+fn held_back(until: Timestamp) -> Probe {
+    Probe::Route {
+        key: Some("channel"),
+        why: format!(
+            "the bot is timed out in the channel's server until {until}, so herald can only view the channel and read its history until then; end the bot's time-out in the server"
+        ),
+    }
+}
+
+/// The bot `bot` as a member of the server `placed` names, the permissions
+/// its roles give it in the channel, and until when it is timed out at
+/// `now`, asked through `http`; or why they are not read.
 async fn held<H: Http + ?Sized>(
     http: &H,
     (bot, placed): (&str, Placed<'_>),
     now: Timestamp,
-) -> Result<(Member, Permissions), String> {
+) -> Result<Held, String> {
     let Server { id, answer, .. } = placed.server;
     let target = placed.target;
     let ([_, _, asked], account) = Account::kept(Vendor::Discord, bot)
@@ -166,10 +191,18 @@ async fn held<H: Http + ?Sized>(
     }
     let member = serde_json::from_slice(held.whole())
         .map_err(|_| "Discord's answer did not say which roles the bot holds".to_owned())?;
-    let granted = target
-        .read_permissions(&account, id, [placed.channel, answer, &held], now)
+    let at = |time| target.read_permissions(&account, id, [placed.channel, answer, &held], time);
+    let (granted, timed_out) = at(now)
+        .and_then(|granted| match granted.timed_out() {
+            Some(until) => at(until).map(|granted| (granted, Some(until))),
+            None => Ok((granted, None)),
+        })
         .map_err(|_| "Discord's answers did not say what the bot may do there".to_owned())?;
-    Ok((member, granted))
+    Ok(Held {
+        member,
+        granted,
+        timed_out,
+    })
 }
 
 /// The roles of `server` that `member` holds.
