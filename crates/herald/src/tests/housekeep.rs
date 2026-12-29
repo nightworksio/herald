@@ -63,7 +63,7 @@ fn housekeeping_that_must_wait_or_cannot_read_its_store_stops() {
         (
             STOPPED,
             "",
-            "the store could not be reached: GitHub answered 500\n"
+            "the store could not be reached: the forge answered with a status that is no answer to what was asked (500)\n"
         )
     );
     let mut outside = setup;
@@ -109,6 +109,7 @@ fn housekeeping_forgets_the_keys_the_store_keeps_once_they_are_due_a_reread() {
     pollster::block_on(store.know("fresh", &read(DISTANT))).unwrap();
     let kept = herald(&setup, &world, &["housekeep"]);
     assert_eq!(kept.code, DONE, "{}", kept.err);
+    let store = super::world::kept(&world);
     assert_eq!(pollster::block_on(store.known("stale")).unwrap(), None);
     assert_eq!(
         pollster::block_on(store.known("fresh")).unwrap(),

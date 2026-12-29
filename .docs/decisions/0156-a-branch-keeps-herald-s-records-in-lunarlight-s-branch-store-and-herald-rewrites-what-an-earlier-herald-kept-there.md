@@ -89,6 +89,7 @@ beside each other and are told apart by name.
 | Half a record on GitLab | read as corrupt and passed over | the store does not open, and names it |
 | A `repository` that names none, a token no header carries, or a branch name git does not take | failed at the first request | refused before anything is asked |
 | The message of a write's commit | `herald: <path>` | the same; the rewrite's commits say `herald: the records rewritten` |
+| A store's read that the forge answers with an error | `GitHub answered 500` | `the forge answered with a status that is no answer to what was asked (500)`, the forge's client's words |
 | `herald.toml`, the kinds of store, their options and secrets | — | the same |
 
 ## Alternatives

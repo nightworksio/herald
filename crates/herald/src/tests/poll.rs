@@ -58,7 +58,7 @@ fn a_poll_that_stops_says_what_the_next_poll_does() {
         (unkept.code, unkept.out.as_str()),
         (
             STOPPED,
-            "cli: first poll found 1; 0 announced, as backfill asks; the cursor stays where it was: the store could not be reached: GitHub answered 500. The next poll offers them again. How many of its polls in a row failed is not known, as the store could not be reached: GitHub answered 500, so the run fails.\n"
+            "cli: first poll found 1; 0 announced, as backfill asks; the cursor stays where it was: the store could not be reached: the forge answered with a status that is no answer to what was asked (500). The next poll offers them again. How many of its polls in a row failed is not known, as the store could not be reached: the forge answered with a status that is no answer to what was asked (500), so the run fails.\n"
         )
     );
     world.state.lock().unwrap().failing = None;
