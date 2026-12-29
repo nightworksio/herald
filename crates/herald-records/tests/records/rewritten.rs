@@ -408,6 +408,22 @@ fn a_record_longer_than_herald_reads_is_left_and_one_past_a_megabyte_is_moved() 
 }
 
 #[test]
+fn a_record_read_alone_that_the_forge_fails_to_answer_stops_the_rewrite() {
+    let model = model(Forge::GitHub);
+    model.put(first(
+        Forge::GitHub,
+        "notes/large.json",
+        &sealed(&"x".repeat(1_500_000)),
+    ));
+    model.state().answering = Some(("large.json".to_owned(), 500, json!({})));
+    assert!(open(Forge::GitHub, &model).is_err());
+    assert_eq!(left(&model).len(), 1);
+    model.state().answering = None;
+    open(Forge::GitHub, &model).unwrap();
+    assert_eq!(left(&model), Vec::<String>::new());
+}
+
+#[test]
 fn a_record_sealed_by_another_key_is_moved_as_it_is_and_named_as_skipped() {
     for forge in FORGES {
         let model = model(forge);
