@@ -19,6 +19,9 @@ lunarlight-moth.workspace = true
 lunarlight-rand.workspace = true
 
 [dev-dependencies]
+herald-ports.workspace = true
+herald-testing.workspace = true
+jiff.workspace = true
 lunarlight-webhook.workspace = true
 pollster.workspace = true
 

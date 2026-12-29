@@ -140,9 +140,6 @@ pub(crate) fn gone() -> Answered {
     text_reply(status::GONE, "the actor is gone")
 }
 
-/// The header naming the methods a path takes.
-const ALLOW: &str = "allow";
-
 /// The header naming where a redirect leads.
 pub(super) const LOCATION: &str = "location";
 
@@ -159,17 +156,6 @@ pub fn untaken() -> Answered {
         status::METHOD_NOT_ALLOWED,
         "herald does not answer this method here",
     )
-}
-
-/// The refusal of a method a path does not take, naming the methods it
-/// takes, `allowed`.
-pub(crate) fn unmethodical(allowed: &str) -> Answered {
-    let mut answered = untaken();
-    answered
-        .reply
-        .headers
-        .push((ALLOW.to_owned(), allowed.to_owned()));
-    answered
 }
 
 /// The reply to a request sent to `to` that `rejected` keeps from its

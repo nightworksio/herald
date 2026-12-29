@@ -230,19 +230,16 @@ fn an_activity_of_another_channel_type_or_shape_is_refused() {
         assert_eq!(read(&body), unread, "{body}");
     }
     let bot = bot();
-    let post = |method: &'static str, path: &'static [&'static str]| {
-        bot.read(
-            &DestinationName::new("teams"),
-            Post {
-                method,
-                path,
-                body: b"{}",
-                vouched: None,
-            },
-        )
-    };
-    assert_eq!(post("GET", &[]), Read::Unmethodical("POST"));
-    assert_eq!(post("POST", &["x"]), Read::Missing("such path"));
+    let elsewhere = bot.read(
+        &DestinationName::new("teams"),
+        Post {
+            method: "POST",
+            path: &["x"],
+            body: b"{}",
+            vouched: None,
+        },
+    );
+    assert_eq!(elsewhere, Read::Missing("such path"));
 }
 
 #[test]

@@ -207,6 +207,12 @@ fn a_body_too_large_or_broken_off_is_refused_and_the_log_says_why_and_of_which_r
             "its body is larger than [server] body, 1024 bytes (request {ID})"
         ))
     );
+    assert_eq!(app.most_body(), 1024);
+    let broken = pollster::block_on(app.broken(asking("POST", "/hooks/gate")));
+    assert_eq!(
+        (broken.response.status().as_u16(), body(&broken)),
+        (400, "herald does not take this request")
+    );
     let head = Request::post("/hooks/gate").body(()).unwrap();
     let reached = pollster::block_on(app.unread(head, Unread::Late));
     assert_eq!(reached.response.status(), 408);
@@ -220,10 +226,10 @@ fn what_is_no_request_is_refused_and_nothing_is_asked() {
         (reached.response.status().as_u16(), body(&reached)),
         (400, "herald does not take this request")
     );
-    assert_eq!(
-        reached.refused.as_deref(),
-        Some("it is no request herald reads: invalid HTTP method")
-    );
+    let why = "it is no request herald reads: invalid HTTP method";
+    assert_eq!(reached.refused.as_deref(), Some(why));
+    let broken = pollster::block_on(app.broken(asking("GET IT", "/healthz")));
+    assert_eq!(broken.refused.as_deref(), Some(why));
     assert_eq!(seen(&app), Vec::<String>::new());
 }
 
@@ -287,4 +293,20 @@ fn what_an_answer_leaves_reaches_its_host_beside_the_response() {
     assert!(reached.wake && reached.left.is_some());
     let full = reach(&app, asking("POST", "/hooks/gate"));
     assert!(full.left.is_none());
+}
+
+#[test]
+fn what_a_host_logs_is_why_it_refused_and_then_what_a_round_did() {
+    let unstarted = Reached::unstarted("no config");
+    assert_eq!(unstarted.response.status(), 500);
+    let why = "herald could not start: no config";
+    assert_eq!(unstarted.told().collect::<Vec<_>>(), [told::refused(why)]);
+    let both = Reached {
+        said: vec![Told::info("ran")],
+        ..unstarted
+    };
+    assert_eq!(
+        both.told().collect::<Vec<_>>(),
+        [told::refused(why), Told::info("ran")]
+    );
 }

@@ -29,7 +29,7 @@ pub use jobs::{
     Did, Interacted, Job, Member, Pressing, Withheld, Worked, unplaced, unworked, work,
 };
 pub use replies::{Answered, Reply, busy, refusal, unrouted, untaken};
-pub(crate) use replies::{missing, refused, replied, unmethodical, unread};
+pub(crate) use replies::{missing, refused, replied, unread};
 pub use router::answer;
 pub(crate) use routes::HOOKS;
 pub use routes::{HEALTH, Route};

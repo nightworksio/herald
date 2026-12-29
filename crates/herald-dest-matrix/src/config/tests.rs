@@ -426,18 +426,6 @@ fn the_homeserver_s_queries_are_answered_for_herald_s_own_user_alone() {
         ),
         Read::Said(Said::ok(EMPTY))
     );
-    for (path, allowed) in [
-        (["_matrix", "app", "v1", "transactions", "t1"], "PUT"),
-        (["_matrix", "app", "v1", "users", "@herald:x"], "GET"),
-        (["_matrix", "app", "v1", "rooms", "#a:x"], "GET"),
-        (["_matrix", "app", "v1", "ping", "now"], "POST"),
-    ] {
-        assert_eq!(
-            read(&pushed, "DELETE", &path, &Value::Null),
-            Read::Unmethodical(allowed),
-            "{path:?}"
-        );
-    }
     assert_eq!(
         read(&pushed, "GET", &["_matrix", "app", "v2"], &Value::Null),
         Read::Missing("such path")

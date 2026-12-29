@@ -655,19 +655,24 @@ fn a_composed_herald_works_over_every_store_with_keys_kept_either_way() {
 
 #[test]
 fn a_round_runs_for_a_request_that_holds_its_secret() {
-    let composed = |secrets: FakeSecrets| {
+    let composed = |store: &str, secrets: FakeSecrets| {
         let host = Hosting {
             secrets,
             ..Hosting::default()
         };
-        let config = config("kind = \"deno-kv\"");
+        let config = config(store);
         pollster::block_on(Composed::new(host, config, NODE, Uses::Serves, "test")).unwrap()
     };
     let held = Some("Bearer s3cret");
-    let unset = composed(FakeSecrets::default());
+    let kv = "kind = \"deno-kv\"";
+    let secrets = || FakeSecrets::default().with("HERALD_ROUND_SECRET", "s3cret");
+    let unset = composed(kv, FakeSecrets::default());
     let refused = pollster::block_on(unset.round(Round::Poll, held));
     assert_eq!(refused.reply.status, 401);
-    let composed = composed(FakeSecrets::default().with("HERALD_ROUND_SECRET", "s3cret"));
+    let unscripted = composed("kind = \"sqlite\"", secrets());
+    let stopped = pollster::block_on(unscripted.round(Round::Housekeep, held));
+    assert_eq!((stopped.reply.status, stopped.said.len()), (200, 1));
+    let composed = composed(kv, secrets());
     let unheld = pollster::block_on(composed.round(Round::Poll, None));
     assert_eq!(
         (unheld.reply.status, unheld.refused.as_deref()),

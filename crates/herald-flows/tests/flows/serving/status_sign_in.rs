@@ -7,6 +7,7 @@
 use herald_core::{
     ActivityDay, Happened, Happening, OfRepository, OnPull, PressAnswer, RunKind, Verb,
 };
+use herald_flows::Route;
 use herald_pages::{COOKIE, Held, PENDING_PURPOSE, Pending, SIGN_IN_HEADERS};
 use herald_ports::Activity as _;
 use jiff::SignedDuration;
@@ -82,24 +83,47 @@ fn signing_in(flows: &str, script: Script) -> World {
     keeping(flows, script, entries)
 }
 
-fn keeping(flows: &str, script: Script, entries: Vec<Happened>) -> World {
+#[test]
+fn a_page_that_is_not_served_has_no_sign_in_either() {
+    let unserved = config_of(BOTH, false);
+    let world = World::with(unserved, Script::default());
+    for route in [
+        Route::SignInByDevice,
+        Route::SignInDone,
+        Route::SignInByRedirect,
+        Route::SignedIn,
+    ] {
+        let asked = Inbound {
+            method: route.method().as_str(),
+            ..get(route.template())
+        };
+        assert_eq!(world.answer(&asked), herald_flows::unrouted(), "{route:?}");
+    }
+}
+
+/// The config of a status page by the forge's sign-in in `flows`, served
+/// where `serve` says.
+fn config_of(flows: &str, serve: bool) -> Config {
     let secret = if flows.contains("redirect") {
         "client_secret = { secret = \"HERALD_STATUS_SECRET\" }\n"
     } else {
         ""
     };
     let text = format!(
-        "{}[server]\nurl = \"https://herald.example/\"\n[status]\nserve = true\naccess = \"sign-in\"\n[status.sign_in]\nsource = \"gate\"\nclient_id = \"Iv23liStatus\"\n{secret}flows = {flows}\n",
+        "{}[server]\nurl = \"https://herald.example/\"\n[status]\nserve = {serve}\naccess = \"sign-in\"\n[status.sign_in]\nsource = \"gate\"\nclient_id = \"Iv23liStatus\"\n{secret}flows = {flows}\n",
         config_text()
     );
-    let config = load(
+    load(
         "herald.toml",
         &text,
         &|_| Err(String::new()),
         &crate::harness::kinds(),
     )
-    .unwrap();
-    let world = World::with(config, script).pressing();
+    .unwrap()
+}
+
+fn keeping(flows: &str, script: Script, entries: Vec<Happened>) -> World {
+    let world = World::with(config_of(flows, true), script).pressing();
     let mut day = ActivityDay::of(at());
     day.entries = entries;
     pollster::block_on(world.store.inner.put_activity_day(&day, None)).unwrap();

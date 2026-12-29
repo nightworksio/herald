@@ -97,3 +97,6 @@ impl<C: Composing> Engine for Lazily<C> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

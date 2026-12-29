@@ -7,7 +7,6 @@
 mod activity;
 mod activity_record;
 mod address;
-pub mod allowed;
 mod announce;
 mod approve_token;
 mod audit;

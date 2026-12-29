@@ -55,8 +55,8 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{Notify, mpsc, oneshot};
 use tokio::time::{Instant, Interval, MissedTickBehavior, interval_at, sleep_until};
 
-use crate::asks::wanted;
 pub use crate::asks::{Ask, Asked, Asks, Work};
+use crate::asks::{stopped, wanted};
 use crate::sessions::Queued;
 
 mod asks;
@@ -345,14 +345,8 @@ async fn timed(answering: &Answering<'_>, parts: &mut http::request::Parts) -> C
     {
         let (ran, done) = oneshot::channel();
         drop(answering.timed.send((round, ran)));
-        return ControlFlow::Break(match done.await {
-            Ok(()) => round::ran_as(media::JSON, timers.reply).into(),
-            Err(_) => refusal(
-                status::UNAVAILABLE,
-                "the server stopped before the round ran",
-            )
-            .into(),
-        });
+        let ran: Answer = round::ran_as(media::JSON, timers.reply).into();
+        return ControlFlow::Break(done.await.map_or(stopped(), |()| ran));
     }
     let within = timers.within(parts.uri.path()).and_then(|path| {
         let query = parts.uri.query().map(|query| format!("?{query}"));
@@ -410,9 +404,8 @@ async fn taken<S, C, G, V, H, P, K>(
     let Some((answered, left)) = wanted(&mut answer, done).await else {
         return;
     };
-    if answer.send(answered.into()).is_ok() {
-        let _ = taken.await;
-    }
+    drop(answer.send(answered.into()));
+    let _ = taken.await;
     drop(left);
 }
 

@@ -104,10 +104,13 @@ impl Asks {
             answer,
             taken,
         }));
-        answered.await.unwrap_or_else(|_| {
-            refusal(status::UNAVAILABLE, "the host stopped before it answered").into()
-        })
+        answered.await.unwrap_or(stopped())
     }
+}
+
+/// What is answered where the host stopped first.
+pub(crate) fn stopped() -> Answer {
+    refusal(status::UNAVAILABLE, "the host stopped before it answered").into()
 }
 
 /// What `work` comes to, or none where whoever waits at `answer` is gone

@@ -15,9 +15,7 @@ use lunarlight_rand::Random;
 
 use crate::command_answers::{completed, unlisted};
 use crate::pressing::press;
-use crate::serving::{
-    Answered, Inbound, Job, Serving, missing, refusal, refused, replied, unmethodical, unread,
-};
+use crate::serving::{Answered, Inbound, Job, Serving, missing, refusal, refused, replied, unread};
 use crate::verification::{Checking, Posting, Rejected, Verified, admitted, verified};
 use crate::vouching::vouched;
 
@@ -225,7 +223,6 @@ async fn answered<S: Store, C: Clock, G: Signer + Sealer + Random, V: Verifier, 
         Read::Refused(reason) => refusal(status::BAD_REQUEST, reason),
         Read::Unvouched(reason) => refusal(status::UNAUTHORIZED, reason),
         Read::Unread(reason) => unread(serving.ports.store, namespace, verified, reason).await,
-        Read::Unmethodical(allowed) => unmethodical(allowed),
         Read::Missing(what) => missing(what),
     }
 }

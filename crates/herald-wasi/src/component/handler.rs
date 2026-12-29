@@ -48,10 +48,15 @@ fn read(incoming: IncomingBody, most: usize) -> Option<Vec<u8>> {
     Some(body)
 }
 
-fn respond(out: ResponseOutparam, answered: &Response<Vec<u8>>) {
+/// Sends `answered`, with the length of its body but where it has none for a
+/// `HEAD`, `head`: its length is then the one a `GET` is answered with, which
+/// is not known here.
+fn respond(out: ResponseOutparam, answered: &Response<Vec<u8>>, head: bool) {
     let body = answered.body();
     let headers = Fields::new();
-    let _ = headers.set("content-length", &[body.len().to_string().into_bytes()]);
+    if !(head && body.is_empty()) {
+        let _ = headers.set("content-length", &[body.len().to_string().into_bytes()]);
+    }
     for (name, value) in answered.headers() {
         let _ = headers.append(name.as_str(), value.as_bytes());
     }
@@ -74,10 +79,11 @@ fn respond(out: ResponseOutparam, answered: &Response<Vec<u8>>) {
 /// Answers `request`, then does the work it leaves.
 pub(super) async fn handled(request: IncomingRequest, out: ResponseOutparam) {
     let method = method_of(&request.method());
+    let head = method == "HEAD";
     let target = request.path_with_query().unwrap_or_else(|| "/".to_owned());
     #[cfg(feature = "conformance")]
     if let Some(reply) = super::conformance::answered(&target).await {
-        respond(out, &reply);
+        respond(out, &reply, head);
         return;
     }
     let mut headers: Vec<(String, String)> = request
@@ -96,7 +102,7 @@ pub(super) async fn handled(request: IncomingRequest, out: ResponseOutparam) {
     let started = match Started::new() {
         Ok(started) => started,
         Err(why) => {
-            respond(out, &unstarted(&why).response);
+            respond(out, &unstarted(&why).response, head);
             return;
         }
     };
@@ -120,7 +126,7 @@ pub(super) async fn handled(request: IncomingRequest, out: ResponseOutparam) {
         started.app().reach(asked).await
     };
     started.logged(&reached);
-    respond(out, &reached.response);
+    respond(out, &reached.response, head);
     if let Some(left) = reached.left {
         started.worked(left).await;
     }

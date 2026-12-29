@@ -188,29 +188,34 @@ impl<E: Engine> Application<E> {
             .limits(Limits::new().body(config.server.body))
             .without(Stage::Logs)
             .refusals(|refused, _| Some(carrying(worded(refused).into())));
-        let app = app.group(Group::new(base), |mut app| {
-            for route in Route::ALL
+        let app = app.group(Group::new(base), |app| {
+            Route::ALL
                 .into_iter()
                 .filter(|route| route.served(config, keeps))
-            {
-                for template in templates(base, route.template()) {
-                    app = app.route(
+                .flat_map(|route| {
+                    let under = templates(base, route.template());
+                    under.into_iter().map(move |template| (route, template))
+                })
+                .try_fold(app, |app, (route, template)| {
+                    app.route(
                         route.method().into(),
                         template,
                         move |engine: Arc<E>, path: Path, request: Request<Vec<u8>>| {
                             routed(engine, route, path, request)
                         },
-                    )?;
-                }
-            }
-            for round in Round::ALL {
-                app = app.route(
-                    Method::POST,
-                    round.path(),
-                    move |engine: Arc<E>, headers: http::HeaderMap| rounded(engine, round, headers),
-                )?;
-            }
-            Ok(app)
+                    )
+                })
+                .and_then(|app| {
+                    Round::ALL.into_iter().try_fold(app, |app, round| {
+                        app.route(
+                            Method::POST,
+                            round.path(),
+                            move |engine: Arc<E>, headers: http::HeaderMap| {
+                                rounded(engine, round, headers)
+                            },
+                        )
+                    })
+                })
         })?;
         Ok(Self {
             app,
