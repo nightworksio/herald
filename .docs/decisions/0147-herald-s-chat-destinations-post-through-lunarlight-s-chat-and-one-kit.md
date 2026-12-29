@@ -81,6 +81,7 @@ what, the buttons that act, and what the ledger records.
 | a thread opened, or a crosspost taken, whose answer holds no id | refused | done, with the id the message gives it |
 | posts, pins or threads read back in an answer that is not a list | read as none, so an announcement could be posted again | refused: "Discord's answer could not be read" |
 | a pinned forum post whose first message is gone | refused, and nothing unpinned | passed over |
+| a deletion answered 404 naming no code, `0`, or `10015`, a webhook that is not there, as a proxy answers too | done | refused; `10003`, a channel or thread that is not there, is done |
 | a recorded thread or an earlier pin that is no Discord id | sent, encoded | refused |
 | a `channel` that is no Discord id | sent, encoded | refused: "Discord: the channel, the room or the topic is not one the vendor names" |
 | a `channel` that names nothing, `..`, read back | refused once Discord said who the bot is | refused before anything is asked |
@@ -113,6 +114,7 @@ what, the buttons that act, and what the ledger records.
 | a redaction's transaction | `{key}.redact.{part}.{digest of the event}` | Lunarlight's, drawn from the event; a redaction retried across the upgrade is sent again, which removes nothing more |
 | the room's pinned events in a success that cannot be read whole: not JSON, `pinned` no list, an entry no text, or a member named twice | read as none or in part, so a pin wrote over the pins others made | refused: "the homeserver's list of the room's pinned events could not be read, so herald changes no pin in it" |
 | the room's pinned events answered with 404 and no `M_NOT_FOUND`, as by what is no homeserver | read as none | refused as any other 404 |
+| a redaction answered 404 naming no `errcode`, or `M_UNRECOGNIZED`, as by what is no homeserver | done | refused as any other 404 |
 | each page of `read_back` | one request, for 100 events | up to seven, for 15 events each, so a page is read however long its events are |
 | a page of the room's timeline that cannot be read: not JSON, no `chunk`, a member named twice, or nested deeper than 64 | read as none, so an announcement could be posted again | refused: "Matrix's answer could not be read" |
 | a page of the room's timeline past 4 MiB, or the room's pinned events past 1 MiB (some 22,000 pins) | read, up to 32 MiB | not read, as no answer: no pin is changed and the step is taken again |

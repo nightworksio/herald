@@ -1,7 +1,7 @@
 use herald_chat::{Cuts, Reading, Stopped, Untaken, acted, settled};
 use herald_core::{
-    Announcement, Entry, Facts, Features, Limits, Markup, Measure, MentionRoom, MentionStyle,
-    PinLookups, Pins, Profile, ReadBack, Sent, Step, Symbols, Threads, Waits, Wording,
+    Announcement, Entry, Features, Limits, Markup, Measure, MentionRoom, MentionStyle, PinLookups,
+    Pins, Profile, ReadBack, Sent, Step, Symbols, Threads, Waits, Wording,
 };
 use herald_ports::{Answering as _, Learned, Unread};
 use lunarlight_chat::{Account, Act, PAGE_EVENTS, PAGE_MESSAGES, Target};
