@@ -16591,7 +16591,7 @@
           ]
         },
         {
-          "description": "Numbered versions of each record on a `herald-state` branch of a GitLab project.",
+          "description": "One directory per record on a `herald-state` branch of a GitLab project.",
           "type": "object",
           "properties": {
             "activity": {
@@ -16674,7 +16674,7 @@
               }
             },
             "token": {
-              "description": "The secret holding a token that may create commits on the branch\nthrough GitLab's REST API: a fine-grained personal access token\nwith the project's Commit: Create, Branch: Read and Repository:\nRead, or a project access token with the `api` scope, which reaches\nevery API call its role may make in the project. A CI/CD job token\ncannot create commits through the API.",
+              "description": "The secret holding a token that may create commits on the branch\nthrough GitLab's REST API: a fine-grained personal access token\nwith the project's Commit: Create, Branch: Read and Repository:\nRead, and Project: Read where herald makes the branch in an empty\nproject, or a project access token with the `api` scope, which reaches\nevery API call its role may make in the project. A CI/CD job token\ncannot create commits through the API.",
               "$ref": "#/$defs/SecretRef"
             }
           },
