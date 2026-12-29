@@ -344,7 +344,7 @@ fn doctor_permissions_prints_what_the_config_needs_and_no_value_of_its_environme
     );
     assert!(
         run.out.contains(
-            "\nThe store (git-branch):\n  - keep each record as a file on the branch, and make the branch where it is missing: Contents: write, or a classic token's `repo`\n"
+            "\nThe store (git-branch):\n  - keep each record as a file on the branch, make the branch where it is missing, and rewrite the records an earlier herald kept on it: Contents: write, or a classic token's `repo`\n"
         ),
         "{}",
         run.out
