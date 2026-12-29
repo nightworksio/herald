@@ -37,18 +37,27 @@ impl<H: Http + Send, R: Random> BranchRecords<H, R> {
     /// could not be moved: what was moved stands, and the next run moves the
     /// rest.
     pub(super) async fn rewritten(&self, attempts: Attempts) -> Result<(), StoreError> {
-        let mut again = 1..attempts.get();
-        loop {
-            let old = Old::at(&self.branch.repository, &*self.http, &self.branch.name);
-            if old.kept().await?.is_empty() {
+        for _ in 1..attempts.get() {
+            if self.none_kept().await? {
                 return Ok(());
             }
             match self.moved(attempts).await {
-                Err(error)
-                    if error.failed() == FailedKind::Unavailable && again.next().is_some() => {}
+                Err(error) if error.failed() == FailedKind::Unavailable => {}
                 moved => return moved.map_err(|error| self.unfinished(&error)),
             }
         }
+        if self.none_kept().await? {
+            return Ok(());
+        }
+        self.moved(attempts)
+            .await
+            .map_err(|error| self.unfinished(&error))
+    }
+
+    /// Whether the branch holds no record as an earlier herald kept them.
+    async fn none_kept(&self) -> Result<bool, StoreError> {
+        let old = Old::at(&self.branch.repository, &*self.http, &self.branch.name);
+        Ok(old.kept().await?.is_empty())
     }
 
     /// Moves every record an earlier herald kept at the branch's head, as
