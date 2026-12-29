@@ -309,6 +309,26 @@ fn a_file_another_wrote_at_a_record_s_path_reads_as_corrupt_and_is_named_by_it()
 }
 
 #[test]
+fn a_file_longer_than_is_read_at_a_record_s_path_keeps_no_other_from_being_listed() {
+    for forge in FORGES {
+        let model = model(forge);
+        let store = store(forge, &model);
+        block(store.records().write("notes/kept.json", b"{}", None)).unwrap();
+        model.put([("_notes/_planted%2Ejson/value", "x".repeat(9 << 20))]);
+        let mut listed = block(store.records().list("notes")).unwrap();
+        listed.sort_unstable();
+        assert_eq!(listed, ["notes/kept.json", "notes/planted.json"], "{forge}");
+        let kept = block(store.records().read("notes/kept.json")).unwrap();
+        assert!(kept.is_some(), "{forge}");
+        let error = block(store.records().read("notes/planted.json")).unwrap_err();
+        assert!(
+            matches!(&error, StoreError::Corrupt { reason } if reason.starts_with("notes/planted.json: ")),
+            "{forge}: {error}"
+        );
+    }
+}
+
+#[test]
 fn a_run_reads_what_it_wrote_though_github_answers_the_branch_late() {
     let model = model(Forge::GitHub);
     let store = store(Forge::GitHub, &model);

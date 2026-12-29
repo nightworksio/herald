@@ -12,6 +12,9 @@ use super::{BRANCH, Changes, Holds, State, answer, blob, text};
 /// The node id GitHub's GraphQL API names the repository by.
 const NODE: &str = "R_1";
 
+/// The longest text of a file GitHub's GraphQL API answers whole here.
+const MOST_TEXT: usize = 512_000;
+
 impl State {
     /// GitHub's or GitLab's answer to `body`, a query or a mutation of its
     /// GraphQL API.
@@ -51,7 +54,9 @@ impl State {
                     };
                     let (reference, path) = expression.split_once(':')?;
                     let node = read(self, reference, path).map(|(text, size)| {
-                        json!({"isBinary": text.is_none(), "text": text, "isTruncated": false, "byteSize": size})
+                        let (binary, cut) = (text.is_none(), size > MOST_TEXT);
+                        let text = text.filter(|_| !cut);
+                        json!({"isBinary": binary, "text": text, "isTruncated": cut, "byteSize": size})
                     });
                     blobs.insert(alias, node.unwrap_or(Value::Null));
                 }

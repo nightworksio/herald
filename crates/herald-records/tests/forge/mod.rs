@@ -247,10 +247,12 @@ impl Model {
 }
 
 impl Http for Model {
-    /// The answer, once the future that waits for it was told to wait once,
-    /// so runs beside each other take turns between a request and the next.
+    /// The answer, its body read within what the request takes, once the
+    /// future that waits for it was told to wait once, so runs beside each
+    /// other take turns between a request and the next.
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
-        let answer = self.answered(&request);
+        let most = request.most.unwrap_or(usize::MAX);
+        let answer = self.answered(&request).map(|answer| answer.within(most));
         let mut waited = false;
         std::future::poll_fn(|context| {
             if waited {

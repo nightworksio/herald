@@ -13,7 +13,7 @@ Forgejo, and numbered versions of a record on GitLab.
 `lunarlight-store-forge` holds one store for the three forges, `BranchKv`,
 over the forge client of
 [ADR-0149](0149-herald-asks-a-forge-s-rest-api-through-lunarlight-s-forge-client-in-herald-s-own-words.md).
-Read at Lunarlight `feb8b30e0`:
+Read at Lunarlight `2b5657097`:
 
 - A value is the file `value` in a directory of each part of its key, each
   directory's name starting with `_` and every byte but a lower-case letter,
@@ -26,7 +26,8 @@ Read at Lunarlight `feb8b30e0`:
   the one and removes the others in one commit, each old file compared with
   the revision it was read at. What it is stopped at stands, and run again
   it finishes.
-- A file at a value's path that holds no stamp is told apart, as foreign.
+- A file at a value's path that holds no stamp, or is longer than is read,
+  is told apart, as foreign, and keeps no other value from being listed.
 
 No path herald kept a record at starts with `_`, so the two layouts stand
 beside each other and are told apart by name.
@@ -82,7 +83,7 @@ beside each other and are told apart by name.
 | The most records of a kind listed | 10,000 on GitLab, 100,000 on Forgejo, and what GitHub answers of one directory | 100,000 on GitLab and Forgejo, and GitHub's as it was; the rewrite reads the whole branch, and a branch longer than is read does not open |
 | A page of a Forgejo listing | 1000 records | 100 |
 | A GitLab record | read with two requests and written with one more | read with one, and written with two more |
-| A file past 8 MiB put at a record's path | read as corrupt and passed over | refused, so its kind of record is not listed until it is gone |
+| A record longer than could be read back, some 6 MB | written, and then read as corrupt | refused before it is written |
 | A file that is not herald's at a record's path, where a whole directory of records is removed | removed unread | reads as corrupt, and the removal stops at it |
 | An unsealed file below an old directory | named by `herald housekeep` | left, and not named |
 | Half a record on GitLab | read as corrupt and passed over | the store does not open, and names it |
