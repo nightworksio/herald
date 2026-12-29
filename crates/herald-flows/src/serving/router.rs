@@ -107,9 +107,7 @@ pub async fn answer<
 
 /// The reply of `route`, which is the same whoever asks.
 fn fixed(route: Route) -> Answered {
-    route
-        .fixed()
-        .map_or_else(|| missing("such path"), Answered::from)
+    route.fixed().map_or(missing("such path"), Answered::from)
 }
 
 /// The segments every path of a Matrix application service starts with.
