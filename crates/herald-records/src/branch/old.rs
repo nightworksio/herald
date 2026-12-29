@@ -278,9 +278,7 @@ impl<'a, H: Http> Old<'a, H> {
 fn numbered(files: &[Entry]) -> Result<Vec<Kept>, StoreError> {
     let mut held: BTreeMap<&str, Versions> = BTreeMap::new();
     for file in files {
-        let Some((path, name)) = file.path().rsplit_once('/') else {
-            continue;
-        };
+        let (path, name) = file.path().rsplit_once('/').unwrap_or(("", file.path()));
         if !path.ends_with(RECORD) {
             continue;
         }

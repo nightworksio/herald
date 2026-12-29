@@ -37,18 +37,18 @@ impl<H: Http + Send, R: Random> BranchRecords<H, R> {
     /// could not be moved: what was moved stands, and the next run moves the
     /// rest.
     pub(super) async fn rewritten(&self, attempts: Attempts) -> Result<(), StoreError> {
-        let tries = attempts.get();
-        for tried in 1..=tries {
+        let mut again = 1..attempts.get();
+        loop {
             let old = Old::at(&self.branch.repository, &*self.http, &self.branch.name);
             if old.kept().await?.is_empty() {
                 return Ok(());
             }
             match self.moved(attempts).await {
-                Err(error) if tried < tries && error.failed() == FailedKind::Unavailable => {}
+                Err(error)
+                    if error.failed() == FailedKind::Unavailable && again.next().is_some() => {}
                 moved => return moved.map_err(|error| self.unfinished(&error)),
             }
         }
-        Ok(())
     }
 
     /// Moves every record an earlier herald kept at the branch's head, as
@@ -80,8 +80,11 @@ impl<H: Http + Send, R: Random> BranchRecords<H, R> {
                     continue;
                 }
                 match self.kv.get(&moving.pair.key).await {
-                    Ok(Some(standing)) => moving.pair.value = standing.value,
-                    Ok(None) => {}
+                    Ok(standing) => {
+                        if let Some(standing) = standing {
+                            moving.pair.value = standing.value;
+                        }
+                    }
                     Err(error) if error.failed() == FailedKind::Foreign => {
                         return Err(lunarlight_store::StoreError::refused(format_args!(
                             "{} is kept where a file herald did not write stands",
