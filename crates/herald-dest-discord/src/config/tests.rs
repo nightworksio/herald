@@ -98,6 +98,9 @@ fn a_destination_reads_as_a_discord_one_through_its_bot_or_webhook() {
         hooked.credential().map(|named| named.secret.as_str()),
         Some("HERALD_DISCORD_WEBHOOK")
     );
+    assert_eq!(hooked.webhook(), hooked.webhook.as_ref());
+    assert!(hooked.webhook().is_some());
+    assert_eq!(written.webhook(), None);
     assert_eq!(hooked.unread_why(), UNREAD);
     assert_eq!(
         hooked.answering(),
@@ -429,19 +432,14 @@ fn every_id_in_a_discord_path_is_percent_encoded_in_its_one_place() {
             declined.to_string(),
             "the Discord id in the request's path is empty or a dot segment, which names nothing in a URL path, so this step is not taken"
         );
-        assert!(
-            crate::request::endpoint("https://discord.com/api/v10", &["channels", dots]).is_err()
-        );
     }
     assert_eq!(
         crate::request::path(&["channels", "%2e%2e", "messages"]),
         Ok("/channels/%252e%252e/messages".to_owned())
     );
-    let url =
-        crate::request::endpoint("https://discord.com/api/v10", &["channels", "1?x=#"]).unwrap();
     assert_eq!(
-        url.expose().as_str(),
-        "https://discord.com/api/v10/channels/1%3Fx%3D%23"
+        crate::request::path(&["channels", "1?x=#"]),
+        Ok("/channels/1%3Fx%3D%23".to_owned())
     );
 }
 

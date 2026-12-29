@@ -3,15 +3,14 @@
 
 use std::fmt;
 
-use herald_core::Inbound;
 use herald_core::itself::USER_AGENT;
+use herald_core::{At, Inbound};
 use herald_dest_fediverse::{inbox, rules};
 use herald_ports::{Admitted, Answering as _, Deliveries, Keyring, KnownKey, Store, StoreError};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_activitypub::{
     Delivery, Error, Found, Kind, Owned, Rules, Signed, answered, fetch, key,
 };
-use lunarlight_clock::Clock;
 use lunarlight_crypto::{PublicKey, Verifier, encode_hex};
 use lunarlight_http::{Headers, Http};
 use lunarlight_secret::Secret;
@@ -26,16 +25,6 @@ pub struct Checking<'a> {
     pub now: Timestamp,
     /// What it may carry and still be checked.
     pub bounds: &'a Inbound,
-}
-
-/// The time a request is checked at, as the clock its signed time is judged
-/// by.
-struct At(Timestamp);
-
-impl Clock for At {
-    fn now(&self) -> Timestamp {
-        self.0
-    }
 }
 
 /// Where a service posts its requests, and how herald knows them as its.

@@ -14,9 +14,9 @@ use lunarlight_secret::Secret;
 
 use crate::acts::{Act, lacked};
 use crate::discord::{DISCORD, Discord};
-use crate::post::{Opening, thread, thread_name, worded};
+use crate::post::{opened, thread, thread_name, worded};
 use crate::request::{self, channel, posted, recorded, threaded, webhook_cannot};
-use crate::target::{addressed, hooked, placed, posting};
+use crate::target::{hooked, placed, posting};
 
 /// Why a post is not recorded: the ledger would hold no message to edit,
 /// pin or follow up.
@@ -119,7 +119,7 @@ impl Announcing<'_> {
 
     fn webhook(self, url: &Secret<String>, step: &Step) -> Result<Asked, Untaken> {
         let declined = match step {
-            Step::Post => return self.hooked_post(url),
+            Step::Post => return self.hooked_post(),
             Step::Chunk(index) => return self.hooked_chunk(url, *index),
             Step::Edit { part, .. } => return self.hooked_edit(url, *part),
             Step::Delete(part) => return self.hooked_deletion(url, *part),
@@ -133,43 +133,39 @@ impl Announcing<'_> {
         Err(declined.into())
     }
 
-    fn hooked_post(self, url: &Secret<String>) -> Result<Asked, Untaken> {
-        let opens = self.discord.route.forum;
+    fn hooked_post(self) -> Result<Asked, Untaken> {
         let target = posting(self.discord)?;
-        let request = target.request(&*self.thread()?, 0, &[])?;
-        let request = self.worded(request, opens.then_some(Opening::Hooked))?;
+        let request = target.request(&*self.opened()?, 0, &[])?;
         Ok(Asked {
-            request: addressed(url, request)?,
+            request: self.worded(request)?,
             target,
-            reads: Reads::Message { opens },
+            reads: self.opens(),
         })
     }
 
     fn hooked_chunk(self, url: &Secret<String>, index: u32) -> Result<Asked, Untaken> {
         let opened = request::thread(self.entry)?.map(threaded).transpose()?;
-        let target = hooked(self.discord, opened.is_some())?;
-        let request = target.request(&*self.thread()?, at(index), opened.as_slice())?;
+        let target = hooked(self.discord, url, opened.is_some())?;
         Ok(Asked {
-            request: addressed(url, request)?,
+            request: target.request(&*self.thread()?, at(index), opened.as_slice())?,
             target,
             reads: Reads::Message { opens: false },
         })
     }
 
     fn hooked_edit(self, url: &Secret<String>, part: u32) -> Result<Asked, Untaken> {
-        let (target, message) = self.hooked_message(part)?;
-        let request = target.edit(&*self.thread()?, at(part), &message)?;
+        let (target, message) = self.hooked_message(url, part)?;
         Ok(Asked {
-            request: addressed(url, request)?,
+            request: target.edit(&*self.thread()?, at(part), &message)?,
             target,
             reads: Reads::Message { opens: false },
         })
     }
 
     fn hooked_deletion(self, url: &Secret<String>, part: u32) -> Result<Asked, Untaken> {
-        let (target, message) = self.hooked_message(part)?;
+        let (target, message) = self.hooked_message(url, part)?;
         Ok(Asked {
-            request: addressed(url, target.delete(&message)?)?,
+            request: target.delete(&message)?,
             target,
             reads: done(chat::Act::Delete),
         })
@@ -177,14 +173,14 @@ impl Announcing<'_> {
 
     /// The webhook's message of `part`, in the thread recorded where one is,
     /// and the webhook as it reaches it.
-    fn hooked_message(self, part: u32) -> Result<(Target, Posted), Untaken> {
+    fn hooked_message(self, url: &Secret<String>, part: u32) -> Result<(Target, Posted), Untaken> {
         let message = self.entry.part(part).ok_or(NO_PART)?;
         let posted = recorded(message)?;
         let Some(thread) = request::thread(self.entry)? else {
-            return Ok((hooked(self.discord, false)?, posted));
+            return Ok((hooked(self.discord, url, false)?, posted));
         };
         let posted = Posted::kept_in_thread(posted.vendor(), message, thread)?;
-        Ok((hooked(self.discord, true)?, posted))
+        Ok((hooked(self.discord, url, true)?, posted))
     }
 
     fn bot(self, token: &Secret<String>, step: &Step) -> Result<Asked, Untaken> {
@@ -277,10 +273,9 @@ impl Announcing<'_> {
 
     /// The bot's post: a message, or in a forum a post of its own.
     fn bot_post(self) -> Result<Asked, Untaken> {
-        let opens = self.discord.route.forum;
         let target = posting(self.discord)?;
-        let thread = self.thread()?;
-        let request = if opens {
+        let thread = self.opened()?;
+        let request = if self.discord.route.forum {
             target.request(&thread, 0, &[])?
         } else {
             let key = self.announcement.key.to_string();
@@ -288,9 +283,9 @@ impl Announcing<'_> {
             keyed(&target, &thread, 0, &nonce)?
         };
         Ok(Asked {
-            request: self.worded(request, opens.then_some(Opening::Started))?,
+            request: self.worded(request)?,
             target,
-            reads: Reads::Message { opens },
+            reads: self.opens(),
         })
     }
 
@@ -314,18 +309,31 @@ impl Announcing<'_> {
         thread(self.discord, self.announcement, self.delivery)
     }
 
+    /// The cut as its first message is posted.
+    fn opened(self) -> Result<Arc<Thread>, Untaken> {
+        opened(self.discord, self.announcement, self.thread()?)
+    }
+
+    /// How the answer to its first message is read: a forum's opened a
+    /// thread.
+    const fn opens(self) -> Reads {
+        Reads::Message {
+            opens: self.discord.route.forum,
+        }
+    }
+
     /// `request`, an edit, in herald's own words where it is of the `first`
     /// message.
     fn edited(self, request: Request, first: bool) -> Result<Request, Untaken> {
         if first {
-            self.worded(request, None)
+            self.worded(request)
         } else {
             Ok(request)
         }
     }
 
-    fn worded(self, request: Request, opening: Option<Opening>) -> Result<Request, Untaken> {
-        worded(self.discord, self.announcement, request, opening)
+    fn worded(self, request: Request) -> Result<Request, Untaken> {
+        worded(self.discord, self.announcement, request)
     }
 }
 

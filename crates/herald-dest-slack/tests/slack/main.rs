@@ -15,6 +15,18 @@ mod replay;
 #[cfg(test)]
 mod told;
 
+/// The button, labelled `label`, that subscribes to the sample announcement's
+/// project.
+#[cfg(test)]
+fn subscribing(label: &str) -> serde_json::Value {
+    serde_json::json!({
+        "type": "button",
+        "action_id": herald_dest_slack::SUBSCRIBE,
+        "value": "php-mutation-gate",
+        "text": { "type": "plain_text", "text": label },
+    })
+}
+
 /// The sample announcement, or where `step` is of a second message, the one
 /// in two messages.
 #[cfg(test)]

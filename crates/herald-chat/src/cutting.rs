@@ -5,11 +5,6 @@ use herald_core::{Markup, Profile, Symbols};
 use lunarlight_chat::{Error, Limits, Post, Target, Thread, Vendor};
 use lunarlight_markdown::chat::Fault;
 
-/// The address a webhook's requests are written to before the webhook's own
-/// takes its place: a request shows the webhook's whole URL as its secret's
-/// name, and a cut and a preview hold no URL.
-pub const UNADDRESSED: &str = "https://webhook.invalid/webhook";
-
 /// `profile`'s limits as Lunarlight holds a post to them: its title and
 /// its texts, however many messages and mentions it takes, and its text
 /// written as itself where its Markdown cannot be read, so a post is cut

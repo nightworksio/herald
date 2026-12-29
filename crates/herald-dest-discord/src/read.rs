@@ -3,14 +3,6 @@ use jiff::SignedDuration;
 use lunarlight_http::Response;
 use serde_json::Value;
 
-/// The id `field` of `value` holds, where it holds one that is not empty.
-pub(crate) fn id<'a>(value: &'a Value, field: &str) -> Option<&'a str> {
-    value
-        .get(field)
-        .and_then(Value::as_str)
-        .filter(|id| !id.is_empty())
-}
-
 /// The JSON `response` holds, or null where it holds none.
 pub(crate) fn json(response: &Response) -> Value {
     serde_json::from_slice(response.whole()).unwrap_or(Value::Null)

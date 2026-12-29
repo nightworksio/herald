@@ -24,6 +24,9 @@ const READ_HISTORY: u64 = 1 << 16;
 const MENTION_EVERYONE: u64 = 1 << 17;
 const MANAGE_ROLES: u64 = 1 << 28;
 const ADMINISTRATOR: u64 = 1 << 3;
+/// Every permission a route may need in its channel.
+const EVERY: u64 =
+    VIEW | SEND | READ_HISTORY | SEND_IN_THREADS | CREATE_THREADS | (1 << 34) | (1 << 51);
 const ROLE: u8 = 0;
 const MEMBER: u8 = 1;
 const FORUM: u8 = 15;
@@ -536,7 +539,7 @@ fn doctor_says_where_it_could_not_read_what_the_bot_may_do() {
     assert_eq!(
         odd_role.first(),
         Some(&unchecked(
-            "Discord did not say what one of the bot's roles may do"
+            "Discord's answers did not say what the bot may do there"
         ))
     );
     let odd_overwrite = checked(
@@ -554,8 +557,48 @@ fn doctor_says_where_it_could_not_read_what_the_bot_may_do() {
     assert_eq!(
         odd_overwrite.first(),
         Some(&unchecked(
-            "Discord did not say what the channel lets the bot do"
+            "Discord's answers did not say what the bot may do there"
         ))
+    );
+}
+
+#[test]
+fn a_bot_timed_out_now_lacks_what_it_may_not_do_until_then() {
+    let timed = |until: &str| {
+        checked(
+            &discord(false, None),
+            (&everything(), Recorded::Posts),
+            (
+                channel(0, &[overwrite(HERALD, ROLE, (EVERY, 0))]),
+                server("1", &roles()),
+                json!({ "roles": [HERALD], "communication_disabled_until": until }),
+            ),
+        )
+        .into_iter()
+        .filter_map(|probe| match probe {
+            Probe::Route {
+                key: Some("channel"),
+                why,
+            } => Some(why),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+    };
+    let why = |probe: Probe| match probe {
+        Probe::Route { why, .. } => why,
+        _ => String::new(),
+    };
+    assert_eq!(timed("1969-12-31T23:59:59Z"), Vec::<String>::new());
+    assert_eq!(
+        timed("1970-01-01T00:00:01Z"),
+        [
+            lacks("Send Messages", "post each announcement or publish each announcement to the channels that follow the channel"),
+            lacks("Send Messages in Threads", "post the further parts of a long announcement in its thread"),
+            lacks("Create Public Threads", "open a thread from each announcement"),
+            lacks("Manage Threads", "lock the threads it opened or change an announcement's thread or the parts posted in it once the thread is locked"),
+            lacks("Pin Messages", "pin each announcement and unpin the route's earlier one"),
+        ]
+        .map(why)
     );
 }
 

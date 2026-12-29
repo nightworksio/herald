@@ -384,7 +384,7 @@ fn a_dynamodb_store_s_region_and_endpoint_are_ones_a_request_can_be_signed_for()
         ),
         (
             "endpoint = \"localhost:8000\"\n",
-            "store.endpoint: it is not an http:// or https:// URL with a host; give the endpoint's base URL, such as \"http://localhost:8000\"",
+            "store.endpoint: it is not an http:// or https:// URL with a host and with no login, query or fragment; give the endpoint's base URL, such as \"http://localhost:8000\"",
         ),
     ] {
         let error = kind("dynamodb", options).unwrap_err();

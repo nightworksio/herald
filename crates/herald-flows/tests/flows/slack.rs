@@ -5,7 +5,7 @@ use herald_core::{
     Attribute, Chore, DestinationName, Draft, Event, Identity, Key, Kind, Marker, RouteId,
     Schedule, SourceName, Step, Subscription,
 };
-use herald_flows::{Chored, Outcome, Ports, Stop, announce, prepare};
+use herald_flows::{Chored, Outcome, Ports, Stop, Wire, announce, prepare, preview, wired};
 use herald_kinds::Reached;
 use herald_ports::{Markers as _, Schedules, Subscriptions};
 use herald_testing::{FakeClock, FakeMacs, FakeSecrets};
@@ -287,4 +287,28 @@ fn a_slack_route_keeps_no_thread_chores_and_its_channel_lists_no_threads() {
         panic!("{read:?}");
     };
     assert!(reason.contains(herald_testing::UNSCRIPTED), "{reason}");
+}
+
+#[test]
+fn a_preview_of_a_slack_webhook_posts_to_a_stand_in_for_its_url_shown_by_its_name() {
+    let config = slack(HOOK, "");
+    let shown = event("v1");
+    let announcement = preview(&config, &shown, None).remove(0).rendered.unwrap();
+    let route = config.routes[0].route.id.clone();
+    let Wire::Sent(steps) = pollster::block_on(wired(&config, &route, (&announcement, &shown)))
+    else {
+        panic!("the route sends nothing");
+    };
+    let urls: Vec<(String, String)> = steps
+        .iter()
+        .flat_map(|stepped| &stepped.requests)
+        .map(|request| (request.url.redacted(), request.url.expose().to_string()))
+        .collect();
+    assert_eq!(
+        urls,
+        [(
+            "[REDACTED:HERALD_SLACK_WEBHOOK]".to_owned(),
+            "https://webhook.invalid/webhook".to_owned()
+        )]
+    );
 }

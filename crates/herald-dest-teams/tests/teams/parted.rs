@@ -196,16 +196,8 @@ fn a_conversation_that_is_a_thread_takes_every_part_in_it() {
 #[test]
 fn a_conversation_that_names_nothing_sends_nothing() {
     let first = Entry::new(sample::announcement().key);
-    for (conversation, said) in [
-        (
-            ".",
-            "the route's conversation is empty or a dot segment, which names nothing in a URL path, so this step is not taken",
-        ),
-        (
-            "a b",
-            "Microsoft Teams: the channel, the room or the topic is not one the vendor names",
-        ),
-    ] {
+    let said = "Microsoft Teams: the channel, the room or the topic is not one the vendor names";
+    for conversation in [".", "a b"] {
         let replay = Replay::of(Fixture::default());
         let teams = conversing(conversation, false);
         let announcement = sample::announcement();

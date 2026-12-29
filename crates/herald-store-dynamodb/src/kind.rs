@@ -148,7 +148,7 @@ mod tests {
             options(r#"{"endpoint": "localhost:8000"}"#).checked(),
             Err((
                 "endpoint",
-                "it is not an http:// or https:// URL with a host; give the endpoint's base URL, such as \"http://localhost:8000\"".to_owned()
+                "it is not an http:// or https:// URL with a host and with no login, query or fragment; give the endpoint's base URL, such as \"http://localhost:8000\"".to_owned()
             ))
         );
     }

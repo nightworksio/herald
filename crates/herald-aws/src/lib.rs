@@ -6,7 +6,9 @@
 mod endpoint;
 mod sigv4;
 
-pub use endpoint::{Endpoint, base_refused, endpoint, region_refused};
+pub use endpoint::{NO_BASE, base_refused, region_refused};
 pub use sigv4::{Signing, Unsigned, signed};
 
-pub use lunarlight_aws::{ACCESS_KEY_ID, ENDPOINT_URL, REGION, SECRET_ACCESS_KEY, SESSION_TOKEN};
+pub use lunarlight_aws::{
+    ACCESS_KEY_ID, ENDPOINT_URL, Endpoint, REGION, SECRET_ACCESS_KEY, SESSION_TOKEN,
+};

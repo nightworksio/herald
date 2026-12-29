@@ -102,6 +102,7 @@ Read at Lunarlight `ebc0f0bf6`:
 | A new annotated tag of Forgejo or Gitea | its tag object read for its time | read from the listing, whose `created` is the tag's own time |
 | A tag of GitHub that points at another tag's object | the first object read | followed to what it points at, its time and message the first object's |
 | A tag of GitHub that points at a blob or a tree | refused, "the tag points at a blob, not a commit or a tag object" | refused, "the tag v1 has no time" |
+| The registry named beside a GitHub Enterprise Server whose API is on a port, not yet accepted by the owner | the host alone | the host and the port |
 
 GitHub's documented answers hold every field the fifth row names. On
 2026-12-28 the listing's time was the tagger's for each of 20 annotated tags

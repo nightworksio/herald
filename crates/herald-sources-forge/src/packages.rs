@@ -54,8 +54,9 @@ impl Packaging {
     /// What `options` say of the packages of a repository on `forge`.
     pub(crate) fn of(forge: Forge, options: &SourceOptions) -> Self {
         let registry = options.registry.clone().or_else(|| {
-            (forge == Forge::GitHub)
-                .then(|| herald_wire::github::containers(&api_of(forge, options)))
+            forge
+                .registry_at(&api_of(forge, options))
+                .filter(|_| forge == Forge::GitHub)
         });
         let pulled = if options.pulls() {
             options.packages.clone()

@@ -3,45 +3,19 @@
 //! post in its channel (ADR-0108).
 
 use herald_chat::Untaken;
-use herald_core::{ActLine, Declined, Facts, Sent, status};
+use herald_core::{ActLine, Facts, Sent, status};
 use herald_kinds::Telling;
 use herald_ports::{Answering as _, Unread};
-use lunarlight_chat::Target;
-use lunarlight_http::{Http, Method, Request, Response};
+use lunarlight_chat::{Noting, Target};
+use lunarlight_http::{Http, Request, Response};
 use lunarlight_secret::Secret;
-use serde_json::{Map, Value, json};
 
 use crate::acts::Act;
 use crate::asked::failed;
 use crate::discord::Discord;
 use crate::post::threadable;
-use crate::request::{channel, endpoint, json, recorded};
+use crate::request::{channel, recorded, threaded};
 use crate::target::placed;
-
-/// The body of a message holding `telling`'s line and mentioning no one,
-/// a reply to the post where `reply` says.
-fn body(telling: &Telling<'_>, reply: bool) -> Value {
-    let mut body = Map::new();
-    body.insert("content".to_owned(), json!(telling.text.body()));
-    body.insert("allowed_mentions".to_owned(), json!({ "parse": [] }));
-    body.extend(reply.then(|| {
-        (
-            "message_reference".to_owned(),
-            json!({ "message_id": telling.post }),
-        )
-    }));
-    Value::Object(body)
-}
-
-/// The request posting `body` to the channel or thread `channel`.
-fn posted(discord: &Discord, channel: &str, body: &Value) -> Result<Request, Declined> {
-    Ok(json(
-        Method::Post,
-        endpoint(&discord.api, &["channels", channel, "messages"])?,
-        discord.credential.bot(),
-        body.to_string(),
-    ))
-}
 
 /// How a line is told: the target that reads each answer, the request
 /// posting the line, and the one starting the post's thread for it where
@@ -58,12 +32,15 @@ fn planned(
     telling: &Telling<'_>,
 ) -> Result<Told, Untaken> {
     let post = recorded(telling.post)?;
-    let channel = channel(discord)?;
-    let target = placed(discord, token, channel)?;
+    let target = placed(discord, token, channel(discord)?)?;
+    let line = telling.text.body();
     let (line, start) = match telling.line {
-        ActLine::Reply => (posted(discord, channel, &body(telling, true))?, None),
+        ActLine::Reply => (
+            target.note_written(&post, line, Noting::Quoting, None)?,
+            None,
+        ),
         ActLine::Thread | ActLine::Channel | ActLine::None => (
-            posted(discord, telling.post, &body(telling, false))?,
+            target.note_written(&threaded(telling.post)?, line, Noting::InThread, None)?,
             Some(target.open_thread(&post, &threadable(telling.name))?),
         ),
     };

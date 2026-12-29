@@ -191,12 +191,10 @@ impl Teams {
         let profile = self.profile();
         match &self.way {
             Way::Webhook { webhook, cuts, .. } => {
-                let written = request::request((webhook, cuts), (step, announcement), &profile)
-                    .and_then(|request| Ok((request, request::target(&profile)?)));
-                match written {
-                    Ok((request, target)) => {
+                match request::request((webhook, cuts), (step, announcement), &profile) {
+                    Ok(request) => {
                         let answer = http.answer(request).await?;
-                        Ok(sent(target.read(&answer), self.waits))
+                        Ok(sent(request::target(&profile).read(&answer), self.waits))
                     }
                     Err(untaken) => Ok(untaken.into()),
                 }

@@ -2,12 +2,11 @@
 //! Slack's answer to a step means.
 
 use herald_core::{
-    Acts, Announcement, Delivery, Entry, Facts, MentionStyle, OfferId, Offered, Room, Sent, Step,
-    Subscribe, Symbols, Target, Title, Verb, Wording, chunk,
+    Acts, Announcement, Delivery, Entry, Facts, MentionStyle, OfferId, Offered, PlannedJob, Room,
+    Sent, Step, Subscribe, Symbols, Target, Title, Verb, chunk,
 };
 use herald_dest_slack::{
     Credential, DestinationOptions, MARKUP, RouteOptions, Slack, SlackKind, profile,
-    subscribe_block,
 };
 use herald_kinds::{DestinationKind, Fault, Reached};
 use herald_testing::ScriptedHttp;
@@ -16,6 +15,8 @@ use jiff::SignedDuration;
 use lunarlight_http::{Headers, Request, Response};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
+
+use crate::subscribing;
 
 const CHANNEL: &str = "C0123456789";
 const POST: &str = "1793448000.000100";
@@ -357,71 +358,99 @@ fn a_member_named_twice_is_mentioned_once() {
     assert_eq!(mentioned(&named), [["U0123ABCD", "U0123ABCE"]]);
 }
 
+fn offered(verb: Verb, byte: u8) -> Offered {
+    Offered {
+        verb,
+        id: OfferId::drawn([byte; herald_core::OFFER_BYTES]),
+        snoozes: None,
+    }
+}
+
 fn acts() -> Acts {
     Acts {
         target: Target {
             host: "github.com".to_owned(),
-            repository: "o/r".to_owned(),
-            number: 1,
-            head: None,
-            page: "https://github.com/o/r/pull/1/files".to_owned(),
+            repository: "acme/wid_get".to_owned(),
+            number: 7,
+            head: Some("0123456789abcdef".to_owned()),
+            page: "https://github.com/acme/wid_get/pull/7/files".to_owned(),
             source: None,
             rule: None,
-            job: None,
+            job: Some(PlannedJob {
+                run: "11".to_owned(),
+                job: "12".to_owned(),
+            }),
         },
-        offered: vec![Offered {
-            verb: Verb::Rerun,
-            id: OfferId::drawn([7; herald_core::OFFER_BYTES]),
-            snoozes: None,
-        }],
+        offered: vec![offered(Verb::Rerun, 4), offered(Verb::Review, 3)],
         lasts: herald_core::OFFER_LASTS,
         confirm: herald_core::Confirm::SignIn,
     }
 }
 
+/// The buttons of [`acts`]: each names its offer, and each but Review opens
+/// Slack's confirm dialog.
+fn acting() -> [Value; 2] {
+    let plain = |text: &str| json!({ "type": "plain_text", "text": text });
+    [
+        json!({
+            "type": "button",
+            "action_id": offered(Verb::Rerun, 4).button(),
+            "text": plain("Re-run"),
+            "confirm": {
+                "title": plain("Act on the forge?"),
+                "text": plain(
+                    "acme/wid_get#7 at 0123456: herald will re-run its failed job 12 once."
+                ),
+                "confirm": plain("Confirm"),
+                "deny": plain("Cancel"),
+            },
+        }),
+        json!({
+            "type": "button",
+            "action_id": offered(Verb::Review, 3).button(),
+            "text": plain("Review"),
+        }),
+    ]
+}
+
+/// The buttons `slack` shows in the message `step` of `shown`: those of its
+/// last block, where that holds buttons.
+fn buttons(slack: &Slack, step: &Step, shown: &Announcement) -> Vec<Value> {
+    let content = content(slack, step, shown);
+    assert!(content["text"].is_string() && content["channel"] == json!(CHANNEL));
+    let blocks = content["blocks"].as_array().unwrap();
+    let held = |block: &Value| block["type"] == "actions";
+    assert!(!blocks.iter().rev().skip(1).any(held), "{blocks:?}");
+    let last = blocks.last().filter(|block| held(block));
+    last.map(|block| block["elements"].as_array().unwrap().clone())
+        .unwrap_or_default()
+}
+
 #[test]
-fn a_first_message_and_its_edit_end_with_the_subscribe_button_and_the_buttons_that_act() {
-    let subscribing = |button| {
+fn a_first_message_and_its_edit_end_with_one_row_of_the_buttons_it_offers() {
+    let route = |button| {
         routed(RouteOptions {
             channel: Some(CHANNEL.to_owned()),
             subscribe: Some(Subscribe { button }),
         })
     };
-    let acting = Announcement {
+    let shown = Announcement {
         acts: Some(acts()),
         ..in_two()
     };
-    let subscribe = subscribe_block("php-mutation-gate", "Subscribe");
-    let act = herald_dest_slack::acts_block(&acts(), &Wording::default());
-    let offered = |slack: &Slack, step: &Step, shown: &Announcement| -> Vec<Value> {
-        let content = content(slack, step, shown);
-        let blocks = content["blocks"].as_array().unwrap().clone();
-        assert!(content["text"].is_string() && content["channel"] == json!(CHANNEL));
-        blocks
-            .into_iter()
-            .skip_while(|block| block["type"] != "actions")
-            .collect()
-    };
+    let subscribe = subscribing("Subscribe");
     for step in [Step::Post, edit(0)] {
+        let both = [vec![subscribe.clone()], acting().to_vec()].concat();
+        assert_eq!(buttons(&route(true), &step, &shown), both);
+        assert_eq!(buttons(&route(false), &step, &shown), acting());
         assert_eq!(
-            offered(&subscribing(true), &step, &acting),
-            [subscribe.clone(), act.clone()]
-        );
-        assert_eq!(
-            offered(&subscribing(false), &step, &acting),
-            std::slice::from_ref(&act)
-        );
-        assert_eq!(
-            offered(&subscribing(true), &step, &in_two()),
+            buttons(&route(true), &step, &in_two()),
             std::slice::from_ref(&subscribe)
         );
-        assert_eq!(offered(&bot(), &step, &in_two()), Vec::<Value>::new());
+        assert_eq!(buttons(&bot(), &step, &in_two()), Vec::<Value>::new());
     }
     for step in [Step::Chunk(1), edit(1)] {
-        assert_eq!(
-            offered(&subscribing(true), &step, &acting),
-            Vec::<Value>::new()
-        );
+        assert_eq!(buttons(&route(true), &step, &shown), Vec::<Value>::new());
     }
 }
 

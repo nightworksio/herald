@@ -278,7 +278,11 @@ fn a_forum_s_pins_are_looked_up_no_further_than_pin_lookups() {
         |id: &str| serde_json::json!({ "id": id, "parent_id": FORUM, "owner_id": "9", "flags": 2 });
     let replay = gets(&[
         me.clone(),
-        (&forum, 200, serde_json::json!({ "guild_id": "1" })),
+        (
+            &forum,
+            200,
+            serde_json::json!({ "id": FORUM, "guild_id": "1" }),
+        ),
         (
             "/guilds/1/threads/active",
             200,
@@ -291,7 +295,7 @@ fn a_forum_s_pins_are_looked_up_no_further_than_pin_lookups() {
             Sent::Refused("the route's earlier pins are among 2 pins, more than the 1 it looks up; raise pin_lookups, up to 100, or unpin them by hand".to_owned())
         );
     replay.finish().unwrap();
-    let unplaced = gets(&[me, (&forum, 200, serde_json::json!({}))]);
+    let unplaced = gets(&[me, (&forum, 200, serde_json::json!({ "id": FORUM }))]);
     assert_eq!(
         unpin(&bot(FORUM, true), &unplaced, &announcement(), &entry),
         Sent::Refused(format!(

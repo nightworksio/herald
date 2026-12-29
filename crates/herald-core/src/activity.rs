@@ -1,10 +1,13 @@
 //! How an actor publishes its key (ADR-0004).
 
+/// The label of a `SubjectPublicKeyInfo`'s PEM block.
+const PUBLIC_KEY: &str = "PUBLIC KEY";
+
 /// The DER `SubjectPublicKeyInfo` `der` as PEM, as an actor's
 /// `publicKeyPem` publishes it.
 #[must_use]
 pub fn public_pem(der: &[u8]) -> String {
-    lunarlight_crypto::pem::armour(crate::der::PUBLIC_KEY, der).unwrap_or_default()
+    lunarlight_crypto::pem::armour(PUBLIC_KEY, der).unwrap_or_default()
 }
 
 #[cfg(test)]

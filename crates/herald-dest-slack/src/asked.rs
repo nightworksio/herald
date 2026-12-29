@@ -1,17 +1,18 @@
 //! What Slack is asked for each step of an announcement, and what its answer
 //! to it says.
 
-use herald_chat::{Untaken, kept, sent};
-use herald_core::{Announcement, Declined, Entry, Facts, NO_PART, Sent, Step, Waits};
+use herald_chat::{Untaken, acted, sent};
+use herald_core::{ActLine, Announcement, Declined, Entry, Facts, NO_PART, Sent, Step, Waits};
+use herald_kinds::Telling;
 use herald_ports::{Answering as _, Credential, Unread};
-use lunarlight_chat::{Act, Posted, Target, Vendor};
+use lunarlight_chat::{Act, Noting, Posted, Target, Vendor};
 use lunarlight_http::{Http, Request, Response};
-use lunarlight_secret::{Secret, SecretText};
+use lunarlight_secret::Secret;
 
-use crate::post::{offering, thread};
-use crate::request::{cannot, webhook_cannot};
+use crate::post::thread;
+use crate::request::{cannot, channel, webhook_cannot};
 use crate::slack::Slack;
-use crate::target::posting;
+use crate::target::{placed, posting};
 
 /// Why a step cannot be taken before the announcement is posted.
 const NO_POST: Declined = Declined::Missing("the announcement's message");
@@ -25,22 +26,12 @@ const NO_TIMESTAMP: &str = "Slack's answer holds no message timestamp";
 ///
 /// Where `ts` is not written as Slack writes a timestamp.
 pub(crate) fn recorded(ts: &str) -> Result<Posted, Untaken> {
-    kept(Vendor::Slack, ts, "message's timestamp")
+    Ok(Posted::kept(Vendor::Slack, ts)?)
 }
 
 /// The message `entry` records the announcement posted as.
 pub(crate) fn posted(entry: &Entry) -> Result<Posted, Untaken> {
     recorded(entry.message(&Step::Post).ok_or(NO_POST)?)
-}
-
-/// What Slack's `response` to a message sent to `target` says landed.
-pub(crate) fn landed(target: &Target, response: &Response, waits: Waits) -> Sent {
-    match target.read(response) {
-        Ok(posted) if posted.id().is_none() && !target.is_webhook() => {
-            Sent::Refused(NO_TIMESTAMP.to_owned())
-        }
-        answer => sent(answer, waits),
-    }
 }
 
 /// What a step's answer is read as.
@@ -61,14 +52,25 @@ pub(crate) struct Asked {
 }
 
 impl Asked {
+    /// `request`, by which `target` says a message.
+    const fn saying(request: Request, target: Target) -> Self {
+        Self {
+            request,
+            target,
+            reads: Reads::Message,
+        }
+    }
+
     /// What Slack's `response` says landed.
     pub(crate) fn read(&self, response: &Response, waits: Waits) -> Sent {
         match self.reads {
-            Reads::Message => landed(&self.target, response, waits),
-            Reads::Done(act) => match self.target.read_act(act, response) {
-                Ok(()) => Sent::Landed(Facts::default()),
-                Err(error) => sent(Err(error), waits),
+            Reads::Message => match self.target.read(response) {
+                Ok(posted) if posted.id().is_none() && !self.target.is_webhook() => {
+                    Sent::Refused(NO_TIMESTAMP.to_owned())
+                }
+                answer => sent(answer, waits),
             },
+            Reads::Done(act) => acted(self.target.read_act(act, response), waits),
         }
     }
 
@@ -93,6 +95,24 @@ impl Asked {
             ..facts
         })
     }
+}
+
+/// The line `telling` tells, asked as a reply in its post's thread, also sent
+/// to the channel where its line says `channel`, where the route posts as a
+/// bot to a channel (ADR-0108).
+pub(crate) fn told(slack: &Slack, telling: &Telling<'_>) -> Option<Result<Asked, Untaken>> {
+    let token = slack.credential.bot()?;
+    let noting = match telling.line {
+        ActLine::Thread => Noting::InThread,
+        ActLine::Channel => Noting::InThreadAndChannel,
+        ActLine::Reply | ActLine::None => return None,
+    };
+    channel(slack).ok()?;
+    Some(placed(slack, token).and_then(|target| {
+        let post = recorded(telling.post)?;
+        let request = target.note_written(&post, telling.text.body(), noting, None)?;
+        Ok(Asked::saying(request, target))
+    }))
 }
 
 /// The place in a cut of the message `index`.
@@ -148,9 +168,8 @@ impl Announcing<'_> {
             | Step::Updates(_)
             | Step::Deletes => return Err(unoffered(step).into()),
         };
-        let mut asked = self.message(posting(self.slack)?, index, &[])?;
-        asked.request.url = SecretText::secret(url.clone());
-        Ok(asked)
+        let target = posting(self.slack)?.addressed(url.clone())?.sealed()?;
+        self.message(target, index, &[])
     }
 
     fn bot(self, step: &Step) -> Result<Asked, Untaken> {
@@ -196,32 +215,17 @@ impl Announcing<'_> {
     /// The message `index` of the announcement, posted by `target` after
     /// those `earlier`.
     fn message(self, target: Target, index: u32, earlier: &[Posted]) -> Result<Asked, Untaken> {
-        let thread = thread(self.slack, &target, self.announcement)?;
+        let thread = thread(self.slack, self.announcement)?;
         let request = target.request(&thread, at(index), earlier)?;
-        self.saying(request, target, index)
+        Ok(Asked::saying(request, target))
     }
 
     /// The edit by which `target` shows, in the message recorded of `part`,
     /// what the announcement reads there.
     fn edit(self, target: Target, part: u32) -> Result<Asked, Untaken> {
         let message = self.part(part)?;
-        let thread = thread(self.slack, &target, self.announcement)?;
+        let thread = thread(self.slack, self.announcement)?;
         let request = target.edit(&thread, at(part), &message)?;
-        self.saying(request, target, part)
-    }
-
-    /// `request`, by which `target` says the message `index`, with the
-    /// announcement's buttons where it is the first.
-    fn saying(self, request: Request, target: Target, index: u32) -> Result<Asked, Untaken> {
-        let request = if index == 0 {
-            offering(self.slack, self.announcement, request)?
-        } else {
-            request
-        };
-        Ok(Asked {
-            request,
-            target,
-            reads: Reads::Message,
-        })
+        Ok(Asked::saying(request, target))
     }
 }

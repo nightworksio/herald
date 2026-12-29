@@ -98,6 +98,9 @@ fn a_destination_reads_as_a_slack_one_through_its_bot_or_webhook() {
         hooked.credential().map(|named| named.secret.as_str()),
         Some("HERALD_SLACK_WEBHOOK")
     );
+    assert_eq!(hooked.webhook(), hooked.webhook.as_ref());
+    assert!(hooked.webhook().is_some());
+    assert_eq!(written.webhook(), None);
     assert_eq!(
         names(&hooked.secret_refs()),
         [

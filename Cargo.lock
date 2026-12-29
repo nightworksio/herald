@@ -1146,7 +1146,6 @@ dependencies = [
 name = "herald-aws"
 version = "0.3.1"
 dependencies = [
- "herald-core",
  "herald-ports",
  "jiff",
  "lunarlight-aws",
@@ -1264,7 +1263,6 @@ dependencies = [
  "herald-store-sqlite",
  "herald-wire",
  "jiff",
- "lunarlight-aws",
  "lunarlight-egress",
  "lunarlight-files",
  "lunarlight-http",
@@ -1315,7 +1313,6 @@ version = "0.3.1"
 dependencies = [
  "herald-core",
  "herald-crypto",
- "herald-keys",
  "herald-peers",
  "herald-ports",
  "herald-testing",
@@ -1585,7 +1582,6 @@ dependencies = [
 name = "herald-keys"
 version = "0.3.1"
 dependencies = [
- "herald-core",
  "lunarlight-crypto",
 ]
 

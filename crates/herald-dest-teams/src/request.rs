@@ -1,11 +1,11 @@
 use std::sync::Arc;
 
-use herald_chat::{Cuts, UNADDRESSED, Untaken, limits};
+use herald_chat::{Cuts, Untaken, limits};
 use herald_core::itself::USER_AGENT;
 use herald_core::{Announcement, Declined, Profile, Step};
 use lunarlight_chat::{Target, Thread};
 use lunarlight_http::Request;
-use lunarlight_secret::{Secret, SecretText};
+use lunarlight_secret::Secret;
 
 use crate::card::{self, Offers};
 use crate::teams::MESSAGE;
@@ -23,11 +23,12 @@ const fn cannot(what: &'static str) -> Declined {
     }
 }
 
-/// A webhook held to `profile`, and what reads its answers.
-pub(crate) fn target(profile: &Profile) -> Result<Target, Untaken> {
-    Ok(Target::teams_webhook(Secret::new(UNADDRESSED.to_owned()))?
+/// A webhook held to `profile`, its URL not given: what cuts a post and
+/// reads an answer.
+pub(crate) fn target(profile: &Profile) -> Target {
+    Target::teams_webhook_unaddressed()
         .identified(USER_AGENT)
-        .limits(limits(profile).message(MESSAGE)))
+        .limits(limits(profile).message(MESSAGE))
 }
 
 /// `announcement` cut into the messages a webhook held to `profile` takes.
@@ -36,7 +37,7 @@ pub(crate) fn thread(
     announcement: &Announcement,
     profile: &Profile,
 ) -> Result<Arc<Thread>, Untaken> {
-    card::thread(cuts, &target(profile)?, announcement, profile, Offers::NONE)
+    card::thread(cuts, &target(profile), announcement, profile, Offers::NONE)
 }
 
 /// The request for `step` of `announcement` to the webhook `url`, held to
@@ -69,7 +70,6 @@ fn posted(
 ) -> Result<Request, Untaken> {
     let thread = thread(cuts, announcement, profile)?;
     let index = usize::try_from(index).unwrap_or(usize::MAX);
-    let mut request = target(profile)?.request(&thread, index, &[])?;
-    request.url = SecretText::secret(url.clone());
-    Ok(request)
+    let target = target(profile).addressed(url.clone())?.sealed()?;
+    Ok(target.request(&thread, index, &[])?)
 }

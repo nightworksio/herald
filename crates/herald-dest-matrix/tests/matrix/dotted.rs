@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 
 use crate::announced;
 
-const DOTTED: &str = "the Matrix id in the request's path is empty or a dot segment, which names nothing in a URL path, so this step is not taken";
+const DOTTED: &str = "Matrix: the channel, the room or the topic is not one the vendor names";
 
 fn matrix(room: &str) -> Matrix {
     Matrix::new(
@@ -126,7 +126,7 @@ fn a_dotted_room_is_pinned_unpinned_redacted_or_read_back_with_no_request() {
             Probe::Taken,
             Probe::Route {
                 key: Some("room"),
-                why: DOTTED.to_owned(),
+                why: "the Matrix id in the request's path is empty or a dot segment, which names nothing in a URL path, so this step is not taken".to_owned(),
             },
         ]
     );

@@ -54,7 +54,7 @@ what, the buttons that act, and what the ledger records.
 | `threads = true` where `conversation` is itself a thread (`;messageid=`) | parts posted to `replyChains` under it | parts posted in that thread |
 | an answer that names its wait in a rate limit header other than `Retry-After` | the config's wait | the wait it names |
 | what Teams says of a refusal | as sent | with credentials withheld |
-| a `symbols` entry that is a letter, a digit, ASCII punctuation other than `-`, `*`, `+` or `_`, or a sign outside the dashes, bullets, arrows, box drawing, shapes, dingbats and emoji, such as `done = "x"` or `rule = "≈"` | written | refused at load, naming a symbol to give |
+| a `symbols` entry that is a letter, a digit, ASCII punctuation other than `-`, `*`, `+`, `_`, `=`, `.`, `,`, `;`, `?`, `^` or `%`, or a character outside ASCII that is no sign, arrow, mathematical operator, shape, dingbat or emoji `lunarlight_markdown` names, such as `done = "x"` or `rule = "€"` | written | refused at load, naming a symbol to give |
 
 ### Discord
 
@@ -88,7 +88,7 @@ what, the buttons that act, and what the ledger records.
 | marks in an embed after a message's first | read | not read; herald writes one embed |
 | an answer that names its wait in a rate limit header other than `Retry-After` | the config's wait | the wait it names |
 | what Discord says of a refusal that is not JSON | not said | said, with credentials withheld |
-| a `symbols` entry that is a letter, a digit, ASCII punctuation other than `-`, `*`, `+` or `_`, or a sign outside the dashes, bullets, arrows, box drawing, shapes, dingbats and emoji, such as `done = "x"` or `rule = "≈"` | written | refused at load, naming a symbol to give |
+| a `symbols` entry that is a letter, a digit, ASCII punctuation other than `-`, `*`, `+`, `_`, `=`, `.`, `,`, `;`, `?`, `^` or `%`, or a character outside ASCII that is no sign, arrow, mathematical operator, shape, dingbat or emoji `lunarlight_markdown` names, such as `done = "x"` or `rule = "€"` | written | refused at load, naming a symbol to give |
 
 ### Matrix
 
@@ -124,7 +124,7 @@ what, the buttons that act, and what the ledger records.
 | a recorded event id holding `"` or `\` | sent, encoded | refused |
 | a `room` holding a character outside printable ASCII, or longer than 255 bytes | sent, encoded | refused at load: "… is not a room id" |
 | a `room` that names nothing, `..`, read back | refused once the homeserver said who the bot is | refused before anything is asked |
-| a `symbols` entry that is a letter, a digit, ASCII punctuation other than `-`, `*`, `+` or `_`, or a sign outside the dashes, bullets, arrows, box drawing, shapes, dingbats and emoji, such as `done = "x"` or `rule = "≈"` | written | refused at load, naming a symbol to give |
+| a `symbols` entry that is a letter, a digit, ASCII punctuation other than `-`, `*`, `+`, `_`, `=`, `.`, `,`, `;`, `?`, `^` or `%`, or a character outside ASCII that is no sign, arrow, mathematical operator, shape, dingbat or emoji `lunarlight_markdown` names, such as `done = "x"` or `rule = "€"` | written | refused at load, naming a symbol to give |
 
 ### Slack
 
@@ -152,9 +152,37 @@ what, the buttons that act, and what the ledger records.
 | such a page past 4 MiB | read, up to 32 MiB | not read, as no answer: the step is taken again |
 | a recorded message or an earlier pin that is no timestamp of Slack's | sent | refused |
 | who may read a channel, where Slack's answer leaves out `is_archived` | read | not read, so no advisories section is sent there |
-| a `symbols` entry that is a letter, a digit, ASCII punctuation other than `-`, `*`, `+` or `_`, or a sign outside the dashes, bullets, arrows, box drawing, shapes, dingbats and emoji, such as `done = "x"` or `rule = "≈"` | written | refused at load, naming a symbol to give |
+| a `symbols` entry that is a letter, a digit, ASCII punctuation other than `-`, `*`, `+`, `_`, `=`, `.`, `,`, `;`, `?`, `^` or `%`, or a character outside ASCII that is no sign, arrow, mathematical operator, shape, dingbat or emoji `lunarlight_markdown` names, such as `done = "x"` or `rule = "€"` | written | refused at load, naming a symbol to give |
 
 The owner accepted every difference above on 2026-12-26.
+
+### Not yet accepted by the owner
+
+Every destination below refuses a webhook secret that holds no `https` URL,
+or plain `http` to this machine, before its vendor is asked, and so one with
+a login or a fragment: "…: the URL is not https, or plain http to this
+machine, or has a login or a fragment".
+
+| Destination | What | Before | Now |
+| --- | --- | --- | --- |
+| Teams | a deletion the Bot Connector answers with 404 `ConversationNotFound` | done | refused |
+| Teams | a `conversation` that is empty or a dot segment | "the route's conversation is empty or a dot segment, …" | "Microsoft Teams: the channel, the room or the topic is not one the vendor names" |
+| Teams | a preview's headers for a bot | `Authorization` first | `Authorization` last |
+| Slack | the subscribe button and the buttons that act, on one post | two `actions` blocks | one |
+| Slack | a line told in a post's thread | no `unfurl_links` and `unfurl_media` | both `false` |
+| Slack | an answer of `bots.info` about another bot than the one asked for | its app read | not read: "Slack did not say which app the bot belongs to" |
+| Slack | a button that acts whose confirm text passes 300 characters, or a label 75 | refused by Slack | refused before Slack is asked |
+| Slack | a line told about a message whose recorded id is no timestamp | sent | refused |
+| Discord | a line told as a reply | `message_reference` names the message | and says `"fail_if_not_exists": false`, so it is posted where the message is gone |
+| Discord | a line told past 2000 characters | refused by Discord | refused before Discord is asked |
+| Discord | a forum's pins, where Discord's answer about the forum leaves out its own id or gives a server that is no Discord id | the pins looked up | refused: "Discord's answer could not be read" |
+| Discord | the URL a preview shows for a webhook's edit or deletion | the secret's name, then the path and query | the secret's name |
+| Discord | a `channel` that is empty or a dot segment, read back, unpinned or crossposted | "the Discord id in the request's path is empty or a dot segment, …" | "Discord: the channel, the room or the topic is not one the vendor names" |
+| Discord | doctor, where the server, the channel or the member cannot be judged | "Discord did not say what one of the bot's roles may do", or "… what the channel lets the bot do" | "Discord's answers did not say what the bot may do there" |
+| Discord | doctor, for a bot that is timed out | the permissions its roles give | each permission a time-out takes away named as lacking: "the bot lacks Send Messages in the channel, so herald cannot …; give the bot's role Send Messages there" |
+| Matrix | `Content-Type` of a line told in a post's thread | `application/json` | `application/json; charset=utf-8` |
+| Matrix | a line told whose content passes 57,344 bytes | sent, and refused by the homeserver past 65,536 | refused before it is asked |
+| Matrix | a `room` that is empty or a dot segment, pinned, unpinned, redacted or read back | "the Matrix id in the request's path is empty or a dot segment, …" | "Matrix: the channel, the room or the topic is not one the vendor names" |
 
 ## Alternatives
 
@@ -173,19 +201,15 @@ The owner accepted every difference above on 2026-12-26.
 - A chat herald does not reach yet needs its vendor's options, its
   mentions and its profile; the cut, the requests and the answers are
   written already.
-- What Lunarlight does not do stays in herald until it does: a Teams card
-  that only mentions members, a preview that names a webhook's secret in
-  place of its URL, and a cut made before a bot has its token; on Discord, a
-  forum post named apart from its title, a button's id naming a project
-  outside ASCII, the server a channel is in, and a line told as a message
-  or a reply; on Matrix, a line
-  told in a post's thread, the commands a member sends and herald's answers
-  to them, a redaction under herald's own transaction, and messages that
-  mention whom a post has no room for; on Slack, a preview that names a
-  webhook's secret in place of its URL, the subscribe button, whose value is
-  a project's name, the confirm dialog of a button that acts, a line told in
-  a post's thread, the commands and presses members send and herald's
-  answers to them, and Socket Mode.
+- What Lunarlight does not do stays in herald until it does: on Teams, a
+  card that only mentions members; on Discord, a button's id that holds a
+  space, and a deletion of what is gone answered with another code than
+  10008; on Matrix, the commands a member sends and herald's answers to
+  them, and messages that mention whom a post has no room for; on Slack,
+  the commands and presses members send and herald's answers to them, and
+  Socket Mode.
+- Lunarlight's `Permissions` does not say that a bot is timed out, so
+  doctor names what the bot may not do and not the time-out.
 - On Slack, herald counts a message as its own by its app beside its bot
   (ADR-0011), as Lunarlight reads the bot alone: it asks `bots.info` for the
   app, and keeps of each page Lunarlight reads the messages that name it.

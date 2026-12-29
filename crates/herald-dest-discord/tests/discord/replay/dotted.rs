@@ -8,7 +8,7 @@ use herald_testing::{Fixture, Replay};
 
 use super::{bot, delivery, pinned, read_back, replacing, unpin};
 
-const DOTTED: &str = "the Discord id in the request's path is empty or a dot segment, which names nothing in a URL path, so this step is not taken";
+const DOTTED: &str = "Discord: the channel, the room or the topic is not one the vendor names";
 
 #[test]
 fn a_dotted_channel_is_read_back_unpinned_or_crossposted_never() {

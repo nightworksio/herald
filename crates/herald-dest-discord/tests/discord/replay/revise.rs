@@ -15,7 +15,7 @@ const POST: &str = "1566200000000000001";
 const CHUNK: &str = "1566200000000000002";
 const THREAD: &str = "1566200000000000009";
 const API: &str = "https://discord.com/api/v10";
-const HOOK: &str = "[REDACTED:HERALD_DISCORD_WEBHOOK]";
+const HOOK: &str = "https://discord.com/api/webhooks/1/hook";
 
 fn bot(forum: bool) -> Discord {
     Discord::new(
@@ -32,10 +32,7 @@ fn bot(forum: bool) -> Discord {
 
 fn webhook() -> Discord {
     Discord::new(
-        Credential::Webhook(Secret::named(
-            "HERALD_DISCORD_WEBHOOK",
-            "https://discord.com/api/webhooks/1/hook",
-        )),
+        Credential::Webhook(Secret::named("HERALD_DISCORD_WEBHOOK", HOOK)),
         RouteOptions::default(),
         None,
     )
@@ -167,19 +164,23 @@ fn a_bot_edits_a_forum_post_in_its_own_thread() {
 #[test]
 fn a_webhook_edits_and_deletes_its_own_messages_and_renames_nothing() {
     let discord = webhook();
-    let entry = posted(None);
-    let post = request(&discord, &edit(0), &entry);
-    assert_eq!(
-        (post.method.as_str(), post.url.as_str()),
+    let asked = |step: Step, entry: &Entry| {
+        let request = discord
+            .request(&step, &announced(&step), &delivery(), entry)
+            .unwrap();
+        assert_eq!(request.url.redacted(), "[REDACTED:HERALD_DISCORD_WEBHOOK]");
         (
-            "PATCH",
-            format!("{HOOK}/messages/{POST}?with_components=true").as_str()
+            request.method.as_str().to_owned(),
+            request.url.expose().to_string(),
         )
-    );
+    };
+    let sent_to = |method: &str, path: &str| (method.to_owned(), format!("{HOOK}/messages/{path}"));
+    let entry = posted(None);
     assert_eq!(
-        request(&discord, &edit(1), &entry).url,
-        format!("{HOOK}/messages/{CHUNK}")
+        asked(edit(0), &entry),
+        sent_to("PATCH", &format!("{POST}?with_components=true"))
     );
+    assert_eq!(asked(edit(1), &entry), sent_to("PATCH", CHUNK));
     let threaded = Entry::new(announcement().key)
         .landed(
             Step::Post,
@@ -190,17 +191,16 @@ fn a_webhook_edits_and_deletes_its_own_messages_and_renames_nothing() {
             },
         )
         .landed(Step::Chunk(1), sent(CHUNK));
-    let deleted = request(&discord, &Step::Delete(1), &threaded);
     assert_eq!(
-        (deleted.method.as_str(), deleted.url.as_str()),
-        (
-            "DELETE",
-            format!("{HOOK}/messages/{CHUNK}?thread_id={THREAD}").as_str()
-        )
+        asked(Step::Delete(1), &threaded),
+        sent_to("DELETE", &format!("{CHUNK}?thread_id={THREAD}"))
     );
     assert_eq!(
-        request(&discord, &edit(0), &threaded).url,
-        format!("{HOOK}/messages/{POST}?thread_id={THREAD}&with_components=true")
+        asked(edit(0), &threaded),
+        sent_to(
+            "PATCH",
+            &format!("{POST}?thread_id={THREAD}&with_components=true")
+        )
     );
     assert!(matches!(
         pollster::block_on(discord.send(

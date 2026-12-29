@@ -311,22 +311,6 @@ fn an_answer_is_one_message_of_sections_seen_by_the_asker_unless_public() {
 }
 
 #[test]
-fn the_subscribe_block_holds_one_button_valued_by_its_project() {
-    assert_eq!(
-        subscribe_block("herald", "Subscribe"),
-        json!({
-            "type": "actions",
-            "elements": [{
-                "type": "button",
-                "action_id": "herald_subscribe",
-                "value": "herald",
-                "text": { "type": "plain_text", "text": "Subscribe" },
-            }],
-        })
-    );
-}
-
-#[test]
 fn slack_taking_an_answer_or_not_is_read_from_its_status() {
     let answer =
         |status, body: &str| Response::new(status, Headers::new(), body.as_bytes().to_vec());
@@ -432,56 +416,6 @@ fn an_answer_to_a_command_of_another_kind_is_no_request() {
     assert_eq!(
         herald_kinds::Interacts::answered(&interacting(""), &foreign, &[], false),
         Vec::new()
-    );
-}
-
-#[test]
-fn a_button_that_acts_names_its_offer_and_each_but_review_opens_slack_s_confirm_dialog() {
-    let offered = |verb, byte| herald_core::Offered {
-        verb,
-        id: herald_core::OfferId::drawn([byte; herald_core::OFFER_BYTES]),
-        snoozes: None,
-    };
-    let review = offered(herald_core::Verb::Review, 3);
-    let rerun = offered(herald_core::Verb::Rerun, 4);
-    let acts = herald_core::Acts {
-        target: herald_core::Target {
-            host: "github.com".to_owned(),
-            repository: "acme/wid_get".to_owned(),
-            number: 7,
-            head: Some("0123456789abcdef".to_owned()),
-            page: "https://github.com/acme/wid_get/pull/7/files".to_owned(),
-            source: None,
-            rule: None,
-            job: Some(herald_core::PlannedJob {
-                run: "11".to_owned(),
-                job: "12".to_owned(),
-            }),
-        },
-        offered: vec![rerun.clone(), review.clone()],
-        lasts: herald_core::OFFER_LASTS,
-        confirm: herald_core::Confirm::SignIn,
-    };
-    assert_eq!(
-        acts_block(&acts, &Wording::default()),
-        json!({ "type": "actions", "elements": [
-            {
-                "type": "button",
-                "action_id": rerun.button(),
-                "text": { "type": "plain_text", "text": "Re-run" },
-                "confirm": {
-                    "title": { "type": "plain_text", "text": "Act on the forge?" },
-                    "text": { "type": "plain_text", "text": "acme/wid_get#7 at 0123456: herald will re-run its failed job 12 once." },
-                    "confirm": { "type": "plain_text", "text": "Confirm" },
-                    "deny": { "type": "plain_text", "text": "Cancel" },
-                },
-            },
-            {
-                "type": "button",
-                "action_id": review.button(),
-                "text": { "type": "plain_text", "text": "Review" },
-            },
-        ] })
     );
 }
 

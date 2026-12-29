@@ -10,7 +10,6 @@ authors.workspace = true
 publish.workspace = true
 
 [dependencies]
-herald-core.workspace = true
 herald-ports.workspace = true
 jiff.workspace = true
 lunarlight-aws.workspace = true

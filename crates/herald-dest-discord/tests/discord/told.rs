@@ -163,7 +163,7 @@ fn a_bot_whose_route_says_reply_replies_to_the_post_in_its_channel_and_starts_no
     assert!(matches!(sent, Sent::Refused(_)), "{sent:?}");
     assert_eq!(asked, [format!("{API}/channels/{CHANNEL}/messages")]);
     let mut reply = message();
-    reply["message_reference"] = json!({ "message_id": POST });
+    reply["message_reference"] = json!({ "message_id": POST, "fail_if_not_exists": false });
     assert_eq!(bodies, [reply]);
 }
 

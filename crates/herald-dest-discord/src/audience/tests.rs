@@ -12,7 +12,8 @@ fn a_path_holding_a_dot_segment_is_never_asked() {
         None,
     );
     let http = ScriptedHttp::new(Vec::new());
-    let read: Result<Guild, String> = pollster::block_on(read(&discord, &http, &["guilds", ".."]));
+    let read: Result<(Guild, _), String> =
+        pollster::block_on(read(&discord, &http, &["guilds", ".."]));
     assert_eq!(
         read.err().as_deref(),
         Some(

@@ -58,11 +58,6 @@ pub(crate) fn threaded(id: &str) -> Result<Posted, Untaken> {
     Ok(Posted::kept_in_thread(Vendor::Discord, id, id)?)
 }
 
-/// The URL of `segments` under the API root `api`.
-pub(crate) fn endpoint(api: &str, segments: &[&str]) -> Result<SecretText, Declined> {
-    Ok(SecretText::plain(format!("{api}{}", path(segments)?)))
-}
-
 /// A row of message components.
 pub(crate) const ACTION_ROW: u8 = 1;
 /// A button component.

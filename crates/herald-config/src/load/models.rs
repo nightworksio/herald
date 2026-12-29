@@ -6,10 +6,9 @@ use std::collections::BTreeMap;
 use std::num::{NonZeroU32, NonZeroUsize};
 use std::ops::Range;
 
-use herald_aws::{ACCESS_KEY_ID, SECRET_ACCESS_KEY, SESSION_TOKEN, endpoint};
+use herald_aws::{ACCESS_KEY_ID, Endpoint, SECRET_ACCESS_KEY, SESSION_TOKEN};
 use herald_core::{Address, Options, SecretRef};
 use herald_models::{MOST_ANSWER, MOST_TOKENS, Speaks, WORKERS_AI, named};
-use lunarlight_aws::is_region;
 use lunarlight_http::{Base, Plain};
 use lunarlight_llm::{ANTHROPIC_API, BEDROCK_ENDPOINT, ChatFormat, GEMINI_API, TYPESAFE_API};
 
@@ -215,7 +214,7 @@ impl Loader<'_> {
             );
             return Err(());
         };
-        if !is_region(region) {
+        let Ok(endpoint) = Endpoint::regional(BEDROCK_ENDPOINT, region) else {
             self.error(
                 span,
                 &key,
@@ -224,7 +223,7 @@ impl Loader<'_> {
                 ),
             );
             return Err(());
-        }
+        };
         let secret = |named: Option<&SecretRef>, otherwise: &str| {
             named.cloned().unwrap_or_else(|| SecretRef {
                 secret: otherwise.to_owned(),
@@ -236,7 +235,7 @@ impl Loader<'_> {
             secret_access_key: secret(file.secret_access_key.as_ref(), SECRET_ACCESS_KEY),
             session_token: secret(file.session_token.as_ref(), SESSION_TOKEN),
         };
-        Ok(Some((config, endpoint(BEDROCK_ENDPOINT, region))))
+        Ok(Some((config, endpoint.url().to_owned())))
     }
 
     /// Whether the model `file` at `path`, its table at `span`, names only

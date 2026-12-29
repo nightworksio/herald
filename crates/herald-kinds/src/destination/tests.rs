@@ -267,6 +267,7 @@ fn a_destination_reaches_and_profiles_only_routes_placed_as_its_kind() {
         Some(Reached::new(Reaching("https://based.example")))
     );
     assert_eq!(destination.reads(), Vec::<&SecretRef>::new());
+    assert_eq!(destination.webhook(), None);
     let patient = Destination::new(Patient);
     assert_eq!(patient.profile(&spot), None);
     assert_eq!(patient.reach(&spot, "", secret()), None);

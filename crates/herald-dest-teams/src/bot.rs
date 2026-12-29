@@ -7,7 +7,7 @@ use std::fmt;
 use std::future::ready;
 use std::sync::Arc;
 
-use herald_chat::{Cuts, Untaken, acted, kept, limits, sent};
+use herald_chat::{Cuts, Untaken, acted, limits, sent};
 use herald_core::itself::USER_AGENT;
 use herald_core::{
     ActLine, Announcement, Declined, Entry, Phrase, Profile, Sent, Step, Waits, Wording, unreserved,
@@ -15,7 +15,7 @@ use herald_core::{
 use herald_kinds::{Probe, Telling};
 use herald_oauth::microsoft::{App, LIFETIME, SIGN_IN};
 use herald_oauth::{Held, Service};
-use herald_ports::{Answered as _, Answering as _, Unread};
+use herald_ports::{Answered as _, Answering as _, Asking as _, Unread};
 use jiff::Timestamp;
 use lunarlight_chat::{Act, Posted, Target, Thread, Vendor};
 use lunarlight_http::{DynHttp, Method, Request, Response};
@@ -215,28 +215,14 @@ impl Bot {
             .await
     }
 
-    /// The URL of `path` under its conversation.
-    fn conversation_url(&self, path: &str) -> Result<String, Declined> {
-        let conversation = Declined::segment(&self.conversation, "route's conversation")?;
-        Ok(format!(
-            "{}/v3/conversations/{conversation}{path}",
-            self.service
-        ))
-    }
-
     /// Its conversation held to `profile`, each later message a reply in the
     /// first's thread where it replies in threads; one whose conversation is
-    /// itself a thread posts every message into it. It writes a stand-in for
-    /// the token, which [`Bot::exchanged`] replaces.
+    /// itself a thread posts every message into it. It is not signed in, so
+    /// [`Bot::exchanged`] adds the token to each request.
     fn target(&self, profile: &Profile) -> Result<Target, Untaken> {
-        Declined::segment(&self.conversation, "route's conversation")?;
-        let target = Target::teams_bot(
-            &self.service,
-            Secret::stand_in(SERVICE.token),
-            &self.conversation,
-        )?
-        .identified(USER_AGENT)
-        .limits(limits(profile).message(BOT_MESSAGE));
+        let target = Target::teams_bot_unsigned(&self.service, &self.conversation)?
+            .identified(USER_AGENT)
+            .limits(limits(profile).message(BOT_MESSAGE));
         Ok(if self.threads {
             target.clone().threaded().unwrap_or(target)
         } else {
@@ -264,9 +250,10 @@ impl Bot {
     }
 
     /// The request posting `card` as `method` to `path` under its
-    /// conversation.
+    /// conversation, which [`Bot::target`] holds to one that names a place.
     fn carded(&self, method: Method, path: &str, card: &Value) -> Result<Request, Untaken> {
-        let url = self.conversation_url(path)?;
+        let conversation = unreserved(&self.conversation);
+        let url = format!("{}/v3/conversations/{conversation}{path}", self.service);
         let body = fitted(card.to_string(), BOT_MESSAGE).map_err(Untaken::Unwritten)?;
         Ok(Request::new(method, SecretText::plain(url))
             .identified(USER_AGENT)
@@ -340,7 +327,6 @@ impl Bot {
                     Some(recorded(
                         entry.message(&Step::Post),
                         "the announcement's message",
-                        "announcement's message id",
                     )?)
                 } else {
                     None
@@ -348,11 +334,11 @@ impl Bot {
                 self.posting((announcement, *index), root, profile)
             }
             Step::Edit { part, .. } => {
-                let message = recorded(entry.part(*part), "the message", "message's id")?;
+                let message = recorded(entry.part(*part), "the message")?;
                 self.editing((announcement, *part), &message, profile)
             }
             Step::Delete(part) => {
-                let message = recorded(entry.part(*part), "the message", "message's id")?;
+                let message = recorded(entry.part(*part), "the message")?;
                 Ok(self.target(profile)?.delete(&message)?)
             }
             Step::Crosspost => Err(cannot("crosspost").into()),
@@ -421,10 +407,9 @@ impl Bot {
         })
     }
 
-    /// What Teams answers `request`, sent at `now` with the bot's token in
-    /// place of any other; what is recorded of it where it is not sent: the
-    /// refusal where there is no request, and what the sign-in says where it
-    /// gives no token.
+    /// What Teams answers `request`, sent at `now` with the bot's token; what
+    /// is recorded of it where it is not sent: the refusal where there is no
+    /// request, and what the sign-in says where it gives no token.
     async fn exchanged(
         &self,
         http: &dyn DynHttp,
@@ -439,11 +424,7 @@ impl Bot {
             Ok(token) => token,
             Err(unsigned) => return Ok(Err(unsigned)),
         };
-        let request = request.replacing(
-            "Authorization",
-            SecretText::plain("Bearer ").and_secret(token),
-        );
-        Ok(Ok(http.send_boxed(request).await?))
+        Ok(Ok(http.send_boxed(request.bearing(token)).await?))
     }
 
     /// What `answer` to `step` says: a wait where Teams asks for one, 412
@@ -482,13 +463,10 @@ impl Bot {
 }
 
 /// The message `id` an earlier step recorded; declined as `missing` where
-/// it recorded none, and as `what` where the id names nothing.
-fn recorded(
-    id: Option<&str>,
-    missing: &'static str,
-    what: &'static str,
-) -> Result<Posted, Untaken> {
-    kept(Vendor::Teams, id.ok_or(Declined::Missing(missing))?, what)
+/// it recorded none, and refused where Teams gives no such id.
+fn recorded(id: Option<&str>, missing: &'static str) -> Result<Posted, Untaken> {
+    let id = id.ok_or(Declined::Missing(missing))?;
+    Ok(Posted::kept(Vendor::Teams, id)?)
 }
 
 /// Whether `answer` is the Bot Framework's own error envelope, an

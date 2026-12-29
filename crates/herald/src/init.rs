@@ -183,8 +183,8 @@ pub(crate) async fn initialising(
     let (config, granted) = first_config(path, &text, trying.vars)?;
     let secrets = first.secrets();
     let trigger = triggered.as_ref().map(|(trigger, _)| *trigger);
-    let hosted = forge == Forge::GitHub
-        && herald_wire::github::hosted(&herald_wire::github::api(api.as_deref()));
+    let enterprise = trigger::enterprise(forge, api.as_deref());
+    let hosted = forge == Forge::GitHub && !enterprise;
     let workflow = workflow(
         &ran,
         (path, &config, &granted, &store),
@@ -200,7 +200,6 @@ pub(crate) async fn initialising(
                 (file, workflow.text())
             }),
     );
-    let enterprise = trigger::enterprise(forge, api.as_deref());
     let added = workflow
         .as_ref()
         .zip(triggered.as_ref())

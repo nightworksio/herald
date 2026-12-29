@@ -35,6 +35,10 @@ impl DestinationConfig for DestinationOptions {
         self.webhook.as_ref().or(self.app_password.as_ref())
     }
 
+    fn webhook(&self) -> Option<&SecretRef> {
+        self.webhook.as_ref()
+    }
+
     fn secret_refs(&self) -> Vec<&SecretRef> {
         self.webhook.iter().chain(&self.app_password).collect()
     }
