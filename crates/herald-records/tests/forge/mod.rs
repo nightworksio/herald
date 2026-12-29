@@ -70,6 +70,9 @@ pub struct State {
     pub truncated: bool,
     /// The files another writer changes once the next write is asked for.
     pub landing: Option<Changes>,
+    /// The files another writer changes as each request whose line or body
+    /// holds this text arrives, one change a request, the first first.
+    pub landing_at: Option<(String, Vec<Changes>)>,
     /// The status, and the body, each request holding this text is answered
     /// with.
     pub answering: Option<(String, u16, Value)>,
@@ -217,6 +220,7 @@ impl Model {
         };
         let line = format!("{} {below}", request.method.as_str());
         state.asked.push(line.clone());
+        state.land_at(&line, &request.body);
         if state.unanswered(request.method, queried) {
             return Err(HttpError::new(
                 UnansweredKind::Broken,
@@ -312,6 +316,23 @@ impl State {
     }
 
     /// Makes one commit of `changes`, and answers its id.
+    /// The change another writer makes as the request `line` with `body`
+    /// arrives, where either holds the text that change waits for.
+    fn land_at(&mut self, line: &str, body: &[u8]) {
+        let body = String::from_utf8_lossy(body);
+        let landing = self
+            .landing_at
+            .as_mut()
+            .filter(|(text, changes)| {
+                !changes.is_empty()
+                    && (line.contains(text.as_str()) || body.contains(text.as_str()))
+            })
+            .map(|(_, changes)| changes.remove(0));
+        if let Some(landing) = landing {
+            self.commit(landing);
+        }
+    }
+
     fn commit(&mut self, changes: Changes) -> String {
         self.commits += 1;
         self.holds = Holds::Branch;

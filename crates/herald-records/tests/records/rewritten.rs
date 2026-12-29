@@ -276,11 +276,14 @@ fn a_record_another_writes_anew_while_each_attempt_moves_it_stops_the_rewrite() 
     let place = "_notes/_k%2Ejson/value";
     model.put(first(Forge::GitHub, "notes/k.json", &sealed("old")));
     model.put([(place, format!("{}\nfirst", "1".repeat(32)))]);
-    let landing = vec![(
-        place.to_owned(),
-        Some(format!("{}\nsecond", "2".repeat(32)).into_bytes()),
-    )];
-    model.state().landing = Some(landing);
+    let landing = |stamp: &str, value: &str| {
+        vec![(
+            place.to_owned(),
+            Some(format!("{}\n{value}", stamp.repeat(32)).into_bytes()),
+        )]
+    };
+    let changes = vec![landing("2", "second"), landing("3", "third")];
+    model.state().landing_at = Some((place.to_owned(), changes));
     let once = RecordOptions {
         seal: options().seal,
         ..tried_once()
