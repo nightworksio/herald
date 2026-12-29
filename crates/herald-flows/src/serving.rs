@@ -19,6 +19,7 @@ mod inbox;
 mod jobs;
 mod replies;
 mod router;
+mod routes;
 mod status_page;
 mod status_sign_in;
 mod store;
@@ -27,10 +28,11 @@ mod webhooks;
 pub use jobs::{
     Did, Interacted, Job, Member, Pressing, Withheld, Worked, unplaced, unworked, work,
 };
-pub use replies::{Answered, Reply, busy, refusal};
-pub(crate) use replies::{missing, refused, replied, unmethodical, unread};
-pub(crate) use router::HOOKS;
-pub use router::{HEALTH, answer, uncomposed, under};
+pub use replies::{Answered, Reply, busy, refusal, unrouted, untaken};
+pub(crate) use replies::{missing, refused, replied, unread};
+pub use router::answer;
+pub(crate) use routes::HOOKS;
+pub use routes::{HEALTH, Route};
 pub use webhooks::Webhooks;
 
 /// An inbound HTTP request, as a driver hands it over.
@@ -58,6 +60,15 @@ impl Inbound<'_> {
             .iter()
             .find(|(named, _)| named.eq_ignore_ascii_case(name))
             .map(|(_, value)| *value)
+    }
+
+    /// The method the request is answered as: a `HEAD` as the `GET` whose
+    /// body its host leaves out.
+    pub(crate) fn asked(&self) -> &str {
+        match self.method {
+            "HEAD" => "GET",
+            method => method,
+        }
     }
 
     fn host(&self) -> &str {

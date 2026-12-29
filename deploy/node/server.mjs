@@ -74,7 +74,7 @@ export async function serve({ env = process.env, path = configPath(env), listen 
       });
       if (body.length > limits.body) outgoing.setHeader("connection", "close");
       work?.catch(console.error);
-      outgoing.writeHead(response.status, Object.fromEntries(response.headers));
+      outgoing.setHeaders(response.headers).writeHead(response.status);
       outgoing.end(Buffer.from(await response.arrayBuffer()));
     } catch (error) {
       console.error(`herald could not answer ${incoming.method} ${path}: ${error.message}`);

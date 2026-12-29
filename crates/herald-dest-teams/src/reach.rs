@@ -66,7 +66,7 @@ impl Reach for Teams {
         }))
     }
 
-    fn posts<'a>(&'a self, _: &'a dyn DynHttp) -> Box<dyn DynMarkers + 'a> {
+    fn posts<'a>(&'a self, _: &'a dyn DynHttp) -> Box<dyn DynMarkers + Send + 'a> {
         Box::new(UnreadPosts(UNREAD))
     }
 

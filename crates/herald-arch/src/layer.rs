@@ -25,6 +25,8 @@ pub enum Layer {
     Flows,
     /// What every driver composes over a host's ports.
     Composition,
+    /// herald as one application, over what the composition gives.
+    Application,
     /// The ports implemented on the crates of the targets that compile them.
     Native,
     /// The HTTP endpoint the native drivers serve.
@@ -50,6 +52,7 @@ impl Layer {
             "herald-config" => Some(Self::Config),
             "herald-flows" => Some(Self::Flows),
             "herald-compose" => Some(Self::Composition),
+            "herald-app" => Some(Self::Application),
             "herald-crypto" | "herald-environment" | "herald-native" | "herald-spin" => {
                 Some(Self::Native)
             }
@@ -87,6 +90,7 @@ fn outside_allowed(layer: Layer) -> &'static [&'static str] {
         Layer::Ports => PORTS,
         Layer::Flows => FLOWS,
         Layer::Composition => COMPOSITION,
+        Layer::Application => APPLICATION,
         Layer::Testing => TESTING,
         Layer::Kits => KITS,
         Layer::Sources => SOURCES,
@@ -155,6 +159,7 @@ const FLOWS: &[&str] = &[
     "lunarlight-socket",
     "lunarlight-store",
     "lunarlight-webhook",
+    "send_wrapper",
 ];
 
 /// The outside crates the composition layer may name.
@@ -176,6 +181,9 @@ const COMPOSITION: &[&str] = &[
     "lunarlight-xml",
     "serde_json",
 ];
+
+/// The outside crates the application layer may name.
+const APPLICATION: &[&str] = &["http", "lunarlight-moth", "lunarlight-rand"];
 
 /// The outside crates the testing layer may name.
 const TESTING: &[&str] = &[
@@ -343,6 +351,7 @@ mod tests {
             ("herald-config", Layer::Config),
             ("herald-flows", Layer::Flows),
             ("herald-compose", Layer::Composition),
+            ("herald-app", Layer::Application),
             ("herald-native", Layer::Native),
             ("herald", Layer::Drivers),
             ("herald-wasm", Layer::Drivers),
@@ -398,6 +407,8 @@ mod tests {
     fn a_layer_before_the_io_layers_names_only_its_allowed_outside_crates() {
         assert!(Layer::Core.allows_outside("lunarlight-url"));
         assert!(!Layer::Core.allows_outside("tokio"));
+        assert!(Layer::Application.allows_outside("lunarlight-moth"));
+        assert!(!Layer::Application.allows_outside("tokio"));
         assert!(!Layer::Ports.allows_outside("lunarlight-url"));
         assert!(Layer::Sources.allows_outside("serde_json"));
         assert!(!Layer::Sources.allows_outside("reqwest"));

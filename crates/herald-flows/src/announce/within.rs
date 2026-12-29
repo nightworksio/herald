@@ -81,8 +81,9 @@ pub(crate) async fn announced_within<S: Store, C: Clock, G: Signer + Random, H: 
     let now = ports.clock.now();
     let ruled = &offers::ruled((config, connected), source, event);
     let chatted = offers::chatted(config, event, ruled.as_ref());
-    let outcomes: Vec<Outcome> =
-        stream::iter(taking.iter().map(|&((route, http), event)| async move {
+    let announcing: Vec<_> = taking
+        .iter()
+        .map(|&((route, http), event)| async move {
             if !config.places(&route.config, event.kind()) {
                 return Outcome::Skipped(UNPLACED.to_owned());
             }
@@ -112,7 +113,9 @@ pub(crate) async fn announced_within<S: Store, C: Clock, G: Signer + Random, H: 
                 chatted,
             };
             routed::announced_on(&running, config, (source, within), event).await
-        }))
+        })
+        .collect();
+    let outcomes: Vec<Outcome> = stream::iter(announcing)
         .buffered(at_once(ports.store, config.run.routes).get())
         .collect()
         .await;

@@ -276,7 +276,6 @@ impl World {
             jobs,
             queue: jobs,
             connections: 1,
-            body: 1 << 20,
             poll: None,
             housekeep: None,
             keys: Duration::from_secs(3_600),
@@ -314,7 +313,8 @@ impl World {
             serve(&serving, Nobody, &self.sockets, limits, &hear, stopped),
         )
         .await
-        .expect("the server stopped within its bound");
+        .expect("the server stopped within its bound")
+        .unwrap();
         let heard = heard.into_inner();
         assert!(
             !heard

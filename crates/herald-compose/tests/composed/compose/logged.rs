@@ -5,12 +5,13 @@ use std::collections::BTreeMap;
 use herald_compose::{Composed, LOG_LEVEL, ServingOn, Through, Told};
 use herald_config::Uses;
 use herald_core::{FilterKey, RouteId, SourceName};
+use herald_flows::Round;
 use herald_ports::{Heard, Keyring, Passed, Store};
 use herald_testing::{FakeClock, FakeSecrets};
 use lunarlight_http::{Http, Method, Request};
 use lunarlight_secret::SecretText;
 
-use super::{Hosting, NODE, asked, config};
+use super::{Hosting, NODE, config};
 
 /// Work that fetches one public address.
 struct Fetching;
@@ -108,11 +109,9 @@ fn a_composed_herald_logs_at_the_level_its_host_names_scrubbing_each_secret_it_r
         "test",
     ))
     .unwrap();
-    let round = asked("POST", "/round/poll", Some(&format!("Bearer {token}")));
-    assert_eq!(
-        pollster::block_on(composed.reached(&round)).reply.status,
-        200
-    );
+    let bearer = format!("Bearer {token}");
+    let ran = pollster::block_on(composed.round(Round::Poll, Some(&bearer)));
+    assert_eq!(ran.reply.status, 200);
     assert_eq!(
         composed
             .log()

@@ -4,22 +4,20 @@
 
 use std::iter::once;
 
-use herald_core::{DestinationName, Feed, allowed, media, status};
+use herald_core::{DestinationName, Feed, media, status};
 use herald_peers::answer::{CONTENT_TYPE, ETAG};
-use herald_peers::feed::{BEFORE, FEEDS, Listed, Page, tag};
+use herald_peers::feed::{BEFORE, Listed, Page, tag};
 use herald_peers::keys::method;
 use herald_peers::message::{Covered, Message};
 use herald_ports::{Published, Store};
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
-use lunarlight_crypto::{Algorithm, Signer, Verifier};
-use lunarlight_http::{Http, percent};
+use lunarlight_crypto::{Algorithm, Signer};
 use lunarlight_signature::digest::{CONTENT_DIGEST, Hash};
 use lunarlight_signature::message::Component;
 
 use super::discovery::{instance, public_keys};
-use super::inbox::{INBOX, pushed};
-use super::replies::{Answered, missing, refusal, replied, unmethodical};
+use super::replies::{Answered, missing, refusal, replied};
 use super::{Inbound, Serving};
 
 /// The header naming the entity tag a reader holds.
@@ -27,36 +25,9 @@ const IF_NONE_MATCH: &str = "if-none-match";
 /// What a host that is not the instance's domain has none of.
 const NO_FEED: &str = "herald feed on this host";
 
-/// The answer to `method` on `rest`, the path under herald's API, signed.
-pub(super) async fn api<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P: Http, K>(
-    serving: &Serving<'_, S, C, G, V, H, P, K>,
-    inbound: &Inbound<'_>,
-    rest: &str,
-) -> Answered {
-    if let Some(name) = rest.strip_prefix(INBOX) {
-        let Ok(name) = percent::decode_text(name) else {
-            return missing("such path");
-        };
-        return if inbound.method == "POST" {
-            pushed(serving, inbound, &name).await
-        } else {
-            unmethodical(allowed::POST)
-        };
-    }
-    let named = rest
-        .strip_prefix(FEEDS)
-        .map(|name| percent::decode_text(name).ok());
-    let answered = match (inbound.method, named) {
-        ("GET", Some(Some(name))) => feed(serving, inbound, &name).await,
-        (_, Some(None) | None) => missing("such path"),
-        (_, Some(Some(_))) => unmethodical(allowed::GET),
-    };
-    signed(serving, inbound, answered).await
-}
-
 /// The page of the feed `name` the request asks for: the newest, or those
 /// before its `before`; not modified where the reader holds its tag.
-async fn feed<S: Store, C, G, V, H, P, K>(
+pub(super) async fn feed<S: Store, C, G, V, H, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     inbound: &Inbound<'_>,
     name: &str,

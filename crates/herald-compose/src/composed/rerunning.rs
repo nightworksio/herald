@@ -51,14 +51,7 @@ impl<H: Host, T: Timer> Through<H> for Apply<'_, H, T> {
     }
 }
 
-impl<'o, H: Host + 'o> Composed<'o, H>
-where
-    H: Send,
-    H::Http: Send + 'static,
-    H::Clock: Send + 'static,
-    H::Sql: 'static,
-    H::Kv: 'static,
-{
+impl<'o, H: Host + 'o> Composed<'o, H> {
     /// The plans of the rule `rule`, or of every rule that plans re-runs,
     /// read now, a private or internal repository's as `printed` says; no
     /// write credential is read (ADR-0068).
@@ -84,7 +77,7 @@ where
         &self,
         (planning, chosen): (PlansAsked<'_>, &[(String, String)]),
         timer: &T,
-        told: &dyn Fn(SigningIn<'_>),
+        told: &(dyn Fn(SigningIn<'_>) + Sync),
     ) -> Result<RerunApplied, Stop> {
         let outbound = self
             .config

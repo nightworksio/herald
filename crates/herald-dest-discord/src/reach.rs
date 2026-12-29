@@ -56,7 +56,7 @@ impl Reach for Discord {
         }
     }
 
-    fn posts<'a>(&'a self, http: &'a dyn DynHttp) -> Box<dyn DynMarkers + 'a> {
+    fn posts<'a>(&'a self, http: &'a dyn DynHttp) -> Box<dyn DynMarkers + Send + 'a> {
         Box::new(DiscordMarkers::new(self, http))
     }
 

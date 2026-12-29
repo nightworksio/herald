@@ -249,7 +249,6 @@ fn the_page_lies_under_the_base_and_takes_get_alone() {
         let shown = page(&world.answer(&get(path)));
         assert_eq!(hrefs(&shown)[0], "/tools/mark.png", "{path}");
     }
-    assert_eq!(world.answer(&get("/")).reply.status, 404);
     let posted = world.answer(&Inbound {
         method: "POST",
         ..get("/tools/")

@@ -5,13 +5,13 @@
 //! deleted; and an ended one refused (ADR-0110).
 
 use herald_core::{ApproveToken, ApproveTokenKey, PressAnswer};
-use herald_flows::{Answered, Inbound, Serving, Webhooks, answer};
+use herald_flows::{Answered, Inbound, Serving, Webhooks};
 use herald_records::MemoryKeyring;
 use herald_testing::FakeVerifier;
 use lunarlight_crypto::Sealing;
 
 use super::*;
-use crate::harness::keys_in;
+use crate::harness::{answer, keys_in};
 
 mod failing;
 
@@ -477,7 +477,9 @@ fn a_hand_over_page_answers_nothing_for_another_capability_an_ended_offer_or_ano
             (status == 405).then_some("GET, POST"),
             "{method} {asked}"
         );
-        headed(&answered);
+        if status == 404 && answered != herald_flows::unrouted() {
+            headed(&answered);
+        }
     }
     assert!(kept_token(&store).is_none());
     assert!(kept(&store).handing.contains_key(ADA));

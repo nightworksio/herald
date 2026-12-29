@@ -4,15 +4,15 @@
 //! post naming no origin but herald's, before the token it carries is read
 //! (ADR-0110).
 
-use herald_core::{Offer, OfferId, allowed, digest, media, status};
+use herald_core::{Offer, OfferId, digest, media, status};
 use herald_pages::HTML;
-use herald_ports::{Actions, Keyring, Store, Version, Written};
+use herald_ports::{Actions, Store, Version, Written};
 use lunarlight_clock::Clock;
-use lunarlight_crypto::{Sealer, Verifier};
+use lunarlight_crypto::Sealer;
 use lunarlight_http::Http;
 use lunarlight_secret::same;
 
-use super::replies::{Answered, headed, missing, refusal, replied, unmethodical};
+use super::replies::{Answered, headed, missing, refusal, replied};
 use super::{Inbound, Serving};
 use crate::approve_tokens::{Keeping, approver, login_of, shaped, store};
 
@@ -75,13 +75,12 @@ struct Waiting {
     user: String,
 }
 
-/// The hand-over `rest`, the path after the page's prefix, names: an
-/// unexpired offer keeping the digest of its capability for a presser.
+/// The hand-over `id` and `capability` name: an unexpired offer keeping the
+/// digest of its capability for a presser.
 async fn waiting<S: Store, C: Clock, G, V, H, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
-    rest: &str,
+    (id, capability): (&str, &str),
 ) -> Option<Waiting> {
-    let (id, capability) = rest.split_once('/')?;
     let id = OfferId::parse(id)?;
     let kept = serving.ports.store.actions()?.offer(&id).await.ok()??;
     if kept.value.expires <= serving.ports.clock.now() {
@@ -101,71 +100,58 @@ async fn waiting<S: Store, C: Clock, G, V, H, P, K>(
     })
 }
 
-/// The reply to `method` on `rest`, the path after the hand-over prefix,
-/// every one carrying the page's guarded headers.
-pub(super) async fn handed<S, C, G, V, H, P, K>(
+/// The page that takes the token of the hand-over `at` names, its offer and
+/// its capability.
+pub(super) async fn offered<S: Store, C: Clock, G, V, H, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
-    method: &str,
-    rest: &str,
-    inbound: &Inbound<'_>,
-) -> Answered
-where
-    S: Store,
-    C: Clock,
-    G: Sealer,
-    V: Verifier,
-    H: Http,
-    P: Http,
-    K: Keyring,
-{
-    headed(handing(serving, method, rest, inbound).await, &GUARDED)
+    at: (&str, &str),
+) -> Answered {
+    let answered = match waiting(serving, at).await {
+        Some(waiting) => form(serving, &waiting),
+        None => missing(NO_PAGE),
+    };
+    headed(answered, &GUARDED)
 }
 
-/// What the page answers `method` at `rest` with, before its headers.
-async fn handing<S, C, G, V, H, P, K>(
+/// The token posted to the page of the hand-over `at` names, kept for the
+/// person it waits for.
+pub(super) async fn handed_over<S: Store, C: Clock, G: Sealer, V, H: Http, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
-    method: &str,
-    rest: &str,
+    at: (&str, &str),
     inbound: &Inbound<'_>,
-) -> Answered
-where
-    S: Store,
-    C: Clock,
-    G: Sealer,
-    V: Verifier,
-    H: Http,
-    P: Http,
-    K: Keyring,
-{
-    let Some(waiting) = waiting(serving, rest).await else {
-        return missing(NO_PAGE);
+) -> Answered {
+    let answered = match waiting(serving, at).await {
+        Some(waiting) => posted(serving, waiting, inbound).await,
+        None => missing(NO_PAGE),
     };
-    match method {
-        "GET" => {
-            let source = waiting.offer.target.source.as_ref();
-            let approving = source
-                .and_then(|name| approver(serving.config, name, None).ok())
-                .map(|approver| approver.approving().clone());
-            let whose = approving.as_ref().is_some_and(|approving| approving.whose);
-            let expiry = approving.as_ref().is_some_and(|approving| approving.expiry);
-            let person = serving
-                .config
-                .people
-                .on(&waiting.offer.destination, &waiting.user)
-                .map_or("", |(name, _)| name);
-            let form = FORM
-                .replace("{person}", &HTML.escape(person))
-                .replace(
-                    "{source}",
-                    &HTML.escape(source.map_or("", |name| name.as_str())),
-                )
-                .replace("{whose}", if whose { WHOSE } else { "" })
-                .replace("{also}", if expiry { ALSO } else { "" });
-            page(status::OK, form)
-        }
-        "POST" => posted(serving, waiting, inbound).await,
-        _ => unmethodical(allowed::GET_POST),
-    }
+    headed(answered, &GUARDED)
+}
+
+/// The page's form, for the person `waiting` waits for.
+fn form<S, C, G, V, H, P, K>(
+    serving: &Serving<'_, S, C, G, V, H, P, K>,
+    waiting: &Waiting,
+) -> Answered {
+    let source = waiting.offer.target.source.as_ref();
+    let approving = source
+        .and_then(|name| approver(serving.config, name, None).ok())
+        .map(|approver| approver.approving().clone());
+    let whose = approving.as_ref().is_some_and(|approving| approving.whose);
+    let expiry = approving.as_ref().is_some_and(|approving| approving.expiry);
+    let person = serving
+        .config
+        .people
+        .on(&waiting.offer.destination, &waiting.user)
+        .map_or("", |(name, _)| name);
+    let form = FORM
+        .replace("{person}", &HTML.escape(person))
+        .replace(
+            "{source}",
+            &HTML.escape(source.map_or("", |name| name.as_str())),
+        )
+        .replace("{whose}", if whose { WHOSE } else { "" })
+        .replace("{also}", if expiry { ALSO } else { "" });
+    page(status::OK, form)
 }
 
 /// The scheme, host and port of `url`, as an `Origin` header names them.

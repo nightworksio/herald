@@ -39,6 +39,17 @@ pub struct Answered {
     pub refused: Option<String>,
 }
 
+impl From<Reply> for Answered {
+    /// A reply that leaves no work and refuses nothing.
+    fn from(reply: Reply) -> Self {
+        Self {
+            reply,
+            job: None,
+            refused: None,
+        }
+    }
+}
+
 /// The reply `status` in words: `text`, as plain text.
 pub(crate) fn text_reply(status: u16, text: &str) -> Answered {
     replied(status, media::TEXT, text)
@@ -101,17 +112,13 @@ pub fn busy(after: jiff::SignedDuration) -> Answered {
 }
 
 pub(crate) fn replied(status: u16, kind: &'static str, body: impl Into<Vec<u8>>) -> Answered {
-    Answered {
-        reply: Reply {
-            status,
-            kind,
-            body: body.into(),
-            retry_after: None,
-            headers: Vec::new(),
-        },
-        job: None,
-        refused: None,
-    }
+    Answered::from(Reply {
+        status,
+        kind,
+        body: body.into(),
+        retry_after: None,
+        headers: Vec::new(),
+    })
 }
 
 /// `answered` carrying `headers` beside its own.
@@ -133,24 +140,22 @@ pub(crate) fn gone() -> Answered {
     text_reply(status::GONE, "the actor is gone")
 }
 
-/// The header naming the methods a path takes.
-const ALLOW: &str = "allow";
-
 /// The header naming where a redirect leads.
 pub(super) const LOCATION: &str = "location";
 
-/// The refusal of a method a path does not take, naming the methods it
-/// takes, `allowed`.
-pub(crate) fn unmethodical(allowed: &str) -> Answered {
-    let mut answered = text_reply(
+/// The reply to a request for a path herald does not serve.
+#[must_use]
+pub fn unrouted() -> Answered {
+    missing("such path")
+}
+
+/// The refusal of a method a path does not take.
+#[must_use]
+pub fn untaken() -> Answered {
+    text_reply(
         status::METHOD_NOT_ALLOWED,
         "herald does not answer this method here",
-    );
-    answered
-        .reply
-        .headers
-        .push((ALLOW.to_owned(), allowed.to_owned()));
-    answered
+    )
 }
 
 /// The reply to a request sent to `to` that `rejected` keeps from its

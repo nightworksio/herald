@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use herald_config::{Uses, load};
 use herald_crypto::keygen::{Bits, rsa_key};
 use herald_crypto::{RingSigner, RingVerifier, SystemRandom};
-use herald_flows::{Admission, Answered, Budget, Inbound, Keys, Ports, Serving, Webhooks};
+use herald_flows::{Admission, Answered, Budget, Inbound, Keys, Ports, Route, Serving, Webhooks};
 use herald_ports::signature;
 use herald_records::MemoryKeyring;
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner, FakeStore};
@@ -156,6 +156,7 @@ issuer = "{ISSUER}"
             pressing: None,
             served: None,
         },
+        (Route::Interaction, &["teams"]),
         &Inbound {
             method: "POST",
             path: "/interactions/teams",

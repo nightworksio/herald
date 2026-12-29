@@ -4,10 +4,9 @@
 //! `/conformance/postgres` over the Postgres database `HERALD_TEST_POSTGRES`
 //! names.
 
-use herald_core::{media, status};
-use herald_flows::Reply;
 use herald_records::SqlRecords;
 use herald_testing::{sql_conformance, store_conformance};
+use http::{Response, StatusCode};
 use jiff::SignedDuration;
 use lunarlight_secret::Secret;
 use lunarlight_store::{Sql as _, Statement};
@@ -17,14 +16,10 @@ use super::spin::SpinSql;
 
 const URL: &str = "HERALD_TEST_POSTGRES";
 
-fn plain(status: u16, body: impl Into<String>) -> Reply {
-    Reply {
-        status,
-        kind: media::TEXT,
-        body: body.into().into_bytes(),
-        retry_after: None,
-        headers: Vec::new(),
-    }
+fn plain(status: StatusCode, body: impl Into<String>) -> Response<Vec<u8>> {
+    let mut response = Response::new(body.into().into_bytes());
+    *response.status_mut() = status;
+    response
 }
 
 /// A failing statement's error, which a rollback must not hide.
@@ -58,17 +53,22 @@ async fn conforms(sql: SpinSql) -> Result<(), String> {
 }
 
 /// The suite's answer for `path`, or `None` where it names none.
-pub(super) async fn answered(path: &str) -> Option<Reply> {
+pub(super) async fn answered(path: &str) -> Option<Response<Vec<u8>>> {
     let sql = match path {
         "/conformance/sqlite" => SpinSql::sqlite("default", SignedDuration::from_secs(5)),
         "/conformance/postgres" => match std::env::var(URL) {
             Ok(url) => SpinSql::postgres(SpinPostgres::new(&Secret::named(URL, url))),
-            Err(_) => return Some(plain(status::SERVER_ERROR, format!("{URL} is not set"))),
+            Err(_) => {
+                return Some(plain(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    format!("{URL} is not set"),
+                ));
+            }
         },
         _ => return None,
     };
     Some(match conforms(sql).await {
-        Ok(()) => plain(status::OK, "conforms"),
-        Err(failure) => plain(status::SERVER_ERROR, failure),
+        Ok(()) => plain(StatusCode::OK, "conforms"),
+        Err(failure) => plain(StatusCode::INTERNAL_SERVER_ERROR, failure),
     })
 }

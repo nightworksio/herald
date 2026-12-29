@@ -227,7 +227,8 @@ impl World {
             serve(&serving, listener, &self.sockets, limits, heard, stop),
         )
         .await
-        .expect("the server stopped within its bound");
+        .expect("the server stopped within its bound")
+        .unwrap();
     }
 }
 
@@ -236,7 +237,6 @@ fn limits() -> Limits<'static> {
         jobs: 4,
         queue: 4,
         connections: 4,
-        body: 1 << 20,
         poll: None,
         housekeep: None,
         keys: Duration::from_secs(3_600),
@@ -315,7 +315,15 @@ fn named(heard: &Heard) -> String {
         Heard::Stepped(read) => format!("stepped {}", read.len()),
         Heard::Kept(_) => "kept".to_owned(),
         Heard::Unaccepted(reason) => format!("unaccepted: {reason}"),
-        Heard::Refused(reason) => format!("refused: {reason}"),
+        Heard::Refused(reason) => {
+            let why = reason
+                .split_once(" (request ")
+                .map_or(&**reason, |(why, id)| {
+                    assert_eq!(id.len(), 33, "{reason}");
+                    why
+                });
+            format!("refused: {why}")
+        }
         Heard::Session { destination, said } => format!("{}: {said}", destination.as_str()),
     }
 }
@@ -375,21 +383,18 @@ async fn an_answer_of_herald_s_api_carries_its_signature_and_digest() {
 
 #[tokio::test]
 async fn a_body_larger_than_the_limit_is_refused() {
-    let world = World::new(Gate::default()).await;
+    let small = config_with("[server]\nbody = \"1KiB\"\n");
+    let world = World::with(small, Gate::default()).await;
     let (listener, address) = listening().await;
     let stop = Notify::new();
     let client = async {
-        let answer = asked(address, &posted("/inbox", &[], b"0123456789")).await;
+        let answer = asked(address, &posted("/inbox", &[], &[b'0'; 1025])).await;
         stop.notify_one();
         answer
     };
-    let small = Limits {
-        body: 4,
-        ..limits()
-    };
     let (answer, ()) = tokio::join!(
         client,
-        world.serve(listener, small, &|_| {}, stop.notified())
+        world.serve(listener, limits(), &|_| {}, stop.notified())
     );
     assert!(answer.starts_with("HTTP/1.1 413 "), "{answer}");
 }
@@ -852,7 +857,11 @@ async fn a_host_asks_for_rounds_at_its_paths_and_each_runs_one_at_a_time() {
             let again = asked(address, &posted("/poll", &[], b"{}")).await;
             let kept = asked(address, &posted("/housekeep", &[], b"{}")).await;
             let elsewhere = asked(address, &posted("/nowhere", &[], b"{}")).await;
-            let health = asked(address, b"GET /api/healthz HTTP/1.1\r\nHost: x\r\n\r\n").await;
+            let health = asked(
+                address,
+                b"GET /api/healthz?probe=1 HTTP/1.1\r\nHost: x\r\n\r\n",
+            )
+            .await;
             (again, kept, (elsewhere, health))
         };
         let opening = async {
@@ -977,6 +986,6 @@ async fn a_poll_round_steps_the_merge_queues_the_server_runs_after_the_poll_and_
     );
 }
 
-mod status;
-
+mod ended;
 mod root;
+mod status;

@@ -1,13 +1,28 @@
 //! The scheduled rounds a host with no timer of its own asks for over HTTP.
 
-use herald_core::bearer;
+use herald_core::{bearer, media, status};
 use lunarlight_secret::{Secret, same};
+
+use crate::serving::{Answered, replied};
 
 /// The variable naming the secret a request for a round carries, on a host
 /// whose only way in is HTTP.
 pub const ROUND_SECRET: &str = "HERALD_ROUND_SECRET";
 /// What a round that ran is answered with.
-pub const RAN: &str = "the round ran";
+const RAN: &str = "the round ran";
+
+/// The answer to a request for a round that ran.
+#[must_use]
+pub fn ran() -> Answered {
+    ran_as(media::TEXT, RAN)
+}
+
+/// The answer to a host's own timer for a round that ran: `body`, of the
+/// media type `kind`, as the host reads one.
+#[must_use]
+pub fn ran_as(kind: &'static str, body: &str) -> Answered {
+    replied(status::OK, kind, body)
+}
 
 /// A scheduled round a host with no timer of its own asks for over HTTP:
 /// `POST /round/poll`, `/round/report`, `/round/merge` or
@@ -36,15 +51,17 @@ pub fn unasked() -> String {
 }
 
 impl Round {
-    /// The round `path`, under the base, names, where it names one.
+    /// Every round.
+    pub const ALL: [Self; 4] = [Self::Poll, Self::Report, Self::Merge, Self::Housekeep];
+
+    /// Its path under `[server] base`, which a `POST` asks it at.
     #[must_use]
-    pub fn named(method: &str, path: &str) -> Option<Self> {
-        match (method, path) {
-            ("POST", "/round/poll") => Some(Self::Poll),
-            ("POST", "/round/report") => Some(Self::Report),
-            ("POST", "/round/merge") => Some(Self::Merge),
-            ("POST", "/round/housekeep") => Some(Self::Housekeep),
-            _ => None,
+    pub const fn path(self) -> &'static str {
+        match self {
+            Self::Poll => "/round/poll",
+            Self::Report => "/round/report",
+            Self::Merge => "/round/merge",
+            Self::Housekeep => "/round/housekeep",
         }
     }
 
@@ -72,16 +89,16 @@ mod tests {
     }
 
     #[test]
-    fn a_round_is_named_by_its_path_and_only_on_a_post() {
-        assert_eq!(Round::named("POST", "/round/poll"), Some(Round::Poll));
-        assert_eq!(Round::named("POST", "/round/report"), Some(Round::Report));
-        assert_eq!(Round::named("POST", "/round/merge"), Some(Round::Merge));
+    fn each_round_is_asked_at_a_path_of_its_own() {
         assert_eq!(
-            Round::named("POST", "/round/housekeep"),
-            Some(Round::Housekeep)
+            Round::ALL.map(Round::path),
+            [
+                "/round/poll",
+                "/round/report",
+                "/round/merge",
+                "/round/housekeep"
+            ]
         );
-        assert_eq!(Round::named("GET", "/round/poll"), None);
-        assert_eq!(Round::named("POST", "/round/other"), None);
     }
 
     #[test]

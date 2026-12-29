@@ -388,11 +388,17 @@ fn a_handle_is_unmoved_only_while_it_is_the_file_at_its_link_free_path() {
     fs::write(&kept, "kept").unwrap();
     fs::write(&other, "other").unwrap();
     let handle = same_file::Handle::from_path(&kept).unwrap();
-    assert!(crate::unmoved(&handle, &kept));
-    assert!(!crate::unmoved(&handle, &other));
+    assert!(crate::beside::unmoved(&handle, &kept));
+    assert!(!crate::beside::unmoved(&handle, &other));
     let linked = directory.join("linked.md");
     symlink(&kept, &linked).unwrap();
-    assert!(!crate::unmoved(&handle, &linked));
-    assert!(!crate::unmoved(&handle, &directory.join("absent.md")));
-    assert_eq!(crate::opened(&kept).unwrap(), Some("kept".to_owned()));
+    assert!(!crate::beside::unmoved(&handle, &linked));
+    assert!(!crate::beside::unmoved(
+        &handle,
+        &directory.join("absent.md")
+    ));
+    assert_eq!(
+        crate::beside::opened(&kept).unwrap(),
+        Some("kept".to_owned())
+    );
 }

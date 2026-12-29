@@ -2,13 +2,13 @@ use herald_config::{Config, Uses, load};
 use herald_core::{Key, RouteId, Step};
 use herald_flows::{
     Answered, Connected, Did, FollowError, Followed, Handing, Inbound, Job, Outcome, Ports,
-    Serving, Stop, answer, busy, prepare, unplaced, unworked, work,
+    Serving, Stop, busy, prepare, unplaced, unworked, work,
 };
 use herald_ports::{Admitted, Deliveries, Ledger};
 use herald_records::MemoryKeyring;
 use herald_testing::{FakeClock, FakeMacs, FakeSecrets, FakeTimer, FakeVerifier};
 
-use crate::harness::{Failing, Fault, Script, allowed, broken, healthy, keys_in};
+use crate::harness::{Failing, Fault, Script, allowed, answer, broken, healthy, keys_in};
 use crate::inbound::{ANA, ANA_KEY, FOLLOW, activity, at, borrowed, document};
 pub(crate) use signing::{Broken, Signing};
 
@@ -325,20 +325,6 @@ fn health_is_answered_and_every_path_herald_does_not_serve_is_not_found() {
         };
         assert_eq!(allowed(&world.answer(&asked)), Some(takes));
     }
-}
-
-#[test]
-fn every_path_is_served_under_the_base_and_none_outside_it() {
-    let mut world = World::new(Script::default());
-    world.config.server.base = "/tools/herald".to_owned();
-    assert_eq!(
-        said(&world.answer(&get("/tools/herald/healthz"))),
-        (200, "text/plain; charset=utf-8", "herald is up".to_owned())
-    );
-    for outside in ["/healthz", "/tools/heraldry/healthz", "/tools"] {
-        assert_eq!(said(&world.answer(&get(outside))).0, 404, "{outside}");
-    }
-    assert_eq!(said(&world.answer(&get("/tools/herald"))).0, 200);
 }
 
 #[test]
@@ -925,6 +911,7 @@ pub(crate) mod oidc;
 mod owned;
 mod peered;
 mod pushes;
+mod routes;
 mod signing;
 mod status_link;
 mod status_page;

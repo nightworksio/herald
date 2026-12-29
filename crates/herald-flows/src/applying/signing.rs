@@ -37,7 +37,7 @@ pub(super) fn said(unpolled: Unpolled) -> String {
 pub(super) async fn signed_in<T: Timer>(
     rerunner: &dyn Rerunner,
     (web, timer): (&dyn DynHttp, &T),
-    (source, told): (&str, &dyn Fn(SigningIn<'_>)),
+    (source, told): (&str, &(dyn Fn(SigningIn<'_>) + Sync)),
 ) -> Result<OperatorToken, String> {
     let device = rerunner.device(web).await.map_err(said)?;
     told(SigningIn {

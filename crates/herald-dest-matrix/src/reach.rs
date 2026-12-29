@@ -63,7 +63,7 @@ impl Reach for Matrix {
         Some(Box::pin(async move { settled(telling.await) }))
     }
 
-    fn posts<'a>(&'a self, http: &'a dyn DynHttp) -> Box<dyn DynMarkers + 'a> {
+    fn posts<'a>(&'a self, http: &'a dyn DynHttp) -> Box<dyn DynMarkers + Send + 'a> {
         Box::new(MatrixMarkers::new(self, http))
     }
 

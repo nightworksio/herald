@@ -118,14 +118,7 @@ impl<H: Host> Through<H> for Woken {
     }
 }
 
-impl<'o, H: Host + 'o> Composed<'o, H>
-where
-    H: Send,
-    H::Http: Send + 'static,
-    H::Clock: Send + 'static,
-    H::Sql: 'static,
-    H::Kv: 'static,
-{
+impl<'o, H: Host + 'o> Composed<'o, H> {
     /// The merge queue `name`, or every one, read now, a private or
     /// internal repository's entries as `printed` says; nothing is written
     /// and no write credential is read (ADR-0087).

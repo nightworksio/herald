@@ -138,7 +138,7 @@ pub trait Interacts: fmt::Debug + Send + Sync + Itself {
 
     /// What `post`, verified, says to the destination `destination`.
     fn read(&self, _destination: &DestinationName, _post: Post<'_>) -> Read {
-        Read::Missing("such path")
+        Read::Refused("herald reads no such request here".to_owned())
     }
 
     /// Whether it keeps subscriptions as roles it gives members, rather
@@ -323,10 +323,6 @@ pub enum Read {
     Unvouched(String),
     /// A request that could not be read, why; its delivery is released.
     Unread(String),
-    /// A method the path does not take, with the methods it takes.
-    Unmethodical(&'static str),
-    /// A path the endpoint does not serve, named as missing.
-    Missing(&'static str),
 }
 
 /// The secret `named` names, read through `secrets`, where it names one.

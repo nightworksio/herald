@@ -13,6 +13,7 @@ publish.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+herald-app.workspace = true
 herald-compose.workspace = true
 herald-config.workspace = true
 herald-core.workspace = true
@@ -43,7 +44,7 @@ lunarlight-rand = { workspace = true, features = ["system"] }
 lunarlight-store-d1.workspace = true
 lunarlight-store-deno-kv.workspace = true
 lunarlight-store-durable-object.workspace = true
-send_wrapper = { version = "0.6", features = ["futures"] }
+send_wrapper.workspace = true
 wasm-bindgen = "0.2.130"
 wasm-bindgen-futures = "0.4"
 

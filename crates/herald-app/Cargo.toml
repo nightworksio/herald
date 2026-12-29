@@ -1,0 +1,29 @@
+[package]
+name = "herald-app"
+description = "herald as one Moth application: every route its config serves, answered on whatever host it runs on"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+herald-compose.workspace = true
+herald-config.workspace = true
+herald-core.workspace = true
+herald-flows.workspace = true
+http.workspace = true
+lunarlight-moth.workspace = true
+lunarlight-rand.workspace = true
+
+[dev-dependencies]
+herald-ports.workspace = true
+herald-testing.workspace = true
+jiff.workspace = true
+lunarlight-webhook.workspace = true
+pollster.workspace = true
+
+[lints]
+workspace = true

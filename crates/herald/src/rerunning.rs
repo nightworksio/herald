@@ -14,6 +14,7 @@ use herald_config::{Config, Uses};
 use herald_core::Lines;
 use herald_flows::{Applied, Done, Planned, PlansAsked, RerunApplied, SigningIn};
 use herald_native::TokioTimer;
+use send_wrapper::SendWrapper;
 
 use super::output::say;
 use super::queueing::withheld_line;
@@ -140,7 +141,7 @@ pub(crate) async fn rerunning(
         }
         return Ok(DONE);
     }
-    let out = RefCell::new(out);
+    let out = SendWrapper::new(RefCell::new(out));
     let told = |signing: SigningIn<'_>| {
         say(
             *out.borrow_mut(),
@@ -154,7 +155,7 @@ pub(crate) async fn rerunning(
         .rerun_apply((planning, &chosen), &TokioTimer, &told)
         .await
         .map_err(|stop| why(&stop))?;
-    let out = out.into_inner();
+    let out = out.take().into_inner();
     for line in applied_lines(&applied) {
         say(out, &line);
     }

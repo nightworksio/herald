@@ -113,7 +113,7 @@ pub trait Reach: fmt::Debug + Send + Sync + Itself {
     }
 
     /// Its own posts, read back through `http` for their markers.
-    fn posts<'a>(&'a self, http: &'a dyn DynHttp) -> Box<dyn DynMarkers + 'a>;
+    fn posts<'a>(&'a self, http: &'a dyn DynHttp) -> Box<dyn DynMarkers + Send + 'a>;
 
     /// The actor whose followers each announcement is delivered to, where
     /// the destination delivers to followers.
@@ -356,7 +356,7 @@ impl PartialEq for Reached {
 impl Eq for Reached {}
 
 /// One destination's own posts, read back for their markers.
-pub struct Posts<'a>(pub Box<dyn DynMarkers + 'a>);
+pub struct Posts<'a>(pub Box<dyn DynMarkers + Send + 'a>);
 
 impl fmt::Debug for Posts<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -366,11 +366,15 @@ impl fmt::Debug for Posts<'_> {
 
 impl Markers for Posts<'_> {
     async fn entry(&self, key: &Key, marker: &Marker) -> Result<Option<Entry>, MarkersError> {
-        herald_ports::Erased(&*self.0).entry(key, marker).await
+        herald_ports::Erased(&*self.0 as &dyn DynMarkers)
+            .entry(key, marker)
+            .await
     }
 
     async fn threads(&self, route: &Marker) -> Result<Vec<MarkedThread>, MarkersError> {
-        herald_ports::Erased(&*self.0).threads(route).await
+        herald_ports::Erased(&*self.0 as &dyn DynMarkers)
+            .threads(route)
+            .await
     }
 }
 

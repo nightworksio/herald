@@ -684,12 +684,6 @@ impl Interacts for Interacting {
     }
 
     fn read(&self, destination: &DestinationName, post: Post<'_>) -> Read {
-        if !post.path.is_empty() {
-            return Read::Missing("such path");
-        }
-        if post.method != "POST" {
-            return Read::Unmethodical(herald_core::allowed::POST);
-        }
         self.activity(destination, post)
             .unwrap_or_else(|refused| refused)
     }

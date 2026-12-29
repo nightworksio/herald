@@ -377,18 +377,15 @@ fn a_homeserver_asking_after_users_rooms_and_its_ping_is_answered() {
         .status,
         404
     );
-    assert_eq!(
-        matrix(
-            &world,
-            "GET",
-            &at("rooms/#a:matrix.example"),
-            "hs-token",
-            b""
-        )
-        .reply
-        .status,
-        404
+    let room = matrix(
+        &world,
+        "GET",
+        &at("rooms/%23a:matrix.example"),
+        "hs-token",
+        b"",
     );
+    assert_eq!(room.reply.status, 404);
+    assert!(room.reply.body.starts_with(b"{\"errcode\""), "{room:?}");
     assert_eq!(
         matrix(&world, "POST", &at("ping"), "hs-token", b"{}")
             .reply

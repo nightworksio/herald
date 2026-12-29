@@ -199,25 +199,24 @@ test("a body is read no further than one byte past the most herald takes", async
 test("a refusal that asks its sender to wait says how long", async (t) => {
   t.mock.method(console, "warn", () => {});
   const herald = {
-    answer: async () => ({ status: 503, kind: "text/plain", body: new Uint8Array(), retryAfter: 30, refused: "busy" }),
+    answer: async () => ({ status: 503, body: new Uint8Array(), headers: [["retry-after", "30"]], refused: "busy" }),
   };
   const { response } = await answering(herald, {});
   assert.equal(response.status, 503);
   assert.equal(response.headers.get("retry-after"), "30");
 });
 
-test("every other header herald names is carried on the answer", async () => {
+test("every header herald names is carried on the answer, one it names twice both times", async () => {
   const herald = {
     answer: async () => ({
       status: 200,
-      kind: "application/json",
       body: new TextEncoder().encode("{}"),
-      headers: [["etag", '"1.0.20"'], ["signature", "herald=:AA==:"]],
+      headers: [["content-type", "application/json"], ["etag", '"1.0.20"'], ["set-cookie", "a=1"], ["set-cookie", "b=2"]],
     }),
   };
   const { response } = await answering(herald, {});
   assert.equal(response.headers.get("etag"), '"1.0.20"');
-  assert.equal(response.headers.get("signature"), "herald=:AA==:");
+  assert.deepEqual(response.headers.getSetCookie(), ["a=1", "b=2"]);
   assert.equal(response.headers.get("content-type"), "application/json");
 });
 
@@ -312,7 +311,7 @@ test("the config is read from HERALD_CONFIG, or herald.toml where it is unset", 
 test("an answer hands the work it leaves to the host, which logs a failure where it is not told how to wait", async (t) => {
   const herald = (work) => ({
     limits: () => ({ body: 16 }),
-    answer: async (asked) => ({ status: 202, kind: "text/plain", body: asked.body, work }),
+    answer: async (asked) => ({ status: 202, body: asked.body, work }),
   });
   const request = () => new Request("https://herald.example/inbox?a=1", { method: "POST", body: "hi" });
   const waited = [];
@@ -333,7 +332,7 @@ test("an answer hands the work it leaves to the host, which logs a failure where
 test("an answer that wakes the merge queues hands the wake to the host, and none is asked where it does not", async () => {
   const herald = (wake) => ({
     limits: () => ({ body: 16 }),
-    answer: async () => ({ status: 202, kind: "text/plain", body: new Uint8Array(), wake }),
+    answer: async () => ({ status: 202, body: new Uint8Array(), wake }),
   });
   const request = () => new Request("https://herald.example/inbox", { method: "POST", body: "hi" });
   const waited = [];

@@ -86,7 +86,7 @@ impl Reach for Plain {
         false
     }
 
-    fn posts<'a>(&'a self, _: &'a dyn DynHttp) -> Box<dyn DynMarkers + 'a> {
+    fn posts<'a>(&'a self, _: &'a dyn DynHttp) -> Box<dyn DynMarkers + Send + 'a> {
         Box::new(UnreadPosts("plain reads nothing back"))
     }
 }
@@ -137,7 +137,7 @@ impl Reach for Other {
         false
     }
 
-    fn posts<'a>(&'a self, _: &'a dyn DynHttp) -> Box<dyn DynMarkers + 'a> {
+    fn posts<'a>(&'a self, _: &'a dyn DynHttp) -> Box<dyn DynMarkers + Send + 'a> {
         Box::new(Landed)
     }
 }

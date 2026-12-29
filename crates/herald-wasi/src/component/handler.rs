@@ -1,13 +1,12 @@
-use herald_core::status;
 use wasip2::exports::http::incoming_handler::{IncomingRequest, ResponseOutparam};
 use wasip2::http::types::{Fields, IncomingBody, Method, OutgoingBody, OutgoingResponse};
 use wasip2::io::streams::StreamError;
 
-use herald_compose::{HostRequest, told};
-use herald_flows::{Reply, refusal};
+use herald_app::HostRequest;
+use herald_flows::Admission;
+use http::Response;
 
-use super::host::{HELD, WasiHost};
-use super::served::{Started, log_lines};
+use super::served::{Started, unstarted};
 
 const CHUNK: u64 = 64 * 1024;
 
@@ -49,19 +48,20 @@ fn read(incoming: IncomingBody, most: usize) -> Option<Vec<u8>> {
     Some(body)
 }
 
-fn respond(out: ResponseOutparam, reply: &Reply) {
-    let body = &reply.body;
+/// Sends `answered`, with the length of its body but where it has none for a
+/// `HEAD`, `head`: its length is then the one a `GET` is answered with, which
+/// is not known here.
+fn respond(out: ResponseOutparam, answered: &Response<Vec<u8>>, head: bool) {
+    let body = answered.body();
     let headers = Fields::new();
-    let _ = headers.set("content-type", &[reply.kind.as_bytes().to_vec()]);
-    let _ = headers.set("content-length", &[body.len().to_string().into_bytes()]);
-    if let Some(after) = reply.retry_after {
-        let _ = headers.set("retry-after", &[after.to_string().into_bytes()]);
+    if !(head && body.is_empty()) {
+        let _ = headers.set("content-length", &[body.len().to_string().into_bytes()]);
     }
-    for (name, value) in &reply.headers {
-        let _ = headers.append(name, value.as_bytes());
+    for (name, value) in answered.headers() {
+        let _ = headers.append(name.as_str(), value.as_bytes());
     }
     let response = OutgoingResponse::new(headers);
-    let _ = response.set_status_code(reply.status);
+    let _ = response.set_status_code(answered.status().as_u16());
     let Ok(outgoing) = response.body() else {
         return;
     };
@@ -79,10 +79,11 @@ fn respond(out: ResponseOutparam, reply: &Reply) {
 /// Answers `request`, then does the work it leaves.
 pub(super) async fn handled(request: IncomingRequest, out: ResponseOutparam) {
     let method = method_of(&request.method());
+    let head = method == "HEAD";
     let target = request.path_with_query().unwrap_or_else(|| "/".to_owned());
     #[cfg(feature = "conformance")]
     if let Some(reply) = super::conformance::answered(&target).await {
-        respond(out, &reply);
+        respond(out, &reply, head);
         return;
     }
     let mut headers: Vec<(String, String)> = request
@@ -98,34 +99,35 @@ pub(super) async fn handled(request: IncomingRequest, out: ResponseOutparam) {
     {
         headers.push(("host".to_owned(), authority));
     }
-    let host = WasiHost::new(std::env::vars(), HELD);
-    let started = match Started::new(host, method.as_str(), &target).await {
+    let started = match Started::new() {
         Ok(started) => started,
-        Err(reply) => {
-            respond(out, &reply);
+        Err(why) => {
+            respond(out, &unstarted(&why).response, head);
             return;
         }
     };
-    let most = started.body();
-    let Some(body) = request
+    let most = started.app().most_body();
+    let read = request
         .consume()
         .ok()
-        .and_then(|incoming| read(incoming, most))
-    else {
-        let refused = refusal(status::BAD_REQUEST, "its body could not be read");
-        log_lines(started.log(), refused.refused.as_deref().map(told::refused));
-        respond(out, &refused.reply);
-        return;
-    };
+        .and_then(|incoming| read(incoming, most));
+    let broken = read.is_none();
     let asked = HostRequest {
         method,
         target,
         headers,
-        body,
+        body: read.unwrap_or_default(),
+        peer: None,
+        admission: Admission::Once,
     };
-    let (reply, left) = started.answered(&asked).await;
-    respond(out, &reply);
-    if let Some(left) = left {
+    let reached = if broken {
+        started.app().broken(asked).await
+    } else {
+        started.app().reach(asked).await
+    };
+    started.logged(&reached);
+    respond(out, &reached.response, head);
+    if let Some(left) = reached.left {
         started.worked(left).await;
     }
 }

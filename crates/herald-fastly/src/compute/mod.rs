@@ -6,17 +6,16 @@ mod kv;
 #[cfg(test)]
 mod tests;
 
-use fastly::http::Method;
-use fastly::{Request, Response};
-use herald_core::status;
 use std::io::Read as _;
 
-use herald_compose::{Composed, Host as _, HostRequest, Hosting, Log, Told, told};
-use herald_config::{Config, Uses, load};
-use herald_flows::{Answered, Reply, refusal, uncomposed};
+use fastly::{Request, Response};
+use herald_app::{Application, Composing, HostRequest, Lazily, Reached};
+use herald_compose::{Composed, Host as _, Hosting, Log, Told, told};
+use herald_config::{CONFIG, Config, Uses, load};
+use herald_crypto::SystemRandom;
+use herald_flows::Admission;
 use host::{FastlyHost, STORE};
-
-use herald_config::CONFIG;
+use send_wrapper::SendWrapper;
 
 #[expect(
     clippy::print_stderr,
@@ -28,8 +27,9 @@ fn log_lines(log: &Log, told: impl IntoIterator<Item = Told>) {
     }
 }
 
-/// What `request` asks, its body read no further than one byte past `most`.
-fn asked(mut request: Request, most: usize) -> std::io::Result<HostRequest> {
+/// What `request` asks, its body read no further than one byte past `most`,
+/// and whether the body was read.
+fn asked(mut request: Request, most: usize) -> (HostRequest, bool) {
     let method = request.get_method_str().to_owned();
     let target = request.get_url().path().to_owned()
         + &request
@@ -43,18 +43,20 @@ fn asked(mut request: Request, most: usize) -> std::io::Result<HostRequest> {
         .collect();
     let mut body = Vec::new();
     let limit = u64::try_from(most).unwrap_or(u64::MAX).saturating_add(1);
-    request.take_body().take(limit).read_to_end(&mut body)?;
-    Ok(HostRequest {
+    let read = request.take_body().take(limit).read_to_end(&mut body);
+    let asked = HostRequest {
         method,
         target,
         headers,
         body,
-    })
+        peer: None,
+        admission: Admission::Once,
+    };
+    (asked, read.is_ok())
 }
 
-/// The service's host and the config its Config Store holds.
-fn configured() -> Result<(FastlyHost, Config), String> {
-    let host = FastlyHost::new();
+/// The config the Config Store of `host` holds.
+fn configured(host: &FastlyHost) -> Result<Config, String> {
     let text = host
         .item(CONFIG)
         .ok_or_else(|| format!("{CONFIG} is not in the Config Store {STORE}"))?;
@@ -62,93 +64,81 @@ fn configured() -> Result<(FastlyHost, Config), String> {
         host.item(name)
             .ok_or_else(|| format!("{name} is not in the Config Store {STORE}"))
     };
-    let config = load(CONFIG, &text, &read, &herald_compose::kinds())
-        .map_err(|errors| errors.to_string())?;
-    Ok((host, config))
+    load(CONFIG, &text, &read, &herald_compose::kinds()).map_err(|errors| errors.to_string())
 }
 
-fn composed(host: FastlyHost, config: Config) -> Result<Composed<'static, FastlyHost>, String> {
-    let hosting = Hosting::Fastly;
-    pollster::block_on(Composed::new(
-        host,
-        config,
-        hosting,
-        Uses::Serves,
-        hosting.name(),
-    ))
-    .map_err(|error| error.to_string())
+/// herald as the service composes it, from the config it read.
+struct Service {
+    config: Config,
 }
 
-fn send(reply: Reply, head: bool) {
-    let mut response = Response::from_status(reply.status)
-        .with_content_type(reply.kind.parse().unwrap_or(fastly::mime::TEXT_PLAIN));
-    if let Some(after) = reply.retry_after {
-        response.set_header("retry-after", after.to_string());
+impl Composing for Service {
+    type Host = FastlyHost;
+
+    async fn composed(&self) -> Result<Composed<'static, FastlyHost>, String> {
+        let hosting = Hosting::Fastly;
+        let composing = Composed::new(
+            FastlyHost::new(),
+            self.config.clone(),
+            hosting,
+            Uses::Serves,
+            hosting.name(),
+        );
+        SendWrapper::new(composing)
+            .await
+            .map_err(|error| error.to_string())
     }
-    for (name, value) in &reply.headers {
-        response.set_header(name, value);
+}
+
+/// herald's application over `config`.
+fn application(config: &Config) -> Result<Application<Lazily<Service>>, String> {
+    let engine = Lazily::new(Service {
+        config: config.clone(),
+    });
+    Application::new(config, engine, false, SystemRandom).map_err(|error| error.to_string())
+}
+
+/// Sends the response of `reached` to the client.
+fn send(reached: &mut Reached) {
+    let (parts, body) = std::mem::take(&mut reached.response).into_parts();
+    let mut response = Response::from_status(parts.status.as_u16());
+    for (name, value) in &parts.headers {
+        response.append_header(name.as_str(), value.as_bytes());
     }
-    if !head {
-        response.set_body(reply.body);
-    }
+    response.set_body(body);
     response.send_to_client();
-}
-
-/// Sends the refusal `answered`, and logs its reason on `log`.
-fn refused(log: &Log, answered: Answered) {
-    log_lines(log, answered.refused.as_deref().map(told::refused));
-    send(answered.reply, false);
 }
 
 /// Answers the client's request, then does the work it leaves.
 pub(crate) fn serve() {
     let request = Request::from_client();
-    let is_head = request.get_method() == Method::HEAD;
-    let started = configured().and_then(|(host, config)| {
-        let target = request.get_url().path();
-        match uncomposed(request.get_method_str(), target, &config.server.base) {
-            Some(reply) => Ok(Err(reply)),
-            None => composed(host, config).map(Ok),
+    let host = FastlyHost::new();
+    let unconfigured = Log::unconfigured(|name| host.var(name), *host.clock());
+    let app = match configured(&host).and_then(|config| application(&config)) {
+        Ok(app) => app,
+        Err(why) => {
+            let mut reached = Reached::unstarted(&why);
+            log_lines(&unconfigured, reached.told());
+            send(&mut reached);
+            return;
+        }
+    };
+    let (asked, whole) = asked(request, app.most_body());
+    let mut reached = pollster::block_on(async {
+        if whole {
+            app.reach(asked).await
+        } else {
+            app.broken(asked).await
         }
     });
-    let composed = match started {
-        Ok(Ok(composed)) => composed,
-        Ok(Err(reply)) => {
-            send(reply, is_head);
-            return;
-        }
-        Err(error) => {
-            let host = FastlyHost::new();
-            let log = Log::unconfigured(|name| host.var(name), *host.clock());
-            refused(
-                &log,
-                refusal(
-                    status::SERVER_ERROR,
-                    format!("herald could not start: {error}"),
-                ),
-            );
-            return;
-        }
-    };
-    let asked = match asked(request, composed.config().server.body) {
-        Ok(asked) => asked,
-        Err(error) => {
-            refused(
-                composed.log(),
-                refusal(
-                    status::BAD_REQUEST,
-                    format!("its body could not be read: {error}"),
-                ),
-            );
-            return;
-        }
-    };
-    let answer = pollster::block_on(composed.reached(&asked));
-    let log = composed.log();
-    log_lines(log, answer.refused.as_deref().map(told::refused));
-    log_lines(log, answer.said);
-    send(answer.reply, is_head);
-    if let Some(left) = answer.left {
-        log_lines(log, told::worked(&pollster::block_on(composed.work(left))));
+    let composed = app.engine().composed();
+    let log = composed
+        .as_ref()
+        .map_or(&unconfigured, |composed| composed.log());
+    log_lines(log, reached.told());
+    send(&mut reached);
+    if let Some((composed, left)) = composed.zip(reached.left) {
+        let worked = pollster::block_on(composed.work(left));
+        log_lines(composed.log(), told::worked(&worked));
     }
 }

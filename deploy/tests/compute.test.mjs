@@ -251,10 +251,10 @@ test("the component says it is up from its config alone, before it opens a store
     headers: { authorization: `Bearer ${SECRET}` },
   });
   assert.equal(round.status, 500);
-  const head = await raw(8108, "HEAD /round/poll HTTP/1.1\r\nHost: herald.example\r\nConnection: close\r\n\r\n");
+  const head = await raw(8108, "HEAD /healthz HTTP/1.1\r\nHost: herald.example\r\nConnection: close\r\n\r\n");
   const [lines, rest] = head.split("\r\n\r\n");
-  assert.match(lines, /^HTTP\/1\.1 500/);
-  assert.match(lines, /content-length: [1-9]/i);
+  assert.match(lines, /^HTTP\/1\.1 200/);
+  assert.doesNotMatch(lines, /content-length/i);
   assert.equal(rest, "");
 });
 

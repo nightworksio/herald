@@ -8,21 +8,21 @@
 use std::collections::BTreeSet;
 
 use herald_config::Root;
-use herald_core::{allowed, media, status};
+use herald_core::{media, status};
 use herald_pages::{FRONT_HEADERS, Front, IMAGE_HEADERS, Listed};
 use herald_ports::Store;
 use lunarlight_clock::Clock;
 
 use super::actors::actor;
 use super::discovery::{feeds, instance};
-use super::replies::{Answered, LOCATION, headed, missing, replied, text_reply, unmethodical};
+use super::replies::{Answered, LOCATION, headed, missing, replied, text_reply};
 use super::{Inbound, Serving};
 use crate::acting::Found;
 
 mod announced;
 mod archive;
 
-pub(super) use archive::{archived, asked};
+pub(super) use archive::archived;
 
 /// The image `png`, herald's mark or its crab, served alike on every host.
 pub(super) fn pictured(png: &'static [u8]) -> Answered {
@@ -34,13 +34,13 @@ pub(super) async fn rooted<S: Store, C: Clock, G, V, H, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     inbound: &Inbound<'_>,
 ) -> Answered {
-    match (&serving.config.server.root, inbound.method) {
-        (Root::Nothing, _) => missing("such path"),
-        (Root::Redirect(to), "GET") => headed(
+    match &serving.config.server.root {
+        Root::Nothing => missing("such path"),
+        Root::Redirect(to) => headed(
             text_reply(status::SEE_OTHER, "herald answers this address elsewhere"),
             &[(LOCATION, to.as_str())],
         ),
-        (Root::Page { entries }, "GET") => headed(
+        Root::Page { entries } => headed(
             replied(
                 status::OK,
                 media::HTML,
@@ -48,7 +48,6 @@ pub(super) async fn rooted<S: Store, C: Clock, G, V, H, P, K>(
             ),
             &FRONT_HEADERS,
         ),
-        (Root::Page { .. } | Root::Redirect(_), _) => unmethodical(allowed::GET),
     }
 }
 

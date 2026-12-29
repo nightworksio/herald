@@ -12,27 +12,31 @@
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
+use std::pin::pin;
 
+use herald_app::{Application, HostRequest, Reached};
 use herald_aws::{
     ACCESS_KEY_ID, ENDPOINT_URL, Endpoint, REGION, SECRET_ACCESS_KEY, SESSION_TOKEN, Signing,
     Unsigned, base_refused, region_refused, signed,
 };
-use herald_compose::{Composed, Host as _, Hosting, Left, Told};
+use herald_compose::{Answer, Composed, Host as _, Hosting, Left, Told};
 use herald_config::{Config, Uses};
 use herald_core::{Lines, media};
+use herald_crypto::SystemRandom;
 use herald_environment::{EnvSecrets, SystemClock};
-use herald_flows::{Admission, Inbound, Reply};
+use herald_flows::Admission;
 use herald_ports::{Answered as _, Answering as _};
-use herald_server::Heard;
+use herald_server::{Ask, Asks, Heard, Work};
 use jiff::Timestamp;
 use lunarlight_aws::configured;
 use lunarlight_aws::lambda::{PayloadError, RequestPayload, response};
 use lunarlight_aws::secrets::{SERVICE as SECRETS_SERVICE, SERVICE_ID as SECRETS_ID};
 use lunarlight_aws_lambda::{Failure, Given, Next, RequestId, Runtime, Stopped};
 use lunarlight_clock::Clock as _;
-use lunarlight_http::{Headers, Http as _, Method, Request, Response};
+use lunarlight_http::{Http as _, Method, Request, Response};
 use lunarlight_secret::{Secret, SecretText, Secrets as _};
 use serde_json::{Value, json};
+use tokio::sync::mpsc::UnboundedReceiver;
 
 use super::output::Logged;
 use super::serving::heard_lines;
@@ -308,33 +312,21 @@ fn handed(request: &RequestPayload) -> Vec<u8> {
     event.to_string().into_bytes()
 }
 
-/// The response an HTTP API answers for `reply`.
-fn answered(reply: &Reply) -> Response {
-    let mut headers = Headers::new();
-    headers.add("content-type", SecretText::plain(reply.kind));
-    if let Some(after) = reply.retry_after {
-        headers.add("retry-after", SecretText::plain(after.to_string()));
-    }
-    for (name, value) in &reply.headers {
-        headers.set(name, SecretText::plain(value.as_str()));
-    }
-    Response::new(reply.status, headers, reply.body.clone())
-}
-
-/// What an HTTP API answers for `reply`, as payload 2.0 writes it.
+/// What an HTTP API answers for `answered`, as payload 2.0 writes it.
 ///
 /// # Errors
 ///
 /// Where its status is not one Lambda answers with.
-pub(crate) fn replied(reply: &Reply) -> Result<SecretText, Failure> {
-    response(&answered(reply))
+pub(crate) fn replied(answered: http::Response<Vec<u8>>) -> Result<SecretText, Failure> {
+    response(&Response::from(answered))
         .map_err(|error| Failure::new(Failure::UNWRITABLE_RESPONSE, error.to_string()))
 }
 
-/// The function: herald composed on the native host, and the runtime API
-/// it takes invocations from.
+/// The function: herald composed on the native host, its application, and
+/// the runtime API it takes invocations from.
 struct Function<'a, 'o> {
     composed: Composed<'a, Native<'a>>,
+    app: Application<Asks>,
     runtime: Connection,
     lambda: Runtime,
     handing: Option<(Handing, Connection)>,
@@ -373,15 +365,16 @@ impl Function<'_, '_> {
     }
 
     /// Every invocation taken from the runtime API and answered, until the
-    /// runtime API cannot be reached or answers with an error of its own.
-    async fn run(self) -> u8 {
+    /// runtime API cannot be reached or answers with an error of its own,
+    /// what the application asks for taken from `asked`.
+    async fn run(self, mut asked: UnboundedReceiver<Ask>) -> u8 {
         loop {
             let (id, answered) = match self
                 .lambda
                 .invoked(self.runtime.send(self.lambda.next()).await)
             {
                 Next::Invoked(invocation) => {
-                    let answered = Box::pin(self.invoked(invocation.event())).await;
+                    let answered = Box::pin(self.invoked(invocation.event(), &mut asked)).await;
                     if let Err(failure) = &answered {
                         self.log(&Told::error(failure.message()));
                     }
@@ -405,8 +398,64 @@ impl Function<'_, '_> {
         }
     }
 
+    /// What the application answers `request`, its delivery admitted as
+    /// `admission` says, each thing it asks for done here.
+    async fn reached(
+        &self,
+        request: &RequestPayload,
+        admission: Admission,
+        asked: &mut UnboundedReceiver<Ask>,
+    ) -> Reached {
+        let query = request
+            .query()
+            .map_or_else(String::new, |query| format!("?{query}"));
+        let mut reaching = pin!(
+            self.app.reach(HostRequest {
+                method: request.method().to_owned(),
+                target: format!("{}{query}", request.path()),
+                headers: request
+                    .headers()
+                    .iter()
+                    .map(|(name, value)| (name.clone(), value.expose().to_string()))
+                    .collect(),
+                body: request.body().to_vec(),
+                peer: None,
+                admission,
+            })
+        );
+        loop {
+            tokio::select! {
+                reached = &mut reaching => return reached,
+                Some(ask) = asked.recv() => {
+                    let answer = Box::pin(self.asked(ask.work)).await;
+                    drop(ask.answer.send(answer));
+                }
+            }
+        }
+    }
+
+    /// What herald answers `work`.
+    async fn asked(&self, work: Work) -> Answer {
+        match work {
+            Work::Request(asked) => {
+                asked
+                    .through(async |by, inbound| {
+                        self.composed.answer(by, inbound, asked.admission).await
+                    })
+                    .await
+            }
+            Work::Round(round, authorization) => {
+                self.composed.round(round, authorization.as_deref()).await
+            }
+        }
+    }
+
     /// What the function answers `event`.
-    async fn invoked(&self, event: &[u8]) -> Result<SecretText, Failure> {
+    async fn invoked(
+        &self,
+        event: &[u8],
+        asked: &mut UnboundedReceiver<Ask>,
+    ) -> Result<SecretText, Failure> {
         let composed = &self.composed;
         let request = match RequestPayload::read(event) {
             Ok(request) => Some(request),
@@ -418,30 +467,14 @@ impl Function<'_, '_> {
         let event: Value = serde_json::from_slice(event).unwrap_or_default();
         if let Some(request) = request {
             let handed = event.get("herald").and_then(Value::as_str) == Some(WORK);
-            let pairs: Vec<(String, String)> = request
-                .headers()
-                .iter()
-                .map(|(name, value)| (name.clone(), value.expose().to_string()))
-                .collect();
-            let headers: Vec<(&str, &str)> = pairs
-                .iter()
-                .map(|(name, value)| (name.as_str(), value.as_str()))
-                .collect();
-            let inbound = Inbound {
-                method: request.method(),
-                path: request.path(),
-                query: request.query(),
-                headers: &headers,
-                body: request.body(),
-                peer: None,
-            };
             if handed {
-                if let Some(left) = composed.answer(&inbound, Admission::Again).await.left {
+                let again = self.reached(&request, Admission::Again, asked).await;
+                if let Some(left) = again.left {
                     self.heard(Heard::Worked(Box::pin(composed.work(left)).await));
                 }
                 return Ok(SecretText::plain("{}"));
             }
-            let answered = composed.answer(&inbound, Admission::Once).await;
+            let answered = self.reached(&request, Admission::Once, asked).await;
             if let Some(reason) = answered.refused {
                 self.heard(Heard::Refused(reason));
             }
@@ -449,7 +482,7 @@ impl Function<'_, '_> {
             if let Some(left) = answered.left {
                 Box::pin(self.leave(left, &request)).await;
             }
-            return replied(&answered.reply);
+            return replied(answered.response);
         }
         let scheduled = matches!(
             event.get("source").and_then(Value::as_str),
@@ -522,6 +555,9 @@ pub(crate) async fn lambda(
     };
     let native = Native::new(vars, connect).holding(held);
     let composed = Composed::new(native, config, hosting, Uses::Serves, hosting.name()).await?;
+    let (asks, asked) = Asks::new();
+    let app = Application::new(composed.config(), asks, composed.keeps(), SystemRandom)
+        .map_err(|error| error.to_string())?;
     let (handing, unhanded) = match Handing::read(vars).await {
         Ok(handing) => {
             let http = connect.reach(handing.endpoint.url())?;
@@ -532,6 +568,7 @@ pub(crate) async fn lambda(
     };
     let function = Function {
         composed,
+        app,
         runtime,
         lambda,
         handing,
@@ -542,7 +579,7 @@ pub(crate) async fn lambda(
             "{unhanded}, so the work a request leaves is done before the next request is taken rather than handed to the function again"
         )));
     }
-    Ok(Box::pin(function.run()).await)
+    Ok(Box::pin(function.run(asked)).await)
 }
 
 #[cfg(test)]

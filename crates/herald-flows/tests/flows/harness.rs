@@ -24,8 +24,10 @@ mod pending;
 mod pulls;
 mod recalls;
 mod refusing;
+mod routed;
 mod script;
 
+pub(crate) use routed::answer;
 pub(crate) use script::{Script, UNCONNECTED};
 
 /// The methods a 405 `answered` names in its `Allow` header, where it is

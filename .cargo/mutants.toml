@@ -5,7 +5,7 @@ exclude_globs = [
     "crates/*/examples/**",
     # A component's and a service's wire handling is proven end to end on its host
     # by deploy/tests/compute.test.mjs, which cargo-mutants has no way to run. What
-    # they decide lives in herald-compose, whose tests judge it.
+    # they decide lives in herald-app and herald-compose, whose tests judge it.
     "crates/herald-wasi/src/component/handler.rs",
     "crates/herald-wasi/src/component/served.rs",
     "crates/herald-wasi/src/component/spin.rs",

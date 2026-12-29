@@ -19,7 +19,8 @@ use herald_ports::{Answered as _, Answering as _, Positions, Store};
 use jiff::Timestamp;
 use lunarlight_clock::{Clock, Timer};
 use lunarlight_http::{Http, HttpError, Response};
-use lunarlight_socket::{Handshake, Received, WebSocket, WebSockets};
+use lunarlight_socket::{DynWebSocket, Handshake, Received, WebSocket, WebSockets};
+use send_wrapper::SendWrapper;
 
 use crate::command_answers::{
     completed, deferral, press_deferral, replied, unanswerable, unlisted,
@@ -44,18 +45,30 @@ fn handshake(url: String) -> Handshake {
     Handshake::new(url).at_most(SESSION_MESSAGE_MOST)
 }
 
+/// The socket `handshake` opens through `sockets`, which only the thread
+/// that opened it uses: Lunarlight's port boxes a socket that says nothing of
+/// another.
+async fn opened<So: WebSockets>(
+    sockets: &So,
+    handshake: Handshake,
+) -> Result<SendWrapper<Box<dyn DynWebSocket>>, HttpError> {
+    SendWrapper::new(sockets.open(handshake))
+        .await
+        .map(SendWrapper::new)
+}
+
 /// What a session does as it takes commands up: deferring each and handing
 /// on its work, and sending completions.
-type Taking<'a> = FuturesUnordered<Pin<Box<dyn Future<Output = ()> + 'a>>>;
+type Taking<'a> = FuturesUnordered<Pin<Box<dyn Future<Output = ()> + Send + 'a>>>;
 
 /// A beat falling due.
 type Due<'a> = Pin<Box<dyn Future<Output = ()> + Send + 'a>>;
 
 /// Where a session hands the work of the commands it takes up, and where it
 /// says what it came to.
-pub trait Taker {
+pub trait Taker: Sync {
     /// A place held for one command's work.
-    type Place;
+    type Place: Send;
 
     /// A place for one more command's work, or none where there is no
     /// room for it.
@@ -155,7 +168,11 @@ impl<'s, 'a, S, C, G, V, H, P, K, T, Ti> Sessions<'s, 'a, S, C, G, V, H, P, K, T
 where
     S: Store,
     C: Clock,
+    G: Sync,
+    V: Sync,
     H: Http,
+    P: Sync,
+    K: Sync,
     T: Taker,
     Ti: Timer,
 {
@@ -284,7 +301,7 @@ where
     /// Every session the destinations hold, opened through `sockets`, until
     /// each stops.
     pub async fn held<So: WebSockets>(&self, sockets: &So) {
-        let mut sessions: FuturesUnordered<Pin<Box<dyn Future<Output = ()> + '_>>> =
+        let mut sessions: FuturesUnordered<Pin<Box<dyn Future<Output = ()> + Send + '_>>> =
             FuturesUnordered::new();
         for (name, interacting, http, opening) in self.serving.connected.interactions() {
             if let Some(session) = interacting.session() {
@@ -359,7 +376,7 @@ where
                 }
             };
             let socket = match url {
-                Ok(url) => meanwhile(&mut taking, sockets.open(handshake(url)))
+                Ok(url) => meanwhile(&mut taking, opened(sockets, handshake(url)))
                     .await
                     .map_err(|error| error.to_string()),
                 Err(trouble) => Err(trouble),
@@ -374,7 +391,7 @@ where
                     let stopped = self
                         .heard(
                             &heard,
-                            &mut socket,
+                            &mut *socket,
                             &mut *session,
                             &mut backoff,
                             &mut taking,

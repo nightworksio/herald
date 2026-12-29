@@ -162,7 +162,9 @@ fn a_worker_serves_its_store_to_a_store_token_alone_and_none_where_it_holds_none
             body: &body,
             peer: None,
         };
-        let answered = pollster::block_on(composed.answer(&inbound, Admission::Once));
+        let answered =
+            pollster::block_on(composed.answer((Route::Store, &[]), &inbound, Admission::Once));
+        assert_eq!(composed.keeps(), answered.reply.status == 200);
         (composed.host().asked(), answered.reply.status)
     };
     assert_eq!(

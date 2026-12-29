@@ -4,13 +4,13 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use herald_config::{Config, Uses, Work};
-use herald_core::{Board, Lines, Printed, RouteId, RunKind, status};
+use herald_core::{Board, Lines, Printed, RouteId, RunKind};
 use herald_flows::{
     Admission, Budget, Connected, Entries, Handing, Housekept, Inbound, Job, Keys, Missed,
-    Orphaned, Place, Ports, Presses, Publishing, Recorded, RefusalCounts, Requests, Room, Round,
+    Orphaned, Place, Ports, Presses, Publishing, Recorded, RefusalCounts, Requests, Room, Route,
     Running, Serving, Sessions, Stop, Swept, Taker, Wake, Worked, answer, entries_kept,
-    housekeep_announcing, orphans, orphans_cleared, poll_heard, prepare, publish, queue, refusal,
-    report, stood, unplaced, work,
+    housekeep_announcing, orphans, orphans_cleared, poll_heard, prepare, publish, queue, report,
+    stood, unplaced, work,
 };
 use herald_kinds::{GITHUB_REPOSITORY, Opened};
 use herald_ports::{Base, Heard, Keyring, Outbound, Store};
@@ -122,14 +122,7 @@ impl Keeping {
     }
 }
 
-impl<'o, H: Host + 'o> Composed<'o, H>
-where
-    H: Send,
-    H::Http: Send + 'static,
-    H::Clock: Send + 'static,
-    H::Sql: 'static,
-    H::Kv: 'static,
-{
+impl<'o, H: Host + 'o> Composed<'o, H> {
     /// `config`, as the host `hosting` describes reads it, composed on
     /// `host`, keeping its records in a store of a kind it keeps records in,
     /// its own where `[layers.<host>]` names one, reading the secrets
@@ -308,10 +301,7 @@ fn spared(
 /// # Errors
 ///
 /// Where a variable names no level or format.
-fn logged<H: Host>(host: &H, config: &Config, scrubber: Learned) -> Result<(Log, Heard), String>
-where
-    H::Clock: Send + 'static,
-{
+fn logged<H: Host>(host: &H, config: &Config, scrubber: Learned) -> Result<(Log, Heard), String> {
     let log = Log::of(
         &config.log,
         |name| host.var(name),
@@ -406,30 +396,18 @@ impl<'o, H: Host + 'o> Composed<'o, H> {
         }
     }
 
-    /// The reply to `inbound`, and the work it leaves, its delivery admitted
-    /// as `admission` says; a round it asks for with the round secret is
-    /// run.
-    pub async fn answer(&self, inbound: &Inbound<'_>, admission: Admission) -> Answer
-    where
-        H: Send,
-    {
-        if let Some(round) = herald_flows::under(&self.config.server.base, inbound.path)
-            .and_then(|path| Round::named(inbound.method, path))
-        {
-            return self.round(round, inbound.header("authorization")).await;
-        }
-        if inbound.body.len() > self.config.server.body {
-            return refusal(
-                status::CONTENT_TOO_LARGE,
-                format!(
-                    "its body is larger than [server] body, {} bytes",
-                    self.config.server.body
-                ),
-            )
-            .into();
-        }
+    /// The reply to `inbound`, which came by the route `by` names, its path
+    /// naming what `by` holds beside it, and the work it leaves, its
+    /// delivery admitted as `admission` says.
+    pub async fn answer(
+        &self,
+        by: (Route, &[&str]),
+        inbound: &Inbound<'_>,
+        admission: Admission,
+    ) -> Answer {
         let started = self.started();
         let answering = Answering {
+            by,
             inbound,
             room: &self.room,
             from: started.from,
@@ -444,6 +422,12 @@ impl<'o, H: Host + 'o> Composed<'o, H> {
         answer
     }
 
+    /// Whether it keeps the database of its store itself, which it then
+    /// serves (ADR-0119).
+    pub const fn keeps(&self) -> bool {
+        self.served.is_some()
+    }
+
     /// A place for one more piece of work, where `[server] jobs` leaves one.
     #[must_use]
     pub fn place(&self) -> Option<Place> {
@@ -453,10 +437,7 @@ impl<'o, H: Host + 'o> Composed<'o, H> {
     /// The work `left` done, its place given up after: no send starts once
     /// the host's limits leave less than their spare, and the next run
     /// sends what is left.
-    pub async fn work(&self, left: Left) -> Worked
-    where
-        H: Send,
-    {
+    pub async fn work(&self, left: Left) -> Worked {
         let Left { job, place, from } = left;
         let started = Started {
             from: from.unwrap_or_else(|| self.made.load(Ordering::Relaxed)),
@@ -551,7 +532,7 @@ impl<'o, H: Host + 'o> Composed<'o, H> {
     /// [`Composed::poll`], each sweep heard by `heard` as soon as it is
     /// done (ADR-0133); a failed one once the round is over, with how many
     /// polls of its source in a row failed as kept then (ADR-0125).
-    pub async fn poll_heard<F: Fn(&Swept)>(&self, heard: &F) -> Vec<Swept> {
+    pub async fn poll_heard<F: Fn(&Swept) + Sync>(&self, heard: &F) -> Vec<Swept> {
         let Some(_running) = Running::start(&self.polling) else {
             return Vec::new();
         };
@@ -680,16 +661,16 @@ struct Started {
 
 /// Work done through a composed herald: over its store, with the keys it
 /// checks activities with, its leases taken under a run name of its own.
-pub trait Through<H: Host> {
+pub trait Through<H: Host>: Send {
     /// What the work did.
-    type Done;
+    type Done: Send;
 
     /// The work done through `serving`, taking leases under `run`.
     fn through<S: Store, K: Keyring>(
         self,
         serving: &ServingOn<'_, H, S, K>,
         run: &str,
-    ) -> impl Future<Output = Self::Done>;
+    ) -> impl Future<Output = Self::Done> + Send;
 }
 
 struct Keying<'c, 'm, H: Host, W> {
@@ -774,6 +755,7 @@ impl<H: Host, W: Through<H>> Keying<'_, '_, H, W> {
 }
 
 struct Answering<'i, 'a> {
+    by: (Route, &'i [&'i str]),
     inbound: &'i Inbound<'a>,
     room: &'i Room,
     from: usize,
@@ -787,7 +769,7 @@ impl<H: Host> Through<H> for Answering<'_, '_> {
         serving: &ServingOn<'_, H, S, K>,
         _: &str,
     ) -> Answer {
-        let mut answered = answer(serving, self.inbound).await;
+        let mut answered = answer(serving, self.by, self.inbound).await;
         let Some(job) = answered.job.take() else {
             return answered.into();
         };
@@ -821,7 +803,7 @@ impl<H: Host> Through<H> for Working {
 
 struct Polling<'h, F>(&'h F);
 
-impl<H: Host, F: Fn(&Swept)> Through<H> for Polling<'_, F> {
+impl<H: Host, F: Fn(&Swept) + Sync> Through<H> for Polling<'_, F> {
     type Done = Vec<Swept>;
 
     async fn through<S: Store, K: Keyring>(

@@ -198,11 +198,8 @@ fn a_page_no_feed_or_host_serves_is_missing_and_still_signed() {
     for (path, query, host) in [
         ("/v1/feeds/releases", Some("before=x"), "herald.example"),
         ("/v1/feeds/nowhere", None, "herald.example"),
-        ("/v1/feeds/%zz", None, "herald.example"),
         ("/v1/feeds/discord", None, "herald.example"),
         ("/v1/feeds/releases", None, "other.example"),
-        ("/v1", None, "herald.example"),
-        ("/v1/other", None, "herald.example"),
     ] {
         let headers = [("Host", host)];
         let inbound = Inbound {
@@ -224,7 +221,9 @@ fn a_page_no_feed_or_host_serves_is_missing_and_still_signed() {
         components.extend(request_parts());
         assert_eq!(signed_over(&answered, &inbound, &url), components, "{path}");
     }
-    assert_eq!(world.answer(&get("/v1x")).reply.status, 404);
+    for path in ["/v1x", "/v1", "/v1/other", "/v1/feeds/%zz"] {
+        assert_eq!(world.answer(&get(path)), herald_flows::unrouted(), "{path}");
+    }
     let posted = Inbound {
         method: "POST",
         ..get("/v1/feeds/releases")
@@ -245,7 +244,7 @@ fn a_feed_the_store_cannot_read_is_not_served() {
 fn an_answer_that_cannot_be_signed_is_refused() {
     let unhosted = Inbound {
         headers: &[("Host", "not a host")],
-        ..get("/v1/other")
+        ..get("/v1/feeds/nowhere")
     };
     let answered = world().answer(&unhosted);
     assert_eq!(answered.reply.status, 500);
@@ -266,7 +265,7 @@ fn an_answer_that_cannot_be_signed_is_refused() {
         )
         .unwrap();
         let world = World::with(unfed, Script::default());
-        let answered = world.answer(&get("/v1/other"));
+        let answered = world.answer(&get("/v1/feeds/nowhere"));
         assert_eq!(answered.reply.status, 500, "{key}");
         assert_eq!(
             answered.refused,

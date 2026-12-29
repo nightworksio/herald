@@ -258,7 +258,8 @@ fn a_webhook_wakes_a_worker_s_alarm_in_place_of_the_work_it_leaves_elsewhere() {
         host.secrets = host.secrets.with("HOOK", "hook");
         let composed =
             pollster::block_on(Composed::new(host, config, hosting, Uses::Serves, "test")).unwrap();
-        let answer = pollster::block_on(composed.answer(&inbound, Admission::Once));
+        let by = (Route::Hook, ["gate"].as_slice());
+        let answer = pollster::block_on(composed.answer(by, &inbound, Admission::Once));
         assert_eq!(
             (answer.reply.status, answer.wake, answer.left.is_some()),
             woken,

@@ -30,7 +30,7 @@ impl Opening for Bare {
         &self.secrets
     }
 
-    fn clock(&self) -> Box<dyn Clock> {
+    fn clock(&self) -> Box<dyn Clock + Send> {
         Box::new(FakeClock::at(Timestamp::UNIX_EPOCH))
     }
 
@@ -38,14 +38,16 @@ impl Opening for Bare {
         "nonce".to_owned()
     }
 
-    fn sql<'a>(&'a self, _: SqlAt<'a>) -> Local<'a, Result<Box<dyn DynSql>, String>> {
+    fn sql<'a>(&'a self, _: SqlAt<'a>) -> Local<'a, Result<Box<dyn DynSql + Send>, String>> {
         Box::pin(ready(Ok(
-            Box::new(ScriptedSql::default()) as Box<dyn DynSql>
+            Box::new(ScriptedSql::default()) as Box<dyn DynSql + Send>
         )))
     }
 
-    fn kv<'a>(&'a self, _: KvAt<'a>) -> Local<'a, Result<Box<dyn DynKv>, String>> {
-        Box::pin(ready(Ok(Box::new(FakeKv::default()) as Box<dyn DynKv>)))
+    fn kv<'a>(&'a self, _: KvAt<'a>) -> Local<'a, Result<Box<dyn DynKv + Send>, String>> {
+        Box::pin(ready(Ok(
+            Box::new(FakeKv::default()) as Box<dyn DynKv + Send>
+        )))
     }
 }
 

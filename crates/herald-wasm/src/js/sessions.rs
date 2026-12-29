@@ -1,5 +1,5 @@
 use std::future::Future;
-use std::rc::Rc;
+use std::sync::Arc;
 use std::time::Duration;
 
 use herald_compose::{Composed, Left, SocketReach, Told, told};
@@ -80,7 +80,7 @@ impl Timer for JsTimer {
 /// Where the sessions hand each command's work: done on the host's event
 /// loop, at most so many at once.
 pub(crate) struct JsTaker {
-    pub(crate) composed: Rc<Composed<'static, JsHost>>,
+    pub(crate) composed: Arc<Composed<'static, JsHost>>,
 }
 
 impl Taker for JsTaker {
@@ -91,7 +91,7 @@ impl Taker for JsTaker {
     }
 
     fn fill(&self, place: Place, job: Job) {
-        let composed = Rc::clone(&self.composed);
+        let composed = Arc::clone(&self.composed);
         spawn_local(async move {
             let worked = told::worked(&composed.work(Left::new(job, place)).await);
             for line in composed.log().lines(worked) {

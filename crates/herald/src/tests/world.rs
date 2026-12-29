@@ -402,6 +402,11 @@ title = "📦 {{ event.project }} {{ event.attributes.version }}"
 file = "body.md"
 "#;
 
+/// [`CONFIG`], its server under `/` and `base`.
+pub(super) fn based(base: &str) -> String {
+    CONFIG.replace("[store]", &format!("[server]\nbase = \"/{base}\"\n[store]"))
+}
+
 pub(super) struct Setup {
     pub(super) directory: tempfile::TempDir,
     pub(super) vars: BTreeMap<String, String>,
