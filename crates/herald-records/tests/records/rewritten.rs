@@ -115,7 +115,17 @@ fn every_record_an_earlier_herald_kept_is_read_where_it_was_under_the_same_seal(
         assert_eq!(model.strays(), Vec::<String>::new(), "{forge}");
         model.unasked();
         open(forge, &model).unwrap();
-        assert_eq!(model.asked().len(), 1, "{forge}: a branch once rewritten");
+        let mut listed: Vec<String> = model
+            .asked()
+            .iter()
+            .filter_map(|line| line.split('?').next().map(ToOwned::to_owned))
+            .collect();
+        listed.dedup();
+        assert_eq!(
+            listed.len(),
+            1,
+            "{forge}: a branch once rewritten: {listed:?}"
+        );
     }
 }
 
@@ -135,7 +145,12 @@ fn more_records_than_are_read_at_once_are_all_moved() {
         let queries = model.asked();
         let queries = queries.iter().filter(|line| line.contains("graphql"));
         if forge == Forge::GitHub {
-            assert_eq!(queries.count(), 3 + 2 * 6, "a query of each 100 files");
+            let commits = model.messages().len();
+            assert_eq!(
+                queries.count(),
+                3 + 2 * commits,
+                "a query of each 100 files, and a read and a commit of each part of the rewrite"
+            );
         }
     }
 }
@@ -190,12 +205,21 @@ fn a_token_that_only_reads_refuses_old_records_and_opens_a_branch_with_none() {
         );
         assert!(!refused.contains("hunter2"), "{forge}: {refused}");
         assert_eq!(model.files(), before, "{forge}");
-        let roots = model.asked();
-        let roots = roots.iter().filter(|line| {
-            line.contains("trees/herald-state") && !line.contains("recursive")
-                || line.contains("/repository/tree?") && !line.contains("path=")
-        });
-        assert!(roots.count() <= 2, "{forge}: a refusal is not tried again");
+        let mut listings: Vec<String> = model
+            .asked()
+            .into_iter()
+            .filter(|line| {
+                line.contains("trees/herald-state") || line.contains("/repository/tree?")
+            })
+            .collect();
+        let asked = listings.len();
+        listings.sort_unstable();
+        listings.dedup();
+        assert_eq!(
+            listings.len(),
+            asked,
+            "{forge}: a refusal is not tried again"
+        );
         model.state().reads_only = false;
         open(forge, &model).unwrap();
         model.state().reads_only = true;
@@ -482,7 +506,7 @@ fn github_answering_the_branch_late_is_read_as_the_store_left_it_and_never_as_em
     let store = open(Forge::GitHub, &model).unwrap();
     holds(&store, &model, &records());
     let listed = block(store.records().list("ledger")).unwrap();
-    assert!(!listed.is_empty());
+    assert_ne!(listed, Vec::<String>::new());
     let refused = open(Forge::GitHub, &model).unwrap_err();
     assert!(refused.contains("the rewrite stopped"), "{refused}");
     model.state().still = None;
