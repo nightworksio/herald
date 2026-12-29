@@ -5,6 +5,7 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::future::ready;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use herald_core::RouteId;
 use herald_kinds::{
@@ -33,6 +34,7 @@ struct Host {
     model: Model,
     vars: BTreeMap<&'static str, &'static str>,
     secrets: FakeSecrets,
+    nonces: AtomicU64,
 }
 
 impl Host {
@@ -43,6 +45,7 @@ impl Host {
             secrets: FakeSecrets::default()
                 .with(TOKEN, "hunter2")
                 .with(GITHUB_TOKEN, "hunter2"),
+            nonces: AtomicU64::new(0),
         }
     }
 }
@@ -65,7 +68,7 @@ impl Opening for Host {
     }
 
     fn nonce(&self) -> String {
-        "nonce".to_owned()
+        self.nonces.fetch_add(1, Ordering::Relaxed).to_string()
     }
 
     fn random(&self) -> Box<dyn Random + Send> {
