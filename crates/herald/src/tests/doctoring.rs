@@ -2,6 +2,7 @@ use herald_compose::Hosting;
 use serde_json::{Value, json};
 
 use super::setup_queue::DEFAULTS;
+use super::world::forge::Holds;
 use super::world::*;
 use crate::*;
 
@@ -578,7 +579,8 @@ fn post_sends_one_test_message_per_route_and_keeps_no_record() {
         run.out
     );
     let state = world.state.lock().unwrap();
-    assert!(state.files.is_empty(), "{:?}", state.files);
+    let files = state.branch.0.files();
+    assert!(files.is_empty(), "{files:?}");
     drop(state);
     let mut refused = asked.to_vec();
     refused.push((
@@ -649,7 +651,7 @@ fn online_doctor_says_where_the_store_does_not_keep_an_app_s_tokens() {
     let world = World::default();
     {
         let mut state = world.state.lock().unwrap();
-        state.branch = true;
+        state.branch.0.state().holds = Holds::Branch;
         state.forge.insert(
             "/repos/cli/cli/installation".to_owned(),
             (200, r#"{"id":42}"#.to_owned()),
@@ -682,9 +684,11 @@ fn online_doctor_says_where_the_store_does_not_keep_an_app_s_tokens() {
             .state
             .lock()
             .unwrap()
-            .files
+            .branch
+            .0
+            .files()
             .keys()
-            .any(|file| file.starts_with("tokens/"))
+            .any(|file| file.starts_with("_tokens/"))
     );
     kept.vars.remove("HERALD_STORE_KEY");
     let unopened = herald(&kept, &world, &["doctor", "--online"]);
@@ -709,7 +713,7 @@ fn doctor_names_each_signed_peer_and_the_keys_it_handed_over_to() {
     use super::peers::{NEWER, OLDER};
     let mut setup = setup(&format!("{CONFIG}{}", signed()));
     let world = World::default();
-    world.state.lock().unwrap().branch = true;
+    world.state.lock().unwrap().branch.0.state().holds = Holds::Branch;
     let offline = herald(&setup, &world, &["doctor"]);
     assert!(
         offline

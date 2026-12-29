@@ -15,6 +15,12 @@ struct Sealed {
     seal: String,
 }
 
+/// Whether `bytes` have the shape of a sealed record, whatever key sealed
+/// it: a record another key sealed is one herald kept.
+pub(crate) fn sealing(bytes: &[u8]) -> bool {
+    serde_json::from_slice::<Sealed>(bytes).is_ok()
+}
+
 /// The key a store seals every record with (ADR-0005): an HMAC-SHA256 over
 /// the record's path and bytes, so a record written by anyone without the
 /// key, or moved to another path, reads as corrupt.
@@ -79,6 +85,21 @@ mod tests {
 
     fn seal(key: &str) -> Seal {
         Seal::new(Secret::named("HERALD_STORE_KEY", key))
+    }
+
+    #[test]
+    fn what_any_key_sealed_has_the_shape_of_a_sealed_record_and_nothing_else_does() {
+        assert!(sealing(&seal("any").sealed("ledger/a.json", b"{}")));
+        assert!(sealing(br#"{"record":"{}","seal":"not base64!"}"#));
+        for other in [
+            &b""[..],
+            b"[]",
+            b"{\"version\":1}",
+            br#"{"record":"{}"}"#,
+            br#"{"record":"{}","seal":"","more":1}"#,
+        ] {
+            assert!(!sealing(other), "{}", String::from_utf8_lossy(other));
+        }
     }
 
     #[test]

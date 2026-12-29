@@ -13,6 +13,7 @@ use jiff::Timestamp;
 use lunarlight_clock::Clock;
 use lunarlight_crypto::Signer;
 use lunarlight_http::{DynHttp, Http};
+use lunarlight_rand::Random;
 use lunarlight_redact::Learned;
 use lunarlight_secret::{DynSecrets, Secret, SecretError, Secrets};
 use lunarlight_store::{DynKv, DynSql};
@@ -213,6 +214,10 @@ impl<H: Host> Opening for Opener<H> {
 
     fn nonce(&self) -> String {
         self.host.nonce()
+    }
+
+    fn random(&self) -> Box<dyn Random + Send> {
+        Box::new(self.host.signer().clone())
     }
 
     fn sql<'a>(&'a self, at: SqlAt<'a>) -> Local<'a, Result<Box<dyn DynSql + Send>, String>> {

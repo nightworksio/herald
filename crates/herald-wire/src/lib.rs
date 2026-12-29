@@ -5,6 +5,7 @@
 //! which their stores share too, and the OCI Distribution API a registry
 //! serves.
 
+pub mod api;
 pub mod back;
 mod error;
 pub mod flow;

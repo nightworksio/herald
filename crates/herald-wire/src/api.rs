@@ -1,0 +1,70 @@
+//! A forge's API, as herald's sources and stores reach it through
+//! Lunarlight's client (ADR-0149).
+
+use herald_core::itself::USER_AGENT;
+use lunarlight_forge::{Api, Error, Forge, Limits, Token};
+
+/// `forge`'s API at `base`, asked as herald with `token` where there is one,
+/// each answer read within `limits`.
+///
+/// # Errors
+///
+/// Where `base` is no address it can be asked at, or no header carries
+/// `token`.
+pub fn at(forge: Forge, base: &str, token: Option<Token>, limits: Limits) -> Result<Api, Error> {
+    let asked = Api::at_allowing_http(forge, base)?
+        .identified(USER_AGENT)
+        .limits(limits);
+    match token {
+        Some(token) => asked.token(token),
+        None => Ok(asked),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use herald_testing::ScriptedHttp;
+    use lunarlight_forge::{Kind, run};
+    use lunarlight_secret::Secret;
+
+    use super::*;
+
+    const API: &str = "http://forge.example/api/v1/";
+
+    fn asked(token: Option<Token>) -> Result<String, Error> {
+        let api = at(Forge::Forgejo, API, token, Limits::new().answer(7))?;
+        assert_eq!(api.read_within().most_answer(), 7);
+        let scripted = ScriptedHttp::new(Vec::new());
+        let reading = api.repository("o/r")?.branch("b")?;
+        pollster::block_on(run(reading, &scripted)).unwrap_err();
+        Ok(scripted.requests()[0].to_string())
+    }
+
+    #[test]
+    fn an_api_is_asked_as_herald_with_the_token_given_and_within_the_limits() {
+        let named = Token::Access(Secret::named("TOKEN", "t0ken-value"));
+        let carrying = asked(Some(named)).unwrap();
+        assert!(
+            carrying.starts_with("GET http://forge.example/api/v1/repos/o/r/branches/b\n"),
+            "{carrying}"
+        );
+        assert!(
+            carrying.contains(&format!("User-Agent: {USER_AGENT}")),
+            "{carrying}"
+        );
+        assert!(
+            carrying.contains("Authorization: token [REDACTED:TOKEN]"),
+            "{carrying}"
+        );
+        let bare = asked(None).unwrap();
+        assert!(!bare.contains("Authorization"), "{bare}");
+    }
+
+    #[test]
+    fn an_address_that_is_none_and_a_token_no_header_carries_are_refused() {
+        let refused = at(Forge::Forgejo, "not a url", None, Limits::new()).map(|_| ());
+        assert_eq!(refused.unwrap_err().reason(), Kind::BadUrl);
+        let empty = Token::Access(Secret::named("TOKEN", ""));
+        assert_eq!(asked(Some(empty)).unwrap_err().reason(), Kind::BadToken);
+    }
+}

@@ -18,7 +18,8 @@ pub struct StoreOptions {
     /// The secret holding a token that may create commits on the branch
     /// through GitLab's REST API: a fine-grained personal access token
     /// with the project's Commit: Create, Branch: Read and Repository:
-    /// Read, or a project access token with the `api` scope, which reaches
+    /// Read, and Project: Read where herald makes the branch in an empty
+    /// project, or a project access token with the `api` scope, which reaches
     /// every API call its role may make in the project. A CI/CD job token
     /// cannot create commits through the API.
     pub token: SecretRef,

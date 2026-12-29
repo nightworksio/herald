@@ -58,7 +58,7 @@ fn a_store_request_takes_no_wait_to_be_sent_again_past_the_run_s_deadline() {
     let timer = Arc::new(FakeTimer::default());
     let host = Hosting {
         timer: Some(Arc::clone(&timer)),
-        answers: Answering::unavailable("/contents/standings.json"),
+        answers: Answering::unavailable("/contents/_standings%252Ejson/value"),
         ..github()
     };
     let clock = host.clock.clone();

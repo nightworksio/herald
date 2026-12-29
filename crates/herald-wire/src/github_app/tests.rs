@@ -1,3 +1,4 @@
+use herald_core::itself::USER_AGENT;
 use herald_core::media;
 use herald_testing::{FakeSigner, ScriptedHttp, rsa_key, unscripted};
 use lunarlight_crypto::decode_base64url;

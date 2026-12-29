@@ -1,7 +1,7 @@
 //! herald's record format, written apart from herald's own code so a check
 //! can seed a store as an earlier herald left it: a ledger entry kept at
-//! version 1, sealed with a store's key, and the files a GitLab branch keeps
-//! it in (ADR-0005, ADR-0103).
+//! version 1, sealed with a store's key, and the files herald 0.3.1 kept it in
+//! on a GitLab branch (ADR-0005, ADR-0156).
 
 use std::fmt::Write as _;
 
@@ -61,8 +61,18 @@ pub(crate) fn sealed(key: &str, path: &str, bytes: &[u8]) -> Vec<u8> {
     .into_bytes()
 }
 
-/// The commit actions writing `bytes` as version `version` of the record
-/// at `path` on a GitLab branch, and its born file where it is the first.
+/// Whether `files`, the entries of a branch's tree, hold a record as herald
+/// keeps one: the file `value` of a directory of its own.
+pub(crate) fn kept(files: &[Value]) -> bool {
+    files
+        .iter()
+        .filter_map(|file| file.get("path").and_then(Value::as_str))
+        .any(|path| path.ends_with("/value"))
+}
+
+/// The commit actions an earlier herald wrote `bytes` with as version
+/// `version` of the record at `path` on a GitLab branch, and its born file
+/// where it is the first.
 pub(crate) fn written(path: &str, version: u64, bytes: &[u8]) -> Vec<Value> {
     let create = |file: String, bytes: &[u8]| json!({ "action": "create", "file_path": file, "content": encode_base64(bytes), "encoding": "base64" });
     let mut actions = vec![create(format!("{path}/{version}"), bytes)];
@@ -112,6 +122,13 @@ mod tests {
         let over = |path: &str| [path.as_bytes(), &[0], &bytes].concat();
         assert!(hmac::verify(&signing, &over("ledger/ab.json"), &seal).is_ok());
         assert!(hmac::verify(&signing, &over("ledger/ac.json"), &seal).is_err());
+    }
+
+    #[test]
+    fn a_tree_holds_a_record_where_it_holds_a_value() {
+        let file = |path: &str| json!({ "path": path });
+        assert!(kept(&[file("README.md"), file("_ledger/_ab%2Ejson/value")]));
+        assert!(!kept(&[file("README.md"), file("ledger/ab.json/1")]));
     }
 
     #[test]

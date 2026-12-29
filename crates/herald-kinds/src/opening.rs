@@ -9,6 +9,7 @@ use herald_ports::{Boxed, DynStore};
 use jiff::SignedDuration;
 use lunarlight_clock::Clock;
 use lunarlight_http::DynHttp;
+use lunarlight_rand::Random;
 use lunarlight_secret::{DynSecrets, Secret};
 use lunarlight_store::{Dialect, DynKv, DynSql};
 
@@ -52,6 +53,9 @@ pub trait Opening: Send + Sync {
 
     /// A nonce no other run or job takes (ADR-0005).
     fn nonce(&self) -> String;
+
+    /// Where random bytes are drawn.
+    fn random(&self) -> Box<dyn Random + Send>;
 
     /// The database at `at`.
     fn sql<'a>(&'a self, at: SqlAt<'a>) -> Local<'a, Result<Box<dyn DynSql + Send>, String>>;

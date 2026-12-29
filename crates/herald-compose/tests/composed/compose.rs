@@ -542,25 +542,35 @@ template = "t"
 #[test]
 fn a_round_asked_while_one_of_its_kind_runs_does_nothing() {
     let text = "version = 1\n[store]\nkind = \"git-branch\"\nkey = { secret = \"HERALD_STORE_KEY\" }\n[sources.gate]\nkind = \"github\"\nrepository = \"cli/cli\"\n";
-    let config = load(
-        "herald.toml",
-        text,
-        &|_| Err(String::new()),
-        &herald_compose::kinds(),
-    )
-    .unwrap();
-    let composed =
-        pollster::block_on(Composed::new(github(), config, NODE, Uses::Serves, "test")).unwrap();
+    let composed = || {
+        let config = load(
+            "herald.toml",
+            text,
+            &|_| Err(String::new()),
+            &herald_compose::kinds(),
+        )
+        .unwrap();
+        pollster::block_on(Composed::new(github(), config, NODE, Uses::Serves, "test")).unwrap()
+    };
+    let alone = composed();
+    assert_eq!(pollster::block_on(alone.poll()).len(), 1);
+    let polled = alone.host().answers.sent();
+    assert!(pollster::block_on(alone.housekeep()).is_ok());
+    let housekept = alone.host().answers.sent() - polled;
+    assert_ne!(housekept, 0);
+    let composed = composed();
     let (swept, unswept) =
         pollster::block_on(futures_util::future::join(composed.poll(), composed.poll()));
     assert_eq!(swept.len(), 1);
     assert_eq!(unswept, Vec::new());
+    assert_eq!(composed.host().answers.sent(), polled);
     let (kept, unkept) = pollster::block_on(futures_util::future::join(
         composed.housekeep(),
         composed.housekeep(),
     ));
-    assert_ne!(kept, Ok(Housekept::default()));
+    assert!(kept.is_ok());
     assert_eq!(unkept, Ok(Housekept::default()));
+    assert_eq!(composed.host().answers.sent(), polled + housekept);
     assert_eq!(pollster::block_on(composed.poll()).len(), 1);
 }
 
@@ -628,7 +638,6 @@ fn a_composed_herald_works_over_every_store_with_keys_kept_either_way() {
         }
     }
     let unscripted = "Err(Store(\"the store could not be reached: no answer was scripted\"))";
-    let untreed = "Err(Store(\"a record in the store could not be read: deliveries: missing field `tree` at line 1 column 2\"))";
     let uncounted = "Err(Store(\"a record in the store could not be read: the repository's variables: the forge's answer is not the JSON it should be\"))";
     let kept = "Ok(Housekept { kept: [], skipped: [], released: [] })";
     let variables = "kind = \"repo-variables\"\ntoken = { secret = \"VARIABLES\" }";
@@ -639,11 +648,8 @@ fn a_composed_herald_works_over_every_store_with_keys_kept_either_way() {
             format!("kind = \"sqlite\" store {unscripted}"),
             format!("kind = \"deno-kv\" memory {kept}"),
             format!("kind = \"deno-kv\" store {kept}"),
-            format!("kind = \"git-branch\" memory {untreed}"),
-            format!(
-                "kind = \"git-branch\" store {}",
-                untreed.replace("deliveries", "keys")
-            ),
+            format!("kind = \"git-branch\" memory {kept}"),
+            format!("kind = \"git-branch\" store {kept}"),
             format!("{variables} memory {uncounted}"),
             format!("{variables} store {uncounted}"),
             format!("kind = \"dynamodb\" memory {kept}"),

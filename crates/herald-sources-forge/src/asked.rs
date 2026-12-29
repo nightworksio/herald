@@ -1,7 +1,6 @@
 //! A forge asked through Lunarlight's client, and what it answered told in
 //! herald's words (ADR-0149).
 
-use herald_core::itself::USER_AGENT;
 use herald_core::status;
 use herald_kinds::Unpolled;
 use herald_ports::signed;
@@ -53,13 +52,7 @@ pub(crate) fn at(
     token: Option<&Token>,
     limits: Limits,
 ) -> Result<Api, Error> {
-    let asked = Api::at_allowing_http(forge.into(), api)?
-        .identified(USER_AGENT)
-        .limits(limits);
-    match token.and_then(Token::carried) {
-        Some(token) => asked.token(token),
-        None => Ok(asked),
-    }
+    herald_wire::api::at(forge.into(), api, token.and_then(Token::carried), limits)
 }
 
 /// What the flow `asked` finds of `what` through `http`: nothing there is

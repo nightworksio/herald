@@ -1,6 +1,6 @@
 # ADR-0026: A store's write attempts, lock and tombstone are settings
 
-**Status:** Accepted; extended by [ADR-0125](0125-a-read-that-may-pass-is-sent-again-in-the-run-and-a-source-fails-the-run-only-after-its-polls-fail-in-a-row.md), whose read-back of a write answered as unreachable `attempts` also bounds
+**Status:** Accepted; extended by [ADR-0125](0125-a-read-that-may-pass-is-sent-again-in-the-run-and-a-source-fails-the-run-only-after-its-polls-fail-in-a-row.md), whose read-back of a write answered as unreachable `attempts` also bounds; on a branch each attempt holding the tries of Lunarlight's own under [ADR-0156](0156-a-branch-keeps-herald-s-records-in-lunarlight-s-branch-store-and-herald-rewrites-what-an-earlier-herald-kept-there.md)
 **Date:** 2026-11-14
 
 ## Context

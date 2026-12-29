@@ -604,7 +604,7 @@ Its requests carry:
 
 | What | Permission | GitHub Actions | When | Why |
 |------|------------|----------------|------|-----|
-| keep each record as a file on the branch, and make the branch where it is missing | Contents: write, or a classic token's `repo` | `contents: write` | always | GitHub's contents, trees, commits and references boxes name Contents: write for each write; a workflow's GITHUB_TOKEN takes it from `permissions: contents: write` [1](https://docs.github.com/en/rest/repos/contents#create-or-update-file-contents--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/repos/contents#delete-a-file--fine-grained-access-tokens) [3](https://docs.github.com/en/rest/git/trees#create-a-tree--fine-grained-access-tokens) [4](https://docs.github.com/en/rest/git/commits#create-a-commit--fine-grained-access-tokens) [5](https://docs.github.com/en/rest/git/refs#create-a-reference--fine-grained-access-tokens) |
+| keep each record as a file on the branch, make the branch where it is missing, and rewrite the records an earlier herald kept on it | Contents: write, or a classic token's `repo` | `contents: write` | always | GitHub's contents, blobs, trees, commits and references boxes name Contents: write for each write; a workflow's GITHUB_TOKEN takes it from `permissions: contents: write` [1](https://docs.github.com/en/rest/repos/contents#create-or-update-file-contents--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/repos/contents#delete-a-file--fine-grained-access-tokens) [3](https://docs.github.com/en/rest/git/blobs#create-a-blob--fine-grained-access-tokens) [4](https://docs.github.com/en/rest/git/trees#create-a-tree--fine-grained-access-tokens) [5](https://docs.github.com/en/rest/git/commits#create-a-commit--fine-grained-access-tokens) [6](https://docs.github.com/en/rest/git/refs#create-a-reference--fine-grained-access-tokens) [7](https://docs.github.com/en/rest/git/refs#update-a-reference--fine-grained-access-tokens) [8](https://docs.github.com/en/graphql/guides/forming-calls-with-graphql#authenticating-with-graphql) |
 
 It calls:
 
@@ -615,13 +615,14 @@ Its requests carry:
 - the token as `Authorization: Bearer`, GitHub's `Accept` and API version headers, and herald's `User-Agent`
 - the repository's name in the path
 - each record, sealed with the store's key, and its path
+- a random stamp of each write
 - a commit message naming the record's path
 
 ### `forgejo-branch`
 
 | What | Permission | When | Why |
 |------|------------|------|-----|
-| keep each record as a file on the branch | `write:repository` | always | Forgejo's token scope page maps each route under /repos to `repository`, and a write to its write scope [1](https://forgejo.org/docs/latest/user/authentication/token-scope/) |
+| keep each record as a file on the branch, make the branch in an empty repository, and rewrite the records an earlier herald kept on it | `write:repository` | always | Forgejo's token scope page maps each route under /repos to `repository`, and a write to its write scope [1](https://forgejo.org/docs/latest/user/authentication/token-scope/) |
 
 It calls:
 
@@ -632,13 +633,14 @@ Its requests carry:
 - the token as `Authorization: token`, `Accept: application/json` and herald's `User-Agent`
 - the repository's and the branch's names in the path
 - each record, sealed with the store's key, and its path
+- a random stamp of each write
 - a commit message naming the record's path
 
 ### `gitlab-branch`
 
 | What | Permission | When | Why |
 |------|------------|------|-----|
-| keep each record as numbered versions on the branch, each written by one commit | `api`, with the Developer role or above | always | GitLab's scope page gives `write_repository` Git-over-HTTP and the repository files API alone, and `api` the commits API; its permissions page lets the Developer role push to a branch that is not protected [1](https://docs.gitlab.com/security/tokens/access_token_scopes/) [2](https://docs.gitlab.com/api/commits/) [3](https://docs.gitlab.com/user/permissions/) |
+| keep each record in a directory of its own on the branch, make the branch in an empty project, and rewrite the records an earlier herald kept on it | `api`, with the Developer role or above | always | GitLab's scope page gives `write_repository` Git-over-HTTP and the repository files API alone, and `api` the commits API; its permissions page lets the Developer role push to a branch that is not protected [1](https://docs.gitlab.com/security/tokens/access_token_scopes/) [2](https://docs.gitlab.com/api/commits/) [3](https://docs.gitlab.com/api/repository_files/) [4](https://docs.gitlab.com/user/permissions/) |
 
 It calls:
 
@@ -649,6 +651,7 @@ Its requests carry:
 - the token as `Authorization: Bearer`, and herald's `User-Agent`
 - the project's path and the branch's name in the path
 - each record, sealed with the store's key, and its path
+- a random stamp of each write
 - a commit message naming the record's path
 
 ### `markers`

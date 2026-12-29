@@ -1,7 +1,8 @@
 version = 1
 
 [store]
-kind = "git-branch"
+kind = "repo-variables"
+token = { secret = "HERALD_STORE_TOKEN" }
 key = { secret = "HERALD_STORE_KEY" }
 
 [destinations.fedi]

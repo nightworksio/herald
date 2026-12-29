@@ -47,7 +47,7 @@ fn a_published_release_is_announced_once_and_kept_on_the_state_branch() {
         (first.code, first.out.as_str(), first.err.as_str()),
         (DONE, "releases: announced (post)\n", "")
     );
-    assert!(world.state.lock().unwrap().branch);
+    assert!(!world.state.lock().unwrap().branch.0.files().is_empty());
     let again = herald(&setup, &world, &ANNOUNCE);
     assert_eq!(again.out, "releases: already announced; nothing sent\n");
 }
@@ -702,11 +702,13 @@ fn a_tag_whose_held_record_cannot_be_read_stops_the_run_and_one_unread_says_why(
     let pending = {
         let state = world.state.lock().unwrap();
         state
-            .files
-            .keys()
-            .find(|file| file.contains("pending/"))
-            .cloned()
+            .branch
+            .0
+            .files()
+            .into_keys()
+            .find(|file| file.starts_with("_pending/"))
             .unwrap()
+            .replace('%', "%25")
     };
     world.state.lock().unwrap().forge.insert(
         format!("/repos/cli/cli/contents/{pending}?ref=herald-state"),

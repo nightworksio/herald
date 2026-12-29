@@ -110,15 +110,9 @@ fn a_run_whose_store_cannot_be_reached_stops_and_says_so() {
     let output = herald(&["announce", "--from", "github"], directory.path());
     assert_eq!(output.status.code(), Some(1));
     let out = String::from_utf8(output.stdout).unwrap();
-    let lines: Vec<&str> = out.lines().collect();
-    assert!(
-        lines[0].starts_with("herald could not keep what this run did in its activity record, so herald status does not show it: the store could not be reached"),
-        "{out}"
-    );
-    assert!(
-        lines[1].starts_with("releases: stopped: the store could not be reached"),
-        "{out}"
-    );
+    assert_eq!(out, "");
+    let err = String::from_utf8(output.stderr).unwrap();
+    assert!(err.contains("the store could not be reached"), "{err}");
 }
 
 #[test]
@@ -159,6 +153,12 @@ const TRIES: usize = 5;
 #[test]
 fn a_server_stops_when_the_process_is_terminated() {
     let directory = directory("http://127.0.0.1:1");
+    let config = directory.path().join("herald.toml");
+    let text = std::fs::read_to_string(&config).unwrap().replace(
+        "kind = \"git-branch\"\nkey = { secret = \"HERALD_STORE_KEY\" }\napi = \"http://127.0.0.1:1\"\n",
+        "kind = \"sqlite\"\nkey = { secret = \"HERALD_STORE_KEY\" }\n",
+    );
+    std::fs::write(&config, text).unwrap();
     let serving = |port: u16| {
         let mut command = Command::new(env!("CARGO_BIN_EXE_herald"));
         command.env_clear();

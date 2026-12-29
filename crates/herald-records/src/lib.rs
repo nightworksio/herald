@@ -8,12 +8,14 @@
 //! record is kept at, the version kept beside each record, and the
 //! compare-and-set built on the backend's. [`SqlRecords`] is the backend over
 //! the `Sql` port, which the SQL stores share, and [`KvRecords`] the one over
-//! the `Kv` port, which the key-value stores share. [`RecordStore`] is also a
-//! `Keyring`, and [`MemoryKeyring`] keeps keys in memory alone. [`Served`]
+//! the `Kv` port, which the key-value stores share. [`BranchRecords`] is the
+//! one over a [`Branch`] of a repository, which the stores on GitHub, GitLab
+//! and Forgejo share (ADR-0156). [`RecordStore`] is also a `Keyring`, and [`MemoryKeyring`] keeps keys in memory alone. [`Served`]
 //! answers a store endpoint from the database a herald server keeps, and
 //! [`Behind`] is that database reached from elsewhere (ADR-0119).
 
 mod behind;
+mod branch;
 mod catalog;
 mod keyring;
 mod kv;
@@ -25,6 +27,7 @@ mod seal;
 mod sql;
 
 pub use behind::{Behind, STORE, Served, Unserved};
+pub use branch::{Branch, BranchRecords, BranchStore};
 pub use catalog::{Fields, RECORDS, Record};
 pub use keyring::MemoryKeyring;
 pub use kv::{KvRecords, KvStore};

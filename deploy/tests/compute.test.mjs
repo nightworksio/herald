@@ -44,6 +44,7 @@ const ENV = {
   GITHUB_TOKEN: "local-token",
   GITHUB_REPOSITORY: "nightworksio/herald",
   HERALD_STORE_KEY: "local-store-key",
+  HERALD_STORE_TOKEN: "local-store-token",
 };
 const started = [];
 

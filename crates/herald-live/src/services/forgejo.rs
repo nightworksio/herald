@@ -10,6 +10,7 @@ use crate::env::{Env, Secret};
 use crate::events::{STORE_KEY, Stamp, notes};
 use crate::herald::{Given, Herald, Place};
 use crate::http::{Api, Body};
+use crate::records;
 use crate::services::discord::{self, Bot, CHANNEL, TOKEN as DISCORD_TOKEN};
 
 /// An access token of the account the checks' repositories are made under,
@@ -187,7 +188,7 @@ fn twice(
             ensure(
                 tree.pointer("/tree")
                     .and_then(Value::as_array)
-                    .is_some_and(|files| !files.is_empty()),
+                    .is_some_and(|files| records::kept(files)),
                 || format!("the branch {BRANCH} of {} holds no record", store.path),
             )
         },

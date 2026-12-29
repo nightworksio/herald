@@ -1972,11 +1972,11 @@ One file per record on a `herald-state` branch of a Forgejo repository.
 
 ### `layers.<name>.store` of kind `gitlab-branch`
 
-Numbered versions of each record on a `herald-state` branch of a GitLab project.
+One directory per record on a `herald-state` branch of a GitLab project.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `layers.<name>.store` | table | Numbered versions of each record on a `herald-state` branch of a GitLab project. |
+| `layers.<name>.store` | table | One directory per record on a `herald-state` branch of a GitLab project. |
 
 ### `layers.<name>.store.activity` of kind `gitlab-branch`: `false` keeps none; `true` keeps it as where absent
 
@@ -2007,7 +2007,7 @@ Numbered versions of each record on a `herald-state` branch of a GitLab project.
 | `layers.<name>.store.key.secret` | string | The secret's name. |
 | `layers.<name>.store.kind` | string |  |
 | `layers.<name>.store.repository` | string | The project, by its path such as `group/name`; the run's own, as GitLab CI/CD sets `CI_PROJECT_PATH`, where absent. |
-| `layers.<name>.store.token` | table | The secret holding a token that may create commits on the branch through GitLab's REST API: a fine-grained personal access token with the project's Commit: Create, Branch: Read and Repository: Read, or a project access token with the `api` scope, which reaches every API call its role may make in the project. A CI/CD job token cannot create commits through the API. |
+| `layers.<name>.store.token` | table | The secret holding a token that may create commits on the branch through GitLab's REST API: a fine-grained personal access token with the project's Commit: Create, Branch: Read and Repository: Read, and Project: Read where herald makes the branch in an empty project, or a project access token with the `api` scope, which reaches every API call its role may make in the project. A CI/CD job token cannot create commits through the API. |
 | `layers.<name>.store.token.secret` | string | The secret's name. |
 
 ### `layers.<name>.store` of kind `markers`
@@ -4163,7 +4163,7 @@ One file per record on a `herald-state` branch of a Forgejo repository.
 
 ### `store` of kind `gitlab-branch`
 
-Numbered versions of each record on a `herald-state` branch of a GitLab project.
+One directory per record on a `herald-state` branch of a GitLab project.
 
 ### `store.activity` of kind `gitlab-branch`: `false` keeps none; `true` keeps it as where absent
 
@@ -4194,7 +4194,7 @@ Numbered versions of each record on a `herald-state` branch of a GitLab project.
 | `store.key.secret` | string | The secret's name. |
 | `store.kind` | string |  |
 | `store.repository` | string | The project, by its path such as `group/name`; the run's own, as GitLab CI/CD sets `CI_PROJECT_PATH`, where absent. |
-| `store.token` | table | The secret holding a token that may create commits on the branch through GitLab's REST API: a fine-grained personal access token with the project's Commit: Create, Branch: Read and Repository: Read, or a project access token with the `api` scope, which reaches every API call its role may make in the project. A CI/CD job token cannot create commits through the API. |
+| `store.token` | table | The secret holding a token that may create commits on the branch through GitLab's REST API: a fine-grained personal access token with the project's Commit: Create, Branch: Read and Repository: Read, and Project: Read where herald makes the branch in an empty project, or a project access token with the `api` scope, which reaches every API call its role may make in the project. A CI/CD job token cannot create commits through the API. |
 | `store.token.secret` | string | The secret's name. |
 
 ### `store` of kind `markers`
