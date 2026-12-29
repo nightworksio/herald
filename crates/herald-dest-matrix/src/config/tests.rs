@@ -428,7 +428,7 @@ fn the_homeserver_s_queries_are_answered_for_herald_s_own_user_alone() {
     );
     assert_eq!(
         read(&pushed, "GET", &["_matrix", "app", "v2"], &Value::Null),
-        Read::Missing("such path")
+        Read::Refused("herald reads no such request here".to_owned())
     );
     assert_ne!(unknown(), Said::ok(EMPTY));
 }

@@ -22,6 +22,7 @@ use crate::{Application, HostRequest, Reached};
 struct Fakes {
     secrets: FakeSecrets,
     clock: FakeClock,
+    nonces: AtomicUsize,
 }
 
 impl Fakes {
@@ -29,6 +30,7 @@ impl Fakes {
         Self {
             secrets: FakeSecrets::default().with("HERALD_ROUND_SECRET", "s3cret"),
             clock: FakeClock::at(jiff::Timestamp::UNIX_EPOCH),
+            nonces: AtomicUsize::default(),
         }
     }
 }
@@ -75,7 +77,7 @@ impl Host for Fakes {
     }
 
     fn nonce(&self) -> String {
-        "nonce".to_owned()
+        self.nonces.fetch_add(1, Ordering::Relaxed).to_string()
     }
 }
 

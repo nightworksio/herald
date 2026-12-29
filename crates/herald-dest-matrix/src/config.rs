@@ -356,7 +356,7 @@ impl Interacts for Interacting {
             }
             ("GET", ["_matrix", "app", "v1", "rooms", _]) => Read::Said(unknown()),
             ("POST", ["_matrix", "app", "v1", "ping"]) => Read::Said(Said::ok(EMPTY)),
-            _ => Read::Missing("such path"),
+            _ => Read::Refused("herald reads no such request here".to_owned()),
         }
     }
 

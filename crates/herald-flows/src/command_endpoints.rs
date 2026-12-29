@@ -223,7 +223,6 @@ async fn answered<S: Store, C: Clock, G: Signer + Sealer + Random, V: Verifier, 
         Read::Refused(reason) => refusal(status::BAD_REQUEST, reason),
         Read::Unvouched(reason) => refusal(status::UNAUTHORIZED, reason),
         Read::Unread(reason) => unread(serving.ports.store, namespace, verified, reason).await,
-        Read::Missing(what) => missing(what),
     }
 }
 

@@ -137,7 +137,7 @@ fn an_interacting_destination_is_its_kind_equal_only_to_the_same_and_keeps_every
                 vouched: None,
             },
         ),
-        Read::Missing("such path")
+        Read::Refused("herald reads no such request here".to_owned())
     );
     assert_eq!(
         Said::ok("{}"),
