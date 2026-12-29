@@ -5,14 +5,13 @@
 use std::collections::BTreeMap;
 
 use lunarlight_forge::{
-    Confirming, Entry, EntryKind, Error, File, FileAt, Forge, Kind, Repository, Revision, run,
+    Confirming, Entry, EntryKind, Error, File, FileRead, Forge, MOST_TEXTS, Repository, run,
 };
 use lunarlight_http::Http;
 use lunarlight_store::{Pair, StoreError};
-use lunarlight_store_forge::Moving;
+use lunarlight_store_forge::{Moving, store_error};
 
 use super::key;
-use super::moving::failed;
 use crate::{paths, seal};
 
 /// What the name of every record ends with.
@@ -31,8 +30,6 @@ pub(super) struct Kept {
     path: String,
     /// The file that holds it.
     file: String,
-    /// The revision of `file`, where the branch's tree gives it.
-    revision: Option<Revision>,
     /// The files that go with it.
     beside: Vec<String>,
     /// Whether every file beside it is of the commit that made `file`.
@@ -82,7 +79,6 @@ impl Versions {
         Ok(Kept {
             path: path.to_owned(),
             file: format!("{path}/{newest}"),
-            revision: None,
             beside: born.into_iter().chain(older).collect(),
             together: newest == FIRST,
             whole: self.born,
@@ -119,18 +115,18 @@ impl<'a, H: Http> Old<'a, H> {
         http: &'a H,
         branch: &str,
     ) -> Result<Self, StoreError> {
-        let head = run(repository.branch(branch).map_err(failed)?, http)
+        let head = run(repository.branch(branch).map_err(store_error)?, http)
             .await
-            .map_err(failed)?
+            .map_err(store_error)?
             .ok_or_else(|| StoreError::unavailable("the branch was listed and is not there"))?;
         Ok(Self::at(repository, http, head.sha()))
     }
 
     /// Every entry `listing` finds, and none where nothing is there.
     async fn entries(&self, listing: Result<Confirming, Error>) -> Result<Vec<Entry>, StoreError> {
-        match run(listing.map_err(failed)?, self.http)
+        match run(listing.map_err(store_error)?, self.http)
             .await
-            .map_err(failed)?
+            .map_err(store_error)?
         {
             Some(listed) if !listed.whole() => Err(StoreError::refused(
                 "the branch holds more files than herald reads",
@@ -182,7 +178,6 @@ impl<'a, H: Http> Old<'a, H> {
             .map(|file| Kept {
                 path: file.path().to_owned(),
                 file: file.path().to_owned(),
-                revision: Some(Revision::new(file.sha())),
                 beside: Vec::new(),
                 together: true,
                 whole: true,
@@ -197,17 +192,14 @@ impl<'a, H: Http> Old<'a, H> {
     ///
     /// Where the forge does not answer, or a sealed record is half a record.
     pub(super) async fn read(&self, kept: &[Kept]) -> Result<Vec<Moving>, StoreError> {
+        let paths: Vec<&str> = kept.iter().map(|one| one.file.as_str()).collect();
         let mut moves = Vec::with_capacity(kept.len());
-        for (one, text) in kept.iter().zip(self.texts(kept).await?) {
-            let (value, revision) = if let (Some(text), Some(revision)) = (text, &one.revision) {
-                (text, revision.clone())
-            } else {
-                let Some(file) = self.file(&one.file).await? else {
-                    continue;
-                };
-                let revision = file.revision().clone();
-                (file.into_content(), revision)
+        for (one, file) in kept.iter().zip(self.files(&paths).await?) {
+            let Some(file) = file else {
+                continue;
             };
+            let revision = file.revision().clone();
+            let value = file.into_content();
             if !seal::sealing(&value) {
                 continue;
             }
@@ -219,53 +211,50 @@ impl<'a, H: Http> Old<'a, H> {
                 value,
             };
             let mut moving = Moving::new(pair).kept_in(&one.file, revision.clone());
-            for beside in &one.beside {
-                let made = if one.together {
-                    revision.clone()
-                } else {
-                    let file = self.file(beside).await?;
-                    file.ok_or_else(|| half(&one.path))?.revision().clone()
-                };
-                moving = moving.kept_in(beside, made);
+            if one.together {
+                for beside in &one.beside {
+                    moving = moving.kept_in(beside, revision.clone());
+                }
+            } else {
+                let beside: Vec<&str> = one.beside.iter().map(String::as_str).collect();
+                for (path, file) in beside.iter().zip(self.files(&beside).await?) {
+                    let file = file.ok_or_else(|| half(&one.path))?;
+                    moving = moving.kept_in(path, file.revision().clone());
+                }
             }
             moves.push(moving);
         }
         Ok(moves)
     }
 
-    /// What the forge's GraphQL API answers of the file of each of `kept`:
-    /// nothing of any on GitLab, whose answer gives no revision of a file,
-    /// where the forge has none, or where it refuses the query.
-    async fn texts(&self, kept: &[Kept]) -> Result<Vec<Option<Vec<u8>>>, StoreError> {
-        let none = || vec![None; kept.len()];
-        if self.repository.forge() == Forge::GitLab {
-            return Ok(none());
+    /// The file at each of `paths`, and none where what is there is no file
+    /// or is longer than herald reads, as no record of its is.
+    ///
+    /// # Errors
+    ///
+    /// Where the forge does not answer, or a path the branch lists holds
+    /// nothing.
+    async fn files(&self, paths: &[&str]) -> Result<Vec<Option<File>>, StoreError> {
+        let mut files = Vec::with_capacity(paths.len());
+        for asked in paths.chunks(MOST_TEXTS) {
+            let reading = self
+                .repository
+                .read_files(&self.at, asked)
+                .map_err(store_error)?;
+            let read = run(reading, self.http).await.map_err(store_error)?;
+            for (path, found) in asked.iter().zip(read) {
+                files.push(match found {
+                    FileRead::File(file) => Some(file),
+                    FileRead::Nothing => {
+                        return Err(StoreError::unavailable(format_args!(
+                            "{path} is listed on the branch and was not read there"
+                        )));
+                    }
+                    _ => None,
+                });
+            }
         }
-        let files: Vec<FileAt> = kept
-            .iter()
-            .map(|one| FileAt::new(&self.at, &one.file))
-            .collect();
-        let Ok(reading) = self.repository.texts(&files) else {
-            return Ok(none());
-        };
-        match run(reading, self.http).await {
-            Err(error) if error.transient() => Err(failed(error)),
-            read => Ok(read.unwrap_or_else(|_| none())),
-        }
-    }
-
-    /// The file at `path`, and none where what is there is no file or is
-    /// longer than herald reads, as no record of its is.
-    async fn file(&self, path: &str) -> Result<Option<File>, StoreError> {
-        let reading = self.repository.file(&self.at, path).map_err(failed)?;
-        match run(reading, self.http).await {
-            Ok(Some(file)) => Ok(Some(file)),
-            Ok(None) => Err(StoreError::unavailable(format_args!(
-                "{path} is listed on the branch and was not read there"
-            ))),
-            Err(error) if matches!(error.reason(), Kind::NotAFile | Kind::TooLong) => Ok(None),
-            Err(error) => Err(failed(error)),
-        }
+        Ok(files)
     }
 }
 

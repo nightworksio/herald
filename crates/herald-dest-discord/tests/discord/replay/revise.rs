@@ -241,13 +241,20 @@ fn an_edit_lands_with_its_message_and_a_deletion_of_one_gone_lands_too() {
         sending(&discord, &edit(0), &entry, 200, json!({ "id": POST })),
         Sent::Landed(sent(POST))
     );
-    for status in [204, 404] {
+    for (status, body) in [
+        (204, json!("")),
+        (404, json!({ "code": 10008, "message": "Unknown Message" })),
+    ] {
         assert_eq!(
-            sending(&discord, &Step::Delete(1), &entry, status, json!("")),
+            sending(&discord, &Step::Delete(1), &entry, status, body),
             Sent::Landed(Facts::default()),
             "{status}"
         );
     }
+    assert!(matches!(
+        sending(&discord, &Step::Delete(1), &entry, 404, json!("")),
+        Sent::Refused(_)
+    ));
     assert_eq!(
         sending(
             &discord,

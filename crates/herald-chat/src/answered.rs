@@ -1,4 +1,4 @@
-use herald_core::{Declined, Facts, Sent, Step, Waits, already_deleted, status};
+use herald_core::{Declined, Facts, Sent, Waits, status};
 use herald_ports::signed;
 use jiff::SignedDuration;
 use lunarlight_chat::{Error, Kind, Posted, Vendor};
@@ -39,20 +39,14 @@ pub fn sent(answer: Result<Posted, Error>, waits: Waits) -> Sent {
     }
 }
 
-/// What the answer to `step`, which leaves no message, says as herald
-/// records it: landed with no message where the vendor took it, or where it
-/// deletes a message already gone, and as [`sent`] says it otherwise.
+/// What `answer`, to a step that leaves no message, says as herald records
+/// it: landed with no message where the vendor took it, or where it finds
+/// the message already as asked, and as [`sent`] says it otherwise.
 #[must_use]
-pub fn acted(step: &Step, answer: Result<(), Error>, waits: Waits) -> Sent {
+pub fn acted(answer: Result<(), Error>, waits: Waits) -> Sent {
     match answer {
-        Err(error)
-            if !error
-                .status()
-                .is_some_and(|answered| already_deleted(step, answered)) =>
-        {
-            sent(Err(error), waits)
-        }
-        _ => Sent::Landed(Facts::default()),
+        Ok(()) => Sent::Landed(Facts::default()),
+        Err(error) => sent(Err(error), waits),
     }
 }
 

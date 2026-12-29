@@ -3,7 +3,7 @@
 
 use herald_core::Attempts;
 use herald_ports::StoreError;
-use lunarlight_forge::{Error, MOST_TEXTS};
+use lunarlight_forge::MOST_TEXTS;
 use lunarlight_http::Http;
 use lunarlight_rand::Random;
 use lunarlight_store::{FailedKind, Kv as _};
@@ -15,16 +15,6 @@ use super::old::Old;
 /// How many records are read and moved at once: as many as one query of a
 /// forge's GraphQL API reads. A rewrite that stops keeps what it moved.
 const AT_ONCE: usize = MOST_TEXTS;
-
-/// What the store says of a forge's `error`: unavailable where it may
-/// answer otherwise later, and refused where it would refuse again.
-pub(super) fn failed(error: Error) -> lunarlight_store::StoreError {
-    if error.transient() {
-        lunarlight_store::StoreError::unavailable(error)
-    } else {
-        lunarlight_store::StoreError::refused(error)
-    }
-}
 
 impl<H: Http + Send, R: Random> BranchRecords<H, R> {
     /// Moves every record an earlier herald kept on the branch to where the
