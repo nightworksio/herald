@@ -1,11 +1,11 @@
 use std::sync::Arc;
 
 use herald_ports::{RecordOptions, StoreError};
-use lunarlight_forge::{Api, Change, Forge, Limits, MOST_PAGE, Repository, run};
+use lunarlight_forge::{Api, Change, Forge, Limits, MOST_PAGE, Repository};
 use lunarlight_http::Http;
 use lunarlight_rand::Random;
 use lunarlight_store::FailedKind;
-use lunarlight_store_forge::BranchKv;
+use lunarlight_store_forge::{BranchKv, NoBranch};
 
 use crate::kv;
 use crate::record_store::RecordStore;
@@ -139,21 +139,14 @@ fn told(path: &str, error: lunarlight_store::StoreError) -> StoreError {
     }
 }
 
-impl<H: Http + Send, R: Random> BranchRecords<H, R> {
-    /// Why the write of the record at `path` failed: how the branch is made
-    /// by hand where the forge refused the write for want of it, and else
-    /// what `error` says.
-    async fn unwritten(&self, path: &str, error: lunarlight_store::StoreError) -> StoreError {
-        let Branch { repository, name } = &self.branch;
-        if error.failed() == FailedKind::Refused
-            && repository.forge() != Forge::GitHub
-            && let Ok(reading) = repository.branch(name)
-            && let Ok(None) = run(reading, &self.http).await
-        {
-            return self.branch.unbranched();
-        }
-        told(path, error)
+/// Why the write of the record at `path` failed: how `branch` is made by
+/// hand where the forge refused the write for want of it, and else what
+/// `error` says.
+fn unwritten(branch: &Branch, path: &str, error: lunarlight_store::StoreError) -> StoreError {
+    if NoBranch::caused(&error) && branch.repository.forge() != Forge::GitHub {
+        return branch.unbranched();
     }
+    told(path, error)
 }
 
 impl<H: Http + Send, R: Random> RecordBackend for BranchRecords<H, R> {
@@ -181,10 +174,9 @@ impl<H: Http + Send, R: Random> RecordBackend for BranchRecords<H, R> {
         bytes: &[u8],
         replacing: Option<&str>,
     ) -> Result<Wrote, StoreError> {
-        match kv::write(&self.kv, &key(path), bytes, replacing).await {
-            Ok(wrote) => Ok(wrote),
-            Err(error) => Err(self.unwritten(path, error).await),
-        }
+        kv::write(&self.kv, &key(path), bytes, replacing)
+            .await
+            .map_err(|error| unwritten(&self.branch, path, error))
     }
 
     async fn remove(&self, path: &str, replacing: &str) -> Result<Wrote, StoreError> {
