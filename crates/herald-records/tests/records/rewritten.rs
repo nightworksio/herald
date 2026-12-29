@@ -323,6 +323,21 @@ fn a_file_another_wrote_where_a_record_is_to_go_refuses_the_store_naming_the_rec
 }
 
 #[test]
+fn a_record_s_new_place_the_forge_fails_to_read_stops_the_rewrite_without_naming_another_s_file() {
+    let model = model(Forge::GitHub);
+    model.put(first(Forge::GitHub, "notes/k.json", &sealed("kept")));
+    model.put([("_notes/_k%2Ejson/value", "not herald's")]);
+    model.state().answering = Some((
+        "/contents/_notes/_k%252Ejson/value".to_owned(),
+        500,
+        json!({}),
+    ));
+    let refused = open(Forge::GitHub, &model).unwrap_err();
+    assert!(refused.contains("the rewrite stopped"), "{refused}");
+    assert!(!refused.contains("did not write stands"), "{refused}");
+}
+
+#[test]
 fn a_file_that_is_no_sealed_record_is_left_as_it_is() {
     for forge in FORGES {
         let model = model(forge);
@@ -500,6 +515,11 @@ fn a_github_token_that_may_not_use_graphql_rewrites_through_the_rest_api() {
     let failing = kept(Forge::GitHub).with(|state| state.graphql = Some(502));
     let refused = open(Forge::GitHub, &failing).unwrap_err();
     assert!(refused.contains("the rewrite stopped"), "{refused}");
+    let asked = failing.asked();
+    assert!(
+        !asked.iter().any(|line| line.contains("/contents/")),
+        "{asked:?}"
+    );
 }
 
 #[test]
