@@ -127,3 +127,22 @@ fn a_route_the_config_does_not_serve_is_answered_as_one_herald_does_not() {
         assert_eq!(answered.reply.status, 404, "{route:?}");
     }
 }
+
+#[test]
+fn a_path_naming_a_destination_or_an_offer_that_is_not_there_is_missing() {
+    let world = World::new(Script::default());
+    for (method, path) in [
+        ("PUT", "/matrix/none/_matrix/app/v1/transactions/t1"),
+        ("GET", "/matrix/none/_matrix/app/v1/users/@herald:x"),
+        ("GET", "/matrix/none/_matrix/app/v1/rooms/%23a:x"),
+        ("POST", "/matrix/none/_matrix/app/v1/ping"),
+        ("POST", "/hand-over/none/none"),
+    ] {
+        let answered = world.answer(&Inbound {
+            method,
+            ..get(path)
+        });
+        assert_eq!(answered.reply.status, 404, "{path}");
+        assert_ne!(answered, herald_flows::unrouted(), "{path}");
+    }
+}

@@ -243,6 +243,14 @@ fn a_function_without_its_runtime_api_does_not_start() {
 }
 
 #[test]
+fn a_function_whose_base_is_longer_than_a_route_may_be_does_not_start() {
+    let config = based(&"a".repeat(3000));
+    let run = herald(&function(&config, false), &World::default(), &LAMBDA);
+    assert_eq!(run.code, STOPPED);
+    assert!(run.err.contains("is not a path template"), "{}", run.err);
+}
+
+#[test]
 fn a_runtime_api_that_refuses_stops_the_function_and_a_lost_answer_is_said() {
     let world = World::default();
     world.state.lock().unwrap().runtime = Some(500);
@@ -437,12 +445,12 @@ fn a_round_asked_with_its_secret_runs_and_says_what_it_did() {
 #[test]
 fn a_request_that_leaves_no_work_is_answered_and_handed_nothing() {
     let world = World::default();
-    let health = |handed: bool| {
+    let health = |handed: bool, query: &str| {
         let mut event = json!({
             "version": "2.0",
             "requestContext": { "http": { "method": "GET" } },
             "rawPath": "/healthz",
-            "rawQueryString": "",
+            "rawQueryString": query,
             "headers": {},
             "isBase64Encoded": false,
         });
@@ -451,7 +459,7 @@ fn a_request_that_leaves_no_work_is_answered_and_handed_nothing() {
         }
         event
     };
-    invoked(&world, vec![health(false), health(true)]);
+    invoked(&world, vec![health(false, "probe=1"), health(true, "")]);
     herald(&function(CONFIG, true), &world, &LAMBDA);
     let given = given(&world);
     assert_eq!(given[0].0, "request-1/response");

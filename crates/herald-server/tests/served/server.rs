@@ -857,7 +857,11 @@ async fn a_host_asks_for_rounds_at_its_paths_and_each_runs_one_at_a_time() {
             let again = asked(address, &posted("/poll", &[], b"{}")).await;
             let kept = asked(address, &posted("/housekeep", &[], b"{}")).await;
             let elsewhere = asked(address, &posted("/nowhere", &[], b"{}")).await;
-            let health = asked(address, b"GET /api/healthz HTTP/1.1\r\nHost: x\r\n\r\n").await;
+            let health = asked(
+                address,
+                b"GET /api/healthz?probe=1 HTTP/1.1\r\nHost: x\r\n\r\n",
+            )
+            .await;
             (again, kept, (elsewhere, health))
         };
         let opening = async {

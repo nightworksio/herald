@@ -283,6 +283,22 @@ fn a_round_runs_when_asked_with_the_round_secret_and_an_empty_one_is_none() {
 }
 
 #[test]
+fn a_server_whose_base_is_longer_than_a_route_may_be_stops_before_it_serves() {
+    let refused = herald_until(
+        &setup(&based(&"a".repeat(3000))),
+        &World::default(),
+        &["server", "--listen", "127.0.0.1:0"],
+        std::future::ready(()),
+    );
+    assert_eq!(refused.code, STOPPED);
+    assert!(
+        refused.err.contains("is not a path template"),
+        "{}",
+        refused.err
+    );
+}
+
+#[test]
 fn a_server_that_cannot_listen_or_read_a_webhook_or_command_secret_stops_before_it_serves() {
     let taken = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let listen = taken.local_addr().unwrap().to_string();

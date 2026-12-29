@@ -351,6 +351,7 @@ mod tests {
             ("herald-config", Layer::Config),
             ("herald-flows", Layer::Flows),
             ("herald-compose", Layer::Composition),
+            ("herald-app", Layer::Application),
             ("herald-native", Layer::Native),
             ("herald", Layer::Drivers),
             ("herald-wasm", Layer::Drivers),
@@ -406,6 +407,8 @@ mod tests {
     fn a_layer_before_the_io_layers_names_only_its_allowed_outside_crates() {
         assert!(Layer::Core.allows_outside("lunarlight-url"));
         assert!(!Layer::Core.allows_outside("tokio"));
+        assert!(Layer::Application.allows_outside("lunarlight-moth"));
+        assert!(!Layer::Application.allows_outside("tokio"));
         assert!(!Layer::Ports.allows_outside("lunarlight-url"));
         assert!(Layer::Sources.allows_outside("serde_json"));
         assert!(!Layer::Sources.allows_outside("reqwest"));

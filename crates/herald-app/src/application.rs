@@ -188,7 +188,7 @@ impl<E: Engine> Application<E> {
             .limits(Limits::new().body(config.server.body))
             .without(Stage::Logs)
             .refusals(|refused, _| Some(carrying(worded(refused).into())));
-        let app = app.group(Group::new(base), |app| {
+        app.group(Group::new(base), |app| {
             Route::ALL
                 .into_iter()
                 .filter(|route| route.served(config, keeps))
@@ -216,8 +216,8 @@ impl<E: Engine> Application<E> {
                         )
                     })
                 })
-        })?;
-        Ok(Self {
+        })
+        .map(|app| Self {
             app,
             most: config.server.body,
         })

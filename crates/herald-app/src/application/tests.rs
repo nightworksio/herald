@@ -310,3 +310,17 @@ fn what_a_host_logs_is_why_it_refused_and_then_what_a_round_did() {
         [told::refused(why), Told::info("ran")]
     );
 }
+
+#[test]
+fn a_base_longer_than_a_route_may_be_serves_nothing() {
+    let text = format!(
+        "version = 1\n[store]\nkind = \"sqlite\"\n[server]\nbase = \"/{}\"\n",
+        "a".repeat(3000)
+    );
+    let config = load("herald.toml", &text, &|_| Err(String::new()), &kinds()).unwrap();
+    let refused = Application::new(&config, Asked::default(), false, Sevens).err();
+    assert!(
+        matches!(refused, Some(RouteError::Template { .. })),
+        "{refused:?}"
+    );
+}
