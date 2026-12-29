@@ -519,6 +519,21 @@ fn half_a_record_on_gitlab_refuses_the_store_and_says_what_mends_it() {
 }
 
 #[test]
+fn a_record_whose_born_file_is_gone_when_read_on_gitlab_is_half_a_record() {
+    let model = model(Forge::GitLab);
+    let path = "notes/k.json";
+    model.put([(format!("{path}/born"), String::new())]);
+    for version in [1, 2] {
+        model.put([(format!("{path}/{version}"), sealed(&version.to_string()))]);
+    }
+    let before = model.files();
+    model.state().answering = Some(("%2Fborn".to_owned(), 404, json!({})));
+    let refused = open(Forge::GitLab, &model).unwrap_err();
+    assert!(refused.contains("notes/k.json is half a record"), "{refused}");
+    assert_eq!(model.files(), before);
+}
+
+#[test]
 fn a_record_alone_on_gitlab_is_read_with_one_request_for_both_its_files() {
     let model = model(Forge::GitLab);
     model.put(first(Forge::GitLab, "notes/k.json", &sealed("kept")));
