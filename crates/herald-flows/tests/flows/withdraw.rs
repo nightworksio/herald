@@ -217,7 +217,11 @@ fn each_chunk_goes_last_first_then_the_post_the_late_release_s_post_and_the_pin_
         ("/channels/7/messages/3", 204, ""),
         ("/channels/7/messages/2", 204, ""),
         DELETED,
-        ("/channels/1566200000000000100/messages/4", 404, ""),
+        (
+            "/channels/1566200000000000100/messages/4",
+            404,
+            r#"{"code":10008,"message":"Unknown Message"}"#,
+        ),
     ]);
     assert_eq!(
         sent(&config, (&store, NOON), &script, &deleted("v1")),
