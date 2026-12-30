@@ -155,7 +155,7 @@ fn doctor_online_names_a_missing_package_as_a_note_where_its_source_waits_and_a_
             (
                 "/channels/1566200000000000100",
                 200,
-                r#"{"id":"1566200000000000100","guild_id":"1","type":5}"#,
+                r#"{"id":"1566200000000000100","type":5}"#,
             ),
             ("/crates/gate/versions?per_page=30&sort=date", 404, "{}"),
         ])
