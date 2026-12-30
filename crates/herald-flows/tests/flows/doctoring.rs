@@ -479,6 +479,7 @@ fn online_each_route_s_platform_is_asked_and_its_answers_named_once_per_destinat
     assert_eq!(
         taken.notes,
         [
+            "The route releases: herald does not check the bot's permissions in the channel: Discord's answer did not say who may view the channel",
             "The route releases: herald withholds advisories sections from this channel: Discord's answer did not say who may view the channel",
             "The destination \"discord\" takes its credential."
         ]
@@ -705,7 +706,7 @@ fn an_owner_is_listed_online_and_members_sharing_a_project_name_or_passing_a_cap
             (
                 "/channels/1566200000000000100",
                 200,
-                r#"{"id":"1566200000000000100","guild_id":"1","type":5}"#,
+                r#"{"id":"1566200000000000100","type":5}"#,
             ),
         ];
         all.extend_from_slice(answers);
@@ -810,7 +811,7 @@ fn online_a_namespace_listing_a_package_outside_it_is_a_gap_at_the_namespace_key
             (
                 "/channels/1566200000000000100",
                 200,
-                r#"{"id":"1566200000000000100","guild_id":"1","type":5}"#,
+                r#"{"id":"1566200000000000100","type":5}"#,
             ),
             ("/namespaces/acme/repositories?page_size=100", 200, listing),
         ])
@@ -857,7 +858,7 @@ fn an_owner_registering_member_webhooks_is_checked_online_for_its_token_and_each
             (
                 "/channels/1566200000000000100",
                 200,
-                r#"{"id":"1566200000000000100","guild_id":"1","type":5}"#,
+                r#"{"id":"1566200000000000100","type":5}"#,
             ),
         ];
         all.extend_from_slice(answers);

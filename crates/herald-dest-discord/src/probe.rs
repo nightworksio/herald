@@ -7,9 +7,9 @@ use lunarlight_http::{Http, Method};
 use lunarlight_secret::{Secret, SecretText};
 use serde::Deserialize;
 
-use crate::audience::{Channel, server, within};
+use crate::audience::Placed;
 use crate::discord::{DISCORD, Discord};
-use crate::permissions::{Needs, Placed, lacking};
+use crate::permissions::{Needs, lacking};
 use crate::request::bare;
 use crate::target::placed;
 
@@ -73,45 +73,31 @@ async fn channelled<H: Http + ?Sized>(
             "the bot cannot see the channel {channel}, as Discord answered {status}; add the bot to the server and give it View Channel and Send Messages there"
         )
     });
-    if let Some(unseen) = unseen {
-        return vec![unseen];
-    }
-    let withheld = |why: String| {
-        Probe::Said(format!(
-            "herald withholds advisories sections from this channel: {why}"
-        ))
-    };
-    let read = answer.ok().and_then(|answer| {
-        let found = serde_json::from_slice::<Channel>(answer.whole()).ok()?;
-        Some((found, answer))
-    });
-    let Some((found, answer)) = read else {
-        return vec![withheld(
-            "Discord's answer did not say who may view the channel".to_owned(),
-        )];
+    let answer = match (unseen, answer) {
+        (None, Ok(answer)) => answer,
+        (unseen, _) => return unseen.into_iter().collect(),
     };
     let unchecked = |why: &str| {
         Probe::Said(format!(
             "herald does not check the bot's permissions in the channel: {why}"
         ))
     };
-    let served = server(discord, http, &found).await;
-    let mut probes = match (&served, &bot) {
-        (Ok(home), Some(bot)) => {
-            let placed = Placed {
-                target: &target,
-                channel: &answer,
-                server: home,
-            };
-            lacking(discord, http, (&bot.id, placed), needs).await
-        }
+    let placed = Placed::within(http, target, answer).await;
+    let mut probes = match (&placed, &bot) {
+        (Ok(placed), Some(bot)) => lacking(discord, http, (&bot.id, placed), needs).await,
         (Ok(_), None) => vec![unchecked("Discord did not say who the bot is")],
-        (Err(why), _) => vec![unchecked(why)],
+        (Err(untaken), _) => vec![unchecked(&untaken.to_string())],
     };
-    match within(discord, http, (channel, &found), served).await {
+    let audience = match placed {
+        Ok(placed) => placed.audience(discord, http).await,
+        Err(untaken) => Audience::Unread(untaken.to_string()),
+    };
+    match audience {
         Audience::Private => {}
         Audience::Public(why) => probes.push(Probe::Public(why)),
-        Audience::Unread(why) => probes.push(withheld(why)),
+        Audience::Unread(why) => probes.push(Probe::Said(format!(
+            "herald withholds advisories sections from this channel: {why}"
+        ))),
     }
     probes
 }

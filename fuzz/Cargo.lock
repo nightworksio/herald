@@ -1041,7 +1041,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 [[package]]
 name = "lunarlight-activitypub"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "jiff",
  "lunarlight-clock",
@@ -1058,7 +1058,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-aws"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "hmac",
  "jiff",
@@ -1077,7 +1077,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-backoff"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "jiff",
  "serde",
@@ -1086,17 +1086,17 @@ dependencies = [
 [[package]]
 name = "lunarlight-bytes"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 
 [[package]]
 name = "lunarlight-calendar"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 
 [[package]]
 name = "lunarlight-cbor"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "lunarlight-said",
 ]
@@ -1104,7 +1104,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-chat"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "jiff",
  "lunarlight-clock",
@@ -1123,7 +1123,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-ci"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "lunarlight-bytes",
  "lunarlight-crypto",
@@ -1141,7 +1141,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-clock"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "jiff",
  "lunarlight-port",
@@ -1150,7 +1150,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-codeowners"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "lunarlight-gitconfig",
  "lunarlight-glob",
@@ -1162,7 +1162,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-crypto"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "hmac",
  "jiff",
@@ -1184,7 +1184,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-csv"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "lunarlight-lines",
  "lunarlight-said",
@@ -1193,7 +1193,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-egress"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "lunarlight-clock",
  "lunarlight-encoding",
@@ -1211,7 +1211,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-encoding"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "base16ct",
  "base64",
@@ -1220,7 +1220,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-feed"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "jiff",
  "lunarlight-http",
@@ -1235,7 +1235,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-files"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "lunarlight-encoding",
  "lunarlight-glob",
@@ -1247,7 +1247,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-forge"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "jiff",
  "lunarlight-clock",
@@ -1265,7 +1265,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-gateway"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "jiff",
  "lunarlight-backoff",
@@ -1284,7 +1284,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-gitconfig"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "lunarlight-lines",
  "lunarlight-named",
@@ -1294,7 +1294,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-glob"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "lunarlight-said",
 ]
@@ -1302,7 +1302,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-http"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "http",
  "jiff",
@@ -1320,7 +1320,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-ident"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "lunarlight-calendar",
  "lunarlight-said",
@@ -1329,7 +1329,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-idna"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "lunarlight-said",
  "lunarlight-unicode",
@@ -1338,7 +1338,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-ip"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "lunarlight-said",
 ]
@@ -1346,7 +1346,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-json"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "lunarlight-lines",
  "lunarlight-said",
@@ -1359,7 +1359,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-lines"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "lunarlight-said",
  "unicode-segmentation",
@@ -1368,7 +1368,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-llm"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "lunarlight-encoding",
  "lunarlight-http",
@@ -1384,7 +1384,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-locale"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "lunarlight-named",
  "lunarlight-said",
@@ -1394,12 +1394,12 @@ dependencies = [
 [[package]]
 name = "lunarlight-lock"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 
 [[package]]
 name = "lunarlight-mail"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "jiff",
  "lunarlight-clock",
@@ -1417,7 +1417,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-markdown"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "lunarlight-lines",
  "lunarlight-said",
@@ -1431,12 +1431,12 @@ dependencies = [
 [[package]]
 name = "lunarlight-named"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 
 [[package]]
 name = "lunarlight-oauth"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "jiff",
  "lunarlight-clock",
@@ -1455,7 +1455,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-oci"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "jiff",
  "lunarlight-clock",
@@ -1473,7 +1473,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-pace"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "jiff",
  "lunarlight-backoff",
@@ -1490,12 +1490,12 @@ dependencies = [
 [[package]]
 name = "lunarlight-port"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 
 [[package]]
 name = "lunarlight-rand"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "lunarlight-port",
  "lunarlight-said",
@@ -1504,7 +1504,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-re2"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "lunarlight-said",
 ]
@@ -1512,7 +1512,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-redact"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "aho-corasick",
  "jiff",
@@ -1534,7 +1534,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-registry"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "jiff",
  "lunarlight-http",
@@ -1550,12 +1550,12 @@ dependencies = [
 [[package]]
 name = "lunarlight-said"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 
 [[package]]
 name = "lunarlight-schema"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "lunarlight-calendar",
  "lunarlight-http",
@@ -1568,7 +1568,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-secret"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "jiff",
  "lunarlight-idna",
@@ -1583,7 +1583,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-session"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "lunarlight-clock",
  "lunarlight-crypto",
@@ -1597,7 +1597,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-shown"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "lunarlight-lines",
  "lunarlight-unicode",
@@ -1606,7 +1606,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-signature"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "jiff",
  "lunarlight-clock",
@@ -1624,7 +1624,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-signin"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "http",
  "lunarlight-clock",
@@ -1647,12 +1647,12 @@ dependencies = [
 [[package]]
 name = "lunarlight-slack"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 
 [[package]]
 name = "lunarlight-socket"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "lunarlight-bytes",
  "lunarlight-http",
@@ -1664,7 +1664,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-store"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "jiff",
  "lunarlight-backoff",
@@ -1678,7 +1678,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-store-dynamodb"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "lunarlight-aws",
  "lunarlight-clock",
@@ -1693,7 +1693,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-store-forge"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "lunarlight-encoding",
  "lunarlight-forge",
@@ -1705,7 +1705,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-store-postgres-dialect"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "jiff",
  "lunarlight-secret",
@@ -1715,7 +1715,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-token"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "jiff",
  "lunarlight-clock",
@@ -1730,7 +1730,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-toml"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "lunarlight-calendar",
  "lunarlight-lines",
@@ -1740,12 +1740,12 @@ dependencies = [
 [[package]]
 name = "lunarlight-unicode"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 
 [[package]]
 name = "lunarlight-units"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "lunarlight-named",
  "lunarlight-said",
@@ -1754,7 +1754,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-url"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "lunarlight-encoding",
  "lunarlight-idna",
@@ -1765,7 +1765,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-version"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "lunarlight-glob",
  "lunarlight-said",
@@ -1774,7 +1774,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-webhook"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "hmac",
  "jiff",
@@ -1796,7 +1796,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-xml"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "lunarlight-lines",
  "lunarlight-said",
@@ -1806,7 +1806,7 @@ dependencies = [
 [[package]]
 name = "lunarlight-yaml"
 version = "0.0.0"
-source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+source = "git+https://github.com/nightworksio/lunarlight?rev=7cfdf452b353c7014ec987f54d36bde9e9b7dc55#7cfdf452b353c7014ec987f54d36bde9e9b7dc55"
 dependencies = [
  "lunarlight-lines",
  "lunarlight-named",

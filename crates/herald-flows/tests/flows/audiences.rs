@@ -40,7 +40,13 @@ fn a_private_route_whose_channel_everyone_may_view_is_sent_the_line_and_nothing_
         routed("daily", "team", true)
     ));
     let page = page();
-    let script = Script::answering(&[(GRAPHQL, 200, &page), VIEWED, GUILD_READ, POSTED]);
+    let script = Script::answering(&[
+        (GRAPHQL, 200, &page),
+        VIEWED,
+        GUILD_READ,
+        ONBOARDING_READ,
+        POSTED,
+    ]);
     round(&config, (&healthy(), &script), (NOON, None));
     let body = posted(&script).pop().unwrap();
     assert!(body.contains(WITHHELD), "{body}");

@@ -2,12 +2,14 @@
 //! its route's channel, against what the route's delivery needs
 //! (ADR-0002, ADR-0004).
 
+mod resolved;
+
 use herald_core::{ActLine, Acting, Delivery, Edits, Mentions, Pinning, RoleId, Thread};
 use herald_dest_discord::{Credential, Discord, RouteOptions, Subscribe};
 use herald_kinds::{Probe, Probing, Reach, Recorded};
 use herald_testing::ScriptedHttp;
 use jiff::{SignedDuration, Timestamp};
-use lunarlight_http::{Headers, Response};
+use lunarlight_http::{DynHttp, Headers, Http, HttpError, Request, Response};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
@@ -61,7 +63,7 @@ fn channel(kind: u8, overwrites: &[Value]) -> Value {
 
 fn role(id: &str, name: &str, permissions: u64, (position, mentionable): (i64, bool)) -> Value {
     json!({ "id": id, "name": name, "permissions": permissions.to_string(),
-        "position": position, "mentionable": mentionable })
+        "position": position, "mentionable": mentionable, "managed": false })
 }
 
 fn server(owner: &str, roles: &[Value]) -> Value {
@@ -83,7 +85,7 @@ fn held(roles: &[&str]) -> Value {
 }
 
 fn onboarding() -> Value {
-    json!({ "default_channel_ids": [], "prompts": [] })
+    json!({ "guild_id": GUILD, "enabled": false, "default_channel_ids": [], "prompts": [] })
 }
 
 fn probed(
@@ -94,8 +96,18 @@ fn probed(
     let mut scripted = vec![answer(200, &json!({ "id": BOT }))];
     scripted.extend(answers);
     let http = ScriptedHttp::new(scripted);
-    let probes = pollster::block_on(discord.probe(
-        &http,
+    let probes = doctored(discord, (delivery, recorded), &http);
+    let asked = http.asked().into_iter().map(|(url, _)| url).collect();
+    (probes, asked)
+}
+
+fn doctored(
+    discord: &Discord,
+    (delivery, recorded): (&Delivery, Recorded),
+    http: &dyn DynHttp,
+) -> Vec<Probe> {
+    pollster::block_on(discord.probe(
+        http,
         delivery,
         Probing {
             streams: &herald_ports::Unstreamed,
@@ -105,9 +117,22 @@ fn probed(
             clock: &herald_testing::FakeClock::at(Timestamp::UNIX_EPOCH),
             timer: None,
         },
-    ));
-    let asked = http.asked().into_iter().map(|(url, _)| url).collect();
-    (probes, asked)
+    ))
+}
+
+/// Discord answering each path below its API with what it holds there.
+struct Served(Vec<(String, Value)>);
+
+impl Http for Served {
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "a fake answers at once, and is written as the async trait it fakes"
+    )]
+    async fn send(&self, request: Request) -> Result<Response, HttpError> {
+        let url = request.url.expose().to_string();
+        let held = self.0.iter().find(|(path, _)| url.ends_with(path));
+        Ok(held.map_or_else(|| answer(404, &json!({})), |(_, body)| answer(200, body)))
+    }
 }
 
 fn checked(
@@ -115,13 +140,16 @@ fn checked(
     needs: (&Delivery, Recorded),
     (channel, server, member): (Value, Value, Value),
 ) -> Vec<Probe> {
-    let answers = vec![
-        answer(200, &channel),
-        answer(200, &server),
-        answer(200, &member),
-        answer(200, &onboarding()),
-    ];
-    let (mut probes, _) = probed(discord, needs, answers);
+    let guild = format!("/guilds/{GUILD}");
+    let http = Served(vec![
+        ("/users/@me".to_owned(), json!({ "id": BOT })),
+        (format!("/channels/{CHANNEL}"), channel),
+        (format!("{guild}/roles"), server["roles"].clone()),
+        (guild.clone(), server),
+        (format!("{guild}/members/{BOT}"), member),
+        (format!("{guild}/onboarding"), onboarding()),
+    ]);
+    let mut probes = doctored(discord, needs, &http);
     assert_eq!(probes.first(), Some(&Probe::Taken));
     probes.remove(0);
     probes
@@ -556,7 +584,7 @@ fn doctor_says_where_it_could_not_read_what_the_bot_may_do() {
     assert_eq!(
         odd_member,
         [unchecked(
-            "Discord's answer did not say which roles the bot holds"
+            "Discord's answers did not say what the bot may do there"
         )]
     );
     let odd_role = checked(
@@ -649,7 +677,12 @@ fn doctor_does_not_check_a_thread_nor_a_bot_discord_does_not_name() {
     let (threaded, asked) = probed(
         &discord(false, None),
         plain,
-        vec![answer(200, &channel(THREAD, &[]))],
+        vec![
+            answer(200, &channel(THREAD, &[])),
+            answer(200, &server("1", &roles())),
+            answer(200, &held(&[HERALD])),
+            answer(200, &onboarding()),
+        ],
     );
     let why = "the route's channel is a thread, whose audience herald does not read; route to its parent channel";
     assert_eq!(
@@ -662,7 +695,7 @@ fn doctor_does_not_check_a_thread_nor_a_bot_discord_does_not_name() {
             )),
         ]
     );
-    assert_eq!(asked.len(), 2);
+    assert_eq!(asked.len(), 5);
     let http = ScriptedHttp::new(vec![
         answer(200, &json!({ "name": "herald" })),
         answer(200, &channel(0, &[overwrite(HERALD, ROLE, (VIEW, 0))])),
@@ -711,6 +744,55 @@ fn doctor_does_not_check_a_thread_nor_a_bot_discord_does_not_name() {
 }
 
 #[test]
+fn an_opt_in_role_no_member_can_be_given_is_named() {
+    let mut managing = roles();
+    managing.push(role(OTHER, "Manager", MANAGE_ROLES, (9, false)));
+    managing[1]["managed"] = json!(true);
+    for (subscribed, name) in [(NEWS, "News"), (GUILD, "@everyone")] {
+        let probes = checked(
+            &discord(false, Some(subscribed)),
+            (&Delivery::default(), Recorded::Kept),
+            (
+                channel(0, &[overwrite(HERALD, ROLE, (VIEW, 0))]),
+                server("1", &managing),
+                held(&[HERALD, OTHER]),
+            ),
+        );
+        assert_eq!(
+            probes,
+            [Probe::Route {
+                key: Some("subscribe"),
+                why: format!(
+                    "the opt-in role {name} ({subscribed}) is every member's or an integration's own, so no member can be given it; name a role made for subscribers"
+                ),
+            }]
+        );
+    }
+}
+
+#[test]
+fn doctor_says_where_it_could_not_read_the_roles_a_route_names() {
+    let (probes, _) = probed(
+        &discord(false, Some(NEWS)),
+        (&Delivery::default(), Recorded::Kept),
+        vec![
+            answer(200, &channel(0, &[overwrite(HERALD, ROLE, (VIEW, 0))])),
+            answer(200, &server("1", &roles())),
+            answer(200, &held(&[HERALD])),
+            answer(403, &json!({ "code": 50013 })),
+            answer(200, &onboarding()),
+        ],
+    );
+    assert_eq!(
+        probes,
+        [
+            Probe::Taken,
+            Probe::Said("herald does not check the roles the route names: Discord would not say which roles the server has, as it answered 403".to_owned()),
+        ]
+    );
+}
+
+#[test]
 fn a_channel_discord_does_not_describe_is_not_checked() {
     let (probes, _) = probed(
         &discord(false, None),
@@ -721,256 +803,8 @@ fn a_channel_discord_does_not_describe_is_not_checked() {
         probes,
         [
             Probe::Taken,
+            unchecked("Discord's answer did not say who may view the channel"),
             Probe::Said("herald withholds advisories sections from this channel: Discord's answer did not say who may view the channel".to_owned()),
         ]
     );
-}
-
-const SATELLITES: &str = "1566184281406170005";
-const STRANGER: &str = "1566184281406179998";
-const SEND_IN_THREADS: u64 = 1 << 38;
-const CREATE_THREADS: u64 = 1 << 35;
-
-struct Resolved {
-    case: &'static str,
-    everyone: u64,
-    roles: &'static [(&'static str, u64)],
-    held: &'static [&'static str],
-    overwrites: Vec<Value>,
-    threaded: bool,
-    lacking: &'static [&'static str],
-}
-
-fn lacking(resolved: &Resolved, owner: &str) -> Vec<String> {
-    let mut roles = vec![role(GUILD, "@everyone", resolved.everyone, (0, false))];
-    roles.extend(
-        resolved
-            .roles
-            .iter()
-            .map(|(id, permissions)| role(id, id, *permissions, (1, false))),
-    );
-    let delivery = Delivery {
-        thread: resolved.threaded.then(|| Thread {
-            name: "{{ tag }}".to_owned(),
-            archive_after: None,
-            lock_after: None,
-        }),
-        ..Delivery::default()
-    };
-    checked(
-        &discord(false, None),
-        (&delivery, Recorded::Kept),
-        (
-            json!({ "id": CHANNEL, "type": 5, "guild_id": GUILD, "permission_overwrites": resolved.overwrites }),
-            json!({ "id": GUILD, "owner_id": owner, "roles": roles }),
-            held(resolved.held),
-        ),
-    )
-    .into_iter()
-    .filter_map(|probe| match probe {
-        Probe::Route {
-            key: Some("channel"),
-            why,
-        } => why
-            .strip_prefix("the bot lacks ")
-            .and_then(|lacked| lacked.split_once(" in the channel"))
-            .map(|(name, _)| name.to_owned()),
-        _ => None,
-    })
-    .collect()
-}
-
-/// How the overwrites of `@everyone` and of the bot's roles lay over its roles.
-fn by_roles() -> Vec<Resolved> {
-    vec![
-        Resolved {
-            case: "@everyone denied Send Messages, allowed to a role the bot does not hold",
-            everyone: VIEW,
-            roles: &[(HERALD, SEND), (SATELLITES, 0)],
-            held: &[HERALD],
-            overwrites: vec![
-                overwrite(GUILD, ROLE, (0, SEND)),
-                overwrite(SATELLITES, ROLE, (SEND, 0)),
-            ],
-            threaded: false,
-            lacking: &["Send Messages"],
-        },
-        Resolved {
-            case: "the bot holds the role allowed it, listed before @everyone",
-            everyone: VIEW,
-            roles: &[(HERALD, SEND), (SATELLITES, 0)],
-            held: &[HERALD, SATELLITES],
-            overwrites: vec![
-                overwrite(SATELLITES, ROLE, (SEND, 0)),
-                overwrite(GUILD, ROLE, (0, SEND)),
-            ],
-            threaded: false,
-            lacking: &[],
-        },
-        Resolved {
-            case: "one role's allow outweighs another's deny",
-            everyone: VIEW,
-            roles: &[(HERALD, 0), (SATELLITES, 0)],
-            held: &[HERALD, SATELLITES],
-            overwrites: vec![
-                overwrite(HERALD, ROLE, (0, SEND)),
-                overwrite(SATELLITES, ROLE, (SEND, 0)),
-            ],
-            threaded: false,
-            lacking: &[],
-        },
-        Resolved {
-            case: "a role's deny outweighs @everyone's allow",
-            everyone: VIEW,
-            roles: &[(HERALD, 0)],
-            held: &[HERALD],
-            overwrites: vec![
-                overwrite(GUILD, ROLE, (SEND, 0)),
-                overwrite(HERALD, ROLE, (0, SEND)),
-            ],
-            threaded: false,
-            lacking: &["Send Messages"],
-        },
-        Resolved {
-            case: "@everyone's allow grants what no role holds",
-            everyone: VIEW,
-            roles: &[(HERALD, 0)],
-            held: &[HERALD],
-            overwrites: vec![overwrite(GUILD, ROLE, (SEND, 0))],
-            threaded: false,
-            lacking: &[],
-        },
-    ]
-}
-
-/// How the bot's own overwrite, Administrator and View Channel lay over the rest.
-fn by_member() -> Vec<Resolved> {
-    vec![
-        Resolved {
-            case: "the bot's own deny outweighs its role's allow",
-            everyone: VIEW,
-            roles: &[(HERALD, 0)],
-            held: &[HERALD],
-            overwrites: vec![
-                overwrite(HERALD, ROLE, (SEND, 0)),
-                overwrite(BOT, MEMBER, (0, SEND)),
-            ],
-            threaded: false,
-            lacking: &["Send Messages"],
-        },
-        Resolved {
-            case: "the bot's own allow outweighs its role's deny",
-            everyone: VIEW | SEND,
-            roles: &[(HERALD, 0)],
-            held: &[HERALD],
-            overwrites: vec![
-                overwrite(BOT, MEMBER, (SEND, 0)),
-                overwrite(HERALD, ROLE, (0, SEND)),
-            ],
-            threaded: false,
-            lacking: &[],
-        },
-        Resolved {
-            case: "another member's allow is not the bot's",
-            everyone: VIEW | SEND,
-            roles: &[(HERALD, 0)],
-            held: &[HERALD],
-            overwrites: vec![
-                overwrite(GUILD, ROLE, (0, SEND)),
-                overwrite(STRANGER, MEMBER, (SEND, 0)),
-            ],
-            threaded: false,
-            lacking: &["Send Messages"],
-        },
-        Resolved {
-            case: "a role's overwrite is not the member's of the same id",
-            everyone: VIEW | SEND,
-            roles: &[(HERALD, 0)],
-            held: &[HERALD],
-            overwrites: vec![overwrite(BOT, ROLE, (0, SEND))],
-            threaded: false,
-            lacking: &[],
-        },
-        Resolved {
-            case: "Administrator outweighs every overwrite",
-            everyone: 0,
-            roles: &[(HERALD, ADMINISTRATOR)],
-            held: &[HERALD],
-            overwrites: vec![
-                overwrite(GUILD, ROLE, (0, VIEW | SEND)),
-                overwrite(HERALD, ROLE, (0, VIEW | SEND)),
-                overwrite(BOT, MEMBER, (0, VIEW | SEND)),
-            ],
-            threaded: true,
-            lacking: &[],
-        },
-        Resolved {
-            case: "without View Channel nothing else is left",
-            everyone: VIEW | SEND,
-            roles: &[(HERALD, 0)],
-            held: &[HERALD],
-            overwrites: vec![overwrite(HERALD, ROLE, (0, VIEW))],
-            threaded: false,
-            lacking: &["View Channel", "Send Messages"],
-        },
-    ]
-}
-
-/// How a thread's permissions come from its parent channel.
-fn in_threads() -> Vec<Resolved> {
-    vec![
-        Resolved {
-            case: "a thread takes its parent's overwrites",
-            everyone: VIEW | SEND | SEND_IN_THREADS | CREATE_THREADS,
-            roles: &[(HERALD, 0)],
-            held: &[HERALD],
-            overwrites: vec![overwrite(GUILD, ROLE, (0, SEND_IN_THREADS))],
-            threaded: true,
-            lacking: &["Send Messages in Threads"],
-        },
-        Resolved {
-            case: "Send Messages does not carry into a thread",
-            everyone: VIEW | SEND | CREATE_THREADS,
-            roles: &[(HERALD, 0)],
-            held: &[HERALD],
-            overwrites: Vec::new(),
-            threaded: true,
-            lacking: &["Send Messages in Threads"],
-        },
-        Resolved {
-            case: "Send Messages in Threads does not post in the channel",
-            everyone: VIEW | SEND_IN_THREADS | CREATE_THREADS,
-            roles: &[(HERALD, 0)],
-            held: &[HERALD],
-            overwrites: Vec::new(),
-            threaded: true,
-            lacking: &["Send Messages"],
-        },
-    ]
-}
-
-#[test]
-fn the_bot_s_permissions_in_a_channel_are_its_roles_then_each_overwrite_in_discord_s_order() {
-    let cases: Vec<Resolved> = [by_roles(), by_member(), in_threads()]
-        .into_iter()
-        .flatten()
-        .collect();
-    for resolved in &cases {
-        assert_eq!(
-            lacking(resolved, "1"),
-            resolved.lacking,
-            "{}",
-            resolved.case
-        );
-    }
-    let owned = Resolved {
-        case: "the server's owner",
-        everyone: 0,
-        roles: &[],
-        held: &[],
-        overwrites: vec![overwrite(GUILD, ROLE, (0, VIEW | SEND))],
-        threaded: true,
-        lacking: &[],
-    };
-    assert_eq!(lacking(&owned, BOT), owned.lacking, "{}", owned.case);
 }

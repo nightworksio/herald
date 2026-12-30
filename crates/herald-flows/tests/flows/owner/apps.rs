@@ -221,7 +221,7 @@ fn doctor_online_mints_the_app_s_token_before_it_lists_the_owner() {
         (
             "/channels/1566200000000000100",
             200,
-            r#"{"id":"1566200000000000100","guild_id":"1","type":5}"#,
+            r#"{"id":"1566200000000000100","type":5}"#,
         ),
     ];
     let online = |answers: &[(&str, u16, &str)]| {

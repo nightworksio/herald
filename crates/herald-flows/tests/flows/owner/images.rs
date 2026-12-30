@@ -259,7 +259,7 @@ fn a_catalog_s_name_no_registry_takes_is_told_online() {
         (
             "/channels/1566200000000000100",
             200,
-            r#"{"id":"1566200000000000100","guild_id":"1","type":5}"#,
+            r#"{"id":"1566200000000000100","type":5}"#,
         ),
         (CATALOG, 200, all),
         ("/v2/_catalog?n=1", 200, first),
@@ -316,7 +316,7 @@ fn an_oci_source_whose_registry_sends_its_tokens_from_an_untrusted_realm_is_a_ga
         (
             "/channels/1566200000000000100",
             200,
-            r#"{"id":"1566200000000000100","guild_id":"1","type":5}"#,
+            r#"{"id":"1566200000000000100","type":5}"#,
         ),
         ("/v2/acme/app/tags/list?n=1", 401, ""),
     ])

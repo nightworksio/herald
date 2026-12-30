@@ -51,12 +51,17 @@ fn hidden(more: &[Value]) -> Value {
 }
 
 fn server(everyone: u64, roles: &[(&str, &str, u64)]) -> Value {
-    let mut listed =
-        vec![json!({ "id": GUILD, "name": "@everyone", "permissions": everyone.to_string() })];
-    listed.extend(roles.iter().map(|(id, name, permissions)| {
-        json!({ "id": id, "name": name, "permissions": permissions.to_string() })
-    }));
-    json!({ "id": GUILD, "roles": listed })
+    let role = |id: &str, name: &str, permissions: u64| {
+        json!({ "id": id, "name": name, "permissions": permissions.to_string(),
+            "position": 0, "mentionable": false, "managed": false })
+    };
+    let mut listed = vec![role(GUILD, "@everyone", everyone)];
+    listed.extend(
+        roles
+            .iter()
+            .map(|(id, name, permissions)| role(id, name, *permissions)),
+    );
+    json!({ "id": GUILD, "owner_id": "1", "roles": listed })
 }
 
 fn onboarding(channels: &[&str], roles: &[&str]) -> Value {
@@ -110,13 +115,14 @@ fn a_channel_everyone_in_its_server_may_view_is_public_and_one_denied_to_them_pr
             vec![
                 answer(200, &channel(0, &overwrites)),
                 answer(200, &server(everyone, &[])),
+                answer(200, &onboarding(&[], &[])),
             ],
         );
         assert!(
             matches!(public, Audience::Public(_)),
             "{overwrites:?} {everyone}"
         );
-        assert_eq!(asked.len(), 2);
+        assert_eq!(asked.len(), 3);
     }
 }
 
@@ -233,31 +239,57 @@ fn a_channel_herald_cannot_read_is_never_taken_as_private() {
         &bot(CHANNEL, &[]),
         vec![answer(200, &json!({ "type": "x" }))],
     );
-    unread(&bot(CHANNEL, &[]), vec![answer(200, &channel(11, &[]))]);
-    unread(
-        &bot(CHANNEL, &[]),
-        vec![answer(200, &json!({ "id": CHANNEL, "type": 0 }))],
+    assert_eq!(
+        checked(&[], (channel(11, &[]), server(VIEW, &[]), onboarding(&[], &[]))),
+        Audience::Unread("the route's channel is a thread, whose audience herald does not read; route to its parent channel".to_owned())
+    );
+    assert_eq!(
+        audience(
+            &bot(CHANNEL, &[]),
+            vec![answer(200, &json!({ "id": CHANNEL, "type": 0 }))]
+        )
+        .0,
+        Audience::Unread("Discord did not say which server the channel is in".to_owned())
     );
     unread(
         &bot(CHANNEL, &[]),
         vec![answer(200, &channel(0, &[])), answer(404, &json!({}))],
     );
-    unread(
-        &bot(CHANNEL, &[]),
-        vec![
-            answer(200, &channel(0, &[])),
-            answer(200, &json!({ "roles": [] })),
-        ],
+    let silent =
+        Audience::Unread("Discord's answer did not say who may view the channel".to_owned());
+    assert_eq!(
+        checked(
+            &[],
+            (hidden(&[]), json!({ "roles": [] }), onboarding(&[], &[]))
+        ),
+        silent
     );
-    let odd = json!({ "type": 0, "guild_id": GUILD, "permission_overwrites": [{ "id": GUILD, "type": 0, "allow": "x", "deny": "0" }] });
-    unread(
-        &bot(CHANNEL, &[]),
-        vec![answer(200, &odd), answer(200, &server(0, &[]))],
+    let odd = json!({ "id": CHANNEL, "type": 0, "guild_id": GUILD, "permission_overwrites": [{ "id": GUILD, "type": 0, "allow": "x", "deny": "0" }] });
+    assert_eq!(
+        checked(&[], (odd, server(0, &[]), onboarding(&[], &[]))),
+        silent
     );
-    let odd_role = json!({ "id": GUILD, "roles": [{ "id": GUILD, "name": "@everyone", "permissions": "0" }, { "id": MODS, "name": "Mods", "permissions": "x" }] });
-    unread(
-        &bot(CHANNEL, &[]),
-        vec![answer(200, &hidden(&[])), answer(200, &odd_role)],
+    let mut unlisted = hidden(&[]);
+    unlisted["permission_overwrites"] = json!("x");
+    assert_eq!(
+        checked(&[], (unlisted, server(0, &[]), onboarding(&[], &[]))),
+        silent
+    );
+    let mut odd_role = server(0, &[(MODS, "Mods", 0)]);
+    odd_role["roles"][1]["permissions"] = json!("x");
+    assert_eq!(
+        checked(&[], (hidden(&[]), odd_role, onboarding(&[], &[]))),
+        silent
+    );
+    let mut unowned = server(0, &[]);
+    unowned["owner_id"] = Value::Null;
+    assert_eq!(
+        checked(&[], (hidden(&[]), unowned, onboarding(&[], &[]))),
+        silent
+    );
+    assert_eq!(
+        checked(&[], (hidden(&[]), server(0, &[]), json!({ "prompts": [] }))),
+        silent
     );
     unread(&bot(CHANNEL, &[]), Vec::new());
     assert!(!bot(CHANNEL, &[]).keeps_edits());
@@ -270,6 +302,7 @@ fn doctor_names_the_roles_that_withhold_a_channel_its_section() {
         answer(200, &hidden(&[overwrite(MODS, 0, (VIEW, 0))])),
         answer(200, &server(VIEW | SEND, &[(MODS, "Mods", 0)])),
         answer(200, &json!({ "roles": [MODS] })),
+        answer(200, &onboarding(&[], &[])),
     ]);
     let probes = pollster::block_on(bot(CHANNEL, &[]).probe(
         &http,
@@ -316,11 +349,12 @@ fn a_role_its_overwrite_lets_view_what_it_may_already_view_still_sees_the_channe
         vec![
             answer(200, &hidden(&[unwritten])),
             answer(200, &server(VIEW, &[(MODS, "Mods", 0)])),
+            answer(200, &onboarding(&[], &[])),
         ],
     );
     assert_eq!(
         unread,
-        Audience::Unread("Discord did not say what Mods may do".to_owned())
+        Audience::Unread("Discord's answer did not say who may view the channel".to_owned())
     );
 }
 
