@@ -136,6 +136,15 @@ fn lacks(name: &str, uses: &str) -> Probe {
     }
 }
 
+fn unmentionable() -> Probe {
+    Probe::Route {
+        key: Some("mentions"),
+        why: format!(
+            "the role Quiet ({QUIET}) is not mentionable and the bot lacks Mention @everyone, @here, and All Roles in the channel, so herald cannot ping it; make the role mentionable, or give the bot's role that permission there"
+        ),
+    }
+}
+
 fn everything() -> Delivery {
     Delivery {
         thread: Some(Thread {
@@ -175,10 +184,7 @@ fn doctor_names_each_permission_a_route_needs_that_the_bot_lacks_and_what_herald
             lacks("Manage Threads", "lock the threads it opened or change an announcement's thread or the parts posted in it once the thread is locked"),
             lacks("Pin Messages", "pin each announcement and unpin the route's earlier one"),
             lacks("Read Message History", "find the route's earlier pin by its marker or read its posts back for the markers the store finds its records in"),
-            Probe::Route {
-                key: Some("mentions"),
-                why: format!("the role Quiet ({QUIET}) is not mentionable and the bot lacks Mention @everyone, @here, and All Roles in the channel, so herald cannot ping it; make the role mentionable, or give the bot's role that permission there"),
-            },
+            unmentionable(),
             Probe::Route {
                 key: Some("mentions"),
                 why: format!("the server has no role {OTHER}, so herald cannot ping it; mention a role of the channel's server"),
@@ -597,7 +603,8 @@ fn a_bot_timed_out_is_told_of_its_time_out_once_beside_what_its_roles_do_not_giv
         probes((VIEW | MENTION_EVERYONE, SEND), "1", ahead),
         [
             timed_out(ahead),
-            lacks("Send Messages", "post each announcement")
+            lacks("Send Messages", "post each announcement"),
+            unmentionable()
         ]
     );
     assert_eq!(probes((0, SEND), BOT, ahead), []);
