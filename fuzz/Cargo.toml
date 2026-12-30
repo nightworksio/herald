@@ -31,13 +31,13 @@ herald-wire = { path = "../crates/herald-wire" }
 serde_json = "1"
 jiff = { version = "1.0", default-features = false, features = ["std"] }
 libfuzzer-sys = "0.4"
-lunarlight-activitypub = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-clock = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-http = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-markdown = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4", features = ["testing"] }
-lunarlight-mail = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-secret = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-signature = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
+lunarlight-activitypub = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-clock = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-http = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-markdown = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55", features = ["testing"] }
+lunarlight-mail = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-secret = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-signature = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
 pollster = "1"
 pulldown-cmark = { version = "0.13", default-features = false }
 

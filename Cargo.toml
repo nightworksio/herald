@@ -63,77 +63,77 @@ herald-store-sqlite = { path = "crates/herald-store-sqlite" }
 herald-testing = { path = "crates/herald-testing" }
 herald-wasm = { path = "crates/herald-wasm" }
 herald-wire = { path = "crates/herald-wire" }
-lunarlight-activitypub = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-arch = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-aws = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-aws-lambda = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-backoff = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-chat = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-ci = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-clock = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-codeowners = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-crypto = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-crypto-native = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4", default-features = false }
-lunarlight-crypto-rustcrypto = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4", default-features = false }
-lunarlight-crypto-webcrypto = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-csv = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-doctor = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4", default-features = false }
-lunarlight-egress = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-egress-reqwest = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-egress-spin = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-egress-tokio = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-egress-workers = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-feed = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-files = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-forge = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-gitconfig = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-glob = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-http = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-json = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-lines = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-llm = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-llm-spin = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-llm-workers = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-mail = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4", features = ["vendors"] }
-lunarlight-markdown = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4", default-features = false }
-lunarlight-native = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-moth = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4", default-features = false, features = ["compression"] }
-lunarlight-oauth = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4", features = ["vendors"] }
-lunarlight-oci = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-pace = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-rand = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-redact = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-registry = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-schema = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-secret = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-shown = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-signature = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-signin = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4", default-features = false, features = ["oauth"] }
-lunarlight-socket = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-store = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-store-d1 = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-store-deno-kv = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-store-durable-object = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-store-dynamodb = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-store-fastly-kv = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-store-forge = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-store-postgres = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-store-spin = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-store-sqlite = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-token = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-toml = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-units = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-url = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-version = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-webhook = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-xml = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
-lunarlight-yaml = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
+lunarlight-activitypub = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-arch = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-aws = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-aws-lambda = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-backoff = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-chat = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-ci = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-clock = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-codeowners = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-crypto = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-crypto-native = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55", default-features = false }
+lunarlight-crypto-rustcrypto = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55", default-features = false }
+lunarlight-crypto-webcrypto = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-csv = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-doctor = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55", default-features = false }
+lunarlight-egress = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-egress-reqwest = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-egress-spin = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-egress-tokio = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-egress-workers = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-feed = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-files = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-forge = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-gitconfig = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-glob = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-http = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-json = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-lines = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-llm = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-llm-spin = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-llm-workers = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-mail = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55", features = ["vendors"] }
+lunarlight-markdown = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55", default-features = false }
+lunarlight-native = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-moth = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55", default-features = false, features = ["compression"] }
+lunarlight-oauth = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55", features = ["vendors"] }
+lunarlight-oci = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-pace = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-rand = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-redact = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-registry = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-schema = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-secret = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-shown = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-signature = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-signin = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55", default-features = false, features = ["oauth"] }
+lunarlight-socket = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-store = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-store-d1 = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-store-deno-kv = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-store-durable-object = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-store-dynamodb = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-store-fastly-kv = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-store-forge = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-store-postgres = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-store-spin = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-store-sqlite = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-token = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-toml = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-units = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-url = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-version = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-webhook = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-xml = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-yaml = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
 libtest-mimic = "0.8"
 minijinja = { version = "3", default-features = false, features = ["builtins", "fuel", "multi_template", "serde"] }
 regex = { version = "1", default-features = false, features = ["std", "unicode", "perf-dfa"] }
 pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
 jiff = { version = "1.0", default-features = false, features = ["std", "serde"] }
-lunarlight-store-postgres-dialect = { git = "https://github.com/nightworksio/lunarlight", rev = "288a0e1b0cbd20cc02eb30f8177181741a6cb3b4" }
+lunarlight-store-postgres-dialect = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
 pollster = "1"
 ring = "0.17"
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem", "ring"] }
