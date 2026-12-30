@@ -86,6 +86,21 @@ fn a_bot_token_is_held_to_the_scopes_its_route_needs() {
 }
 
 #[test]
+fn a_bot_whose_route_names_no_channel_is_told_so_and_slack_is_not_asked() {
+    let unplaced = Slack::new(
+        Credential::Bot(Secret::named("HERALD_SLACK_TOKEN", "xoxb-test")),
+        RouteOptions::default(),
+        None,
+    );
+    assert_eq!(
+        probed(&unplaced, &Replay::of(Fixture::default()), false),
+        [Probe::Credential(
+            "the route names no Slack channel; set its channel".to_owned()
+        )]
+    );
+}
+
+#[test]
 fn a_refused_token_or_an_org_wide_one_with_no_team_is_told_so() {
     assert_eq!(
         probed(

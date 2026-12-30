@@ -14,8 +14,9 @@ use herald_ports::Base;
 use herald_testing::sample;
 use herald_testing::{FakeSigner, Fixture, Replay, ScriptedHttp};
 use jiff::{SignedDuration, Timestamp};
-use lunarlight_crypto::decode_base64;
+use lunarlight_crypto::{PrivateKey, decode_base64};
 use lunarlight_http::{Headers, Request, Response};
+use lunarlight_secret::Secret;
 use serde_json::json;
 
 const DOMAIN: &str = "herald.example";
@@ -273,6 +274,13 @@ fn the_post_is_the_note_itself_and_nothing_else_is_asked() {
                     .to_owned()
             )
         );
+    let unread = Secret::named("HERALD_ACTIVITYPUB_KEY", "no key");
+    let why = PrivateKey::from_pem(&unread).unwrap_err().to_string();
+    let keyless = ActivityPub::new(DOMAIN, "", unread, plain_route());
+    assert_eq!(
+        send(&keyless, &replay, &deliver("https://social.example/inbox")),
+        Sent::Refused(why)
+    );
     let quoted = ActivityPub::new(
         DOMAIN,
         "",

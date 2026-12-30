@@ -225,7 +225,11 @@ fn manages(server: &Server, member: &Member) -> bool {
     everyone
         .chain(roles(&server.guild, member))
         .filter_map(|role| bits(&role.permissions))
-        .any(|granted| granted & (ADMINISTRATOR | MANAGE_ROLES.chat.bit()) != 0)
+        .any(|granted| {
+            [ADMINISTRATOR, MANAGE_ROLES.chat.bit()]
+                .into_iter()
+                .any(|managing| granted & managing != 0)
+        })
 }
 
 /// What the route's mentions lack where the bot pings a role of `server` that

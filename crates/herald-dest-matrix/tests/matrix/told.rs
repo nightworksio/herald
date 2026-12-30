@@ -95,3 +95,20 @@ fn a_line_matrix_has_none_of_is_not_tried_and_an_unusable_post_is_refused() {
     );
     assert_eq!(http.asked(), Vec::<(String, Option<String>)>::new());
 }
+
+#[test]
+fn a_line_longer_than_an_event_may_be_is_refused_unasked() {
+    let http = ScriptedHttp::new(Vec::new());
+    let text = Text::from_parts("a".repeat(60_000), None);
+    let sent = pollster::block_on(
+        matrix()
+            .tell(&http, telling(&text, POST, ActLine::Thread))
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(
+        matches!(&sent, Sent::Refused(why) if why.contains("longer than a message may be")),
+        "{sent:?}"
+    );
+    assert_eq!(http.asked(), Vec::<(String, Option<String>)>::new());
+}

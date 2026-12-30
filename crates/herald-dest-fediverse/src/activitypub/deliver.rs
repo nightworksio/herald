@@ -1,3 +1,5 @@
+use std::fmt;
+
 use herald_core::itself::USER_AGENT;
 use herald_core::status;
 use herald_core::{
@@ -382,7 +384,10 @@ impl ActivityPub {
                 Some(SignatureError::Refused(Refused::KeyId)) => format!(
                     "the key id {id} holds a quote or another character no Signature header can carry; name the actor without one"
                 ),
-                refused => refused.map_or_else(|| error.to_string(), ToString::to_string),
+                refused => {
+                    let whole: &dyn fmt::Display = &error;
+                    refused.map_or(whole, |refused| refused).to_string()
+                }
             })
     }
 }

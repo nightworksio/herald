@@ -455,6 +455,23 @@ fn a_first_message_and_its_edit_end_with_one_row_of_the_buttons_it_offers() {
 }
 
 #[test]
+fn a_press_whose_confirm_text_slack_has_no_room_for_is_refused_unasked() {
+    let http = ScriptedHttp::new(Vec::new());
+    let mut offering = acts();
+    offering.target.repository = format!("acme/{}", "a".repeat(300));
+    let shown = Announcement {
+        acts: Some(offering),
+        ..announcement()
+    };
+    let refused = pollster::block_on(bot().send(&http, &Step::Post, &shown, &landed())).unwrap();
+    assert!(
+        matches!(&refused, Sent::Refused(why) if why.contains("a button is not one the vendor shows")),
+        "{refused:?}"
+    );
+    assert_eq!(http.asked(), []);
+}
+
+#[test]
 fn a_step_that_writes_is_asked_for_once_a_run() {
     for step in [
         Step::Post,
