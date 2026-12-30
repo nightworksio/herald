@@ -318,7 +318,7 @@ jobs:
     needs: reach
     if: ${{ !cancelled() && !inputs.shard && !inputs.mutants && needs.reach.outputs.compute != 'false' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     services: *postgres
     env: *postgres-env
     steps:
