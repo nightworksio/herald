@@ -162,7 +162,7 @@ impl State {
 
     /// The commit of the branch `sha` is, where GitHub's Git data API made
     /// it by a sha of its own.
-    fn commit_of(&self, sha: &str) -> String {
+    pub(super) fn commit_of(&self, sha: &str) -> String {
         self.landed
             .get(sha)
             .cloned()

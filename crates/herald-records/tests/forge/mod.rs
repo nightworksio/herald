@@ -474,7 +474,7 @@ impl State {
         if self.files_at(base).is_none() || self.files_at(head).is_none() {
             return Some(answer(404, &json!({"message": "Not Found"})));
         }
-        let made = |commit| u64::from_str_radix(commit, 16).ok();
+        let made = |commit| u64::from_str_radix(&self.commit_of(commit), 16).ok();
         let (base, head) = (made(base)?, made(head)?);
         Some(answer(
             200,
