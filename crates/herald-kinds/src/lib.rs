@@ -67,8 +67,8 @@ pub use reach::{
     UnreadPosts,
 };
 pub use rerunning::{
-    Approval, Approver, Device, Granted, OpenPull, Polled, Rerunner, RunNow, SignIn, SignsIn,
-    UNSIGNED, UNWRITTEN, WriteCredential,
+    Approval, Approver, Device, ELSEWHERE, Granted, OpenPull, Polled, Rerunner, RunNow, SignIn,
+    SignsIn, UNSIGNED, UNWRITTEN, WriteCredential,
 };
 pub use session::{Connect, Effect, Session};
 pub use setup::{Made, Served, Setup, SetupNeeds, SetupStep, SetupTask};
@@ -82,4 +82,4 @@ pub use store::{
     Binding, ConfiguredStore, Fronted, Offer, STORE_TOKEN, StoreApp, StoreConfig, StoreKind,
     api_checked,
 };
-pub use viewing::{Authorizing, Exchanging, UNVIEWED, Viewer, Viewing};
+pub use viewing::{UNVIEWED, Viewer, Viewing};

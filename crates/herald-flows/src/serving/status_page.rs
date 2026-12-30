@@ -12,7 +12,7 @@ use herald_pages::{CSS, HEADERS, LINKED, Link, Page, SIGN_IN_HEADERS, STYLE, Vie
 use herald_ports::{Activity as _, LinkKeys as _, Store};
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
-use lunarlight_crypto::{Sealer, Signer, Verifier};
+use lunarlight_crypto::{Sealer, Verifier};
 use lunarlight_http::Http;
 use lunarlight_rand::Random;
 use lunarlight_secret::same;
@@ -46,7 +46,7 @@ fn guarded<S, C, G, V, H, P, K>(
 }
 
 /// The page, to the viewer its access names.
-pub(super) async fn paged<S: Store, C: Clock, G, V: Verifier, H, P, K>(
+pub(super) async fn paged<S: Store, C: Clock, G: Sealer, V: Verifier, H, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     inbound: &Inbound<'_>,
 ) -> Answered {
@@ -89,8 +89,8 @@ pub(super) fn styled<S, C, G, V, H, P, K>(serving: &Serving<'_, S, C, G, V, H, P
 pub(super) async fn signing_in<
     S: Store,
     C: Clock,
-    G: Signer + Sealer + Random,
-    V,
+    G: Sealer + Random,
+    V: Verifier,
     H: Http,
     P,
     K,
@@ -146,7 +146,7 @@ fn unpresented() -> Answered {
 ///
 /// Its refusal, or the page offering to sign in where no viewer is signed
 /// in.
-async fn viewing<S: Store, C: Clock, G, V: Verifier, H, P, K>(
+async fn viewing<S: Store, C: Clock, G: Sealer, V: Verifier, H, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     inbound: &Inbound<'_>,
 ) -> Result<Option<(Viewed, BTreeSet<String>)>, Box<Answered>> {

@@ -196,8 +196,8 @@ Every host answering herald's requests serves the record as a page where
     page shows a code to enter at the forge and a Done button. Each is a
     POST form, refused with 403 unless the browser says it is posted from
     the page's own site (`Sec-Fetch-Site: same-origin`, else an `Origin`
-    naming the host asked); the Done form also carries a token the pending
-    sign-in holds.
+    naming the host asked). Done pressed before the interval the forge
+    names has passed shows the code again without asking the forge.
   - `"redirect"`: the forge's own sign-in page, asked with a `state` the
     pending sign-in holds and a PKCE S256 challenge. The forge sends the
     viewer back to `/status/signed-in` under `[server] url`, the
@@ -207,22 +207,24 @@ Every host answering herald's requests serves the record as a page where
     url` and `client_secret`.
 
   A pending sign-in, the device code or the state and verifier, waits in a
-  cookie sealed under a key derived from the link key, for as long as the
-  forge's code lasts and at most 15 minutes, or 10 minutes for the
-  redirect; nothing of it is kept in the store. Once signed in, herald
+  cookie of its own sealed under a key derived from the link key, for as
+  long as the forge's code lasts, or 10 minutes for the redirect;
+  nothing of it is kept in the store. Once signed in, herald
   reads with the viewer's own token, once, whether they hold `admin` on
   each repository on the source's forge that the record's presses, and
   the events of its GitHub and GitLab sources there, name, then drops the
   token. A repository the forge answers 404 for is one they do not
   administer; any other read that fails, a 403 among them, signs nobody
-  in. The repositories they administer are kept in a cookie signed with
-  HMAC-SHA256 under the
-  link key for `signed_in_for` ("1h" where absent, from "5m" to "24h");
+  in. The repositories they administer are kept in a session cookie
+  sealed under a key derived from the link key, which the browser cannot
+  read, for `signed_in_for` ("1h" where absent, from "5m" to "24h");
   `herald status --new-key` ends it too. herald makes the link key the
-  first time a viewer signs in where the store keeps none. The cookie is
-  `__Host-herald-status`, `HttpOnly`, `Secure`, `Path=/`,
-  `SameSite=Strict` once signed in and `SameSite=Lax` while pending, as
-  the forge's redirect back is a cross-site navigation. A signed-in viewer
+  first time a viewer signs in where the store keeps none. The session's
+  cookie is `__Host-herald-status`, `SameSite=Strict`; a pending
+  sign-in's is `__Host-herald-status-sign-in` or
+  `__Host-herald-status-device`, `SameSite=Lax`, as the forge's redirect
+  back is a cross-site navigation. Each is `HttpOnly`, `Secure` and
+  `Path=/`. A signed-in viewer
   is shown the presses on pull requests of repositories they administer,
   and the events of such repositories that came through a GitHub or
   GitLab source of the config at the sign-in's forge; an app's or a

@@ -1,36 +1,19 @@
-//! A viewer of the status page signed in at GitHub or GitLab by its web
-//! redirect: the authorize page asked with a state and a PKCE challenge,
-//! and the code it sends back exchanged with the client secret and the
-//! verifier; and whether they administer a repository, not where the forge
-//! finds no such repository for them (ADR-0099 decision 6).
+//! A viewer of the status page signed in at GitHub or GitLab: where the
+//! forge signs them in, as Lunarlight's [`Provider`] asks it; and whether
+//! they administer a repository, not where the forge finds no such
+//! repository for them (ADR-0099 decision 6).
 
 use herald_core::Permission;
 use herald_core::status::NOT_FOUND;
-use herald_kinds::{Authorizing, Exchanging, Granted, Unpolled, Viewer};
-use herald_ports::{Answered as _, Answering as _, Boxed, OperatorToken};
+use herald_kinds::{Granted, Unpolled, Viewer};
+use herald_ports::{Boxed, OperatorToken};
 use lunarlight_http::DynHttp;
+use lunarlight_oauth::Client;
+use lunarlight_oauth::vendors::forge::Instance;
+use lunarlight_secret::Secret;
+use lunarlight_signin::Provider;
 
-use super::{ForgeRerunner, TokenAnswer, form};
-use crate::Forge;
-
-/// The grant a code the authorize page sent back is exchanged under.
-const CODE_GRANT: &str = "authorization_code";
-
-/// The one PKCE method herald asks with.
-const S256: &str = "S256";
-
-/// What a viewer's code is refused with where the forge named no token.
-const UNTOKENED: &str = "the forge named no token for the code it sent back";
-
-impl ForgeRerunner {
-    /// The authorize page's path on the sign-in's web root.
-    const fn authorizing(&self) -> &'static str {
-        match self.forge {
-            Forge::GitLab => "/oauth/authorize",
-            Forge::GitHub | Forge::Forgejo => "/login/oauth/authorize",
-        }
-    }
-}
+use super::ForgeRerunner;
 
 impl Viewer for ForgeRerunner {
     fn host(&self) -> String {
@@ -41,60 +24,26 @@ impl Viewer for ForgeRerunner {
         &self.api
     }
 
-    fn authorize(&self, asked: Authorizing<'_>) -> Result<String, Unpolled> {
+    fn provider(
+        &self,
+        callback: &str,
+        secret: Option<Secret<String>>,
+    ) -> Result<Provider, Unpolled> {
         let sign_in = self.sign_in()?;
-        let scope = sign_in.scopes.join(" ");
-        let mut fields = vec![
-            ("client_id", sign_in.client_id.as_str()),
-            ("redirect_uri", asked.callback),
-            ("state", asked.state),
-            ("code_challenge", asked.challenge),
-            ("code_challenge_method", S256),
-        ];
-        if !scope.is_empty() {
-            fields.push(("scope", &scope));
+        let forge = Instance::at(self.forge.into(), &sign_in.web).map_err(Unpolled::unreadable)?;
+        let client = match secret {
+            Some(secret) => Client::post(&sign_in.client_id, secret),
+            None => Client::public(&sign_in.client_id),
+        };
+        let mut provider =
+            Provider::new(client, &forge.authorize_url(), &forge.token_url(), callback);
+        if let Some(device) = forge.device_authorization_url() {
+            provider = provider.device(&device);
         }
-        if self.forge == Forge::GitLab {
-            fields.push(("response_type", "code"));
+        if !sign_in.scopes.is_empty() {
+            provider = provider.scope(&sign_in.scopes.join(" "));
         }
-        Ok(format!(
-            "{}{}?{}",
-            sign_in.web,
-            self.authorizing(),
-            form(&fields)
-        ))
-    }
-
-    fn exchanged<'a>(
-        &'a self,
-        web: &'a dyn DynHttp,
-        exchanging: Exchanging<'a>,
-    ) -> Boxed<'a, Result<OperatorToken, Unpolled>> {
-        Box::pin(async move {
-            let sign_in = self.sign_in()?;
-            let body = form(&[
-                ("client_id", &sign_in.client_id),
-                ("client_secret", exchanging.secret.expose()),
-                ("code", exchanging.code),
-                ("redirect_uri", exchanging.callback),
-                ("code_verifier", exchanging.verifier),
-                ("grant_type", CODE_GRANT),
-            ]);
-            let request = Self::posted(sign_in, self.endpoints().1, body, true);
-            let mut answer = web.answer(request).await.map_err(Unpolled::unreachable)?;
-            crate::limited::checked(self.forge, "a viewer's token", &answer)?;
-            let read =
-                herald_wire::read::<TokenAnswer>("a viewer's token", self.parse, answer.whole());
-            answer.wipe();
-            let answer = read.map_err(Unpolled::unreadable)?;
-            match (answer.access_token, answer.error) {
-                (Some(token), None) => Ok(OperatorToken::new(token)),
-                (_, error) => Err(Unpolled::Unreadable(error.map_or_else(
-                    || UNTOKENED.to_owned(),
-                    |error| format!("{UNTOKENED}: {error}"),
-                ))),
-            }
-        })
+        Ok(provider)
     }
 
     fn administers<'a>(
