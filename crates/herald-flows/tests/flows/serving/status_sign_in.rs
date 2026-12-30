@@ -634,6 +634,9 @@ fn a_viewer_s_cookie_sealed_under_another_key_for_another_source_or_ended_shows_
     assert!(body(&page(&world, &tampered)).contains(offering));
     world.store.fault = Fault::ReadsLinkKey;
     assert_eq!(page(&world, &viewed).reply.status, 503);
+    for unkeyed in ["", "theme=dark"] {
+        assert!(body(&page(&world, unkeyed)).contains(offering), "{unkeyed}");
+    }
     world.store.fault = Fault::KeepsNoLinkKey;
     assert!(body(&page(&world, &viewed)).contains(offering));
     world.store.fault = Fault::Nothing;

@@ -61,3 +61,7 @@ one cookie that held a pending sign-in or a signed-in viewer itself.
 - herald holds no code that seals, signs or parses a cookie of the sign-in.
 - A session cannot be ended alone before its time: `signed_in_for` bounds it,
   and replacing the key ends them all, as before.
+- `herald-kinds`, `herald-sources-forge` and `herald-flows` name
+  `lunarlight-signin`, the forge sources `lunarlight-oauth` for each forge's
+  addresses, and the flows `http` for the headers a sign-in reads, which
+  holds types and does no I/O; `herald-arch` allows each to its layer.
