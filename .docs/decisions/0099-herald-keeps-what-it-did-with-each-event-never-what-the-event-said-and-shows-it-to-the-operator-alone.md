@@ -1,6 +1,6 @@
 # ADR-0099: herald keeps what it did with each event, never what the event said, and shows it to the operator alone
 
-**Status:** Accepted; decision 1's refused inbound requests superseded in part by [ADR-0104](0104-refused-inbound-requests-are-counted-for-each-place-and-reason-apart-from-the-day-s-entries.md), under which they are counted apart from the entries and written at most once each `[store] activity.refusals_every`; decision 6's link key and sign-in, and decisions 1, 2 and 6 for the repository an event's entry names and a repository the forge finds none of at sign-in, amended in place on 2026-12-03; decision 1 extended by [ADR-0133](0133-a-run-writes-its-activity-once-a-poll-keeps-what-each-project-last-announced-once-stops-at-its-deadline-and-tells-each-source-as-it-finishes.md); its paths superseded by [ADR-0142](0142-every-path-herald-serves-lies-under-server-base-alone-with-no-herald-segment-of-its-own.md), under which none carries a `herald` segment of its own
+**Status:** Accepted; decision 1's refused inbound requests superseded in part by [ADR-0104](0104-refused-inbound-requests-are-counted-for-each-place-and-reason-apart-from-the-day-s-entries.md), under which they are counted apart from the entries and written at most once each `[store] activity.refusals_every`; decision 6's link key and sign-in, and decisions 1, 2 and 6 for the repository an event's entry names and a repository the forge finds none of at sign-in, amended in place on 2026-12-03, and for the sign-in's cookies by [ADR-0157](0157-the-status-page-s-sign-in-is-lunarlight-s-that-keeps-nothing-in-a-store.md); decision 1 extended by [ADR-0133](0133-a-run-writes-its-activity-once-a-poll-keeps-what-each-project-last-announced-once-stops-at-its-deadline-and-tells-each-source-as-it-finishes.md); its paths superseded by [ADR-0142](0142-every-path-herald-serves-lies-under-server-base-alone-with-no-herald-segment-of-its-own.md), under which none carries a `herald` segment of its own
 **Date:** 2026-11-27
 
 ## Context
@@ -67,26 +67,26 @@ repositories' rows unless their output is said private (ADR-0069).
      absent: `"device"` shows a code to enter at the forge and a Done
      button, each a POST form refused unless the browser says it is
      posted from the page's own site (`Sec-Fetch-Site`, else `Origin`),
-     the Done form also carrying a token the pending sign-in holds, under
-     `form-action 'self'`; `"redirect"` sends the viewer to the forge's
+     under `form-action 'self'`; `"redirect"` sends the viewer to the forge's
      authorize page with a `state` bound to the browser by the pending
      sign-in and a PKCE S256 challenge, and takes them back at
      `/herald/status/signed-in` under `[server] url`, which answers a page
      that opens the status page alone; its code is exchanged with the
      client secret, a herald secret reference, `sign_in.client_secret`.
      A pending sign-in (the device code, or the state and the PKCE
-     verifier) waits between two requests in a cookie sealed under a key
-     derived from the link key, for at most 15 minutes, or 10 for the
-     redirect, and nothing of it is kept in the store. Once signed in,
+     verifier) waits between two requests in a cookie of its own sealed
+     under a key derived from the link key, for as long as the forge's
+     code lasts, or 10 minutes for the redirect, and nothing of it is kept
+     in the store. Once signed in,
      herald reads with the viewer's own token, once, whether they hold
      `admin` on each repository the record names, then drops the token; a
      repository the forge answers 404 for is one they do not administer,
      and any other read that fails signs nobody in. The repositories they
-     administer are kept in a cookie signed under the link key for
-     `sign_in.signed_in_for` ("1h" where absent, from "5m" to "24h");
-     both cookies are one `__Host-` cookie, `HttpOnly`, `Secure`,
-     `SameSite=Strict` once signed in and `Lax` while pending, as the
-     forge's redirect back is a cross-site navigation. A signed-in viewer
+     administer are kept in a session cookie sealed under a key derived
+     from the link key for `sign_in.signed_in_for` ("1h" where absent,
+     from "5m" to "24h"); each is a `__Host-` cookie, `HttpOnly` and
+     `Secure`, the session's `SameSite=Strict` and a pending sign-in's
+     `Lax`, as the forge's redirect back is a cross-site navigation. A signed-in viewer
      is shown the presses on pull requests of repositories they
      administer, and the events of such repositories that came through a
      GitHub or GitLab source of the config at the sign-in's forge, which

@@ -1557,6 +1557,7 @@ dependencies = [
  "herald-store-sqlite",
  "herald-testing",
  "herald-wire",
+ "http",
  "jiff",
  "lunarlight-activitypub",
  "lunarlight-ci",
@@ -1569,6 +1570,7 @@ dependencies = [
  "lunarlight-redact",
  "lunarlight-secret",
  "lunarlight-signature",
+ "lunarlight-signin",
  "lunarlight-socket",
  "lunarlight-store",
  "lunarlight-webhook",
@@ -1599,6 +1601,7 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-rand",
  "lunarlight-secret",
+ "lunarlight-signin",
  "lunarlight-socket",
  "lunarlight-store",
  "lunarlight-webhook",
@@ -1698,8 +1701,6 @@ dependencies = [
  "herald-core",
  "jiff",
  "lunarlight-crypto",
- "lunarlight-http",
- "lunarlight-secret",
  "lunarlight-xml",
  "serde",
  "serde_json",
@@ -1861,7 +1862,9 @@ dependencies = [
  "lunarlight-codeowners",
  "lunarlight-forge",
  "lunarlight-http",
+ "lunarlight-oauth",
  "lunarlight-secret",
+ "lunarlight-signin",
  "lunarlight-webhook",
  "lunarlight-yaml",
  "pollster",
@@ -3305,6 +3308,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-locale"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+dependencies = [
+ "lunarlight-named",
+ "lunarlight-said",
+ "lunarlight-unicode",
+]
+
+[[package]]
 name = "lunarlight-lock"
 version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
@@ -3544,6 +3557,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-session"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+dependencies = [
+ "lunarlight-clock",
+ "lunarlight-crypto",
+ "lunarlight-encoding",
+ "lunarlight-http",
+ "lunarlight-rand",
+ "lunarlight-said",
+ "lunarlight-secret",
+]
+
+[[package]]
 name = "lunarlight-shown"
 version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
@@ -3568,6 +3595,29 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-url",
  "serde_json",
+]
+
+[[package]]
+name = "lunarlight-signin"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=288a0e1b0cbd20cc02eb30f8177181741a6cb3b4#288a0e1b0cbd20cc02eb30f8177181741a6cb3b4"
+dependencies = [
+ "http",
+ "lunarlight-clock",
+ "lunarlight-crypto",
+ "lunarlight-encoding",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-locale",
+ "lunarlight-oauth",
+ "lunarlight-port",
+ "lunarlight-rand",
+ "lunarlight-said",
+ "lunarlight-secret",
+ "lunarlight-session",
+ "lunarlight-store",
+ "lunarlight-token",
+ "lunarlight-webhook",
 ]
 
 [[package]]

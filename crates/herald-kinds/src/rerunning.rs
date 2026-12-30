@@ -5,7 +5,7 @@
 
 use std::fmt;
 
-use herald_core::{Permission, Rerun, SecretRef};
+use herald_core::{Address, Permission, Rerun, SecretRef};
 use herald_ports::{Boxed, OperatorToken, Unread};
 use jiff::SignedDuration;
 use lunarlight_http::{DynHttp, Response};
@@ -19,6 +19,10 @@ pub const UNWRITTEN: &str = "the source names no write credential, so herald may
 
 /// What an apply refuses where a source names no sign-in.
 pub const UNSIGNED: &str = "the source names no sign_in, so no operator can sign in to apply a re-run; give [sources.<name>] sign_in with the client id of a GitHub App or OAuth application, or of a GitLab application";
+
+/// What a person signing in is refused with where the forge named a page to
+/// sign in at off its own web root.
+pub const ELSEWHERE: &str = "the forge named a page to sign in at that is not on the sign-in's own web root over https, so herald shows none and signs nobody in";
 
 /// How an operator signs in at a source's forge: the device flow's web
 /// root, the client id it is asked for, the scopes, and the least
@@ -34,6 +38,18 @@ pub struct SignIn {
     pub scopes: Vec<String>,
     /// The least permission a signed-in operator must hold.
     pub least: Permission,
+}
+
+impl SignIn {
+    /// Whether `page`, a page the forge names to sign in at, is on its web
+    /// root over https.
+    #[must_use]
+    pub fn serves(&self, page: &str) -> bool {
+        let origin = |url: &str| Address::parse(url).map(|address| address.origin());
+        Address::parse(page).is_some_and(|address| address.scheme() == "https")
+            && origin(page).is_some()
+            && origin(page) == origin(&self.web)
+    }
 }
 
 /// The credential a source re-runs with, as its config names it.
@@ -271,6 +287,32 @@ pub trait Approver: SignsIn {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_page_is_on_the_web_root_only_over_https_at_its_own_origin() {
+        let serves = |page: &str, web: &str| {
+            let sign_in = SignIn {
+                web: web.to_owned(),
+                client_id: "Iv23li".to_owned(),
+                scopes: Vec::new(),
+                least: Permission::Admin,
+            };
+            sign_in.serves(page)
+        };
+        assert!(serves(
+            "https://github.com/login/device",
+            "https://github.com"
+        ));
+        assert!(!serves(
+            "http://ghes.example/login/device",
+            "http://ghes.example"
+        ));
+        assert!(!serves("not a page", "not a root"));
+        assert!(!serves(
+            "https://evil.example/login/device",
+            "https://github.com"
+        ));
+    }
 
     #[test]
     fn a_write_credential_is_named_as_its_config_names_it_and_a_device_code_never_shown() {

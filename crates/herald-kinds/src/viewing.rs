@@ -5,6 +5,7 @@
 use herald_ports::{Boxed, OperatorToken};
 use lunarlight_http::DynHttp;
 use lunarlight_secret::Secret;
+use lunarlight_signin::Provider;
 
 use crate::rerunning::SignsIn;
 use crate::source::Unpolled;
@@ -23,31 +24,6 @@ pub struct Viewing<'a> {
     pub web: Option<&'a str>,
 }
 
-/// What the forge's authorize page is asked with: where it sends the viewer
-/// back, the state bound to their browser, and the PKCE challenge.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Authorizing<'a> {
-    /// The callback the forge sends the viewer back to.
-    pub callback: &'a str,
-    /// The state the callback must carry back.
-    pub state: &'a str,
-    /// The PKCE challenge, S256 of the verifier.
-    pub challenge: &'a str,
-}
-
-/// What a code the forge sent the viewer back with is exchanged with.
-#[derive(Debug, Clone, Copy)]
-pub struct Exchanging<'a> {
-    /// The code.
-    pub code: &'a str,
-    /// The callback the authorize page was asked with.
-    pub callback: &'a str,
-    /// The PKCE verifier.
-    pub verifier: &'a str,
-    /// The client secret.
-    pub secret: &'a Secret<String>,
-}
-
 /// What signs a viewer in at a forge and reads, with their token, whether
 /// they administer a repository.
 pub trait Viewer: SignsIn {
@@ -57,24 +33,19 @@ pub trait Viewer: SignsIn {
     /// The base URL of the forge's API, which a viewer's role is read at.
     fn api(&self) -> &str;
 
-    /// The forge's authorize page, asked as `asked` says.
+    /// The forge as a provider viewers sign in at, which sends them back to
+    /// `callback`, asked as the client that holds `secret` where there is
+    /// one.
     ///
     /// # Errors
     ///
-    /// Where it names no sign-in.
-    fn authorize(&self, asked: Authorizing<'_>) -> Result<String, Unpolled>;
-
-    /// The viewer's token for the code `exchanging` names, asked through
-    /// `web`, which reaches the sign-in's web root alone.
-    ///
-    /// # Errors
-    ///
-    /// Where the forge could not be asked, or named no token.
-    fn exchanged<'a>(
-        &'a self,
-        web: &'a dyn DynHttp,
-        exchanging: Exchanging<'a>,
-    ) -> Boxed<'a, Result<OperatorToken, Unpolled>>;
+    /// Where it names no sign-in, or its web root is not one a credential
+    /// is sent below.
+    fn provider(
+        &self,
+        callback: &str,
+        secret: Option<Secret<String>>,
+    ) -> Result<Provider, Unpolled>;
 
     /// Whether the viewer holding `token` holds `admin` on `repository`,
     /// asked through `api` with that token: not where the forge answers

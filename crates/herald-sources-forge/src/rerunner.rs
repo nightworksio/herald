@@ -10,9 +10,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use herald_core::itself::USER_AGENT;
 use herald_core::media::{FORM, JSON};
-use herald_core::{Address, Permission, Rerun, unreserved};
+use herald_core::{Permission, Rerun, unreserved};
 use herald_kinds::{
-    Credential, Device, Granted, OpenPull, Polled, Rerunner, RunNow, SignIn, SignsIn, Unpolled,
+    Credential, Device, ELSEWHERE, Granted, OpenPull, Polled, Rerunner, RunNow, SignIn, SignsIn,
+    Unpolled,
 };
 use herald_ports::{Answered as _, Answering as _, Boxed, OperatorToken, Unread};
 use jiff::SignedDuration;
@@ -77,10 +78,6 @@ pub const ENDED: &str = "the forge ended the sign-in without a token; check sign
 
 /// What the operator is told where a run's or a job's id is not a number.
 pub const UNNUMBERED: &str = "a run's or a job's id is a number, so it is not asked for";
-
-/// What the operator is told where the forge named a sign-in page off its
-/// own web root.
-pub const ELSEWHERE: &str = "the forge named a page to sign in at that is not on the sign-in's own web root over https, so herald shows none and signs nobody in";
 
 /// What the operator is told where a pipeline holds more jobs than herald
 /// reads.
@@ -312,15 +309,6 @@ async fn succeeded<T: DeserializeOwned>(
     let answer = http.answer(request).await.map_err(Unpolled::unreachable)?;
     crate::limited::checked(forge, what, &answer)?;
     herald_wire::read(what, parse, answer.whole()).map_err(Unpolled::unreadable)
-}
-
-/// Whether `page`, a page the forge names to sign in at, is on `web` over
-/// https.
-fn on_web(page: &str, web: &str) -> bool {
-    let origin = |url: &str| Address::parse(url).map(|address| address.origin());
-    Address::parse(page).is_some_and(|address| address.scheme() == "https")
-        && origin(page).is_some()
-        && origin(page) == origin(web)
 }
 
 /// A whole number of seconds, or `default` where the forge named none
@@ -710,7 +698,7 @@ impl SignsIn for ForgeRerunner {
             let request = Self::posted(sign_in, self.endpoints().0, body, false);
             let answer: DeviceAnswer =
                 succeeded((self.forge, web), request, ("a device code", self.parse)).await?;
-            if !on_web(&answer.verification_uri, &sign_in.web) {
+            if !sign_in.serves(&answer.verification_uri) {
                 return Err(Unpolled::Unreadable(ELSEWHERE.to_owned()));
             }
             Ok(Device {
