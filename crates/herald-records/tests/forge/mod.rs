@@ -440,6 +440,9 @@ impl State {
                     answer(404, &json!({"message": "Not Found"}))
                 });
             }
+            if let Some(compared) = path.strip_prefix("/compare/") {
+                return self.compared(compared);
+            }
             if let Some(sha) = path.strip_prefix("/git/blobs/") {
                 let held = self
                     .files
@@ -462,6 +465,21 @@ impl State {
             &decoded(path.strip_prefix("/contents/")?),
             body,
         )
+    }
+
+    /// GitHub's comparison of the two commits `asked` names, as
+    /// `base...head`, by how many each is ahead of the other.
+    fn compared(&self, asked: &str) -> Option<Response> {
+        let (base, head) = asked.split_once("...")?;
+        if self.files_at(base).is_none() || self.files_at(head).is_none() {
+            return Some(answer(404, &json!({"message": "Not Found"})));
+        }
+        let made = |commit| u64::from_str_radix(commit, 16).ok();
+        let (base, head) = (made(base)?, made(head)?);
+        Some(answer(
+            200,
+            &json!({"ahead_by": head.saturating_sub(base), "behind_by": base.saturating_sub(head)}),
+        ))
     }
 
     fn hub_file(&self, path: &str, reference: &str) -> Response {
@@ -553,8 +571,12 @@ impl State {
             let tree = json!({"sha": "t", "tree": written, "truncated": self.truncated});
             return answer(200, &tree);
         }
-        let (page, more) = paged(&written, query);
-        answer(200, &json!({"sha": "t", "tree": page, "truncated": more}))
+        let (page, _) = paged(&written, query);
+        let truncated = page.len() < written.len();
+        answer(
+            200,
+            &json!({"sha": "t", "tree": page, "truncated": truncated, "total_count": written.len()}),
+        )
     }
 
     /// GitLab's answer.
