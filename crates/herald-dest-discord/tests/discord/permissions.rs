@@ -145,6 +145,13 @@ fn unmentionable() -> Probe {
     }
 }
 
+fn unmanaging() -> Probe {
+    Probe::Route {
+        key: Some("subscribe"),
+        why: "the bot lacks Manage Roles in the server, so herald cannot give or take the opt-in role as members subscribe and unsubscribe; give the bot's role Manage Roles".to_owned(),
+    }
+}
+
 fn everything() -> Delivery {
     Delivery {
         thread: Some(Thread {
@@ -179,23 +186,39 @@ fn doctor_names_each_permission_a_route_needs_that_the_bot_lacks_and_what_herald
     assert_eq!(
         probes,
         [
-            lacks("Send Messages in Threads", "post the further parts of a long announcement in its thread"),
-            lacks("Create Public Threads", "open a thread from each announcement"),
-            lacks("Manage Threads", "lock the threads it opened or change an announcement's thread or the parts posted in it once the thread is locked"),
-            lacks("Pin Messages", "pin each announcement and unpin the route's earlier one"),
-            lacks("Read Message History", "find the route's earlier pin by its marker or read its posts back for the markers the store finds its records in"),
+            lacks(
+                "Send Messages in Threads",
+                "post the further parts of a long announcement in its thread"
+            ),
+            lacks(
+                "Create Public Threads",
+                "open a thread from each announcement"
+            ),
+            lacks(
+                "Manage Threads",
+                "lock the threads it opened or change an announcement's thread or the parts posted in it once the thread is locked"
+            ),
+            lacks(
+                "Pin Messages",
+                "pin each announcement and unpin the route's earlier one"
+            ),
+            lacks(
+                "Read Message History",
+                "find the route's earlier pin by its marker or read its posts back for the markers the store finds its records in"
+            ),
             unmentionable(),
             Probe::Route {
                 key: Some("mentions"),
-                why: format!("the server has no role {OTHER}, so herald cannot ping it; mention a role of the channel's server"),
+                why: format!(
+                    "the server has no role {OTHER}, so herald cannot ping it; mention a role of the channel's server"
+                ),
             },
+            unmanaging(),
             Probe::Route {
                 key: Some("subscribe"),
-                why: "the bot lacks Manage Roles in the server, so herald cannot give or take the opt-in role as members subscribe and unsubscribe; give the bot's role Manage Roles".to_owned(),
-            },
-            Probe::Route {
-                key: Some("subscribe"),
-                why: format!("the opt-in role Quiet ({QUIET}) is not below the bot's highest role, so herald cannot give or take it; move the bot's role above it in the server's roles"),
+                why: format!(
+                    "the opt-in role Quiet ({QUIET}) is not below the bot's highest role, so herald cannot give or take it; move the bot's role above it in the server's roles"
+                ),
             },
         ]
     );
@@ -435,6 +458,16 @@ fn a_bot_that_manages_roles_below_its_own_gives_the_opt_in_role() {
         ),
     );
     assert_eq!(probes, []);
+    let unheld = checked(
+        &discord(false, Some(NEWS)),
+        (&Delivery::default(), Recorded::Kept),
+        (
+            channel(0, &[overwrite(HERALD, ROLE, (VIEW, 0))]),
+            server("1", &managing),
+            held(&[HERALD]),
+        ),
+    );
+    assert_eq!(unheld, [unmanaging()]);
     let level = checked(
         &discord(false, Some(OTHER)),
         (&Delivery::default(), Recorded::Kept),
