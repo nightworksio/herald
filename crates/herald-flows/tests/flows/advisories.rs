@@ -110,7 +110,7 @@ pub(crate) const CHANNEL_READ: (&str, u16, &str) = (
 pub(crate) const GUILD_READ: (&str, u16, &str) = (
     "/guilds/1566200000000000900",
     200,
-    r#"{"id":"1566200000000000900","roles":[{"id":"1566200000000000900","name":"@everyone","permissions":"1024"}]}"#,
+    r#"{"id":"1566200000000000900","owner_id":"1","roles":[{"id":"1566200000000000900","name":"@everyone","permissions":"1024","position":0,"mentionable":false,"managed":false}]}"#,
 );
 /// Discord's answer for the routes' server's onboarding, which hands out
 /// neither the channel nor a role.

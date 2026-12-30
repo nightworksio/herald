@@ -768,9 +768,9 @@ fn online_doctor_names_the_permission_a_channel_withholds_from_the_bot_s_role() 
         "id": guild,
         "owner_id": "1",
         "roles": [
-            { "id": guild, "name": "@everyone", "permissions": (1u64 << 10).to_string() },
-            { "id": "1566200000000000901", "name": "Herald", "permissions": (1u64 << 11).to_string() },
-            { "id": "1566200000000000902", "name": "Satellites", "permissions": "0" },
+            { "id": guild, "name": "@everyone", "permissions": (1u64 << 10).to_string(), "position": 0, "mentionable": false, "managed": false },
+            { "id": "1566200000000000901", "name": "Herald", "permissions": (1u64 << 11).to_string(), "position": 0, "mentionable": false, "managed": false },
+            { "id": "1566200000000000902", "name": "Satellites", "permissions": "0", "position": 0, "mentionable": false, "managed": false },
         ],
     });
     discord(
@@ -787,7 +787,7 @@ fn online_doctor_names_the_permission_a_channel_withholds_from_the_bot_s_role() 
             (
                 &format!("/guilds/{guild}/onboarding"),
                 200,
-                r#"{"default_channel_ids":[],"prompts":[]}"#,
+                r#"{"guild_id":"1566200000000000900","enabled":false,"default_channel_ids":[],"prompts":[]}"#,
             ),
         ],
     );

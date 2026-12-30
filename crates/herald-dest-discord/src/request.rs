@@ -136,12 +136,3 @@ pub(crate) fn channel(discord: &Discord) -> Result<&str, Declined> {
         .filter(|channel| !channel.is_empty())
         .ok_or(NO_CHANNEL)
 }
-
-pub(crate) fn get(discord: &Discord, path: &str) -> Request {
-    let url = format!("{}{path}", discord.api);
-    bare(
-        Method::Get,
-        SecretText::plain(url),
-        discord.credential.bot(),
-    )
-}

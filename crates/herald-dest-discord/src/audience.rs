@@ -7,16 +7,15 @@
 
 use std::collections::BTreeSet;
 
+use herald_chat::Untaken;
 use herald_kinds::Audience;
-use herald_ports::{Answered as _, Answering as _};
-use lunarlight_http::{Http, Response};
-use serde::Deserialize;
-use serde::de::DeserializeOwned;
+use herald_ports::Answering as _;
+use lunarlight_chat::{Error, Kind, Target, Viewers};
+use lunarlight_http::{Http, Request, Response};
 
 use crate::discord::Discord;
 use crate::interactions::snowflake;
-use crate::permissions::{ADMINISTRATOR, VIEW_CHANNEL};
-use crate::request::{get, path};
+use crate::target;
 
 /// What herald asks before a run's first advisory send, as doctor names
 /// it.
@@ -30,162 +29,118 @@ pub const UNCHECKED: &str = "a Discord webhook cannot read who may view its chan
 /// server's onboarding.
 pub(crate) const REQUESTS: usize = 3;
 
-/// The channel types of a thread, whose audience is its parent's.
-const THREADS: [u8; 3] = [10, 11, 12];
-/// The overwrite type of one member.
-const MEMBER: u8 = 1;
+/// Why a thread is not read, and what to route to in its place.
+const THREAD: &str = "the route's channel is a thread, whose audience herald does not read; route to its parent channel";
 
-/// A channel as Discord answers for it.
-#[derive(Deserialize)]
-pub(crate) struct Channel {
-    #[serde(rename = "type")]
-    kind: u8,
-    guild_id: Option<String>,
-    #[serde(default)]
-    permission_overwrites: Vec<Overwrite>,
+/// What Discord is asked, as a refusal words it.
+#[derive(Clone, Copy)]
+pub(crate) struct Question {
+    /// What it is asked to say.
+    pub(crate) what: &'static str,
+    /// What more is said where it refuses.
+    pub(crate) refused: &'static str,
 }
 
-#[derive(Deserialize)]
-struct Overwrite {
-    id: String,
-    #[serde(rename = "type")]
-    kind: u8,
-    allow: String,
-    deny: String,
-}
+const VIEWING: Question = Question {
+    what: "who may view the channel",
+    refused: "; Discord's documentation names no permission for reading a channel, its server or the server's onboarding, so herald names none to give the bot",
+};
 
-#[derive(Deserialize)]
-pub(crate) struct Guild {
-    pub(crate) owner_id: Option<String>,
-    pub(crate) roles: Vec<Role>,
-}
-
-/// The server a channel is in: its id, the server itself, and the answer
-/// that names it.
-pub(crate) struct Server {
-    pub(crate) id: String,
-    pub(crate) guild: Guild,
-    pub(crate) answer: Response,
-}
-
-#[derive(Deserialize)]
-pub(crate) struct Role {
-    pub(crate) id: String,
-    pub(crate) name: String,
-    pub(crate) permissions: String,
-    #[serde(default)]
-    pub(crate) position: i64,
-    #[serde(default)]
-    pub(crate) mentionable: bool,
-}
-
-#[derive(Deserialize)]
-struct Onboarding {
-    default_channel_ids: Vec<String>,
-    prompts: Vec<Prompt>,
-}
-
-#[derive(Deserialize)]
-struct Prompt {
-    options: Vec<Choice>,
-}
-
-#[derive(Deserialize)]
-struct Choice {
-    #[serde(default)]
-    channel_ids: Vec<String>,
-    #[serde(default)]
-    role_ids: Vec<String>,
-}
-
-/// What Discord answers at `path` through `http`, read as a `T`, and the
-/// answer; or why it could not be.
-async fn read<T: DeserializeOwned, H: Http + ?Sized>(
-    discord: &Discord,
-    http: &H,
-    path: &[&str],
-) -> Result<(T, Response), String> {
-    let path = self::path(path).map_err(|declined| declined.to_string())?;
-    let answer = http
-        .answer(get(discord, &path))
-        .await
-        .map_err(|error| format!("Discord could not be asked who may view the channel: {error}"))?;
-    if !answer.succeeded() {
-        return Err(format!(
-            "Discord would not say who may view the channel, as it answered {}; Discord's documentation names no permission for reading a channel, its server or the server's onboarding, so herald names none to give the bot",
-            answer.status
-        ));
-    }
-    let read = serde_json::from_slice(answer.whole())
-        .map_err(|_| "Discord's answer did not say who may view the channel".to_owned())?;
-    Ok((read, answer))
-}
-
-/// A permission bit field as Discord writes one.
-pub(crate) fn bits(text: &str) -> Option<u64> {
-    text.parse().ok()
-}
-
-/// The permissions `base` leaves once the overwrite `overwrite` is laid
-/// over them; none where it is not written as Discord writes one.
-fn laid(base: u64, overwrite: Option<&Overwrite>) -> Option<u64> {
-    overwrite.map_or(Some(base), |overwrite| {
-        Some((base & !bits(&overwrite.deny)?) | bits(&overwrite.allow)?)
-    })
-}
-
-/// The roles of `server` other than `@everyone`, whose id is `guild`, that
-/// may view a channel with `overwrites`, as Discord resolves permissions:
-/// the role's own with `@everyone`'s, Administrator granting all, then the
-/// channel's overwrite of `@everyone`, then its overwrite of the role. A
-/// synced channel holds a copy of its category's overwrites, so the
-/// channel's own are the ones Discord applies. `Err` where `@everyone` may
-/// view it, or why it is unread.
-fn viewing<'a>(
-    server: &'a Guild,
-    guild: &str,
-    overwrites: &[Overwrite],
-) -> Result<Vec<&'a Role>, Audience> {
-    let unread = |what: &str| Audience::Unread(format!("Discord did not say what {what} may do"));
-    let everyone = server
-        .roles
-        .iter()
-        .find(|role| role.id == guild)
-        .and_then(|role| bits(&role.permissions))
-        .ok_or_else(|| unread("the server's @everyone"))?;
-    let overwrite = |id: &str| {
-        overwrites
-            .iter()
-            .find(|overwrite| overwrite.kind != MEMBER && overwrite.id == id)
-    };
-    let everyone_laid = |base: u64| {
-        laid(base, overwrite(guild)).ok_or_else(|| unread("the channel lets @everyone"))
-    };
-    if everyone & ADMINISTRATOR != 0 || everyone_laid(everyone)? & VIEW_CHANNEL.chat.bit() != 0 {
-        return Err(Audience::Public(
-            "everyone in its server may view the channel, as its @everyone role and the channel's permission overwrites allow View Channel".to_owned(),
-        ));
-    }
-    let mut seeing = Vec::new();
-    for role in server.roles.iter().filter(|role| role.id != guild) {
-        let own = bits(&role.permissions).ok_or_else(|| unread(&role.name))?;
-        let base = everyone | own;
-        let viewed = base & ADMINISTRATOR != 0
-            || laid(everyone_laid(base)?, overwrite(&role.id)).ok_or_else(|| unread(&role.name))?
-                & VIEW_CHANNEL.chat.bit()
-                != 0;
-        if viewed {
-            seeing.push(role);
+impl Question {
+    /// What Discord answers `request`, which asks this, through `http`; or
+    /// why it does not say.
+    pub(crate) async fn asked<H: Http + ?Sized>(
+        self,
+        http: &H,
+        request: Request,
+    ) -> Result<Response, Untaken> {
+        let Self { what, refused } = self;
+        let answer = http.answer(request).await.map_err(|error| {
+            Untaken::Unwritten(format!("Discord could not be asked {what}: {error}"))
+        })?;
+        if answer.succeeded() {
+            Ok(answer)
+        } else {
+            Err(Untaken::Unwritten(format!(
+                "Discord would not say {what}, as it answered {}{refused}",
+                answer.status
+            )))
         }
     }
-    Ok(seeing)
 }
+
+/// Why Discord's answers were not read, as `error` says: the channel is a
+/// thread, or else `otherwise`.
+pub(crate) fn unread(error: &Error, otherwise: &str) -> Untaken {
+    let why = if error.reason() == Kind::Unsupported {
+        THREAD
+    } else {
+        otherwise
+    };
+    Untaken::Unwritten(why.to_owned())
+}
+
+/// The route's channel and the server it is in, as Discord answered for each.
+pub(crate) struct Placed {
+    pub(crate) target: Target,
+    pub(crate) guild: String,
+    pub(crate) channel: Response,
+    pub(crate) server: Response,
+}
+
+impl Placed {
+    /// The channel of `target`, which Discord answered `channel` for, and the
+    /// server it is in, asked through `http`; or why they are not read.
+    pub(crate) async fn within<H: Http + ?Sized>(
+        http: &H,
+        target: Target,
+        channel: Response,
+    ) -> Result<Self, Untaken> {
+        let guild = target
+            .read_guild(&channel)
+            .map_err(|error| unread(&error, UNREAD))?
+            .ok_or_else(|| {
+                Untaken::Unwritten("Discord did not say which server the channel is in".to_owned())
+            })?;
+        let [_, server, _] = target.viewers(&guild)?;
+        let server = VIEWING.asked(http, server).await?;
+        Ok(Self {
+            target,
+            guild,
+            channel,
+            server,
+        })
+    }
+
+    /// Who may view the channel, once the server's onboarding is asked for
+    /// through `http`; or why that is not read.
+    async fn viewers<H: Http + ?Sized>(&self, http: &H) -> Result<Viewers, Untaken> {
+        let [_, _, onboarding] = self.target.viewers(&self.guild)?;
+        let onboarding = VIEWING.asked(http, onboarding).await?;
+        self.target
+            .read_viewers(&self.guild, [&self.channel, &self.server, &onboarding])
+            .map_err(|error| unread(&error, UNREAD))
+    }
+
+    /// Whether the channel is private to those the route of `discord` lists,
+    /// asked through `http`.
+    pub(crate) async fn audience<H: Http + ?Sized>(&self, discord: &Discord, http: &H) -> Audience {
+        match self.viewers(http).await {
+            Ok(viewers) => judged(&viewers, &discord.route.viewers),
+            Err(untaken) => Audience::Unread(untaken.to_string()),
+        }
+    }
+}
+
+/// What is said where Discord's answers do not say all of who may view a
+/// channel.
+const UNREAD: &str = "Discord's answer did not say who may view the channel";
 
 /// Who may view the channel of `discord`'s route, asked through `http`.
 pub(crate) async fn audience<H: Http + ?Sized>(discord: &Discord, http: &H) -> Audience {
-    if discord.credential.bot().is_none() {
+    let Some(token) = discord.credential.bot() else {
         return Audience::Unread(UNCHECKED.to_owned());
-    }
+    };
     let Some(channel) = discord
         .route
         .channel
@@ -194,117 +149,54 @@ pub(crate) async fn audience<H: Http + ?Sized>(discord: &Discord, http: &H) -> A
     else {
         return Audience::Unread("the route names no channel id".to_owned());
     };
-    let found = read(discord, http, &["channels", channel])
-        .await
-        .map(|(found, _)| found);
-    seen(discord, http, (channel, found)).await
-}
-
-/// Who may view `channel`, as Discord's answer for it, `found`, and the
-/// further answers asked through `http` say: what the probe, which has
-/// read the channel already, asks no second time.
-pub(crate) async fn seen<H: Http + ?Sized>(
-    discord: &Discord,
-    http: &H,
-    (channel, found): (&str, Result<Channel, String>),
-) -> Audience {
-    let found = match found {
-        Ok(found) => found,
-        Err(why) => return Audience::Unread(why),
+    let placed = async {
+        let target = target::placed(discord, token, channel)?;
+        let channel = VIEWING.asked(http, target.guild()?).await?;
+        Placed::within(http, target, channel).await
     };
-    let placed = server(discord, http, &found).await;
-    within(discord, http, (channel, &found), placed).await
+    match placed.await {
+        Ok(placed) => placed.audience(discord, http).await,
+        Err(untaken) => Audience::Unread(untaken.to_string()),
+    }
 }
 
-/// The server `found` is in, as read through `http`; or why it is not read.
-pub(crate) async fn server<H: Http + ?Sized>(
-    discord: &Discord,
-    http: &H,
-    found: &Channel,
-) -> Result<Server, String> {
-    if THREADS.contains(&found.kind) {
-        return Err(
-            "the route's channel is a thread, whose audience herald does not read; route to its parent channel".to_owned(),
+/// Whether a channel `viewers` may view is private to the roles and members
+/// `listed`.
+fn judged(viewers: &Viewers, listed: &[String]) -> Audience {
+    if viewers.everyone() {
+        return Audience::Public(
+            "everyone in its server may view the channel, as its @everyone role and the channel's permission overwrites allow View Channel".to_owned(),
         );
     }
-    let Some(id) = found.guild_id.clone().filter(|guild| snowflake(guild)) else {
-        return Err("Discord did not say which server the channel is in".to_owned());
-    };
-    let (guild, answer) = read(discord, http, &["guilds", &id]).await?;
-    Ok(Server { id, guild, answer })
-}
-
-/// Who may view `channel`, as Discord's answer for it, `found`, the server
-/// it is in, `placed`, and the further answers asked through `http` say.
-pub(crate) async fn within<H: Http + ?Sized>(
-    discord: &Discord,
-    http: &H,
-    (channel, found): (&str, &Channel),
-    placed: Result<Server, String>,
-) -> Audience {
-    let Server { id, guild, .. } = match placed {
-        Ok(placed) => placed,
-        Err(why) => return Audience::Unread(why),
-    };
-    let seeing = match viewing(&guild, &id, &found.permission_overwrites) {
-        Ok(seeing) => seeing,
-        Err(audience) => return audience,
-    };
-    let listed: BTreeSet<&str> = discord.route.viewers.iter().map(String::as_str).collect();
-    let mut extra: Vec<String> = seeing
+    let listed: BTreeSet<&str> = listed.iter().map(String::as_str).collect();
+    let roles = viewers
+        .roles()
         .iter()
-        .filter(|role| !listed.contains(role.id.as_str()))
-        .map(|role| format!("the role {} ({})", role.name, role.id))
-        .collect();
-    extra.extend(
-        found
-            .permission_overwrites
-            .iter()
-            .filter(|overwrite| overwrite.kind == MEMBER && !listed.contains(overwrite.id.as_str()))
-            .filter(|overwrite| {
-                bits(&overwrite.allow).is_none_or(|allow| allow & VIEW_CHANNEL.chat.bit() != 0)
-            })
-            .map(|overwrite| format!("the member {}", overwrite.id)),
-    );
+        .filter(|role| !listed.contains(role.id()))
+        .map(|role| format!("the role {} ({})", role.name(), role.id()));
+    let members = viewers
+        .members()
+        .iter()
+        .filter(|member| !listed.contains(member.as_str()))
+        .map(|member| format!("the member {member}"));
+    let extra: Vec<String> = roles.chain(members).collect();
     if !extra.is_empty() {
         return Audience::Public(format!(
             "{} may view the channel and the route's viewers does not list them",
             extra.join(", ")
         ));
     }
-    let onboarding = match read(discord, http, &["guilds", &id, "onboarding"]).await {
-        Ok((onboarding, _)) => onboarding,
-        Err(why) => return Audience::Unread(why),
-    };
-    onboarded(&onboarding, channel, &seeing).unwrap_or(Audience::Private)
-}
-
-/// Why the server's `onboarding` lets whoever joins view `channel`: it
-/// shows them the channel, or hands them one of the roles `seeing` it.
-fn onboarded(onboarding: &Onboarding, channel: &str, seeing: &[&Role]) -> Option<Audience> {
-    let choices = onboarding.prompts.iter().flat_map(|prompt| &prompt.options);
-    let shown = onboarding
-        .default_channel_ids
-        .iter()
-        .any(|id| id == channel)
-        || choices
-            .clone()
-            .any(|choice| choice.channel_ids.iter().any(|id| id == channel));
-    if shown {
-        return Some(Audience::Public(
+    if viewers.shown_on_joining() {
+        return Audience::Public(
             "the server's onboarding shows the channel to whoever joins".to_owned(),
-        ));
+        );
     }
-    let handed = seeing.iter().find(|role| {
-        choices
-            .clone()
-            .any(|choice| choice.role_ids.contains(&role.id))
-    })?;
-    Some(Audience::Public(format!(
-        "the server's onboarding lets whoever joins take the role {} ({}), which may view the channel",
-        handed.name, handed.id
-    )))
+    match viewers.roles_on_joining().next() {
+        Some(role) => Audience::Public(format!(
+            "the server's onboarding lets whoever joins take the role {} ({}), which may view the channel",
+            role.name(),
+            role.id()
+        )),
+        None => Audience::Private,
+    }
 }
-
-#[cfg(test)]
-mod tests;

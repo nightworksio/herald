@@ -181,6 +181,11 @@ machine, or has a login or a fragment".
 | Discord | a `channel` that is empty or a dot segment, read back, unpinned or crossposted | "the Discord id in the request's path is empty or a dot segment, …" | "Discord: the channel, the room or the topic is not one the vendor names" |
 | Discord | doctor, where the server, the channel or the member cannot be judged | "Discord did not say what one of the bot's roles may do", or "… what the channel lets the bot do" | "Discord's answers did not say what the bot may do there" |
 | Discord | doctor, for a bot that is timed out | nothing of the time-out | "the bot is timed out in the channel's server until …, so herald can only view the channel and read its history until then; end the bot's time-out in the server", beside each permission its roles do not give it |
+| Discord | who may view a channel, where Discord's answer leaves out the server's owner, a role's position, or the server an onboarding is of | read | not read, so no advisories section is sent there |
+| Discord | a channel every member may view, or a thread | told so before the server's onboarding is asked for | told so once it is; where Discord refuses it, "Discord would not say who may view the channel, …" |
+| Discord | doctor, for a route that mentions a role or offers an opt-in one | the roles read with the server | the server's roles asked for, one request more; where Discord refuses them, "herald does not check the roles the route names: …" |
+| Discord | doctor, for an opt-in role that is `@everyone` or an integration's own | nothing said | "the opt-in role … is every member's or an integration's own, so no member can be given it; name a role made for subscribers" |
+| Discord | doctor, for a channel Discord's answer does not describe | that advisories are withheld | and that the bot's permissions are not checked |
 | Matrix | `Content-Type` of a line told in a post's thread | `application/json` | `application/json; charset=utf-8` |
 | Matrix | a line told whose content passes 57,344 bytes | sent, and refused by the homeserver past 65,536 | refused before it is asked |
 | Matrix | a `room` that is empty or a dot segment, pinned, unpinned, redacted or read back | "the Matrix id in the request's path is empty or a dot segment, …" | "Matrix: the channel, the room or the topic is not one the vendor names" |

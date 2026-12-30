@@ -2,17 +2,15 @@
 //! Discord resolves them, against those the route's delivery needs
 //! (ADR-0002, ADR-0004).
 
-use herald_chat::refusal;
+use herald_chat::Untaken;
 use herald_core::Delivery;
 use herald_kinds::{Probe, Recorded};
-use herald_ports::{Answered as _, Answering as _};
 use jiff::Timestamp;
-use lunarlight_chat::{self as chat, Account, Permissions, Target, Vendor};
-use lunarlight_http::{Http, Response};
-use serde::Deserialize;
+use lunarlight_chat::{self as chat, Account, Permissions, Role, Standing, Vendor};
+use lunarlight_http::Http;
 
 use crate::acts::{acts, needed};
-use crate::audience::{Guild, Role, Server, bits};
+use crate::audience::{Placed, Question, unread};
 use crate::discord::Discord;
 
 /// A permission Discord grants in a server or a channel, and the name
@@ -64,8 +62,15 @@ pub(crate) const MANAGE_ROLES: Permission = Permission {
     chat: chat::Permission::ManageRoles,
     name: "Manage Roles",
 };
-/// The permission that grants every other.
-pub(crate) const ADMINISTRATOR: u64 = 1 << 3;
+
+const HOLDING: Question = Question {
+    what: "which roles the bot holds",
+    refused: "",
+};
+const LISTING: Question = Question {
+    what: "which roles the server has",
+    refused: "",
+};
 
 /// The channel permissions a route may need, in the order doctor says
 /// them.
@@ -79,27 +84,13 @@ const ORDER: [Permission; 7] = [
     READ_MESSAGE_HISTORY,
 ];
 
-/// The bot as a member of the channel's server.
-#[derive(Deserialize)]
-struct Member {
-    roles: Vec<String>,
-}
-
-/// What the bot holds: itself as a member, the permissions its roles give it
-/// in the channel, and until when a time-out holds it back from all but
-/// viewing the channel and reading its history.
+/// What the bot holds: the permissions its roles give it in the channel,
+/// where they place it in the server, and until when a time-out holds it back
+/// from all but viewing the channel and reading its history.
 struct Held {
-    member: Member,
     granted: Permissions,
+    standing: Standing,
     timed_out: Option<Timestamp>,
-}
-
-/// The route's channel, as Discord answered for it, and the server it is in.
-#[derive(Clone, Copy)]
-pub(crate) struct Placed<'a> {
-    pub(crate) target: &'a Target,
-    pub(crate) channel: &'a Response,
-    pub(crate) server: &'a Server,
 }
 
 /// What a route's permissions are checked for: how it delivers, how its
@@ -116,18 +107,18 @@ pub(crate) struct Needs<'a> {
 pub(crate) async fn lacking<H: Http + ?Sized>(
     discord: &Discord,
     http: &H,
-    (bot, placed): (&str, Placed<'_>),
+    (bot, placed): (&str, &Placed),
     needs: Needs<'_>,
 ) -> Vec<Probe> {
     let Held {
-        member,
         granted,
+        standing,
         timed_out,
     } = match held(http, (bot, placed), needs.now).await {
         Ok(held) => held,
-        Err(why) => {
+        Err(untaken) => {
             return vec![Probe::Said(format!(
-                "herald does not check the bot's permissions in the channel: {why}"
+                "herald does not check the bot's permissions in the channel: {untaken}"
             ))];
         }
     };
@@ -149,10 +140,23 @@ pub(crate) async fn lacking<H: Http + ?Sized>(
                 })
             }),
     );
+    let subscribe = discord.route.subscribe.as_ref();
+    if needs.delivery.mentions.roles.is_empty() && subscribe.is_none() {
+        return probes;
+    }
+    let roles = match listed(http, placed).await {
+        Ok(roles) => roles,
+        Err(untaken) => {
+            probes.push(Probe::Said(format!(
+                "herald does not check the roles the route names: {untaken}"
+            )));
+            return probes;
+        }
+    };
     let mentions = granted.holds(chat::Permission::MentionEveryone);
-    probes.extend(mentioned(&placed.server.guild, needs.delivery, mentions));
-    if let Some(subscribe) = &discord.route.subscribe {
-        probes.extend(subscribing(placed.server, (bot, &member), &subscribe.role));
+    probes.extend(mentioned(&roles, needs.delivery, mentions));
+    if let Some(subscribe) = subscribe {
+        probes.extend(subscribing(&roles, (placed, &standing), &subscribe.role));
     }
     probes
 }
@@ -167,87 +171,70 @@ fn held_back(until: Timestamp) -> Probe {
     }
 }
 
-/// The bot `bot` as a member of the server `placed` names, the permissions
-/// its roles give it in the channel, and until when it is timed out at
-/// `now`, asked through `http`; or why they are not read.
+/// The permissions the roles of the bot `bot` give it in the channel
+/// `placed`, where they place it in the server, and until when it is timed out
+/// at `now`, asked through `http`; or why they are not read.
 async fn held<H: Http + ?Sized>(
     http: &H,
-    (bot, placed): (&str, Placed<'_>),
+    (bot, placed): (&str, &Placed),
     now: Timestamp,
-) -> Result<Held, String> {
-    let Server { id, answer, .. } = placed.server;
-    let target = placed.target;
-    let ([_, _, asked], account) = Account::kept(Vendor::Discord, bot)
-        .and_then(|account| Ok((target.permissions(&account, id)?, account)))
-        .map_err(|error| refusal(&error))?;
-    let held = http.answer(asked).await.map_err(|error| {
-        format!("Discord could not be asked which roles the bot holds: {error}")
-    })?;
-    if !held.succeeded() {
-        return Err(format!(
-            "Discord would not say which roles the bot holds, as it answered {}",
-            held.status
-        ));
-    }
-    let member = serde_json::from_slice(held.whole())
-        .map_err(|_| "Discord's answer did not say which roles the bot holds".to_owned())?;
-    let at = |time| target.read_permissions(&account, id, [placed.channel, answer, &held], time);
-    let (granted, timed_out) = at(now)
-        .and_then(|granted| match granted.timed_out() {
-            Some(until) => at(until).map(|granted| (granted, Some(until))),
-            None => Ok((granted, None)),
+) -> Result<Held, Untaken> {
+    let Placed {
+        target,
+        guild,
+        channel,
+        server,
+    } = placed;
+    let account = Account::kept(Vendor::Discord, bot)?;
+    let [_, _, asked] = target.permissions(&account, guild)?;
+    let member = HOLDING.asked(http, asked).await?;
+    let at = |time| {
+        let granted = target.read_permissions(&account, guild, [channel, server, &member], time)?;
+        let standing = target.read_standing(&account, guild, [server, &member], time)?;
+        Ok::<_, chat::Error>((granted, standing))
+    };
+    let ((granted, standing), timed_out) = at(now)
+        .and_then(|held| match held.0.timed_out() {
+            Some(until) => at(until).map(|held| (held, Some(until))),
+            None => Ok((held, None)),
         })
-        .map_err(|_| "Discord's answers did not say what the bot may do there".to_owned())?;
+        .map_err(|error| {
+            unread(
+                &error,
+                "Discord's answers did not say what the bot may do there",
+            )
+        })?;
     Ok(Held {
-        member,
         granted,
+        standing,
         timed_out,
     })
 }
 
-/// The roles of `server` that `member` holds.
-fn roles<'a>(server: &'a Guild, member: &'a Member) -> impl Iterator<Item = &'a Role> {
-    server
-        .roles
-        .iter()
-        .filter(|role| member.roles.contains(&role.id))
+/// The roles of the server `placed` is in, asked through `http`; or why they
+/// are not read.
+async fn listed<H: Http + ?Sized>(http: &H, placed: &Placed) -> Result<Vec<Role>, Untaken> {
+    let request = placed.target.roles(&placed.guild)?;
+    let answer = LISTING.asked(http, request).await?;
+    Ok(placed.target.read_roles(&answer)?)
 }
 
-/// Whether a member holding the roles `member` lists may give and take the
-/// roles of `server`: whether `@everyone` or one of its own roles is granted
-/// Manage Roles or Administrator.
-fn manages(server: &Server, member: &Member) -> bool {
-    let everyone = server
-        .guild
-        .roles
-        .iter()
-        .filter(|role| role.id == server.id);
-    everyone
-        .chain(roles(&server.guild, member))
-        .filter_map(|role| bits(&role.permissions))
-        .any(|granted| {
-            [ADMINISTRATOR, MANAGE_ROLES.chat.bit()]
-                .into_iter()
-                .any(|managing| granted & managing != 0)
-        })
-}
-
-/// What the route's mentions lack where the bot pings a role of `server` that
+/// What the route's mentions lack where the bot pings one of `roles` that
 /// is not mentionable and does not hold Mention Everyone in the channel, as
 /// `granted` says, or pings one the server does not have.
-fn mentioned(server: &Guild, delivery: &Delivery, granted: bool) -> Vec<Probe> {
+fn mentioned(roles: &[Role], delivery: &Delivery, granted: bool) -> Vec<Probe> {
     delivery
         .mentions
         .roles
         .iter()
         .filter_map(|mentioned| {
             let id = mentioned.as_str();
-            let why = match server.roles.iter().find(|role| role.id == id) {
+            let why = match roles.iter().find(|role| role.id() == id) {
                 None => format!("the server has no role {id}, so herald cannot ping it; mention a role of the channel's server"),
-                Some(role) if role.mentionable || granted => return None,
+                Some(role) if role.mentionable() || granted => return None,
                 Some(role) => format!(
                     "the role {} ({id}) is not mentionable and the bot lacks Mention @everyone, @here, and All Roles in the channel, so herald cannot ping it; make the role mentionable, or give the bot's role that permission there",
-                    role.name
+                    role.name()
                 ),
             };
             Some(Probe::Route {
@@ -258,29 +245,32 @@ fn mentioned(server: &Guild, delivery: &Delivery, granted: bool) -> Vec<Probe> {
         .collect()
 }
 
-/// What the bot `bot`, holding the roles `member` lists, lacks to give and
-/// take the opt-in role `role` of `server`: Manage Roles, and a role of its
-/// own above it. The server's owner lacks neither.
-fn subscribing(server: &Server, (bot, member): (&str, &Member), role: &str) -> Vec<Probe> {
+/// What the bot, placed in the server of `placed` as `standing` says, lacks to
+/// give and take the opt-in role `role` of `roles`: Manage Roles, a role of
+/// its own above it, and a role a member can be given. The server's owner
+/// lacks neither of the first two.
+fn subscribing(roles: &[Role], (placed, standing): (&Placed, &Standing), role: &str) -> Vec<Probe> {
     let mut probes = Vec::new();
     let lacks = |why: String| Probe::Route {
         key: Some("subscribe"),
         why,
     };
-    let owner = server.guild.owner_id.as_deref() == Some(bot);
-    if !owner && !manages(server, member) {
+    if !standing.permissions().holds(MANAGE_ROLES.chat) {
         let name = MANAGE_ROLES.name;
         probes.push(lacks(format!("the bot lacks {name} in the server, so herald cannot give or take the opt-in role as members subscribe and unsubscribe; give the bot's role {name}")));
     }
-    let Some(opt_in) = server.guild.roles.iter().find(|found| found.id == role) else {
+    let Some(opt_in) = roles.iter().find(|found| found.id() == role) else {
         probes.push(lacks(format!("the server has no role {role}, so no member can subscribe to it; name a role of the channel's server")));
         return probes;
     };
-    let highest = roles(&server.guild, member).map(|held| held.position).max();
-    if !owner && highest.is_none_or(|highest| highest <= opt_in.position) {
+    let name = opt_in.name();
+    if role == placed.guild || opt_in.managed() {
         probes.push(lacks(format!(
-            "the opt-in role {} ({role}) is not below the bot's highest role, so herald cannot give or take it; move the bot's role above it in the server's roles",
-            opt_in.name
+            "the opt-in role {name} ({role}) is every member's or an integration's own, so no member can be given it; name a role made for subscribers"
+        )));
+    } else if !standing.owner() && standing.highest() <= opt_in.position() {
+        probes.push(lacks(format!(
+            "the opt-in role {name} ({role}) is not below the bot's highest role, so herald cannot give or take it; move the bot's role above it in the server's roles"
         )));
     }
     probes
