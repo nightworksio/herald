@@ -322,6 +322,13 @@ jobs:
           HERALD_STORE_KEY: ${{ secrets.HERALD_STORE_KEY }}
 ```
 
+GitHub deletes an entry of the Actions cache that nothing read for 7 days,
+and the entries read longest ago once a repository's caches pass its limit,
+10 GB where nobody raised it. A build that saves gigabytes there can so
+delete herald's records, and herald then posts an announcement again where it
+is run for it again. Where the repository's other caches come near the limit,
+keep the records in a store of another kind, such as `repo-variables`.
+
 A `workflow_dispatch` run starts even where the run's own token dispatches
 it, unlike most events that token makes
 ([GitHub](https://docs.github.com/en/actions/concepts/security/github_token)).
