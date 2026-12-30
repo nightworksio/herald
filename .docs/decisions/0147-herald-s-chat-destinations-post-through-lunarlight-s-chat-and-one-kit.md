@@ -155,7 +155,8 @@ what, the buttons that act, and what the ledger records.
 | a `symbols` entry that is a letter, a digit, ASCII punctuation other than `-`, `*`, `+`, `_`, `=`, `.`, `,`, `;`, `?`, `^` or `%`, or a character outside ASCII that is no sign, arrow, mathematical operator, shape, dingbat or emoji `lunarlight_markdown` names, such as `done = "x"` or `rule = "€"` | written | refused at load, naming a symbol to give |
 
 The owner accepted every difference above on 2026-12-26, and those below on
-2026-12-29.
+2026-12-29, but for what doctor says of a bot that is timed out, on
+2026-12-30.
 
 ### Across the destinations
 

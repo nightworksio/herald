@@ -88,12 +88,11 @@ fn a_store_with_nothing_to_rewrite_opens_with_one_listing_of_the_root() {
         model.unasked();
         store(forge, &model);
         let sent = model.asked();
-        assert!(!sent.is_empty(), "{forge}");
-        assert!(
-            sent.iter()
-                .all(|one| one.split('?').next() == Some(root(forge))),
-            "{forge}: {sent:?}"
-        );
+        let asked: Vec<&str> = sent
+            .iter()
+            .filter_map(|one| one.split('?').next())
+            .collect();
+        assert_eq!(asked, [root(forge)], "{forge}");
     }
 }
 
@@ -348,6 +347,35 @@ fn a_run_reads_what_it_wrote_though_github_answers_the_branch_late() {
         block(store.records().list("ledger")).map(|listed| listed.len()),
         Ok(1)
     );
+}
+
+#[test]
+fn a_record_another_store_removed_is_gone_for_the_store_that_made_it() {
+    for forge in FORGES {
+        let model = model(forge);
+        let made = store(forge, &model);
+        let other = store(forge, &model);
+        for path in ["notes/read.json", "notes/listed.json"] {
+            block(made.records().write(path, b"{}", None)).unwrap();
+            let read = block(other.records().read(path)).unwrap().unwrap();
+            assert_eq!(
+                block(other.records().remove(path, &read.token)),
+                Ok(Wrote::Written),
+                "{forge}"
+            );
+        }
+        assert_eq!(
+            block(made.records().read("notes/read.json")),
+            Ok(None),
+            "{forge}"
+        );
+        assert_eq!(
+            block(made.records().list("notes")),
+            Ok(Vec::new()),
+            "{forge}"
+        );
+        assert_eq!(model.strays(), Vec::<String>::new(), "{forge}");
+    }
 }
 
 #[test]

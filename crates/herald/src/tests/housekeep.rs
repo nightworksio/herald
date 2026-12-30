@@ -109,7 +109,6 @@ fn housekeeping_forgets_the_keys_the_store_keeps_once_they_are_due_a_reread() {
     pollster::block_on(store.know("fresh", &read(DISTANT))).unwrap();
     let kept = herald(&setup, &world, &["housekeep"]);
     assert_eq!(kept.code, DONE, "{}", kept.err);
-    let store = super::world::kept(&world);
     assert_eq!(pollster::block_on(store.known("stale")).unwrap(), None);
     assert_eq!(
         pollster::block_on(store.known("fresh")).unwrap(),
