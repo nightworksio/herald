@@ -1,4 +1,4 @@
-use herald_aws::{Endpoint, Signing, Unsigned, signed};
+use herald_aws::{Signing, Unsigned, signed};
 use herald_core::itself::USER_AGENT;
 use herald_core::{Sent, Waits};
 use herald_kinds::Probe;
@@ -114,7 +114,7 @@ pub struct Credentials {
 /// Amazon SES in one region, reached with one set of credentials.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ses {
-    endpoint: Endpoint,
+    url: String,
     region: String,
     credentials: Credentials,
     configuration_set: Option<String>,
@@ -132,7 +132,7 @@ impl Ses {
         configuration_set: Option<String>,
     ) -> Self {
         Self {
-            endpoint: Endpoint::new(SES_SERVICE, region, Some(url)),
+            url: url.trim_end_matches('/').to_owned(),
             region: region.to_owned(),
             credentials,
             configuration_set,
@@ -142,7 +142,7 @@ impl Ses {
     /// The base URL its requests reach, and no other.
     #[must_use]
     pub fn url(&self) -> &str {
-        self.endpoint.url()
+        &self.url
     }
 
     /// `request`, its body of the media type `kind` where it has one,
@@ -215,8 +215,11 @@ impl Ses {
     /// credentials sign for, sending nothing: whether it takes them, sends,
     /// and sends beyond the addresses it verified.
     pub async fn probe(&self, http: &dyn DynHttp, now: Timestamp) -> Vec<Probe> {
-        let request = Request::new(Method::Get, SecretText::plain(self.endpoint.at(ACCOUNT)))
-            .identified(USER_AGENT);
+        let request = Request::new(
+            Method::Get,
+            SecretText::plain(format!("{}{ACCOUNT}", self.url)),
+        )
+        .identified(USER_AGENT);
         let request = match self.signed(request, None, now) {
             Ok(request) => request,
             Err(unsigned) => {

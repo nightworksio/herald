@@ -16,8 +16,8 @@ use std::pin::pin;
 
 use herald_app::{Application, HostRequest, Reached};
 use herald_aws::{
-    ACCESS_KEY_ID, ENDPOINT_URL, Endpoint, REGION, SECRET_ACCESS_KEY, SESSION_TOKEN, Signing,
-    Unsigned, base_refused, region_refused, signed,
+    ACCESS_KEY_ID, ENDPOINT_URL, Endpoint, NO_BASE, REGION, SECRET_ACCESS_KEY, SESSION_TOKEN,
+    Signing, Unsigned, region_refused, signed,
 };
 use herald_compose::{Answer, Composed, Host as _, Hosting, Left, Told};
 use herald_config::{Config, Uses};
@@ -123,13 +123,12 @@ impl Role {
         vars: &BTreeMap<String, String>,
     ) -> Result<Endpoint, String> {
         let given = configured(id, |name| vars.get(name).cloned());
-        if let Some(why) = given.as_deref().and_then(base_refused) {
-            return Err(format!(
-                "{ENDPOINT_URL}_{} or {ENDPOINT_URL} names an endpoint for {service}, but {why}",
+        Endpoint::resolved(service, &self.region, given.as_deref()).map_err(|_| {
+            format!(
+                "{ENDPOINT_URL}_{} or {ENDPOINT_URL} names an endpoint for {service}, but {NO_BASE}",
                 variable.to_ascii_uppercase()
-            ));
-        }
-        Ok(Endpoint::new(service, &self.region, given.as_deref()))
+            )
+        })
     }
 
     /// `request` to `service`, of the media `kind`, with the `x-amz-`

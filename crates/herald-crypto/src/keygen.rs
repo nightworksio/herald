@@ -74,7 +74,6 @@ pub fn rsa_key(bits: Bits) -> Result<Made, &'static str> {
 
 #[cfg(test)]
 mod tests {
-    use herald_keys::{Public, subject};
     use lunarlight_crypto::{Algorithm, PublicKey, pem};
     use lunarlight_secret::Secret;
 
@@ -92,7 +91,7 @@ mod tests {
             let public = PublicKey::from_spki(&made.public).unwrap();
             assert_eq!(public.bits(), usize::from(bits.bits()));
             let pkcs1 = public.to_pkcs1().unwrap();
-            assert_eq!(made.public, subject(Public::Rsa, &pkcs1));
+            assert_eq!(made.public, public.to_spki());
             let secret = Secret::named("KEY", made.private.as_str());
             let signature = pollster::block_on(herald_ports::signature(
                 &RingSigner::new(SystemRandom),

@@ -50,6 +50,12 @@ pub trait DestinationConfig: fmt::Debug + Send + Sync + Itself {
     /// The secret it reaches its platform with.
     fn credential(&self) -> Option<&SecretRef>;
 
+    /// The secret holding an incoming webhook's URL, where that is what it
+    /// reaches its platform with.
+    fn webhook(&self) -> Option<&SecretRef> {
+        None
+    }
+
     /// Every secret it names.
     fn secret_refs(&self) -> Vec<&SecretRef>;
 

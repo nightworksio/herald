@@ -211,6 +211,63 @@ fn a_symbol_a_vendor_could_read_as_markup_is_named_with_one_to_give_instead() {
     }
 }
 
+/// Which of `symbols` each vendor takes in none of the places a config sets
+/// one, in its own markup.
+fn untaken(symbols: &str) -> String {
+    let each = [
+        Vendor::Teams,
+        Vendor::Slack,
+        Vendor::Discord,
+        Vendor::Matrix,
+    ]
+    .map(|vendor| {
+        let markup = Markup {
+            chat: vendor.profile(),
+            bullet: Bullet::Symbol('•'),
+        };
+        let default = Symbols::DEFAULT;
+        assert_eq!(held(vendor, markup, default), Ok(()), "{vendor}");
+        symbols
+            .chars()
+            .filter(|&symbol| {
+                let places = [
+                    Symbols {
+                        done: symbol,
+                        ..default
+                    },
+                    Symbols {
+                        todo: symbol,
+                        ..default
+                    },
+                    Symbols {
+                        rule: symbol,
+                        ..default
+                    },
+                    Symbols {
+                        bullet: Some(symbol),
+                        ..default
+                    },
+                ]
+                .map(|symbols| held(vendor, markup, symbols).is_err());
+                assert_eq!(places, [places[0]; 4], "{vendor} {symbol:?}");
+                places[0]
+            })
+            .collect::<String>()
+    });
+    assert_eq!(each, std::array::from_fn(|_| each[0].clone()));
+    let [refused, ..] = each;
+    refused
+}
+
+#[test]
+fn every_vendor_takes_the_same_symbols() {
+    let (letters, others): (String, String) = (' '..='~').partition(char::is_ascii_alphanumeric);
+    assert_eq!(untaken(&letters), letters);
+    assert_eq!(untaken(&others), r##"!"#$&'()/:<>@[\]`{|}~"##);
+    assert_eq!(untaken("☑☐─•✅✔✗⬜→–—·§°≈★🎉"), "");
+    assert_eq!(untaken("é€…「￮＠≠\u{202e}"), "é€…「￮＠≠\u{202e}");
+}
+
 #[test]
 fn a_post_is_cut_once_until_it_its_target_or_its_profile_is_another() {
     let cuts = Cuts::default();

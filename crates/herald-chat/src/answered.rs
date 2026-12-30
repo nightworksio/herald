@@ -1,25 +1,10 @@
-use herald_core::{Declined, Facts, Sent, Waits, status};
+use herald_core::{Facts, Sent, Waits, status};
 use herald_ports::signed;
 use jiff::SignedDuration;
-use lunarlight_chat::{Error, Kind, Posted, Vendor};
-
-use crate::reading::Untaken;
+use lunarlight_chat::{Error, Kind, Posted};
 
 /// The most characters of what a vendor said that a refusal repeats.
 const QUOTED: usize = 200;
-
-/// The message `id` the ledger records of `vendor`, to be edited, deleted
-/// or replied to; declined as `what` where it names nothing in a URL's
-/// path.
-///
-/// # Errors
-///
-/// Where `id` is empty, `.` or `..`, or not written as `vendor` writes an
-/// id.
-pub fn kept(vendor: Vendor, id: &str, what: &'static str) -> Result<Posted, Untaken> {
-    Declined::segment(id, what)?;
-    Ok(Posted::kept(vendor, id)?)
-}
 
 /// What `answer`, read by the target that asked, says as herald records it:
 /// landed, with the message it made, where the vendor took it; a wait, the
@@ -39,9 +24,9 @@ pub fn sent(answer: Result<Posted, Error>, waits: Waits) -> Sent {
     }
 }
 
-/// What `answer`, to a step that leaves no message, says as herald records
-/// it: landed with no message where the vendor took it, or where it finds
-/// the message already as asked, and as [`sent`] says it otherwise.
+/// What `answer` to a step that leaves no message says as herald records it:
+/// landed with no message where the message is as asked, and as [`sent`] says
+/// it otherwise.
 #[must_use]
 pub fn acted(answer: Result<(), Error>, waits: Waits) -> Sent {
     match answer {

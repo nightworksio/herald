@@ -68,7 +68,13 @@ fn told_by(slack: &Slack, line: ActLine) -> serde_json::Value {
 fn a_bot_tells_a_step_in_its_post_s_thread_and_keeps_it_there() {
     assert_eq!(
         told(ActLine::Thread),
-        json!({ "channel": "C01", "thread_ts": "1793448000.000100", "text": LINE })
+        json!({
+            "channel": "C01",
+            "thread_ts": "1793448000.000100",
+            "text": LINE,
+            "unfurl_links": false,
+            "unfurl_media": false,
+        })
     );
 }
 
@@ -81,6 +87,8 @@ fn a_bot_whose_route_says_channel_also_sends_the_line_to_the_channel() {
             "thread_ts": "1793448000.000100",
             "text": LINE,
             "reply_broadcast": true,
+            "unfurl_links": false,
+            "unfurl_media": false,
         })
     );
 }
@@ -92,6 +100,21 @@ fn a_bot_of_an_org_wide_app_names_its_workspace() {
         told_by(&teamed, ActLine::Thread)["team_id"],
         json!("T0123456789")
     );
+}
+
+#[test]
+fn a_line_about_a_message_slack_gave_no_timestamp_is_refused_unasked() {
+    let http = ScriptedHttp::new(Vec::new());
+    let text = Text::from_parts(LINE.to_owned(), None);
+    let telling = Telling {
+        post: "soon",
+        ..telling(&text, ActLine::Thread)
+    };
+    assert_eq!(
+        pollster::block_on(bot(Some("C01")).tell(&http, telling).unwrap()).unwrap(),
+        Sent::Refused("Slack: an id is not one the vendor gives or writes".to_owned())
+    );
+    assert_eq!(http.asked(), []);
 }
 
 #[test]

@@ -35,19 +35,24 @@ pub struct Dynamodb {
 impl Dynamodb {
     /// The table `table` in `region`, reached at `endpoint` or the region's
     /// own, with `credentials`.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// When `endpoint` is no base URL, or `region` no region's name.
     pub fn new(
         table: &str,
         region: &str,
         endpoint: Option<&str>,
         credentials: Credentials,
-    ) -> Self {
-        Self {
-            endpoint: Endpoint::new(SERVICE, region, endpoint),
+    ) -> Result<Self, String> {
+        let endpoint =
+            Endpoint::resolved(SERVICE, region, endpoint).map_err(|error| error.to_string())?;
+        Ok(Self {
+            endpoint,
             region: region.to_owned(),
             table: table.to_owned(),
             credentials,
-        }
+        })
     }
 
     /// The table `options` name, in their region or the platform's, with
@@ -55,7 +60,8 @@ impl Dynamodb {
     ///
     /// # Errors
     ///
-    /// When no region is given or set, or a credential is not set.
+    /// When no region is given or set, a credential is not set, or the
+    /// endpoint is no base URL.
     pub async fn reached<S: Secrets>(options: &StoreOptions, secrets: &S) -> Result<Self, String> {
         let region = match &options.region {
             Some(region) => region.clone(),
@@ -81,12 +87,12 @@ impl Dynamodb {
             secret_access_key: required(options.secret_access_key()).await?,
             session_token: secrets.get(options.session_token()).await.ok(),
         };
-        Ok(Self::new(
+        Self::new(
             options.table(),
             &region,
             options.endpoint.as_deref(),
             credentials,
-        ))
+        )
     }
 
     /// The base URL it reaches.

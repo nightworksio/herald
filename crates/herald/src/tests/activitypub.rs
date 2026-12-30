@@ -74,7 +74,7 @@ fn a_delivery_herald_signs_is_one_its_own_inbox_takes_under_the_key_its_actor_pu
     let headers: Vec<(String, String)> = request
         .headers
         .iter()
-        .map(|(name, value)| (name.clone(), value.redacted()))
+        .map(|(name, value)| (name.clone(), value.expose().to_string()))
         .chain([("Host".to_owned(), "social.example:8443".to_owned())])
         .collect();
     let headers = Headers::received(

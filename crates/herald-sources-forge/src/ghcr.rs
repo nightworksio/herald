@@ -160,7 +160,8 @@ impl GhcrOptions {
     pub fn registry(&self) -> String {
         self.registry
             .clone()
-            .unwrap_or_else(|| herald_wire::github::containers(&self.api()))
+            .or_else(|| Forge::GitHub.registry_at(&self.api()))
+            .unwrap_or_default()
     }
 
     /// Which images the source takes.

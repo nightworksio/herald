@@ -24,7 +24,6 @@ zeroize = { workspace = true, optional = true }
 # the mutation run's is, tests the keys it makes.
 herald-crypto = { path = ".", features = ["keygen"] }
 herald-core.workspace = true
-herald-keys.workspace = true
 herald-peers.workspace = true
 herald-ports.workspace = true
 herald-testing.workspace = true

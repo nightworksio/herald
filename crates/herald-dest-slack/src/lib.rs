@@ -14,7 +14,6 @@ mod config;
 mod domain;
 mod first_run;
 mod held;
-mod identity;
 mod interact;
 mod interactions;
 mod markers;
@@ -36,10 +35,7 @@ pub use config::{KIND, SCHEME, SlackKind};
 pub use domain::Domain;
 pub use herald_chat::Untaken;
 pub use herald_ports::Credential;
-pub use interact::{
-    Interacting, Received, Replying, SUBSCRIBE, UnreadCommand, accepted, acts_block,
-    subscribe_block,
-};
+pub use interact::{Interacting, Received, Replying, SUBSCRIBE, UnreadCommand, accepted};
 pub use interactions::{Interactions, Via};
 pub use markers::SlackMarkers;
 pub use options::{DestinationOptions, OrgShared, RouteOptions};

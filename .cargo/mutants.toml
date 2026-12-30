@@ -35,6 +35,8 @@ exclude_re = [
     "impl DestinationConfig for FeedOptions>::secret_refs -> Vec<&SecretRef> with vec!\\[\\]",
     # A destination reads no secret beside its credential unless its kind says so, and `Vec::new()` is `vec![]`.
     "DestinationConfig::reads -> Vec<&SecretRef> with vec!\\[\\]",
+    # A destination is reached by no incoming webhook unless its kind says so, and `None` is `None`.
+    "DestinationConfig::webhook -> Option<&SecretRef> with None",
     # A destination says nothing to the doctor unless its kind says so, and `Vec::new()` is `vec![]`.
     "DestinationConfig::notes -> Vec<String> with vec!\\[\\]",
     # A press carries its own button unless its kind reads what names it, and `Vec::new()` is `vec![]`.

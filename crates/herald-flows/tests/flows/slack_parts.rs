@@ -110,7 +110,7 @@ const BOT: (&str, u16, &str) = ("/auth.test", 200, r#"{"ok":true,"bot_id":"B01"}
 const APP: (&str, u16, &str) = (
     "/bots.info?bot=B01",
     200,
-    r#"{"ok":true,"bot":{"app_id":"A01"}}"#,
+    r#"{"ok":true,"bot":{"id":"B01","app_id":"A01"}}"#,
 );
 const HISTORY: &str =
     "/conversations.history?channel=C0123456789&limit=100&include_all_metadata=true";

@@ -6,8 +6,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use herald_ports::{Opening, handed_out};
-use jiff::Timestamp;
-use lunarlight_clock::{Clock, Timer};
+use lunarlight_clock::Timer;
 use lunarlight_http::HttpError;
 use lunarlight_secret::SecretText;
 use lunarlight_socket::{Dial, Dialer, DynStream, Stream};
@@ -28,17 +27,6 @@ pub struct Conversation {
 
 /// How a conversation shows its upgrade to TLS in place.
 pub const UPGRADED: &str = "(the connection is upgraded to TLS here)";
-
-/// The time of a session [`Talking`] holds: the instant it is told,
-/// through the whole session, as every answer comes at once.
-#[derive(Debug)]
-pub(crate) struct Stopped(pub(crate) Timestamp);
-
-impl Clock for Stopped {
-    fn now(&self) -> Timestamp {
-        self.0
-    }
-}
 
 /// The waits of a session [`Talking`] holds: none ever passes, as every
 /// answer comes at once.
@@ -182,9 +170,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_session_s_clock_stays_where_it_is_told_and_no_wait_of_it_passes() {
-        let at = Timestamp::from_second(1_700_000_000).unwrap();
-        assert_eq!(Stopped(at).now(), at);
+    fn no_wait_of_a_session_passes() {
         let mut waiting = pin!(Unwaited.sleep(Duration::ZERO));
         let mut context = Context::from_waker(Waker::noop());
         assert!(waiting.as_mut().poll(&mut context).is_pending());

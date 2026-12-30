@@ -12,8 +12,11 @@ use herald_dest_fediverse::{
 use herald_kinds::Reach as _;
 use herald_ports::Base;
 use herald_testing::sample;
-use herald_testing::{FakeSigner, Fixture, Replay};
+use herald_testing::{FakeSigner, Fixture, Replay, ScriptedHttp};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_crypto::{PrivateKey, decode_base64};
+use lunarlight_http::{Headers, Request, Response};
+use lunarlight_secret::Secret;
 use serde_json::json;
 
 const DOMAIN: &str = "herald.example";
@@ -271,6 +274,13 @@ fn the_post_is_the_note_itself_and_nothing_else_is_asked() {
                     .to_owned()
             )
         );
+    let unread = Secret::named("HERALD_ACTIVITYPUB_KEY", "no key");
+    let why = PrivateKey::from_pem(&unread).unwrap_err().to_string();
+    let keyless = ActivityPub::new(DOMAIN, "", unread, plain_route());
+    assert_eq!(
+        send(&keyless, &replay, &deliver("https://social.example/inbox")),
+        Sent::Refused(why)
+    );
     let quoted = ActivityPub::new(
         DOMAIN,
         "",
@@ -751,4 +761,41 @@ fn a_note_keeps_every_web_link_as_a_link_matrix_s_pills_included() {
             "<p>the room (<a href=\"https://matrix.to/#/#herald:example.org\">https://matrix.to/#\u{200b}/#\u{200b}herald:example.org</a>)</p>"
         )
     );
+}
+
+/// The delivery of the sample's note to `inbox`.
+fn delivery(inbox: &str) -> Request {
+    let http = ScriptedHttp::new(vec![Response::new(202, Headers::new(), Vec::new())]);
+    let announcement = announcement();
+    let sent = pollster::block_on(reached("HERALD_ACTIVITYPUB_KEY").send(
+        &http,
+        &FakeSigner,
+        now(),
+        &deliver(inbox),
+        &announcement,
+        &Entry::new(announcement.key),
+    ));
+    assert_eq!(sent.unwrap(), Sent::Landed(Facts::default()));
+    http.requests().remove(0)
+}
+
+#[test]
+fn a_delivery_is_signed_over_its_target_host_date_digest_and_type_and_shows_no_signature() {
+    let request = delivery("https://social.example/inbox");
+    let signature = request.headers.get("Signature").unwrap();
+    assert_eq!(signature.redacted(), "[REDACTED]");
+    let signature = signature.expose().to_string();
+    let (parameters, signed) = signature.split_once(",signature=\"").unwrap();
+    assert_eq!(
+        parameters,
+        format!(
+            "keyId=\"{ACTOR}#main-key\",algorithm=\"rsa-sha256\",headers=\"(request-target) host date digest content-type\""
+        )
+    );
+    let signed = decode_base64(signed.trim_end_matches('"')).unwrap();
+    let digest = request.headers.get("Digest").unwrap().expose().to_string();
+    let covered = format!(
+        "(request-target): post /inbox\nhost: social.example\ndate: Tue, 03 Nov 2026 08:00:00 GMT\ndigest: {digest}\ncontent-type: application/activity+json"
+    );
+    assert!(signed.ends_with(covered.as_bytes()), "{covered}");
 }

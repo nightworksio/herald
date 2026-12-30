@@ -5,7 +5,7 @@
 
 use herald_core::{IdToken, KeptKeys, KeptToken};
 use herald_ports::{Admitted, Tokens as _};
-use lunarlight_crypto::encode_base64url;
+use lunarlight_crypto::{PublicKey, encode_base64url};
 use serde_json::{Value, json};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -39,7 +39,8 @@ pub(crate) fn id_token(header: &Value, claims: &Value) -> String {
         encoded(&serde_json::to_vec(header).unwrap()),
         encoded(&serde_json::to_vec(claims).unwrap())
     );
-    let key = herald_keys::rsa_public(&MODULUS, &EXPONENT);
+    let key = PublicKey::rsa(&MODULUS, &EXPONENT);
+    let key = key.unwrap().to_pkcs1().unwrap();
     let signature = [b"RsaPkcs1Sha256".as_slice(), &key, signed.as_bytes()].join(&b'|');
     format!("{signed}.{}", encoded(&signature))
 }

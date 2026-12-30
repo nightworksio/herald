@@ -2,7 +2,6 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use jiff::{SignedDuration, Timestamp};
-use lunarlight_clock::Clock;
 use lunarlight_crypto::jws::Compact;
 use lunarlight_crypto::{
     Algorithm, Jwk, JwkSet, PublicKey, Verifier, decode_base64url, encode_base64url,
@@ -13,6 +12,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::at::At;
 use crate::claim_pattern::ClaimPattern;
 use crate::{KeptToken, digest};
 
@@ -55,15 +55,6 @@ impl TokenAlgorithm {
         match self {
             Self::Rs256 => Algorithm::RsaPkcs1Sha256,
         }
-    }
-}
-
-/// A clock that always answers one instant.
-struct At(Timestamp);
-
-impl Clock for At {
-    fn now(&self) -> Timestamp {
-        self.0
     }
 }
 

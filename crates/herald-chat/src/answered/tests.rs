@@ -4,7 +4,7 @@ use lunarlight_chat::{Account, Act, Error, Kind, Posted, Target, Vendor};
 use lunarlight_http::{Headers, Response};
 use lunarlight_secret::{Secret, SecretText};
 
-use super::{acted, kept, lacking, refusal, sent};
+use super::{acted, lacking, refusal, sent};
 
 const WAITS: Waits = Waits {
     outage: SignedDuration::from_secs(41),
@@ -227,42 +227,22 @@ fn a_request_not_written_is_refused_as_lunarlight_says_it() {
 }
 
 #[test]
-fn a_recorded_id_names_a_message_unless_it_steps_through_a_path_or_is_not_the_vendor_s() {
-    assert_eq!(
-        kept(Vendor::Teams, "1:9", "message's id").unwrap().id(),
-        Some("1:9")
-    );
-    for id in ["", ".", ".."] {
-        assert_eq!(
-            kept(Vendor::Teams, id, "message's id")
-                .unwrap_err()
-                .to_string(),
-            "the message's id is empty or a dot segment, which names nothing in a URL path, so this step is not taken"
-        );
-    }
-    assert_eq!(
-        kept(Vendor::Teams, "a b", "message's id")
-            .unwrap_err()
-            .to_string(),
-        "Microsoft Teams: an id is not one the vendor gives or writes"
-    );
-}
-
-#[test]
-fn a_deletion_lands_where_the_message_is_already_gone_and_no_other_step_does() {
+fn an_act_lands_where_the_message_is_as_asked_and_waits_or_is_refused_otherwise() {
     let read = |act: Act, status: u16| acted(bot().read_act(act, &answer(status, "")), WAITS);
-    let landed = Sent::Landed(Facts::default());
     for status in [200, 204, 404, 410] {
-        assert_eq!(read(Act::Delete, status), landed, "{status}");
+        assert_eq!(
+            read(Act::Delete, status),
+            Sent::Landed(Facts::default()),
+            "{status}"
+        );
     }
     assert_eq!(
         read(Act::Delete, 400),
         refused("Microsoft Teams refused it with 400")
     );
     assert_eq!(read(Act::Delete, 429), Sent::RetryAfter(WAITS.limited));
-    let gone: Result<(), Error> = Err(bot().read(&answer(410, "")).unwrap_err());
     assert_eq!(
-        acted(gone, WAITS),
+        read(Act::Pin, 410),
         refused("Microsoft Teams refused it with 410")
     );
 }

@@ -1,7 +1,7 @@
 //! Where Lunarlight's chat writes a Slack request to: the route's channel, as
 //! the bot whose token the destination holds, or the route's webhook.
 
-use herald_chat::{UNADDRESSED, Untaken, limits};
+use herald_chat::{Untaken, limits};
 use herald_core::itself::USER_AGENT;
 use herald_ports::Credential;
 use lunarlight_chat::Target;
@@ -30,8 +30,8 @@ pub(crate) fn placed(slack: &Slack, token: &Secret<String>) -> Result<Target, Un
     Ok(held(slack, target).marking(MARKING)?)
 }
 
-/// Where the route posts its announcements: its channel, or its webhook,
-/// whose own address takes the place of the one its requests are written to.
+/// Where the route posts its announcements: its channel, or its webhook, not
+/// yet given its URL.
 ///
 /// # Errors
 ///
@@ -39,10 +39,7 @@ pub(crate) fn placed(slack: &Slack, token: &Secret<String>) -> Result<Target, Un
 pub(crate) fn posting(slack: &Slack) -> Result<Target, Untaken> {
     match &slack.credential {
         Credential::Bot(token) => placed(slack, token),
-        Credential::Webhook(_) => {
-            let target = Target::slack_webhook(Secret::new(UNADDRESSED.to_owned()))?;
-            Ok(held(slack, target))
-        }
+        Credential::Webhook(_) => Ok(held(slack, Target::slack_webhook_unaddressed())),
     }
 }
 

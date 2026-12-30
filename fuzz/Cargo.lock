@@ -175,7 +175,6 @@ checksum = "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a"
 name = "herald-aws"
 version = "0.3.1"
 dependencies = [
- "herald-core",
  "herald-ports",
  "jiff",
  "lunarlight-aws",
@@ -262,7 +261,6 @@ dependencies = [
  "herald-store-git-branch",
  "herald-wire",
  "jiff",
- "lunarlight-aws",
  "lunarlight-egress",
  "lunarlight-files",
  "lunarlight-http",
@@ -509,7 +507,6 @@ dependencies = [
 name = "herald-keys"
 version = "0.3.1"
 dependencies = [
- "herald-core",
  "lunarlight-crypto",
 ]
 
@@ -554,8 +551,6 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-oauth",
  "lunarlight-secret",
- "serde",
- "serde_json",
 ]
 
 [[package]]

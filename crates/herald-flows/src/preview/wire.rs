@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use herald_config::{Config, RouteConfig};
 use herald_core::{
-    Announcement, Entry, Event, Facts, Pinning, RouteId, SecretRef, Step, Visibility, itself,
+    Announcement, At, Entry, Event, Facts, Pinning, RouteId, SecretRef, Step, Visibility, itself,
     status, steps,
 };
 use herald_kinds::{Proving, Reached, Signing};
@@ -14,10 +14,10 @@ use herald_peers::discovery::Instance;
 use lunarlight_crypto::{Algorithm, CryptoError, PrivateKey, PublicKey, Signer, SigningKey};
 use lunarlight_http::{Headers, Http, HttpError, Request, Response};
 use lunarlight_json::{Integers, canonical};
-use lunarlight_secret::Secret;
+use lunarlight_secret::{STAND_IN, Secret};
 
 use crate::announce::{PRIVATE, UNSHARED};
-use crate::preview::talking::{Conversation, Stopped, Talking, Unwaited};
+use crate::preview::talking::{Conversation, Talking, Unwaited};
 
 /// The id a run that sends nothing reads from every answer: of the post,
 /// its thread and each message a step made.
@@ -158,18 +158,22 @@ impl Proof {
     }
 }
 
-/// The secret `reference` names as Lunarlight's stand-in for it: shown as
-/// `[REDACTED:NAME]` wherever a value would be.
-fn placeholder(reference: &SecretRef) -> Secret<String> {
-    Secret::stand_in(reference.secret.clone())
+/// The URL a preview holds in place of an incoming webhook's, on a host no
+/// name resolves to.
+const WEBHOOK: &str = "https://webhook.invalid/webhook";
+
+/// The secret `reference` names, holding `value` in place of its own: shown
+/// as `[REDACTED:NAME]` wherever a value would be.
+fn placeholder(reference: &SecretRef, value: &str) -> Secret<String> {
+    Secret::named(reference.secret.clone(), value)
 }
 
 /// What the route `id` of `config` sends to post `announcement` first:
 /// each step its delivery asks of its destination, written by the
-/// destination's own request builder, every secret Lunarlight's stand-in
-/// for it, every id an earlier step's answer gives [`DRY_ID`], and nothing
-/// sent (ADR-0095). Where its pins are kept in the store, it unpins
-/// nothing: a route's first post finds no pin of its own there.
+/// destination's own request builder, every secret a stand-in for it, every
+/// id an earlier step's answer gives [`DRY_ID`], and nothing sent
+/// (ADR-0095). Where its pins are kept in the store, it unpins nothing: a
+/// route's first post finds no pin of its own there.
 pub async fn wired(
     config: &Config,
     id: &RouteId,
@@ -209,7 +213,7 @@ pub async fn wired(
             signer: &Unsigning,
             now: announcement.occurred,
             streams: &talking,
-            clock: &Stopped(announcement.occurred),
+            clock: &At(announcement.occurred),
             timer: Some(&Unwaited),
         };
         if step != Step::Unpin || delivery.pin != Some(Pinning::Store) {
@@ -248,11 +252,16 @@ pub(super) fn reach<'a>(
     let route = config.routes.iter().find(|route| route.route.id == *id)?;
     let destination = config.destinations.get(&route.route.destination)?;
     let credential = config.credential(destination)?;
-    let read = destination.reads().into_iter().map(placeholder).collect();
+    let read = destination
+        .reads()
+        .into_iter()
+        .map(|reference| placeholder(reference, STAND_IN))
+        .collect();
+    let held = destination.webhook().map_or(STAND_IN, |_| WEBHOOK);
     let reached = destination.reach_reading(
         &route.options,
         &config.server.base,
-        (placeholder(credential), read),
+        (placeholder(credential, held), read),
     )?;
     Some((route, reached, credential))
 }
@@ -326,7 +335,6 @@ fn served(document: Option<String>, by: Publisher, proof: Proof) -> Wire {
 #[cfg(test)]
 mod tests {
     use lunarlight_crypto::SharedKey;
-    use lunarlight_secret::STAND_IN;
 
     use super::*;
 

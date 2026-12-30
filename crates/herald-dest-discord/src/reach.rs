@@ -6,6 +6,7 @@ use serde_json::Value;
 
 use crate::discord::Discord;
 use crate::markers::DiscordMarkers;
+use crate::permissions::Needs;
 use crate::read::json;
 
 impl Reach for Discord {
@@ -78,6 +79,11 @@ impl Reach for Discord {
         delivery: &'a Delivery,
         probing: Probing<'a>,
     ) -> Boxed<'a, Vec<Probe>> {
-        Box::pin(async move { crate::probe::probe(self, http, (delivery, probing.recorded)).await })
+        let needs = Needs {
+            delivery,
+            recorded: probing.recorded,
+            now: probing.now,
+        };
+        Box::pin(async move { crate::probe::probe(self, http, needs).await })
     }
 }

@@ -171,6 +171,7 @@ mod conformance {
                 session_token: None,
             },
         )
+        .unwrap()
     }
 
     fn clock() -> FakeClock {
@@ -208,9 +209,21 @@ mod conformance {
                 secret_access_key: Secret::named("B", "b"),
                 session_token: Some(Secret::named("C", "c")),
             },
-        );
+        )
+        .unwrap();
         assert_eq!(own.api(), "https://dynamodb.eu-west-1.amazonaws.com");
         assert_eq!(table().api(), "http://localhost:8000");
+        let nowhere = Dynamodb::new(
+            "herald",
+            "eu-west-1",
+            Some("localhost:8000"),
+            Credentials {
+                access_key_id: Secret::named("A", "a"),
+                secret_access_key: Secret::named("B", "b"),
+                session_token: None,
+            },
+        );
+        assert!(nowhere.is_err());
     }
 
     #[test]
@@ -359,7 +372,8 @@ mod conformance {
                 secret_access_key: Secret::named("AWS_SECRET_ACCESS_KEY", "secret"),
                 session_token: None,
             },
-        );
+        )
+        .unwrap();
         assert!(
             unsigned
                 .store(&model, clock(), "seed".to_owned(), RecordOptions::default())

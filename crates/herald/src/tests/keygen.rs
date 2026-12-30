@@ -4,7 +4,7 @@ use std::path::Path;
 use herald_crypto::keygen::Bits;
 use herald_crypto::{RingSigner, SystemRandom};
 use herald_ports::public_half;
-use lunarlight_crypto::Algorithm;
+use lunarlight_crypto::{Algorithm, PrivateKey};
 use lunarlight_secret::Secret;
 
 use crate::keygen::keygen;
@@ -72,7 +72,7 @@ fn keygen_writes_a_key_its_owner_alone_reads_and_prints_only_its_public_key() {
     let (code, out, err) = generated(&file, &[]);
     assert_eq!((code, err.as_str()), (DONE, ""), "{out}");
     let private = std::fs::read_to_string(&file).unwrap();
-    assert!(herald_core::der::private_key(&private).is_some());
+    assert!(PrivateKey::from_pem(&Secret::new(private)).is_ok());
     assert!(out.starts_with(&public_of(&file)), "{out}");
     assert!(
         out.contains("The 2048-bit private key is in ") && out.contains("HERALD_ACTIVITYPUB_KEY"),

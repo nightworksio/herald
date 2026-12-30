@@ -1,7 +1,9 @@
 //! Which forge serves a web host, and where its REST API is.
 
 use herald_core::Address;
-use lunarlight_forge::{CODEBERG_HOST, GITHUB_HOST, GITLAB_HOST, api_of, forge_of};
+use lunarlight_forge::{
+    CODEBERG_HOST, GITHUB_HOST, GITLAB_HOST, api_of, container_registry_of, forge_of,
+};
 
 use crate::forge::Forge;
 
@@ -66,6 +68,15 @@ impl Forge {
     pub fn server_api(self, api: &str) -> bool {
         self == Self::GitHub && herald_wire::github::server(api)
     }
+
+    /// The host of the container registry beside the REST API at `api`, with
+    /// any port: ghcr.io beside api.github.com, `containers.acme.ghe.com`
+    /// beside a GHE.com tenant's `https://api.acme.ghe.com`, and
+    /// `containers.ghe.example` beside a GitHub Enterprise Server's
+    /// `https://ghe.example/api/v3`; none where `api` names none.
+    pub(crate) fn registry_at(self, api: &str) -> Option<String> {
+        container_registry_of(self.into(), Address::parse(api)?.written())
+    }
 }
 
 #[cfg(test)]
@@ -79,6 +90,22 @@ mod tests {
             assert!(!Forge::GitHub.server_api(api));
         }
         assert!(!Forge::Forgejo.server_api("https://forge.example/api/v1"));
+    }
+
+    #[test]
+    fn containers_are_named_on_the_registry_beside_each_kind_of_github_s_rest_api() {
+        for (api, registry) in [
+            ("https://api.github.com/", Some("ghcr.io")),
+            ("https://api.acme.ghe.com", Some("containers.acme.ghe.com")),
+            ("https://ghe.example/api/v3", Some("containers.ghe.example")),
+            (
+                "https://g\u{ef}thub.example:8443/api/v3",
+                Some("containers.xn--gthub-cta.example:8443"),
+            ),
+            ("not a url", None),
+        ] {
+            assert_eq!(Forge::GitHub.registry_at(api).as_deref(), registry, "{api}");
+        }
     }
 
     #[test]

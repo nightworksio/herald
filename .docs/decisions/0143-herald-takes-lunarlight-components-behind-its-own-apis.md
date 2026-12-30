@@ -124,7 +124,7 @@ crate.
    | `herald-core`: `pep440_prerelease` | `lunarlight-version`: `Pep440` |
    | `herald-lunarlight`, the bridges | `lunarlight-secret`: `Secret`, `SecretText`; `lunarlight-clock`: `Clock`, `Timer`; `lunarlight-http`: `Method`, `Request`, `Response`, `HttpError`, `Http`; `lunarlight-store`: `Versionstamp`, `Stamped`, `Pair`, `Value`, `Answers`, `Statement`, `Answer`, `Dialect`, `Kv`, `Sql`; `lunarlight-crypto`: `Algorithm`, `Sealing` |
    | `herald-core`: `IdToken::read` | `lunarlight-crypto`: `jws::Compact` |
-   | base64url without padding, written and read: `herald-core` (`IdToken`, `challenge`, `hand_over_capability`, `OfferId`), `herald-keys::jwk_bytes`, `herald-oauth`'s Google assertion, `herald-wire`'s GitHub App JWT, `herald-pages`' link and sign-in cookie, `herald-live` | `lunarlight-crypto`: `encode_base64url`, `decode_base64url` |
+   | base64url without padding, written and read: `herald-core` (`IdToken`, `challenge`, `hand_over_capability`, `OfferId`), `herald-oauth`'s Google assertion, `herald-wire`'s GitHub App JWT, `herald-pages`' link and sign-in cookie, `herald-live` | `lunarlight-crypto`: `encode_base64url`, `decode_base64url` |
    | An OCI registry's names and bounds, and a tag's grammar: `herald-wire::oci`'s `GHCR`, `GHCR_BLOBS`, `DOCKER_HUB_AUTH`, `LISTED_PAGE`, `MOST_TAGS`, `wire::TOKEN_ANSWER`, `wire::MANIFESTS` and `wire::names_tag` | `lunarlight-oci`: `GHCR`, `GHCR_BLOBS`, `DOCKER_HUB_AUTH`, `PAGE_TAGS`, `MOST_TAGS`, `MOST_TOKEN`, `media::ACCEPT`; `lunarlight-version`: `Tag::read` |
    | `herald-keys`: `ed25519_of` | `lunarlight-crypto`: `PublicKey::from_spki` |
    | `herald-compose`: `public` | `lunarlight-egress`: `outward::internal` |
@@ -141,7 +141,6 @@ crate.
    | `herald-core`: `ClaimPattern::matches` | `lunarlight-glob`: `Glob` over `/`-parted segments |
    | `herald-sources-feed`: `Feed::entries`, the reading of RSS, Atom and JSON Feed | `lunarlight-feed`: `read`, `Entry::written_link` |
    | `herald-core`: `public_pem`; `herald-crypto`: `rsa_key` | `lunarlight-crypto`: `pem::armour`, `pem::armour_private` |
-   | `herald-keys`: `subject`, `rsa_public` | `lunarlight-crypto`: `der::write`, `der::integer`, `der::Tag::from_byte` |
    | `herald-sources-feed`: `markdown`, an entry's HTML | `lunarlight-markdown` with `html`: `html::markdown` within `Limits` |
    | `herald-sources-feed`: `Guard`, what keeps each part of a secret feed's URL out of what its entries show | `lunarlight-redact`: `Gate::new` over `lunarlight-secret`'s `Secret`, `Gate::finds`; `lunarlight-http`: `percent::decode` |
    | `herald-core`: `IdToken::{asking, askable}` | `lunarlight-http`: `percent::encode` keeping `Kept::UNRESERVED`, `Base::endpoint` with `Plain::Loopback`, as `lunarlight-ci`'s `Asking::github` writes its request |

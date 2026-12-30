@@ -7,7 +7,6 @@ use lunarlight_chat::{Act, Found, Posted, Target};
 use lunarlight_http::Http;
 
 use crate::asked::{Announcing, posted, recorded};
-use crate::identity::Identity;
 use crate::slack::Slack;
 
 /// Unpins the route's earlier pins from its channel `target` through `http`:
@@ -45,14 +44,14 @@ async fn routed<H: Http + ?Sized>(
     target: &Target,
     (post, route): (&Posted, &Marker),
 ) -> Result<Vec<Posted>, Stopped> {
-    let identity = Identity::of(slack, reading, target).await?;
+    let account = slack.identity(reading, target).await?;
     let pinned = reading
         .asked(target.pinned_messages(None)?, |response| {
-            let page = target.read_pinned_messages(&identity.account, response)?;
-            Ok(identity.own(page.found().to_vec(), response))
+            target.read_pinned_messages(&account, response)
         })
         .await?;
     let earlier: Vec<&Posted> = pinned
+        .found()
         .iter()
         .map(Found::posted)
         .filter(|earlier| earlier.id() != post.id())
@@ -64,8 +63,7 @@ async fn routed<H: Http + ?Sized>(
     for message in earlier {
         let found = reading
             .asked(target.message(message)?, |response| {
-                let found = target.read_message(&identity.account, message, response)?;
-                Ok(identity.own(found, response))
+                target.read_message(&account, message, response)
             })
             .await?;
         if found

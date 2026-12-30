@@ -19,7 +19,7 @@ use herald_ports::Deliveries as _;
 use herald_records::MemoryKeyring;
 use herald_testing::{FakeClock, FakeMacs, FakeSecrets, FakeVerifier};
 use jiff::{SignedDuration, Timestamp};
-use lunarlight_crypto::encode_base64url;
+use lunarlight_crypto::{PublicKey, encode_base64url};
 use lunarlight_http::{Headers, Response};
 use serde_json::{Value, json};
 
@@ -130,7 +130,8 @@ fn token(header: &Value, claims: &Value, pair: &Pair) -> String {
         encoded(&serde_json::to_vec(header).unwrap()),
         encoded(&serde_json::to_vec(claims).unwrap())
     );
-    let key = herald_keys::rsa_public(&pair.modulus, &pair.exponent);
+    let key = PublicKey::rsa(&pair.modulus, &pair.exponent);
+    let key = key.unwrap().to_pkcs1().unwrap();
     let signature = [b"RsaPkcs1Sha256".as_slice(), &key, signed.as_bytes()].join(&b'|');
     format!("{signed}.{}", encoded(&signature))
 }

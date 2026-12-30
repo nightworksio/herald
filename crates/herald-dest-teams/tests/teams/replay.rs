@@ -128,7 +128,7 @@ fn it_reaches_its_url_s_own_https_origin_alone() {
 }
 
 #[test]
-fn a_secret_holding_no_https_url_reaches_nothing_and_its_post_names_the_secret_alone() {
+fn a_secret_holding_no_https_url_reaches_nothing_and_its_post_is_refused_unasked() {
     let announcement = sample::announcement();
     for held in [
         "",
@@ -138,13 +138,16 @@ fn a_secret_holding_no_https_url_reaches_nothing_and_its_post_names_the_secret_a
     ] {
         let teams = Teams::new(Secret::named(WEBHOOK, held));
         assert_eq!(teams.base(), Base::Among(&[]), "{held}");
-        let recorder = Recorder::new(Answering);
-        send(&teams, &recorder, &Step::Post, &announcement);
-        let fixture = recorder.fixture(&Scrub::default()).unwrap();
+        let replay = Replay::of(Fixture::default());
         assert_eq!(
-            fixture.exchanges[0].request.url,
-            "[REDACTED:HERALD_TEAMS_WEBHOOK]"
+            send(&teams, &replay, &Step::Post, &announcement),
+            Sent::Refused(
+                "Microsoft Teams: the URL is not https, or plain http to this machine, or has a login or a fragment"
+                    .to_owned()
+            ),
+            "{held}"
         );
+        replay.finish().unwrap();
     }
 }
 

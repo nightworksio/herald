@@ -1,13 +1,15 @@
+use herald_chat::Untaken;
 use herald_core::itself::USER_AGENT;
-use herald_core::{ActLine, Declined, digest, media};
+use herald_core::{Declined, digest, media};
 use herald_kinds::Telling;
 use herald_ports::Asking as _;
-use lunarlight_chat::{Posted, Vendor};
-use lunarlight_http::{Method, Request};
+use lunarlight_chat::{Noting, Posted, Target, Vendor, Written};
+use lunarlight_http::{IdempotencyKey, Method, Request};
 use lunarlight_secret::SecretText;
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
 use crate::matrix::Matrix;
+use crate::target::once;
 
 /// The field of herald's answer to a press carrying the id of the button a
 /// reply to it presses (ADR-0106).
@@ -116,27 +118,16 @@ pub(crate) fn threaded(root: &Posted, before: &Posted) -> Value {
     })
 }
 
-/// The request posting the line `telling` tells as a reply in its post's
-/// thread, where its line says `thread`; its transaction id drawn from the
-/// post, the time it is told at and the line (ADR-0108).
-pub(crate) fn told(matrix: &Matrix, telling: &Telling<'_>) -> Option<Result<Request, Declined>> {
-    match telling.line {
-        ActLine::Thread => {}
-        ActLine::Channel | ActLine::Reply | ActLine::None => return None,
-    }
-    let post = match recorded(telling.post) {
-        Ok(post) => post,
-        Err(declined) => return Some(Err(declined)),
-    };
-    let mut content = Map::new();
-    content.insert("msgtype".to_owned(), json!("m.notice"));
-    content.insert("body".to_owned(), json!(telling.text.body()));
-    content.insert("m.mentions".to_owned(), json!({}));
-    content.insert("m.relates_to".to_owned(), threaded(&post, &post));
-    if let Some(html) = &telling.text.html() {
-        content.insert("format".to_owned(), json!(HTML));
-        content.insert("formatted_body".to_owned(), json!(html));
-    }
+/// The request by which `target`, the route's room, is told the line
+/// `telling` tells as a reply in its post's thread, its transaction id drawn
+/// from the post, the time it is told at and the line (ADR-0108).
+///
+/// # Errors
+///
+/// Where the post's id is not one Matrix gives, or the line is longer than an
+/// event may be.
+pub(crate) fn told(target: &Target, telling: &Telling<'_>) -> Result<Request, Untaken> {
+    let post = recorded(telling.post)?;
     let drawn: String = digest(&format!(
         "{}/{}/{}",
         telling.post,
@@ -146,9 +137,16 @@ pub(crate) fn told(matrix: &Matrix, telling: &Telling<'_>) -> Option<Result<Requ
     .chars()
     .take(32)
     .collect();
-    Some(posting(
-        matrix,
-        &format!("herald.told.{drawn}"),
-        &Value::Object(content),
-    ))
+    let key = IdempotencyKey::new(&format!("herald.told.{drawn}"))?;
+    let line = Written::new(telling.text.body());
+    let line = telling
+        .text
+        .html()
+        .map_or(line, |html| line.with_html(html));
+    Ok(once(target.note_written(
+        &post,
+        line,
+        Noting::InThread,
+        Some(&key),
+    )?))
 }

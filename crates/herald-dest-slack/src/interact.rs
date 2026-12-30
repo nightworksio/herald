@@ -7,14 +7,14 @@ use std::fmt;
 
 use herald_core::itself::USER_AGENT;
 use herald_core::{
-    Acts, AnswerButton, Answering, Asked, Command, DestinationName, Doing, OfferButton, Phrase,
-    Place, Pressed, SecretRef, Stage, Worded, Wording, worded,
+    AnswerButton, Answering, Asked, Command, DestinationName, OfferButton, Phrase, Place, Pressed,
+    SecretRef, Stage, Worded, worded,
 };
 use herald_ports::Answered as _;
 use lunarlight_http::form::{Form, Limits};
 use lunarlight_http::{Method, Request, Response};
 use lunarlight_secret::{Secret, SecretText};
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
 use crate::domain::Domain;
 use crate::interactions::DEFAULT_NAME;
@@ -591,61 +591,6 @@ struct Placed<'a> {
     place: Option<&'a str>,
     user: Option<&'a str>,
     url: Option<&'a str>,
-}
-
-/// The block holding the button, labelled `label`, that subscribes to
-/// `project`, or unsubscribes a member already subscribed.
-#[must_use]
-pub fn subscribe_block(project: &str, label: &str) -> Value {
-    json!({
-        "type": "actions",
-        "elements": [{
-            "type": "button",
-            "action_id": SUBSCRIBE,
-            "value": project,
-            "text": { "type": "plain_text", "text": label },
-        }],
-    })
-}
-
-/// The block holding a button for each offer `acts` carries, labelled as
-/// `wording` words it, each naming its offer; each but Review opens Slack's
-/// confirm dialog naming the pull request, its short head and what a press
-/// will do (ADR-0098, ADR-0105).
-#[must_use]
-pub fn acts_block(acts: &Acts, wording: &Wording) -> Value {
-    let elements: Vec<Value> = acts
-        .offered
-        .iter()
-        .map(|offered| {
-            let mut button = Map::new();
-            button.insert("type".to_owned(), json!("button"));
-            button.insert("action_id".to_owned(), json!(offered.button()));
-            button.insert(
-                "text".to_owned(),
-                json!({ "type": "plain_text", "text": wording.label(offered) }),
-            );
-            if offered.verb.signs_in() {
-                let doing = Doing {
-                    verb: offered.verb,
-                    repository: acts.target.repository.clone(),
-                    number: acts.target.number,
-                    head: acts.target.head.clone(),
-                    job: acts.target.job.as_ref().map(|job| job.job.clone()),
-                    snoozes: offered.snoozes,
-                };
-                let confirm = json!({
-                    "title": { "type": "plain_text", "text": wording.text(Phrase::ConfirmTitle) },
-                    "text": { "type": "plain_text", "text": wording.acting(&doing, str::to_owned) },
-                    "confirm": { "type": "plain_text", "text": wording.text(Phrase::ConfirmButton) },
-                    "deny": { "type": "plain_text", "text": wording.text(Phrase::CancelButton) },
-                });
-                button.insert("confirm".to_owned(), confirm);
-            }
-            Value::Object(button)
-        })
-        .collect();
-    json!({ "type": "actions", "elements": elements })
 }
 
 /// Whether Slack took an answer, or else why not.

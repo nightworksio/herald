@@ -10,7 +10,7 @@ use lunarlight_chat::{
     Mention, Post, Style, Thread, Vendor,
 };
 use lunarlight_http::Request;
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 
 use crate::discord::Discord;
 use crate::interact::{SUBSCRIBE, subscribe_button};
@@ -27,6 +27,20 @@ pub(crate) fn thread(
     let target = posting(discord)?;
     let post = written(discord, announcement, delivery)?;
     Ok(discord.cuts.cut(&target, post, &discord.profile())?)
+}
+
+/// `thread`, the cut of `announcement`, as its first message is posted: a
+/// forum's, naming the thread it opens as the route names it.
+pub(crate) fn opened(
+    discord: &Discord,
+    announcement: &Announcement,
+    thread: Arc<Thread>,
+) -> Result<Arc<Thread>, Untaken> {
+    if !discord.route.forum {
+        return Ok(thread);
+    }
+    let named = Thread::clone(&thread).named(&thread_name(announcement))?;
+    Ok(Arc::new(named))
 }
 
 /// `announcement` as a post: a button to each of its links Discord takes,
@@ -55,10 +69,14 @@ fn written(
     .time(announcement.occurred);
     let post = asking.into_iter().fold(post, Post::button);
     let post = mentions(announcement, delivery).fold(post, Post::mention);
-    let Some(link) = &announcement.link else {
-        return Ok(post);
-    };
-    leading(post, &announcement.marks.on(link))
+    let marks = &announcement.marks;
+    let post = post
+        .marker(marks.announcement.as_str())?
+        .route(marks.route.as_str())?;
+    match &announcement.link {
+        Some(link) => leading(post, link),
+        None => Ok(post),
+    }
 }
 
 /// Whom `delivery` and `announcement` mention: each role, then each user
@@ -100,52 +118,23 @@ fn subscribing(discord: &Discord, announcement: &Announcement) -> Option<String>
         .and_then(|_| subscribe_button(&announcement.project))
 }
 
-/// The member of a request's body that names the thread a post opens in a
-/// forum.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Opening {
-    /// The bot's, which starts the thread.
-    Started,
-    /// The webhook's, whose message starts it.
-    Hooked,
-}
-
-impl Opening {
-    const fn member(self) -> &'static str {
-        match self {
-            Self::Started => "name",
-            Self::Hooked => "thread_name",
-        }
-    }
-}
-
-/// `request`, which posts or edits `announcement`'s first message, in
-/// herald's own words: its forum post's thread named as the route names it,
-/// where it is `opening` one, and its subscribe button's id naming a project
-/// `lunarlight_chat` writes in no button's id.
+/// `request`, which posts or edits `announcement`'s first message, its
+/// subscribe button's id naming a project `lunarlight_chat` writes in no
+/// button's id.
 pub(crate) fn worded(
     discord: &Discord,
     announcement: &Announcement,
     mut request: Request,
-    opening: Option<Opening>,
 ) -> Result<Request, Untaken> {
     let subscribing = subscribing(discord, announcement)
         .filter(|id| Button::action(SUBSCRIBE, id, Style::Secondary).is_err());
-    if opening.is_none() && subscribing.is_none() {
+    let Some(id) = subscribing else {
         return Ok(request);
-    }
+    };
     let mut body: Map<String, Value> = serde_json::from_slice(&request.body)?;
-    if let Some(opening) = opening {
-        body.insert(
-            opening.member().to_owned(),
-            json!(thread_name(announcement)),
-        );
-    }
-    if let Some(id) = subscribing {
-        rows(&mut body)
-            .filter(|button| button.get("custom_id").is_some_and(|id| id == SUBSCRIBE))
-            .for_each(|button| button["custom_id"] = json!(id));
-    }
+    rows(&mut body)
+        .filter(|button| button.get("custom_id").is_some_and(|id| id == SUBSCRIBE))
+        .for_each(|button| button["custom_id"] = Value::from(id.as_str()));
     request.body = Value::Object(body).to_string().into_bytes();
     Ok(request)
 }

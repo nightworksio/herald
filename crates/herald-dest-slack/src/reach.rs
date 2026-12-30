@@ -7,12 +7,11 @@ use herald_ports::{Answering as _, Base, Boxed, DynMarkers, Unread};
 use lunarlight_http::{DynHttp, Response};
 use serde_json::Value;
 
-use crate::asked::landed;
+use crate::asked::told;
 use crate::markers::SlackMarkers;
 use crate::read::{json, text};
-use crate::request::{cannot, told};
+use crate::request::cannot;
 use crate::slack::Slack;
-use crate::target::posting;
 
 /// What Slack answers when part of a request may have taken effect, or
 /// when the answer says nothing about the request itself.
@@ -65,11 +64,11 @@ impl Reach for Slack {
         http: &'a dyn DynHttp,
         telling: Telling<'a>,
     ) -> Option<Boxed<'a, Result<Sent, Unread>>> {
-        let request = told(self, &telling)?;
+        let asked = told(self, &telling)?;
         let telling = async move {
-            let target = posting(self)?;
-            let response = http.answer(request).await?;
-            Ok(landed(&target, &response, self.waits))
+            let asked = asked?;
+            let response = http.answer(asked.request.clone()).await?;
+            Ok(asked.read(&response, self.waits))
         };
         Some(Box::pin(async move { settled(telling.await) }))
     }

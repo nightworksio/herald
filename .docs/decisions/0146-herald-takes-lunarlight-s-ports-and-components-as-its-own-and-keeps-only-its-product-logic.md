@@ -839,9 +839,7 @@ the decisions above say:
 - **Spin's model with no prompt.** An inference for Spin's model that
   carries no prompt is refused as `unsupported`, where herald refused it
   as a server error, as it now refuses one for Workers AI that carries
-  no inputs. herald asks Spin's model only with a prompt. Accepted by the owner
-  (2026-12-18).
-
+  no inputs. herald asks Spin's model only with a prompt. Accepted by the owner (2026-12-18).
 - **A signature base names the host and port as a client sends them.**
   `@target-uri` and `@authority` write the host as the URL Standard
   does and leave out the scheme's default port, read as a number. The
@@ -865,7 +863,6 @@ the decisions above say:
   too. Those two forms reach a base only through a `Host` header holding
   a non-ASCII host or `0443`. Accepted by the owner (2026-12-18),
   after the cross-version test.
-
 - **Email boundaries are Lunarlight's.** A message's parts are divided
   by `=_alternative` where herald wrote `=_herald`, and Mailgun's form by
   `=_form:` where herald wrote `=_herald_form`; no reader depends on a
@@ -970,6 +967,9 @@ the decisions above say:
   | a subject that is no bump, or names one package and no version where the text and the metadata do not both name it alone | judged | refused |
 
   Accepted by the owner (2026-12-21).
+- **An AWS `endpoint` is read by Lunarlight** (`lunarlight_aws::Endpoint`): one with a login, a query, a fragment, a scheme in upper case or a character outside ASCII, which herald took, is refused at load. Accepted by the owner (2026-12-29).
+- **An actor's delivery is written and signed by Lunarlight** (`lunarlight_activitypub::outbox`): an inbox on an IP address, or not written as a URL parser writes it, is refused ("… is not an https inbox, so nothing was delivered to it"), where herald delivered to it, and an Ed25519 or EC key signs, as `hs2019`, where herald refused it; a recording shows the `Signature` header as `[REDACTED]`, where it showed it. Accepted by the owner (2026-12-29).
+- **A sign-in's answer is read by Lunarlight** (`lunarlight_oauth::Token::read`), within the 16,384 bytes herald asks for, and refused in herald's words. An `expires_in` written as a string of digits is read, where herald refused the token; a token beside a `scope`, a `token_type`, a `refresh_token` or an `id_token` that is no text is refused, where herald took it; an `error` beside `error_codes` that are no numbers is named, where herald named none; and doctor names no error for a 429 or a 503. Accepted by the owner (2026-12-29).
 
 ## Alternatives
 

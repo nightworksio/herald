@@ -1,7 +1,7 @@
 use std::future::ready;
 
 use herald_chat::settled;
-use herald_core::{Announcement, Chore, Delivery, Entry, Profile, Sent, Step};
+use herald_core::{ActLine, Announcement, Chore, Delivery, Entry, Profile, Sent, Step};
 use herald_kinds::{Audience, Probe, Probing, Reach, Signing, Telling};
 use herald_ports::{Answering as _, Base, Boxed, DynMarkers, Unread};
 use lunarlight_http::{DynHttp, Response};
@@ -54,10 +54,12 @@ impl Reach for Matrix {
         http: &'a dyn DynHttp,
         telling: Telling<'a>,
     ) -> Option<Boxed<'a, Result<Sent, Unread>>> {
-        let request = told(self, &telling)?;
+        if telling.line != ActLine::Thread {
+            return None;
+        }
         let telling = async move {
             let target = placed(self)?;
-            let response = http.answer(request?).await?;
+            let response = http.answer(told(&target, &telling)?).await?;
             Ok(landed(&target, &response, self.waits))
         };
         Some(Box::pin(async move { settled(telling.await) }))

@@ -50,6 +50,7 @@ fn a_teams_table_names_its_webhook_and_posts_only() {
         options.credential().map(|secret| secret.secret.as_str()),
         Some("HERALD_TEAMS_WEBHOOK")
     );
+    assert_eq!(options.webhook(), options.credential());
     assert_eq!(options.secret_refs().len(), 1);
     assert_eq!(options.checking(&placed()), Checking::Unchecked(UNCHECKED));
     assert_eq!(options.public(&placed(), &Delivery::default()), None);

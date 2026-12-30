@@ -1,10 +1,10 @@
-use herald_core::{Announcement, Delivery};
-use herald_ports::Credential;
+use herald_core::Entry;
 use herald_testing::sample;
-use lunarlight_http::Method;
 
 use super::*;
 use crate::options::RouteOptions;
+
+const HOOK: &str = "https://discord.com/api/webhooks/1/x";
 
 fn discord(credential: Credential, forum: bool) -> Discord {
     Discord::new(
@@ -18,8 +18,8 @@ fn discord(credential: Credential, forum: bool) -> Discord {
     )
 }
 
-fn hook() -> Secret<String> {
-    Secret::named("HOOK", "https://discord.com/api/webhooks/1/x")
+fn hook(url: &str) -> Credential {
+    Credential::Webhook(Secret::named("HOOK", url))
 }
 
 #[test]
@@ -28,89 +28,69 @@ fn a_route_posts_to_its_channel_its_forum_or_its_webhook() {
     for (credential, forum, hooked) in [
         (token(), false, false),
         (token(), true, false),
-        (Credential::Webhook(hook()), false, true),
-        (Credential::Webhook(hook()), true, true),
+        (hook(HOOK), false, true),
+        (hook(HOOK), true, true),
     ] {
         let target = posting(&discord(credential, forum)).unwrap();
         assert_eq!((target.is_forum(), target.is_webhook()), (forum, hooked));
+        assert!(target.replaces_fragments());
+        assert_eq!((target.marks_links(), target.is_sealed()), (hooked, hooked));
     }
 }
 
 #[test]
 fn a_channel_that_names_nothing_is_no_target() {
-    let route = |channel: &str| {
+    for channel in ["..", "general"] {
         let route = RouteOptions {
             channel: Some(channel.to_owned()),
             ..RouteOptions::default()
         };
         let credential = Credential::Bot(Secret::stand_in("TOKEN"));
-        posting(&Discord::new(credential, route, None))
-            .unwrap_err()
-            .to_string()
-    };
-    assert_eq!(
-        route(".."),
-        "the Discord id in the request's path is empty or a dot segment, which names nothing in a URL path, so this step is not taken"
-    );
-    assert_eq!(
-        route("general"),
-        "Discord: the channel, the room or the topic is not one the vendor names"
-    );
-}
-
-#[test]
-fn a_request_goes_to_the_webhook_with_its_query_whole() {
-    let discord = discord(Credential::Webhook(hook()), false);
-    let request = |rest: &str| {
-        Request::new(
-            Method::Patch,
-            SecretText::plain(format!("{UNADDRESSED}{rest}")),
-        )
-    };
-    for query in [
-        "?wait=true",
-        "/messages/1",
-        "/messages/1?thread_id=2&with_components=true",
-    ] {
-        let sent = addressed(&hook(), request(query)).unwrap().url;
-        assert_eq!(sent.redacted(), format!("[REDACTED:HOOK]{query}"));
         assert_eq!(
-            sent.expose().to_string(),
-            format!("https://discord.com/api/webhooks/1/x{query}")
+            posting(&Discord::new(credential, route, None))
+                .unwrap_err()
+                .to_string(),
+            "Discord: the channel, the room or the topic is not one the vendor names"
         );
     }
-    let elsewhere = Request::new(Method::Post, SecretText::plain("https://other.example/x"));
-    assert_eq!(
-        addressed(&hook(), elsewhere).unwrap_err(),
-        Untaken::Unwritten(ELSEWHERE.to_owned())
-    );
-    let thread =
-        crate::post::thread(&discord, &sample::announcement(), &Delivery::default()).unwrap();
-    let written = hooked(&discord, false)
-        .unwrap()
-        .request(&thread, 0, &[])
+}
+
+/// The URL the sample announcement is posted to through the webhook at
+/// `url`, whole and as a preview shows it.
+fn posted(url: &str) -> (String, String) {
+    let announcement = sample::announcement();
+    let request = discord(hook(url), false)
+        .request(
+            &herald_core::Step::Post,
+            &announcement,
+            &herald_core::Delivery::default(),
+            &Entry::new(announcement.key),
+        )
         .unwrap();
-    assert!(written.url.expose().starts_with(UNADDRESSED));
+    (request.url.expose().to_string(), request.url.redacted())
 }
 
 #[test]
-fn a_post_written_to_the_webhook_leads_to_its_link_only_where_it_has_one() {
-    let discord = discord(Credential::Webhook(hook()), false);
-    let linked = sample::announcement();
-    let link = linked.link.clone().unwrap();
-    let unlinked = Announcement {
-        link: None,
-        ..sample::announcement()
-    };
-    let led = |announcement: &Announcement| {
-        let thread = crate::post::thread(&discord, announcement, &Delivery::default()).unwrap();
-        let request = hooked(&discord, false)
-            .unwrap()
-            .request(&thread, 0, &[])
-            .unwrap();
-        let body: serde_json::Value = serde_json::from_slice(&request.body).unwrap();
-        body["embeds"][0]["url"].as_str().map(ToOwned::to_owned)
-    };
-    assert!(led(&linked).is_some_and(|url| url.starts_with(&link)));
-    assert_eq!(led(&unlinked), None);
+fn a_post_goes_to_the_webhook_and_shows_its_secret_s_name_alone() {
+    assert_eq!(
+        posted(HOOK),
+        (
+            format!("{HOOK}?wait=true&with_components=true"),
+            "[REDACTED:HOOK]?wait=true&with_components=true".to_owned()
+        )
+    );
+    assert_eq!(
+        posted(&format!("{HOOK}?thread_id=2")).0,
+        format!("{HOOK}?thread_id=2&wait=true&with_components=true")
+    );
+}
+
+#[test]
+fn a_secret_that_holds_no_url_is_no_webhook() {
+    assert_eq!(
+        posting(&discord(hook("not a url"), false))
+            .unwrap_err()
+            .to_string(),
+        "Discord: the URL is not https, or plain http to this machine, or has a login or a fragment"
+    );
 }

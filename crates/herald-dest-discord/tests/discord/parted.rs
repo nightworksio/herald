@@ -437,7 +437,7 @@ fn a_forum_in_a_server_that_is_no_discord_id_has_no_pins_read() {
     ));
     assert_eq!(
         sent.unwrap(),
-        Sent::Refused("Discord: an id is not one the vendor gives or writes".to_owned())
+        Sent::Refused("Discord's answer could not be read".to_owned())
     );
 }
 

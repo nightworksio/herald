@@ -8,8 +8,7 @@ use lunarlight_http::Http;
 use crate::acts::Act;
 use crate::asked::failed;
 use crate::discord::Discord;
-use crate::read::{id, json};
-use crate::request::{channel, get, path, posted, recorded, webhook_cannot};
+use crate::request::{channel, posted, recorded, webhook_cannot};
 use crate::target::posting;
 
 /// What Discord answers to unpinning a message no longer there.
@@ -55,14 +54,7 @@ impl<H: Http + ?Sized> Unpinning<'_, H> {
     ) -> Result<Vec<String>, Stopped> {
         let guild = self
             .reading
-            .asked(
-                get(self.discord, &path(&["channels", forum])?),
-                |response| {
-                    target
-                        .read(response)
-                        .map(|_| id(&json(response), "guild_id").map(ToOwned::to_owned))
-                },
-            )
+            .asked(target.guild()?, |response| target.read_guild(response))
             .await?
             .ok_or_else(|| {
                 Stopped::Told(Sent::Refused(format!(

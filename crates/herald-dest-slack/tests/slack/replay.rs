@@ -715,10 +715,12 @@ fn a_destination_takes_one_credential_a_channel_is_named_by_its_id_and_slack_doe
 mod subscribing {
     use herald_core::Subscribe;
     use herald_core::{Entry, Step};
-    use herald_dest_slack::{Credential, RouteOptions, Slack, subscribe_block};
+    use herald_dest_slack::{Credential, RouteOptions, Slack};
     use herald_testing::sample;
     use lunarlight_secret::Secret;
-    use serde_json::Value;
+    use serde_json::{Value, json};
+
+    use crate::subscribing;
 
     fn posted(credential: Credential, subscribe: Option<Subscribe>) -> Value {
         let slack = Slack::new(
@@ -751,7 +753,7 @@ mod subscribing {
             let blocks = body["blocks"].as_array().unwrap();
             assert_eq!(
                 blocks.last(),
-                Some(&subscribe_block("php-mutation-gate", "Subscribe"))
+                Some(&json!({ "type": "actions", "elements": [subscribing("Subscribe")] }))
             );
         }
         let mut worded = std::collections::BTreeMap::new();
@@ -775,7 +777,7 @@ mod subscribing {
         .unwrap();
         assert_eq!(
             body["blocks"].as_array().unwrap().last(),
-            Some(&subscribe_block("php-mutation-gate", "Volgen"))
+            Some(&json!({ "type": "actions", "elements": [subscribing("Volgen")] }))
         );
         for quiet in [Some(Subscribe { button: false }), None] {
             let body = posted(bot(), quiet);

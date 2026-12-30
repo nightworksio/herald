@@ -377,7 +377,8 @@ fn doctor_names_a_channel_that_is_no_path_segment_and_says_nothing_of_a_private_
             Probe::Taken,
             Probe::Route {
                 key: Some("channel"),
-                why: "the Discord id in the request's path is empty or a dot segment, which names nothing in a URL path, so this step is not taken".to_owned(),
+                why: "Discord: the channel, the room or the topic is not one the vendor names"
+                    .to_owned(),
             },
         ]
     );

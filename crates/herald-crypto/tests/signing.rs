@@ -300,7 +300,7 @@ fn a_public_key_is_published_as_a_subject_public_key_info() {
     let rsa = public(Algorithm::RsaPkcs1Sha256, &Secret::named("RSA", pem(&der))).unwrap();
     assert_eq!(
         rsa,
-        herald_keys::pem(SPKI, herald_keys::PUBLIC_KEY).unwrap(),
+        PublicKey::from_pem(SPKI).unwrap().to_spki(),
         "the key's own published PEM"
     );
     let (ed, raw) = ed25519("ED");

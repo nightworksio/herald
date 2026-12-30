@@ -3,7 +3,6 @@
 //! refresh token and service account grants, and the token a sign-in gives,
 //! held in memory alone until shortly before it ends.
 
-use herald_ports::Answered as _;
 pub mod google;
 pub mod microsoft;
 
@@ -11,36 +10,17 @@ use std::future::Future;
 
 use herald_core::itself::USER_AGENT;
 use herald_core::{Sent, Waits, media, unreserved};
-use herald_ports::Unread;
+use herald_ports::{Answered as _, Unread, signed};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_http::{DynHttp, Method, Request, Response};
-use lunarlight_oauth::{Client, Encoding, Grant, Preview};
+use lunarlight_oauth::{Client, Encoding, Error, Grant, Preview, Token};
 use lunarlight_secret::{Secret, SecretText};
-use serde::Deserialize;
 
 /// What a token answer may hold, in bytes.
 pub const TOKEN_ANSWER: usize = 16_384;
 
 /// How long before its end a held token is no longer sent.
 pub const MARGIN: SignedDuration = SignedDuration::from_secs(300);
-
-/// The longest error code a refusal is named by.
-const ERROR_MOST: usize = 64;
-
-/// The token a sign-in answers, as much of it as herald reads.
-#[derive(Deserialize)]
-struct Answered {
-    access_token: Option<String>,
-    expires_in: Option<i64>,
-}
-
-/// What a refused sign-in names: its error, and Microsoft Entra's codes.
-#[derive(Deserialize)]
-struct Refusal {
-    error: Option<String>,
-    #[serde(default)]
-    error_codes: Vec<u64>,
-}
 
 /// The token the last sign-in gave, and when it stops being sent, held by
 /// Lunarlight's held token.
@@ -94,21 +74,24 @@ impl Service {
         }
     }
 
-    /// The token `answer` holds and how long it lasts, at most
-    /// [`Self::longest`], where it holds one herald can send; its body
-    /// wiped either way.
-    fn minted(self, answer: &mut Response) -> Option<(Secret<String>, SignedDuration)> {
-        let read = serde_json::from_slice::<Answered>(answer.whole()).ok();
-        answer.wipe();
-        let Answered {
-            access_token,
-            expires_in,
-        } = read?;
-        let token = access_token.filter(|token| sendable(token))?;
-        let lasts = expires_in
-            .map_or(SignedDuration::ZERO, SignedDuration::from_secs)
-            .clamp(SignedDuration::ZERO, self.longest);
-        Some((Secret::named(self.token, token), lasts))
+    /// `answer` without its body, and what Lunarlight reads of it, its body
+    /// wiped: the token it holds and how long it lasts, at most
+    /// [`Self::longest`], where it holds one herald can send.
+    fn minted(
+        self,
+        mut answer: Response,
+    ) -> (Response, Result<(Secret<String>, SignedDuration), Error>) {
+        let body = answer.body.take();
+        let bare = answer.clone();
+        answer.body = body;
+        let minted = Token::read(answer).map(|token| {
+            let lasts = token.expires_in().map_or(SignedDuration::ZERO, |lasts| {
+                signed(lasts).unwrap_or(self.longest).min(self.longest)
+            });
+            let secret = Secret::named(self.token, token.access_token().expose().clone());
+            (secret, lasts)
+        });
+        (bare, minted)
     }
 
     /// What a sign-in's `answer` gives: a token and how long it lasts, a
@@ -119,15 +102,16 @@ impl Service {
     /// The wait it asks for, or why it gave no token.
     pub fn signed(
         self,
-        mut answer: Response,
+        answer: Response,
         waits: Waits,
     ) -> Result<(Secret<String>, SignedDuration), Sent> {
-        if let Some(failed) = answer.failure(waits, None, self.name, || refused(&answer)) {
-            answer.wipe();
+        let (answer, minted) = self.minted(answer);
+        if let Some(failed) =
+            answer.failure(waits, None, self.name, || refused(minted.as_ref().err()))
+        {
             return Err(failed);
         }
-        self.minted(&mut answer)
-            .ok_or_else(|| Sent::Refused(self.tokenless()))
+        minted.map_err(|_| Sent::Refused(self.tokenless()))
     }
 
     /// Whether a sign-in's `answer` gave a token; its body wiped either
@@ -136,14 +120,10 @@ impl Service {
     /// # Errors
     ///
     /// Why it gave none.
-    pub fn probed(self, mut answer: Response) -> Result<(), String> {
-        let taken = match answer.accepted(None, self.name, || refused(&answer)) {
-            Ok(()) if self.minted(&mut answer).is_some() => Ok(()),
-            Ok(()) => Err(self.tokenless()),
-            Err(why) => Err(why),
-        };
-        answer.wipe();
-        taken
+    pub fn probed(self, answer: Response) -> Result<(), String> {
+        let (answer, minted) = self.minted(answer);
+        answer.accepted(None, self.name, || refused(minted.as_ref().err()))?;
+        minted.map(|_| ()).map_err(|_| self.tokenless())
     }
 
     /// The token to send at `now`: the one `held` holds, or a new one from
@@ -251,34 +231,18 @@ fn previewed(preview: &Preview) -> Request {
         .sealed_body(preview.body().to_owned())
 }
 
-/// What a refused sign-in said: its error and Microsoft Entra's first
-/// code, never its description.
-fn refused(response: &Response) -> String {
-    let refusal = serde_json::from_slice::<Refusal>(response.whole()).ok();
-    let error = refusal
-        .as_ref()
-        .and_then(|refusal| refusal.error.as_deref())
-        .filter(|error| {
-            error.len() <= ERROR_MOST
-                && error
-                    .bytes()
-                    .all(|byte| byte.is_ascii_lowercase() || byte == b'_')
-        });
-    let code = refusal
-        .as_ref()
-        .and_then(|refusal| refusal.error_codes.first())
-        .map(|code| format!("AADSTS{code}"));
-    match (error, code) {
-        (Some(error), Some(code)) => format!("{error} ({code})"),
-        (Some(said), None) => said.to_owned(),
-        (None, Some(said)) => said,
-        (None, None) => String::new(),
+/// What a sign-in that gave no token said, as Lunarlight read it in
+/// `error`: its error and Microsoft Entra's first code, never its
+/// description.
+fn refused(error: Option<&Error>) -> String {
+    let number = error
+        .and_then(Error::number)
+        .map(|number| format!("AADSTS{number}"));
+    match (error.and_then(Error::code), number) {
+        (Some(code), Some(number)) => format!("{code} ({number})"),
+        (Some(code), None) => code.to_owned(),
+        (None, number) => number.unwrap_or_default(),
     }
-}
-
-/// Whether `token` may go in a header as it is: printable ASCII, no space.
-fn sendable(token: &str) -> bool {
-    !token.is_empty() && token.bytes().all(|byte| byte.is_ascii_graphic())
 }
 
 #[cfg(test)]

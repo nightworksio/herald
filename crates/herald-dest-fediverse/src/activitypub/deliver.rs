@@ -1,18 +1,20 @@
+use std::fmt;
+
 use herald_core::itself::USER_AGENT;
 use herald_core::status;
 use herald_core::{
-    ActorName, Address, Announcement, Declined, Entry, Facts, Features, Limits, Markup, Measure,
+    ActorName, Announcement, At, Declined, Entry, Facts, Features, Limits, Markup, Measure,
     MentionStyle, Pins, Profile, Sent, Step, Threads, Waits,
 };
 use herald_ports::{Answered as _, Answering as _, Unread, public_half};
 use jiff::Timestamp;
-use lunarlight_activitypub::media::ACTIVITY_JSON;
+use lunarlight_activitypub::Ids;
+use lunarlight_activitypub::outbox::{delivery, sign};
 use lunarlight_activitypub::webfinger::Jrd;
-use lunarlight_crypto::{Algorithm, CryptoError, Key, Signer};
-use lunarlight_http::{Headers, Http, Method, Response};
-use lunarlight_secret::{Secret, SecretText};
-use lunarlight_signature::cavage::{self, AlgorithmName, Input, Refused, SignatureError, digest};
-use lunarlight_signature::digest::Hash;
+use lunarlight_crypto::{Algorithm, CryptoError, PrivateKey, Signer};
+use lunarlight_http::{Http, Request, Response};
+use lunarlight_secret::Secret;
+use lunarlight_signature::cavage::{Refused, SignatureError};
 use serde_json::Value;
 
 use super::documents::{
@@ -30,19 +32,6 @@ const TITLE: usize = 500;
 /// The longest text of one Note, in characters. A Note holds the whole
 /// announcement, so its parts are never posted apart.
 const TEXT: usize = 20_000;
-/// The most of an inbox's answer read: only its status is used.
-const ANSWER: usize = 65_536;
-/// An HTTP date, as `Date` carries it.
-const HTTP_DATE: &str = "%a, %d %b %Y %H:%M:%S GMT";
-
-/// What a delivery's signature covers, as Mastodon requires it.
-const SIGNED: [&str; 5] = [
-    cavage::REQUEST_TARGET,
-    "host",
-    cavage::DATE,
-    digest::DIGEST,
-    "content-type",
-];
 
 /// herald's own actor, announcing for one route.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -362,72 +351,45 @@ impl ActivityPub {
         inbox: &str,
         activity: &Value,
     ) -> Result<Sent, Unread> {
-        let Some(host) = addressed(inbox) else {
+        let Ok(request) = delivery(
+            inbox,
+            activity.to_string().as_bytes(),
+            Ids::new().with_ports(),
+            USER_AGENT,
+        ) else {
             return Ok(refused(format!(
                 "\"{inbox}\" is not an https inbox, so nothing was delivered to it"
             )));
         };
-        let body = activity.to_string();
-        let carried = [
-            ("Content-Type", ACTIVITY_JSON.to_owned()),
-            ("Date", now.strftime(HTTP_DATE).to_string()),
-            ("Digest", digest::field(Hash::Sha256, body.as_bytes())),
-        ];
-        let covered = [("Host", host)].into_iter().chain(carried.clone());
-        let headers = Headers::received(covered);
-        let key = key_id(&self.origin, &self.route.actor);
-        let signature = match self.signed(signer, &key, inbox, &headers).await {
-            Ok(signature) => signature,
-            Err(SignatureError::Refused(Refused::KeyId)) => {
-                return Ok(refused(format!(
-                    "the key id {key} holds a quote or another character no Signature header can carry; name the actor without one"
-                )));
-            }
-            Err(error) => return Ok(refused(error.to_string())),
+        let request = match self.signed(signer, now, request).await {
+            Ok(request) => request,
+            Err(why) => return Ok(refused(why)),
         };
-        let request = lunarlight_http::Request::new(Method::Post, SecretText::plain(inbox))
-            .at_most(ANSWER)
-            .identified(USER_AGENT);
-        let request = carried.into_iter().fold(request, |request, (name, value)| {
-            request.header(name, SecretText::plain(value))
-        });
-        let request = request
-            .header("Signature", SecretText::plain(signature))
-            .body(body);
         Ok(answered(&http.answer(request).await?, self.waits))
     }
 
-    /// The `Signature` header of a delivery to `inbox` with `headers`, by
-    /// this actor's key, named `key`.
+    /// `request`, a delivery, dated `now` and signed by this actor's key
+    /// through `signer`; or why it is not signed.
     async fn signed<G: Signer + ?Sized>(
         &self,
         signer: &G,
-        key: &str,
-        inbox: &str,
-        headers: &Headers,
-    ) -> Result<String, SignatureError> {
-        let algorithm = Algorithm::RsaPkcs1Sha256;
-        let held = Key::read(algorithm, &self.key).map_err(CryptoError::from)?;
-        Input::new(key, SIGNED)
-            .with_algorithm(AlgorithmName::RsaSha256)
-            .sign(
-                &signer,
-                algorithm,
-                held.signing(),
-                &cavage::Request {
-                    method: Method::Post.as_str(),
-                    target: inbox,
-                    headers,
-                },
-            )
+        now: Timestamp,
+        request: Request,
+    ) -> Result<Request, String> {
+        let id = key_id(&self.origin, &self.route.actor);
+        let key = PrivateKey::from_pem(&self.key).map_err(|error| error.to_string())?;
+        sign(request, &id, &signer, &key, &At(now))
             .await
+            .map_err(|error| match error.signature() {
+                Some(SignatureError::Refused(Refused::KeyId)) => format!(
+                    "the key id {id} holds a quote or another character no Signature header can carry; name the actor without one"
+                ),
+                refused => {
+                    let whole: &dyn fmt::Display = &error;
+                    refused.map_or(whole, |refused| refused).to_string()
+                }
+            })
     }
-}
-
-/// The host an inbox's signature names, where the inbox is an https URL.
-fn addressed(inbox: &str) -> Option<String> {
-    let address = Address::parse(inbox).filter(|address| address.scheme() == "https")?;
-    Some(address.authority())
 }
 
 /// What an inbox's answer means. An inbox that is gone for good counts as

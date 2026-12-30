@@ -208,6 +208,40 @@ fn a_channel_whose_page_cannot_be_read_is_not_read_as_holding_no_post() {
     }
 }
 
+#[test]
+fn a_bot_whose_app_slack_does_not_say_reads_no_post_back() {
+    let bot = answer(&json!({ "ok": true, "bot_id": "B01" }));
+    for named in [
+        json!({ "ok": true }),
+        json!({ "ok": true, "bot": { "id": "B02", "app_id": "A01" } }),
+        json!({ "ok": true, "bot": { "id": "B01" } }),
+    ] {
+        let http = ScriptedHttp::new(vec![bot.clone(), answer(&named)]);
+        let slack = slack();
+        let markers = SlackMarkers::new(&slack, http);
+        assert_eq!(
+            pollster::block_on(markers.entry(&announcement().key, &marker()))
+                .unwrap_err()
+                .to_string(),
+            "the destination's posts could not be read: Slack did not say which app the bot belongs to",
+            "{named}"
+        );
+    }
+}
+
+#[test]
+fn whom_the_token_names_and_its_app_are_asked_for_once() {
+    let page = || listed(&[]);
+    let http = ScriptedHttp::new([who(), vec![page(), page()]].concat());
+    let slack = slack();
+    let markers = SlackMarkers::new(&slack, &http);
+    for _ in 0..2 {
+        let read = pollster::block_on(markers.entry(&announcement().key, &marker()));
+        assert_eq!(read.unwrap(), None);
+    }
+    assert_eq!(http.requests().len(), 4);
+}
+
 /// The most bytes of the answer to a step read back from the channel.
 const PAGE: usize = 4 * 1024 * 1024;
 

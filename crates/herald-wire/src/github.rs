@@ -1,10 +1,10 @@
 //! The requests GitHub's REST API takes, from GitHub's own API or a GitHub
 //! Enterprise Server's.
 
+use herald_core::Address;
 use herald_core::itself::USER_AGENT;
-use herald_core::{Address, api_url};
 use herald_ports::Asking as _;
-use lunarlight_forge::{Forge, GHE_COM, GITHUB_API, GITHUB_MEDIA, GITHUB_VERSION, is_server};
+use lunarlight_forge::{Forge, GITHUB_API, GITHUB_MEDIA, GITHUB_VERSION, is_server};
 use lunarlight_http::base::graphql_endpoint;
 use lunarlight_http::{Method, Request};
 use lunarlight_secret::{Secret, SecretText};
@@ -34,44 +34,6 @@ pub fn api(given: Option<&str>) -> String {
 #[must_use]
 pub fn graphql(api: &str) -> String {
     graphql_endpoint(api, VERSION)
-}
-
-/// The host of GitHub's own container registry.
-const GHCR: &str = "ghcr.io";
-
-/// The host of the container registry beside the REST API at `api`:
-/// ghcr.io beside api.github.com, `containers.acme.ghe.com` beside a GHE.com
-/// tenant's `https://api.acme.ghe.com`, and `containers.ghe.example` beside
-/// a GitHub Enterprise Server's `https://ghe.example/api/v3`.
-#[must_use]
-pub fn containers(api: &str) -> String {
-    let api = api.trim_end_matches('/');
-    if api == API {
-        return GHCR.to_owned();
-    }
-    let served = host(api);
-    format!("containers.{}", tenant(&served).unwrap_or(&served))
-}
-
-/// The host of the API at `api`, or an empty one where `api` is no URL.
-fn host(api: &str) -> String {
-    Address::parse(api)
-        .map(|address| address.host().to_owned())
-        .unwrap_or_default()
-}
-
-/// The GHE.com tenant whose REST API `host` serves, such as `acme.ghe.com`
-/// for `api.acme.ghe.com`.
-fn tenant(host: &str) -> Option<&str> {
-    host.strip_prefix("api.")
-        .filter(|tenant| tenant.ends_with(GHE_COM))
-}
-
-/// Whether the REST API at `api` is one GitHub itself runs: github.com's
-/// or a GHE.com tenant's, and not a GitHub Enterprise Server's.
-#[must_use]
-pub fn hosted(api: &str) -> bool {
-    api_url(api) && !server(api)
 }
 
 /// The committer github.com signs the commits it makes through its own API
@@ -114,6 +76,8 @@ pub fn request(method: Method, url: String, token: Secret<String>) -> Request {
 mod tests {
     use herald_core::itself::USER_AGENT;
 
+    use super::*;
+
     #[test]
     fn graphql_is_asked_beside_each_kind_of_github_s_rest_api() {
         for (rest, graphql) in [
@@ -136,24 +100,6 @@ mod tests {
     }
 
     #[test]
-    fn containers_are_named_on_the_registry_beside_each_kind_of_github_s_rest_api() {
-        for (rest, registry) in [
-            ("https://api.github.com", "ghcr.io"),
-            ("https://api.github.com/", "ghcr.io"),
-            ("https://api.acme.ghe.com", "containers.acme.ghe.com"),
-            ("https://ghe.example/api/v3", "containers.ghe.example"),
-            (
-                "https://api.ghe.example/api/v3",
-                "containers.api.ghe.example",
-            ),
-        ] {
-            assert_eq!(super::containers(rest), registry, "{rest}");
-        }
-    }
-
-    use super::*;
-
-    #[test]
     fn github_com_alone_signs_for_a_committer_herald_knows_unasked() {
         for (rest, signer) in [
             ("https://api.github.com", Some("noreply@github.com")),
@@ -162,25 +108,6 @@ mod tests {
             ("https://ghe.example/api/v3", None),
         ] {
             assert_eq!(web_flow(rest), signer, "{rest}");
-        }
-    }
-
-    #[test]
-    fn github_com_and_a_ghe_com_tenant_alone_are_run_by_github_itself() {
-        for (rest, run) in [
-            ("https://api.github.com", true),
-            ("https://api.github.com/", true),
-            ("https://api.acme.ghe.com", true),
-            ("https://api.acme.ghe.com/", true),
-            ("https://ghe.example/api/v3", false),
-            ("https://api.ghe.example/api/v3", false),
-            ("https://g\u{ef}thub.example/api/v3", false),
-            ("https://user@ghe.example/api/v3", false),
-            ("https://acme.ghe.com", false),
-            ("https://api.ghe.com", false),
-            ("not a url", false),
-        ] {
-            assert_eq!(hosted(rest), run, "{rest}");
         }
     }
 

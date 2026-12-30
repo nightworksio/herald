@@ -9,6 +9,7 @@ mod activity_record;
 mod address;
 mod announce;
 mod approve_token;
+mod at;
 mod audit;
 mod bounds;
 mod bump;
@@ -20,7 +21,6 @@ mod cursor;
 mod decide;
 mod declined;
 mod dequeue;
-pub mod der;
 mod duration;
 mod escaping;
 mod event;
@@ -98,6 +98,7 @@ pub use announce::{
 pub use approve_token::{
     ApproveToken, ApproveTokenKey, form_field, hand_over_capability, handed_token,
 };
+pub use at::At;
 pub use audit::{AuditDay, Audited, Refusals, Refusing, Window, utc_day};
 pub use bounds::{
     Attempts, Count, Counted, Inbound, LookedUpPins, PinLookups, ReadBack, ReadBackPages, Sandbox,

@@ -4,7 +4,6 @@ use herald_ports::{MarkedThread, Markers, MarkersError};
 use lunarlight_chat::Found;
 use lunarlight_http::Http;
 
-use crate::identity::Identity;
 use crate::request::webhook_cannot;
 use crate::slack::Slack;
 use crate::target::placed;
@@ -34,16 +33,12 @@ impl<'a, H: Http> SlackMarkers<'a, H> {
             .ok_or(webhook_cannot("read a channel's messages"))?;
         let target = placed(self.slack, token)?;
         let reading = self.slack.reading(&self.http);
-        let identity = Identity::of(self.slack, &reading, &target).await?;
-        let account = &identity.account;
+        let account = &self.slack.identity(&reading, &target).await?;
         let carries = |found: &Found| found.marker() == Some(marker.as_str());
         let history = reading
             .messages(
                 |from| target.history(account, from),
-                |response| {
-                    let page = target.read_history(account, response)?;
-                    Ok(identity.listed(&page, response))
-                },
+                |response| target.read_history(account, response),
                 carries,
             )
             .await?;
@@ -54,10 +49,7 @@ impl<'a, H: Http> SlackMarkers<'a, H> {
         let replies = reading
             .messages(
                 |from| target.replies(account, root, from),
-                |response| {
-                    let page = target.read_replies(account, root, response)?;
-                    Ok(identity.listed(&page, response))
-                },
+                |response| target.read_replies(account, root, response),
                 |_| false,
             )
             .await?;

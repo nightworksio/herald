@@ -5,17 +5,15 @@ use herald_core::{
     Symbols, Threads, Waits, Wording,
 };
 use herald_ports::{Answering as _, Credential, Learned, Unread};
-use lunarlight_chat::Account;
+use lunarlight_chat::{Account, Kind, Target};
 use lunarlight_http::{Http, Request};
 
 use crate::asked::Announcing;
 use crate::domain::Domain;
-use crate::identity::UNNAMED;
 use crate::interact::SECTION;
 use crate::options::{OrgShared, RouteOptions};
 use crate::pins::unpinned;
 use crate::post::thread;
-use crate::target::posting;
 
 /// Slack's `mrkdwn`: entities escaped, links piped, headings starred.
 pub const MARKUP: Markup = Markup {
@@ -32,6 +30,11 @@ pub const MARKUP: Markup = Markup {
 const TITLE: usize = 150;
 /// The platform, as herald names it.
 pub(crate) const SLACK: &str = "Slack";
+
+/// What is said where Slack names no bot for the token.
+const UNNAMED: &str = "Slack did not say which bot the token is; give a bot token (xoxb-…)";
+/// What is said where Slack names no app for the bot.
+const UNAPPED: &str = "Slack did not say which app the bot belongs to";
 
 /// The base URL a destination reaches: `given`, or `domain`'s Web API for a
 /// bot and its webhooks for a webhook.
@@ -57,8 +60,8 @@ pub struct Slack {
     pub(crate) team: Option<String>,
     pub(crate) wording: Wording,
     pub(crate) waits: Waits,
-    pub(crate) account: Learned<Account>,
-    pub(crate) app: Learned<String>,
+    account: Learned<Account>,
+    identity: Learned<Account>,
     pub(crate) org_shared: OrgShared,
     pub(crate) symbols: Symbols,
     pub(crate) cuts: Cuts,
@@ -82,7 +85,7 @@ impl Slack {
             wording: Wording::default(),
             waits: Waits::DEFAULT,
             account: Learned::new(),
-            app: Learned::new(),
+            identity: Learned::new(),
             org_shared: OrgShared::default(),
             symbols: Symbols::DEFAULT,
             cuts: Cuts::default(),
@@ -171,8 +174,8 @@ impl Slack {
     /// its Markdown and its mentions into, or one where it cannot be cut,
     /// whose post then says why.
     pub(crate) fn parts(&self, announcement: &Announcement) -> u32 {
-        let cut = posting(self).and_then(|target| thread(self, &target, announcement));
-        cut.map_or(1, |thread| u32::try_from(thread.len()).unwrap_or(u32::MAX))
+        thread(self, announcement)
+            .map_or(1, |thread| u32::try_from(thread.len()).unwrap_or(u32::MAX))
     }
 
     /// The request for `step` of `announcement`, given what `entry` says
@@ -245,6 +248,30 @@ impl Slack {
             account: &self.account,
             unnamed: UNNAMED,
         }
+    }
+
+    /// Whom herald posts as (ADR-0011), asked through `reading` of `target`
+    /// once and kept: its bot, and the app the bot belongs to, which each
+    /// message read back as its own names.
+    pub(crate) async fn identity<H: Http + ?Sized>(
+        &self,
+        reading: &Reading<'_, H>,
+        target: &Target,
+    ) -> Result<Account, Stopped> {
+        if let Some(known) = self.identity.get() {
+            return Ok(known.clone());
+        }
+        let bot = reading.account(target).await?;
+        let named = reading
+            .asked(target.app(&bot)?, |response| {
+                match target.read_app(&bot, response) {
+                    Err(error) if error.reason() == Kind::BadId => Ok(None),
+                    read => read.map(Some),
+                }
+            })
+            .await?
+            .ok_or_else(|| Stopped::Told(Sent::Refused(UNAPPED.to_owned())))?;
+        Ok(self.identity.learn(named).clone())
     }
 }
 

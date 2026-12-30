@@ -136,6 +136,22 @@ fn lacks(name: &str, uses: &str) -> Probe {
     }
 }
 
+fn unmentionable() -> Probe {
+    Probe::Route {
+        key: Some("mentions"),
+        why: format!(
+            "the role Quiet ({QUIET}) is not mentionable and the bot lacks Mention @everyone, @here, and All Roles in the channel, so herald cannot ping it; make the role mentionable, or give the bot's role that permission there"
+        ),
+    }
+}
+
+fn unmanaging() -> Probe {
+    Probe::Route {
+        key: Some("subscribe"),
+        why: "the bot lacks Manage Roles in the server, so herald cannot give or take the opt-in role as members subscribe and unsubscribe; give the bot's role Manage Roles".to_owned(),
+    }
+}
+
 fn everything() -> Delivery {
     Delivery {
         thread: Some(Thread {
@@ -170,26 +186,39 @@ fn doctor_names_each_permission_a_route_needs_that_the_bot_lacks_and_what_herald
     assert_eq!(
         probes,
         [
-            lacks("Send Messages in Threads", "post the further parts of a long announcement in its thread"),
-            lacks("Create Public Threads", "open a thread from each announcement"),
-            lacks("Manage Threads", "lock the threads it opened or change an announcement's thread or the parts posted in it once the thread is locked"),
-            lacks("Pin Messages", "pin each announcement and unpin the route's earlier one"),
-            lacks("Read Message History", "find the route's earlier pin by its marker or read its posts back for the markers the store finds its records in"),
+            lacks(
+                "Send Messages in Threads",
+                "post the further parts of a long announcement in its thread"
+            ),
+            lacks(
+                "Create Public Threads",
+                "open a thread from each announcement"
+            ),
+            lacks(
+                "Manage Threads",
+                "lock the threads it opened or change an announcement's thread or the parts posted in it once the thread is locked"
+            ),
+            lacks(
+                "Pin Messages",
+                "pin each announcement and unpin the route's earlier one"
+            ),
+            lacks(
+                "Read Message History",
+                "find the route's earlier pin by its marker or read its posts back for the markers the store finds its records in"
+            ),
+            unmentionable(),
             Probe::Route {
                 key: Some("mentions"),
-                why: format!("the role Quiet ({QUIET}) is not mentionable and the bot lacks Mention @everyone, @here, and All Roles in the channel, so herald cannot ping it; make the role mentionable, or give the bot's role that permission there"),
+                why: format!(
+                    "the server has no role {OTHER}, so herald cannot ping it; mention a role of the channel's server"
+                ),
             },
-            Probe::Route {
-                key: Some("mentions"),
-                why: format!("the server has no role {OTHER}, so herald cannot ping it; mention a role of the channel's server"),
-            },
-            Probe::Route {
-                key: Some("subscribe"),
-                why: "the bot lacks Manage Roles in the server, so herald cannot give or take the opt-in role as members subscribe and unsubscribe; give the bot's role Manage Roles".to_owned(),
-            },
+            unmanaging(),
             Probe::Route {
                 key: Some("subscribe"),
-                why: format!("the opt-in role Quiet ({QUIET}) is not below the bot's highest role, so herald cannot give or take it; move the bot's role above it in the server's roles"),
+                why: format!(
+                    "the opt-in role Quiet ({QUIET}) is not below the bot's highest role, so herald cannot give or take it; move the bot's role above it in the server's roles"
+                ),
             },
         ]
     );
@@ -429,6 +458,16 @@ fn a_bot_that_manages_roles_below_its_own_gives_the_opt_in_role() {
         ),
     );
     assert_eq!(probes, []);
+    let unheld = checked(
+        &discord(false, Some(NEWS)),
+        (&Delivery::default(), Recorded::Kept),
+        (
+            channel(0, &[overwrite(HERALD, ROLE, (VIEW, 0))]),
+            server("1", &managing),
+            held(&[HERALD]),
+        ),
+    );
+    assert_eq!(unheld, [unmanaging()]);
     let level = checked(
         &discord(false, Some(OTHER)),
         (&Delivery::default(), Recorded::Kept),
@@ -536,7 +575,7 @@ fn doctor_says_where_it_could_not_read_what_the_bot_may_do() {
     assert_eq!(
         odd_role.first(),
         Some(&unchecked(
-            "Discord did not say what one of the bot's roles may do"
+            "Discord's answers did not say what the bot may do there"
         ))
     );
     let odd_overwrite = checked(
@@ -554,9 +593,54 @@ fn doctor_says_where_it_could_not_read_what_the_bot_may_do() {
     assert_eq!(
         odd_overwrite.first(),
         Some(&unchecked(
-            "Discord did not say what the channel lets the bot do"
+            "Discord's answers did not say what the bot may do there"
         ))
     );
+}
+
+fn timed_out(until: &str) -> Probe {
+    Probe::Route {
+        key: Some("channel"),
+        why: format!(
+            "the bot is timed out in the channel's server until {until}, so herald can only view the channel and read its history until then; end the bot's time-out in the server"
+        ),
+    }
+}
+
+#[test]
+fn a_bot_timed_out_is_told_of_its_time_out_once_beside_what_its_roles_do_not_give() {
+    let delivery = Delivery {
+        mentions: Mentions {
+            roles: vec![RoleId::new(QUIET)],
+            ..Mentions::default()
+        },
+        ..Delivery::default()
+    };
+    let probes = |granted: (u64, u64), owner: &str, until: &str| {
+        checked(
+            &discord(false, None),
+            (&delivery, Recorded::Kept),
+            (
+                channel(0, &[overwrite(HERALD, ROLE, granted)]),
+                server(owner, &roles()),
+                json!({ "roles": [HERALD], "communication_disabled_until": until }),
+            ),
+        )
+    };
+    let every = (VIEW | SEND | MENTION_EVERYONE, 0);
+    let over = "1970-01-01T00:00:00Z";
+    let ahead = "1970-01-01T00:00:01Z";
+    assert_eq!(probes(every, "1", over), []);
+    assert_eq!(probes(every, "1", ahead), [timed_out(ahead)]);
+    assert_eq!(
+        probes((VIEW | MENTION_EVERYONE, SEND), "1", ahead),
+        [
+            timed_out(ahead),
+            lacks("Send Messages", "post each announcement"),
+            unmentionable()
+        ]
+    );
+    assert_eq!(probes((0, SEND), BOT, ahead), []);
 }
 
 #[test]
