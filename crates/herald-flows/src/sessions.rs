@@ -19,8 +19,7 @@ use herald_ports::{Answered as _, Answering as _, Positions, Store};
 use jiff::Timestamp;
 use lunarlight_clock::{Clock, Timer};
 use lunarlight_http::{Http, HttpError, Response};
-use lunarlight_socket::{DynWebSocket, Handshake, Received, WebSocket, WebSockets};
-use send_wrapper::SendWrapper;
+use lunarlight_socket::{Handshake, Received, WebSocket, WebSockets};
 
 use crate::command_answers::{
     completed, deferral, press_deferral, replied, unanswerable, unlisted,
@@ -43,18 +42,6 @@ const SESSION_MESSAGE_MOST: usize = 64 << 20;
 /// of up to [`SESSION_MESSAGE_MOST`] bytes.
 fn handshake(url: String) -> Handshake {
     Handshake::new(url).at_most(SESSION_MESSAGE_MOST)
-}
-
-/// The socket `handshake` opens through `sockets`, which only the thread
-/// that opened it uses: Lunarlight's port boxes a socket that says nothing of
-/// another.
-async fn opened<So: WebSockets>(
-    sockets: &So,
-    handshake: Handshake,
-) -> Result<SendWrapper<Box<dyn DynWebSocket>>, HttpError> {
-    SendWrapper::new(sockets.open(handshake))
-        .await
-        .map(SendWrapper::new)
 }
 
 /// What a session does as it takes commands up: deferring each and handing
@@ -376,7 +363,7 @@ where
                 }
             };
             let socket = match url {
-                Ok(url) => meanwhile(&mut taking, opened(sockets, handshake(url)))
+                Ok(url) => meanwhile(&mut taking, sockets.open(handshake(url)))
                     .await
                     .map_err(|error| error.to_string()),
                 Err(trouble) => Err(trouble),
@@ -391,7 +378,7 @@ where
                     let stopped = self
                         .heard(
                             &heard,
-                            &mut *socket,
+                            &mut socket,
                             &mut *session,
                             &mut backoff,
                             &mut taking,

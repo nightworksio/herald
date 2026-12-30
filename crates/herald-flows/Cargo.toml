@@ -40,7 +40,6 @@ lunarlight-signature.workspace = true
 lunarlight-socket.workspace = true
 lunarlight-store = { workspace = true, features = ["limit"] }
 lunarlight-webhook.workspace = true
-send_wrapper.workspace = true
 
 [dev-dependencies]
 herald-dest-discord.workspace = true
@@ -68,6 +67,7 @@ herald-store-sqlite.workspace = true
 herald-testing.workspace = true
 jiff.workspace = true
 pollster.workspace = true
+send_wrapper.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync", "test-util", "time"] }
 
