@@ -818,11 +818,21 @@ fn a_sign_in_on_a_host_reading_no_secrets_or_naming_what_the_config_lacks_is_ref
             )
         )
     );
-    let herald_config::StatusAccess::SignIn(sign_in) = &mut world.config.status.access else {
-        panic!("{:?}", world.config.status.access);
-    };
-    sign_in.web = Some("http://github.example".to_owned());
-    assert_eq!(world.answer(&get("/status/redirect")).reply.status, 503);
+    world.config.server.url = Some("https://herald.example".to_owned());
+    for web in ["http://github.example", "https://github.com/below"] {
+        let herald_config::StatusAccess::SignIn(sign_in) = &mut world.config.status.access else {
+            panic!("{:?}", world.config.status.access);
+        };
+        sign_in.web = Some(web.to_owned());
+        let refused = world.answer(&get("/status/redirect"));
+        assert_eq!(refused.reply.status, 503, "{web}");
+        assert!(
+            why(&refused)
+                .1
+                .is_some_and(|why| !why.contains("[server] url")),
+            "{web}: {refused:?}"
+        );
+    }
     let herald_config::StatusAccess::SignIn(sign_in) = &mut world.config.status.access else {
         panic!("{:?}", world.config.status.access);
     };

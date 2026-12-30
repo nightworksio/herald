@@ -45,6 +45,7 @@ one cookie that held a pending sign-in or a signed-in viewer itself.
 | The Done form | carried a token of the pending sign-in's | carries none: it answers the browser's own sealed cookie alone |
 | Done pressed before the forge's interval passed | asked the forge | shows the code again |
 | A device's code | held 15 minutes at most | as long as the forge says |
+| `sign_in.web` with a path, at a GitHub | asked below that path | refused at each sign-in: a GitHub Enterprise Server has a host of its own |
 | A session's cookie sent twice in one request | the first was read | signed out |
 | Why a sign-in was refused, in the log | the forge's own error, or why it could not be reached | Lunarlight's sentence for it |
 
