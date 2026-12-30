@@ -677,6 +677,11 @@ fn a_viewer_signed_in_through_another_source_or_for_longer_than_the_config_allow
     sign_in.signed_in_for = SignedDuration::from_hours(1);
     sign_in.source = herald_core::SourceName::new("quiet");
     assert!(body(&page(&world, &viewed)).contains(offering));
+    let herald_config::StatusAccess::SignIn(sign_in) = &mut world.config.status.access else {
+        panic!("{:?}", world.config.status.access);
+    };
+    sign_in.signed_in_for = SignedDuration::from_hours(25);
+    assert_eq!(page(&world, &viewed).reply.status, 503);
 }
 
 #[test]
@@ -813,6 +818,11 @@ fn a_sign_in_on_a_host_reading_no_secrets_or_naming_what_the_config_lacks_is_ref
             )
         )
     );
+    let herald_config::StatusAccess::SignIn(sign_in) = &mut world.config.status.access else {
+        panic!("{:?}", world.config.status.access);
+    };
+    sign_in.web = Some("http://github.example".to_owned());
+    assert_eq!(world.answer(&get("/status/redirect")).reply.status, 503);
     let herald_config::StatusAccess::SignIn(sign_in) = &mut world.config.status.access else {
         panic!("{:?}", world.config.status.access);
     };

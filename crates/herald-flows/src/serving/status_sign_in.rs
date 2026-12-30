@@ -192,8 +192,8 @@ async fn device<S: Store, C: Clock, G: Sealer + Random, V, H: Http, P, K>(
             &asked(serving, &reached),
             serving.ports.clock,
         )
-        .await
-        .map_err(|refused| unsigned(&refused))?;
+        .await;
+    let begun = taken(begun)?;
     let at = begun.verification_uri();
     if !reached.viewer.signing().is_ok_and(|named| named.serves(at)) {
         return Err(forbidden(ELSEWHERE));
@@ -266,10 +266,8 @@ async fn redirect<S: Store, C: Clock, G: Sealer + Random, V, H: Http, P, K>(
     let callback = callback(serving)?;
     let provider = provider(&reached, &callback, None, keys(serving).await?)?;
     let signer = serving.ports.signer;
-    let begun = provider
-        .begin(signer, signer, serving.ports.clock)
-        .await
-        .map_err(|refused| unsigned(&refused))?;
+    let begun = provider.begin(signer, signer, serving.ports.clock).await;
+    let begun = taken(begun)?;
     let mut answered = replied(status::SEE_OTHER, media::TEXT, "");
     answered
         .reply
@@ -301,8 +299,8 @@ async fn called_back<S: Store, C: Clock, G: Sealer + Random, V: Verifier, H: Htt
             &Callback::new(&target, &headers(inbound)),
             &JwkSet::default(),
         )
-        .await
-        .map_err(|refused| unsigned(&refused))?;
+        .await;
+    let by = taken(by)?;
     signed(serving, sign_in, &reached, (keys, &by)).await
 }
 
@@ -501,9 +499,8 @@ fn provider<H>(
         .map_err(|unpolled| unavailable(unpolled.into_reason()))?;
     let provider = provider
         .cookie(SIGN_IN_COOKIE)
-        .and_then(|provider| provider.device_cookie(DEVICE_COOKIE))
-        .map_err(|refused| unsigned(&refused))?;
-    Ok(ReplayableProvider::new(provider, keys))
+        .and_then(|provider| provider.device_cookie(DEVICE_COOKIE));
+    Ok(ReplayableProvider::new(taken(provider)?, keys))
 }
 
 /// The sessions of viewers signed in as `sign_in` says, sealed under
@@ -512,14 +509,14 @@ fn sessions(
     keys: CookieKeys,
     sign_in: &StatusSignIn,
 ) -> Result<IrrevocableSessions, Box<Answered>> {
-    IrrevocableSessions::new(keys)
+    let sessions = IrrevocableSessions::new(keys)
         .cookie(COOKIE)
         .and_then(|sessions| {
             sessions
                 .strict()
                 .lasts(sign_in.signed_in_for.unsigned_abs())
-        })
-        .map_err(|refused| unsigned(&refused))
+        });
+    taken(sessions)
 }
 
 /// What the sign-in's cookies are sealed under: the link key, made and kept
@@ -547,7 +544,7 @@ async fn keys<S: Store, C, G: Random, V, H, P, K>(
 fn sealing(key: String) -> Result<CookieKeys, Box<Answered>> {
     let key = SharedKey::from_text(&Secret::named(NAME, key))
         .map_err(|error| unavailable(error.to_string()))?;
-    CookieKeys::new(key).map_err(|refused| unsigned(&refused))
+    taken(CookieKeys::new(key))
 }
 
 /// The headers `inbound` carries, but for those no header can be.
@@ -609,6 +606,15 @@ fn unavailable(why: impl Into<String>) -> Box<Answered> {
 /// The refusal of a repository the forge could not be asked for.
 fn unpolled(unpolled: Unpolled) -> Box<Answered> {
     forbidden(unpolled.into_reason())
+}
+
+/// What Lunarlight answered.
+///
+/// # Errors
+///
+/// Its refusal, as [`unsigned`] answers it.
+fn taken<T>(answered: Result<T, SignInRefusal>) -> Result<T, Box<Answered>> {
+    answered.map_err(|refused| unsigned(&refused))
 }
 
 /// The refusal of a sign-in Lunarlight refused as `refused`.
