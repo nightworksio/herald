@@ -14,12 +14,12 @@ fn a_package_owner_or_tag_named_by_a_dot_segment_is_never_asked_for() {
     ]);
     let refused = polled(&releases(Forge::GitHub, chosen()), &dotted, None);
     assert!(
-        matches!(&refused, Err(Unpolled::Unreadable(reason)) if reason.contains("dot segment")),
+        matches!(&refused, Err(Unpolled::Unreadable(reason)) if reason.contains("it names nothing the forge has")),
         "{refused:?}"
     );
     assert_eq!(urls(&dotted).len(), 2);
     let owner = ScriptedHttp::new(vec![ok(&json!({
-        "id": 7, "name": "r", "html_url": "https://github.com/O/r", "visibility": "public",
+        "id": 7, "name": "r", "full_name": "../r", "html_url": "https://github.com/O/r", "visibility": "public",
         "owner": {"login": "..", "type": "User"}
     }))]);
     let refused = polled(&releases(Forge::GitHub, chosen()), &owner, None);
@@ -30,8 +30,12 @@ fn a_package_owner_or_tag_named_by_a_dot_segment_is_never_asked_for() {
     assert_eq!(urls(&owner).len(), 1);
     let tagged = ScriptedHttp::new(vec![
         gitlab_project(),
-        ok(&json!([{"id": 3, "name": ""}])),
-        ok(&json!([{"name": "..", "location": "registry.gitlab.example/g/s/r:.."}])),
+        ok(
+            &json!([{"path": "g/s/r", "location": "registry.gitlab.example/g/s/r", "id": 3, "name": ""}]),
+        ),
+        ok(
+            &json!([{"path": "g/s/r:..", "name": "..", "location": "registry.gitlab.example/g/s/r:.."}]),
+        ),
     ]);
     let images = SourceOptions {
         packages: vec!["g/s/r".to_owned()],

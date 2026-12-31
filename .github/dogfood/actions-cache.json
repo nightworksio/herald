@@ -20,6 +20,8 @@
       "method": "GET",
       "path": "/github/repos/nightworksio/herald",
       "response": {
+        "full_name": "nightworksio/herald",
+        "html_url": "https://github.com/nightworksio/herald",
         "id": 870000001,
         "name": "herald"
       },
@@ -282,6 +284,8 @@
       "method": "GET",
       "path": "/github/repos/nightworksio/herald",
       "response": {
+        "full_name": "nightworksio/herald",
+        "html_url": "https://github.com/nightworksio/herald",
         "id": 870000001,
         "name": "herald"
       },

@@ -1,54 +1,18 @@
 //! GitHub's release event and releases API, read from what GitHub sends.
 
 use herald_core::PrereleaseRule;
-use herald_core::itself::unversioned;
-use herald_core::{Cursor, Kind, Polled, Problem, prerelease_version};
-use herald_ports::Asking as _;
-use herald_sources_forge::{Forge, Hooked, Origin, Repository, Signals, SourceOptions, Token};
+use herald_core::{Kind, Problem, prerelease_version};
+use herald_sources_forge::{Forge, Hooked, Signals};
 use herald_wire::SourceError;
-use lunarlight_http::{Headers, Response};
-use lunarlight_secret::Secret;
 use proptest::prelude::*;
 use serde_json::{Value, json};
 
 const EVENT: &str = include_str!("../../fixtures/github/release-event.reference.json");
-const RELEASES: &str = include_str!("../../fixtures/github/releases.json");
-const REPOSITORY: &str = include_str!("../../fixtures/github/repository.json");
 
 fn edited(edit: impl FnOnce(&mut Value)) -> Vec<u8> {
     let mut payload: Value = serde_json::from_str(EVENT).unwrap();
     edit(&mut payload);
     serde_json::to_vec(&payload).unwrap()
-}
-
-fn answer(status: u16, body: &str) -> Response {
-    Response {
-        most: usize::MAX,
-        status,
-        headers: Headers::received(vec![
-            ("ETag".to_owned(), "W/\"abc\"".to_owned()),
-            (
-                "Last-Modified".to_owned(),
-                "Sat, 31 Oct 2026 05:17:30 GMT".to_owned(),
-            ),
-        ]),
-        body: Some(body.as_bytes().to_vec()),
-    }
-}
-
-fn neovim() -> Repository {
-    Forge::GitHub.repository(&answer(200, REPOSITORY)).unwrap()
-}
-
-fn source(api: Option<&str>) -> Origin {
-    Origin::new(
-        Forge::GitHub,
-        &SourceOptions {
-            api: api.map(ToOwned::to_owned),
-            ..SourceOptions::default()
-        },
-        "neovim/neovim",
-    )
 }
 
 const RELEASE: (&str, &str) = ("X-GitHub-Event", "release");
@@ -459,188 +423,6 @@ fn what_is_not_a_release_event_says_why() {
     );
 }
 
-#[test]
-fn a_poll_finds_the_published_releases_newest_first_with_the_validators() {
-    assert_eq!(
-        neovim(),
-        Repository {
-            id: 16_408_992,
-            name: "neovim".to_owned(),
-            page: Some("https://github.com/neovim/neovim".to_owned())
-        }
-    );
-    let Polled {
-        events,
-        etag,
-        last_modified,
-        ..
-    } = Forge::GitHub
-        .releases(
-            &neovim(),
-            &answer(200, RELEASES),
-            (herald_wire::PARSE_LIMIT, PrereleaseRule::default()),
-        )
-        .unwrap();
-    let found: Vec<(&str, bool)> = events
-        .iter()
-        .map(|event| (event.identity().as_str(), event.prerelease()))
-        .collect();
-    assert_eq!(
-        found,
-        [
-            ("github.com/16408992/nightly", true),
-            ("github.com/16408992/v0.12.6", false),
-            ("github.com/16408992/stable", false),
-        ]
-    );
-    assert_eq!(etag.as_deref(), Some("W/\"abc\""));
-    assert_eq!(
-        last_modified.as_deref(),
-        Some("Sat, 31 Oct 2026 05:17:30 GMT")
-    );
-}
-
-#[test]
-fn one_release_is_asked_for_by_its_tag_and_becomes_its_event() {
-    let request = source(None).release_request("v0.12.6", None).unwrap();
-    assert_eq!(
-        request.url.redacted(),
-        "https://api.github.com/repos/neovim/neovim/releases/tags/v0.12.6"
-    );
-    let odd = source(None).release_request("release/1 2", None).unwrap();
-    assert_eq!(
-        odd.url.redacted(),
-        "https://api.github.com/repos/neovim/neovim/releases/tags/release%2F1%202"
-    );
-    let releases: Value = serde_json::from_str(RELEASES).unwrap();
-    let one = releases[1].to_string();
-    let event = Forge::GitHub
-        .release(&neovim(), &answer(200, &one), PrereleaseRule::default())
-        .unwrap()
-        .unwrap();
-    assert_eq!(event.identity().as_str(), "github.com/16408992/v0.12.6");
-    let mut draft = releases[1].clone();
-    draft["draft"] = json!(true);
-    assert_eq!(
-        Forge::GitHub.release(
-            &neovim(),
-            &answer(200, &draft.to_string()),
-            PrereleaseRule::default()
-        ),
-        Ok(None)
-    );
-    assert_eq!(
-        Forge::GitHub
-            .release(&neovim(), &answer(404, "{}"), PrereleaseRule::default())
-            .unwrap_err()
-            .to_string(),
-        "GitHub's release was answered with 404; check the names and ids the config gives"
-    );
-}
-
-#[test]
-fn a_poll_with_nothing_new_or_a_refusal_says_so() {
-    assert!(Forge::unchanged(&answer(304, "")));
-    assert!(!Forge::unchanged(&answer(200, RELEASES)));
-    assert_eq!(
-        Forge::GitHub
-            .releases(
-                &neovim(),
-                &answer(403, "{}"),
-                (herald_wire::PARSE_LIMIT, PrereleaseRule::default())
-            )
-            .unwrap_err()
-            .to_string(),
-        "GitHub's releases was answered with 403; check what herald's credential is allowed to do there"
-    );
-    assert_eq!(
-        Forge::GitHub.repository(&answer(404, "{}")),
-        Err(SourceError::Answered {
-            what: "GitHub's repository",
-            status: 404
-        })
-    );
-    let mut drafts: Value = serde_json::from_str(RELEASES).unwrap();
-    drafts[0]["draft"] = json!(true);
-    drafts[1]["published_at"] = json!(null);
-    let body = drafts.to_string();
-    assert_eq!(
-        Forge::GitHub
-            .releases(
-                &neovim(),
-                &answer(200, &body),
-                (herald_wire::PARSE_LIMIT, PrereleaseRule::default())
-            )
-            .unwrap_err()
-            .to_string(),
-        "GitHub's releases could not be read: a published release has no publication time"
-    );
-    drafts[1]["draft"] = json!(true);
-    let body = drafts.to_string();
-    let releases = Forge::GitHub
-        .releases(
-            &neovim(),
-            &answer(200, &body),
-            (herald_wire::PARSE_LIMIT, PrereleaseRule::default()),
-        )
-        .unwrap();
-    assert_eq!(releases.events.len(), 1);
-}
-
-#[test]
-fn the_requests_ask_conditionally_with_herald_s_user_agent() {
-    let token = Token::Run(Secret::named("GITHUB_TOKEN", "hunter2"));
-    let cursor = Cursor {
-        seen: Vec::new(),
-        etag: Some("W/\"abc\"".to_owned()),
-        last_modified: Some("Sat, 31 Oct 2026 05:17:30 GMT".to_owned()),
-        project: None,
-        ..Cursor::default()
-    };
-    let request = source(None)
-        .releases_request(Some(&cursor), Some(&token))
-        .unwrap();
-    assert_eq!(
-        unversioned(&request.shown()),
-        [
-            "GET https://api.github.com/repos/neovim/neovim/releases?per_page=30",
-            "Accept: application/vnd.github+json",
-            "X-GitHub-Api-Version: 2022-11-28",
-            "User-Agent: herald/«version» (+https://github.com/nightworksio/herald)",
-            "Authorization: Bearer [REDACTED:GITHUB_TOKEN]",
-            "If-None-Match: W/\"abc\"",
-            "If-Modified-Since: Sat, 31 Oct 2026 05:17:30 GMT",
-        ]
-        .join("\n")
-    );
-    assert_eq!(request.most, Some(herald_wire::PARSE_LIMIT));
-    let enterprise = source(Some("https://ghe.example/api/v3/"));
-    assert_eq!(enterprise.api(), "https://ghe.example/api/v3");
-    assert_eq!(source(None).api(), "https://api.github.com");
-    let plain = enterprise.releases_request(None, None).unwrap();
-    assert_eq!(
-        plain.url.redacted(),
-        "https://ghe.example/api/v3/repos/neovim/neovim/releases?per_page=30"
-    );
-    assert_eq!(plain.headers.iter().len(), 3);
-    assert_eq!(
-        source(Some("https://api.acme.ghe.com"))
-            .releases_request(None, None)
-            .unwrap()
-            .url
-            .redacted(),
-        "https://api.acme.ghe.com/repos/neovim/neovim/releases?per_page=30"
-    );
-    assert_eq!(
-        source(None)
-            .repository_request(None)
-            .unwrap()
-            .url
-            .redacted(),
-        "https://api.github.com/repos/neovim/neovim"
-    );
-}
-
 fn payload(tag: &str, host: &str, id: u64, prerelease: bool) -> Vec<u8> {
     edited(|payload| {
         payload["release"]["tag_name"] = json!(tag);
@@ -655,8 +437,6 @@ proptest! {
     #[test]
     fn any_bytes_are_an_event_nothing_or_an_error(bytes in proptest::collection::vec(any::<u8>(), 0..512)) {
         let _ = Forge::GitHub.event(&bytes, PrereleaseRule::default());
-        let _ = Forge::GitHub.releases(&neovim(), &Response::new(200, Headers::new(), bytes.clone()), (herald_wire::PARSE_LIMIT, PrereleaseRule::default()));
-        let _ = Forge::GitHub.repository(&Response::new(200, Headers::new(), bytes));
     }
 
     #[test]

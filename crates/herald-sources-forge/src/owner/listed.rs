@@ -3,7 +3,10 @@
 use std::collections::BTreeMap;
 
 use herald_core::{Listed, Visibility};
+use lunarlight_forge::RepositoryInfo;
 use serde::Deserialize;
+
+use crate::described::seen_by;
 
 /// The visibility a forge names, as GitHub's and GitLab's listings spell
 /// it; any other name is private, so an unknown one is never announced to
@@ -65,7 +68,7 @@ pub(crate) fn properties(
 
 /// A repository, as GitHub lists it.
 #[derive(Deserialize)]
-pub(crate) struct GitHub {
+pub(super) struct GitHub {
     id: u64,
     name: String,
     full_name: String,
@@ -103,6 +106,29 @@ impl From<GitHub> for Listed {
             language: repository.language,
             linked: None,
         }
+    }
+}
+
+/// `repository`, which a package is linked to, as an owner's listing names
+/// one: private where the forge does not say who may see it.
+pub(crate) fn linked(repository: &RepositoryInfo) -> Listed {
+    Listed {
+        id: repository.id().unwrap_or_default().to_string(),
+        name: repository.name().to_owned(),
+        path: repository.path().to_owned(),
+        topics: repository.topics().unwrap_or_default().to_vec(),
+        properties: repository
+            .properties()
+            .unwrap_or_default()
+            .iter()
+            .cloned()
+            .collect(),
+        visibility: repository.visibility().map_or(Visibility::Private, seen_by),
+        archived: repository.archived().unwrap_or_default(),
+        fork: repository.fork().unwrap_or_default(),
+        template: repository.template().unwrap_or_default(),
+        language: repository.language().map(ToOwned::to_owned),
+        linked: None,
     }
 }
 

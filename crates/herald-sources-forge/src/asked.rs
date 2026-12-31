@@ -55,6 +55,14 @@ pub(crate) fn at(
     herald_wire::api::at(forge.into(), api, token.and_then(Token::carried), limits)
 }
 
+/// That a forge has no `what`, or shows none.
+pub(crate) const fn not_found(what: &'static str) -> SourceError {
+    SourceError::Answered {
+        what,
+        status: status::NOT_FOUND,
+    }
+}
+
 /// What the flow `asked` finds of `what` through `http`: nothing there is
 /// said as the 404 it was answered with.
 pub(crate) async fn found<F, T>(
@@ -69,10 +77,7 @@ where
     run(asked.map_err(refused)?, http)
         .await
         .map_err(refused)?
-        .ok_or(Unasked::Unread(SourceError::Answered {
-            what,
-            status: status::NOT_FOUND,
-        }))
+        .ok_or(Unasked::Unread(not_found(what)))
 }
 
 /// The file `asked` reads of `what` through `http`, conditional on `etag`

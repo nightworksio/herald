@@ -102,10 +102,11 @@ impl State {
             return Ok(answer(500, &json!({})));
         }
         if let Some((status, body)) = self.forge.get(path) {
-            return Ok(answer(
-                *status,
-                &serde_json::from_str(body).unwrap_or(Value::Null),
-            ));
+            let mut given = answer(*status, &serde_json::from_str(body).unwrap_or(Value::Null));
+            if path == RELEASES {
+                given.headers = Headers::received([("ETag", "\"r1\"")]);
+            }
+            return Ok(given);
         }
         if let Some(text) = self.raw.get(path) {
             return Ok(Response::new(
@@ -605,7 +606,7 @@ pub(super) fn forge(world: &World, releases: (u16, &[&str])) {
         REPOSITORY.to_owned(),
         (
             200,
-            r#"{"id":212613049,"name":"cli","visibility":"public"}"#.to_owned(),
+            r#"{"id":212613049,"name":"cli","full_name":"cli/cli","html_url":"https://github.com/cli/cli","visibility":"public"}"#.to_owned(),
         ),
     );
 }

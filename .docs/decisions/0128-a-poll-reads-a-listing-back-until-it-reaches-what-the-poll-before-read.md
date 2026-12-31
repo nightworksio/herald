@@ -1,6 +1,6 @@
 # ADR-0128: A poll reads a listing back until it reaches what the poll before read
 
-**Status:** Accepted; extends [ADR-0003](0003-every-source-becomes-one-neutral-event.md), whose `page` is one page of a listing a poll reads, [ADR-0035](0035-a-source-announces-the-versions-of-its-repositories-packages.md), whose round also keeps each version published since the poll before, and [ADR-0125](0125-a-read-that-may-pass-is-sent-again-in-the-run-and-a-source-fails-the-run-only-after-its-polls-fail-in-a-row.md), whose standings record a poll cut short; decision 2's `Link` reading amended in place on 2026-12-06, decisions 1, 2, 3, 4 and 5 on 2026-12-13, and decisions 11, 12 and 13 added on 2026-12-13
+**Status:** Accepted; extends [ADR-0003](0003-every-source-becomes-one-neutral-event.md), whose `page` is one page of a listing a poll reads, [ADR-0035](0035-a-source-announces-the-versions-of-its-repositories-packages.md), whose round also keeps each version published since the poll before, and [ADR-0125](0125-a-read-that-may-pass-is-sent-again-in-the-run-and-a-source-fails-the-run-only-after-its-polls-fail-in-a-row.md), whose standings record a poll cut short; decision 2's `Link` reading amended in place on 2026-12-06, decisions 1, 2, 3, 4 and 5 on 2026-12-13, and decisions 11, 12 and 13 added on 2026-12-13; decision 13's reading of a new tag on GitHub amended in place on 2026-12-31
 **Date:** 2026-12-06
 
 ## Context
@@ -179,7 +179,7 @@ requests. GitHub and GitLab list at most 100 items a page, Forgejo 50.
       under `refs/tags/` ordered by `TAG_COMMIT_DATE`, newest first, at
       most 100 a page (GitHub's bound on `first`), each next page by its
       `endCursor`, read back to a page holding a tag the cursor has seen,
-      and each new tag then read in full through REST. A GraphQL listing
+      which names each tag's message and time. A GraphQL listing
       has no validators, so each poll asks its first page and then the
       repository's own answer: two requests a poll, and one more each page
       read back, a GraphQL page costing one of a user token's or an App's

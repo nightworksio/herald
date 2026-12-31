@@ -230,7 +230,7 @@ fn a_release_or_a_repository_the_forge_cannot_give_stops_the_run() {
         (garbled.code, garbled.err.as_str()),
         (
             STOPPED,
-            "Forgejo's repository could not be read: missing field `id` at line 1 column 2\n"
+            "Forgejo's repository could not be read: the forge's answer is not the JSON it should be\n"
         )
     );
 }

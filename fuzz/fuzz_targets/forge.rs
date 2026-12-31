@@ -22,7 +22,7 @@ use std::collections::BTreeMap;
 
 use herald_core::Signal;
 use herald_core::{
-    Event, EventsRead, Listed, Owner, Polled, PrereleaseRule, SecretRef, Selection, Visibility,
+    Event, EventsRead, Listed, Owner, PrereleaseRule, SecretRef, Selection, Visibility,
 };
 use herald_kinds::{Changed, Credential, Polling, Rounded, SourceConfig as _};
 use herald_sources_forge::{
@@ -30,8 +30,7 @@ use herald_sources_forge::{
     GhcrOptions, GhcrSource, Milestones, Pulls, RunFrom, Runs, SourceOptions, Transport,
     ci_deployment, ci_milestone, ci_run,
 };
-use herald_sources_forge::{Forge, Hooked, Repository, Signals};
-use herald_wire::PARSE_LIMIT;
+use herald_sources_forge::{Forge, Hooked, Origin, Repository, Signals};
 use libfuzzer_sys::fuzz_target;
 use lunarlight_http::{Headers, Http, HttpError, Request, Response};
 use lunarlight_secret::Secret;
@@ -878,6 +877,66 @@ fn bumped(bytes: &[u8]) {
     }
 }
 
+/// The repository `fuzzer/fuzzed` of the id 7, as any of the forges
+/// describes it.
+const DESCRIBED: &str = r#"{"id":7,"name":"fuzzed","full_name":"fuzzer/fuzzed","html_url":"https://forge.example/fuzzer/fuzzed","path":"fuzzed","path_with_namespace":"fuzzer/fuzzed","web_url":"https://forge.example/fuzzer/fuzzed"}"#;
+
+/// An `Http` answering a request for releases with the fuzzed bytes, and
+/// any other with the repository they are of.
+struct Releasing(Vec<u8>);
+
+impl Http for Releasing {
+    async fn send(&self, request: Request) -> Result<Response, HttpError> {
+        let body = if request.url.expose().to_string().contains("/releases") {
+            self.0.clone()
+        } else {
+            DESCRIBED.as_bytes().to_vec()
+        };
+        Ok(Response::new(200, Headers::new(), body))
+    }
+}
+
+/// What `forge` makes of `bytes` as its answer for a repository, for one
+/// release and for a repository's releases, polled.
+fn released(forge: Forge, bytes: &[u8]) {
+    let options = SourceOptions {
+        repository: Some("fuzzer/fuzzed".to_owned()),
+        backfill: 3,
+        ..SourceOptions::default()
+    };
+    let origin = Origin::new(forge, &options, "fuzzer/fuzzed");
+    let answering = Answering(bytes.to_vec());
+    let _ = pollster::block_on(origin.described(&answering, None));
+    let repository = Repository {
+        id: 7,
+        name: "fuzzed".to_owned(),
+        page: None,
+    };
+    if let Ok(release) = pollster::block_on(origin.release(&answering, ("v1", None)))
+        && let Ok(Some(event)) = forge.of_release(&repository, &release, PrereleaseRule::default())
+    {
+        identified(&event, Some(repository.id));
+    }
+    let source = ForgeSource {
+        forge,
+        options,
+        names: None,
+        fitted: None,
+    };
+    let Polling::One(poll) = source.poller(None, false) else {
+        panic!("a repository is polled on its own");
+    };
+    if let Ok(Some(polled)) = pollster::block_on(poll.polled(
+        &Releasing(bytes.to_vec()),
+        None,
+        jiff::Timestamp::UNIX_EPOCH,
+    )) {
+        for event in &polled.events {
+            identified(event, Some(repository.id));
+        }
+    }
+}
+
 fuzz_target!(|bytes: &[u8]| {
     queued(bytes);
     bumped(bytes);
@@ -890,28 +949,12 @@ fuzz_target!(|bytes: &[u8]| {
     issues(bytes);
     milestones(bytes);
     deployments(bytes);
-    let response = Response::new(200, Headers::new(), bytes.to_vec());
-    let repository = Repository {
-        id: 7,
-        name: "fuzzed".to_owned(),
-        page: None,
-    };
     let rule = PrereleaseRule::default();
     for forge in FORGES {
         if let Ok(Some(event)) = forge.event(bytes, rule) {
             identified(&event, None);
         }
-        let _ = forge.repository(&response);
-        if let Ok(Some(event)) = forge.release(&repository, &response, rule) {
-            identified(&event, Some(repository.id));
-        }
-        if let Ok(Polled { events, .. }) =
-            forge.releases(&repository, &response, (PARSE_LIMIT, rule))
-        {
-            for event in &events {
-                identified(event, Some(repository.id));
-            }
-        }
+        released(forge, bytes);
         let headers = [
             ("X-GitHub-Event", "release"),
             ("X-Gitlab-Event", "Release Hook"),

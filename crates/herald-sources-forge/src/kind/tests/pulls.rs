@@ -44,7 +44,7 @@ fn a_pull_request_delivered_to_a_source_announcing_them_is_its_event() {
     let gitlab = signalled(Forge::GitLab, "group/web", true, Signal::PullRequest);
     let merge = json!({
         "user": { "username": "ann" },
-        "project": { "id": 50, "path_with_namespace": "group/web", "web_url": "https://gitlab.com/group/web" },
+        "project": { "id": 50, "path_with_namespace": "group/web", "path": "web", "web_url": "https://gitlab.com/group/web" },
         "object_attributes": {
             "iid": 3, "title": "t", "url": "https://gitlab.com/group/web/-/merge_requests/3",
             "action": "open", "created_at": "2026-11-18T08:00:00Z",

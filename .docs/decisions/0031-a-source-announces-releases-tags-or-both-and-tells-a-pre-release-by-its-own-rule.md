@@ -36,9 +36,10 @@ no one rule fits every repository.
    keeps for the tag signal. A poll whose every answer is unchanged
    announces nothing. A tag no Release of the same answer covers and the
    cursor has not seen is read in full where its listing leaves its time
-   or message out: on GitHub through its reference and its tag object or
-   commit; GitLab, Forgejo and Gitea list every tag in full. A source's first poll reads only its newest
-   `backfill` tags in full and remembers the rest as seen, unread. A
+   or message out, as GitHub's REST API does: through its reference and
+   its tag object or commit. GitHub's GraphQL API, GitLab, Forgejo and
+   Gitea list every tag in full. A source's first poll announces only its
+   newest `backfill` tags and remembers the rest as seen, unread. A
    member that joins an owner's selection after its first listing reads
    every tag in full, so a tag made after it joined is announced.
 4. **A GitHub owner polled through GraphQL** asks each member for the

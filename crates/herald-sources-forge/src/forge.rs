@@ -1,12 +1,10 @@
 use std::sync::Arc;
 
 use herald_core::itself::USER_AGENT;
-use herald_core::{
-    Address, Cursor, Event, Polled, PrereleaseRule, Selection, Signal, Validators, unreserved,
-};
+use herald_core::{Address, Event, PrereleaseRule, Selection, Signal, Validators, unreserved};
 use herald_core::{media, status};
 use herald_kinds::{Credential, Hooked, Minted, Unpolled};
-use herald_ports::{Answered as _, Asking as _};
+use herald_ports::Asking as _;
 use herald_wire::{Reading, SourceError};
 use lunarlight_forge::{Error, Limits, ReadRaw, Tagging};
 use lunarlight_http::{Method, Request, Response};
@@ -16,7 +14,7 @@ use serde::Deserialize;
 
 use crate::asked::at;
 use crate::options::{Signals, SourceOptions};
-use crate::wire::{ForgeRelease, event, read};
+use crate::wire::{event, read};
 use crate::{forgejo, github, gitlab};
 
 /// Why a GitLab webhook may go unserved (ADR-0007).
@@ -44,8 +42,6 @@ pub(crate) struct Api {
     pub(crate) url: &'static str,
     /// The query parameter that sizes a page.
     pub(crate) page: &'static str,
-    /// The path to a release, before its tag.
-    pub(crate) tagged: &'static str,
     pub(crate) event: &'static str,
     pub(crate) repository: &'static str,
     pub(crate) releases: &'static str,
@@ -490,86 +486,8 @@ impl Forge {
         }
     }
 
-    /// The repository the forge's answer to [`Origin::repository_request`]
-    /// describes.
-    ///
-    /// # Errors
-    ///
-    /// When the forge did not answer with the repository.
-    pub fn repository(self, response: &Response) -> Result<Repository, SourceError> {
-        let what = self.api().repository;
-        crate::limited::answered(self, what, response)?;
-        read(what, response.whole())
-    }
-
-    fn found(self, what: &'static str, body: &[u8]) -> Result<ForgeRelease, SourceError> {
-        match self {
-            Self::GitHub | Self::Forgejo => github::found(what, body),
-            Self::GitLab => gitlab::found(what, body),
-        }
-    }
-
-    fn all_found(
-        self,
-        what: &'static str,
-        limit: usize,
-        body: &[u8],
-    ) -> Result<Vec<ForgeRelease>, SourceError> {
-        match self {
-            Self::GitHub | Self::Forgejo => github::all_found(what, limit, body),
-            Self::GitLab => gitlab::all_found(what, limit, body),
-        }
-    }
-
-    /// The event the release of `repository` in the forge's answer to
-    /// [`Origin::release_request`] announces, its pre-release told by
-    /// `rule`: a published release that is not a draft, or nothing.
-    ///
-    /// # Errors
-    ///
-    /// When the forge did not answer with a release, or it makes no event.
-    pub fn release(
-        self,
-        repository: &Repository,
-        response: &Response,
-        rule: PrereleaseRule,
-    ) -> Result<Option<Event>, SourceError> {
-        let what = self.api().release;
-        crate::limited::answered(self, what, response)?;
-        event(what, repository, self.found(what, response.whole())?, rule)
-    }
-
-    /// The published releases of `repository` in the forge's answer to
-    /// [`Origin::releases_request`], each pre-release told by `rule`,
-    /// parsing no more than `limit` bytes.
-    ///
-    /// # Errors
-    ///
-    /// When the forge did not answer with releases, or one makes no event.
-    pub fn releases(
-        self,
-        repository: &Repository,
-        response: &Response,
-        (limit, rule): (usize, PrereleaseRule),
-    ) -> Result<Polled, SourceError> {
-        let what = self.api().releases;
-        crate::limited::answered(self, what, response)?;
-        let events = self
-            .all_found(what, limit, response.whole())?
-            .into_iter()
-            .filter_map(|found| event(what, repository, found, rule).transpose())
-            .collect::<Result<Vec<Event>, SourceError>>()?;
-        let validators = validators(response);
-        Ok(Polled {
-            events,
-            etag: validators.etag,
-            last_modified: validators.last_modified,
-            ..Polled::default()
-        })
-    }
-
-    /// Whether the forge's answer to [`Origin::releases_request`] says
-    /// nothing changed since the cursor's validators.
+    /// Whether the forge's answer to a listing says nothing changed since the
+    /// cursor's validators.
     #[must_use]
     pub fn unchanged(response: &Response) -> bool {
         response.status == status::NOT_MODIFIED
@@ -642,8 +560,6 @@ pub(crate) fn segments(path: &str) -> String {
         .join("/")
 }
 
-/// What a request names a tag.
-pub(crate) const TAG: &str = "tag";
 /// What a request names the repository it asks of.
 pub(crate) const REPOSITORY: &str = "repository's path";
 /// What a request names the owner it asks of.
@@ -732,20 +648,6 @@ impl Origin {
         host_of(self.forge, &self.api)
     }
 
-    /// Where the events of the repository the forge's answer to
-    /// [`Origin::repository_request`] describes come from.
-    ///
-    /// # Errors
-    ///
-    /// When the answer is not a repository.
-    pub fn described(&self, response: &Response) -> Result<herald_core::Origin, SourceError> {
-        crate::delivered::answered_origin(
-            self.forge,
-            (&self.host(), self.forge.api().repository, &self.repository),
-            response.whole(),
-        )
-    }
-
     /// How a poll of it reads.
     #[must_use]
     pub const fn reading(&self) -> Reading {
@@ -808,33 +710,6 @@ impl Origin {
         authorized(self.forge, request, token)
     }
 
-    /// The request for the repository's numeric id and name.
-    ///
-    /// # Errors
-    ///
-    /// Where the repository's path names nothing in a URL path.
-    pub fn repository_request(&self, token: Option<&Token>) -> Result<Request, Unpolled> {
-        self.get("", token)
-    }
-
-    /// The request for the newest releases, conditional on the validators
-    /// `cursor` holds.
-    ///
-    /// # Errors
-    ///
-    /// Where the repository's path names nothing in a URL path.
-    pub fn releases_request(
-        &self,
-        cursor: Option<&Cursor>,
-        token: Option<&Token>,
-    ) -> Result<Request, Unpolled> {
-        let request = self.get(&self.releases_path(), token)?;
-        Ok(request.conditional(
-            cursor.and_then(|cursor| cursor.etag.as_deref()),
-            cursor.and_then(|cursor| cursor.last_modified.as_deref()),
-        ))
-    }
-
     /// The request for the newest tags, conditional on `validators` where
     /// there are any.
     ///
@@ -850,11 +725,6 @@ impl Origin {
             validators.and_then(|validators| validators.etag.as_deref()),
             validators.and_then(|validators| validators.last_modified.as_deref()),
         ))
-    }
-
-    /// The path, under the repository, of its newest releases.
-    pub(crate) fn releases_path(&self) -> String {
-        format!("/releases?{}={}", self.forge.api().page, self.reading.page)
     }
 
     /// The path, under the repository, of its newest tags.
@@ -896,23 +766,28 @@ impl Origin {
     }
 
     /// The repository, asked with `token` through Lunarlight's client, each
-    /// answer read no further than `most` bytes.
-    fn asked(
+    /// answer read no further than `most` bytes, and a listing no further
+    /// than a page whose next is outside the API.
+    pub(crate) fn asked(
         &self,
         token: Option<&Token>,
         most: usize,
     ) -> Result<lunarlight_forge::Repository, Error> {
-        at(self.forge, &self.api, token, Limits::new().answer(most))?.repository(&self.repository)
+        let limits = Limits::new()
+            .answer(most)
+            .page(self.reading.page)
+            .stop_outside();
+        self.within(token, limits)
     }
 
-    /// The request for the release tagged `tag`.
-    ///
-    /// # Errors
-    ///
-    /// Where the tag names nothing in a URL path.
-    pub fn release_request(&self, tag: &str, token: Option<&Token>) -> Result<Request, Unpolled> {
-        let path = format!("{}{}", self.forge.api().tagged, whole(tag, TAG)?);
-        self.get(&path, token)
+    /// The repository, asked with `token` through Lunarlight's client within
+    /// `limits`.
+    pub(crate) fn within(
+        &self,
+        token: Option<&Token>,
+        limits: Limits,
+    ) -> Result<lunarlight_forge::Repository, Error> {
+        at(self.forge, &self.api, token, limits)?.repository(&self.repository)
     }
 }
 

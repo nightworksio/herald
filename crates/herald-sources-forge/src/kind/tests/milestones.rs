@@ -54,7 +54,7 @@ fn a_milestone_delivered_to_a_source_announcing_them_is_its_event_of_its_reposit
     });
     let milestone = json!({
         "action": "close", "object_attributes": attributes,
-        "project": { "id": 50, "path_with_namespace": "group/web", "web_url": "https://gitlab.com/group/web", "visibility_level": 20 },
+        "project": { "id": 50, "path_with_namespace": "group/web", "path": "web", "web_url": "https://gitlab.com/group/web", "visibility_level": 20 },
     });
     let hook = ("X-Gitlab-Event", "Milestone Hook");
     let Ok(Hooked::Event(event)) = hooked(&gitlab, hook, &milestone) else {
@@ -210,7 +210,7 @@ fn a_poll_s_milestones_a_group_s_among_them_are_bound_to_their_project_s_visibil
             answer(counts.clone()),
             answer(json!({
                 "id": 50, "name": "web", "path_with_namespace": "group/web",
-                "web_url": "https://gitlab.com/group/web", "visibility": visibility,
+                "path": "web", "web_url": "https://gitlab.com/group/web", "visibility": visibility,
             })),
         ]);
         let polled =

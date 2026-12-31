@@ -30,9 +30,11 @@ fn unchanged() -> Response {
 fn repository(forge: Forge) -> Response {
     let page = match forge {
         Forge::GitHub | Forge::Forgejo => {
-            json!({"id": 7, "name": "r", "html_url": "https://forge.example/o/r"})
+            json!({"id": 7, "name": "r", "full_name": "o/r", "html_url": "https://forge.example/o/r"})
         }
-        Forge::GitLab => json!({"id": 7, "name": "r", "web_url": "https://forge.example/o/r"}),
+        Forge::GitLab => {
+            json!({"id": 7, "name": "r", "path": "r", "path_with_namespace": "o/r", "web_url": "https://forge.example/o/r"})
+        }
     };
     answer(200, &page, None)
 }
@@ -116,7 +118,7 @@ fn a_repository_answer_that_names_no_origin_fails_the_poll_and_the_tag() {
     let unreadable = || {
         answer(
             200,
-            &json!({"id": 7, "name": "r", "html_url": "https://forge.example/o/r", "topics": 3}),
+            &json!({"id": 7, "name": "r", "full_name": "o/r", "html_url": "https://forge.example/o/r", "topics": 3}),
             None,
         )
     };
@@ -483,12 +485,16 @@ fn a_repository_without_a_page_or_an_unreadable_tag_fails_the_poll() {
     assert_eq!(
         polled(&source, &pageless, Some(&Cursor::default())),
         Err(Unpolled::Unreadable(
-            "GitHub's repository names no web page of the repository".to_owned()
+            "GitHub's repository could not be read: the forge's answer is not the JSON it should be".to_owned()
         ))
     );
     let hostless = ScriptedHttp::new(vec![
         answer(200, &json!([{"name": "v1"}]), None),
-        answer(200, &json!({"id": 7, "name": "r", "html_url": "o/r"}), None),
+        answer(
+            200,
+            &json!({"id": 7, "name": "r", "full_name": "o/r", "html_url": "o/r"}),
+            None,
+        ),
     ]);
     assert_eq!(
         polled(&source, &hostless, Some(&Cursor::default())),
@@ -612,7 +618,7 @@ fn one_tag_is_read_in_full_on_each_forge() {
     assert_eq!(
         one_tag(Forge::GitHub, &pageless),
         Err(Unpolled::Unreadable(
-            "GitHub's repository names no web page of the repository".to_owned()
+            "GitHub's repository could not be read: the forge's answer is not the JSON it should be".to_owned()
         ))
     );
     let missing = ScriptedHttp::new(vec![
@@ -820,11 +826,21 @@ fn a_repository_answered_as_not_found_is_nothing_yet_where_its_source_waits_for_
         Err(Unpolled::Answered {
             status: 404,
             reason:
-                "GitHub's repository was answered with 404; check the names and ids the config gives"
+                "GitHub's releases was answered with 404; check the names and ids the config gives"
                     .to_owned()
         })
     );
-    assert_eq!(failed.asked().len(), 2);
+    assert_eq!(failed.asked().len(), 1);
+    let listed = || ScriptedHttp::new(vec![answer(200, &json!([]), None), gone()]);
+    let unnamed = polled(&source(Signal::Release, Missing::Fail), &listed(), None);
+    assert!(
+        matches!(unnamed, Err(Unpolled::Answered { status: 404, .. })),
+        "{unnamed:?}"
+    );
+    assert_eq!(
+        polled(&source(Signal::Release, Missing::Wait), &listed(), None),
+        not_found
+    );
     let listed_first = ScriptedHttp::new(vec![gone(), gone()]);
     assert_eq!(
         polled(
@@ -846,6 +862,11 @@ fn a_repository_answered_as_not_found_is_nothing_yet_where_its_source_waits_for_
         None
     );
     assert_eq!(unasked.asked().len(), 0);
+    let failing = ScriptedHttp::new(vec![answer(500, &json!({}), None)]);
+    assert_eq!(
+        pollster::block_on(source(Signal::Release, Missing::Wait).awaited(&failing)),
+        None
+    );
     let doctored = ScriptedHttp::new(vec![gone()]);
     assert_eq!(
         pollster::block_on(source(Signal::Release, Missing::Wait).awaited(&doctored)),

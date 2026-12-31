@@ -199,7 +199,7 @@ fn a_source_pulling_images_from_a_forge_with_no_registry_named_finds_none_and_as
     let http = ScriptedHttp::new(vec![ok(&json!({
         "id": 7,
         "name": "r",
-        "html_url": "https://forge.example/O/r",
+        "full_name": "O/r", "html_url": "https://forge.example/O/r",
         "owner": {"login": "O"}
     }))]);
     let found = polled(&releases(Forge::Forgejo, pulled()), &http, None)
@@ -331,7 +331,7 @@ fn an_owner_no_image_path_begins_with_is_never_asked_for() {
     let http = ScriptedHttp::new(vec![ok(&json!({
         "id": 7,
         "name": "r",
-        "html_url": "https://github.com/-o/r",
+        "full_name": "-o/r", "html_url": "https://github.com/-o/r",
         "visibility": "public",
         "owner": {"login": "-o", "type": "User"}
     }))]);

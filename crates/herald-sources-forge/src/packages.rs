@@ -19,18 +19,17 @@ use jiff::Timestamp;
 use lunarlight_http::{DynHttp, Request, Response};
 use serde::Deserialize;
 
-use crate::forge::{Repository, api_of};
+use crate::described::Described;
+use crate::forge::api_of;
 use crate::options::{CONTAINER, PackageVisibility, SourceOptions};
 use crate::{Forge, Origin, Token};
 
 mod gitlab;
 mod owners;
 mod pulls;
+pub(crate) mod versions;
 
 pub(crate) use owners::OwnerPackages;
-
-/// How GitHub names an organization as a repository's owner.
-const ORGANIZATION: &str = "Organization";
 
 /// What a source announces of a repository's packages: their types and
 /// names, the container tags never announced, the registry its images are
@@ -205,44 +204,6 @@ struct Found {
     visibility: Visibility,
 }
 
-/// The repository's owner, as its forge describes the repository.
-#[derive(Deserialize)]
-struct Described {
-    owner: Option<Holder>,
-    path_with_namespace: Option<String>,
-    visibility: Option<String>,
-    private: Option<bool>,
-    internal: Option<bool>,
-}
-
-impl Described {
-    /// The repository's owner, as `what` describes it.
-    fn holder(&self, what: &str) -> Result<&Holder, Unpolled> {
-        self.owner
-            .as_ref()
-            .ok_or_else(|| Unpolled::Unreadable(format!("{what} names no owner")))
-    }
-
-    /// Who may see the repository, as `forge` describes it: private where
-    /// it does not say.
-    fn visibility(&self, forge: Forge) -> Visibility {
-        match (forge, self.visibility.as_deref()) {
-            (Forge::GitHub | Forge::GitLab, Some(name)) => crate::owner::named(name),
-            (Forge::GitLab, None) => Visibility::Private,
-            (Forge::GitHub | Forge::Forgejo, _) => {
-                crate::owner::flagged(self.private, self.internal)
-            }
-        }
-    }
-}
-
-#[derive(Deserialize)]
-struct Holder {
-    login: String,
-    #[serde(rename = "type")]
-    kind: Option<String>,
-}
-
 /// The repository a package is linked to.
 #[derive(Deserialize)]
 struct Linked {
@@ -282,6 +243,14 @@ fn host_of(page: Option<&str>, what: &str) -> Result<String, Unpolled> {
     page.and_then(Address::parse)
         .map(|address| address.host().to_owned())
         .ok_or_else(|| Unpolled::Unreadable(format!("{what} names no web page")))
+}
+
+/// The validators `held` keeps of a listing, as it is asked with.
+fn given(held: Option<&Validators>) -> lunarlight_http::Validators {
+    lunarlight_http::Validators::given(
+        held.and_then(|held| held.etag.as_deref()),
+        held.and_then(|held| held.last_modified.as_deref()),
+    )
 }
 
 /// Whether `cursor` has polled packages before.
@@ -381,71 +350,57 @@ impl Asking<'_> {
     }
 }
 
-/// The package versions of `repository`, which the forge describes in
-/// `described`, asked through `http` as `asking` says, since `cursor`, in
+/// The package versions of the repository `described`, asked through `http` as `asking` says, since `cursor`, in
 /// the round at `now`.
 pub(crate) async fn packaged_of(
     http: &(dyn DynHttp + '_),
     asking: &Asking<'_>,
-    (repository, described): (&Repository, &Response),
+    described: &Described,
     (cursor, now): (Option<&Cursor>, Timestamp),
 ) -> Result<Packaged, Unpolled> {
     if matches!(asking.list, PackageList::Kept) {
         return Ok(Packaged::kept(cursor));
     }
-    let forge = asking.origin.forge();
-    let what = forge.api().repository;
-    let named: Described =
-        crate::wire::read(what, described.whole()).map_err(Unpolled::unreadable)?;
     let mut found = Packaged::default();
     let versions = if asking.packaging.pulled.is_empty() {
         asking
-            .listed_versions(http, (repository, &named), cursor, &mut found)
+            .listed_versions(http, described, cursor, &mut found)
             .await?
     } else {
-        let holder = named.holder(what)?;
         asking
-            .pulled(http, &holder.login, (cursor, now), &mut found)
+            .pulled(http, &described.origin.owner, (cursor, now), &mut found)
             .await?
     };
-    let seen = asking.repository.unwrap_or_else(|| named.visibility(forge));
-    asking.finished((&repository.name, seen, versions), cursor, found)
+    let seen = asking.repository.unwrap_or(described.origin.visibility);
+    asking.finished((&described.repository.name, seen, versions), cursor, found)
 }
 
 impl Asking<'_> {
-    /// The versions of `repository`'s packages, described as `named`, its
-    /// forge's packages API lists, asked through `http` since `cursor`.
+    /// The versions of the packages of the repository `described` its forge's
+    /// packages API lists, asked through `http` since `cursor`.
     async fn listed_versions(
         &self,
         http: &(dyn DynHttp + '_),
-        (repository, named): (&Repository, &Described),
+        described: &Described,
         cursor: Option<&Cursor>,
         found: &mut Packaged,
     ) -> Result<Vec<Found>, Unpolled> {
-        let forge = self.origin.forge();
-        let what = forge.api().repository;
-        if forge == Forge::GitLab {
-            let path = named
-                .path_with_namespace
-                .as_deref()
-                .ok_or_else(|| Unpolled::Unreadable(format!("{what} names no full path")))?;
-            let visibility = named.visibility(forge);
-            return self
-                .gitlab(http, (repository, path, visibility), cursor, found)
-                .await;
+        let (repository, origin) = (&described.repository, &described.origin);
+        if self.origin.forge() == Forge::GitLab {
+            let seen = (repository, origin.repository.as_str(), origin.visibility);
+            return self.gitlab(http, seen, cursor, found).await;
         }
         let id = repository.id.to_string();
         let owned = if let PackageList::Owners(owned) = self.list {
             Arc::clone(owned)
         } else {
-            let holder = named.holder(what)?;
-            let owner = if holder.kind.as_deref() == Some(ORGANIZATION) {
+            let owner = if described.of_an_organization() {
                 Owner::Organization
             } else {
                 Owner::User
             };
             Arc::new(
-                self.listed(http, (&holder.login, owner), (Some(&id), reached(cursor)))
+                self.listed(http, (&origin.owner, owner), (Some(&id), reached(cursor)))
                     .await?,
             )
         };

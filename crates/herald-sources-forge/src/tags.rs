@@ -18,11 +18,22 @@ use crate::wire::ForgeTag;
 pub(crate) enum Listed {
     /// In full: the listing names all a tag's event takes.
     Read(ForgeTag),
-    /// By its name alone, as a GitHub tag is, to be read in full.
+    /// By its name alone, as GitHub's REST API lists one, to be read in
+    /// full.
     Named(String),
 }
 
 impl Listed {
+    /// `tag`, in full where its listing says when it was made, and else by
+    /// its name, as one that points at a tag of a tag is.
+    pub(crate) fn dated(tag: Tag) -> Self {
+        let read = ForgeTag::from(tag);
+        match read.date {
+            Some(_) => Self::Read(read),
+            None => Self::Named(read.name),
+        }
+    }
+
     /// The tag's name.
     pub(crate) fn name(&self) -> &str {
         match self {

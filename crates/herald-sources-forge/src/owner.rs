@@ -24,8 +24,8 @@ use crate::packages::{self, OwnerPackages, PackageList, Packaging, merged, seen_
 use crate::polled::Releases;
 use crate::{Discovery, Forge, Members, Origin, SourceOptions, Token, Transport, events};
 
-use listed::{Forgejo, GitLab};
-pub(crate) use listed::{GitHub, Property, flagged, levelled, named, properties};
+use listed::{Forgejo, GitHub, GitLab};
+pub(crate) use listed::{Property, flagged, levelled, linked, named, properties};
 
 /// An owner's repositories on a forge, each taken by the selection polled on
 /// its own (ADR-0029).
@@ -789,8 +789,10 @@ impl Expand for Owned {
             let Some(endpoint) = &self.graphql else {
                 return self.each(http, members, &list, now).await;
             };
+            let api = crate::forge::api_of(self.forge, &self.options);
             let asking = Asking {
                 forge: self.forge,
+                api: &api,
                 endpoint,
                 token: self.token.as_ref(),
                 page: self.reading().page,

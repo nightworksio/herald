@@ -8,7 +8,7 @@ fn a_first_listing_s_members_remember_their_tags_unread_and_a_member_that_joins_
     let store = healthy();
     let config = owned(|options| options.signals = Some(vec![herald_core::Signal::Tag]));
     let page = |id: u64, name: &str| {
-        json!({"id": id, "name": name, "html_url": format!("https://github.com/nightworksio/{name}")})
+        json!({"id": id, "name": name, "full_name": format!("nightworksio/{name}"), "html_url": format!("https://github.com/nightworksio/{name}")})
             .to_string()
     };
     let (herald_page, gate_page) = (page(1, "herald"), page(2, "gate"));
@@ -85,7 +85,7 @@ fn a_held_tag_of_a_member_still_listed_is_announced_as_the_member_s() {
         options.signals = Some(vec![herald_core::Signal::Release, herald_core::Signal::Tag]);
     });
     let page =
-        json!({"id": 1, "name": "herald", "html_url": "https://github.com/nightworksio/herald"})
+        json!({"id": 1, "name": "herald", "full_name": "nightworksio/herald", "html_url": "https://github.com/nightworksio/herald"})
             .to_string();
     let listing = repositories(&[(1, "herald")]);
     let quiet = || {
@@ -166,7 +166,7 @@ fn held_events_that_cannot_be_read_stop_an_owner_holding_tags_whose_members_are_
         options.signals = Some(vec![herald_core::Signal::Release, herald_core::Signal::Tag]);
     });
     let page =
-        json!({"id": 1, "name": "herald", "html_url": "https://github.com/nightworksio/herald"})
+        json!({"id": 1, "name": "herald", "full_name": "nightworksio/herald", "html_url": "https://github.com/nightworksio/herald"})
             .to_string();
     let listing = repositories(&[(1, "herald")]);
     let script = Script::answering(&[

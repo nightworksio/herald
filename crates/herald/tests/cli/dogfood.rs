@@ -51,7 +51,15 @@ fn answer(status: u16, body: &Value) -> Response {
 impl State {
     fn github(path: &str) -> (u16, Value) {
         match path {
-            "/repos/nightworksio/herald" => (200, json!({ "id": 870_000_001, "name": "herald" })),
+            "/repos/nightworksio/herald" => (
+                200,
+                json!({
+                "id": 870_000_001,
+                "name": "herald",
+                "full_name": "nightworksio/herald",
+                "html_url": "https://github.com/nightworksio/herald",
+                }),
+            ),
             "/repos/nightworksio/herald/releases/tags/v0.0.0-dogfood" => (
                 200,
                 json!({

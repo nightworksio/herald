@@ -2,37 +2,11 @@
 
 use herald_core::Kind;
 use herald_core::PrereleaseRule;
-use herald_core::itself::unversioned;
-use herald_ports::Asking as _;
-use herald_sources_forge::{Forge, Hooked, Origin, Repository, Signals, SourceOptions, Token};
-use herald_wire::SourceError;
-use lunarlight_http::{Headers, Response};
-use lunarlight_secret::Secret;
+use herald_sources_forge::{Forge, Hooked, Signals};
 use proptest::prelude::*;
 use serde_json::{Value, json};
 
 const EVENT: &str = include_str!("../../fixtures/forgejo/release-event.reference.json");
-const RELEASES: &str = include_str!("../../fixtures/forgejo/releases.json");
-const REPOSITORY: &str = include_str!("../../fixtures/forgejo/repository.json");
-
-fn answer(status: u16, body: &str) -> Response {
-    Response::new(status, Headers::new(), body.as_bytes().to_vec())
-}
-
-fn forgejo() -> Repository {
-    Forge::Forgejo.repository(&answer(200, REPOSITORY)).unwrap()
-}
-
-fn source(api: Option<&str>) -> Origin {
-    Origin::new(
-        Forge::Forgejo,
-        &SourceOptions {
-            api: api.map(ToOwned::to_owned),
-            ..SourceOptions::default()
-        },
-        "forgejo/forgejo",
-    )
-}
 
 #[test]
 fn a_webhook_named_by_either_of_forgejo_s_event_headers_announces_its_release() {
@@ -168,100 +142,9 @@ fn a_published_release_event_becomes_an_event() {
     );
 }
 
-#[test]
-fn a_poll_finds_the_published_releases_newest_first() {
-    assert_eq!(
-        forgejo(),
-        Repository {
-            id: 73_144,
-            name: "forgejo".to_owned(),
-            page: Some("https://codeberg.org/forgejo/forgejo".to_owned())
-        }
-    );
-    let releases = Forge::Forgejo
-        .releases(
-            &forgejo(),
-            &answer(200, RELEASES),
-            (herald_wire::PARSE_LIMIT, PrereleaseRule::default()),
-        )
-        .unwrap();
-    let found: Vec<&str> = releases
-        .events
-        .iter()
-        .map(|event| event.identity().as_str())
-        .collect();
-    assert_eq!(
-        found,
-        [
-            "codeberg.org/73144/v17.0.1",
-            "codeberg.org/73144/v16.0.7",
-            "codeberg.org/73144/v15.0.11",
-        ]
-    );
-    assert_eq!(releases.etag, None);
-    assert_eq!(
-        Forge::Forgejo
-            .releases(
-                &forgejo(),
-                &answer(500, "{}"),
-                (herald_wire::PARSE_LIMIT, PrereleaseRule::default())
-            )
-            .unwrap_err(),
-        SourceError::Answered {
-            what: "Forgejo's releases",
-            status: 500
-        }
-    );
-}
-
-#[test]
-fn the_requests_carry_a_forgejo_token_and_ask_codeberg_where_no_api_is_named() {
-    let named = Token::Named(Secret::named("CODEBERG_TOKEN", "hunter2"));
-    assert_eq!(
-        unversioned(
-            &source(None)
-                .releases_request(None, Some(&named))
-                .unwrap()
-                .shown()
-        ),
-        [
-            "GET https://codeberg.org/api/v1/repos/forgejo/forgejo/releases?limit=30",
-            "Accept: application/json",
-            "User-Agent: herald/«version» (+https://github.com/nightworksio/herald)",
-            "Authorization: token [REDACTED:CODEBERG_TOKEN]",
-        ]
-        .join("\n")
-    );
-    let run = Token::Run(Secret::named("GITHUB_TOKEN", "hunter2"));
-    let own = source(Some("https://forge.example/api/v1"));
-    assert_eq!(
-        unversioned(&own.release_request("v17.0.1", Some(&run)).unwrap().shown()),
-        [
-            "GET https://forge.example/api/v1/repos/forgejo/forgejo/releases/tags/v17.0.1",
-            "Accept: application/json",
-            "User-Agent: herald/«version» (+https://github.com/nightworksio/herald)",
-            "Authorization: token [REDACTED:GITHUB_TOKEN]",
-        ]
-        .join("\n")
-    );
-    let releases: Value = serde_json::from_str(RELEASES).unwrap();
-    let event = Forge::Forgejo
-        .release(
-            &forgejo(),
-            &answer(200, &releases[2].to_string()),
-            PrereleaseRule::default(),
-        )
-        .unwrap()
-        .unwrap();
-    assert_eq!(event.version(), Some("v15.0.11"));
-}
-
 proptest! {
     #[test]
     fn any_bytes_are_an_event_nothing_or_an_error(bytes in proptest::collection::vec(any::<u8>(), 0..512)) {
         let _ = Forge::Forgejo.event(&bytes, PrereleaseRule::default());
-        let response = Response::new(200, Headers::new(), bytes);
-        let _ = Forge::Forgejo.releases(&forgejo(), &response, (herald_wire::PARSE_LIMIT, PrereleaseRule::default()));
-        let _ = Forge::Forgejo.release(&forgejo(), &response, PrereleaseRule::default());
     }
 }

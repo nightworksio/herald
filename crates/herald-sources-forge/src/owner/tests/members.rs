@@ -115,7 +115,6 @@ fn a_member_file_on_the_forge_is_asked_raw_at_its_reference_on_each_forge() {
         }
         for sha in ["..", ".", ""] {
             assert!(origin.tag(sha, None).is_err());
-            assert!(origin.release_request(sha, None).is_err());
         }
         assert_eq!(request.url.redacted(), url);
         let headers: Vec<(&str, String)> = request
@@ -410,8 +409,13 @@ fn a_github_owner_with_a_token_polls_its_members_together_through_graphql() {
     let rest = owned(Forge::GitHub, &SourceOptions::default());
     assert_eq!(rest.batch(), NonZeroUsize::MIN);
     let unchanged = ScriptedHttp::new(vec![unchanged()]);
+    let kept = Cursor {
+        etag: Some("\"r1\"".to_owned()),
+        ..Cursor::default()
+    };
+    let asked = [(&member, Some(&kept))];
     assert_eq!(
-        pollster::block_on(rest.polled(&unchanged, &[(&member, None)], &Rounded::Nothing, ROUND)),
+        pollster::block_on(rest.polled(&unchanged, &asked, &Rounded::Nothing, ROUND)),
         [Ok(None)]
     );
     assert!(

@@ -547,7 +547,7 @@ fn with_tag(world: &World) {
         (
             "/repos/cli/cli",
             200,
-            r#"{"id":212613049,"name":"cli","visibility":"public","html_url":"https://github.com/cli/cli"}"#,
+            r#"{"id":212613049,"name":"cli","visibility":"public","full_name": "cli/cli", "html_url":"https://github.com/cli/cli"}"#,
         ),
         (
             "/repos/cli/cli/git/ref/tags/v1",
@@ -574,7 +574,7 @@ fn a_held_tag_of_a_private_repository_is_named_only_where_the_output_is_said_pri
             "/repos/cli/cli".to_owned(),
             (
                 200,
-                r#"{"id":212613049,"name":"cli","visibility":"private","html_url":"https://github.com/cli/cli"}"#
+                r#"{"id":212613049,"name":"cli","visibility":"private","full_name": "cli/cli", "html_url":"https://github.com/cli/cli"}"#
                     .to_owned(),
             ),
         );
@@ -694,6 +694,33 @@ fn a_run_pushing_a_tag_with_no_release_announces_the_tag_or_holds_it() {
 }
 
 #[test]
+fn a_published_release_with_no_publication_time_is_refused_and_announces_nothing() {
+    let world = World::default();
+    with_release(&world, 200, false);
+    {
+        let mut state = world.state.lock().unwrap();
+        let (_, body) = state
+            .forge
+            .get_mut("/repos/cli/cli/releases/tags/v1")
+            .unwrap();
+        *body = body.replace("\"2026-10-31T12:00:00Z\"", "null");
+    }
+    let refused = herald(
+        &signalled(""),
+        &world,
+        &["announce", "--from", "github", "--release", "v1"],
+    );
+    assert_ne!(refused.code, DONE);
+    assert!(
+        refused
+            .err
+            .contains("a published release has no publication time"),
+        "{}",
+        refused.err
+    );
+}
+
+#[test]
 fn a_tag_whose_held_record_cannot_be_read_stops_the_run_and_one_unread_says_why() {
     let held = signalled("signals = [\"release\", \"tag\"]\n");
     let world = World::default();
@@ -770,7 +797,7 @@ fn a_pushed_tag_that_is_a_dot_segment_is_never_asked_for() {
     assert!(
         refused
             .err
-            .contains("the tag \"..\" is empty or a dot segment, or holds one, which names nothing in a URL path, so it is not asked for"),
+            .contains("GitHub's release could not be read: it names nothing the forge has; check the names and ids the config gives"),
         "{}",
         refused.err
     );

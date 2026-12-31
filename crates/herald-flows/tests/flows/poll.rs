@@ -19,7 +19,7 @@ const RELEASES: &str = "/repos/nightworksio/php-mutation-gate/releases?per_page=
 const REPOSITORY: (&str, u16, &str) = (
     "/repos/nightworksio/php-mutation-gate",
     200,
-    r#"{"id":1,"name":"php-mutation-gate","visibility":"public"}"#,
+    r#"{"id":1,"name":"php-mutation-gate","full_name":"nightworksio/php-mutation-gate","html_url":"https://github.com/nightworksio/php-mutation-gate","visibility":"public"}"#,
 );
 const ETAG: (&str, &str) = ("etag", "W/\"2\"");
 const VERSIONS: &str = "/crates/gate/versions?per_page=30&sort=date";
@@ -748,11 +748,11 @@ fn a_poll_reads_as_many_as_the_source_s_page_and_remembers_as_many_as_it_says() 
         options.parse = Some(herald_core::Size(three.len() - 1));
     });
     let large = Script::answering(&[(paged, 200, &three), REPOSITORY]);
-    let Sweep::Stopped(Stop::Unreachable(reason)) = swept(&config, &healthy(), &large) else {
+    let Sweep::Stopped(Stop::Source(reason)) = swept(&config, &healthy(), &large) else {
         panic!("a releases answer past parse was read");
     };
     assert!(
-        reason.contains(&format!("larger than {} bytes", three.len() - 1)),
+        reason.contains(&format!("larger than the {} bytes", three.len() - 1)),
         "{reason}"
     );
 }

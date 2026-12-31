@@ -1,4 +1,5 @@
-//! An `Http` answering each request with the next scripted answer.
+//! An `Http` answering each request with the next scripted answer, a listing
+//! of releases with an `ETag` where the script gives it no header.
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
@@ -141,12 +142,15 @@ impl Http for Script {
                 body,
             ));
         }
-        let headers = self
+        let mut headers = self
             .heads
             .lock()
             .unwrap()
             .pop_front()
             .unwrap_or_else(|| self.headers.clone());
+        if status == 200 && headers.is_empty() && line.contains("/releases?") {
+            headers.push(("ETag".to_owned(), "\"r1\"".to_owned()));
+        }
         Ok(Response::new(status, Headers::received(headers), body).within(request.reads()))
     }
 }

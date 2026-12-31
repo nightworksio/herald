@@ -9,27 +9,29 @@ use std::sync::{Arc, Mutex, PoisonError};
 use herald_core::{
     Cursor, Draft, Duration, Event, Glob, KEEP_MEMBERS, Kind, Listed, Listing, Owner, PACKAGE,
     PACKAGE_TYPE, Polled, ProjectName, RELEASE_LINK, Sandbox, SecretRef, Selection, Signal, Size,
-    Visibility, api_url, path_of_names, prerelease_version, status, versioned,
+    Visibility, api_url, path_of_names, prerelease_version, versioned,
 };
 use herald_kinds::{
     Bound, Call, Credential, Expand, Expanded, Fault, Host, Job, Permit, Poll, Polling, Remembers,
     Source, SourceConfig, SourceKind, Unlisted, Unpolled, When,
 };
-use herald_ports::{Answered as _, Answering as _, Boxed};
+use herald_ports::Boxed;
 use herald_wire::{PARSE_LIMIT, Reading, SourceError};
 use jiff::{SignedDuration, Timestamp};
-use lunarlight_http::{DynHttp, Method, Request, Response};
-use lunarlight_secret::SecretText;
+use lunarlight_forge::{Judged, Package};
+use lunarlight_http::{DynHttp, Method, Validators};
 use serde::Deserialize;
 
+use crate::asked::not_found;
 use crate::declared::github::{PACKAGES_DOCUMENTED, PACKAGES_WHY};
-use crate::forge::{OWNER, authorized, whole};
+use crate::described::seen_by;
 use crate::options::{
-    MOST_PACKAGES, MOST_PACKAGES_ALLOWED, PackageVisibility, SourceOptions, registry_host,
+    CONTAINER, MOST_PACKAGES, MOST_PACKAGES_ALLOWED, PackageVisibility, SourceOptions,
+    registry_host,
 };
-use crate::owner::{GitHub, named, next};
 use crate::packages::container;
-use crate::paging::{Back, Before, Further, Held, Stamp, back, once};
+use crate::packages::versions::{Holder, every, published, whole};
+use crate::paging::once;
 use crate::{Forge, Token};
 
 /// A `ghcr` source's options in `herald.toml`.
@@ -354,33 +356,6 @@ impl SourceConfig for GhcrSource {
     }
 }
 
-/// A container image, as GitHub lists an owner's packages.
-#[derive(Deserialize)]
-struct Image {
-    id: u64,
-    name: String,
-    visibility: Option<String>,
-    repository: Option<GitHub>,
-}
-
-/// A version of an image, as GitHub lists it.
-#[derive(Deserialize)]
-struct Version {
-    html_url: Option<String>,
-    created_at: Timestamp,
-    metadata: Option<Metadata>,
-}
-
-#[derive(Deserialize)]
-struct Metadata {
-    container: Option<Tags>,
-}
-
-#[derive(Deserialize)]
-struct Tags {
-    tags: Vec<String>,
-}
-
 /// A GitHub owner's container images, each taken by the selection polled
 /// on its own.
 #[derive(Debug)]
@@ -414,37 +389,29 @@ impl Images {
         }
     }
 
-    /// The path under which GitHub serves the packages of the owner, as an
-    /// `owner`; or why its name names nothing.
-    fn base(&self, owner: Owner) -> Result<String, Unpolled> {
-        packages(&self.api, (owner, &self.owner))
-    }
-
-    fn get(&self, url: String) -> Request {
-        authorized(
-            Forge::GitHub,
-            Request::new(Method::Get, SecretText::plain(url)).at_most(self.options.reading().parse),
-            self.token.as_ref(),
-        )
+    /// The owner whose packages are asked for.
+    fn holder(&self) -> Holder<'_> {
+        Holder {
+            api: &self.api,
+            token: self.token.as_ref(),
+            login: &self.owner,
+        }
     }
 
     /// The image `image`, as a member, seen as `seen` says.
-    fn member_of(image: Image, seen: PackageVisibility) -> Listed {
-        let own = image
-            .visibility
-            .as_deref()
-            .map_or(Visibility::Private, named);
+    fn member_of(image: &Package, seen: PackageVisibility) -> Listed {
+        let own = image.visibility().map_or(Visibility::Private, seen_by);
         let linked = image
-            .repository
-            .map(|repository| Box::new(Listed::from(repository)));
+            .linked()
+            .map(|repository| Box::new(crate::owner::linked(repository)));
         let visibility = match (seen, &linked) {
             (PackageVisibility::Stricter, Some(repository)) => own.max(repository.visibility),
             _ => own,
         };
         Listed {
-            id: image.id.to_string(),
-            path: image.name.clone(),
-            name: image.name,
+            id: image.id().to_string(),
+            path: image.name().to_owned(),
+            name: image.name().to_owned(),
             topics: Vec::new(),
             properties: BTreeMap::new(),
             visibility,
@@ -463,62 +430,51 @@ impl Images {
     ) -> Result<Expanded, Unlisted> {
         let mut owner = known.map_or(Owner::Organization, |known| known.owner);
         let most = self.options.most_packages();
-        let page = Forge::GitHub.api().listed_page;
-        let mut listed = Vec::new();
-        let mut pages = Vec::new();
-        loop {
-            let number = pages.len() + 1;
-            let url = format!(
-                "{}?package_type=container&per_page={page}&page={number}",
-                self.base(owner).map_err(Unlisted::Failed)?
-            );
-            let answer = http
-                .answer(self.get(url))
+        let api = Forge::GitHub.api();
+        let limits = whole(
+            most.get(),
+            api.listed_page.get(),
+            self.options.reading().parse,
+        );
+        let listing = |owner| {
+            self.holder()
+                .owner(owner, limits)
+                .and_then(|owner| owner.packages(Some(CONTAINER)))
+        };
+        let mut read = every(http, api.packages, listing(owner))
+            .await
+            .map_err(Unlisted::Failed)?;
+        if read.is_none() && owner == Owner::Organization {
+            owner = Owner::User;
+            read = every(http, api.packages, listing(owner))
                 .await
-                .map_err(|error| Unlisted::Failed(Unpolled::unreachable(error)))?;
-            if answer.status == status::NOT_FOUND && number == 1 && owner == Owner::Organization {
-                owner = Owner::User;
-                continue;
-            }
-            crate::limited::answered(Forge::GitHub, Forge::GitHub.api().packages, &answer)
-                .map_err(failed)?;
-            let images: Vec<Image> = herald_wire::read(
-                Forge::GitHub.api().packages,
-                self.options.reading().parse,
-                answer.whole(),
-            )
-            .map_err(failed)?;
-            let more = next(&answer) && !images.is_empty();
-            pages.push(herald_wire::validators(&answer).etag);
-            let seen = self.options.package_visibility.unwrap_or_default();
-            listed.extend(images.into_iter().map(|image| Self::member_of(image, seen)));
-            if listed.len() > most.get() {
-                return Err(Unlisted::Over(format!(
-                    "{} lists more than {most} container images, most_packages; raise it, or narrow include and exclude",
-                    self.owner
-                )));
-            }
-            if !more {
-                break;
-            }
+                .map_err(Unlisted::Failed)?;
         }
+        let Some(read) = read else {
+            return Err(Unlisted::Failed(Unpolled::unread(not_found(api.packages))));
+        };
+        if !read.whole() {
+            return Err(Unlisted::Over(format!(
+                "{} lists more than {most} container images, most_packages; raise it, or narrow include and exclude",
+                self.owner
+            )));
+        }
+        let seen = self.options.package_visibility.unwrap_or_default();
         *self.kind.lock().unwrap_or_else(PoisonError::into_inner) = Some(owner);
         Ok(Expanded::Listed {
-            members: listed
-                .into_iter()
+            members: read
+                .items()
+                .iter()
+                .map(|image| Self::member_of(image, seen))
                 .filter(|image| self.selection.takes(image))
                 .collect(),
             owner,
-            pages,
+            pages: Vec::new(),
             file: None,
             missing: Vec::new(),
             notes: Vec::new(),
         })
     }
-}
-
-fn failed(error: SourceError) -> Unlisted {
-    Unlisted::Failed(Unpolled::unread(error))
 }
 
 impl Expand for Images {
@@ -637,73 +593,25 @@ struct ImageVersions {
     token: Option<Token>,
 }
 
-/// What a request names an image.
-const IMAGE: &str = "image";
-/// When GitHub lists a package version as made.
-const CREATED_AT: &str = "created_at";
-
-/// The path under which GitHub serves the packages of the owner `name`, as
-/// an `owner`; or why the name names nothing.
-fn packages(api: &str, (owner, name): (Owner, &str)) -> Result<String, Unpolled> {
-    let account = match owner {
-        Owner::Organization => "orgs",
-        Owner::User => "users",
-    };
-    Ok(format!("{api}/{account}/{}/packages", whole(name, OWNER)?))
-}
-
 impl ImageVersions {
-    /// Where the image's versions are listed under the packages of its
-    /// owner as an `owner`.
-    fn listing(&self, owner: Owner) -> Result<String, Unpolled> {
-        let base = packages(&self.api, (owner, &self.owner))?;
-        Ok(format!(
-            "{base}/container/{}/versions?per_page={}",
-            whole(&self.image, IMAGE)?,
-            self.reading.page
-        ))
-    }
-
-    /// The request for `url`, with the image's token.
-    fn get(&self, url: String) -> Request {
-        authorized(
-            Forge::GitHub,
-            Request::new(Method::Get, SecretText::plain(url)).at_most(self.reading.parse),
-            self.token.as_ref(),
-        )
-    }
-
-    fn request(&self, owner: Owner, cursor: Option<&Cursor>) -> Result<Request, Unpolled> {
-        Ok(self.get(self.listing(owner)?).conditional(
-            cursor.and_then(|cursor| cursor.etag.as_deref()),
-            cursor.and_then(|cursor| cursor.last_modified.as_deref()),
-        ))
-    }
-
     /// The versions `read` lists, the newest page of them and each made at
     /// or after `since`, when the newest the poll before read was made.
-    fn events(&self, read: &Back, since: Option<Timestamp>) -> Result<Polled, SourceError> {
+    fn events(
+        &self,
+        read: &lunarlight_http::Polled<Judged<Package>>,
+        since: Option<Timestamp>,
+    ) -> Result<Polled, Unpolled> {
         let what = Forge::GitHub.api().versions;
-        let mut versions: Vec<Version> = Vec::new();
-        for answer in read.pages() {
-            crate::limited::answered(Forge::GitHub, what, answer)?;
-            versions.extend(herald_wire::read::<Vec<Version>>(
-                what,
-                self.reading.parse,
-                answer.whole(),
-            )?);
+        let mut tagged = Vec::new();
+        for version in read.items().iter().map(Judged::item) {
+            let created = published(what, version)?;
+            tagged.extend(version.tags().iter().map(|tag| {
+                let url = version.url().map(ToOwned::to_owned);
+                (tag.clone(), url, created)
+            }));
         }
-        let mut found: Vec<(String, Option<String>, Timestamp)> = versions
+        let mut found: Vec<(String, Option<String>, Timestamp)> = tagged
             .into_iter()
-            .flat_map(|version| {
-                let tags = version
-                    .metadata
-                    .and_then(|metadata| metadata.container)
-                    .map(|container| container.tags)
-                    .unwrap_or_default();
-                tags.into_iter()
-                    .map(move |tag| (tag, version.html_url.clone(), version.created_at))
-            })
             .filter(|(tag, _, _)| !self.moving.iter().any(|glob| glob.matches(tag)))
             .collect();
         found.sort_by_key(|(_, _, created)| std::cmp::Reverse(*created));
@@ -715,8 +623,9 @@ impl ImageVersions {
                 *at < self.reading.page || since.is_some_and(|since| *created >= since)
             })
             .map(|(_, (tag, url, created))| self.event(&tag, url, created))
-            .collect::<Result<Vec<Event>, SourceError>>()?;
-        let kept = herald_wire::validators(read.first());
+            .collect::<Result<Vec<Event>, SourceError>>()
+            .map_err(Unpolled::unread)?;
+        let kept = herald_wire::kept(read.cursor().validators());
         Ok(Polled {
             events: once(events),
             etag: kept.etag,
@@ -724,7 +633,7 @@ impl ImageVersions {
             reached: newest
                 .map(|newest| BTreeMap::from([(Signal::Package.name().to_owned(), newest)]))
                 .unwrap_or_default(),
-            cut: read.cut,
+            cut: read.cut(),
             ..Polled::default()
         })
     }
@@ -742,7 +651,7 @@ impl ImageVersions {
         );
         attributes.insert(
             PACKAGE_TYPE.to_owned(),
-            herald_core::Attribute::Text("container".to_owned()),
+            herald_core::Attribute::Text(CONTAINER.to_owned()),
         );
         let draft = Draft {
             identity: container(&self.registry, (&self.owner, &self.image), tag)
@@ -783,48 +692,33 @@ impl Poll for ImageVersions {
         _: jiff::Timestamp,
     ) -> Boxed<'a, Result<Option<Polled>, Unpolled>> {
         Box::pin(async move {
-            let mut owner = self.first;
-            let mut request = self.request(owner, cursor)?;
-            let mut asked = request.url.expose().to_string();
-            let mut answer = http.answer(request).await.map_err(Unpolled::unreachable)?;
-            if let Some(fallback) = self.fallback.filter(|_| answer.status == status::NOT_FOUND) {
-                owner = fallback;
-                request = self.request(owner, cursor)?;
-                asked = request.url.expose().to_string();
-                answer = http.answer(request).await.map_err(Unpolled::unreachable)?;
-            }
-            if Forge::unchanged(&answer) {
-                return Ok(None);
-            }
             let since =
                 cursor.and_then(|cursor| cursor.reached.get(Signal::Package.name()).copied());
-            let url = self.listing(owner)?;
-            let numbered =
-                |number: usize| Ok::<_, Unpolled>(self.get(format!("{url}&page={number}")));
-            let weighed = |page: &Response| {
-                Held::dated(
-                    (Stamp::listed(CREATED_AT), self.reading.parse),
-                    page.whole(),
-                )
-            };
-            let further = Further {
-                forge: Forge::GitHub,
+            let validators = Validators::given(
+                cursor.and_then(|cursor| cursor.etag.as_deref()),
+                cursor.and_then(|cursor| cursor.last_modified.as_deref()),
+            );
+            let holder = Holder {
                 api: &self.api,
                 token: self.token.as_ref(),
-                what: Forge::GitHub.api().versions,
-                reading: self.reading,
+                login: &self.owner,
             };
-            let read = back(
-                &http,
-                further,
-                ((answer, asked), Before::Dated(since)),
-                &numbered,
-                &weighed,
-            )
-            .await?;
-            self.events(&read, since)
-                .map(Some)
-                .map_err(Unpolled::unread)
+            let mut read = None;
+            for account in std::iter::once(self.first).chain(self.fallback) {
+                let package = (account, CONTAINER, self.image.as_str());
+                read = holder
+                    .versions(&http, package, (validators.clone(), since), self.reading)
+                    .await?;
+                if read.is_some() {
+                    break;
+                }
+            }
+            let read =
+                read.ok_or_else(|| Unpolled::unread(not_found(Forge::GitHub.api().versions)))?;
+            if !read.changed() {
+                return Ok(None);
+            }
+            self.events(&read, since).map(Some)
         })
     }
 }

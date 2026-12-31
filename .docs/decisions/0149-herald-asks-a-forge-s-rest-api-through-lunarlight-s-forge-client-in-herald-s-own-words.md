@@ -1,6 +1,6 @@
 # ADR-0149: herald asks a forge's REST API through Lunarlight's forge client, in herald's own words
 
-**Status:** Accepted; decision 8 amended in place on 2026-12-28, as Lunarlight reads one tag; extends [ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md) to `lunarlight-forge`; narrows [ADR-0041](0041-an-owner-learns-of-its-repositories-by-push-and-reads-as-a-github-app.md) decision 3's `api`
+**Status:** Accepted; decision 8 amended in place on 2026-12-28, as Lunarlight reads one tag; decisions 13, 14 and 15 added on 2026-12-31; extends [ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md) to `lunarlight-forge`; narrows [ADR-0041](0041-an-owner-learns-of-its-repositories-by-push-and-reads-as-a-github-app.md) decision 3's `api`
 **Date:** 2026-12-26
 
 ## Context
@@ -77,6 +77,29 @@ Read at Lunarlight `ebc0f0bf6`:
     client.** The variables' names, what each holds, the lock and its
     abandonment, the token minted for a write and the advice a refusal gives
     stay herald's, and a record is kept as it was, byte for byte.
+13. **An owner's members are polled together by Lunarlight's batch, and
+    GitHub's tags listed by its poll.** A batch asks every member for what
+    any of them takes, and herald tells each member's releases and tags as
+    its own signals take them. Which members are asked in full, what is
+    new, and what an edit is stay herald's. GitHub's GraphQL listing names
+    each tag's message and time, so a tag is read on its own only where the
+    listing gives it no time.
+14. **A repository and its releases are read by Lunarlight's flows.** One
+    release by its tag, the listing by its poll, and the repository itself:
+    its name, its page, who may see it, its topics and properties, and its
+    owner, whose packages are listed. A GitLab project is announced by its
+    name and not its path. Which releases are announced, and that the
+    newest time read never goes back once a release is deleted, stay
+    herald's.
+15. **Packages and images are listed by Lunarlight's flows.** An owner's
+    packages and a package's versions on GitHub, and a project's packages,
+    images and image tags on GitLab. herald says GitHub lists a package's
+    versions newest first, as its documentation's examples do, so a poll
+    stops at one it had read. Which packages are announced, a tag that
+    moves, the identities and the most entries read stay herald's. An
+    owner's packages on Forgejo are listed by herald, which reads on until
+    the repository it polls has a page of them. Lunarlight owes a listing
+    stopped by its caller.
 
 ## Differences
 
@@ -103,6 +126,23 @@ Read at Lunarlight `ebc0f0bf6`:
 | A tag of GitHub that points at another tag's object | the first object read | followed to what it points at, its time and message the first object's |
 | A tag of GitHub that points at a blob or a tree | refused, "the tag points at a blob, not a commit or a tag object" | refused, "the tag v1 has no time" |
 | The registry named beside a GitHub Enterprise Server whose API is on a port | the host alone | the host and the port |
+| A member GitHub's batch refuses, as an organization that asks a token for SAML does | "names no repository for member 0; the token may not reach it" | "refuses acme/api: " and what GitHub said |
+| A part of a member GitHub could not answer, beside the rest of it | the rest read, the part taken as empty | the member refused with what GitHub said, and asked again the next poll |
+| An error of a GraphQL answer that is of no one member | the data beside it read | the batch refused with what the forge said |
+| A GraphQL answer with no data | "holds no data: " and the errors as JSON | "could not be read: the forge declined to do what was asked: " and what the forge said |
+| A GraphQL error saying "rate limit" with no header beside it | an answer that could not be read | a rate limit |
+| A tag GitHub names nothing it points at of | the member refused, "the tag v1 has no time" | left out |
+| A repository GitHub's listing of tags shows none of | "holds no tags: " and the errors as JSON | "was answered with 404" |
+| A releases listing or a release refused, by its status | the repository asked for next, and its refusal said where it was refused too | the listing's or the release's own refusal, and the repository not asked for |
+| A repository answered without its full name or its web page | read, without them | refused as not the JSON it should be |
+| A releases answer longer than `parse` | "could not be reached: ... larger than 4194304 bytes" | "is larger than the 4194304 bytes herald reads" |
+| A release's tag that is `.` or `..` | not asked, "the tag \"..\" is empty or a dot segment, or holds one" | not asked, "it names nothing the forge has; check the names and ids the config gives" |
+| A releases listing answered `304` where no `ETag` or date was kept | taken as unchanged | refused, "was answered with 304" |
+| A listing of an owner's packages, or of a project's images or their tags, whose next page is outside the API | asked for by its number | refused, "the listing's next page is outside the API it was asked of" |
+| A last page of packages, images or tags that is full and names no link | the listing's end | one more page asked for |
+| A GitHub package that names no `id` or type, or is linked to a repository that names no path | read | refused as not the JSON it should be |
+| A GitLab package that names no version | the listing refused | left out |
+| A GitLab project's images | listed | listed with how many tags each has, which GitLab counts |
 
 GitHub's documented answers hold every field the fifth row names. On
 2026-12-28 the listing's time was the tagger's for each of 20 annotated tags

@@ -58,6 +58,12 @@ impl SourceError {
         if let Some(limit) = error.most() {
             return Self::TooLarge { what, limit };
         }
+        if let (Kind::Declined, Some(said)) = (error.reason(), error.said()) {
+            return Self::Unreadable {
+                what,
+                reason: format!("{}: {}", Kind::Declined, said.as_str()),
+            };
+        }
         if let Some(status) = error.status() {
             return Self::Answered { what, status };
         }
@@ -97,5 +103,47 @@ impl ReadFailure for SourceError {
 
     fn rate_limited(&self) -> bool {
         matches!(self, Self::RateLimited { .. })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use herald_testing::ScriptedHttp;
+    use lunarlight_forge::{Forge, Limits, run};
+    use lunarlight_http::{Headers, Response};
+
+    use super::*;
+
+    #[test]
+    fn an_api_at_no_address_is_said_to_be_one() {
+        let error =
+            crate::api::at(Forge::GitHub, "not an address", None, Limits::new()).unwrap_err();
+        assert_eq!(error.reason(), Kind::BadUrl);
+        assert_eq!(
+            SourceError::of_forge("GitHub's releases", &error),
+            SourceError::Unreadable {
+                what: "GitHub's releases",
+                reason: UNADDRESSED.to_owned(),
+            }
+        );
+    }
+
+    #[test]
+    fn a_request_its_forge_declines_is_said_in_the_forge_s_own_words() {
+        let tags = crate::api::at(Forge::GitHub, "https://api.github.com", None, Limits::new())
+            .and_then(|api| api.repository("o/r"))
+            .unwrap()
+            .tags_newest_first();
+        let declined = br#"{"data": null, "errors": [{"message": "too complex"}]}"#;
+        let http = ScriptedHttp::new(vec![Response::new(200, Headers::new(), declined.to_vec())]);
+        let error = pollster::block_on(run(tags, &http)).unwrap_err();
+        let said = SourceError::of_forge("GitHub's tags", &error).to_string();
+        assert_eq!(
+            said,
+            format!(
+                "GitHub's tags could not be read: {}: too complex",
+                Kind::Declined
+            )
+        );
     }
 }
