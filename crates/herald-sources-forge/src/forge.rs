@@ -560,8 +560,6 @@ pub(crate) fn segments(path: &str) -> String {
         .join("/")
 }
 
-/// What a request names a tag.
-pub(crate) const TAG: &str = "tag";
 /// What a request names the repository it asks of.
 pub(crate) const REPOSITORY: &str = "repository's path";
 /// What a request names the owner it asks of.
@@ -779,6 +777,16 @@ impl Origin {
             .answer(most)
             .page(self.reading.page)
             .stop_outside();
+        self.within(token, limits)
+    }
+
+    /// The repository, asked with `token` through Lunarlight's client within
+    /// `limits`.
+    pub(crate) fn within(
+        &self,
+        token: Option<&Token>,
+        limits: Limits,
+    ) -> Result<lunarlight_forge::Repository, Error> {
         at(self.forge, &self.api, token, limits)?.repository(&self.repository)
     }
 }

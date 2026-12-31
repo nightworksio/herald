@@ -6,8 +6,7 @@ use serde_json::json;
 
 use super::*;
 
-pub(super) const PACKAGES: &str =
-    "/orgs/nightworksio/packages?package_type=container&per_page=100&page=1";
+pub(super) const PACKAGES: &str = "/orgs/nightworksio/packages?per_page=100&package_type=container";
 pub(super) const VERSIONS: &str =
     "/orgs/nightworksio/packages/container/gate-image/versions?per_page=30";
 const EVENTS: &str = "/orgs/nightworksio/events?per_page=100";
@@ -23,13 +22,13 @@ fn an_owner_following_its_events_polls_each_member_its_package_listing_names() {
         ]);
         options.package_types = Some(vec!["container".to_owned()]);
     });
-    let listed_packages = json!([{
+    let listed_packages = json!([{"id": 1, "package_type": "container",
         "name": "gate-image",
         "html_url": "https://github.com/orgs/nightworksio/packages/container/package/gate-image",
-        "repository": {"id": 2}
+        "repository": {"full_name": "O/r", "id": 2}
     }])
     .to_string();
-    let versions = json!([{
+    let versions = json!([{"id": 1,
         "name": "sha256:abc",
         "created_at": NOON.to_string(),
         "metadata": {"container": {"tags": ["v1"]}}
@@ -140,14 +139,14 @@ fn a_user_s_repository_lists_its_owner_s_packages_and_remembers_what_is_past_its
         "owner": {"login": "nightworksio", "type": "User"}
     })
     .to_string();
-    let linked = json!([{
+    let linked = json!([{"id": 1, "package_type": "container",
         "name": "gate",
         "html_url": "https://github.com/orgs/nightworksio/packages/container/package/gate",
-        "repository": {"id": 5}
+        "repository": {"full_name": "O/r", "id": 5}
     }])
     .to_string();
     let tagged = |tag: &str, at: Timestamp| {
-        json!({
+        json!({"id": 1,
             "name": format!("sha256:{tag}"),
             "created_at": at.to_string(),
             "metadata": {"container": {"tags": [tag]}}
@@ -161,7 +160,7 @@ fn a_user_s_repository_lists_its_owner_s_packages_and_remembers_what_is_past_its
     let script = Script::answering(&[
         ("/repos/nightworksio/php-mutation-gate", 200, &described),
         (
-            "/users/nightworksio/packages?package_type=container&per_page=100&page=1",
+            "/users/nightworksio/packages?per_page=100&package_type=container",
             200,
             &linked,
         ),
@@ -186,7 +185,7 @@ fn a_gitlab_project_lists_its_own_packages_of_one_type_or_several() {
         "path_with_namespace": "nightworksio/php-mutation-gate"
     })
     .to_string();
-    let listed = json!([{
+    let listed = json!([{"id": 1,
         "name": "gate",
         "version": "1.0.0",
         "package_type": "npm",
@@ -324,16 +323,16 @@ fn a_member_polled_through_graphql_whose_releases_and_packages_are_unchanged_is_
 }
 
 fn image(name: &str, visibility: Option<&str>, repository: u64) -> serde_json::Value {
-    json!({
+    json!({"id": 1, "package_type": "container",
         "name": name,
         "html_url": format!("https://github.com/orgs/nightworksio/packages/container/package/{name}"),
-        "repository": {"id": repository},
+        "repository": {"full_name": "O/r", "id": repository},
         "visibility": visibility
     })
 }
 
 pub(super) fn tagged(tag: &str) -> String {
-    json!([{
+    json!([{"id": 1,
         "name": "sha256:abc",
         "created_at": NOON.to_string(),
         "metadata": {"container": {"tags": [tag]}}
@@ -474,7 +473,7 @@ fn a_version_whose_page_is_no_web_address_stops_its_source() {
     })
     .to_string();
     let listed = json!([image("gate", Some("public"), 5)]).to_string();
-    let versions = json!([{
+    let versions = json!([{"id": 1,
         "name": "sha256:abc",
         "html_url": "not a page",
         "created_at": NOON.to_string(),
@@ -549,7 +548,7 @@ fn an_image_a_repository_s_package_signal_and_a_ghcr_source_both_see_is_announce
         "owner": {"login": "nightworksio", "type": "Organization"}
     })
     .to_string();
-    let listing = json!([{
+    let listing = json!([{"package_type": "container", 
         "id": 77,
         "name": "gate-image",
         "html_url": "https://github.com/orgs/nightworksio/packages/container/package/gate-image",
@@ -664,12 +663,14 @@ fn a_ghcr_image_announcing_as_an_unrelated_source_s_project_is_withheld() {
     let described = json!({
         "id": 5,
         "name": "php-mutation-gate",
+        "full_name": "nightworksio/php-mutation-gate",
+        "html_url": "https://github.com/nightworksio/php-mutation-gate",
         "visibility": "public",
         "private": false,
         "owner": {"login": "nightworksio", "type": "Organization"}
     })
     .to_string();
-    let listing = json!([{
+    let listing = json!([{"package_type": "container", 
         "id": 78,
         "name": "other-image",
         "visibility": "public",

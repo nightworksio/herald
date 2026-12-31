@@ -1,6 +1,6 @@
 use herald_kinds::declares;
 use herald_testing::{ScriptedHttp, undeclared, unwritten};
-use lunarlight_http::Headers;
+use lunarlight_http::{Headers, Response};
 use serde_json::{Value, json};
 
 use super::*;
@@ -55,6 +55,7 @@ fn image(id: u64, name: &str, visibility: &str, linked: Option<&str>) -> Value {
     json!({
         "id": id,
         "name": name,
+        "package_type": "container",
         "visibility": visibility,
         "repository": linked.map(|repository| json!({
             "id": 9,
@@ -68,6 +69,20 @@ fn image(id: u64, name: &str, visibility: &str, linked: Option<&str>) -> Value {
 
 fn listed(source: &Images, http: &ScriptedHttp) -> Result<Expanded, Unlisted> {
     pollster::block_on(source.listed(http, None))
+}
+
+/// The member the owner's listing makes of `image`.
+fn member(image: Value) -> Listed {
+    let source = images(&GhcrOptions {
+        visibility: Some(vec![
+            Visibility::Public,
+            Visibility::Internal,
+            Visibility::Private,
+        ]),
+        ..options()
+    });
+    let http = ScriptedHttp::new(vec![answer(200, &Value::Array(vec![image]))]);
+    members(listed(&source, &http).unwrap()).remove(0)
 }
 
 fn members(expanded: Expanded) -> Vec<Listed> {
@@ -239,7 +254,7 @@ fn an_owner_s_images_are_listed_page_by_page_an_organization_first_then_a_user()
             most: usize::MAX,
             headers: Headers::received(vec![(
                 "Link".to_owned(),
-                "<https://api.github.com/x?page=2>; rel=\"next\"".to_owned(),
+                "<https://api.github.com/users/nightworksio/packages?package_type=container&per_page=100&page=2>; rel=\"next\"".to_owned(),
             )]),
             ..answer(
                 200,
@@ -258,10 +273,10 @@ fn an_owner_s_images_are_listed_page_by_page_an_organization_first_then_a_user()
         ),
     ]);
     let expanded = listed(&source, &http).unwrap();
-    let Expanded::Listed { owner, pages, .. } = &expanded else {
+    let Expanded::Listed { owner, .. } = &expanded else {
         panic!("listed");
     };
-    assert_eq!((*owner, pages.len()), (Owner::User, 2));
+    assert_eq!(*owner, Owner::User);
     let taken = members(expanded);
     let names: Vec<&str> = taken.iter().map(|image| image.name.as_str()).collect();
     assert_eq!(names, ["herald", "lone"]);
@@ -271,12 +286,16 @@ fn an_owner_s_images_are_listed_page_by_page_an_organization_first_then_a_user()
         "nightworksio/herald"
     );
     assert_eq!(taken[1].linked, None);
-    let urls: Vec<String> = http.asked().into_iter().map(|(url, _)| url).collect();
+    let urls: Vec<String> = http
+        .requests()
+        .iter()
+        .map(|asked| asked.url.expose().to_string())
+        .collect();
     assert_eq!(
         urls,
         [
-            "https://api.github.com/orgs/nightworksio/packages?package_type=container&per_page=100&page=1",
-            "https://api.github.com/users/nightworksio/packages?package_type=container&per_page=100&page=1",
+            "https://api.github.com/orgs/nightworksio/packages?per_page=100&package_type=container",
+            "https://api.github.com/users/nightworksio/packages?per_page=100&package_type=container",
             "https://api.github.com/users/nightworksio/packages?package_type=container&per_page=100&page=2",
         ]
     );
@@ -289,7 +308,7 @@ fn an_owner_s_images_are_listed_page_by_page_an_organization_first_then_a_user()
         Some("Bearer [REDACTED:GITHUB_TOKEN]".to_owned())
     );
     assert_eq!(
-        undeclared(&http.called(), |method, path| declares(
+        undeclared(&http.called()[..2], |method, path| declares(
             GhcrKind::PERMITS,
             method,
             path
@@ -315,10 +334,10 @@ fn a_listing_over_most_packages_or_one_that_fails_lists_nothing() {
     let source = images(&options());
     assert_eq!(
         listed(&source, &ScriptedHttp::new(vec![answer(500, &json!({}))])).unwrap_err(),
-        failed(SourceError::Answered {
+        Unlisted::Failed(Unpolled::unread(SourceError::Answered {
             what: Forge::GitHub.api().packages,
             status: 500
-        })
+        }))
     );
     assert!(listed(&source, &ScriptedHttp::new(vec![answer(200, &json!({}))])).is_err());
     assert!(matches!(
@@ -343,17 +362,17 @@ fn a_listing_over_most_packages_or_one_that_fails_lists_nothing() {
     assert!(pollster::block_on(source.listed(&http, Some(&known))).is_err());
     assert_eq!(
         http.asked()[0].0,
-        "https://api.github.com/users/nightworksio/packages?package_type=container&per_page=100&page=1"
+        "https://api.github.com/users/nightworksio/packages?per_page=100&package_type=container"
     );
 }
 
 fn versions() -> Value {
     json!([
-        {"html_url": "https://github.com/v2", "created_at": "2026-01-02T00:00:00Z",
+        {"id": 1, "name": "sha256:0", "html_url": "https://github.com/v2", "created_at": "2026-01-02T00:00:00Z",
          "metadata": {"container": {"tags": ["v2.0.0-rc.1"]}}},
-        {"html_url": "https://github.com/v1", "created_at": "2026-01-01T00:00:00Z",
+        {"id": 1, "name": "sha256:0", "html_url": "https://github.com/v1", "created_at": "2026-01-01T00:00:00Z",
          "metadata": {"container": {"tags": ["v1.0.0", "latest"]}}},
-        {"created_at": "2025-12-31T00:00:00Z", "metadata": {}}
+        {"id": 1, "name": "sha256:0", "created_at": "2025-12-31T00:00:00Z", "metadata": {}}
     ])
 }
 
@@ -446,10 +465,7 @@ fn each_image_s_tags_are_announced_under_the_registry_s_identity_as_its_reposito
 #[test]
 fn an_image_polled_before_its_owner_is_listed_asks_an_organization_then_a_user() {
     let source = images(&options());
-    let member = Images::member_of(
-        serde_json::from_value(image(1, "a", "public", None)).unwrap(),
-        PackageVisibility::Stricter,
-    );
+    let member = member(image(1, "a", "public", None));
     let poll = source.member(&member);
     let http = ScriptedHttp::new(vec![answer(404, &json!({})), answer(304, &json!({}))]);
     let cursor = Cursor {
@@ -500,7 +516,7 @@ fn an_image_polled_before_its_owner_is_listed_asks_an_organization_then_a_user()
     ));
     let http = ScriptedHttp::new(vec![answer(
         200,
-        &json!([{"html_url": "not a web address", "created_at": "2026-01-01T00:00:00Z",
+        &json!([{"id": 1, "name": "sha256:0", "html_url": "not a web address", "created_at": "2026-01-01T00:00:00Z",
                  "metadata": {"container": {"tags": ["v1"]}}}]),
     )]);
     assert!(matches!(
@@ -573,10 +589,7 @@ fn a_public_image_of_a_private_repository_is_private_unless_the_image_decides() 
     let public_only = images(&options());
     let http = ScriptedHttp::new(vec![answer(200, &json!([linked]))]);
     assert_eq!(listed(&public_only, &http).unwrap().members().len(), 0);
-    let lone = Images::member_of(
-        serde_json::from_value(image(2, "b", "public", None)).unwrap(),
-        PackageVisibility::Stricter,
-    );
+    let lone = member(image(2, "b", "public", None));
     assert_eq!(lone.visibility, Visibility::Public);
     assert_ne!(
         images(&GhcrOptions {
@@ -651,17 +664,11 @@ fn a_ghcr_source_s_settings_and_answers_reach_what_it_announces() {
         .unwrap()
         .members();
     assert_eq!(taken.len(), 1);
-    let b = Images::member_of(
-        serde_json::from_value(image(2, "b", "public", None)).unwrap(),
-        PackageVisibility::Stricter,
-    );
+    let b = member(image(2, "b", "public", None));
     assert!(!exact.takes(&b));
     let mut linked = image(3, "c", "private", Some("herald"));
     linked["repository"]["custom_properties"] = json!({"team": "core"});
-    let private = Images::member_of(
-        serde_json::from_value(linked).unwrap(),
-        PackageVisibility::Stricter,
-    );
+    let private = member(linked);
     let origin = exact.origin(&private);
     assert_eq!(origin.visibility, Visibility::Private);
     assert_eq!(
@@ -711,11 +718,11 @@ fn an_image_s_newest_tags_within_its_page_are_read_whatever_order_github_answers
         ..answer(
             200,
             &json!([
-                {"created_at": "2026-01-01T00:00:00Z",
+                {"id": 1, "name": "sha256:0", "created_at": "2026-01-01T00:00:00Z",
                  "metadata": {"container": {"tags": ["v1.0.0"]}}},
-                {"created_at": "2026-03-01T00:00:00Z",
+                {"id": 1, "name": "sha256:0", "created_at": "2026-03-01T00:00:00Z",
                  "metadata": {"container": {"tags": ["v3.0.0", "sha256-c0ffee"]}}},
-                {"created_at": "2026-02-01T00:00:00Z",
+                {"id": 1, "name": "sha256:0", "created_at": "2026-02-01T00:00:00Z",
                  "metadata": {"container": {"tags": ["v2.0.0"]}}}
             ]),
         )
@@ -746,7 +753,8 @@ fn an_image_s_newest_tags_within_its_page_are_read_whatever_order_github_answers
     let failing = ScriptedHttp::new(vec![answer(500, &json!({"message": "down"}))]);
     assert!(polled(&poll, &failing, None).is_err());
     let unchanged = ScriptedHttp::new(vec![answer(304, &json!(null))]);
-    assert!(matches!(polled(&poll, &unchanged, None), Ok(None)));
+    let kept = Cursor::default().advanced(&found, 30);
+    assert!(matches!(polled(&poll, &unchanged, Some(&kept)), Ok(None)));
 }
 
 #[test]
@@ -786,7 +794,7 @@ fn every_path_ghcr_declares_is_in_its_code() {
 fn an_image_s_versions_are_read_back_by_their_link_until_a_page_holds_one_read_before() {
     let since = "2026-01-02T00:00:00Z";
     let version = |tag: &str, created: &str| {
-        json!({"html_url": format!("https://github.com/{tag}"), "created_at": created,
+        json!({"id": 1, "name": "sha256:0", "html_url": format!("https://github.com/{tag}"), "created_at": created,
                "metadata": {"container": {"tags": [tag]}}})
     };
     let first =
@@ -800,10 +808,7 @@ fn an_image_s_versions_are_read_back_by_their_link_until_a_page_holds_one_read_b
         )]),
         ..answer(200, &json!([version("v3", "2026-01-03T00:00:00Z")]))
     };
-    let member = Images::member_of(
-        serde_json::from_value(image(1, "a", "public", None)).unwrap(),
-        PackageVisibility::Stricter,
-    );
+    let member = member(image(1, "a", "public", None));
     let cursor = Cursor {
         reached: BTreeMap::from([(Signal::Package.name().to_owned(), since.parse().unwrap())]),
         ..Cursor::default()
@@ -817,7 +822,11 @@ fn an_image_s_versions_are_read_back_by_their_link_until_a_page_holds_one_read_b
     ]);
     let poll = images(&options()).member(&member);
     let found = polled(&poll, &http, Some(&cursor)).unwrap().unwrap();
-    let asked: Vec<String> = http.asked().into_iter().map(|(url, _)| url).collect();
+    let asked: Vec<String> = http
+        .requests()
+        .iter()
+        .map(|asked| asked.url.expose().to_string())
+        .collect();
     assert_eq!(asked, [first.to_owned(), second]);
     let identities: Vec<&str> = found
         .events
@@ -852,7 +861,7 @@ fn an_image_s_versions_are_read_back_by_their_link_until_a_page_holds_one_read_b
 fn a_full_page_of_an_image_s_versions_with_no_link_is_read_back_by_its_number() {
     let since = "2026-01-02T00:00:00Z";
     let version = |tag: String, created: &str| {
-        json!({"html_url": format!("https://github.com/{tag}"), "created_at": created,
+        json!({"id": 1, "name": "sha256:0", "html_url": format!("https://github.com/{tag}"), "created_at": created,
                "metadata": {"container": {"tags": [tag]}}})
     };
     let first =
@@ -860,10 +869,7 @@ fn a_full_page_of_an_image_s_versions_with_no_link_is_read_back_by_its_number() 
     let full: Vec<Value> = (3..33)
         .map(|minor| version(format!("v1.{minor}.0"), "2026-01-03T00:00:00Z"))
         .collect();
-    let member = Images::member_of(
-        serde_json::from_value(image(1, "a", "public", None)).unwrap(),
-        PackageVisibility::Stricter,
-    );
+    let member = member(image(1, "a", "public", None));
     let cursor = Cursor {
         reached: BTreeMap::from([(Signal::Package.name().to_owned(), since.parse().unwrap())]),
         ..Cursor::default()
@@ -874,7 +880,11 @@ fn a_full_page_of_an_image_s_versions_with_no_link_is_read_back_by_its_number() 
     ]);
     let poll = images(&options()).member(&member);
     let found = polled(&poll, &http, Some(&cursor)).unwrap().unwrap();
-    let asked: Vec<String> = http.asked().into_iter().map(|(url, _)| url).collect();
+    let asked: Vec<String> = http
+        .requests()
+        .iter()
+        .map(|asked| asked.url.expose().to_string())
+        .collect();
     assert_eq!(asked, [first.to_owned(), format!("{first}&page=2")]);
     assert!(!found.cut);
 }
@@ -883,7 +893,7 @@ fn a_full_page_of_an_image_s_versions_with_no_link_is_read_back_by_its_number() 
 fn an_image_announces_its_newest_page_and_each_tag_made_at_or_after_the_newest_the_poll_before_read()
  {
     let since = "2026-01-02T00:00:00Z";
-    let version = |tag: &str, created: &str| json!({"created_at": created, "metadata": {"container": {"tags": [tag]}}});
+    let version = |tag: &str, created: &str| json!({"id": 1, "name": "sha256:0", "created_at": created, "metadata": {"container": {"tags": [tag]}}});
     let listed = || {
         answer(
             200,
@@ -895,10 +905,7 @@ fn an_image_announces_its_newest_page_and_each_tag_made_at_or_after_the_newest_t
             ]),
         )
     };
-    let member = Images::member_of(
-        serde_json::from_value(image(1, "a", "public", None)).unwrap(),
-        PackageVisibility::Stricter,
-    );
+    let member = member(image(1, "a", "public", None));
     let poll = images(&GhcrOptions {
         page: NonZeroUsize::new(1),
         ..options()

@@ -27,6 +27,7 @@ use crate::{Forge, Origin, Token};
 mod gitlab;
 mod owners;
 mod pulls;
+pub(crate) mod versions;
 
 pub(crate) use owners::OwnerPackages;
 
@@ -242,6 +243,14 @@ fn host_of(page: Option<&str>, what: &str) -> Result<String, Unpolled> {
     page.and_then(Address::parse)
         .map(|address| address.host().to_owned())
         .ok_or_else(|| Unpolled::Unreadable(format!("{what} names no web page")))
+}
+
+/// The validators `held` keeps of a listing, as it is asked with.
+fn given(held: Option<&Validators>) -> lunarlight_http::Validators {
+    lunarlight_http::Validators::given(
+        held.and_then(|held| held.etag.as_deref()),
+        held.and_then(|held| held.last_modified.as_deref()),
+    )
 }
 
 /// Whether `cursor` has polled packages before.

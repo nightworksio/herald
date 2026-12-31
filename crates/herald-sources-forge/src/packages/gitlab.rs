@@ -3,18 +3,16 @@
 
 use herald_core::{Address, Cursor, Identity, Visibility};
 use herald_kinds::Unpolled;
-use herald_ports::Answered as _;
-use jiff::Timestamp;
-use lunarlight_http::{DynHttp, Response};
-use serde::Deserialize;
+use lunarlight_forge::{Error, ImageTag, Judged, List, Repository as Project, run};
+use lunarlight_http::DynHttp;
 
+use super::versions::{every, published, whole};
 use super::{
-    Asking, CONTAINER, Found, Packaged, container, host_of, packaged, reached, read, seen_packages,
+    Asking, CONTAINER, Found, Packaged, container, given, host_of, packaged, reached, seen_packages,
 };
 use crate::Forge;
-use crate::forge::{Checked, Repository, validators, whole};
-use crate::owner::next;
-use crate::paging::{Before, Further, Held, Stamp, back};
+use crate::asked::{found as asked, not_found, unasked};
+use crate::forge::Repository;
 
 /// The key of a project's listing of packages among the validators a
 /// cursor keeps by package.
@@ -25,40 +23,6 @@ const IMAGES: &str = "GitLab's container images";
 const TAGS: &str = "GitLab's image tags";
 /// What GitLab's answer of one image tag is called.
 const TAG: &str = "GitLab's image tag";
-/// When GitLab lists a package version as made.
-const CREATED_AT: &str = "created_at";
-
-/// A package version, as GitLab lists a project's.
-#[derive(Deserialize)]
-struct GitLabPackage {
-    name: String,
-    version: String,
-    package_type: String,
-    created_at: Timestamp,
-    #[serde(rename = "_links")]
-    links: Option<WebPath>,
-}
-
-#[derive(Deserialize)]
-struct WebPath {
-    web_path: Option<String>,
-}
-
-/// A container image, as GitLab lists a project's.
-#[derive(Deserialize)]
-struct GitLabImage {
-    id: u64,
-    name: String,
-}
-
-/// An image tag, as GitLab lists and describes it.
-#[derive(Deserialize)]
-struct GitLabTag {
-    name: String,
-    location: String,
-    created_at: Option<Timestamp>,
-}
-
 impl Asking<'_> {
     /// The newest versions of the packages and container images GitLab
     /// lists for the project `repository`, at `path` on the forge, each
@@ -74,165 +38,126 @@ impl Asking<'_> {
         let page = repository.page.as_deref();
         let host = host_of(page, api.repository)?;
         let owner = path.rsplit_once('/').map_or(path, |(owner, _)| owner);
-        let checked = self.origin.checked()?;
         let mut versions = Vec::new();
         if self.packaging.only_type() != Some(CONTAINER) {
-            let only = self
-                .packaging
-                .only_type()
-                .map_or_else(String::new, |kind| format!("&package_type={kind}"));
-            let held = cursor.and_then(|cursor| cursor.packages.get(LISTING));
-            let listing = format!(
-                "/packages?order_by={CREATED_AT}&sort=desc&per_page={}{only}",
-                self.origin.reading().page
+            let refused = |error: Error| Unpolled::from(unasked(api.packages, &error));
+            let reading = self.origin.reading();
+            let before = lunarlight_http::Cursor::new(
+                given(cursor.and_then(|cursor| cursor.packages.get(LISTING))),
+                reached(cursor),
+                Vec::new(),
             );
-            let request = checked.get(&listing, self.token).conditional(
-                held.and_then(|held| held.etag.as_deref()),
-                held.and_then(|held| held.last_modified.as_deref()),
+            let listing = self
+                .origin
+                .asked(self.token, reading.parse)
+                .and_then(|project| project.packages(self.packaging.only_type()))
+                .map_err(refused)?;
+            let read = run(listing.read_back(before, reading.pages).every(), http)
+                .await
+                .map_err(refused)?
+                .ok_or_else(|| Unpolled::unread(not_found(api.packages)))?;
+            found.validators.insert(
+                LISTING.to_owned(),
+                herald_wire::kept(read.cursor().validators()),
             );
-            let url = request.url.expose().to_string();
-            let answer = self.ask(http, request).await?;
-            if let Some(held) = held.filter(|_| Forge::unchanged(&answer)) {
-                found.validators.insert(LISTING.to_owned(), held.clone());
-            } else {
-                found
-                    .validators
-                    .insert(LISTING.to_owned(), validators(&answer));
-                let since = reached(cursor);
-                let parse = self.origin.reading().parse;
-                let numbered = |number: usize| {
-                    Ok::<_, Unpolled>(checked.get(&format!("{listing}&page={number}"), self.token))
+            found.cut |= read.cut();
+            let origin = page
+                .and_then(Address::parse)
+                .map(|address| address.origin())
+                .unwrap_or_default();
+            for package in read.items().iter().map(Judged::item) {
+                let (kind, name) = (package.kind(), package.name());
+                let Some(version) = package
+                    .version()
+                    .filter(|_| self.packaging.takes_type(kind) && self.packaging.takes(name))
+                else {
+                    continue;
                 };
-                let weighed =
-                    |page: &Response| Held::dated((Stamp::listed(CREATED_AT), parse), page.whole());
-                let further = Further::of(self.origin, self.token, api.packages);
-                let pages = back(
-                    http,
-                    further,
-                    ((answer, url), Before::Dated(since)),
-                    &numbered,
-                    &weighed,
-                )
-                .await?;
-                found.cut |= pages.cut;
-                let mut listed: Vec<GitLabPackage> = Vec::new();
-                for page in pages.pages() {
-                    listed.extend(read::<Vec<GitLabPackage>>(self.origin, api.packages, page)?);
-                }
-                let origin = page
-                    .and_then(Address::parse)
-                    .map(|address| address.origin())
-                    .unwrap_or_default();
-                versions.extend(
-                    listed
-                        .into_iter()
-                        .filter(|package| {
-                            self.packaging.takes_type(&package.package_type)
-                                && self.packaging.takes(&package.name)
-                        })
-                        .map(|package| Found {
-                            identity: packaged(
-                                &host,
-                                (&package.package_type, owner, &package.name),
-                                &package.version,
-                            ),
-                            url: package
-                                .links
-                                .and_then(|links| links.web_path)
-                                .map(|path| format!("{origin}{path}")),
-                            package: package.name,
-                            kind: package.package_type,
-                            version: package.version,
-                            published: package.created_at,
-                            visibility,
-                        }),
-                );
+                versions.push(Found {
+                    identity: packaged(&host, (kind, owner, name), version),
+                    package: name.to_owned(),
+                    kind: kind.to_owned(),
+                    version: version.to_owned(),
+                    url: package.url().map(|path| format!("{origin}{path}")),
+                    published: published(api.packages, package)?,
+                    visibility,
+                });
             }
         }
         if self.packaging.takes_type(CONTAINER) {
             versions.extend(
-                self.images(
-                    (http, &checked),
-                    (repository, path, visibility),
-                    cursor,
-                    found,
-                )
-                .await?,
+                self.images(http, (repository, path, visibility), cursor, found)
+                    .await?,
             );
         }
         Ok(versions)
     }
 
-    /// Each entry of the pages GitLab answers for `path` under the project
-    /// `checked`, as many as the source reads.
-    async fn pages<T: serde::de::DeserializeOwned>(
+    /// Every item of the listing of `what` that `project`'s registry keeps,
+    /// as many as the source reads, `listed` counting them all.
+    async fn registered<T: Send>(
         &self,
-        (http, checked): (&(dyn DynHttp + '_), &Checked<'_>),
-        (what, path): (&'static str, &str),
+        http: &(dyn DynHttp + '_),
+        (what, asked): (&'static str, Result<List<T>, Error>),
         listed: &mut usize,
     ) -> Result<Vec<T>, Unpolled> {
-        let mut entries = Vec::new();
-        let mut number = 1;
-        loop {
-            let asked = format!(
-                "{path}?per_page={}&page={number}",
-                self.packaging.listed_page
-            );
-            let answer = self.ask(http, checked.get(&asked, self.token)).await?;
-            let page: Vec<T> = read(self.origin, what, &answer)?;
-            *listed += page.len();
-            if *listed > self.packaging.most.get() {
-                return Err(self.over(what));
-            }
-            let more = next(&answer) && !page.is_empty();
-            entries.extend(page);
-            if !more {
-                return Ok(entries);
-            }
-            number += 1;
+        let read = every(http, what, asked)
+            .await?
+            .ok_or_else(|| Unpolled::unread(not_found(what)))?;
+        *listed = listed.saturating_add(read.items().len());
+        if !read.whole() || *listed > self.packaging.most.get() {
+            return Err(self.over(what));
         }
+        Ok(read.into_items())
+    }
+
+    /// The project, each listing of its registry read whole.
+    fn project(&self) -> Result<Project, Error> {
+        let limits = whole(
+            self.packaging.most.get(),
+            self.packaging.listed_page.get(),
+            self.origin.reading().parse,
+        );
+        self.origin.within(self.token, limits)
     }
 
     /// The tags of the container images GitLab lists for the project
-    /// `repository`, asked under its `checked` base, seen as `visibility`
-    /// lets them be: each unseen one read
+    /// `repository`, seen as `visibility` lets them be: each unseen one read
     /// in full where the source has seen packages before, and remembered
     /// unread where it has not.
     async fn images(
         &self,
-        (http, checked): (&(dyn DynHttp + '_), &Checked<'_>),
+        http: &(dyn DynHttp + '_),
         (repository, path, visibility): (&Repository, &str, Visibility),
         cursor: Option<&Cursor>,
         found: &mut Packaged,
     ) -> Result<Vec<Found>, Unpolled> {
         let mut listed = 0;
-        let images: Vec<GitLabImage> = self
-            .pages(
-                (http, checked),
-                (IMAGES, "/registry/repositories"),
-                &mut listed,
-            )
+        let project = self
+            .project()
+            .map_err(|error| Unpolled::from(unasked(IMAGES, &error)))?;
+        let images = self
+            .registered(http, (IMAGES, project.images()), &mut listed)
             .await?;
         let page = repository.page.as_deref().unwrap_or_default();
         let mut versions = Vec::new();
         for image in images {
-            let name = if image.name.is_empty() {
+            let name = if image.name().is_empty() {
                 path.to_owned()
             } else {
-                format!("{path}/{}", image.name)
+                format!("{path}/{}", image.name())
             };
             if !self.packaging.takes(&name) {
                 continue;
             }
-            let base = format!("/registry/repositories/{}/tags", image.id);
-            let tags: Vec<GitLabTag> = self
-                .pages((http, checked), (TAGS, &base), &mut listed)
+            let tags: Vec<ImageTag> = self
+                .registered(http, (TAGS, project.image_tags(image.id())), &mut listed)
                 .await?;
             for tag in tags
                 .into_iter()
-                .filter(|tag| !self.packaging.moves(&tag.name))
+                .filter(|tag| !self.packaging.moves(tag.name()))
             {
-                let identity = self.located(&tag.location, &tag.name);
+                let identity = self.located(tag.location(), tag.name());
                 if cursor.is_some_and(|cursor| cursor.seen.contains(&identity)) {
                     found.listed.push(identity);
                     continue;
@@ -241,21 +166,19 @@ impl Asking<'_> {
                     found.unread.push(identity);
                     continue;
                 }
-                let tagged = format!("{base}/{}", whole(&tag.name, crate::forge::TAG)?);
-                let answer = self.ask(http, checked.get(&tagged, self.token)).await?;
-                let read: GitLabTag = read(self.origin, TAG, &answer)?;
-                let published = read.created_at.ok_or_else(|| {
-                    Unpolled::Unreadable(format!("{TAG} {} has no creation time", tag.name))
+                let read = asked(http, TAG, project.image_tag(image.id(), tag.name())).await?;
+                let published = read.created().ok_or_else(|| {
+                    Unpolled::Unreadable(format!("{TAG} {} has no creation time", tag.name()))
                 })?;
                 versions.push(Found {
                     identity,
                     package: name.clone(),
                     kind: CONTAINER.to_owned(),
-                    version: tag.name,
+                    version: tag.name().to_owned(),
                     url: Some(format!(
                         "{}/container_registry/{}",
                         page.trim_end_matches('/'),
-                        image.id
+                        image.id()
                     )),
                     published,
                     visibility,

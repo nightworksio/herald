@@ -54,7 +54,7 @@ fn identities(polled: &Result<Option<Polled>, Unpolled>) -> Vec<String> {
 
 fn forgejo_version(name: &str, version: &str, repository: u64) -> Value {
     json!({
-        "repository": {"id": repository},
+        "repository": {"full_name": "O/r", "id": repository},
         "type": "npm",
         "name": name,
         "version": version,
@@ -83,8 +83,8 @@ fn an_owner_reads_its_packages_once_a_round_only_where_a_member_announces_them()
     let http = ScriptedHttp::new(vec![answer(
         200,
         &json!([
-            {"name": "herald", "html_url": "https://github.com/herald", "repository": {"id": 9}},
-            {"name": "loose", "html_url": "https://github.com/loose"}
+            {"id": 1, "package_type": "container", "name": "herald", "html_url": "https://github.com/herald", "repository": {"full_name": "O/r", "id": 9}},
+            {"id": 2, "package_type": "container", "name": "loose", "html_url": "https://github.com/loose"}
         ]),
         "",
         false,
@@ -96,7 +96,7 @@ fn an_owner_reads_its_packages_once_a_round_only_where_a_member_announces_them()
     );
     assert_eq!(
         http.asked()[0].0,
-        "https://api.github.com/users/lemonfiber/packages?package_type=container&per_page=100&page=1"
+        "https://api.github.com/users/lemonfiber/packages?per_page=100&package_type=container"
     );
     let failing = ScriptedHttp::new(vec![answer(403, &json!({}), "", false)]);
     assert!(
@@ -109,7 +109,7 @@ fn an_owner_reads_its_packages_once_a_round_only_where_a_member_announces_them()
     );
     assert_eq!(
         failing.asked()[0].0,
-        "https://api.github.com/orgs/lemonfiber/packages?package_type=container&per_page=100&page=1"
+        "https://api.github.com/orgs/lemonfiber/packages?per_page=100&package_type=container"
     );
 }
 
@@ -236,7 +236,7 @@ fn a_member_polled_through_graphql_takes_its_packages_from_the_owner_s_listing()
     let source = graphql_owner();
     let listing = ScriptedHttp::new(vec![answer(
         200,
-        &json!([{"name": "cli", "html_url": "https://github.com/cli", "repository": {"id": 9}}]),
+        &json!([{"id": 1, "package_type": "container", "name": "cli", "html_url": "https://github.com/cli", "repository": {"full_name": "O/r", "id": 9}}]),
         "",
         false,
     )]);
@@ -244,7 +244,7 @@ fn a_member_polled_through_graphql_takes_its_packages_from_the_owner_s_listing()
     let versions = || {
         answer(
             200,
-            &json!([{
+            &json!([{"id": 1,
                 "name": "sha256:abc",
                 "created_at": "2026-11-02T12:00:00Z",
                 "metadata": {"container": {"tags": ["v1.1"]}}

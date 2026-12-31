@@ -223,7 +223,7 @@ fn an_image_a_repository_s_package_signal_and_an_oci_source_on_ghcr_both_see_is_
         "owner": {"login": "nightworksio", "type": "Organization"}
     })
     .to_string();
-    let listing = json!([{
+    let listing = json!([{"package_type": "container", 
         "id": 77,
         "name": "gate-image",
         "html_url": "https://github.com/orgs/nightworksio/packages/container/package/gate-image",

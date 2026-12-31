@@ -90,7 +90,11 @@ fn identities(polled: &Polled) -> Vec<&str> {
 }
 
 fn urls(http: &ScriptedHttp) -> Vec<String> {
-    let urls: Vec<String> = http.asked().into_iter().map(|(url, _)| url).collect();
+    let urls: Vec<String> = http
+        .requests()
+        .iter()
+        .map(|asked| asked.url.expose().to_string())
+        .collect();
     assert_eq!(crate::declared::unknown(&urls), Vec::<String>::new());
     urls
 }
@@ -117,15 +121,15 @@ fn github_repository(kind: &str) -> Response {
 }
 
 fn github_package(name: &str, repository: Option<u64>) -> Value {
-    json!({
+    json!({"id": 1, "package_type": "container",
         "name": name,
         "html_url": format!("https://github.com/orgs/O/packages/container/package/{name}"),
-        "repository": repository.map(|id| json!({"id": id}))
+        "repository": repository.map(|id| json!({"full_name": "O/r", "id": id}))
     })
 }
 
 fn container_version(tags: &[&str], created: &str) -> Value {
-    json!({
+    json!({"id": 1,
         "name": "sha256:abc",
         "html_url": "https://github.com/orgs/O/packages/container/herald/1",
         "created_at": created,
@@ -152,7 +156,7 @@ fn a_github_repository_announces_each_tag_of_its_linked_images_and_each_npm_vers
             github_package("loose", None)
         ])),
         answer(
-            &json!([{
+            &json!([{"id": 1,
                 "name": "1.2.0",
                 "html_url": "https://github.com/O/r/pkgs/npm/cli",
                 "created_at": "2026-01-03T00:00:00Z"
@@ -163,8 +167,8 @@ fn a_github_repository_announces_each_tag_of_its_linked_images_and_each_npm_vers
             &json!([
                 container_version(&["v1.1.0-rc.1"], "2026-01-02T00:00:00Z"),
                 container_version(&["v1.0.0", "latest"], "2026-01-01T00:00:00Z"),
-                json!({"name": "sha256:def", "created_at": "2025-12-31T00:00:00Z", "metadata": {"container": {"tags": []}}}),
-                json!({"name": "sha256:fed", "created_at": "2025-12-30T00:00:00Z"})
+                json!({"id": 1, "name": "sha256:def", "created_at": "2025-12-31T00:00:00Z", "metadata": {"container": {"tags": []}}}),
+                json!({"id": 1, "name": "sha256:fed", "created_at": "2025-12-30T00:00:00Z"})
             ]),
             &[("ETag", "\"herald\"")],
         ),
@@ -200,8 +204,8 @@ fn a_github_repository_announces_each_tag_of_its_linked_images_and_each_npm_vers
         urls(&http),
         [
             "https://api.github.com/repos/o/r",
-            "https://api.github.com/orgs/O/packages?package_type=npm&per_page=100&page=1",
-            "https://api.github.com/orgs/O/packages?package_type=container&per_page=100&page=1",
+            "https://api.github.com/orgs/O/packages?per_page=100&package_type=npm",
+            "https://api.github.com/orgs/O/packages?per_page=100&package_type=container",
             "https://api.github.com/orgs/O/packages/npm/cli/versions?per_page=30",
             "https://api.github.com/orgs/O/packages/container/Herald/versions?per_page=30",
         ]
@@ -228,7 +232,10 @@ fn a_github_user_s_packages_are_listed_page_by_page_within_the_most_listed() {
         most_packages: std::num::NonZeroUsize::new(3),
         ..SourceOptions::default()
     };
-    let next = [("Link", "<https://api.github.com/next>; rel=\"next\"")];
+    let next = [(
+        "Link",
+        "<https://api.github.com/users/O/packages?package_type=container&per_page=100&page=2>; rel=\"next\"",
+    )];
     let http = ScriptedHttp::new(vec![
         github_repository("User"),
         answer(
@@ -252,7 +259,7 @@ fn a_github_user_s_packages_are_listed_page_by_page_within_the_most_listed() {
     assert_eq!(
         urls(&http)[1..3],
         [
-            "https://api.github.com/users/O/packages?package_type=container&per_page=100&page=1",
+            "https://api.github.com/users/O/packages?per_page=100&package_type=container",
             "https://api.github.com/users/O/packages?package_type=container&per_page=100&page=2",
         ]
     );
@@ -446,26 +453,28 @@ fn a_gitlab_project_announces_its_packages_and_each_unseen_tag_of_its_images() {
         gitlab_project(),
         answer(
             &json!([
-                {"name": "@g/cli", "version": "2.0.0", "package_type": "npm", "created_at": "2026-01-04T00:00:00Z", "_links": {"web_path": "/g/s/r/-/packages/9"}},
-                {"name": "lib", "version": "1.0.0", "package_type": "pypi", "created_at": "2026-01-03T00:00:00Z"},
-                {"name": "skipped", "version": "1.0.0", "package_type": "npm", "created_at": "2026-01-02T00:00:00Z"}
+                {"id": 1, "name": "@g/cli", "version": "2.0.0", "package_type": "npm", "created_at": "2026-01-04T00:00:00Z", "_links": {"web_path": "/g/s/r/-/packages/9"}},
+                {"id": 1, "name": "lib", "version": "1.0.0", "package_type": "pypi", "created_at": "2026-01-03T00:00:00Z"},
+                {"id": 1, "name": "skipped", "version": "1.0.0", "package_type": "npm", "created_at": "2026-01-02T00:00:00Z"}
             ]),
             &[("ETag", "\"listing\"")],
         ),
         ok(
-            &json!([{"id": 3, "name": ""}, {"id": 4, "name": "tools"}, {"id": 5, "name": "unwanted"}]),
+            &json!([{"path": "g/s/r", "location": "registry.gitlab.example/g/s/r", "id": 3, "name": ""}, {"path": "g/s/r/tools", "location": "registry.gitlab.example/g/s/r/tools", "id": 4, "name": "tools"}, {"path": "g/s/r/unwanted", "location": "registry.gitlab.example/g/s/r/unwanted", "id": 5, "name": "unwanted"}]),
         ),
         ok(&json!([
-            {"name": "v1", "location": "registry.gitlab.example/g/s/r:v1"},
-            {"name": "v2", "location": "registry.gitlab.example/g/s/r:v2"},
-            {"name": "latest", "location": "registry.gitlab.example/g/s/r:latest"}
+            {"path": "g/s/r:v1", "name": "v1", "location": "registry.gitlab.example/g/s/r:v1"},
+            {"path": "g/s/r:v2", "name": "v2", "location": "registry.gitlab.example/g/s/r:v2"},
+            {"path": "g/s/r:latest", "name": "latest", "location": "registry.gitlab.example/g/s/r:latest"}
         ])),
         ok(
-            &json!({"name": "v2", "location": "registry.gitlab.example/g/s/r:v2", "created_at": "2026-01-05T00:00:00Z"}),
+            &json!({"path": "g/s/r:v2", "name": "v2", "location": "registry.gitlab.example/g/s/r:v2", "created_at": "2026-01-05T00:00:00Z"}),
         ),
-        ok(&json!([{"name": "v9", "location": "registry.gitlab.example/g/s/r/tools:v9"}])),
         ok(
-            &json!({"name": "v9", "location": "registry.gitlab.example/g/s/r/tools:v9", "created_at": "2026-01-01T00:00:00Z"}),
+            &json!([{"path": "g/s/r/tools:v9", "name": "v9", "location": "registry.gitlab.example/g/s/r/tools:v9"}]),
+        ),
+        ok(
+            &json!({"path": "g/s/r/tools:v9", "name": "v9", "location": "registry.gitlab.example/g/s/r/tools:v9", "created_at": "2026-01-01T00:00:00Z"}),
         ),
     ]);
     let chosen = SourceOptions {
@@ -503,10 +512,10 @@ fn a_gitlab_project_announces_its_packages_and_each_unseen_tag_of_its_images() {
         [
             "https://forge.example/api/projects/o%2Fr",
             "https://forge.example/api/projects/o%2Fr/packages?order_by=created_at&sort=desc&per_page=30",
-            "https://forge.example/api/projects/o%2Fr/registry/repositories?per_page=100&page=1",
-            "https://forge.example/api/projects/o%2Fr/registry/repositories/3/tags?per_page=100&page=1",
+            "https://forge.example/api/projects/o%2Fr/registry/repositories?tags_count=true&per_page=100",
+            "https://forge.example/api/projects/o%2Fr/registry/repositories/3/tags?per_page=100",
             "https://forge.example/api/projects/o%2Fr/registry/repositories/3/tags/v2",
-            "https://forge.example/api/projects/o%2Fr/registry/repositories/4/tags?per_page=100&page=1",
+            "https://forge.example/api/projects/o%2Fr/registry/repositories/4/tags?per_page=100",
             "https://forge.example/api/projects/o%2Fr/registry/repositories/4/tags/v9",
         ]
     );
@@ -549,8 +558,12 @@ fn a_gitlab_listing_unchanged_keeps_its_validators_and_images_unread_wait_for_a_
     };
     let http = ScriptedHttp::new(vec![
         gitlab_project(),
-        ok(&json!([{"id": 3, "name": ""}])),
-        ok(&json!([{"name": "v1", "location": "registry.gitlab.example/g/s/r:v1"}])),
+        ok(
+            &json!([{"path": "g/s/r", "location": "registry.gitlab.example/g/s/r", "id": 3, "name": ""}]),
+        ),
+        ok(
+            &json!([{"path": "g/s/r:v1", "name": "v1", "location": "registry.gitlab.example/g/s/r:v1"}]),
+        ),
     ]);
     let found = polled(&releases(Forge::GitLab, images), &http, None)
         .unwrap()
@@ -563,9 +576,15 @@ fn a_gitlab_listing_unchanged_keeps_its_validators_and_images_unread_wait_for_a_
 fn a_gitlab_tag_with_no_time_polls_nothing() {
     let http = ScriptedHttp::new(vec![
         gitlab_project(),
-        ok(&json!([{"id": 3, "name": ""}])),
-        ok(&json!([{"name": "v1", "location": "registry.gitlab.example/g/s/r:v1"}])),
-        ok(&json!({"name": "v1", "location": "registry.gitlab.example/g/s/r:v1"})),
+        ok(
+            &json!([{"path": "g/s/r", "location": "registry.gitlab.example/g/s/r", "id": 3, "name": ""}]),
+        ),
+        ok(
+            &json!([{"path": "g/s/r:v1", "name": "v1", "location": "registry.gitlab.example/g/s/r:v1"}]),
+        ),
+        ok(
+            &json!({"path": "g/s/r:v1", "name": "v1", "location": "registry.gitlab.example/g/s/r:v1"}),
+        ),
     ]);
     let images = SourceOptions {
         package_types: Some(vec!["container".to_owned()]),
@@ -585,7 +604,7 @@ fn a_gitlab_tag_with_no_time_polls_nothing() {
 
 fn forgejo_package(kind: &str, (name, version): (&str, &str), repository: Option<u64>) -> Value {
     json!({
-        "repository": repository.map(|id| json!({"id": id})),
+        "repository": repository.map(|id| json!({"full_name": "O/r", "id": id})),
         "type": kind,
         "name": name,
         "version": version,
@@ -691,11 +710,19 @@ fn a_gitlab_project_s_images_are_listed_page_by_page_within_the_most_listed() {
         most_packages: std::num::NonZeroUsize::new(most),
         ..SourceOptions::default()
     };
-    let next = [("Link", "<https://forge.example/next>; rel=\"next\"")];
+    let next = [(
+        "Link",
+        "<https://forge.example/api/projects/o%2Fr/registry/repositories?per_page=100&page=2>; rel=\"next\"",
+    )];
     let http = ScriptedHttp::new(vec![
         gitlab_project(),
-        answer(&json!([{"id": 3, "name": ""}]), &next),
-        ok(&json!([{"id": 4, "name": "tools"}])),
+        answer(
+            &json!([{"path": "g/s/r", "location": "registry.gitlab.example/g/s/r", "id": 3, "name": ""}]),
+            &next,
+        ),
+        ok(
+            &json!([{"path": "g/s/r/tools", "location": "registry.gitlab.example/g/s/r/tools", "id": 4, "name": "tools"}]),
+        ),
         ok(&json!([])),
         ok(&json!([])),
     ]);
@@ -710,14 +737,14 @@ fn a_gitlab_project_s_images_are_listed_page_by_page_within_the_most_listed() {
     assert_eq!(
         urls(&http)[1..3],
         [
-            "https://forge.example/api/projects/o%2Fr/registry/repositories?per_page=100&page=1",
+            "https://forge.example/api/projects/o%2Fr/registry/repositories?tags_count=true&per_page=100",
             "https://forge.example/api/projects/o%2Fr/registry/repositories?per_page=100&page=2",
         ]
     );
     let over = ScriptedHttp::new(vec![
         gitlab_project(),
         answer(
-            &json!([{"id": 3, "name": ""}, {"id": 4, "name": "tools"}]),
+            &json!([{"path": "g/s/r", "location": "registry.gitlab.example/g/s/r", "id": 3, "name": ""}, {"path": "g/s/r/tools", "location": "registry.gitlab.example/g/s/r/tools", "id": 4, "name": "tools"}]),
             &next,
         ),
     ]);
@@ -852,7 +879,7 @@ fn each_package_is_seen_as_the_stricter_of_its_own_and_its_repository_s_visibili
         let http = ScriptedHttp::new(vec![
             ok(&described),
             ok(
-                &json!([{"name": "cli", "version": "1.0.0", "package_type": "npm", "created_at": "2026-01-01T00:00:00Z"}]),
+                &json!([{"id": 1, "name": "cli", "version": "1.0.0", "package_type": "npm", "created_at": "2026-01-01T00:00:00Z"}]),
             ),
         ]);
         let only_npm = SourceOptions {
@@ -953,22 +980,6 @@ fn a_version_whose_page_is_no_web_address_polls_nothing() {
     assert!(matches!(
         polled(&releases(Forge::GitHub, chosen), &http, None),
         Err(Unpolled::Unreadable(reason)) if reason.starts_with("GitHub's package versions")
-    ));
-}
-
-#[test]
-fn a_rate_limited_package_listing_stops_the_poll_as_one() {
-    let http = ScriptedHttp::new(vec![
-        github_repository("Organization"),
-        Response::new(429, Headers::new(), Vec::new()),
-    ]);
-    let chosen = SourceOptions {
-        package_types: Some(vec!["container".to_owned()]),
-        ..SourceOptions::default()
-    };
-    assert!(matches!(
-        polled(&releases(Forge::GitHub, chosen), &http, None),
-        Err(Unpolled::RateLimited(reason)) if reason.contains("GitHub's packages")
     ));
 }
 

@@ -5,38 +5,33 @@ use std::collections::BTreeMap;
 
 use herald_core::{Cursor, Owner, Visibility};
 use herald_kinds::Unpolled;
-use herald_ports::Answered as _;
 use jiff::Timestamp;
-use lunarlight_http::{DynHttp, Response};
+use lunarlight_forge::{Judged, Package};
+use lunarlight_http::DynHttp;
 use serde::Deserialize;
 
+use super::versions::{Holder, every, published};
 use super::{
-    Asking, CONTAINER, Found, Linked, Packaged, container, host_of, packaged, reached, read,
+    Asking, CONTAINER, Found, Linked, Packaged, container, given, host_of, packaged, reached, read,
 };
 use crate::Forge;
-use crate::forge::{OWNER, validators, whole};
+use crate::asked::not_found;
+use crate::described::seen_by;
+use crate::forge::{OWNER, whole};
 use crate::options::GITHUB_PACKAGE_TYPES;
 use crate::owner::{named, next};
-use crate::paging::{Before, Further, Held, Stamp, back};
-
-/// What a request names a package.
-const PACKAGE_NAME: &str = "package name";
 
 /// How Forgejo names an owner any signed-in user may see.
 const LIMITED: &str = "limited";
 /// The prefix of a container version Forgejo names by its digest alone.
 const DIGEST: &str = "sha256:";
-/// When a package version was published, as GitHub and Forgejo list it.
-const CREATED_AT: &str = "created_at";
 
 /// An owner's packages, as one listing found them, by the forge id of the
 /// repository each is linked to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct OwnerPackages {
-    /// Where the owner's packages are asked: `/orgs/<owner>/packages` or
-    /// `/users/<owner>/packages` on GitHub, and `/packages/<owner>` on
-    /// Forgejo.
-    base: String,
+    /// What kind of account the owner is.
+    account: Owner,
     /// The owner, as the forge names it.
     login: String,
     linked: BTreeMap<String, Vec<Entry>>,
@@ -73,34 +68,6 @@ enum Entry {
     Version(Found),
 }
 
-/// A package, as GitHub lists it.
-#[derive(Deserialize)]
-struct GitHubPackage {
-    name: String,
-    html_url: String,
-    repository: Option<Linked>,
-    visibility: Option<String>,
-}
-
-/// A package version, as GitHub lists it.
-#[derive(Deserialize)]
-struct GitHubVersion {
-    name: String,
-    html_url: Option<String>,
-    created_at: Timestamp,
-    metadata: Option<Metadata>,
-}
-
-#[derive(Deserialize)]
-struct Metadata {
-    container: Option<Tags>,
-}
-
-#[derive(Deserialize)]
-struct Tags {
-    tags: Vec<String>,
-}
-
 /// A package version, as Forgejo lists an owner's.
 #[derive(Deserialize)]
 struct ForgejoPackage {
@@ -120,27 +87,21 @@ struct ForgejoOwner {
     visibility: Option<String>,
 }
 
-/// Who may see a package GitHub names `visibility`: private where it names
-/// none, or one herald does not know.
-fn github_visibility(visibility: Option<&str>) -> Visibility {
-    visibility.map_or(Visibility::Private, named)
-}
-
 /// Who may see a package Forgejo lists of `owner`, which a package takes
 /// from its owner: any signed-in user of a `limited` owner's, as internal,
 /// and private where Forgejo names none, or one herald does not know.
 fn forgejo_visibility(owner: Option<&ForgejoOwner>) -> Visibility {
     match owner.and_then(|owner| owner.visibility.as_deref()) {
         Some(LIMITED) => Visibility::Internal,
-        visibility => github_visibility(visibility),
+        visibility => visibility.map_or(Visibility::Private, named),
     }
 }
 
-/// The forge id of the repository `linked` names, where it names one and
-/// it is `only`, where that is given.
-fn kept(linked: Option<&Linked>, only: Option<&str>) -> Option<String> {
+/// The forge id `linked` of the repository a package is linked to, where
+/// it is linked to one and it is `only`, where that is given.
+fn kept(linked: Option<u64>, only: Option<&str>) -> Option<String> {
     linked
-        .map(|linked| linked.id.to_string())
+        .map(|id| id.to_string())
         .filter(|id| only.is_none_or(|only| only == id))
 }
 
@@ -155,15 +116,8 @@ impl Asking<'_> {
         (login, account): (&str, Owner),
         (only, since): (Option<&str>, Option<Timestamp>),
     ) -> Result<OwnerPackages, Unpolled> {
-        let name = whole(login, OWNER)?;
         let mut owned = OwnerPackages {
-            base: match (self.origin.forge(), account) {
-                (Forge::Forgejo, _) => format!("/packages/{name}"),
-                (Forge::GitHub | Forge::GitLab, Owner::Organization) => {
-                    format!("/orgs/{name}/packages")
-                }
-                (Forge::GitHub | Forge::GitLab, Owner::User) => format!("/users/{name}/packages"),
-            },
+            account,
             login: login.to_owned(),
             linked: BTreeMap::new(),
             cut: false,
@@ -186,47 +140,52 @@ impl Asking<'_> {
         only: Option<&str>,
     ) -> Result<(), Unpolled> {
         let what = Forge::GitHub.api().packages;
-        let mut listed = 0;
+        let most = self.packaging.most.get();
+        let limits = super::versions::whole(
+            most,
+            self.packaging.listed_page.get(),
+            self.origin.reading().parse,
+        );
+        let mut listed = 0_usize;
         for kind in GITHUB_PACKAGE_TYPES
             .into_iter()
             .filter(|kind| self.packaging.takes_type(kind))
         {
-            let mut number = 1;
-            loop {
-                let path = format!(
-                    "{}?package_type={kind}&per_page={}&page={number}",
-                    owned.base, self.packaging.listed_page
-                );
-                let answer = self
-                    .ask(http, self.origin.rooted(&path, self.token))
-                    .await?;
-                let page: Vec<GitHubPackage> = read(self.origin, what, &answer)?;
-                listed += page.len();
-                if listed > self.packaging.most.get() {
-                    return Err(self.over(what));
-                }
-                let more = next(&answer) && !page.is_empty();
-                for package in page {
-                    let Some(id) = kept(package.repository.as_ref(), only)
-                        .filter(|_| self.packaging.takes(&package.name))
-                    else {
-                        continue;
-                    };
-                    let host = host_of(Some(&package.html_url), what)?;
-                    owned.linked.entry(id).or_default().push(Entry::Package {
-                        kind,
-                        name: package.name,
-                        host,
-                        visibility: github_visibility(package.visibility.as_deref()),
-                    });
-                }
-                if !more {
-                    break;
-                }
-                number += 1;
+            let asked = self
+                .holder(&owned.login)
+                .owner(owned.account, limits)
+                .and_then(|owner| owner.packages(Some(kind)));
+            let page = every(http, what, asked)
+                .await?
+                .ok_or_else(|| Unpolled::unread(not_found(what)))?;
+            listed = listed.saturating_add(page.items().len());
+            if !page.whole() || listed > most {
+                return Err(self.over(what));
+            }
+            for package in page.into_items() {
+                let Some(id) = kept(package.repository_id(), only)
+                    .filter(|_| self.packaging.takes(package.name()))
+                else {
+                    continue;
+                };
+                owned.linked.entry(id).or_default().push(Entry::Package {
+                    kind,
+                    name: package.name().to_owned(),
+                    host: host_of(package.url(), what)?,
+                    visibility: package.visibility().map_or(Visibility::Private, seen_by),
+                });
             }
         }
         Ok(())
+    }
+
+    /// The owner `login`, whose packages GitHub is asked for.
+    fn holder<'a>(&'a self, login: &'a str) -> Holder<'a> {
+        Holder {
+            api: self.origin.api(),
+            token: self.token,
+            login,
+        }
     }
 
     /// Each Forgejo package version of `owned`'s owner the source takes,
@@ -246,13 +205,14 @@ impl Asking<'_> {
             .packaging
             .only_type()
             .map_or_else(String::new, |kind| format!("&type={kind}"));
+        let base = format!("/packages/{}", whole(&owned.login, OWNER)?);
         let wanted = self.origin.reading().page;
         let mut listed = 0;
         let mut number = 1;
         loop {
             let path = format!(
-                "{}?limit={}&page={number}{only_type}",
-                owned.base, self.packaging.listed_page
+                "{base}?limit={}&page={number}{only_type}",
+                self.packaging.listed_page
             );
             let answer = self
                 .ask(http, self.origin.rooted(&path, self.token))
@@ -304,7 +264,8 @@ impl Asking<'_> {
             && self.packaging.takes(&package.name)
             && !(containing
                 && (package.version.starts_with(DIGEST) || self.packaging.moves(&package.version)));
-        let Some(id) = kept(package.repository.as_ref(), only).filter(|_| taken) else {
+        let Some(id) = kept(package.repository.map(|linked| linked.id), only).filter(|_| taken)
+        else {
             return Ok(None);
         };
         let host = host_of(Some(&package.html_url), Forge::Forgejo.api().packages)?;
@@ -340,37 +301,31 @@ impl Asking<'_> {
     fn github_found(
         &self,
         (kind, name, host, login): (&'static str, &str, &str, &str),
-        (version, visibility): (GitHubVersion, Visibility),
-    ) -> Vec<Found> {
+        (version, visibility): (&Package, Visibility),
+    ) -> Result<Vec<Found>, Unpolled> {
+        let published = published(Forge::GitHub.api().versions, version)?;
+        let url = version.url().map(ToOwned::to_owned);
+        let found = |identity, stands: &str| Found {
+            identity,
+            package: name.to_owned(),
+            kind: kind.to_owned(),
+            version: stands.to_owned(),
+            url: url.clone(),
+            published,
+            visibility,
+        };
         if kind != CONTAINER {
-            return vec![Found {
-                identity: packaged(host, (kind, login, name), &version.name),
-                package: name.to_owned(),
-                kind: kind.to_owned(),
-                version: version.name,
-                url: version.html_url,
-                published: version.created_at,
-                visibility,
-            }];
+            let stands = version.version().unwrap_or_default();
+            let identity = packaged(host, (kind, login, name), stands);
+            return Ok(vec![found(identity, stands)]);
         }
         let registry = self.packaging.registry.as_deref().unwrap_or(host);
-        version
-            .metadata
-            .and_then(|metadata| metadata.container)
-            .map(|container| container.tags)
-            .unwrap_or_default()
-            .into_iter()
+        Ok(version
+            .tags()
+            .iter()
             .filter(|tag| !self.packaging.moves(tag))
-            .map(|tag| Found {
-                identity: container(registry, (login, name), &tag),
-                package: name.to_owned(),
-                kind: CONTAINER.to_owned(),
-                version: tag,
-                url: version.html_url.clone(),
-                published: version.created_at,
-                visibility,
-            })
-            .collect()
+            .map(|tag| found(container(registry, (login, name), tag), tag))
+            .collect())
     }
 
     /// The versions of the packages `owned` keeps for the repository `id`:
@@ -385,7 +340,6 @@ impl Asking<'_> {
         found: &mut Packaged,
     ) -> Result<Vec<Found>, Unpolled> {
         let what = Forge::GitHub.api().versions;
-        let parse = self.origin.reading().parse;
         let since = reached(cursor);
         found.cut |= owned.cut;
         let mut versions = Vec::new();
@@ -403,47 +357,24 @@ impl Asking<'_> {
                 } => (*kind, name, host, *visibility),
             };
             let key = format!("{kind}/{name}");
-            let path = format!(
-                "{}/{kind}/{}/versions?per_page={}",
-                owned.base,
-                whole(name, PACKAGE_NAME)?,
-                self.origin.reading().page
-            );
             let held = cursor.and_then(|cursor| cursor.packages.get(&key));
-            let request = self.origin.rooted(&path, self.token).conditional(
-                held.and_then(|held| held.etag.as_deref()),
-                held.and_then(|held| held.last_modified.as_deref()),
-            );
-            let url = request.url.expose().to_string();
-            let answer = self.ask(http, request).await?;
-            if let Some(held) = held.filter(|_| Forge::unchanged(&answer)) {
-                found.validators.insert(key, held.clone());
-                continue;
-            }
-            found.validators.insert(key, validators(&answer));
-            let numbered = |number: usize| {
-                Ok::<_, Unpolled>(
-                    self.origin
-                        .rooted(&format!("{path}&page={number}"), self.token),
+            let read = self
+                .holder(&owned.login)
+                .versions(
+                    http,
+                    (owned.account, kind, name),
+                    (given(held), since),
+                    self.origin.reading(),
                 )
-            };
-            let weighed =
-                |page: &Response| Held::dated((Stamp::listed(CREATED_AT), parse), page.whole());
-            let further = Further::of(self.origin, self.token, what);
-            let pages = back(
-                http,
-                further,
-                ((answer, url), Before::Dated(since)),
-                &numbered,
-                &weighed,
-            )
-            .await?;
-            found.cut |= pages.cut;
-            for page in pages.pages() {
-                let listed: Vec<GitHubVersion> = read(self.origin, what, page)?;
-                versions.extend(listed.into_iter().flat_map(|version| {
-                    self.github_found((kind, name, host, &owned.login), (version, visibility))
-                }));
+                .await?
+                .ok_or_else(|| Unpolled::unread(not_found(what)))?;
+            found
+                .validators
+                .insert(key, herald_wire::kept(read.cursor().validators()));
+            found.cut |= read.cut();
+            for version in read.items().iter().map(Judged::item) {
+                let of = (kind, name.as_str(), host.as_str(), owned.login.as_str());
+                versions.extend(self.github_found(of, (version, visibility))?);
             }
         }
         Ok(versions)

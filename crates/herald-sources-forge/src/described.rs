@@ -58,7 +58,7 @@ impl Described {
 
 /// Who may see a repository of `visibility`: those it is shared with where
 /// herald knows it by no other name.
-const fn seen_by(visibility: lunarlight_forge::Visibility) -> Visibility {
+pub(crate) const fn seen_by(visibility: lunarlight_forge::Visibility) -> Visibility {
     match visibility {
         lunarlight_forge::Visibility::Public => Visibility::Public,
         lunarlight_forge::Visibility::Internal => Visibility::Internal,

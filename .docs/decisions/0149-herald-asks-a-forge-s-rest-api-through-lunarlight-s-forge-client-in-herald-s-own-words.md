@@ -1,6 +1,6 @@
 # ADR-0149: herald asks a forge's REST API through Lunarlight's forge client, in herald's own words
 
-**Status:** Accepted; decision 8 amended in place on 2026-12-28, as Lunarlight reads one tag; decisions 13 and 14 added on 2026-12-31; extends [ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md) to `lunarlight-forge`; narrows [ADR-0041](0041-an-owner-learns-of-its-repositories-by-push-and-reads-as-a-github-app.md) decision 3's `api`
+**Status:** Accepted; decision 8 amended in place on 2026-12-28, as Lunarlight reads one tag; decisions 13, 14 and 15 added on 2026-12-31; extends [ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md) to `lunarlight-forge`; narrows [ADR-0041](0041-an-owner-learns-of-its-repositories-by-push-and-reads-as-a-github-app.md) decision 3's `api`
 **Date:** 2026-12-26
 
 ## Context
@@ -91,6 +91,15 @@ Read at Lunarlight `ebc0f0bf6`:
     name and not its path. Which releases are announced, and that the
     newest time read never goes back once a release is deleted, stay
     herald's.
+15. **Packages and images are listed by Lunarlight's flows.** An owner's
+    packages and a package's versions on GitHub, and a project's packages,
+    images and image tags on GitLab. herald says GitHub lists a package's
+    versions newest first, as its documentation's examples do, so a poll
+    stops at one it had read. Which packages are announced, a tag that
+    moves, the identities and the most entries read stay herald's. An
+    owner's packages on Forgejo are listed by herald, which reads on until
+    the repository it polls has a page of them. Lunarlight owes a listing
+    stopped by its caller.
 
 ## Differences
 
@@ -129,6 +138,11 @@ Read at Lunarlight `ebc0f0bf6`:
 | A releases answer longer than `parse` | "could not be reached: ... larger than 4194304 bytes" | "is larger than the 4194304 bytes herald reads" |
 | A release's tag that is `.` or `..` | not asked, "the tag \"..\" is empty or a dot segment, or holds one" | not asked, "it names nothing the forge has; check the names and ids the config gives" |
 | A releases listing answered `304` where no `ETag` or date was kept | taken as unchanged | refused, "was answered with 304" |
+| A listing of an owner's packages, or of a project's images or their tags, whose next page is outside the API | asked for by its number | refused, "the listing's next page is outside the API it was asked of" |
+| A last page of packages, images or tags that is full and names no link | the listing's end | one more page asked for |
+| A GitHub package that names no `id` or type, or is linked to a repository that names no path | read | refused as not the JSON it should be |
+| A GitLab package that names no version | the listing refused | left out |
+| A GitLab project's images | listed | listed with how many tags each has, which GitLab counts |
 
 GitHub's documented answers hold every field the fifth row names. On
 2026-12-28 the listing's time was the tagger's for each of 20 annotated tags
