@@ -20,13 +20,22 @@ fn packages() -> Signals {
     }
 }
 
-fn published(action: &str, linked: bool) -> String {
+/// A package's delivery, its repository named where the forge names it:
+/// Forgejo leaves the one beside the package empty.
+fn published(forge: Forge, action: &str, linked: bool) -> String {
     let repository = if linked {
-        r#","repository":{"id":1,"name":"cli","full_name":"cli/cli"}"#
+        r#"{"id":1,"name":"cli","full_name":"cli/cli"}"#
     } else {
-        ""
+        "null"
     };
-    format!(r#"{{"action":"{action}","package":{{"name":"cli"}}{repository}}}"#)
+    match forge {
+        Forge::Forgejo => format!(
+            r#"{{"action":"{action}","repository":null,"package":{{"name":"cli","type":"container","version":"v1","repository":{repository}}}}}"#
+        ),
+        Forge::GitHub | Forge::GitLab => format!(
+            r#"{{"action":"{action}","package":{{"name":"cli","package_type":"container"}},"repository":{repository}}}"#
+        ),
+    }
 }
 
 fn tags() -> Signals {
@@ -44,7 +53,7 @@ fn created(kind: &str) -> String {
 
 fn pushed(after: &str) -> String {
     format!(
-        r#"{{"object_kind":"tag_push","ref":"refs/tags/v1","after":"{after}","project":{{"id":1,"path_with_namespace":"cli/cli","visibility_level":20}}}}"#
+        r#"{{"object_kind":"tag_push","ref":"refs/tags/v1","before":"{DELETED}","after":"{after}","project":{{"id":1,"path_with_namespace":"cli/cli","visibility_level":20}}}}"#
     )
 }
 
@@ -92,6 +101,7 @@ fn a_webhook_of_a_tag_made_asks_a_poll_of_a_source_announcing_tags() {
 #[test]
 fn a_branch_a_deleted_tag_or_another_event_is_no_tag_made() {
     let (branch, deleted, tag) = (created("branch"), pushed(DELETED), created("tag"));
+    let pushed = pushed("abc");
     for (forge, header, payload) in [
         (Forge::GitHub, ("X-GitHub-Event", "create"), branch.as_str()),
         (
@@ -100,7 +110,12 @@ fn a_branch_a_deleted_tag_or_another_event_is_no_tag_made() {
             deleted.as_str(),
         ),
         (Forge::GitHub, ("X-GitHub-Event", "push"), tag.as_str()),
-        (Forge::GitHub, ("X-GitHub-Event", "create"), "not json"),
+        (
+            Forge::GitLab,
+            ("X-Gitlab-Event", "Push Hook"),
+            pushed.as_str(),
+        ),
+        (Forge::GitHub, ("X-Other-Event", "create"), tag.as_str()),
     ] {
         assert_eq!(
             forge.hooked(
@@ -134,7 +149,7 @@ fn a_webhook_of_a_package_published_asks_a_poll_of_a_source_announcing_packages(
         (Forge::Forgejo, ("X-Gitea-Event", "package"), "created"),
     ];
     for (forge, header, action) in cases {
-        let payload = published(action, true);
+        let payload = published(forge, action, true);
         let hooked = |repository: &str, signals: &Signals| {
             forge.hooked(
                 (&[header], payload.as_bytes()),
@@ -177,7 +192,7 @@ fn a_webhook_of_a_package_published_asks_a_poll_of_a_source_announcing_packages(
             owned(&unselected, packages()),
             Ok(Hooked::Nothing(UNSELECTED))
         );
-        let unlinked = published(action, false);
+        let unlinked = published(forge, action, false);
         assert_eq!(
             forge.hooked(
                 (&[header], unlinked.as_bytes()),
@@ -199,25 +214,25 @@ fn a_webhook_of_a_package_published_asks_a_poll_of_a_source_announcing_packages(
 
 #[test]
 fn a_package_deleted_or_a_gitlab_delivery_is_no_package_published() {
-    let deleted = published("deleted", true);
-    let created = published("created", true);
-    let published = published("published", true);
+    let deleted = published(Forge::GitHub, "deleted", true);
+    let removed = published(Forge::Forgejo, "deleted", true);
+    let changed = published(Forge::Forgejo, "published", true);
+    let created = published(Forge::GitLab, "created", true);
     for (forge, header, payload) in [
         (
             Forge::GitHub,
             ("X-GitHub-Event", "registry_package"),
             deleted.as_str(),
         ),
-        (Forge::GitHub, ("X-GitHub-Event", "package"), "not json"),
         (
             Forge::Forgejo,
             ("X-Forgejo-Event", "package"),
-            deleted.as_str(),
+            removed.as_str(),
         ),
         (
             Forge::Forgejo,
             ("X-Forgejo-Event", "package"),
-            published.as_str(),
+            changed.as_str(),
         ),
         (
             Forge::GitLab,
@@ -292,4 +307,58 @@ fn a_change_of_an_owner_s_repositories_has_its_source_list_it_again() {
             )
             .is_err()
     );
+}
+
+#[test]
+fn a_tag_s_or_a_package_s_delivery_that_is_not_its_json_is_refused() {
+    for (header, what) in [
+        (("X-GitHub-Event", "create"), "GitHub's tag"),
+        (("X-GitHub-Event", "package"), "GitHub's packages"),
+    ] {
+        let refused = Err(herald_wire::SourceError::Unreadable {
+            what,
+            reason: "the forge's answer is not the JSON it should be".to_owned(),
+        });
+        assert_eq!(
+            Forge::GitHub.hooked(
+                (&[header], b"not json"),
+                ("cli/cli", "github.com"),
+                &Signals::default()
+            ),
+            refused
+        );
+        assert_eq!(
+            Forge::GitHub.hooked_owned(
+                (&[header], b"not json"),
+                ("cli", false),
+                (&Selection::default(), &|_| Signals::default()),
+            ),
+            refused
+        );
+    }
+}
+
+#[test]
+fn a_repository_no_owner_holds_and_an_installation_on_no_account_change_nobody_s() {
+    for (name, payload) in [
+        (
+            "repository",
+            &br#"{"action":"created","repository":{"id":1,"full_name":"new"}}"#[..],
+        ),
+        (
+            "installation_repositories",
+            &br#"{"action":"added","installation":{"id":9}}"#[..],
+        ),
+    ] {
+        assert!(
+            Forge::GitHub
+                .hooked_owned(
+                    (&[("X-GitHub-Event", name)], payload),
+                    ("cli", false),
+                    (&Selection::default(), &|_| tags()),
+                )
+                .is_err(),
+            "{name}"
+        );
+    }
 }

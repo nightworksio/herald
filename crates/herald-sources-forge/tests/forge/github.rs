@@ -1,9 +1,10 @@
 //! GitHub's release event and releases API, read from what GitHub sends.
 
 use herald_core::PrereleaseRule;
-use herald_core::{Kind, Problem, prerelease_version};
+use herald_core::{Kind, prerelease_version};
 use herald_sources_forge::{Forge, Hooked, Signals};
 use herald_wire::SourceError;
+use lunarlight_forge::MOST_NUMBER;
 use proptest::prelude::*;
 use serde_json::{Value, json};
 
@@ -316,7 +317,7 @@ fn a_webhook_of_another_repository_or_of_no_release_is_refused() {
             )
             .unwrap_err()
             .to_string(),
-        "GitHub's release event could not be read: it is not of cli/cli, the repository its source names"
+        "GitHub's release event could not be read: the forge's answer is not the JSON it should be"
     );
     assert_eq!(
         Forge::GitHub
@@ -327,7 +328,7 @@ fn a_webhook_of_another_repository_or_of_no_release_is_refused() {
             )
             .unwrap_err()
             .to_string(),
-        "GitHub's release event could not be read: missing field `action` at line 1 column 2"
+        "GitHub's release event could not be read: the forge's answer is not the JSON it should be"
     );
 }
 
@@ -391,20 +392,20 @@ fn what_is_not_a_release_event_says_why() {
             .to_string(),
         "GitHub's release event could not be read: a published release has no publication time"
     );
-    let nameless = edited(|payload| payload["repository"]["name"] = json!(""));
+    let unnumbered = edited(|payload| payload["repository"]["id"] = json!(null));
     assert_eq!(
-        Forge::GitHub.event(&nameless, PrereleaseRule::default()),
-        Err(SourceError::Invalid {
-            what: "GitHub's release event",
-            problem: Problem::NoProject
-        })
+        Forge::GitHub
+            .event(&unnumbered, PrereleaseRule::default())
+            .unwrap_err()
+            .to_string(),
+        "GitHub's release event could not be read: its repository has no id"
     );
     let error = Forge::GitHub
         .event(b"{\"action\":\"published\"}", PrereleaseRule::default())
         .unwrap_err();
     assert_eq!(
         error.to_string(),
-        "GitHub's release event could not be read: missing field `release` at line 1 column 22"
+        "GitHub's release event could not be read: the forge's answer is not the JSON it should be"
     );
     let huge = vec![b' '; 4_194_305];
     assert_eq!(
@@ -419,7 +420,7 @@ fn what_is_not_a_release_event_says_why() {
             .event(&huge[..4_194_304], PrereleaseRule::default())
             .unwrap_err()
             .to_string(),
-        "GitHub's release event could not be read: EOF while parsing a value at line 1 column 4194304"
+        "GitHub's release event could not be read: the forge's answer is not the JSON it should be"
     );
 }
 
@@ -443,7 +444,7 @@ proptest! {
     fn the_identity_is_the_host_the_repository_id_and_the_tag(
         tag in "[a-z0-9.+-]{1,20}",
         host in "[a-z]{1,10}\\.example",
-        id in any::<u64>(),
+        id in 0..=MOST_NUMBER,
         flagged in any::<bool>(),
     ) {
         let event = Forge::GitHub.event(&payload(&tag, &host, id, flagged), PrereleaseRule::default()).unwrap().unwrap();

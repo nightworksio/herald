@@ -1,11 +1,11 @@
 use std::sync::Arc;
 
 use herald_core::itself::USER_AGENT;
-use herald_core::{Address, Event, PrereleaseRule, Selection, Signal, Validators, unreserved};
+use herald_core::{Address, Validators, unreserved};
 use herald_core::{media, status};
-use herald_kinds::{Credential, Hooked, Minted, Unpolled};
+use herald_kinds::{Credential, Minted, Unpolled};
 use herald_ports::Asking as _;
-use herald_wire::{Reading, SourceError};
+use herald_wire::Reading;
 use lunarlight_forge::{Error, Limits, ReadRaw, Tagging};
 use lunarlight_http::{Method, Request, Response};
 use lunarlight_secret::{Secret, SecretText};
@@ -13,8 +13,7 @@ use lunarlight_webhook::{Scheme, vendors};
 use serde::Deserialize;
 
 use crate::asked::at;
-use crate::options::{Signals, SourceOptions};
-use crate::wire::{event, read};
+use crate::options::SourceOptions;
 use crate::{forgejo, github, gitlab};
 
 /// Why a GitLab webhook may go unserved (ADR-0007).
@@ -61,36 +60,9 @@ pub(crate) struct Api {
     pub(crate) listed_page: std::num::NonZeroUsize,
 }
 
-/// Why a webhook delivery of another event announces nothing.
-const OTHER_EVENT: &str = "the delivery is not of a release, a tag or a package";
-/// What a delivery to an owner source of anything else is answered.
-const OWNED_OTHER_EVENT: &str =
-    "the delivery is not of a release, a tag, a package or the owner's repositories";
 /// Why a webhook delivery of a repository the owner source does not take
 /// announces nothing.
 pub(crate) const UNSELECTED: &str = "the repository is not one the source takes";
-/// Why a webhook delivery of an unpublished release announces nothing.
-const UNPUBLISHED: &str = "the release is not published, or is a draft";
-/// Why a webhook delivery of a release announces nothing where the source
-/// announces no releases of its repository.
-const UNSIGNALLED: &str = "the source announces no releases of the repository";
-/// Why a webhook delivery of a tag announces nothing where the source
-/// announces no tags of its repository.
-const UNTAGGED: &str = "the source announces no tags of the repository";
-/// Why a webhook delivery of a package announces nothing where the source
-/// announces no packages of its repository.
-const UNPACKAGED: &str = "the source announces no packages of the repository";
-/// Why a webhook delivery of a package linked to no repository announces
-/// nothing.
-const UNLINKED: &str = "the package is linked to no repository";
-/// The actions of GitHub's `registry_package` and `package` deliveries of a
-/// version published.
-const PACKAGE_ACTIONS: [&str; 2] = ["published", "updated"];
-/// The action of Forgejo's `package` delivery of a version published.
-const PACKAGE_CREATED: &str = "created";
-/// The commit GitLab names as a tag's after a push deleted it.
-const DELETED: &str = "0000000000000000000000000000000000000000";
-
 /// A repository, as its forge names it: its numeric id outlives a rename.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct Repository {
@@ -232,258 +204,12 @@ impl Forge {
         }
     }
 
-    /// What a webhook delivery with `headers` and `payload` asks herald to
-    /// announce for the source of `repository`, which announces `signals`:
-    /// the release it publishes, a poll where it made a tag or published a
-    /// package version the source announces, or nothing where it is of
-    /// another event, of an unpublished release or a draft, of a package
-    /// linked to no repository, or of a signal the source does not
-    /// announce.
-    ///
-    /// # Errors
-    ///
-    /// When the payload is too large, is not the release event its headers
-    /// name, makes no event, or is of another repository than `repository`.
-    pub fn hooked(
-        self,
-        (headers, payload): (&[(&str, &str)], &[u8]),
-        (repository, host): (&str, &str),
-        signals: &Signals,
-    ) -> Result<Hooked, SourceError> {
-        if self.of_a_package(headers, payload) {
-            let what = self.api().packages;
-            let Some(path) = self.path(what, payload) else {
-                return Ok(Hooked::Nothing(UNLINKED));
-            };
-            if !path.eq_ignore_ascii_case(repository) {
-                return Err(SourceError::Unreadable {
-                    what,
-                    reason: format!("it is not of {repository}, the repository its source names"),
-                });
-            }
-            return Ok(Self::packaged(signals));
-        }
-        if self.of_a_tag(headers, payload) {
-            let what = self.api().tag;
-            if !self
-                .path(what, payload)
-                .is_some_and(|path| path.eq_ignore_ascii_case(repository))
-            {
-                return Err(SourceError::Unreadable {
-                    what,
-                    reason: format!("it is not of {repository}, the repository its source names"),
-                });
-            }
-            return Ok(Self::tagged(signals));
-        }
-        if !self.of_a_release(headers) {
-            return Ok(Hooked::Nothing(OTHER_EVENT));
-        }
-        let event = self.event(payload, signals.prerelease)?;
-        let what = self.api().event;
-        let path = self.path(what, payload);
-        if !path.is_some_and(|path| path.eq_ignore_ascii_case(repository)) {
-            return Err(SourceError::Unreadable {
-                what,
-                reason: format!("it is not of {repository}, the repository its source names"),
-            });
-        }
-        if !signals.takes(Signal::Release) {
-            return Ok(Hooked::Nothing(UNSIGNALLED));
-        }
-        let origin = crate::delivered::origin(
-            self,
-            host,
-            crate::delivered::delivered(self, what, payload)?,
-        );
-        Ok(event.map_or(Hooked::Nothing(UNPUBLISHED), |event| {
-            Hooked::Event(event.from_origin(origin))
-        }))
-    }
-
-    /// The full path of the repository a delivery's `payload` is of.
-    fn path(self, what: &'static str, payload: &[u8]) -> Option<String> {
-        match self {
-            Self::GitHub | Self::Forgejo => github::path(what, payload),
-            Self::GitLab => gitlab::path(what, payload),
-        }
-    }
-
-    /// What a delivery of a tag asks of a source announcing `signals`: a
-    /// poll, where they take tags.
-    fn tagged(signals: &Signals) -> Hooked {
-        if signals.takes(Signal::Tag) {
-            Hooked::Poll
-        } else {
-            Hooked::Nothing(UNTAGGED)
-        }
-    }
-
-    /// What a delivery of a package asks of a source announcing `signals`:
-    /// a poll, where they take packages.
-    fn packaged(signals: &Signals) -> Hooked {
-        if signals.takes(Signal::Package) {
-            Hooked::Poll
-        } else {
-            Hooked::Nothing(UNPACKAGED)
-        }
-    }
-
-    /// Whether a delivery with `headers` and `payload` is of a package
-    /// version published: GitHub's `registry_package` or `package`
-    /// published or updated, or Forgejo's `package` created.
-    fn of_a_package(self, headers: &[(&str, &str)], payload: &[u8]) -> bool {
-        #[derive(Deserialize)]
-        struct Acted {
-            action: String,
-        }
-        let (kinds, actions): (&[&str], &[&str]) = match self {
-            Self::GitHub => (&["registry_package", "package"], &PACKAGE_ACTIONS),
-            Self::Forgejo => (&["package"], &[PACKAGE_CREATED]),
-            Self::GitLab => return false,
-        };
-        let of_kind = self
-            .event_name(headers)
-            .is_some_and(|name| kinds.contains(&name));
-        of_kind
-            && read::<Acted>(self.api().packages, payload)
-                .is_ok_and(|acted| actions.contains(&acted.action.as_str()))
-    }
-
-    /// Whether a delivery with `headers` and `payload` is of a tag made:
-    /// GitHub's and Forgejo's `create` of a tag, or GitLab's tag push that
-    /// did not delete one.
-    fn of_a_tag(self, headers: &[(&str, &str)], payload: &[u8]) -> bool {
-        #[derive(Deserialize)]
-        struct Created {
-            ref_type: Option<String>,
-            after: Option<String>,
-        }
-        let kind = match self {
-            Self::GitHub | Self::Forgejo => "create",
-            Self::GitLab => "Tag Push Hook",
-        };
-        let of_kind = self.event_name(headers) == Some(kind);
-        of_kind
-            && read::<Created>(self.api().tag, payload).is_ok_and(|created| match self {
-                Self::GitHub | Self::Forgejo => created.ref_type.as_deref() == Some("tag"),
-                Self::GitLab => created.after.as_deref() != Some(DELETED),
-            })
-    }
-
-    /// Whether a delivery with `headers` is of a release.
-    fn of_a_release(self, headers: &[(&str, &str)]) -> bool {
-        self.event_name(headers) == Some(self.release_event())
-    }
-
     /// Whether the repositories of `owner`, with its subgroups' where
     /// `subgroups` says so on GitLab, include those `holder` holds.
     pub(crate) fn holds(self, (owner, subgroups): (&str, bool), holder: &str) -> bool {
         let (holder, lowered) = (holder.to_ascii_lowercase(), owner.to_ascii_lowercase());
         holder == lowered
             || (subgroups && self == Self::GitLab && holder.starts_with(&format!("{lowered}/")))
-    }
-
-    /// What a webhook delivery of `owner`'s, `payload` with `headers`, asks
-    /// herald to announce: the event of a release published in a
-    /// repository `selection` admits by what the payload names, to announce
-    /// once the owner's last membership record holds it, where the signals
-    /// `signals` gives for the repository's name take its releases, told a
-    /// pre-release as they say; or a poll where it made a tag or published
-    /// a package version such a repository's signals take. A GitLab
-    /// group's repositories include its subgroups' where `subgroups` says
-    /// so.
-    ///
-    /// # Errors
-    ///
-    /// When the payload is not the forge's release event, or is of a
-    /// repository `owner` does not hold.
-    pub fn hooked_owned(
-        self,
-        (headers, payload): (&[(&str, &str)], &[u8]),
-        (owner, subgroups): (&str, bool),
-        (selection, signals): (&Selection, &dyn Fn(&str) -> Signals),
-    ) -> Result<Hooked, SourceError> {
-        let holds = |holder: &str| self.holds((owner, subgroups), holder);
-        let unheld = |what| SourceError::Unreadable {
-            what,
-            reason: format!("it is not of a repository {owner}, the owner its source names, holds"),
-        };
-        if let Some(moved) = crate::moved::moved(self, headers, payload) {
-            return if holds(&moved?) {
-                Ok(Hooked::Relist)
-            } else {
-                Err(unheld(crate::moved::MOVED))
-            };
-        }
-        let package = self.of_a_package(headers, payload);
-        let tag = !package && self.of_a_tag(headers, payload);
-        if !package && !tag && !self.of_a_release(headers) {
-            return Ok(Hooked::Nothing(OWNED_OTHER_EVENT));
-        }
-        let what = if package {
-            self.api().packages
-        } else if tag {
-            self.api().tag
-        } else {
-            self.api().event
-        };
-        if package && self.path(what, payload).is_none() {
-            return Ok(Hooked::Nothing(UNLINKED));
-        }
-        let (id, delivered) = crate::delivered::delivered(self, what, payload)?;
-        let signals = signals(&delivered.name);
-        let event = if tag || package {
-            None
-        } else {
-            self.event(payload, signals.prerelease)?
-        };
-        if !delivered
-            .path
-            .rsplit_once('/')
-            .is_some_and(|(holder, _)| holds(holder))
-        {
-            return Err(unheld(what));
-        }
-        if !selection.admits(&delivered) {
-            return Ok(Hooked::Nothing(UNSELECTED));
-        }
-        if package {
-            return Ok(Self::packaged(&signals));
-        }
-        if tag {
-            return Ok(Self::tagged(&signals));
-        }
-        if !signals.takes(Signal::Release) {
-            return Ok(Hooked::Nothing(UNSIGNALLED));
-        }
-        Ok(
-            event.map_or(Hooked::Nothing(UNPUBLISHED), |event| Hooked::Member {
-                visibility: delivered.visibility,
-                event,
-                id,
-            }),
-        )
-    }
-
-    /// The event a release event's payload announces, as a webhook or as
-    /// the forge's CI hands it to a run, its pre-release told by `rule`: a
-    /// published release that is not a draft, or nothing.
-    ///
-    /// # Errors
-    ///
-    /// When the payload is too large, is not the forge's release event, or
-    /// makes no event.
-    pub fn event(self, payload: &[u8], rule: PrereleaseRule) -> Result<Option<Event>, SourceError> {
-        let what = self.api().event;
-        let published = match self {
-            Self::GitHub | Self::Forgejo => github::published(what, payload)?,
-            Self::GitLab => gitlab::published(what, payload)?,
-        };
-        match published {
-            Some((repository, found)) => event(what, &repository, found, rule),
-            None => Ok(None),
-        }
     }
 
     /// Whether the forge's answer to a listing says nothing changed since the
