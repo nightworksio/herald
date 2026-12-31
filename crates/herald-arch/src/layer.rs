@@ -112,6 +112,7 @@ const CORE: &[&str] = &[
     "lunarlight-http",
     "lunarlight-lines",
     "lunarlight-markdown",
+    "lunarlight-said",
     "lunarlight-token",
     "lunarlight-units",
     "lunarlight-url",

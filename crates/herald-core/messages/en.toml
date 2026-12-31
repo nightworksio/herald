@@ -1,0 +1,398 @@
+# What herald says where it takes commands and carries buttons. Each id is the
+# name the config's `wording` gives the phrase by (ADR-0016).
+
+[subscribed]
+note = "A member is now subscribed to project."
+message = "You will be mentioned when {$project} announces a release."
+arguments.project = { kind = "text", shown = "public", holds = "name" }
+
+[already_subscribed]
+note = "A member was subscribed to project already."
+message = "You are already mentioned when {$project} announces a release."
+arguments.project = { kind = "text", shown = "public", holds = "name" }
+
+[unsubscribed]
+note = "A member is no longer subscribed to project."
+message = "You will no longer be mentioned when {$project} announces a release."
+arguments.project = { kind = "text", shown = "public", holds = "name" }
+
+[not_subscribed]
+note = "A member was not subscribed to project."
+message = "You are not mentioned when {$project} announces a release."
+arguments.project = { kind = "text", shown = "public", holds = "name" }
+
+[unoffered]
+note = "Subscribing to project is not offered where it was asked."
+message = "Subscribing to {$project} is not offered here."
+arguments.project = { kind = "text", shown = "public", holds = "name" }
+
+[nothing]
+note = "Nothing has been announced where a command was given."
+message = "Nothing has been announced here yet."
+
+[many]
+note = "More than one of projects is announced there."
+message = "More than one project is announced here; name one of {$projects}."
+arguments.projects = { kind = "text", shown = "public", holds = "name" }
+
+[unknown]
+note = "named is not announced there; projects are."
+message = "{$named} is not announced here; name one of {$projects}."
+arguments.named = { kind = "text", shown = "public", holds = "name" }
+arguments.projects = { kind = "text", shown = "public", holds = "name" }
+
+[disabled]
+note = "command is not answered there."
+message = "The command {$command} is not answered here."
+arguments.command = { kind = "name", shown = "public" }
+
+[unavailable]
+note = "herald could not answer."
+message = "herald could not answer just now; try again later."
+
+[no_notes]
+note = "changelog found no notes."
+message = "No notes were announced."
+
+[release_link]
+note = "The link to the release, after changelog's notes. At most 75 characters."
+message = "Release"
+
+[changelog_link]
+note = "The link to the changelog, after changelog's notes. At most 75 characters."
+message = "Changelog"
+
+[entry_link]
+note = "The button to a feed's entry. At most 75 characters."
+message = "Read"
+
+[describe_subscribe]
+note = "What subscribe does, as a destination lists it. At most 100 characters."
+message = "Be mentioned when a project announces a release"
+
+[describe_unsubscribe]
+note = "What unsubscribe does. At most 100 characters."
+message = "Stop being mentioned when a project announces a release"
+
+[describe_latest]
+note = "What latest does. At most 100 characters."
+message = "Show what a project announced last"
+
+[describe_changelog]
+note = "What changelog does. At most 100 characters."
+message = "Show the notes of what a project announced last"
+
+[describe_group]
+note = "What the group of commands does, where they are grouped. At most 100 characters."
+message = "Ask herald about the projects it announces"
+
+[describe_project]
+note = "What a command's project option names. At most 100 characters."
+message = "The project, where more than one is announced here"
+
+[describe_share]
+note = "What a command's share option does. At most 100 characters."
+message = "Show the answer to the channel"
+
+[subscribe_button]
+note = "The label of a post's subscribe button. At most 75 characters."
+message = "Subscribe"
+
+[pressed]
+note = "What a press of the subscribe button is answered with at once, where the destination shows it to the member and herald's answer follows."
+message = "herald is on it; its answer follows in this conversation."
+
+[mentioned]
+note = "The label each mention of a subscriber shows, where the destination writes one: Microsoft Teams. At most 32 characters: letters, digits, spaces, . and - alone."
+message = "subscriber"
+
+[audit_subscribed]
+note = "Why a member was given a project's role, as an audit log records it."
+message = "Subscribed through herald"
+
+[audit_unsubscribed]
+note = "Why a member's role was taken away, as an audit log records it."
+message = "Unsubscribed through herald"
+
+[test_title]
+note = "The title of the test message herald doctor --post sends."
+message = "herald test message"
+
+[test_body]
+note = "The text of the test message herald doctor --post sends to route."
+message = "herald doctor --post sent this to check that the route {$route} reaches here. It announces nothing."
+arguments.route = { kind = "text", shown = "public", holds = "name" }
+
+[review_button]
+note = "The label of a post's button that opens its pull request's review page. At most 75 characters."
+message = "Review"
+
+[review]
+note = "What a press of the review button is answered with: the pull request repository#number and its review page."
+message = "Review [{$repository}#{$number :integer useGrouping=never}]({$page}) on its forge."
+arguments.repository = { kind = "text", shown = "public", holds = "name" }
+arguments.number = { kind = "whole", shown = "public" }
+arguments.page = { kind = "text", shown = "public", holds = "name" }
+
+[unpeopled]
+note = "Why a presser herald does not know on the forge forge is refused."
+message = "herald does not know who you are on {$forge}; ask the operator to add you."
+arguments.forge = { kind = "text", shown = "public", holds = "name" }
+
+[unpressed]
+note = "Why a press that does not reach its offer is refused, its reason said."
+message = "This button does nothing now: {$reason}."
+arguments.reason = { kind = "message", shown = "public" }
+
+[rerun_button]
+note = "The label of a post's button that re-runs a re-run plan's job. At most 75 characters."
+message = "Re-run"
+
+[snooze_button]
+note = "The label of a post's button that snoozes its pull request's nudges for lasts, in words. At most 75 characters."
+message = "Snooze {$lasts}"
+arguments.lasts = { kind = "message", shown = "public" }
+
+[queue_button]
+note = "The label of a post's button that adds its pull request to a merge queue. At most 75 characters."
+message = "Queue"
+
+[dequeue_button]
+note = "The label of a post's button that takes its pull request out of a merge queue. At most 75 characters."
+message = "Dequeue"
+
+[confirm_button]
+note = "The label of the button that confirms a press. At most 75 characters."
+message = "Confirm"
+
+[cancel_button]
+note = "The label of the button of a confirm dialog that does nothing. At most 75 characters."
+message = "Cancel"
+
+[done_button]
+note = "The label of the button a presser presses once signed in. At most 75 characters."
+message = "Done"
+
+[confirm_title]
+note = "The title of a platform's confirm dialog. At most 75 characters."
+message = "Act on the forge?"
+
+[rerun_will]
+note = "What a press of Re-run will do: re-run the job job."
+message = "re-run its failed job {$job} once"
+arguments.job = { kind = "text", shown = "public", holds = "name" }
+
+[snooze_will]
+note = "What a press of Snooze will do: snooze its nudges for lasts."
+message = "snooze its nudges for {$lasts}"
+arguments.lasts = { kind = "message", shown = "public" }
+
+[queue_will]
+note = "What a press of Queue will do."
+message = "add it to the merge queue"
+
+[dequeue_will]
+note = "What a press of Dequeue will do."
+message = "take it out of the merge queue"
+
+[approve_will]
+note = "What a press of Review will do where its source approves as the person."
+message = "approve it in your name"
+
+[acting]
+note = "What a press will do to the pull request repository#number at the head head: will."
+message = """
+.input {$head :string}
+.match $head
+|| {{{$repository}#{$number :integer useGrouping=never}: herald will {$will}.}}
+* {{{$repository}#{$number :integer useGrouping=never} at {$head}: herald will {$will}.}}
+"""
+arguments.repository = { kind = "text", shown = "public", holds = "name" }
+arguments.number = { kind = "whole", shown = "public" }
+arguments.head = { kind = "text", shown = "public", holds = "name" }
+arguments.will = { kind = "message", shown = "public" }
+
+[sign_in]
+note = "How a presser signs in: at page with code, within lasts."
+message = "Sign in at {$page} with the code {$code} within {$lasts}, then press Done."
+arguments.page = { kind = "text", shown = "public", holds = "name" }
+arguments.code = { kind = "text", shown = "public", holds = "name" }
+arguments.lasts = { kind = "message", shown = "public" }
+
+[unfinished]
+note = "Why a Done press is refused where the presser has not finished signing in."
+message = "You have not finished signing in yet; finish, then press Done again."
+
+[unsigned]
+note = "Why a Done press is refused where no sign-in of the presser is kept."
+message = "No sign-in of yours is in hand; press the post's button again."
+
+[differs]
+note = "Why a press is refused where the presser signed in as login, not as the person the operator names."
+message = "You signed in as {$login}, not as the person herald knows you as; nothing was done."
+arguments.login = { kind = "text", shown = "public", holds = "name" }
+
+[in_hand]
+note = "Why a press is refused where its offer was taken in hand already."
+message = "This was pressed already, and its work is in hand."
+
+[refused]
+note = "Why a press did nothing: reason."
+message = "Nothing was done: {$reason}."
+arguments.reason = { kind = "text", shown = "public", holds = "words" }
+
+[hand_over_page]
+note = "How a presser with no stored Approve token for the source source hands one over at page until until, the token also reading its user where whose and its end where expiry. Merge Request: Approve, User: Read and Personal Access Token: Read are what GitLab calls the permissions. whose and expiry are yes or no."
+message = """
+.input {$whose :string}
+.input {$expiry :string}
+.match $whose $expiry
+yes yes {{herald holds no Approve token of yours for {$source}. Make a fine-grained personal access token at GitLab holding Merge Request: Approve on the projects you choose, User: Read, Personal Access Token: Read, and give it at {$page}, which takes one token until {$until}; never send it in chat. Then press Review again.}}
+yes * {{herald holds no Approve token of yours for {$source}. Make a fine-grained personal access token at GitLab holding Merge Request: Approve on the projects you choose, User: Read, and give it at {$page}, which takes one token until {$until}; never send it in chat. Then press Review again.}}
+* yes {{herald holds no Approve token of yours for {$source}. Make a fine-grained personal access token at GitLab holding Merge Request: Approve on the projects you choose, Personal Access Token: Read, and give it at {$page}, which takes one token until {$until}; never send it in chat. Then press Review again.}}
+* * {{herald holds no Approve token of yours for {$source}. Make a fine-grained personal access token at GitLab holding Merge Request: Approve on the projects you choose, and give it at {$page}, which takes one token until {$until}; never send it in chat. Then press Review again.}}
+"""
+arguments.source = { kind = "text", shown = "public", holds = "name" }
+arguments.whose = { kind = "name", shown = "public" }
+arguments.expiry = { kind = "name", shown = "public" }
+arguments.page = { kind = "text", shown = "public", holds = "name" }
+arguments.until = { kind = "text", shown = "public", holds = "name" }
+
+[hand_over_operator]
+note = "How a presser with no stored Approve token for the source source has the operator store one for the person person, the token also reading its user where whose and its end where expiry. Merge Request: Approve, User: Read and Personal Access Token: Read are what GitLab calls the permissions. whose and expiry are yes or no."
+message = """
+.input {$whose :string}
+.input {$expiry :string}
+.match $whose $expiry
+yes yes {{herald holds no Approve token of yours for {$source}. Make a fine-grained personal access token at GitLab holding Merge Request: Approve on the projects you choose, User: Read, Personal Access Token: Read, and ask the operator to store it with herald approve-token store --source {$source} --person {$person}; never send it in chat.}}
+yes * {{herald holds no Approve token of yours for {$source}. Make a fine-grained personal access token at GitLab holding Merge Request: Approve on the projects you choose, User: Read, and ask the operator to store it with herald approve-token store --source {$source} --person {$person}; never send it in chat.}}
+* yes {{herald holds no Approve token of yours for {$source}. Make a fine-grained personal access token at GitLab holding Merge Request: Approve on the projects you choose, Personal Access Token: Read, and ask the operator to store it with herald approve-token store --source {$source} --person {$person}; never send it in chat.}}
+* * {{herald holds no Approve token of yours for {$source}. Make a fine-grained personal access token at GitLab holding Merge Request: Approve on the projects you choose, and ask the operator to store it with herald approve-token store --source {$source} --person {$person}; never send it in chat.}}
+"""
+arguments.source = { kind = "text", shown = "public", holds = "name" }
+arguments.whose = { kind = "name", shown = "public" }
+arguments.expiry = { kind = "name", shown = "public" }
+arguments.person = { kind = "text", shown = "public", holds = "name" }
+
+[unowned]
+note = "Why a stored Approve token was deleted: GitLab named approvers, not the presser, as having approved with it."
+message = "GitLab named {$approvers} as approving with your stored token, not you, so herald deleted it; revoke it at GitLab and hand over one of your own."
+arguments.approvers = { kind = "text", shown = "public", holds = "name" }
+
+[token_ends]
+note = "That the presser's stored Approve token ends at ends."
+message = "Your stored Approve token ends at {$ends}; hand over a new one before then."
+arguments.ends = { kind = "text", shown = "public", holds = "name" }
+
+[reran]
+note = "What a press of Re-run did to repository#number."
+message = "The job {$job} of {$repository}#{$number :integer useGrouping=never} is re-run."
+arguments.job = { kind = "text", shown = "public", holds = "name" }
+arguments.repository = { kind = "text", shown = "public", holds = "name" }
+arguments.number = { kind = "whole", shown = "public" }
+
+[snoozed]
+note = "What a press of Snooze did to repository#number: snoozed until until."
+message = "The nudges of {$repository}#{$number :integer useGrouping=never} are snoozed until {$until}."
+arguments.repository = { kind = "text", shown = "public", holds = "name" }
+arguments.number = { kind = "whole", shown = "public" }
+arguments.until = { kind = "text", shown = "public", holds = "name" }
+
+[queued]
+note = "What a press of Queue did to repository#number."
+message = "{$repository}#{$number :integer useGrouping=never} is queued: the merge queue takes it in at its next read."
+arguments.repository = { kind = "text", shown = "public", holds = "name" }
+arguments.number = { kind = "whole", shown = "public" }
+
+[dequeued]
+note = "What a press of Dequeue did to repository#number."
+message = "{$repository}#{$number :integer useGrouping=never} is dequeued: the merge queue takes it out at its next read."
+arguments.repository = { kind = "text", shown = "public", holds = "name" }
+arguments.number = { kind = "whole", shown = "public" }
+
+[approved]
+note = "What a press of Review did to repository#number where its source approves as the person."
+message = "{$repository}#{$number :integer useGrouping=never} is approved in your name."
+arguments.repository = { kind = "text", shown = "public", holds = "name" }
+arguments.number = { kind = "whole", shown = "public" }
+
+[act_commands]
+note = "How a post's buttons are pressed where its platform carries none: by a reply to the post giving one of commands."
+message = "To act on it, reply to this post with {$commands}."
+arguments.commands = { kind = "text", shown = "public", holds = "name" }
+
+[reply_button]
+note = "How an answer's button label is pressed where its platform carries none: by a reply to the answer giving command."
+message = "To press {$label}, reply to this message with {$command}."
+arguments.label = { kind = "text", shown = "public", holds = "name" }
+arguments.command = { kind = "text", shown = "public", holds = "name" }
+
+[told]
+note = "The line a press's step is told in: what it did, pressed by."
+message = "{$did} Pressed by {$by}."
+arguments.did = { kind = "message", shown = "public" }
+arguments.by = { kind = "message", shown = "public" }
+
+[someone]
+note = "Who pressed, in that line, where it names no login."
+message = "a maintainer"
+
+[lasts.weeks]
+note = "How long something lasts, within a sentence or on a button, such as 'Snooze 3 days'."
+message = """
+.input {$count :integer useGrouping=never}
+.match $count
+one {{a week}}
+* {{{$count} weeks}}
+"""
+arguments.count = { kind = "whole", shown = "public" }
+
+[lasts.days]
+note = "How long something lasts, within a sentence or on a button, such as 'Snooze 3 days'."
+message = """
+.input {$count :integer useGrouping=never}
+.match $count
+one {{a day}}
+* {{{$count} days}}
+"""
+arguments.count = { kind = "whole", shown = "public" }
+
+[lasts.hours]
+note = "How long something lasts, within a sentence or on a button, such as 'Snooze 3 days'."
+message = """
+.input {$count :integer useGrouping=never}
+.match $count
+one {{an hour}}
+* {{{$count} hours}}
+"""
+arguments.count = { kind = "whole", shown = "public" }
+
+[lasts.minutes]
+note = "How long something lasts, within a sentence or on a button, such as 'Snooze 3 days'."
+message = """
+.input {$count :integer useGrouping=never}
+.match $count
+one {{a minute}}
+* {{{$count} minutes}}
+"""
+arguments.count = { kind = "whole", shown = "public" }
+
+[unbound.unknown]
+note = "Why a pressed button does nothing now, after a colon."
+message = "herald keeps no offer for this button"
+
+[unbound.destination]
+note = "Why a pressed button does nothing now, after a colon."
+message = "the button was pressed on another destination than its post's"
+
+[unbound.workspace]
+note = "Why a pressed button does nothing now, after a colon."
+message = "the button was pressed in another workspace than its post's"
+
+[unbound.post]
+note = "Why a pressed button does nothing now, after a colon."
+message = "the button was pressed on another post than the one it was offered on"
+
+[unbound.expired]
+note = "Why a pressed button does nothing now, after a colon."
+message = "the offer has ended"
