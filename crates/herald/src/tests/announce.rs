@@ -694,6 +694,33 @@ fn a_run_pushing_a_tag_with_no_release_announces_the_tag_or_holds_it() {
 }
 
 #[test]
+fn a_published_release_with_no_publication_time_is_refused_and_announces_nothing() {
+    let world = World::default();
+    with_release(&world, 200, false);
+    {
+        let mut state = world.state.lock().unwrap();
+        let (_, body) = state
+            .forge
+            .get_mut("/repos/cli/cli/releases/tags/v1")
+            .unwrap();
+        *body = body.replace("\"2026-10-31T12:00:00Z\"", "null");
+    }
+    let refused = herald(
+        &signalled(""),
+        &world,
+        &["announce", "--from", "github", "--release", "v1"],
+    );
+    assert_ne!(refused.code, DONE);
+    assert!(
+        refused
+            .err
+            .contains("a published release has no publication time"),
+        "{}",
+        refused.err
+    );
+}
+
+#[test]
 fn a_tag_whose_held_record_cannot_be_read_stops_the_run_and_one_unread_says_why() {
     let held = signalled("signals = [\"release\", \"tag\"]\n");
     let world = World::default();

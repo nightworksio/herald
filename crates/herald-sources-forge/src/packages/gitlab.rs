@@ -133,11 +133,12 @@ impl Asking<'_> {
         found: &mut Packaged,
     ) -> Result<Vec<Found>, Unpolled> {
         let mut listed = 0;
-        let project = self
-            .project()
-            .map_err(|error| Unpolled::from(unasked(IMAGES, &error)))?;
         let images = self
-            .registered(http, (IMAGES, project.images()), &mut listed)
+            .registered(
+                http,
+                (IMAGES, self.project().and_then(|project| project.images())),
+                &mut listed,
+            )
             .await?;
         let page = repository.page.as_deref().unwrap_or_default();
         let mut versions = Vec::new();
@@ -150,8 +151,16 @@ impl Asking<'_> {
             if !self.packaging.takes(&name) {
                 continue;
             }
+            let id = image.id();
             let tags: Vec<ImageTag> = self
-                .registered(http, (TAGS, project.image_tags(image.id())), &mut listed)
+                .registered(
+                    http,
+                    (
+                        TAGS,
+                        self.project().and_then(|project| project.image_tags(id)),
+                    ),
+                    &mut listed,
+                )
                 .await?;
             for tag in tags
                 .into_iter()
@@ -166,7 +175,13 @@ impl Asking<'_> {
                     found.unread.push(identity);
                     continue;
                 }
-                let read = asked(http, TAG, project.image_tag(image.id(), tag.name())).await?;
+                let read = asked(
+                    http,
+                    TAG,
+                    self.project()
+                        .and_then(|project| project.image_tag(id, tag.name())),
+                )
+                .await?;
                 let published = read.created().ok_or_else(|| {
                     Unpolled::Unreadable(format!("{TAG} {} has no creation time", tag.name()))
                 })?;

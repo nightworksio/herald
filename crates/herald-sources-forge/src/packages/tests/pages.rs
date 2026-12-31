@@ -407,3 +407,86 @@ fn a_package_version_its_forge_gives_no_time_of_polls_nothing() {
         ))
     );
 }
+
+#[test]
+fn a_listing_of_packages_its_forge_shows_none_of_is_the_404_it_was_answered_with() {
+    let gone = || Response::new(404, Headers::new(), b"{}".to_vec());
+    let listed = || ok(&json!([github_package("herald", Some(7))]));
+    let image = || {
+        ok(
+            &json!([{"path": "g/s/r", "location": "registry.gitlab.example/g/s/r", "id": 3, "name": ""}]),
+        )
+    };
+    let of = |kind: &str| SourceOptions {
+        package_types: Some(vec![kind.to_owned()]),
+        ..SourceOptions::default()
+    };
+    for (forge, kind, answers, what) in [
+        (
+            Forge::GitHub,
+            "container",
+            vec![github_repository("User"), gone()],
+            "GitHub's packages",
+        ),
+        (
+            Forge::GitHub,
+            "container",
+            vec![github_repository("User"), listed(), gone()],
+            "GitHub's package versions",
+        ),
+        (
+            Forge::GitLab,
+            "npm",
+            vec![gitlab_project(), gone()],
+            "GitLab's packages",
+        ),
+        (
+            Forge::GitLab,
+            "container",
+            vec![gitlab_project(), gone()],
+            "GitLab's container images",
+        ),
+        (
+            Forge::GitLab,
+            "container",
+            vec![gitlab_project(), image(), gone()],
+            "GitLab's image tags",
+        ),
+    ] {
+        let refused = polled(
+            &releases(forge, of(kind)),
+            &ScriptedHttp::new(answers),
+            None,
+        );
+        assert!(
+            matches!(&refused, Err(Unpolled::Answered { status: 404, reason }) if reason.starts_with(what)),
+            "{what}: {refused:?}"
+        );
+    }
+}
+
+#[test]
+fn a_gitlab_package_listing_that_failed_and_a_github_package_with_no_page_poll_nothing() {
+    let failed = ScriptedHttp::new(vec![
+        gitlab_project(),
+        Response::new(500, Headers::new(), b"{}".to_vec()),
+    ]);
+    let npm = SourceOptions {
+        package_types: Some(vec!["npm".to_owned()]),
+        ..SourceOptions::default()
+    };
+    let refused = polled(&releases(Forge::GitLab, npm), &failed, None);
+    assert!(
+        matches!(refused, Err(Unpolled::Answered { status: 500, .. })),
+        "{refused:?}"
+    );
+    let mut unpaged = github_package("herald", Some(7));
+    unpaged["html_url"] = Value::Null;
+    let http = ScriptedHttp::new(vec![github_repository("User"), ok(&json!([unpaged]))]);
+    assert_eq!(
+        polled(&releases(Forge::GitHub, containers(None)), &http, None),
+        Err(Unpolled::Unreadable(
+            "GitHub's packages names no web page".to_owned()
+        ))
+    );
+}
