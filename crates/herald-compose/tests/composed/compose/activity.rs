@@ -73,7 +73,7 @@ fn composed(uses: Uses) -> Composed<'static, Hosting> {
             ("/releases?per_page=30", RELEASES),
             (
                 "/repos/nightworksio/php-mutation-gate",
-                r#"{"id":1,"name":"php-mutation-gate","visibility":"public"}"#,
+                r#"{"id":1,"name":"php-mutation-gate","full_name":"nightworksio/php-mutation-gate","html_url":"https://github.com/nightworksio/php-mutation-gate","visibility":"public"}"#,
             ),
             ("/channels/1566200000000000100/messages", r#"{"id":"1"}"#),
         ]),
