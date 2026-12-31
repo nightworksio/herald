@@ -15,7 +15,7 @@ use serde_json::Value;
 
 use crate::asked::{at, unasked};
 use crate::forge::Repository;
-use crate::wire::{ForgeRelease, Released, event, tag_event};
+use crate::wire::{tag_event, unpublished};
 use crate::{Forge, Signals, Token};
 
 /// What `forge`'s GraphQL answers are called.
@@ -95,12 +95,6 @@ impl Answered<'_> {
             .and_then(Address::parse)
             .map(|address| address.host().to_owned())
     }
-}
-
-/// Whether `release` is not published: a draft, or on GitLab one dated
-/// ahead.
-fn unpublished(release: &Release) -> bool {
-    release.draft() || release.upcoming() == Some(true)
 }
 
 /// The identity of `release`, one of the repository `id`, as an event of it
@@ -186,23 +180,9 @@ fn polled((member, forge): (&Listed, Forge), answered: &Answered<'_>) -> Result<
         .releases()
         .iter()
         .filter_map(|release| {
-            event(
-                what,
-                &repository,
-                ForgeRelease {
-                    tag: release.tag().to_owned(),
-                    name: release.name().map(ToOwned::to_owned),
-                    body: release.body().map(ToOwned::to_owned),
-                    url: release.url().to_owned(),
-                    draft: unpublished(release),
-                    prerelease: release.prerelease(),
-                    published: release.published(),
-                    released: Released::Published,
-                    fixed: forge == Forge::GitHub,
-                },
-                rule,
-            )
-            .transpose()
+            forge
+                .announced((what, &repository), release, rule)
+                .transpose()
         })
         .collect::<Result<Vec<Event>, SourceError>>()
         .map_err(Unpolled::unreadable)?;

@@ -18,7 +18,7 @@ body = "{{ event.body }}"
 /// The repository, as GitHub answers it, seen by those `visibility` names.
 fn repository(visibility: &str) -> String {
     format!(
-        r#"{{"id":1,"name":"php-mutation-gate","full_name":"nightworksio/php-mutation-gate","visibility":"{visibility}"}}"#
+        r#"{{"id":1,"name":"php-mutation-gate","full_name":"nightworksio/php-mutation-gate","html_url":"https://github.com/nightworksio/php-mutation-gate","visibility":"{visibility}"}}"#
     )
 }
 

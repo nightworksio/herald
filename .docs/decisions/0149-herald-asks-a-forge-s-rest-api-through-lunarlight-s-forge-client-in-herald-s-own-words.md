@@ -1,6 +1,6 @@
 # ADR-0149: herald asks a forge's REST API through Lunarlight's forge client, in herald's own words
 
-**Status:** Accepted; decision 8 amended in place on 2026-12-28, as Lunarlight reads one tag; decision 13 added on 2026-12-31; extends [ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md) to `lunarlight-forge`; narrows [ADR-0041](0041-an-owner-learns-of-its-repositories-by-push-and-reads-as-a-github-app.md) decision 3's `api`
+**Status:** Accepted; decision 8 amended in place on 2026-12-28, as Lunarlight reads one tag; decisions 13 and 14 added on 2026-12-31; extends [ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md) to `lunarlight-forge`; narrows [ADR-0041](0041-an-owner-learns-of-its-repositories-by-push-and-reads-as-a-github-app.md) decision 3's `api`
 **Date:** 2026-12-26
 
 ## Context
@@ -84,6 +84,13 @@ Read at Lunarlight `ebc0f0bf6`:
     new, and what an edit is stay herald's. GitHub's GraphQL listing names
     each tag's message and time, so a tag is read on its own only where the
     listing gives it no time.
+14. **A repository and its releases are read by Lunarlight's flows.** One
+    release by its tag, the listing by its poll, and the repository itself:
+    its name, its page, who may see it, its topics and properties, and its
+    owner, whose packages are listed. A GitLab project is announced by its
+    name and not its path. Which releases are announced, and that the
+    newest time read never goes back once a release is deleted, stay
+    herald's.
 
 ## Differences
 
@@ -117,6 +124,11 @@ Read at Lunarlight `ebc0f0bf6`:
 | A GraphQL error saying "rate limit" with no header beside it | an answer that could not be read | a rate limit |
 | A tag GitHub names nothing it points at of | the member refused, "the tag v1 has no time" | left out |
 | A repository GitHub's listing of tags shows none of | "holds no tags: " and the errors as JSON | "was answered with 404" |
+| A releases listing or a release refused, by its status | the repository asked for next, and its refusal said where it was refused too | the listing's or the release's own refusal, and the repository not asked for |
+| A repository answered without its full name or its web page | read, without them | refused as not the JSON it should be |
+| A releases answer longer than `parse` | "could not be reached: ... larger than 4194304 bytes" | "is larger than the 4194304 bytes herald reads" |
+| A release's tag that is `.` or `..` | not asked, "the tag \"..\" is empty or a dot segment, or holds one" | not asked, "it names nothing the forge has; check the names and ids the config gives" |
+| A releases listing answered `304` where no `ETag` or date was kept | taken as unchanged | refused, "was answered with 304" |
 
 GitHub's documented answers hold every field the fifth row names. On
 2026-12-28 the listing's time was the tagger's for each of 20 annotated tags

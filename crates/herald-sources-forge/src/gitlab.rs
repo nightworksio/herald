@@ -13,7 +13,6 @@ use crate::wire::{ForgeRelease, Released, read};
 pub(crate) const API: Api = Api {
     url: herald_wire::gitlab::API,
     page: "per_page",
-    tagged: "/releases/",
     event: "GitLab's release event",
     repository: "GitLab's project",
     releases: "GitLab's releases",
@@ -49,41 +48,6 @@ struct Hook {
     #[serde(default, deserialize_with = "when")]
     released_at: Option<Timestamp>,
     project: Repository,
-}
-
-/// A release, as GitLab's API describes it.
-#[derive(Deserialize)]
-struct Release {
-    tag_name: String,
-    name: Option<String>,
-    description: Option<String>,
-    released_at: Option<Timestamp>,
-    #[serde(default, rename = "upcoming_release")]
-    upcoming: bool,
-    #[serde(rename = "_links")]
-    links: Links,
-}
-
-#[derive(Deserialize)]
-struct Links {
-    #[serde(rename = "self")]
-    own: String,
-}
-
-impl From<Release> for ForgeRelease {
-    fn from(release: Release) -> Self {
-        Self {
-            tag: release.tag_name,
-            name: release.name,
-            body: release.description,
-            url: release.links.own,
-            draft: release.upcoming,
-            prerelease: None,
-            published: release.released_at,
-            released: Released::Published,
-            fixed: false,
-        }
-    }
 }
 
 /// A time as GitLab writes it in a webhook, `2026-10-28 21:42:40 UTC`, or
@@ -187,19 +151,6 @@ pub(crate) fn published(
         fixed: false,
     };
     Ok(Some((hook.project, found)))
-}
-
-pub(crate) fn found(what: &'static str, body: &[u8]) -> Result<ForgeRelease, SourceError> {
-    read::<Release>(what, body).map(ForgeRelease::from)
-}
-
-pub(crate) fn all_found(
-    what: &'static str,
-    limit: usize,
-    body: &[u8],
-) -> Result<Vec<ForgeRelease>, SourceError> {
-    let releases: Vec<Release> = herald_wire::read(what, limit, body)?;
-    Ok(releases.into_iter().map(ForgeRelease::from).collect())
 }
 
 #[cfg(test)]

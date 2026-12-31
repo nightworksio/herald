@@ -110,7 +110,7 @@ fn github_repository(kind: &str) -> Response {
     ok(&json!({
         "id": 7,
         "name": "r",
-        "html_url": "https://github.com/O/r",
+        "full_name": "O/r", "html_url": "https://github.com/O/r",
         "visibility": "public",
         "owner": {"login": "O", "type": kind}
     }))
@@ -394,37 +394,34 @@ fn a_round_keeps_the_newest_page_of_package_versions() {
 }
 
 #[test]
-fn a_repository_its_forge_names_no_owner_or_page_of_polls_no_packages() {
+fn a_repository_its_forge_names_no_path_or_page_of_polls_no_packages() {
     let chosen = || SourceOptions {
         package_types: Some(vec!["container".to_owned()]),
         ..SourceOptions::default()
     };
-    for (forge, described, reason) in [
+    for (forge, described, what) in [
         (
             Forge::GitHub,
             json!({"id": 7, "name": "r", "html_url": "https://github.com/O/r"}),
-            "GitHub's repository names no owner",
+            "GitHub's repository",
         ),
         (
             Forge::Forgejo,
-            json!({"id": 7, "name": "r", "html_url": "https://forge.example/O/r"}),
-            "Forgejo's repository names no owner",
+            json!({"id": 7, "name": "r", "full_name": "O/r"}),
+            "Forgejo's repository",
         ),
         (
             Forge::GitLab,
-            json!({"id": 7, "name": "r", "web_url": "https://forge.example/o/r"}),
-            "GitLab's project names no full path",
-        ),
-        (
-            Forge::GitLab,
-            json!({"id": 7, "name": "r", "path_with_namespace": "o/r"}),
-            "GitLab's project names no web page",
+            json!({"id": 7, "name": "r", "path": "r", "web_url": "https://forge.example/o/r"}),
+            "GitLab's project",
         ),
     ] {
         let http = ScriptedHttp::new(vec![ok(&described)]);
         assert_eq!(
             polled(&releases(forge, chosen()), &http, None),
-            Err(Unpolled::Unreadable(reason.to_owned())),
+            Err(Unpolled::Unreadable(format!(
+                "{what} could not be read: the forge's answer is not the JSON it should be"
+            ))),
             "{forge:?}"
         );
     }
@@ -434,7 +431,7 @@ fn gitlab_project() -> Response {
     ok(&json!({
         "id": 7,
         "name": "r",
-        "web_url": "https://gitlab.example/g/s/r",
+        "path": "r", "web_url": "https://gitlab.example/g/s/r",
         "path_with_namespace": "g/s/r"
     }))
 }
@@ -608,7 +605,7 @@ fn a_forgejo_repository_announces_its_owner_s_packages_linked_to_it_until_a_page
         ok(&json!({
             "id": 7,
             "name": "r",
-            "html_url": "https://forge.example/O/r",
+            "full_name": "O/r", "html_url": "https://forge.example/O/r",
             "owner": {"login": "O"}
         })),
         answer(
@@ -656,7 +653,7 @@ fn a_forgejo_listing_of_one_type_asks_for_it_alone_within_the_most_listed() {
         ok(&json!({
             "id": 7,
             "name": "r",
-            "html_url": "https://forge.example/O/r",
+            "full_name": "O/r", "html_url": "https://forge.example/O/r",
             "owner": {"login": "O"}
         }))
     };
@@ -743,7 +740,7 @@ fn a_poll_tells_a_change_by_a_version_unseen_in_or_beyond_its_page() {
         ok(&json!({
             "id": 7,
             "name": "r",
-            "html_url": "https://forge.example/O/r",
+            "full_name": "O/r", "html_url": "https://forge.example/O/r",
             "owner": {"login": "O"}
         }))
     };
@@ -848,7 +845,7 @@ fn each_package_is_seen_as_the_stricter_of_its_own_and_its_repository_s_visibili
         let mut described = json!({
             "id": 7,
             "name": "r",
-            "web_url": "https://gitlab.example/g/r",
+            "path": "r", "web_url": "https://gitlab.example/g/r",
             "path_with_namespace": "g/r"
         });
         described["visibility"] = json!(project);
@@ -878,7 +875,7 @@ fn each_package_is_seen_as_the_stricter_of_its_own_and_its_repository_s_visibili
         package["owner"] = owner.clone();
         let http = ScriptedHttp::new(vec![
             ok(
-                &json!({"id": 7, "name": "r", "html_url": "https://forge.example/O/r", "private": false, "owner": {"login": "O"}}),
+                &json!({"id": 7, "name": "r", "full_name": "O/r", "html_url": "https://forge.example/O/r", "private": false, "owner": {"login": "O"}}),
             ),
             ok(&json!([package])),
         ]);
@@ -915,7 +912,7 @@ fn a_public_package_of_a_private_repository_is_private_unless_the_package_decide
         let mut repository = json!({
             "id": 7,
             "name": "r",
-            "html_url": "https://github.com/O/r",
+            "full_name": "O/r", "html_url": "https://github.com/O/r",
             "owner": {"login": "O", "type": "Organization"}
         });
         for (key, value) in described.as_object().unwrap() {

@@ -136,7 +136,7 @@ fn a_user_s_repository_lists_its_owner_s_packages_and_remembers_what_is_past_its
     let described = json!({
         "id": 5,
         "name": "php-mutation-gate",
-        "html_url": "https://github.com/nightworksio/php-mutation-gate",
+        "full_name": "nightworksio/php-mutation-gate", "html_url": "https://github.com/nightworksio/php-mutation-gate",
         "owner": {"login": "nightworksio", "type": "User"}
     })
     .to_string();
@@ -182,7 +182,7 @@ fn a_gitlab_project_lists_its_own_packages_of_one_type_or_several() {
     let described = json!({
         "id": 5,
         "name": "php-mutation-gate",
-        "web_url": "https://gitlab.com/nightworksio/php-mutation-gate",
+        "path": "php-mutation-gate", "web_url": "https://gitlab.com/nightworksio/php-mutation-gate",
         "path_with_namespace": "nightworksio/php-mutation-gate"
     })
     .to_string();
@@ -225,7 +225,7 @@ fn an_organization_s_repository_lists_its_packages_under_the_organization() {
     let described = json!({
         "id": 5,
         "name": "php-mutation-gate",
-        "html_url": "https://github.com/nightworksio/php-mutation-gate",
+        "full_name": "nightworksio/php-mutation-gate", "html_url": "https://github.com/nightworksio/php-mutation-gate",
         "owner": {"login": "nightworksio", "type": "Organization"}
     })
     .to_string();
@@ -359,7 +359,7 @@ fn a_package_not_everyone_may_see_reaches_no_public_route_though_its_repository_
     let described = json!({
         "id": 5,
         "name": "php-mutation-gate",
-        "html_url": "https://github.com/nightworksio/php-mutation-gate",
+        "full_name": "nightworksio/php-mutation-gate", "html_url": "https://github.com/nightworksio/php-mutation-gate",
         "visibility": "public",
         "owner": {"login": "nightworksio", "type": "Organization"}
     })
@@ -469,7 +469,7 @@ fn a_version_whose_page_is_no_web_address_stops_its_source() {
     let described = json!({
         "id": 5,
         "name": "php-mutation-gate",
-        "html_url": "https://github.com/nightworksio/php-mutation-gate",
+        "full_name": "nightworksio/php-mutation-gate", "html_url": "https://github.com/nightworksio/php-mutation-gate",
         "owner": {"login": "nightworksio", "type": "Organization"}
     })
     .to_string();
@@ -543,7 +543,7 @@ fn an_image_a_repository_s_package_signal_and_a_ghcr_source_both_see_is_announce
     let described = json!({
         "id": 5,
         "name": "php-mutation-gate",
-        "html_url": "https://github.com/nightworksio/php-mutation-gate",
+        "full_name": "nightworksio/php-mutation-gate", "html_url": "https://github.com/nightworksio/php-mutation-gate",
         "visibility": "public",
         "private": false,
         "owner": {"login": "nightworksio", "type": "Organization"}

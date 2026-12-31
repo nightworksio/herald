@@ -629,9 +629,13 @@ fn a_member_is_polled_at_its_own_path_with_the_source_s_token() {
         linked: None,
     });
     assert_eq!(poll.api(), "https://gitlab.com/api/v4");
+    let kept = Cursor {
+        etag: Some("\"r1\"".to_owned()),
+        ..Cursor::default()
+    };
     let http = ScriptedHttp::new(vec![unchanged()]);
     assert_eq!(
-        pollster::block_on(poll.polled(&http, None, ROUND)),
+        pollster::block_on(poll.polled(&http, Some(&kept), ROUND)),
         Ok(None)
     );
     assert_eq!(

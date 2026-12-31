@@ -4,11 +4,12 @@ use herald_core::{
     Address, Attribute, Draft, EDITED, Event, Identity, Kind, PrereleaseRule, RELEASE_LINK, SIGNAL,
     Signal, WITHDRAWN, versioned,
 };
-use jiff::Timestamp;
-
 use herald_wire::SourceError;
+use jiff::Timestamp;
+use lunarlight_forge::Release;
 use serde::de::DeserializeOwned;
 
+use crate::Forge;
 use crate::forge::Repository;
 
 /// The most bytes a parser reads.
@@ -27,6 +28,30 @@ pub(crate) struct ForgeRelease {
     /// Whether its forge fixes `published` when it publishes it, as GitHub
     /// and Forgejo do, and not GitLab, whose `released_at` its author sets.
     pub(crate) fixed: bool,
+}
+
+impl ForgeRelease {
+    /// `release`, as `forge`'s API lists it: one GitLab dates ahead is not
+    /// published yet, as a draft is not.
+    pub(crate) fn listed(forge: Forge, release: &Release) -> Self {
+        Self {
+            tag: release.tag().to_owned(),
+            name: release.name().map(ToOwned::to_owned),
+            body: release.body().map(ToOwned::to_owned),
+            url: release.url().to_owned(),
+            draft: unpublished(release),
+            prerelease: release.prerelease(),
+            published: release.published(),
+            released: Released::Published,
+            fixed: forge != Forge::GitLab,
+        }
+    }
+}
+
+/// Whether `release` is not published: a draft, or on GitLab one dated
+/// ahead.
+pub(crate) fn unpublished(release: &Release) -> bool {
+    release.draft() || release.upcoming() == Some(true)
 }
 
 /// What the forge did to a release a webhook names.

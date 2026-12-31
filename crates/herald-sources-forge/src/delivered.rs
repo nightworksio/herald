@@ -49,51 +49,10 @@ struct Project {
     visibility_level: Option<u8>,
 }
 
-/// A repository, as a forge's API describes it: GitHub's and Forgejo's
-/// `full_name`, or GitLab's `path_with_namespace`.
-#[derive(Deserialize)]
-struct Answered {
-    id: u64,
-    #[serde(alias = "path_with_namespace")]
-    full_name: Option<String>,
-    #[serde(default)]
-    topics: Vec<String>,
-    custom_properties: Option<BTreeMap<String, Option<Property>>>,
-    visibility: Option<String>,
-    private: Option<bool>,
-    internal: Option<bool>,
-}
-
 /// A GitLab delivery, by the project it is of.
 #[derive(Deserialize)]
 struct Projected {
     project: Project,
-}
-
-/// The repository the forge's API answered with in `body`, as its id and
-/// what it names of it, at `path` where the answer names no path.
-fn answered(
-    what: &'static str,
-    body: &[u8],
-    path: &str,
-) -> Result<(String, Delivered), SourceError> {
-    let answered = read::<Answered>(what, body)?;
-    let visibility = answered.visibility.as_deref().map(named).or_else(|| {
-        answered
-            .private
-            .map(|private| flagged(Some(private), answered.internal))
-    });
-    let path = answered.full_name.unwrap_or_else(|| path.to_owned());
-    Ok((
-        answered.id.to_string(),
-        Delivered {
-            path,
-            topics: Some(answered.topics),
-            properties: answered.custom_properties.map(properties),
-            visibility,
-            ..Delivered::default()
-        },
-    ))
 }
 
 /// Where the events of the repository `delivered`, of the id `id`, on
@@ -116,20 +75,6 @@ pub(crate) fn origin(forge: Forge, host: &str, (id, delivered): (String, Deliver
         areas: None,
         source: None,
     }
-}
-
-/// Where the events of the repository at `path` the forge's API answered
-/// with in `body` come from, on `forge` at `host`.
-///
-/// # Errors
-///
-/// When the answer is not a repository.
-pub(crate) fn answered_origin(
-    forge: Forge,
-    (host, what, path): (&str, &'static str, &str),
-    body: &[u8],
-) -> Result<Origin, SourceError> {
-    Ok(origin(forge, host, answered(what, body, path)?))
 }
 
 /// The last name of the full path `path`.

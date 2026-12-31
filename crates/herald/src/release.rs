@@ -7,7 +7,6 @@ use herald_compose::GITHUB_TOKEN;
 use herald_core::{Event, PrereleaseRule, Signal};
 use herald_environment::EnvSecrets;
 use herald_kinds::{GITHUB_REPOSITORY, Unpolled};
-use herald_ports::Answering as _;
 use herald_sources_forge::{
     Forge, Origin, Repository, Signals, SourceOptions, Token, tag_event_of,
 };
@@ -150,27 +149,25 @@ pub(super) async fn tagged(
     if !signals.takes(Signal::Release) {
         return tag_event().await;
     }
-    let asked = |request| async {
-        http.answer(request)
-            .await
-            .map_err(|error| error.to_string())
+    let release = match origin.release(&http, (tag, token)).await {
+        Err(Unpolled::Answered {
+            status: herald_core::status::NOT_FOUND,
+            ..
+        }) if signals.takes(Signal::Tag) => return tag_event().await,
+        release => release.map_err(Unpolled::into_reason)?,
     };
-    let said = Unpolled::into_reason;
-    let request = origin.release_request(tag, token).map_err(said)?;
-    let answer = asked(request).await?;
-    if answer.status == herald_core::status::NOT_FOUND && signals.takes(Signal::Tag) {
-        return tag_event().await;
-    }
-    let repository = if let Some(repository) = known {
-        repository
-    } else {
-        let described = asked(origin.repository_request(token).map_err(said)?).await?;
-        forge
-            .repository(&described)
-            .map_err(|error| error.to_string())?
+    let repository = match known {
+        Some(repository) => repository,
+        None => {
+            origin
+                .described(&http, token)
+                .await
+                .map_err(Unpolled::into_reason)?
+                .repository
+        }
     };
     let event = forge
-        .release(&repository, &answer, rule)
+        .of_release(&repository, &release, rule)
         .map_err(|error| error.to_string())?;
     if event.is_none() {
         out.info(format!(

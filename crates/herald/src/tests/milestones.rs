@@ -67,7 +67,7 @@ fn closed_by_poll(config: &str, poll: &[&str]) -> (World, Run) {
             REPOSITORY.to_owned(),
             (
                 200,
-                r#"{"id":212613049,"name":"cli","visibility":"private"}"#.to_owned(),
+                r#"{"id":212613049,"name":"cli","full_name":"cli/cli","html_url":"https://github.com/cli/cli","visibility":"private"}"#.to_owned(),
             ),
         );
         state.forge.insert(

@@ -242,11 +242,12 @@ pub fn answered(what: &'static str, response: &Response) -> Result<(), SourceErr
 /// an `ETag` past ASCII, which no client sends, is not kept.
 #[must_use]
 pub fn validators(response: &Response) -> herald_core::Validators {
-    held(&lunarlight_http::Validators::of(response))
+    kept(&lunarlight_http::Validators::of(response))
 }
 
 /// `validators` as herald keeps them.
-fn held(validators: &lunarlight_http::Validators) -> herald_core::Validators {
+#[must_use]
+pub fn kept(validators: &lunarlight_http::Validators) -> herald_core::Validators {
     herald_core::Validators {
         etag: validators.etag().map(ToOwned::to_owned),
         last_modified: validators.last_modified().map(ToOwned::to_owned),

@@ -23,7 +23,7 @@ fn a_signed_webhook_of_a_tag_polls_its_source_alone() {
         (
             "/repos/cli/cli",
             200,
-            r#"{"id":1,"name":"cli","html_url":"https://github.com/cli/cli"}"#,
+            r#"{"id":1,"name":"cli","full_name": "cli/cli", "html_url":"https://github.com/cli/cli"}"#,
         ),
     ]);
     let world = World::with(config, script);

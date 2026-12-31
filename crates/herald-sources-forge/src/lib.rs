@@ -11,6 +11,7 @@ mod asked;
 mod declared;
 mod delivered;
 mod deployments;
+mod described;
 mod events;
 mod first;
 mod folding;
@@ -48,6 +49,7 @@ mod tags;
 mod wire;
 
 pub use deployments::{ci_deployment, of_a_deployment};
+pub use described::Described;
 pub use forge::{Forge, Origin, Repository, Token};
 pub use ghcr::{GhcrKind, GhcrOptions, GhcrSource};
 pub use herald_kinds::Hooked;

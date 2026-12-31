@@ -8,7 +8,6 @@ use herald_wire::SourceError;
 pub(crate) const API: Api = Api {
     url: herald_wire::github::API,
     page: "per_page",
-    tagged: "/releases/tags/",
     event: "GitHub's release event",
     repository: "GitHub's repository",
     releases: "GitHub's releases",
@@ -105,19 +104,6 @@ pub(crate) fn path(what: &'static str, payload: &[u8]) -> Option<String> {
     read::<Located>(what, payload)
         .ok()
         .map(|located| located.repository.full_name)
-}
-
-pub(crate) fn found(what: &'static str, body: &[u8]) -> Result<ForgeRelease, SourceError> {
-    read::<Release>(what, body).map(ForgeRelease::from)
-}
-
-pub(crate) fn all_found(
-    what: &'static str,
-    limit: usize,
-    body: &[u8],
-) -> Result<Vec<ForgeRelease>, SourceError> {
-    let releases: Vec<Release> = herald_wire::read(what, limit, body)?;
-    Ok(releases.into_iter().map(ForgeRelease::from).collect())
 }
 
 /// The kind of account GitHub names a bot's or an app's.

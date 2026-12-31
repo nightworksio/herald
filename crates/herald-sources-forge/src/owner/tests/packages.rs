@@ -132,7 +132,7 @@ fn a_member_polled_on_its_own_takes_its_packages_from_the_owner_s_listing() {
     );
     let http = ScriptedHttp::new(vec![answer(
         200,
-        &json!({"id": 9, "name": "cli", "html_url": "https://codeberg.org/lemonfiber/cli"}),
+        &json!({"id": 9, "name": "cli", "full_name": "lemonfiber/cli", "html_url": "https://codeberg.org/lemonfiber/cli"}),
         "",
         false,
     )]);
@@ -156,7 +156,7 @@ fn a_member_polled_on_its_own_takes_its_packages_from_the_owner_s_listing() {
     };
     let again = ScriptedHttp::new(vec![answer(
         200,
-        &json!({"id": 9, "name": "cli", "html_url": "https://codeberg.org/lemonfiber/cli"}),
+        &json!({"id": 9, "name": "cli", "full_name": "lemonfiber/cli", "html_url": "https://codeberg.org/lemonfiber/cli"}),
         "",
         false,
     )]);
@@ -176,7 +176,7 @@ fn a_member_polled_on_its_own_takes_its_packages_from_the_owner_s_listing() {
     assert_eq!(none.asked(), Vec::new());
     let first = ScriptedHttp::new(vec![answer(
         200,
-        &json!({"id": 11, "name": "docs", "html_url": "https://codeberg.org/lemonfiber/docs"}),
+        &json!({"id": 11, "name": "docs", "full_name": "lemonfiber/docs", "html_url": "https://codeberg.org/lemonfiber/docs"}),
         "",
         false,
     )]);
@@ -381,7 +381,7 @@ fn a_member_whose_owner_s_listing_failed_keeps_its_package_state_as_its_releases
         answer(200, &releases, "\"r\"", false),
         answer(
             200,
-            &json!({"id": 9, "name": "cli", "html_url": "https://github.com/lemonfiber/cli"}),
+            &json!({"id": 9, "name": "cli", "full_name": "lemonfiber/cli", "html_url": "https://github.com/lemonfiber/cli"}),
             "",
             false,
         ),

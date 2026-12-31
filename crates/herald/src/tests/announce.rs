@@ -547,7 +547,7 @@ fn with_tag(world: &World) {
         (
             "/repos/cli/cli",
             200,
-            r#"{"id":212613049,"name":"cli","visibility":"public","html_url":"https://github.com/cli/cli"}"#,
+            r#"{"id":212613049,"name":"cli","visibility":"public","full_name": "cli/cli", "html_url":"https://github.com/cli/cli"}"#,
         ),
         (
             "/repos/cli/cli/git/ref/tags/v1",
@@ -574,7 +574,7 @@ fn a_held_tag_of_a_private_repository_is_named_only_where_the_output_is_said_pri
             "/repos/cli/cli".to_owned(),
             (
                 200,
-                r#"{"id":212613049,"name":"cli","visibility":"private","html_url":"https://github.com/cli/cli"}"#
+                r#"{"id":212613049,"name":"cli","visibility":"private","full_name": "cli/cli", "html_url":"https://github.com/cli/cli"}"#
                     .to_owned(),
             ),
         );
@@ -770,7 +770,7 @@ fn a_pushed_tag_that_is_a_dot_segment_is_never_asked_for() {
     assert!(
         refused
             .err
-            .contains("the tag \"..\" is empty or a dot segment, or holds one, which names nothing in a URL path, so it is not asked for"),
+            .contains("GitHub's release could not be read: it names nothing the forge has; check the names and ids the config gives"),
         "{}",
         refused.err
     );

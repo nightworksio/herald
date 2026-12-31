@@ -130,7 +130,7 @@ fn forgejo_repository() -> Response {
     ok(&json!({
         "id": 7,
         "name": "r",
-        "html_url": "https://forge.example/O/r",
+        "full_name": "O/r", "html_url": "https://forge.example/O/r",
         "owner": {"login": "O"}
     }))
 }

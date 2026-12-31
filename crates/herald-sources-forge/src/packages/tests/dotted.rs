@@ -19,7 +19,7 @@ fn a_package_owner_or_tag_named_by_a_dot_segment_is_never_asked_for() {
     );
     assert_eq!(urls(&dotted).len(), 2);
     let owner = ScriptedHttp::new(vec![ok(&json!({
-        "id": 7, "name": "r", "html_url": "https://github.com/O/r", "visibility": "public",
+        "id": 7, "name": "r", "full_name": "../r", "html_url": "https://github.com/O/r", "visibility": "public",
         "owner": {"login": "..", "type": "User"}
     }))]);
     let refused = polled(&releases(Forge::GitHub, chosen()), &owner, None);

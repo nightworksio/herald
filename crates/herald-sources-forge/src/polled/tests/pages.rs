@@ -46,7 +46,10 @@ fn paging(pages: usize) -> Releases {
 }
 
 fn asked(http: &ScriptedHttp) -> Vec<String> {
-    http.asked().into_iter().map(|(url, _)| url).collect()
+    http.requests()
+        .iter()
+        .map(|asked| asked.url.expose().to_string())
+        .collect()
 }
 
 fn tag(name: &str) -> Value {

@@ -217,7 +217,7 @@ fn an_image_a_repository_s_package_signal_and_an_oci_source_on_ghcr_both_see_is_
     let described = json!({
         "id": 5,
         "name": "php-mutation-gate",
-        "html_url": "https://github.com/nightworksio/php-mutation-gate",
+        "full_name": "nightworksio/php-mutation-gate", "html_url": "https://github.com/nightworksio/php-mutation-gate",
         "visibility": "public",
         "private": false,
         "owner": {"login": "nightworksio", "type": "Organization"}
