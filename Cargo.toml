@@ -69,6 +69,7 @@ lunarlight-aws = { git = "https://github.com/nightworksio/lunarlight", rev = "7c
 lunarlight-aws-lambda = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
 lunarlight-backoff = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
 lunarlight-chat = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-catalog = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
 lunarlight-ci = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
 lunarlight-clock = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
 lunarlight-codeowners = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
@@ -104,6 +105,7 @@ lunarlight-pace = { git = "https://github.com/nightworksio/lunarlight", rev = "7
 lunarlight-rand = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
 lunarlight-redact = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
 lunarlight-registry = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
+lunarlight-said = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
 lunarlight-schema = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
 lunarlight-secret = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }
 lunarlight-shown = { git = "https://github.com/nightworksio/lunarlight", rev = "7cfdf452b353c7014ec987f54d36bde9e9b7dc55" }

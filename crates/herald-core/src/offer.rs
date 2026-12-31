@@ -7,6 +7,7 @@ use std::fmt;
 
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_crypto::{decode_base64, decode_base64url, encode_base64, encode_base64url};
+use lunarlight_said::Message;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -16,6 +17,7 @@ use crate::key::framed;
 use crate::kind::{
     Attribute, COMMIT, HEAD, JOB_ID, Kind, NUMBER, PULL_LINK, REPOSITORY, RULE, RUN_ID,
 };
+use crate::messages;
 use crate::route::{DestinationName, SourceName};
 
 /// How many random bytes an offer's id is drawn from.
@@ -241,24 +243,22 @@ pub fn short_head(head: &str) -> &str {
 }
 
 /// `lasts` in words, as a snooze button and a sign-in name it: whole
-/// weeks, else whole days, else whole hours, else minutes, `a` for one.
-#[must_use]
-pub fn in_words(lasts: SignedDuration) -> String {
+/// weeks, else whole days, else whole hours, else minutes.
+pub(crate) fn lasting(lasts: SignedDuration) -> Message<'static> {
     const MINUTE: i64 = 60;
     const HOUR: i64 = 60 * MINUTE;
     const DAY: i64 = 24 * HOUR;
     const WEEK: i64 = 7 * DAY;
     let seconds = lasts.as_secs();
-    let (count, unit) = [(WEEK, "week"), (DAY, "day"), (HOUR, "hour")]
-        .into_iter()
-        .find(|(length, _)| seconds >= *length && seconds % length == 0)
-        .map_or((seconds / MINUTE, "minute"), |(length, unit)| {
-            (seconds / length, unit)
-        });
-    match (count, unit) {
-        (1, "hour") => "an hour".to_owned(),
-        (1, unit) => format!("a {unit}"),
-        (count, unit) => format!("{count} {unit}s"),
+    let whole = |length| seconds >= length && seconds % length == 0;
+    if whole(WEEK) {
+        messages::lasts_weeks(seconds / WEEK)
+    } else if whole(DAY) {
+        messages::lasts_days(seconds / DAY)
+    } else if whole(HOUR) {
+        messages::lasts_hours(seconds / HOUR)
+    } else {
+        messages::lasts_minutes(seconds / MINUTE)
     }
 }
 
@@ -688,17 +688,19 @@ pub enum Unbound {
     Expired,
 }
 
-impl fmt::Display for Unbound {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Unknown => "herald keeps no offer for this button",
-            Self::Destination => "the button was pressed on another destination than its post's",
-            Self::Workspace => "the button was pressed in another workspace than its post's",
-            Self::Post => "the button was pressed on another post than the one it was offered on",
-            Self::Expired => "the offer has ended",
-        })
+impl Unbound {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Unknown => messages::unbound_unknown(),
+            Self::Destination => messages::unbound_destination(),
+            Self::Workspace => messages::unbound_workspace(),
+            Self::Post => messages::unbound_post(),
+            Self::Expired => messages::unbound_expired(),
+        }
     }
 }
+
+lunarlight_said::says!(Unbound);
 
 impl Offer {
     /// Why `pressed` at `now` does not reach it, where it does not: an

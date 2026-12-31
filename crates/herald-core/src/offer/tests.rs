@@ -210,14 +210,23 @@ fn a_snooze_offers_a_day_and_a_week_where_unset_from_an_hour_to_a_month() {
         (720, "30 days"),
     ] {
         assert_eq!(
-            in_words(SignedDuration::from_hours(hours)),
+            lasting(SignedDuration::from_hours(hours)).to_string(),
             words,
             "{hours}"
         );
     }
-    assert_eq!(in_words(SignedDuration::from_mins(15)), "15 minutes");
-    assert_eq!(in_words(SignedDuration::from_mins(1)), "a minute");
-    assert_eq!(in_words(SignedDuration::from_secs(899)), "14 minutes");
+    assert_eq!(
+        lasting(SignedDuration::from_mins(15)).to_string(),
+        "15 minutes"
+    );
+    assert_eq!(
+        lasting(SignedDuration::from_mins(1)).to_string(),
+        "a minute"
+    );
+    assert_eq!(
+        lasting(SignedDuration::from_secs(899)).to_string(),
+        "14 minutes"
+    );
 }
 
 #[test]

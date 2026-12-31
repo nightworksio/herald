@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 
-use jiff::Timestamp;
 use jiff::fmt::strtime;
+use jiff::{SignedDuration, Timestamp};
+use lunarlight_said::{Message, Name};
 use minijinja::{Environment, UndefinedBehavior, context};
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -11,7 +12,11 @@ use crate::escaping::safe_url;
 use crate::interact::{Command, Doing, Said, Unchosen};
 use crate::kind::{CHANGELOG_LINK, ENTRY_LINK, RELEASE_LINK};
 use crate::markup::escaped;
-use crate::offer::{Offered, in_words, short_head};
+use crate::messages;
+use crate::offer::{Offered, Verb, lasting, short_head};
+
+/// How `latest` writes the day a release happened, unless the config says.
+const DATE: &str = "%Y-%m-%d";
 
 /// One thing herald says where it takes commands, as `wording` names it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize, JsonSchema)]
@@ -182,107 +187,80 @@ impl Phrase {
     /// The longest label a mention shows.
     pub const MENTIONED: usize = 32;
 
-    /// What herald says where the config words nothing.
+    /// What herald says where the config words nothing, of a phrase that
+    /// takes no values: a message of herald's catalog, or for `date` a
+    /// pattern.
     #[must_use]
-    pub const fn default_text(self) -> &'static str {
-        match self {
-            Self::Subscribed => "You will be mentioned when {{ project }} announces a release.",
-            Self::AlreadySubscribed => {
-                "You are already mentioned when {{ project }} announces a release."
-            }
-            Self::Unsubscribed => {
-                "You will no longer be mentioned when {{ project }} announces a release."
-            }
-            Self::NotSubscribed => "You are not mentioned when {{ project }} announces a release.",
-            Self::Unoffered => "Subscribing to {{ project }} is not offered here.",
-            Self::Nothing => "Nothing has been announced here yet.",
-            Self::Many => "More than one project is announced here; name one of {{ projects }}.",
-            Self::Unknown => "{{ named }} is not announced here; name one of {{ projects }}.",
-            Self::Disabled => "The command {{ command }} is not answered here.",
-            Self::Unavailable => "herald could not answer just now; try again later.",
-            Self::NoNotes => "No notes were announced.",
-            Self::ReleaseLink => "Release",
-            Self::ChangelogLink => "Changelog",
-            Self::EntryLink => "Read",
-            Self::Date => "%Y-%m-%d",
-            Self::DescribeSubscribe => "Be mentioned when a project announces a release",
-            Self::DescribeUnsubscribe => "Stop being mentioned when a project announces a release",
-            Self::DescribeLatest => "Show what a project announced last",
-            Self::DescribeChangelog => "Show the notes of what a project announced last",
-            Self::DescribeGroup => "Ask herald about the projects it announces",
-            Self::DescribeProject => "The project, where more than one is announced here",
-            Self::DescribeShare => "Show the answer to the channel",
-            Self::SubscribeButton => "Subscribe",
-            Self::Pressed => "herald is on it; its answer follows in this conversation.",
-            Self::Mentioned => "subscriber",
-            Self::AuditSubscribed => "Subscribed through herald",
-            Self::AuditUnsubscribed => "Unsubscribed through herald",
-            Self::TestTitle => "herald test message",
-            Self::TestBody => {
-                "herald doctor --post sent this to check that the route {{ route }} reaches here. It announces nothing."
-            }
-            Self::ReviewButton => "Review",
-            Self::Review => "Review [{{ repository }}#{{ number }}]({{ page }}) on its forge.",
-            Self::Unpeopled => {
-                "herald does not know who you are on {{ forge }}; ask the operator to add you."
-            }
-            Self::Unpressed => "This button does nothing now: {{ reason }}.",
-            Self::RerunButton => "Re-run",
-            Self::SnoozeButton => "Snooze {{ lasts }}",
-            Self::QueueButton => "Queue",
-            Self::DequeueButton => "Dequeue",
-            Self::ConfirmButton => "Confirm",
-            Self::CancelButton => "Cancel",
-            Self::DoneButton => "Done",
-            Self::ConfirmTitle => "Act on the forge?",
-            Self::RerunWill => "re-run its failed job {{ job }} once",
-            Self::SnoozeWill => "snooze its nudges for {{ lasts }}",
-            Self::QueueWill => "add it to the merge queue",
-            Self::DequeueWill => "take it out of the merge queue",
-            Self::ApproveWill => "approve it in your name",
-            Self::Acting => {
-                "{{ repository }}#{{ number }}{% if head %} at {{ head }}{% endif %}: herald will {{ will }}."
-            }
-            Self::SignIn => {
-                "Sign in at {{ page }} with the code {{ code }} within {{ lasts }}, then press Done."
-            }
-            Self::Unfinished => {
-                "You have not finished signing in yet; finish, then press Done again."
-            }
-            Self::Unsigned => "No sign-in of yours is in hand; press the post's button again.",
-            Self::Differs => {
-                "You signed in as {{ login }}, not as the person herald knows you as; nothing was done."
-            }
-            Self::InHand => "This was pressed already, and its work is in hand.",
-            Self::Refused => "Nothing was done: {{ reason }}.",
-            Self::HandOverPage => {
-                "herald holds no Approve token of yours for {{ source }}. Make a fine-grained personal access token at GitLab holding Merge Request: Approve on the projects you choose{% if whose %}, User: Read{% endif %}{% if expiry %}, Personal Access Token: Read{% endif %}, and give it at {{ page }}, which takes one token until {{ until }}; never send it in chat. Then press Review again."
-            }
-            Self::HandOverOperator => {
-                "herald holds no Approve token of yours for {{ source }}. Make a fine-grained personal access token at GitLab holding Merge Request: Approve on the projects you choose{% if whose %}, User: Read{% endif %}{% if expiry %}, Personal Access Token: Read{% endif %}, and ask the operator to store it with herald approve-token store --source {{ source }} --person {{ person }}; never send it in chat."
-            }
-            Self::Unowned => {
-                "GitLab named {{ approvers }} as approving with your stored token, not you, so herald deleted it; revoke it at GitLab and hand over one of your own."
-            }
-            Self::TokenEnds => {
-                "Your stored Approve token ends at {{ ends }}; hand over a new one before then."
-            }
-            Self::Reran => "The job {{ job }} of {{ repository }}#{{ number }} is re-run.",
-            Self::Snoozed => {
-                "The nudges of {{ repository }}#{{ number }} are snoozed until {{ until }}."
-            }
-            Self::Queued => {
-                "{{ repository }}#{{ number }} is queued: the merge queue takes it in at its next read."
-            }
-            Self::Dequeued => {
-                "{{ repository }}#{{ number }} is dequeued: the merge queue takes it out at its next read."
-            }
-            Self::Approved => "{{ repository }}#{{ number }} is approved in your name.",
-            Self::ActCommands => "To act on it, reply to this post with {{ commands }}.",
-            Self::ReplyButton => "To press {{ label }}, reply to this message with {{ command }}.",
-            Self::Told => "{{ did }} Pressed by {{ by }}.",
-            Self::Someone => "a maintainer",
-        }
+    pub fn fixed(self) -> Option<&'static str> {
+        let message = match self {
+            Self::Date => return Some(DATE),
+            Self::Nothing => messages::nothing(),
+            Self::Unavailable => messages::unavailable(),
+            Self::NoNotes => messages::no_notes(),
+            Self::ReleaseLink => messages::release_link(),
+            Self::ChangelogLink => messages::changelog_link(),
+            Self::EntryLink => messages::entry_link(),
+            Self::DescribeSubscribe => messages::describe_subscribe(),
+            Self::DescribeUnsubscribe => messages::describe_unsubscribe(),
+            Self::DescribeLatest => messages::describe_latest(),
+            Self::DescribeChangelog => messages::describe_changelog(),
+            Self::DescribeGroup => messages::describe_group(),
+            Self::DescribeProject => messages::describe_project(),
+            Self::DescribeShare => messages::describe_share(),
+            Self::SubscribeButton => messages::subscribe_button(),
+            Self::Pressed => messages::pressed(),
+            Self::Mentioned => messages::mentioned(),
+            Self::AuditSubscribed => messages::audit_subscribed(),
+            Self::AuditUnsubscribed => messages::audit_unsubscribed(),
+            Self::TestTitle => messages::test_title(),
+            Self::ReviewButton => messages::review_button(),
+            Self::RerunButton => messages::rerun_button(),
+            Self::QueueButton => messages::queue_button(),
+            Self::DequeueButton => messages::dequeue_button(),
+            Self::ConfirmButton => messages::confirm_button(),
+            Self::CancelButton => messages::cancel_button(),
+            Self::DoneButton => messages::done_button(),
+            Self::ConfirmTitle => messages::confirm_title(),
+            Self::QueueWill => messages::queue_will(),
+            Self::DequeueWill => messages::dequeue_will(),
+            Self::ApproveWill => messages::approve_will(),
+            Self::Unfinished => messages::unfinished(),
+            Self::Unsigned => messages::unsigned(),
+            Self::InHand => messages::in_hand(),
+            Self::Someone => messages::someone(),
+            Self::Subscribed
+            | Self::AlreadySubscribed
+            | Self::Unsubscribed
+            | Self::NotSubscribed
+            | Self::Unoffered
+            | Self::Many
+            | Self::Unknown
+            | Self::Disabled
+            | Self::TestBody
+            | Self::Review
+            | Self::Unpeopled
+            | Self::Unpressed
+            | Self::SnoozeButton
+            | Self::RerunWill
+            | Self::SnoozeWill
+            | Self::Acting
+            | Self::SignIn
+            | Self::Differs
+            | Self::Refused
+            | Self::HandOverPage
+            | Self::HandOverOperator
+            | Self::Unowned
+            | Self::TokenEnds
+            | Self::Reran
+            | Self::Snoozed
+            | Self::Queued
+            | Self::Dequeued
+            | Self::Approved
+            | Self::ActCommands
+            | Self::ReplyButton
+            | Self::Told => return None,
+        };
+        message.fixed()
     }
 
     /// Its name, as `wording` writes it.
@@ -530,44 +508,53 @@ impl Wording {
         Ok(())
     }
 
-    /// The text of `phrase`, as the config words it or herald does.
+    /// The text of `phrase`, one that takes no values, as the config words
+    /// it or herald does; nothing of one that takes some.
     #[must_use]
     pub fn text(&self, phrase: Phrase) -> &str {
         self.worded
             .get(&phrase)
-            .map_or(phrase.default_text(), String::as_str)
+            .map(String::as_str)
+            .or_else(|| phrase.fixed())
+            .unwrap_or_default()
     }
 
     /// What herald says back, `said` as this wording words it.
     #[must_use]
     pub fn say(&self, said: &Said) -> String {
-        let one =
-            |phrase, project: &str| self.render(phrase, &context! { project => escaped(project) });
+        let project = |phrase, project: &str, own| self.one(phrase, ("project", project), own);
         match said {
-            Said::Subscribed(project) => one(Phrase::Subscribed, project),
-            Said::AlreadySubscribed(project) => one(Phrase::AlreadySubscribed, project),
-            Said::Unsubscribed(project) => one(Phrase::Unsubscribed, project),
-            Said::NotSubscribed(project) => one(Phrase::NotSubscribed, project),
-            Said::Unoffered(project) => one(Phrase::Unoffered, project),
+            Said::Subscribed(of) => project(Phrase::Subscribed, of, messages::subscribed),
+            Said::AlreadySubscribed(of) => {
+                project(Phrase::AlreadySubscribed, of, messages::already_subscribed)
+            }
+            Said::Unsubscribed(of) => project(Phrase::Unsubscribed, of, messages::unsubscribed),
+            Said::NotSubscribed(of) => project(Phrase::NotSubscribed, of, messages::not_subscribed),
+            Said::Unoffered(of) => project(Phrase::Unoffered, of, messages::unoffered),
             Said::Unchosen(unchosen) => self.unchosen(unchosen),
             Said::Disabled(command) => {
-                self.render(Phrase::Disabled, &context! { command => command.name() })
+                let command = command.name();
+                let own = messages::disabled(Name::of(command));
+                self.render(Phrase::Disabled, &context! { command }, own)
             }
-            Said::Unavailable => self.render(Phrase::Unavailable, &context! {}),
+            Said::Unavailable => self.plain(Phrase::Unavailable),
             Said::Review {
                 repository,
                 number,
                 page,
-            } => self.render(
-                Phrase::Review,
-                &context! { repository => escaped(repository), number, page => safe_url(page) },
-            ),
+            } => {
+                let (repository, page) = (escaped(repository), safe_url(page));
+                let values = context! { repository => &repository, number, page => &page };
+                let own = messages::review(&repository, *number, &page);
+                self.render(Phrase::Review, &values, own)
+            }
             Said::Unpeopled(forge) => {
-                self.render(Phrase::Unpeopled, &context! { forge => escaped(forge) })
+                self.one(Phrase::Unpeopled, ("forge", forge), messages::unpeopled)
             }
             Said::Unpressed(unbound) => self.render(
                 Phrase::Unpressed,
                 &context! { reason => escaped(&unbound.to_string()) },
+                messages::unpressed(unbound),
             ),
             Said::Confirming(doing) => self.acting(doing, escaped),
             Said::SigningIn {
@@ -576,60 +563,97 @@ impl Wording {
                 code,
                 lasts,
             } => {
-                let sign_in = self.render(
-                    Phrase::SignIn,
-                    &context! { page => safe_url(page), code => escaped(code), lasts => in_words(*lasts) },
-                );
+                let sign_in = self.sign_in(page, code, *lasts);
                 match doing {
                     Some(doing) => format!("{} {sign_in}", self.acting(doing, escaped)),
                     None => sign_in,
                 }
             }
-            Said::Unfinished => self.render(Phrase::Unfinished, &context! {}),
-            Said::Unsigned => self.render(Phrase::Unsigned, &context! {}),
-            Said::Differs(login) => {
-                self.render(Phrase::Differs, &context! { login => escaped(login) })
-            }
-            Said::InHand => self.render(Phrase::InHand, &context! {}),
+            Said::Unfinished => self.plain(Phrase::Unfinished),
+            Said::Unsigned => self.plain(Phrase::Unsigned),
+            Said::Differs(login) => self.one(Phrase::Differs, ("login", login), messages::differs),
+            Said::InHand => self.plain(Phrase::InHand),
             Said::Refused(reason) => {
-                self.render(Phrase::Refused, &context! { reason => escaped(reason) })
+                self.one(Phrase::Refused, ("reason", reason), messages::refused)
             }
-            Said::Done(doing, until) => self.done(doing, *until),
+            Said::Done(doing, until) => self.done(doing, *until).to_string(),
             Said::HandOverPage {
                 source,
                 page,
                 until,
                 expiry,
                 whose,
-            } => self.render(
-                Phrase::HandOverPage,
-                &context! { source => escaped(source), page => safe_url(page), until => until.to_string(), expiry, whose },
-            ),
+            } => {
+                let (source, page) = (escaped(source), safe_url(page));
+                let until = until.to_string();
+                let values =
+                    context! { source => &source, page => &page, until => &until, expiry, whose };
+                let (whose, expiry) = (asked(*whose), asked(*expiry));
+                let own = messages::hand_over_page(&source, whose, expiry, &page, &until);
+                self.render(Phrase::HandOverPage, &values, own)
+            }
             Said::HandOverOperator {
                 source,
                 person,
                 expiry,
                 whose,
-            } => self.render(
-                Phrase::HandOverOperator,
-                &context! { source => escaped(source), person => escaped(person), expiry, whose },
-            ),
-            Said::Unowned(approvers) => self.render(
-                Phrase::Unowned,
-                &context! { approvers => escaped(&approvers.join(", ")) },
-            ),
+            } => {
+                let (source, person) = (escaped(source), escaped(person));
+                let values = context! { source => &source, person => &person, expiry, whose };
+                let (whose, expiry) = (asked(*whose), asked(*expiry));
+                let own = messages::hand_over_operator(&source, whose, expiry, &person);
+                self.render(Phrase::HandOverOperator, &values, own)
+            }
+            Said::Unowned(approvers) => {
+                let approvers = approvers.join(", ");
+                self.one(
+                    Phrase::Unowned,
+                    ("approvers", &approvers),
+                    messages::unowned,
+                )
+            }
             Said::TokenEnds(ends) => {
-                self.render(Phrase::TokenEnds, &context! { ends => ends.to_string() })
+                let ends = ends.to_string();
+                let own = messages::token_ends(&ends);
+                self.render(Phrase::TokenEnds, &context! { ends => &ends }, own)
             }
         }
+    }
+
+    /// How a presser signs in at `page` with `code`, within `lasts`.
+    fn sign_in(&self, page: &str, code: &str, lasts: SignedDuration) -> String {
+        let (page, code, lasts) = (safe_url(page), escaped(code), lasting(lasts));
+        let values = context! { page => &page, code => &code, lasts => lasts.to_string() };
+        let own = messages::sign_in(&page, &code, &lasts);
+        self.render(Phrase::SignIn, &values, own)
+    }
+
+    /// `phrase` with its one value, `text` by its `name`, escaped for
+    /// Markdown.
+    fn one(
+        &self,
+        phrase: Phrase,
+        (name, text): (&'static str, &str),
+        own: fn(&str) -> Message<'_>,
+    ) -> String {
+        let text = escaped(text);
+        let values = minijinja::Value::from(BTreeMap::from([(name, text.clone())]));
+        self.render(phrase, &values, own(&text))
     }
 
     /// The label of `offered`'s button: its verb's, a snooze's naming its
     /// length in words.
     #[must_use]
     pub fn label(&self, offered: &Offered) -> String {
-        let lasts = offered.snoozes.map(in_words).unwrap_or_default();
-        self.render(offered.verb.label(), &context! { lasts })
+        let phrase = offered.verb.label();
+        match offered.snoozes.map(lasting) {
+            Some(lasts) if offered.verb == Verb::Snooze => self.render(
+                phrase,
+                &context! { lasts => lasts.to_string() },
+                messages::snooze_button(&lasts),
+            ),
+            _ => self.plain(phrase),
+        }
     }
 
     /// How a post's buttons are pressed by a reply giving one of
@@ -641,16 +665,22 @@ impl Wording {
             .map(|command| escaped(command))
             .collect::<Vec<_>>()
             .join(", ");
-        self.render(Phrase::ActCommands, &context! { commands })
+        self.render(
+            Phrase::ActCommands,
+            &context! { commands => &commands },
+            messages::act_commands(&commands),
+        )
     }
 
     /// How the button `label` of an answer is pressed by a reply giving
     /// `command`, each escaped for Markdown.
     #[must_use]
     pub fn reply_button(&self, label: &str, command: &str) -> String {
+        let (label, command) = (escaped(label), escaped(command));
         self.render(
             Phrase::ReplyButton,
-            &context! { label => escaped(label), command => escaped(command) },
+            &context! { label => &label, command => &command },
+            messages::reply_button(&label, &command),
         )
     }
 
@@ -658,35 +688,50 @@ impl Wording {
     /// escaped for Markdown, or as they are for a platform's plain text.
     #[must_use]
     pub fn acting(&self, doing: &Doing, written: fn(&str) -> String) -> String {
-        let will = self.render(
-            doing.verb.will(),
-            &context! {
-                job => doing.job.as_deref().map(written),
-                lasts => doing.snoozes.map(in_words),
-            },
-        );
+        let job = doing.job.as_deref().map(written);
+        let lasts = lasting(doing.snoozes.unwrap_or_default());
+        let phrase = doing.verb.will();
+        let own = match doing.verb {
+            Verb::Rerun => messages::rerun_will(job.as_deref().unwrap_or_default()),
+            Verb::Snooze => messages::snooze_will(&lasts),
+            Verb::Queue => messages::queue_will(),
+            Verb::Dequeue => messages::dequeue_will(),
+            Verb::Review => messages::approve_will(),
+        };
+        let values = context! { job => &job, lasts => doing.snoozes.map(|_| lasts.to_string()) };
+        let will = self.worded(phrase, &values, own);
+        let repository = written(&doing.repository);
+        let head = doing.head.as_deref().map(|head| written(short_head(head)));
         self.render(
             Phrase::Acting,
-            &context! {
-                repository => written(&doing.repository),
-                number => doing.number,
-                head => doing.head.as_deref().map(|head| written(short_head(head))),
-                will,
-            },
+            &context! { repository => &repository, number => doing.number, head => &head, will => will.to_string() },
+            messages::acting(
+                &repository,
+                doing.number,
+                head.as_deref().unwrap_or_default(),
+                &will,
+            ),
         )
     }
 
     /// What `doing` did, a snooze lasting until `until`.
-    fn done(&self, doing: &Doing, until: Option<Timestamp>) -> String {
-        self.render(
-            doing.verb.did(),
-            &context! {
-                repository => escaped(&doing.repository),
-                number => doing.number,
-                job => doing.job.as_deref().map(escaped),
-                until => until.map(|until| until.to_string()),
-            },
-        )
+    fn done(&self, doing: &Doing, until: Option<Timestamp>) -> Message<'static> {
+        let repository = escaped(&doing.repository);
+        let number = doing.number;
+        let job = doing.job.as_deref().map(escaped);
+        let until = until.map(|until| until.to_string());
+        let own = match doing.verb {
+            Verb::Rerun => messages::reran(job.as_deref().unwrap_or_default(), &repository, number),
+            Verb::Snooze => {
+                messages::snoozed(&repository, number, until.as_deref().unwrap_or_default())
+            }
+            Verb::Queue => messages::queued(&repository, number),
+            Verb::Dequeue => messages::dequeued(&repository, number),
+            Verb::Review => messages::approved(&repository, number),
+        };
+        let values =
+            context! { repository => &repository, number => &number, job => &job, until => &until };
+        self.worded(doing.verb.did(), &values, own).into_owned()
     }
 
     /// The line `doing`'s step, done until `until` where it lasts, is told
@@ -694,10 +739,15 @@ impl Wording {
     /// (ADR-0108).
     #[must_use]
     pub fn told(&self, doing: &Doing, until: Option<Timestamp>, login: Option<&str>) -> String {
-        let by = login.map_or_else(|| self.render(Phrase::Someone, &context! {}), escaped);
+        let by = login.map_or_else(
+            || self.worded(Phrase::Someone, &context! {}, messages::someone()),
+            |login| as_worded(escaped(login)),
+        );
+        let did = self.done(doing, until);
         self.render(
             Phrase::Told,
-            &context! { did => self.done(doing, until), by },
+            &context! { did => did.to_string(), by => by.to_string() },
+            messages::told(&did, &by),
         )
     }
 
@@ -715,17 +765,18 @@ impl Wording {
     /// The title and the text of the test message sent to `route`.
     #[must_use]
     pub fn test(&self, route: &str) -> (String, String) {
-        let values = context! { route => escaped(route) };
+        let route = escaped(route);
+        let values = context! { route => &route };
         (
-            self.render(Phrase::TestTitle, &values),
-            self.render(Phrase::TestBody, &values),
+            self.render(Phrase::TestTitle, &values, messages::test_title()),
+            self.render(Phrase::TestBody, &values, messages::test_body(&route)),
         )
     }
 
     /// What a press of the subscribe button is answered with at once.
     #[must_use]
     pub fn pressed(&self) -> String {
-        self.render(Phrase::Pressed, &context! {})
+        self.plain(Phrase::Pressed)
     }
 
     /// The label each mention of a subscriber shows.
@@ -749,26 +800,69 @@ impl Wording {
                 .join(", ")
         };
         match unchosen {
-            Unchosen::Nothing => self.render(Phrase::Nothing, &context! {}),
+            Unchosen::Nothing => self.plain(Phrase::Nothing),
             Unchosen::Many(known) => {
-                self.render(Phrase::Many, &context! { projects => listed(known) })
+                let projects = listed(known);
+                self.render(
+                    Phrase::Many,
+                    &context! { projects => &projects },
+                    messages::many(&projects),
+                )
             }
-            Unchosen::Unknown { named, known } => self.render(
-                Phrase::Unknown,
-                &context! { named => escaped(named), projects => listed(known) },
-            ),
+            Unchosen::Unknown { named, known } => {
+                let (named, projects) = (escaped(named), listed(known));
+                self.render(
+                    Phrase::Unknown,
+                    &context! { named => &named, projects => &projects },
+                    messages::unknown(&named, &projects),
+                )
+            }
         }
     }
 
-    /// `phrase` rendered with `values`, or herald's own text where the
-    /// config's cannot be.
-    fn render(&self, phrase: Phrase, values: &minijinja::Value) -> String {
-        let environment = environment();
-        environment
-            .render_str(self.text(phrase), values)
-            .or_else(|_| environment.render_str(phrase.default_text(), values))
-            .unwrap_or_default()
+    /// `phrase`, one that takes no values.
+    fn plain(&self, phrase: Phrase) -> String {
+        self.templated(phrase, &context! {})
+            .unwrap_or_else(|| phrase.fixed().unwrap_or_default().to_owned())
     }
+
+    /// `phrase` as the config words it, given `values`, or as herald's
+    /// `own` message says it.
+    fn render(&self, phrase: Phrase, values: &minijinja::Value, own: Message<'_>) -> String {
+        self.worded(phrase, values, own).to_string()
+    }
+
+    /// The same, as a message another is said with.
+    fn worded<'m>(
+        &self,
+        phrase: Phrase,
+        values: &minijinja::Value,
+        own: Message<'m>,
+    ) -> Message<'m> {
+        match self.templated(phrase, values) {
+            Some(text) => as_worded(text),
+            None => own,
+        }
+    }
+
+    /// `phrase` as the config words it, given `values`: nothing where it
+    /// words none, or one that cannot be rendered.
+    fn templated(&self, phrase: Phrase, values: &minijinja::Value) -> Option<String> {
+        let text = self.worded.get(&phrase)?;
+        environment().render_str(text, values).ok()
+    }
+}
+
+/// `text`, in the operator's own words or a login, as a message another is
+/// said with.
+const fn as_worded(text: String) -> Message<'static> {
+    Message::new("chat.worded", text)
+}
+
+/// Whether something is asked for, as the messages that hand a token over
+/// choose by it.
+const fn asked(wanted: bool) -> Name {
+    Name::of(if wanted { "yes" } else { "no" })
 }
 
 /// The environment wording renders in: herald's template sandbox, with an

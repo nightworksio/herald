@@ -1,0 +1,6 @@
+# What herald says in a chat. The format is lunarlight-catalog's.
+prefix = "chat"
+
+[[written]]
+language = "rust"
+file = "src/messages.rs"

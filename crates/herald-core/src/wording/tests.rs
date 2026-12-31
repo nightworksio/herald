@@ -3,6 +3,9 @@ use std::collections::BTreeMap;
 use super::*;
 use crate::offer::Verb;
 
+mod catalog;
+mod said;
+
 fn worded(pairs: &[(Phrase, &str)]) -> BTreeMap<Phrase, String> {
     pairs
         .iter()
@@ -15,7 +18,7 @@ fn each_phrase_is_named_as_wording_writes_it() {
     for phrase in Phrase::ALL {
         let read: Phrase = serde_json::from_value(serde_json::json!(phrase.name())).unwrap();
         assert_eq!(read, phrase);
-        assert_ne!(phrase.default_text(), "");
+        assert_ne!(phrase.fixed(), Some(""));
     }
 }
 
@@ -40,6 +43,10 @@ fn herald_says_what_it_always_said_where_nothing_is_worded() {
     assert_eq!(
         Said::Unavailable.to_string(),
         wording.say(&Said::Unavailable)
+    );
+    assert_eq!(
+        wording.say(&Said::TokenEnds(Timestamp::UNIX_EPOCH)),
+        "Your stored Approve token ends at 1970-01-01T00:00:00Z; hand over a new one before then."
     );
     assert_eq!(wording.date(Timestamp::UNIX_EPOCH), "1970-01-01");
     assert_eq!(
@@ -159,7 +166,7 @@ fn a_phrase_that_cannot_be_said_is_refused_and_one_that_fails_later_falls_back()
     let failing = Wording::of(Some(&worded(&[(Phrase::Unavailable, "{{ 1 / 0 }}")])));
     assert_eq!(
         failing.say(&Said::Unavailable),
-        Phrase::Unavailable.default_text()
+        Phrase::Unavailable.fixed().unwrap()
     );
 }
 
@@ -193,7 +200,7 @@ fn a_phrase_is_rendered_with_herald_s_filters_and_within_its_sandbox() {
     assert_eq!(wording.say(&Said::Subscribed("p".to_owned())), "P");
     assert_eq!(
         wording.say(&Said::Unavailable),
-        Phrase::Unavailable.default_text()
+        Phrase::Unavailable.fixed().unwrap()
     );
 }
 
@@ -402,4 +409,36 @@ fn a_step_is_told_in_one_line_naming_the_presser_s_login_or_a_maintainer() {
         wording.told(&doing(Verb::Rerun), None, None),
         "The job 12 of acme\\/wid\\_get#7 is re-run. Pressed by a maintainer."
     );
+}
+
+#[test]
+fn an_operator_s_words_are_said_within_herald_s_own_and_herald_s_within_an_operator_s() {
+    let doing = Doing {
+        verb: Verb::Snooze,
+        repository: "o/r".to_owned(),
+        number: 1234,
+        head: None,
+        job: None,
+        snoozes: Some(jiff::SignedDuration::from_hours(1)),
+    };
+    let inner = Wording::of(Some(&worded(&[
+        (Phrase::SnoozeWill, "rest for {{ lasts }}"),
+        (Phrase::Snoozed, "Resting."),
+        (Phrase::Someone, "a colleague"),
+    ])));
+    assert_eq!(
+        inner.acting(&doing, str::to_owned),
+        "o/r#1234: herald will rest for an hour."
+    );
+    assert_eq!(
+        inner.told(&doing, None, None),
+        "Resting. Pressed by a colleague."
+    );
+    let outer = Wording::of(Some(&worded(&[(Phrase::Acting, "Next: {{ will }}")])));
+    assert_eq!(
+        outer.acting(&doing, str::to_owned),
+        "Next: snooze its nudges for an hour"
+    );
+    assert_eq!(outer.text(Phrase::Acting), "Next: {{ will }}");
+    assert_eq!(Wording::default().text(Phrase::Acting), "");
 }
