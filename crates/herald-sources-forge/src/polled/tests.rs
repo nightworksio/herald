@@ -831,6 +831,16 @@ fn a_repository_answered_as_not_found_is_nothing_yet_where_its_source_waits_for_
         })
     );
     assert_eq!(failed.asked().len(), 1);
+    let listed = || ScriptedHttp::new(vec![answer(200, &json!([]), None), gone()]);
+    let unnamed = polled(&source(Signal::Release, Missing::Fail), &listed(), None);
+    assert!(
+        matches!(unnamed, Err(Unpolled::Answered { status: 404, .. })),
+        "{unnamed:?}"
+    );
+    assert_eq!(
+        polled(&source(Signal::Release, Missing::Wait), &listed(), None),
+        not_found
+    );
     let listed_first = ScriptedHttp::new(vec![gone(), gone()]);
     assert_eq!(
         polled(
