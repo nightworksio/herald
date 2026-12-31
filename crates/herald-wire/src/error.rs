@@ -58,6 +58,12 @@ impl SourceError {
         if let Some(limit) = error.most() {
             return Self::TooLarge { what, limit };
         }
+        if let (Kind::Declined, Some(said)) = (error.reason(), error.said()) {
+            return Self::Unreadable {
+                what,
+                reason: format!("{}: {}", Kind::Declined, said.as_str()),
+            };
+        }
         if let Some(status) = error.status() {
             return Self::Answered { what, status };
         }

@@ -2,8 +2,9 @@ use std::collections::BTreeMap;
 
 use herald_core::Visibility;
 use herald_testing::ScriptedHttp;
-use lunarlight_http::Headers;
+use lunarlight_http::{Headers, Response};
 use lunarlight_secret::Secret;
+use serde_json::json;
 
 use super::*;
 
@@ -86,6 +87,7 @@ fn watching(
     let token = Token::Named(Secret::named("TOKEN", "t"));
     let asking = Asking {
         forge: Forge::GitHub,
+        api: "https://api.github.com",
         endpoint: "https://api.github.com/graphql",
         token: Some(&token),
         page: 30,
@@ -98,10 +100,7 @@ fn watching(
 #[test]
 fn one_request_asks_each_member_by_variables_with_the_source_s_token() {
     let cli = member("cli");
-    let web = Listed {
-        path: "lemonfiber/sub/web".to_owned(),
-        ..member("web")
-    };
+    let web = member("web");
     let http = ScriptedHttp::new(vec![data(&[repository(7, &[]), repository(8, &[])])]);
     let answered = together(&http, &[(&cli, Some(&seen(&[]))), (&web, Some(&seen(&[])))]);
     assert_eq!(answered, [Ok(None), Ok(None)]);
@@ -119,11 +118,13 @@ fn one_request_asks_each_member_by_variables_with_the_source_s_token() {
     let body = &http.bodies()[0];
     assert_eq!(
         body["variables"],
-        json!({ "o0": "lemonfiber", "n0": "cli", "o1": "lemonfiber/sub", "n1": "web", "page": 30 })
+        json!({ "o0": "lemonfiber", "n0": "cli", "o1": "lemonfiber", "n1": "web" })
     );
     let query = body["query"].as_str().unwrap();
-    assert!(query.starts_with("query($o0: String!, $n0: String!, $o1: String!, $n1: String!, $page: Int!) { m0: repository(owner: $o0, name: $n0)"));
+    assert!(query.starts_with("query($o0: String!, $n0: String!, $o1: String!, $n1: String!) { m0: repository(owner: $o0, name: $n0)"));
+    assert!(query.contains("releases(first: 30, "), "{query}");
     assert!(query.contains("nodes { tagName url isDraft }"));
+    assert!(!query.contains("refs("), "{query}");
     assert!(!query.contains("lemonfiber"));
 }
 
@@ -161,9 +162,14 @@ fn only_members_holding_a_release_their_cursor_has_not_seen_are_asked_in_full() 
     assert_eq!(bodies.len(), 2);
     assert_eq!(
         bodies[1]["variables"],
-        json!({ "o0": "lemonfiber", "n0": "web", "page": 30 })
+        json!({ "o0": "lemonfiber", "n0": "web" })
     );
-    assert!(bodies[1]["query"].as_str().unwrap().contains(FULL));
+    assert!(
+        bodies[1]["query"]
+            .as_str()
+            .unwrap()
+            .contains("description url isDraft isPrerelease")
+    );
 }
 
 #[test]
@@ -190,12 +196,12 @@ fn a_member_github_names_no_repository_for_fails_alone_and_a_failed_request_fail
     let errored = ScriptedHttp::new(vec![Response::new(
         200,
         Headers::new(),
-        br#"{"errors":[{"message":"rate limited"}]}"#.to_vec(),
+        br#"{"errors":[{"message":"too complex"}]}"#.to_vec(),
     )]);
     let answered = together(&errored, &[(&cli, None), (&web, None)]);
     assert!(answered.iter().all(|answered| matches!(
         answered,
-        Err(Unpolled::Unreadable(reason)) if reason.contains("holds no data") && reason.contains("rate limited")
+        Err(Unpolled::Unreadable(reason)) if reason == "GitHub's GraphQL answer could not be read: the forge declined to do what was asked: too complex"
     )));
     for (status, header) in [(200, "X-RateLimit-Remaining"), (403, "Retry-After")] {
         let value = if status == 200 { "0" } else { "60" };
@@ -237,16 +243,48 @@ fn a_release_github_answers_without_a_publication_time_is_unreadable() {
 
 #[test]
 fn a_release_whose_page_names_no_host_is_never_seen() {
-    let node = Node {
-        tag_name: "v1".to_owned(),
-        url: "not a url".to_owned(),
-        is_draft: false,
-        name: None,
-        description: None,
-        is_prerelease: None,
-        published_at: None,
-    };
-    assert_eq!(identity(7, &node), None);
+    let cli = member("cli");
+    let mut placeless = release("v1", false);
+    placeless["url"] = json!("not a url");
+    let http = ScriptedHttp::new(vec![data(&[repository(7, &[placeless])])]);
+    assert_eq!(together(&http, &[(&cli, Some(&seen(&[])))]), [Ok(None)]);
+}
+
+#[test]
+fn a_member_github_refuses_fails_alone_with_what_it_said() {
+    let (cli, web, api) = (member("cli"), member("web"), member("api"));
+    let answer = json!({
+        "data": { "m0": null, "m1": repository(8, &[]), "m2": null },
+        "errors": [
+            { "type": "FORBIDDEN", "path": ["m0"], "message": "Resource protected by organization SAML enforcement" },
+            { "type": "FORBIDDEN", "path": ["m2"] }
+        ]
+    });
+    let http = ScriptedHttp::new(vec![Response::new(
+        200,
+        Headers::new(),
+        answer.to_string().into_bytes(),
+    )]);
+    let cursor = seen(&[]);
+    assert_eq!(
+        together(
+            &http,
+            &[
+                (&cli, Some(&cursor)),
+                (&web, Some(&cursor)),
+                (&api, Some(&cursor))
+            ]
+        ),
+        [
+            Err(Unpolled::Unreadable(
+                "GitHub's GraphQL answer refuses lemonfiber/cli: Resource protected by organization SAML enforcement".to_owned()
+            )),
+            Ok(None),
+            Err(Unpolled::Unreadable(
+                "GitHub's GraphQL answer refuses lemonfiber/api: it did not say why".to_owned()
+            )),
+        ]
+    );
 }
 
 #[test]
@@ -273,6 +311,14 @@ fn tagged(id: u64, releases: &[Value], tags: &[Value]) -> Value {
     })
 }
 
+fn commit(date: &str) -> Value {
+    json!({ "__typename": "Commit", "oid": "c0", "committedDate": date })
+}
+
+fn tag(name: &str, target: &Value) -> Value {
+    json!({ "name": name, "target": target })
+}
+
 fn signals(taken: &[Signal]) -> Signals {
     Signals {
         taken: taken.iter().copied().collect(),
@@ -281,28 +327,49 @@ fn signals(taken: &[Signal]) -> Signals {
 }
 
 #[test]
-fn each_member_is_asked_for_the_releases_and_tags_its_signals_take() {
+fn one_request_asks_what_some_member_takes_and_each_is_told_what_its_signals_take() {
     let (cli, web) = (member("cli"), member("web"));
-    let http = ScriptedHttp::new(vec![data(&[tagged(7, &[], &[]), tagged(8, &[], &[])])]);
+    let old = commit("2026-10-01T12:00:00Z");
+    let answer = |id| tagged(id, &[release("v2", false)], &[tag("v1", &old)]);
+    let http = ScriptedHttp::new(vec![data(&[answer(7), answer(8)])]);
     let answered = together_signalled(
         &http,
         &[
-            (&cli, Some(&seen(&[])), signals(&[Signal::Tag])),
+            (
+                &cli,
+                Some(&seen(&["github.com/7/v1"])),
+                signals(&[Signal::Tag]),
+            ),
             (
                 &web,
-                Some(&seen(&[])),
-                signals(&[Signal::Release, Signal::Tag]),
+                Some(&seen(&["github.com/8/v2"])),
+                signals(&[Signal::Release]),
             ),
         ],
     );
     assert_eq!(answered, [Ok(None), Ok(None)]);
     let query = http.bodies()[0]["query"].as_str().unwrap().to_owned();
-    let m0 = &query[query.find("m0:").unwrap()..query.find("m1:").unwrap()];
-    assert!(!m0.contains("releases("), "{m0}");
-    assert!(m0.contains("refs(refPrefix: \"refs/tags/\", first: $page, orderBy: {field: TAG_COMMIT_DATE, direction: DESC}) { nodes { name } }"), "{m0}");
-    let m1 = &query[query.find("m1:").unwrap()..];
-    assert!(m1.contains("releases(") && m1.contains("refs("), "{m1}");
-    assert!(m1.contains("databaseId url"), "{m1}");
+    assert_eq!(query.matches("releases(first: 30, ").count(), 2, "{query}");
+    assert_eq!(
+        query
+            .matches("refs(refPrefix: \"refs/tags/\", first: 30, orderBy: {field: TAG_COMMIT_DATE, direction: DESC})")
+            .count(),
+        2,
+        "{query}"
+    );
+    let http = ScriptedHttp::new(vec![data(&[answer(7)]), data(&[answer(7)])]);
+    let answered = together_signalled(&http, &[(&cli, None, signals(&[Signal::Tag]))]);
+    let Ok(Some(polled)) = &answered[0] else {
+        panic!("{answered:?}");
+    };
+    let found: Vec<&str> = polled
+        .events
+        .iter()
+        .map(|event| event.identity().as_str())
+        .collect();
+    assert_eq!(found, ["github.com/7/v1"]);
+    let query = http.bodies()[0]["query"].as_str().unwrap().to_owned();
+    assert!(!query.contains("releases("), "{query}");
 }
 
 #[test]
@@ -313,25 +380,20 @@ fn a_tag_not_seen_is_read_in_full_with_its_date_and_a_tag_of_a_release_is_the_re
         "name": "v3-rc.1",
         "target": {
             "__typename": "Tag",
+            "oid": "t0",
             "message": "Candidate",
             "tagger": {"date": "2026-11-03T12:00:00Z"},
-            "target": {"committedDate": "2026-11-02T12:00:00Z"}
+            "target": commit("2026-11-02T12:00:00Z")
         }
     });
-    let lightweight = json!({
-        "name": "v2",
-        "target": {"__typename": "Commit", "committedDate": "2026-10-30T12:00:00Z"}
-    });
-    let released = json!({"name": "v1", "target": {"__typename": "Commit", "committedDate": "2026-10-01T12:00:00Z"}});
+    let lightweight = tag("v2", &commit("2026-10-30T12:00:00Z"));
+    let released = tag("v1", &commit("2026-10-01T12:00:00Z"));
+    let light = json!({ "__typename": "Commit", "oid": "c0" });
     let http = ScriptedHttp::new(vec![
         data(&[tagged(
             7,
             &[release("v1", false)],
-            &[
-                json!({"name": "v3-rc.1"}),
-                json!({"name": "v2"}),
-                json!({"name": "v1"}),
-            ],
+            &[tag("v3-rc.1", &light), tag("v2", &light), tag("v1", &light)],
         )]),
         data(&[tagged(
             7,
@@ -383,13 +445,18 @@ fn a_tag_not_seen_is_read_in_full_with_its_date_and_a_tag_of_a_release_is_the_re
         polled.events[2].occurred().to_string(),
         "2026-10-30T12:00:00Z"
     );
-    assert!(http.bodies()[1]["query"].as_str().unwrap().contains(DATED));
+    let full = http.bodies()[1]["query"].as_str().unwrap().to_owned();
+    assert!(full.contains("tagger { date }"), "{full}");
 }
 
 #[test]
 fn a_member_whose_tags_its_cursor_has_seen_is_not_asked_in_full() {
     let cli = member("cli");
-    let http = ScriptedHttp::new(vec![data(&[tagged(7, &[], &[json!({"name": "v1"})])])]);
+    let http = ScriptedHttp::new(vec![data(&[tagged(
+        7,
+        &[],
+        &[tag("v1", &commit("2026-11-01T00:00:00Z"))],
+    )])]);
     let answered = together_signalled(
         &http,
         &[(
@@ -403,30 +470,33 @@ fn a_member_whose_tags_its_cursor_has_seen_is_not_asked_in_full() {
 }
 
 #[test]
-fn a_tag_of_an_annotated_tag_or_an_undated_one_takes_what_it_points_at() {
-    let nested = Ref {
-        name: "v1".to_owned(),
-        target: Some(Target {
-            message: Some(" ".to_owned()),
-            tagger: None,
-            pointed: Some(Box::new(Target {
-                message: None,
-                tagger: None,
-                pointed: None,
-                committed_date: Some("2026-11-01T00:00:00Z".parse().unwrap()),
-            })),
-            committed_date: None,
-        }),
-    }
-    .read();
-    assert_eq!(nested.message, None);
-    assert_eq!(nested.date, Some("2026-11-01T00:00:00Z".parse().unwrap()));
-    let bare = Ref {
-        name: "v0".to_owned(),
-        target: None,
-    }
-    .read();
-    assert_eq!((bare.message, bare.date), (None, None));
+fn a_tag_with_no_date_of_its_own_takes_its_commit_s_and_one_of_no_commit_has_none() {
+    let cli = member("cli");
+    let polled = |target: &Value| {
+        let page = data(&[tagged(7, &[], &[tag("v1", target)])]);
+        let http = ScriptedHttp::new(vec![page.clone(), page]);
+        together_signalled(&http, &[(&cli, None, signals(&[Signal::Tag]))]).remove(0)
+    };
+    let undated = json!({
+        "__typename": "Tag",
+        "oid": "t0",
+        "message": " ",
+        "tagger": null,
+        "target": commit("2026-11-01T00:00:00Z")
+    });
+    let Ok(Some(found)) = polled(&undated) else {
+        panic!("a tag of a commit is announced");
+    };
+    assert_eq!(found.events[0].body(), "");
+    assert_eq!(
+        found.events[0].occurred().to_string(),
+        "2026-11-01T00:00:00Z"
+    );
+    assert!(matches!(
+        polled(&json!({ "__typename": "Tree", "oid": "d0" })),
+        Err(Unpolled::Unreadable(reason)) if reason.contains("the tag v1 has no time")
+    ));
+    assert_eq!(polled(&Value::Null), Ok(Some(Polled::default())));
 }
 
 #[test]
@@ -434,7 +504,7 @@ fn tags_of_a_repository_github_names_no_page_of_cannot_be_announced() {
     let cli = member("cli");
     let pageless = json!({
         "databaseId": 7,
-        "refs": { "nodes": [{"name": "v1", "target": {"committedDate": "2026-11-01T00:00:00Z"}}] }
+        "refs": { "nodes": [tag("v1", &commit("2026-11-01T00:00:00Z"))] }
     });
     let http = ScriptedHttp::new(vec![
         data(std::slice::from_ref(&pageless)),
@@ -556,6 +626,7 @@ fn on_gitlab(
 ) -> Vec<Result<Option<Polled>, Unpolled>> {
     let asking = Asking {
         forge: Forge::GitLab,
+        api: "https://gitlab.com/api/v4",
         endpoint: "https://gitlab.com/api/graphql",
         token: None,
         page: 30,
@@ -587,7 +658,6 @@ fn a_gitlab_owner_s_members_are_asked_by_project_id_and_announce_releases_as_res
         projects(&[
             project(7, &[gitlab_release("v1", false)]),
             project(8, &[gitlab_release("v1", false)]),
-            json!({ "id": "gid://gitlab/Group/9", "webUrl": null, "releases": null }),
         ]),
         projects(&[project(
             7,
@@ -620,10 +690,10 @@ fn a_gitlab_owner_s_members_are_asked_by_project_id_and_announce_releases_as_res
     let bodies = http.bodies();
     assert_eq!(
         bodies[0]["variables"],
-        json!({ "ids": ["gid://gitlab/Project/7", "gid://gitlab/Project/8", "gid://gitlab/Project/9"], "page": 30 })
+        json!({ "ids": ["gid://gitlab/Project/7", "gid://gitlab/Project/8", "gid://gitlab/Project/9"] })
     );
     let query = bodies[0]["query"].as_str().unwrap();
-    assert!(query.contains("projects(ids: $ids, first: 100)"), "{query}");
+    assert!(query.contains("projects(ids: $ids, first: 3)"), "{query}");
     assert!(
         query.contains("nodes { tagName upcomingRelease links { selfUrl } }"),
         "{query}"
@@ -645,7 +715,7 @@ fn a_gitlab_owner_s_members_are_asked_by_project_id_and_announce_releases_as_res
     assert_eq!(
         on_gitlab(&failed, &[(&cli, None)]),
         [Err(Unpolled::Unreadable(
-            r#"GitLab's GraphQL answer holds no data: [{"message":"complexity"}]"#.to_owned()
+            "GitLab's GraphQL answer could not be read: the forge declined to do what was asked: complexity".to_owned()
         ))]
     );
 }
@@ -681,12 +751,7 @@ fn a_member_whose_full_page_of_tags_polled_before_holds_none_its_cursor_has_seen
     let api = member("api");
     let listed = |count: usize| -> Vec<Value> {
         (1..=count)
-            .map(|number| {
-                json!({
-                    "name": format!("t{number}"),
-                    "target": { "committedDate": "2026-11-01T00:00:00Z" }
-                })
-            })
+            .map(|number| tag(&format!("t{number}"), &commit("2026-11-01T00:00:00Z")))
             .collect()
     };
     let cut = |polled: &[Signal], count: usize| {

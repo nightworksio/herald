@@ -789,8 +789,10 @@ impl Expand for Owned {
             let Some(endpoint) = &self.graphql else {
                 return self.each(http, members, &list, now).await;
             };
+            let api = crate::forge::api_of(self.forge, &self.options);
             let asking = Asking {
                 forge: self.forge,
+                api: &api,
                 endpoint,
                 token: self.token.as_ref(),
                 page: self.reading().page,
