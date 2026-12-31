@@ -93,14 +93,12 @@ fn github_s_tags_are_listed_through_graphql_where_the_source_has_a_token() {
     };
     let page = json!({"data": {"repository": {"refs": {
         "pageInfo": {"hasNextPage": true, "endCursor": "c1"},
-        "nodes": [{"name": "v3"}, {"name": "v2"}],
+        "nodes": [
+            {"name": "v3", "target": {"__typename": "Commit", "oid": "c3", "committedDate": "2026-11-03T00:00:00Z"}},
+            {"name": "v2", "target": {"__typename": "Commit", "oid": "c2", "committedDate": "2026-11-02T00:00:00Z"}},
+        ],
     }}}});
-    let http = ScriptedHttp::new(vec![
-        repository(Forge::GitHub),
-        answer(200, &page, None),
-        pointed(),
-        annotated("v3"),
-    ]);
+    let http = ScriptedHttp::new(vec![repository(Forge::GitHub), answer(200, &page, None)]);
     let found = polled(&source, &http, Some(&kept_tags(&["v2"])))
         .unwrap()
         .unwrap();
@@ -110,7 +108,7 @@ fn github_s_tags_are_listed_through_graphql_where_the_source_has_a_token() {
     );
     let asked: Vec<String> = http.asked().into_iter().map(|(url, _)| url).collect();
     assert_eq!(
-        asked[..2],
+        asked,
         [
             "https://forge.example/api/repos/o/r".to_owned(),
             graph.to_owned()

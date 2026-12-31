@@ -170,6 +170,18 @@ fn reached(cursor: Option<&Cursor>, name: &str) -> Option<jiff::Timestamp> {
     cursor.and_then(|cursor| cursor.reached.get(name).copied())
 }
 
+/// The tags of the repository `id` on `host` that `cursor` has seen, by
+/// name.
+fn tags_seen(cursor: &Cursor, (host, id): (&str, u64)) -> Vec<String> {
+    let repository = crate::wire::identity(host, id, "");
+    cursor
+        .seen
+        .iter()
+        .filter_map(|seen| seen.as_str().strip_prefix(repository.as_str()))
+        .map(ToOwned::to_owned)
+        .collect()
+}
+
 /// Whether `answer`, where one was asked, says something changed.
 fn changed(answer: Option<&Response>) -> bool {
     answer.is_some_and(|answer| !Forge::unchanged(answer))
@@ -320,6 +332,7 @@ impl Releases {
         let (listed, cut) = match tags {
             Tags::Graphed(endpoint) => {
                 let graphed = Graphed {
+                    api: self.origin.api(),
                     endpoint: &endpoint,
                     token,
                     path: self.origin.path(),
@@ -327,8 +340,10 @@ impl Releases {
                     pages: self.origin.reading().pages,
                     parse,
                 };
-                let (names, cut) = graphed.names(http, (read_before, &seen)).await?;
-                (names.into_iter().map(Listed::Named).collect(), cut)
+                let names = cursor
+                    .filter(|_| read_before)
+                    .map(|cursor| tags_seen(cursor, (&host, repository.id)));
+                graphed.tags(http, names).await?
             }
             Tags::Listed { answer, url, dated } => {
                 let path = self.origin.tags_path();
