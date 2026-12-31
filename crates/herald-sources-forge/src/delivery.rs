@@ -60,6 +60,16 @@ enum Read {
     Other,
 }
 
+impl Read {
+    /// What was done to a release, where that is what the delivery is of.
+    fn released(self) -> Option<ReleaseEvent> {
+        match self {
+            Self::Release(released) => Some(released),
+            _ => None,
+        }
+    }
+}
+
 /// What an owner source reads a delivery by: whether the owner holds the
 /// repositories of a path, which it takes, and the signals of one by its
 /// name.
@@ -194,10 +204,9 @@ impl Forge {
     /// makes no event.
     pub fn event(self, payload: &[u8], rule: PrereleaseRule) -> Result<Option<Event>, SourceError> {
         let headers = [(self.event_header(), self.release_event())];
-        match self.delivered((&headers, payload))? {
-            Read::Release(released) => self.announces(&released, rule),
-            _ => Ok(None),
-        }
+        self.delivered((&headers, payload))?
+            .released()
+            .map_or(Ok(None), |released| self.announces(&released, rule))
     }
 
     /// The event `released` announces, its pre-release told by `rule`: a
@@ -337,3 +346,6 @@ fn named(source: &RepositoryInfo) -> Delivered {
         language: source.language().map(ToOwned::to_owned),
     }
 }
+
+#[cfg(test)]
+mod tests;

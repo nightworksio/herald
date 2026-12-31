@@ -452,3 +452,42 @@ proptest! {
         prop_assert_eq!(event.prerelease(), flagged || prerelease_version(&tag));
     }
 }
+
+#[test]
+fn a_webhook_s_release_is_from_a_repository_with_the_properties_github_sets_on_it() {
+    let payload = edited(|payload| {
+        payload["repository"]["custom_properties"] =
+            json!({"team": "media", "tier": ["core", "edge"], "unset": null});
+    });
+    let hooked = Forge::GitHub.hooked(
+        (&[RELEASE], &payload),
+        ("cli/cli", "github.com"),
+        &Signals::default(),
+    );
+    let Ok(Hooked::Event(event)) = hooked else {
+        panic!("{hooked:?}");
+    };
+    assert_eq!(
+        event.origin().unwrap().properties,
+        [
+            ("team".to_owned(), vec!["media".to_owned()]),
+            (
+                "tier".to_owned(),
+                vec!["core".to_owned(), "edge".to_owned()]
+            ),
+        ]
+        .into()
+    );
+}
+
+#[test]
+fn a_release_with_nothing_to_call_it_by_makes_no_event() {
+    let payload = edited(|payload| {
+        payload["release"]["name"] = json!(null);
+        payload["release"]["tag_name"] = json!(" ");
+    });
+    assert!(matches!(
+        Forge::GitHub.event(&payload, PrereleaseRule::default()),
+        Err(SourceError::Invalid { .. })
+    ));
+}
