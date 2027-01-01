@@ -2,13 +2,11 @@
 //! moved to it only where its head is still the commit's parent
 //! (ADR-0060).
 
-use herald_core::{Publication, status};
+use herald_core::Publication;
 use herald_kinds::GITHUB_REPOSITORY;
 use herald_peers::pages::Log;
-use herald_ports::{Answered as _, Answering as _};
-use herald_wire::git::{self, Branch, Entry};
-use herald_wire::github::GITHUB;
-use lunarlight_http::{Http, Request, Response};
+use herald_wire::git::{Branch, Entry, Onto, Unwritten};
+use lunarlight_http::Http;
 use lunarlight_signature::digest::Hash;
 
 use crate::announce::Stop;
@@ -43,20 +41,8 @@ pub(super) async fn committed<H: Http>(
         branch: name,
         token,
     };
-    let answered = sent(http, branch.head()).await?;
-    let tip = match answered.status {
-        status::NOT_FOUND => None,
-        _ => Some(read(&answered, git::head, "the branch's head")?),
-    };
+    let tip = branch.head(http).await.map_err(stopped)?;
     let kept = tip.is_some() && held.commit == tip;
-    let base = match tip.as_deref().filter(|_| kept) {
-        Some(tip) => Some(read(
-            &sent(http, branch.commit_of(tip)).await?,
-            git::tree,
-            "the head's commit",
-        )?),
-        None => None,
-    };
     let mut entries: Vec<Entry<'_>> = files
         .iter()
         .filter(|(path, body)| {
@@ -73,56 +59,27 @@ pub(super) async fn committed<H: Http>(
             .filter(|path| kept && !files.iter().any(|(written, _)| written == *path))
             .map(|path| Entry { path, text: None }),
     );
-    let tree = read(
-        &sent(http, branch.tree(base.as_deref(), &entries)).await?,
-        git::made,
-        "the tree",
-    )?;
-    let message = format!("herald: static log {}", log.sequence);
-    let commit = read(
-        &sent(http, branch.commit(&message, &tree, tip.as_deref())).await?,
-        git::made,
-        "the commit",
-    )?;
-    let moving = match tip {
-        Some(_) => branch.moved(&commit),
-        None => branch.made(&commit),
+    let onto = match tip.as_deref() {
+        Some(tip) if kept => Onto::Head(tip),
+        Some(tip) => Onto::Replaced(tip),
+        None => Onto::Nothing,
     };
-    let moved = sent(http, moving).await?;
-    match moved.status {
-        _ if moved.succeeded() => Ok((commit, entries.len())),
-        status::CONFLICT | status::UNPROCESSABLE => Err(Stop::Store(
+    let message = format!("herald: static log {}", log.sequence);
+    let commit = branch
+        .commit(http, (&message, &entries), onto)
+        .await
+        .map_err(stopped)?;
+    Ok((commit, entries.len()))
+}
+
+/// Why the branch stopped the writing.
+fn stopped(unwritten: Unwritten) -> Stop {
+    match unwritten {
+        Unwritten::Moved => Stop::Store(
             "another run moved the static log's branch first; the next run writes the log again"
                 .to_owned(),
-        )),
-        _ => Err(refused(&moved, "the branch")),
+        ),
+        Unwritten::Unreachable(why) => Stop::Unreachable(why),
+        Unwritten::Refused(why) => Stop::Refused(why),
     }
-}
-
-/// The answer to `request`.
-async fn sent<H: Http>(http: &H, request: Request) -> Result<Response, Stop> {
-    http.answer(request)
-        .await
-        .map_err(|error| Stop::Unreachable(error.to_string()))
-}
-
-/// What `reader` reads of `response`, GitHub's answer for `what`.
-fn read(
-    response: &Response,
-    reader: fn(&[u8]) -> Option<String>,
-    what: &str,
-) -> Result<String, Stop> {
-    if !response.succeeded() {
-        return Err(refused(response, what));
-    }
-    reader(response.whole())
-        .ok_or_else(|| Stop::Refused(format!("{GITHUB}'s answer for {what} could not be read")))
-}
-
-/// Why GitHub's `response` for `what` stopped the writing.
-fn refused(response: &Response, what: &str) -> Stop {
-    Stop::Refused(format!(
-        "{GITHUB} answered {} for {what} of the static log",
-        response.status
-    ))
 }
