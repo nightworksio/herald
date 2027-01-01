@@ -1,9 +1,10 @@
 //! GitHub's release event and releases API, read from what GitHub sends.
 
 use herald_core::PrereleaseRule;
-use herald_core::{Kind, Problem, prerelease_version};
+use herald_core::{Kind, prerelease_version};
 use herald_sources_forge::{Forge, Hooked, Signals};
 use herald_wire::SourceError;
+use lunarlight_forge::MOST_NUMBER;
 use proptest::prelude::*;
 use serde_json::{Value, json};
 
@@ -316,7 +317,7 @@ fn a_webhook_of_another_repository_or_of_no_release_is_refused() {
             )
             .unwrap_err()
             .to_string(),
-        "GitHub's release event could not be read: it is not of cli/cli, the repository its source names"
+        "GitHub's release event could not be read: the forge's answer is not the JSON it should be"
     );
     assert_eq!(
         Forge::GitHub
@@ -327,7 +328,7 @@ fn a_webhook_of_another_repository_or_of_no_release_is_refused() {
             )
             .unwrap_err()
             .to_string(),
-        "GitHub's release event could not be read: missing field `action` at line 1 column 2"
+        "GitHub's release event could not be read: the forge's answer is not the JSON it should be"
     );
 }
 
@@ -391,20 +392,20 @@ fn what_is_not_a_release_event_says_why() {
             .to_string(),
         "GitHub's release event could not be read: a published release has no publication time"
     );
-    let nameless = edited(|payload| payload["repository"]["name"] = json!(""));
+    let unnumbered = edited(|payload| payload["repository"]["id"] = json!(null));
     assert_eq!(
-        Forge::GitHub.event(&nameless, PrereleaseRule::default()),
-        Err(SourceError::Invalid {
-            what: "GitHub's release event",
-            problem: Problem::NoProject
-        })
+        Forge::GitHub
+            .event(&unnumbered, PrereleaseRule::default())
+            .unwrap_err()
+            .to_string(),
+        "GitHub's release event could not be read: its repository has no id"
     );
     let error = Forge::GitHub
         .event(b"{\"action\":\"published\"}", PrereleaseRule::default())
         .unwrap_err();
     assert_eq!(
         error.to_string(),
-        "GitHub's release event could not be read: missing field `release` at line 1 column 22"
+        "GitHub's release event could not be read: the forge's answer is not the JSON it should be"
     );
     let huge = vec![b' '; 4_194_305];
     assert_eq!(
@@ -419,7 +420,7 @@ fn what_is_not_a_release_event_says_why() {
             .event(&huge[..4_194_304], PrereleaseRule::default())
             .unwrap_err()
             .to_string(),
-        "GitHub's release event could not be read: EOF while parsing a value at line 1 column 4194304"
+        "GitHub's release event could not be read: the forge's answer is not the JSON it should be"
     );
 }
 
@@ -443,11 +444,50 @@ proptest! {
     fn the_identity_is_the_host_the_repository_id_and_the_tag(
         tag in "[a-z0-9.+-]{1,20}",
         host in "[a-z]{1,10}\\.example",
-        id in any::<u64>(),
+        id in 0..=MOST_NUMBER,
         flagged in any::<bool>(),
     ) {
         let event = Forge::GitHub.event(&payload(&tag, &host, id, flagged), PrereleaseRule::default()).unwrap().unwrap();
         prop_assert_eq!(event.identity().as_str(), format!("{host}/{id}/{tag}"));
         prop_assert_eq!(event.prerelease(), flagged || prerelease_version(&tag));
     }
+}
+
+#[test]
+fn a_webhook_s_release_is_from_a_repository_with_the_properties_github_sets_on_it() {
+    let payload = edited(|payload| {
+        payload["repository"]["custom_properties"] =
+            json!({"team": "media", "tier": ["core", "edge"], "unset": null});
+    });
+    let hooked = Forge::GitHub.hooked(
+        (&[RELEASE], &payload),
+        ("cli/cli", "github.com"),
+        &Signals::default(),
+    );
+    let Ok(Hooked::Event(event)) = hooked else {
+        panic!("{hooked:?}");
+    };
+    assert_eq!(
+        event.origin().unwrap().properties,
+        [
+            ("team".to_owned(), vec!["media".to_owned()]),
+            (
+                "tier".to_owned(),
+                vec!["core".to_owned(), "edge".to_owned()]
+            ),
+        ]
+        .into()
+    );
+}
+
+#[test]
+fn a_release_with_nothing_to_call_it_by_makes_no_event() {
+    let payload = edited(|payload| {
+        payload["release"]["name"] = json!(null);
+        payload["release"]["tag_name"] = json!(" ");
+    });
+    assert!(matches!(
+        Forge::GitHub.event(&payload, PrereleaseRule::default()),
+        Err(SourceError::Invalid { .. })
+    ));
 }

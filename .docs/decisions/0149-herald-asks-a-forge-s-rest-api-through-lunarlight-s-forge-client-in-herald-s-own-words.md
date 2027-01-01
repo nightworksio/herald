@@ -1,6 +1,6 @@
 # ADR-0149: herald asks a forge's REST API through Lunarlight's forge client, in herald's own words
 
-**Status:** Accepted; decision 8 amended in place on 2026-12-28, as Lunarlight reads one tag; decisions 13, 14 and 15 added on 2026-12-31; extends [ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md) to `lunarlight-forge`; narrows [ADR-0041](0041-an-owner-learns-of-its-repositories-by-push-and-reads-as-a-github-app.md) decision 3's `api`
+**Status:** Accepted; decision 8 amended in place on 2026-12-28, as Lunarlight reads one tag; decisions 13 to 16 added on 2026-12-31; extends [ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md) to `lunarlight-forge`; narrows [ADR-0041](0041-an-owner-learns-of-its-repositories-by-push-and-reads-as-a-github-app.md) decision 3's `api`
 **Date:** 2026-12-26
 
 ## Context
@@ -100,6 +100,11 @@ Read at Lunarlight `ebc0f0bf6`:
     owner's packages on Forgejo are listed by herald, which reads on until
     the repository it polls has a page of them. Lunarlight owes a listing
     stopped by its caller.
+16. **A delivery of a release, a tag, a package or an owner's repositories is
+    read by Lunarlight's `Delivery`**, by its forge's own header. What a
+    source takes of it, the repository or owner it has to be of and the event
+    it makes stay herald's. Deliveries of pull requests, issues, runs,
+    milestones, deployments and alerts are read by herald.
 
 ## Differences
 
@@ -143,6 +148,12 @@ Read at Lunarlight `ebc0f0bf6`:
 | A GitHub package that names no `id` or type, or is linked to a repository that names no path | read | refused as not the JSON it should be |
 | A GitLab package that names no version | the listing refused | left out |
 | A GitLab project's images | listed | listed with how many tags each has, which GitLab counts |
+| Forgejo's delivery of a package | announced nothing, "the package is linked to no repository", as Forgejo names the repository in the package alone | polls the source of the repository the package is linked to |
+| A tag's or a package's delivery that is not the JSON its forge sends | announced nothing | refused as not the JSON it should be |
+| A delivery whose JSON lacks a member | refused naming the member | refused as not the JSON it should be |
+| A GitLab `Release Hook` whose body names another kind | refused naming the kind | read as the release its header names |
+| A delivery of a release naming a repository of a blank name | refused | announced under the last name of its path |
+| A repository's id above 9007199254740991 | read | refused as not the JSON it should be |
 
 GitHub's documented answers hold every field the fifth row names. On
 2026-12-28 the listing's time was the tagger's for each of 20 annotated tags

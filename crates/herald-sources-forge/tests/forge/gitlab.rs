@@ -183,14 +183,6 @@ fn a_created_release_announces_an_updated_one_is_an_edit_and_a_tag_says_whether_
 
 #[test]
 fn what_is_not_a_release_hook_says_why() {
-    let pushed = edited(|payload| payload["object_kind"] = json!("push"));
-    assert_eq!(
-        Forge::GitLab
-            .event(&pushed, PrereleaseRule::default())
-            .unwrap_err()
-            .to_string(),
-        "GitLab's release event could not be read: it is a push hook, not a release hook"
-    );
     let unreleased = edited(|payload| payload["released_at"] = json!(null));
     assert_eq!(
         Forge::GitLab

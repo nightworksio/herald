@@ -3,12 +3,9 @@ use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
 use serde::{Deserialize, Deserializer};
 
-use crate::forge::{Api, Repository};
+use crate::forge::Api;
 use herald_core::unreserved;
-use herald_wire::SourceError;
 use lunarlight_http::base::graphql_endpoint;
-
-use crate::wire::{ForgeRelease, Released, read};
 
 pub(crate) const API: Api = Api {
     url: herald_wire::gitlab::API,
@@ -28,27 +25,6 @@ pub(crate) const API: Api = Api {
 
 /// The suffix of the times in GitLab's webhooks, which are in UTC.
 const UTC: &str = " UTC";
-
-/// The action of GitLab's hook of a release created.
-const CREATED: &str = "create";
-/// The action of GitLab's hook of a release updated.
-const UPDATED: &str = "update";
-/// The action of GitLab's hook of a release deleted.
-const DELETED: &str = "delete";
-
-/// A release hook, as GitLab sends it.
-#[derive(Deserialize)]
-struct Hook {
-    object_kind: String,
-    action: String,
-    tag: String,
-    name: Option<String>,
-    description: Option<String>,
-    url: String,
-    #[serde(default, deserialize_with = "when")]
-    released_at: Option<Timestamp>,
-    project: Repository,
-}
 
 /// A time as GitLab writes it in a webhook, `2026-10-28 21:42:40 UTC`, or
 /// as an RFC 3339 timestamp.
@@ -98,59 +74,6 @@ pub(crate) fn web(api: &str) -> String {
 /// The base URL of a project's API, named by its full path.
 pub(crate) fn project(api: &str, path: &str) -> String {
     format!("{api}/projects/{}", unreserved(path))
-}
-
-/// A project as a webhook payload names it in full.
-#[derive(Deserialize)]
-struct Named {
-    path_with_namespace: String,
-}
-
-/// What a webhook payload is of.
-#[derive(Deserialize)]
-struct Located {
-    project: Named,
-}
-
-/// The full path of the project a webhook `payload` is of.
-pub(crate) fn path(what: &'static str, payload: &[u8]) -> Option<String> {
-    read::<Located>(what, payload)
-        .ok()
-        .map(|located| located.project.path_with_namespace)
-}
-
-/// The project and release a `create` release hook names, an `update` one
-/// names edited, or a `delete` one names withdrawn, or nothing for any
-/// other action.
-pub(crate) fn published(
-    what: &'static str,
-    payload: &[u8],
-) -> Result<Option<(Repository, ForgeRelease)>, SourceError> {
-    let hook: Hook = read(what, payload)?;
-    if hook.object_kind != "release" {
-        return Err(SourceError::Unreadable {
-            what,
-            reason: format!("it is a {} hook, not a release hook", hook.object_kind),
-        });
-    }
-    let released = match hook.action.as_str() {
-        CREATED => Released::Published,
-        UPDATED => Released::Edited,
-        DELETED => Released::Withdrawn,
-        _ => return Ok(None),
-    };
-    let found = ForgeRelease {
-        tag: hook.tag,
-        name: hook.name,
-        body: hook.description,
-        url: hook.url,
-        draft: false,
-        prerelease: None,
-        published: hook.released_at,
-        released,
-        fixed: false,
-    };
-    Ok(Some((hook.project, found)))
 }
 
 #[cfg(test)]
