@@ -1,47 +1,24 @@
-//! A merge queue's write calls: a pull request given to its forge's merge
-//! queue or merge train with the queue's write credential, naming the head
-//! the forge must find, or taken out of it again, sent to the forge's API
-//! alone (ADR-0087).
+//! A merge queue's write calls through Lunarlight's client, with the
+//! queue's write credential and to the forge's API alone: a pull request
+//! handed to its forge's merge queue or merge train, naming the head the
+//! forge must find, or taken out of it again; and the steps of herald's own
+//! queue (ADR-0087, ADR-0149).
 
 use herald_core::Rerun;
-use herald_core::merging::{StepKind, Update};
+use herald_core::merging::{Message, Method, Update};
 use herald_kinds::{Answered, Done, Entered, Merge, MergeWriter, TakenBack, Unpolled};
-use herald_ports::{Answered as _, Answering as _, Boxed, Unread};
-use lunarlight_http::{DynHttp, Method, Response};
-use lunarlight_secret::Secret;
-use serde::Deserialize;
-use serde_json::{Value, json};
+use herald_ports::Boxed;
+use lunarlight_forge::{Error, Flow, Kind, MergeMethod, Repository, run};
+use lunarlight_http::DynHttp;
 
+use crate::asked::{polled, refusing};
 use crate::{Forge, Origin, Token};
 
-/// The mutation handing a pull request to GitHub's merge queue, its head
-/// named as the head GitHub must find.
-const ENQUEUE: &str = "mutation($id: ID!, $head: GitObjectID!) { enqueuePullRequest(input: { pullRequestId: $id, expectedHeadOid: $head }) { mergeQueueEntry { id } } }";
+/// What a write is of, where it is not sent.
+const WRITTEN: &str = "the pull request";
 
-/// The mutation taking a pull request out of GitHub's merge queue.
-const DEQUEUE: &str =
-    "mutation($id: ID!) { dequeuePullRequest(input: { id: $id }) { mergeQueueEntry { id } } }";
-
-/// What GitLab's cancel of an auto-merge says where it did it.
-const CANCELLED: &str = "success";
-
-/// The path, under GitLab's API, naming its version.
-const VERSION: &str = "/version";
-
-/// GitLab's call cancelling a merge request's auto-merge, from 19.5.
-const AUTO_MERGE_CANCEL: &str = "cancel_auto_merge";
-
-/// GitLab's call cancelling a merge request's auto-merge before 19.5, on a
-/// GitLab whose version herald cannot read, and where [`AUTO_MERGE_CANCEL`]
-/// answers one of [`UNROUTED`].
-const PIPELINE_CANCEL: &str = "cancel_merge_when_pipeline_succeeds";
-
-/// The statuses a GitLab answers a call it does not route with.
-const UNROUTED: [u16; 2] = [404, 405];
-
-/// The first GitLab version, as its major and minor, that takes
-/// [`AUTO_MERGE_CANCEL`].
-const AUTO_MERGE_CANCELS_FROM: (u32, u32) = (19, 5);
+/// Why a merge by a method the forge has no call for is not sent.
+const NO_SUCH_METHOD: &str = "the forge has no merge by this method, so nothing was sent";
 
 /// The most of a forge's refusal herald shows.
 const MOST_SAID: usize = 300;
@@ -49,352 +26,129 @@ const MOST_SAID: usize = 300;
 /// What stands in for the write credential wherever a refusal holds it.
 const HIDDEN: &str = "[the write credential]";
 
+/// The fewest characters of the write credential that are taken for a part
+/// of it where a refusal is cut short within it.
+const LEAST_PART: usize = 8;
+
 /// What hands pull requests of one repository to its forge's queue.
 #[derive(Debug)]
 pub(crate) struct ForgeMergeWriter {
     /// The repository, on its forge.
     pub(crate) origin: Origin,
-    /// The forge's GraphQL endpoint, beside its API.
-    pub(crate) graphql: String,
     /// The queue's write credential.
     pub(crate) token: Token,
 }
 
-#[derive(Deserialize)]
-struct Enqueued {
-    data: Option<EnqueuedData>,
-    #[serde(default)]
-    errors: Vec<Said>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct EnqueuedData {
-    enqueue_pull_request: Option<EnqueuedEntry>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct EnqueuedEntry {
-    merge_queue_entry: Option<Value>,
-}
-
-#[derive(Deserialize)]
-struct Dequeued {
-    data: Option<DequeuedData>,
-    #[serde(default)]
-    errors: Vec<Said>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct DequeuedData {
-    dequeue_pull_request: Option<EnqueuedEntry>,
-}
-
-/// GitLab's answer to cancelling an auto-merge: whether it did, and why
-/// not, or the merge request whose auto-merge it cancelled.
-#[derive(Deserialize)]
-struct Cancelled {
-    #[serde(default)]
-    status: Option<String>,
-    #[serde(default)]
-    message: Option<Value>,
-    #[serde(default)]
-    iid: Option<u64>,
-}
-
-/// GitLab's answer naming its version.
-#[derive(Deserialize)]
-struct Versioned {
-    version: String,
-}
-
-#[derive(Deserialize)]
-struct Said {
-    #[serde(default)]
-    message: Option<Value>,
-    #[serde(default)]
-    error: Option<Value>,
-}
-
-/// Whether `status` says the forge refused the call outright, as opposed
-/// to an answer that may yet change: a timeout or a rate limit.
-fn refusing(status: u16) -> bool {
-    (400..500).contains(&status) && !matches!(status, 408 | 429)
+/// `text` with the write credential `held` hidden in it, and the part of it
+/// that `text`, cut short, may end in.
+fn hidden(text: &str, held: &str) -> String {
+    let text = text.replace(held, HIDDEN);
+    let part = (LEAST_PART..held.len())
+        .rev()
+        .filter_map(|end| held.get(..end))
+        .find_map(|part| text.strip_suffix(part));
+    match part {
+        Some(before) => format!("{before}{HIDDEN}"),
+        None => text,
+    }
 }
 
 /// `text` as herald shows it: the write credential's value `held`, where
 /// it is in it, hidden, control characters dropped, and at most
 /// [`MOST_SAID`] characters.
 fn shown(text: &str, held: Option<&str>) -> String {
-    let hidden = match held.filter(|held| !held.is_empty()) {
-        Some(held) => text.replace(held, HIDDEN),
+    let text = match held.filter(|held| !held.is_empty()) {
+        Some(held) => hidden(text, held),
         None => text.to_owned(),
     };
-    hidden
-        .chars()
+    text.chars()
         .filter(|character| !character.is_control())
         .take(MOST_SAID)
         .collect()
 }
 
-/// What `said` says, each message as its text.
-fn messages(said: &[Said]) -> String {
-    said.iter()
-        .filter_map(|said| said.message.as_ref().or(said.error.as_ref()))
-        .map(|message| match message {
-            Value::String(text) => text.clone(),
-            other => other.to_string(),
-        })
-        .collect::<Vec<_>>()
-        .join("; ")
-}
-
-/// What `answer` says, without the credential's value `held`.
-fn said_of(answer: &Response, held: Option<&str>) -> String {
-    let said = serde_json::from_slice::<Said>(answer.whole())
-        .map(|said| messages(&[said]))
-        .unwrap_or_default();
-    let said = if said.is_empty() {
-        format!("the forge answered {}", answer.status)
-    } else {
-        format!("the forge answered {}: {said}", answer.status)
-    };
-    shown(&said, held)
-}
-
-/// The refusal `answer` holds, said without the credential's value `held`.
-fn refusal(answer: &Response, held: Option<&str>) -> Answered {
-    Answered::Refused(said_of(answer, held))
-}
-
-/// A reader of a GitHub mutation's answer body: its errors, and whether it
-/// names the merge queue entry it acted on.
-type MutationRead = fn(&[u8]) -> Option<(Vec<Said>, bool)>;
-
-/// A reader of GitLab's answer to a write, the write credential held as
-/// the second argument hidden in any refusal.
-type WriteRead = fn(&Response, Option<&str>) -> Answered;
-
-/// What GitHub's answer to a mutation says, its body read by `read` as
-/// its errors and whether it names the merge queue entry it acted on.
-fn github_answered(answer: &Response, held: Option<&str>, read: MutationRead) -> Answered {
-    if refusing(answer.status) {
-        return refusal(answer, held);
-    }
-    if !answer.succeeded() {
-        return Answered::Lost;
-    }
-    let Some((errors, entry)) = read(answer.whole()) else {
-        return Answered::Lost;
-    };
-    if !errors.is_empty() {
-        let said = format!("GitHub refused it: {}", messages(&errors));
-        return Answered::Refused(shown(&said, held));
-    }
-    if entry {
-        Answered::Done
-    } else {
-        Answered::Lost
-    }
-}
-
-/// The errors of GitHub's answer to the enqueue, and whether it names the
-/// entry it made.
-fn enqueued(body: &[u8]) -> Option<(Vec<Said>, bool)> {
-    let enqueued = serde_json::from_slice::<Enqueued>(body).ok()?;
-    let entry = enqueued
-        .data
-        .and_then(|data| data.enqueue_pull_request)
-        .and_then(|enqueued| enqueued.merge_queue_entry);
-    Some((enqueued.errors, entry.is_some()))
-}
-
-/// The errors of GitHub's answer to the dequeue, and whether it names the
-/// entry it took out.
-fn dequeued(body: &[u8]) -> Option<(Vec<Said>, bool)> {
-    let dequeued = serde_json::from_slice::<Dequeued>(body).ok()?;
-    let entry = dequeued
-        .data
-        .and_then(|data| data.dequeue_pull_request)
-        .and_then(|dequeued| dequeued.merge_queue_entry);
-    Some((dequeued.errors, entry.is_some()))
-}
-
-/// The call cancelling an auto-merge that the GitLab whose answer to
-/// [`VERSION`] is `answer` takes, and the call made where it answers one of
-/// [`UNROUTED`]: [`AUTO_MERGE_CANCEL`] falling back to [`PIPELINE_CANCEL`]
-/// from [`AUTO_MERGE_CANCELS_FROM`], else [`PIPELINE_CANCEL`] alone, which a
-/// GitLab whose version herald cannot read is asked too.
-fn cancelling(answer: &Result<Response, Unread>) -> (&'static str, Option<&'static str>) {
-    let version = answer
-        .as_ref()
-        .ok()
-        .filter(|answer| answer.succeeded())
-        .and_then(|answer| serde_json::from_slice::<Versioned>(answer.whole()).ok())
-        .and_then(|versioned| {
-            let mut parts = versioned.version.splitn(3, '.');
-            let major = parts.next()?.parse::<u32>().ok()?;
-            let minor: String = parts
-                .next()?
-                .chars()
-                .take_while(char::is_ascii_digit)
-                .collect();
-            Some((major, minor.parse::<u32>().ok()?))
-        });
-    match version {
-        Some(version) if version >= AUTO_MERGE_CANCELS_FROM => {
-            (AUTO_MERGE_CANCEL, Some(PIPELINE_CANCEL))
-        }
-        _ => (PIPELINE_CANCEL, None),
-    }
-}
-
-/// Whether `answer` is one of [`UNROUTED`].
-fn unrouted(answer: &Result<Response, Unread>) -> bool {
-    answer
-        .as_ref()
-        .is_ok_and(|answer| UNROUTED.contains(&answer.status))
-}
-
-/// What GitLab's answer to cancelling the auto-merge says: a 201 whose
-/// status is not `success` is a refusal, saying its message.
-fn gitlab_cancelled(answer: &Response, held: Option<&str>) -> Answered {
-    if refusing(answer.status) {
-        return refusal(answer, held);
-    }
-    if !answer.succeeded() {
-        return Answered::Lost;
-    }
-    match serde_json::from_slice::<Cancelled>(answer.whole()) {
-        Ok(cancelled) if cancelled.status.as_deref() == Some(CANCELLED) => Answered::Done,
-        Ok(Cancelled {
-            status: None,
-            iid: Some(_),
-            ..
-        }) => Answered::Done,
-        Ok(Cancelled {
-            status: Some(status),
-            message,
-            ..
-        }) => {
-            let said = message.map_or_else(
-                || format!("GitLab answered {status}"),
-                |message| {
-                    format!(
-                        "GitLab answered {status}: {}",
-                        messages(&[Said {
-                            message: Some(message),
-                            error: None,
-                        }])
-                    )
-                },
-            );
-            Answered::Refused(shown(&said, held))
-        }
-        _ => Answered::Lost,
-    }
-}
-
-/// What GitLab's answer to adding the merge request to the train says.
-fn gitlab_handed(answer: &Response, held: Option<&str>) -> Answered {
-    if refusing(answer.status) {
-        refusal(answer, held)
-    } else if answer.succeeded() {
-        Answered::Done
-    } else {
-        Answered::Lost
-    }
+/// `method` as Lunarlight names it on `forge`: a GitLab merges by the
+/// method its project is set to, squashed or not.
+const fn method(forge: Forge, method: Method) -> Option<MergeMethod> {
+    Some(match (forge, method) {
+        (_, Method::Squash) => MergeMethod::Squash,
+        (Forge::GitLab, _) | (_, Method::Merge) => MergeMethod::Merge,
+        (_, Method::Rebase) => MergeMethod::Rebase,
+        (_, Method::FastForward) => MergeMethod::FastForward,
+        (_, Method::Repository) => return None,
+    })
 }
 
 impl ForgeMergeWriter {
-    /// The write credential, where it holds one now.
-    fn held(&self) -> Option<Secret<String>> {
-        self.token.held()
+    /// The repository, asked with the write credential.
+    fn repository(&self) -> Result<Repository, Unpolled> {
+        polled(WRITTEN, self.origin.written(&self.token))
     }
 
-    /// The GraphQL request posting `body` to GitHub with the write
-    /// credential.
-    fn mutation(&self, body: &Value) -> lunarlight_http::Request {
-        let request = crate::graphql::posted(&self.graphql, body, self.origin.reading().parse);
-        crate::forge::authorized(Forge::GitHub, request, Some(&self.token))
-    }
-
-    /// The node id GitHub names the pull request by, or why there is none.
-    fn node(id: Option<&str>, doing: &str) -> Result<String, Unpolled> {
-        id.map(str::to_owned).ok_or_else(|| {
-            Unpolled::Unreadable(format!(
-                "GitHub named no node id for the pull request, so it cannot be {doing}"
-            ))
-        })
-    }
-
-    /// The request handing `entered` over, or why none can be made.
-    fn request(&self, entered: &Entered) -> Result<lunarlight_http::Request, Unpolled> {
-        match self.origin.forge() {
-            Forge::GitHub => {
-                let id = Self::node(entered.id.as_deref(), "handed to the merge queue")?;
-                Ok(self.mutation(&json!({
-                    "query": ENQUEUE,
-                    "variables": { "id": id, "head": entered.head },
-                })))
-            }
-            Forge::GitLab => {
-                let body = json!({ "sha": entered.head, "auto_merge": true });
-                let path = format!("/merge_trains/merge_requests/{}", entered.number);
-                Ok(self
-                    .origin
-                    .checked()?
-                    .sent(Method::Post, &path, &body, &self.token))
-            }
-            Forge::Forgejo => Err(Unpolled::Unreadable(
+    /// The repository of a forge that has a merge queue, asked with the
+    /// write credential.
+    fn queued(&self) -> Result<Repository, Unpolled> {
+        if self.origin.forge() == Forge::Forgejo {
+            return Err(Unpolled::Unreadable(
                 crate::options::FORGEJO_QUEUELESS.to_owned(),
-            )),
+            ));
         }
+        self.repository()
     }
 
-    /// The request taking `taken` out of the forge's queue, GitLab's by the
-    /// call its version `cancels` takes, or why none can be made.
-    fn taking(
-        &self,
-        taken: &TakenBack,
-        cancels: &str,
-    ) -> Result<lunarlight_http::Request, Unpolled> {
-        match self.origin.forge() {
-            Forge::GitHub => {
-                let id = Self::node(taken.id.as_deref(), "taken out of the merge queue")?;
-                Ok(self.mutation(&json!({ "query": DEQUEUE, "variables": { "id": id } })))
-            }
-            Forge::GitLab => {
-                let path = format!("/merge_requests/{}/{cancels}", taken.number);
-                Ok(self
-                    .origin
-                    .checked()?
-                    .sent(Method::Post, &path, &json!({}), &self.token))
-            }
-            Forge::Forgejo => Err(Unpolled::Unreadable(
-                crate::options::FORGEJO_QUEUELESS.to_owned(),
-            )),
-        }
-    }
-
-    /// What `answer` says, read per forge as `github` or `gitlab` reads it,
-    /// the write credential hidden in any refusal.
-    fn answered(
-        &self,
-        answer: &Result<Response, Unread>,
-        (github, gitlab): (MutationRead, WriteRead),
-    ) -> Answered {
-        let Ok(answer) = answer else {
-            return Answered::Lost;
+    /// What the forge said where `error` is its refusal, the write
+    /// credential hidden in it: none where it says neither that it did what
+    /// it was asked nor that it did not.
+    fn refusal(&self, error: &Error) -> Option<String> {
+        let refused = match (error.reason(), error.status()?) {
+            (_, status) if refusing(status) => format!("the forge answered {status}"),
+            (Kind::Declined | Kind::RateLimited, 200..300) => "the forge refused it".to_owned(),
+            _ => return None,
         };
-        let held = self.held();
-        let held = held.as_ref().map(|secret| secret.expose().as_str());
-        match self.origin.forge() {
-            Forge::GitHub => github_answered(answer, held, github),
-            Forge::GitLab | Forge::Forgejo => gitlab(answer, held),
+        let said = match error.said() {
+            Some(said) => format!("{refused}: {}", said.as_str()),
+            None => refused,
+        };
+        let held = self.token.held();
+        Some(shown(
+            &said,
+            held.as_ref().map(|held| held.expose().as_str()),
+        ))
+    }
+
+    /// What the forge answers the queue's call `asked`, sent through
+    /// `write`.
+    async fn answered<F>(&self, write: &dyn DynHttp, asked: F) -> Answered
+    where
+        F: Flow<Output = (), Error = Error>,
+    {
+        match run(asked, write).await {
+            Ok(()) => Answered::Done,
+            Err(error) => self
+                .refusal(&error)
+                .map_or(Answered::Lost, Answered::Refused),
         }
+    }
+
+    /// What the forge answers the step `asked` of herald's own queue, sent
+    /// through `write`.
+    async fn done<F>(&self, write: &dyn DynHttp, asked: F) -> Done
+    where
+        F: Flow<Error = Error>,
+    {
+        match run(asked, write).await {
+            Ok(_) => Done::Took,
+            Err(error) => self.refusal(&error).map_or(Done::Lost, Done::Refused),
+        }
+    }
+}
+
+/// How `update` brings a branch up to date on `forge`: GitHub and GitLab
+/// each have one way alone.
+const fn updating(forge: Forge, update: Update) -> lunarlight_forge::Update {
+    match (forge, update) {
+        (Forge::GitHub, _) | (Forge::Forgejo, Update::Merge) => lunarlight_forge::Update::Merge,
+        (Forge::GitLab, _) | (Forge::Forgejo, Update::Rebase) => lunarlight_forge::Update::Rebase,
     }
 }
 
@@ -409,9 +163,13 @@ impl MergeWriter for ForgeMergeWriter {
         entered: &'a Entered,
     ) -> Boxed<'a, Result<Answered, Unpolled>> {
         Box::pin(async move {
-            let request = self.request(entered)?;
-            let answer = write.answer(request).await;
-            Ok(self.answered(&answer, (enqueued, gitlab_handed)))
+            let asked = polled(
+                WRITTEN,
+                self.queued()?.enqueue(entered.number, &entered.head),
+            )?;
+            Ok(self
+                .answered(write, named(asked, entered.id.as_deref()))
+                .await)
         })
     }
 
@@ -421,19 +179,10 @@ impl MergeWriter for ForgeMergeWriter {
         taken: &'a TakenBack,
     ) -> Boxed<'a, Result<Answered, Unpolled>> {
         Box::pin(async move {
-            let (cancels, unrouted_by) = if self.origin.forge() == Forge::GitLab {
-                let asked = self.origin.rooted(VERSION, Some(&self.token));
-                cancelling(&write.answer(asked).await)
-            } else {
-                (AUTO_MERGE_CANCEL, None)
-            };
-            let mut answer = write.answer(self.taking(taken, cancels)?).await;
-            if let Some(fallback) = unrouted_by
-                && unrouted(&answer)
-            {
-                answer = write.answer(self.taking(taken, fallback)?).await;
-            }
-            Ok(self.answered(&answer, (dequeued, gitlab_cancelled)))
+            let asked = polled(WRITTEN, self.queued()?.dequeue(taken.number))?;
+            Ok(self
+                .answered(write, named(asked, taken.id.as_deref()))
+                .await)
         })
     }
 
@@ -444,9 +193,18 @@ impl MergeWriter for ForgeMergeWriter {
         update: Update,
     ) -> Boxed<'a, Result<Done, Unpolled>> {
         Box::pin(async move {
-            let request = self.updating(entered, update)?;
-            let answer = write.answer(request).await;
-            Ok(self.done(&answer, StepKind::Update))
+            let update = updating(self.origin.forge(), update);
+            let repository = self.repository()?;
+            let asked = repository.update_branch(entered.number, update, &entered.head);
+            let asked = polled(WRITTEN, asked)?;
+            Ok(match run(asked, write).await {
+                Ok(()) => Done::Took,
+                Err(error) => match (self.refusal(&error), error.reason()) {
+                    (Some(said), Kind::Conflict) => Done::Conflict(said),
+                    (Some(said), _) => Done::Refused(said),
+                    (None, _) => Done::Lost,
+                },
+            })
         })
     }
 
@@ -456,9 +214,18 @@ impl MergeWriter for ForgeMergeWriter {
         merge: Merge<'a>,
     ) -> Boxed<'a, Result<Done, Unpolled>> {
         Box::pin(async move {
-            let request = self.merging(merge)?;
-            let answer = write.answer(request).await;
-            Ok(self.done(&answer, StepKind::Merge))
+            let unnamed = || Unpolled::Unreadable(NO_SUCH_METHOD.to_owned());
+            let entered = merge.entered;
+            let by = method(self.origin.forge(), merge.method).ok_or_else(unnamed)?;
+            let mut asked = lunarlight_forge::Merge::new(by, &entered.head);
+            if merge.message == Message::Pull && merge.method.messaged() {
+                asked = asked.title(&entered.title).message(&entered.body);
+            }
+            let asked = match self.repository()?.merge(entered.number, &asked) {
+                Err(error) if error.reason() == Kind::Unsupported => return Err(unnamed()),
+                asked => polled(WRITTEN, asked)?,
+            };
+            Ok(self.done(write, asked).await)
         })
     }
 
@@ -468,9 +235,9 @@ impl MergeWriter for ForgeMergeWriter {
         job: &'a Rerun,
     ) -> Boxed<'a, Result<Done, Unpolled>> {
         Box::pin(async move {
-            let request = self.rerunning(job)?;
-            let answer = write.answer(request).await;
-            Ok(self.done(&answer, StepKind::Rerun))
+            let job = crate::rerunner::id(&job.job)?;
+            let asked = polled(WRITTEN, self.repository()?.rerun_job(job))?;
+            Ok(self.done(write, asked).await)
         })
     }
 
@@ -479,7 +246,14 @@ impl MergeWriter for ForgeMergeWriter {
     }
 }
 
-mod owning;
+/// `asked` of the pull request GitHub's GraphQL API names `id`, where it
+/// was read with one: else Lunarlight reads it first.
+fn named(asked: lunarlight_forge::Queueing, id: Option<&str>) -> lunarlight_forge::Queueing {
+    match id {
+        Some(id) => asked.with_node(id),
+        None => asked,
+    }
+}
 
 #[cfg(test)]
 mod tests;

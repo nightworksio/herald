@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 
 use super::{OWN, PULL, answer, applied, github, own_pull, run_config, steps, the_secrets};
 use crate::harness::healthy;
+use crate::merging::handed::HEAD;
 
 const INSTALLATION: &str = "GET https://api.github.com/repos/o/r/installation";
 const TOKENS: &str = "POST https://api.github.com/app/installations/3/access_tokens";
@@ -31,8 +32,8 @@ fn minted(permissions: &Value) -> Value {
 #[test]
 fn a_merge_github_had_not_judged_clean_is_recorded_as_not_clean() {
     let store = healthy();
-    let unjudged = answer(200, &own_pull("h7", (None, "clean"), false));
-    let forge = github("h7", &[], 0).answering(PULL, &[unjudged]);
+    let unjudged = answer(200, &own_pull(HEAD, (None, "clean"), false));
+    let forge = github(HEAD, &[], 0).answering(PULL, &[unjudged]);
     assert_eq!(
         applied("", (&store, &forge), true),
         [Next::Acted(Acted::Stepped(StepKind::Merge, Stepped::Took))]
@@ -54,7 +55,7 @@ fn each_step_mints_its_own_permissions_and_one_never_minted_is_recorded_unsent()
     ] {
         let mut holding = permissions.clone();
         holding["metadata"] = json!("read");
-        let forge = github("h7", &[], behind)
+        let forge = github(HEAD, &[], behind)
             .answering(INSTALLATION, std::slice::from_ref(&installed))
             .answering(TOKENS, &[answer(201, &minted(&holding))]);
         let store = healthy();
@@ -69,10 +70,10 @@ fn each_step_mints_its_own_permissions_and_one_never_minted_is_recorded_unsent()
         assert_eq!(forge.bodies(TOKENS)[0]["permissions"], permissions);
         let mut wider = holding.clone();
         wider["administration"] = json!("write");
-        let widened = github("h7", &[], behind)
+        let widened = github(HEAD, &[], behind)
             .answering(INSTALLATION, std::slice::from_ref(&installed))
             .answering(TOKENS, &[answer(201, &minted(&wider))]);
-        for unminted in [github("h7", &[], behind), widened] {
+        for unminted in [github(HEAD, &[], behind), widened] {
             let store = healthy();
             let nexts = run_config(
                 &as_app(),

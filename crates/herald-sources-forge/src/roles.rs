@@ -1,6 +1,7 @@
 //! A person's role on a repository, as each forge names it.
 
 use herald_core::Permission;
+use lunarlight_forge::AccessLevel;
 use serde::Deserialize;
 
 /// The least GitLab access level of each permission: Developer,
@@ -34,6 +35,16 @@ impl GithubPermissions {
         } else {
             None
         }
+    }
+}
+
+/// The role an account's `level` on a repository makes, none below write.
+pub(crate) const fn role_of(level: AccessLevel) -> Option<Permission> {
+    match level {
+        AccessLevel::Admin => Some(Permission::Admin),
+        AccessLevel::Maintain => Some(Permission::Maintain),
+        AccessLevel::Write => Some(Permission::Write),
+        _ => None,
     }
 }
 

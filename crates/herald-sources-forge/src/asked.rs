@@ -44,6 +44,12 @@ pub(crate) fn unasked(what: &'static str, error: &Error) -> Unasked {
     })
 }
 
+/// What asking a forge for `what` came to, its failure said as the stop of a
+/// poll.
+pub(crate) fn polled<T>(what: &'static str, asked: Result<T, Error>) -> Result<T, Unpolled> {
+    asked.map_err(|error| unasked(what, &error).into())
+}
+
 /// `forge`'s API at `api`, asked as herald with `token`, each answer read
 /// within `limits`.
 pub(crate) fn at(
@@ -53,6 +59,12 @@ pub(crate) fn at(
     limits: Limits,
 ) -> Result<Api, Error> {
     herald_wire::api::at(forge.into(), api, token.and_then(Token::carried), limits)
+}
+
+/// Whether `status` says the forge refused a call outright, as opposed to an
+/// answer that may yet change: a timeout or a rate limit.
+pub(crate) fn refusing(status: u16) -> bool {
+    (400..500).contains(&status) && !matches!(status, 408 | 429)
 }
 
 /// That a forge has no `what`, or shows none.

@@ -14,7 +14,7 @@ fn where_the_source_reads_a_token_s_user_one_of_another_user_approves_nothing() 
     ] {
         let store = held(&review_offer());
         keep(&store, "glpat-approve", (None, Some(42)));
-        let script = scripted(&[vec![opened_at("h1"), told]]);
+        let script = scripted(&[vec![opened_at(HEAD), told]]);
         let refused = answered_with(&config, &store, &script, Stage::Confirmed);
         assert!(refused.said.contains(said), "{said}: {}", refused.said);
         assert!(!script.seen().iter().any(|line| line.ends_with("/approve")));
@@ -24,7 +24,7 @@ fn where_the_source_reads_a_token_s_user_one_of_another_user_approves_nothing() 
     let mut undeletable = held(&review_offer());
     keep(&undeletable, "glpat-approve", (None, Some(42)));
     undeletable.fault = Fault::WritesApproveTokens;
-    let script = scripted(&[vec![opened_at("h1"), user_is(7, "mallory")]]);
+    let script = scripted(&[vec![opened_at(HEAD), user_is(7, "mallory")]]);
     let unavailable = answered_with(&config, &undeletable, &script, Stage::Confirmed);
     assert!(unavailable.trouble.is_some());
     assert!(kept_token(&undeletable).is_some());
@@ -86,7 +86,7 @@ fn a_confirm_press_whose_source_is_unreached_whose_token_does_not_open_or_whose_
 
     let store = held(&review_offer());
     keep_under(&store, ("another-key", "glpat-approve"), (None, None));
-    let read = scripted(&[vec![opened_at("h1")]]);
+    let read = scripted(&[vec![opened_at(HEAD)]]);
     let unopened = answered_with(&config, &store, &read, Stage::Confirmed);
     assert!(unopened.trouble.is_some());
     assert_eq!(read.seen(), [format!("GET {MERGE_REQUEST}")]);
@@ -94,7 +94,7 @@ fn a_confirm_press_whose_source_is_unreached_whose_token_does_not_open_or_whose_
     let mut moved = held(&review_offer());
     keep(&moved, "glpat-approve", (None, Some(42)));
     moved.fault = Fault::ActionsConflict;
-    let script = scripted(&[vec![opened_at("h1"), user_is(42, "ada")]]);
+    let script = scripted(&[vec![opened_at(HEAD), user_is(42, "ada")]]);
     let in_hand = answered_with(&config, &moved, &script, Stage::Confirmed);
     assert!(in_hand.said.contains("in hand"), "{}", in_hand.said);
     assert!(answered_as(&moved, PressAnswer::InHand));
@@ -194,7 +194,7 @@ fn the_operator_is_told_why_a_token_cannot_be_stored_or_deleted() {
         (
             TOKEN_SELF,
             200,
-            json!({ "active": true, "user_id": 42 }).to_string(),
+            json!({ "name": "approve", "scopes": [], "active": true, "user_id": 42 }).to_string(),
         ),
         (USER_42, 503, "{}".to_owned()),
     ]]);

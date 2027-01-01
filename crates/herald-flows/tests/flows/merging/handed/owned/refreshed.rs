@@ -13,6 +13,7 @@ use super::{
     left, reads, steps, taken,
 };
 use crate::harness::{Failing, Fault, healthy};
+use crate::merging::handed::{HEAD, NEW_HEAD, PUSHED_OVER};
 
 const BRANCH: &str = "GET https://api.github.com/repos/o/r/branches/main";
 const RULES: &str = "GET https://api.github.com/repos/o/r/rules/branches/main?per_page=100&page=1";
@@ -20,22 +21,22 @@ const RULES: &str = "GET https://api.github.com/repos/o/r/rules/branches/main?pe
 /// GitHub as [`github`] has it, answering `line` as `normal` up to the read
 /// right before the step, and that read as `then`.
 fn at_the_step(line: &str, normal: &Response, then: Response) -> Forge {
-    let probe = github("h7", &[], 0);
+    let probe = github(HEAD, &[], 0);
     applied("", (&healthy(), &probe), false);
     let mut answers = vec![normal.clone(); reads(&probe, line)];
     answers.push(then);
-    github("h7", &[], 0).answering(line, &answers)
+    github(HEAD, &[], 0).answering(line, &answers)
 }
 
 #[test]
 fn a_push_record_or_a_base_read_again_that_moved_or_failed_takes_no_step() {
     let pushed = |pushes: Value| answer(200, &pushes);
     let before = pushed(
-        json!([{ "before": "h6", "timestamp": "2026-11-01T10:00:00Z", "activity_type": "push" }]),
+        json!([{ "before": PUSHED_OVER, "timestamp": "2026-11-01T10:00:00Z", "activity_type": "push" }]),
     );
     let moved = pushed(json!([
-        { "before": "h6", "timestamp": "2026-11-01T11:30:00Z", "activity_type": "push" },
-        { "before": "h5", "timestamp": "2026-11-01T10:00:00Z", "activity_type": "push" }
+        { "before": PUSHED_OVER, "timestamp": "2026-11-01T11:30:00Z", "activity_type": "push" },
+        { "before": "5555555555555555555555555555555555555555", "timestamp": "2026-11-01T10:00:00Z", "activity_type": "push" }
     ]));
     let store = healthy();
     let forge = at_the_step(ACTIVITY, &before, moved);
@@ -54,7 +55,7 @@ fn a_push_record_or_a_base_read_again_that_moved_or_failed_takes_no_step() {
         &json!({ "total_count": 1, "check_runs": [{ "name": "ci", "status": "completed", "conclusion": "success" }] }),
     );
     let cases = [
-        at_the_step(&checks("h7").0, &green, answer(500, &json!({}))),
+        at_the_step(&checks(HEAD).0, &green, answer(500, &json!({}))),
         at_the_step(ACTIVITY, &before, answer(500, &json!({}))),
         at_the_step(BRANCH, &branch, answer(500, &json!({}))),
         at_the_step(RULES, &answer(200, &json!([])), answer(200, &json!(rules))),
@@ -89,7 +90,7 @@ fn unlabelled() -> Value {
 
 #[test]
 fn a_gesture_made_again_or_events_not_read_whole_right_before_the_step_take_none() {
-    let probe = github("h7", &[], 0);
+    let probe = github(HEAD, &[], 0);
     applied("", (&healthy(), &probe), false);
     let before = reads(&probe, EVENTS);
     let mut full = unlabelled();
@@ -98,7 +99,7 @@ fn a_gesture_made_again_or_events_not_read_whole_right_before_the_step_take_none
     for (then, said) in [(regestured, OWN_REGESTURED), (full, UNREAD_AGAIN)] {
         let mut queued = vec![answer(200, &json!([labeled()])); before];
         queued.push(answer(200, &then));
-        let mut forge = github("h7", &[], 0).answering(EVENTS, &queued);
+        let mut forge = github(HEAD, &[], 0).answering(EVENTS, &queued);
         for page in 2..=5 {
             let line = format!(
                 "GET https://api.github.com/repos/o/r/issues/7/events?per_page=100&page={page}"
@@ -123,7 +124,7 @@ fn a_check_failed_by_the_read_right_before_the_merge_leaves_or_is_due_a_re_run_n
             &json!({ "total_count": 1, "check_runs": [{ "name": "ci", "status": "completed", "conclusion": conclusion }] }),
         )
     };
-    let line = checks("h7").0;
+    let line = checks(HEAD).0;
     let retries = "retries = { checks = [\"ci\"], times = 1 }\n";
     for (extra, then) in [
         ("", Next::Acted(Acted::Left(Left::ChecksFailed))),
@@ -138,15 +139,15 @@ fn a_check_failed_by_the_read_right_before_the_merge_leaves_or_is_due_a_re_run_n
 
 #[test]
 fn a_commit_of_herald_s_own_update_unread_right_before_the_merge_takes_no_step() {
-    let update = || taken(StepKind::Update, ("h7", "b1"), true, Stepped::Took);
-    let (line, made) = commit("h8", (true, "noreply@github.com"), &["h7", "b1"]);
-    let probe = github("h8", &["h7"], 0).answering(&line, &[answer(200, &made)]);
+    let update = || taken(StepKind::Update, (HEAD, "b1"), true, Stepped::Took);
+    let (line, made) = commit(NEW_HEAD, (true, "noreply@github.com"), &[HEAD, "b1"]);
+    let probe = github(NEW_HEAD, &[HEAD], 0).answering(&line, &[answer(200, &made)]);
     let probed = healthy();
     kept_step(&probed, update());
     applied("", (&probed, &probe), false);
     let mut answers = vec![answer(200, &made); reads(&probe, &line)];
     answers.push(answer(500, &json!({})));
-    let forge = github("h8", &["h7"], 0).answering(&line, &answers);
+    let forge = github(NEW_HEAD, &[HEAD], 0).answering(&line, &answers);
     let store = healthy();
     kept_step(&store, update());
     let said = applied("", (&store, &forge), true);
@@ -165,14 +166,14 @@ fn a_gesture_with_no_id_or_a_store_that_cannot_write_records_nothing_and_takes_n
         200,
         &json!({ "total_count": 1, "check_runs": [{ "name": "ci", "status": "completed", "conclusion": "failure" }] }),
     );
-    let unnamed = github("h7", &[], 0).answering(EVENTS, &[answer(200, &json!([nameless]))]);
+    let unnamed = github(HEAD, &[], 0).answering(EVENTS, &[answer(200, &json!([nameless]))]);
     let store = healthy();
     assert_eq!(
         applied("", (&store, &unnamed), true),
         [Next::Acted(Acted::Refused(UNNAMED.to_owned()))]
     );
     let leaves = Next::Verdict(Verdict::Leaves(Left::ChecksFailed));
-    let unnamed = unnamed.answering(&checks("h7").0, std::slice::from_ref(&failed));
+    let unnamed = unnamed.answering(&checks(HEAD).0, std::slice::from_ref(&failed));
     assert_eq!(
         applied("", (&store, &unnamed), true),
         std::slice::from_ref(&leaves)
@@ -182,6 +183,6 @@ fn a_gesture_with_no_id_or_a_store_that_cannot_write_records_nothing_and_takes_n
         fault: Fault::WritesActions,
         ..healthy()
     };
-    let forge = github("h7", &[], 0).answering(&checks("h7").0, &[failed]);
+    let forge = github(HEAD, &[], 0).answering(&checks(HEAD).0, &[failed]);
     assert_eq!(applied("", (&unwritable, &forge), true), [leaves]);
 }

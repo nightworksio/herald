@@ -30,6 +30,7 @@ fn reviewing() -> Offer {
         verb: Verb::Review,
         target: Target {
             job: None,
+            head: Some(HEAD.to_owned()),
             ..offer(Confirm::SignIn).target
         },
         ..offer(Confirm::SignIn)
@@ -61,14 +62,14 @@ fn approving_token(expires_in: Option<u64>) -> Answers {
         (
             crate::reran::INSTALLATIONS,
             200,
-            json!({ "installations": [{ "app_id": 2, "app_slug": "herald-approves",
+            json!({ "installations": [{ "id": 90, "app_id": 2, "app_slug": "herald-approves",
                 "client_id": "Iv23liApproves", "permissions": permissions }] })
             .to_string(),
         ),
         (
             APPROVING_APP,
             200,
-            json!({ "id": 2, "slug": "herald-approves", "permissions": permissions }).to_string(),
+            json!({ "id": 2, "slug": "herald-approves", "name": "herald", "permissions": permissions }).to_string(),
         ),
     ]
 }
@@ -85,7 +86,8 @@ fn read_now(push: bool, (head, author): (&str, &str)) -> Answers {
         (
             crate::reran::PULL,
             200,
-            json!({ "state": "open", "head": { "sha": head }, "user": { "login": author } })
+            json!({ "number": 7, "title": "t", "html_url": "https://github.com/o/r/pull/7",
+                "created_at": "2026-11-01T10:00:00Z", "state": "open", "head": { "ref": "topic", "sha": head }, "user": { "login": author } })
                 .to_string(),
         ),
     ]
@@ -103,10 +105,10 @@ fn approved_through(config: &Config, store: &Failing, done: &[Answers]) -> (Answ
     );
     assert_eq!(
         answer.said,
-        format!("o\\/open#1 at h1: herald will approve it in your name. {SIGN_IN}")
+        format!("o\\/open#1 at 1111111: herald will approve it in your name. {SIGN_IN}")
     );
     let asked = String::from_utf8(started.bodies()[0].clone()).unwrap();
-    assert!(asked.starts_with("client_id=Iv23liApproves&"), "{asked}");
+    assert!(asked == "client_id=Iv23liApproves", "{asked}");
     let script = scripted(done);
     let answer = answered((config, store), &script, (&review(Stage::Done), NOON), true);
     (answer, script)
@@ -121,8 +123,12 @@ fn a_review_press_approving_as_the_person_approves_the_post_s_head_with_their_ow
         &store,
         &[
             approving_token(Some(28_800)),
-            read_now(true, ("h1", "author")),
-            vec![(REVIEWS, 200, json!({ "state": "APPROVED" }).to_string())],
+            read_now(true, (HEAD, "author")),
+            vec![(
+                REVIEWS,
+                200,
+                json!({ "id": 80, "state": "APPROVED" }).to_string(),
+            )],
         ],
     );
     assert_eq!(answer.said, "o\\/open#1 is approved in your name.");
@@ -133,7 +139,7 @@ fn a_review_press_approving_as_the_person_approves_the_post_s_head_with_their_ow
         Some("POST https://api.github.com/repos/o/open/pulls/1/reviews")
     );
     let body: serde_json::Value = serde_json::from_slice(script.bodies().last().unwrap()).unwrap();
-    assert_eq!(body, json!({ "event": "APPROVE", "commit_id": "h1" }));
+    assert_eq!(body, json!({ "event": "APPROVE", "commit_id": HEAD }));
     let authorization = script
         .asked()
         .last()
@@ -165,21 +171,21 @@ fn a_review_press_approves_nothing_for_its_author_a_moved_head_a_reader_or_an_un
         (
             vec![
                 approving_token(Some(28_800)),
-                read_now(true, ("h1", "octocat")),
+                read_now(true, (HEAD, "octocat")),
             ],
             "approves no pull request in its author",
         ),
         (
             vec![
                 approving_token(Some(28_800)),
-                read_now(true, ("h2", "author")),
+                read_now(true, ("2222222222222222222222222222222222222222", "author")),
             ],
-            "moved to h2",
+            "moved to 2222222",
         ),
         (
             vec![
                 approving_token(Some(28_800)),
-                read_now(false, ("h1", "author")),
+                read_now(false, (HEAD, "author")),
             ],
             "approving a pull request asks for the write role on o\\/open",
         ),
@@ -204,7 +210,7 @@ fn a_review_press_approves_nothing_for_its_author_a_moved_head_a_reader_or_an_un
         &store,
         &[
             approving_token(Some(28_800)),
-            read_now(true, ("h1", "author")),
+            read_now(true, (HEAD, "author")),
             vec![(
                 REVIEWS,
                 422,
@@ -242,7 +248,7 @@ fn gitlab_approving() -> Config {
     .unwrap()
 }
 
-/// A Review press on `g/open!1` at `h1` signed in through GitLab, its Done
+/// A Review press on `g/open!1` at `1111…` signed in through GitLab, its Done
 /// press answered by `done`; and the script of that Done press.
 fn gitlab_approved_through(done: &[Answers]) -> (Answer, Script, Failing) {
     use super::super::revoked::DEVICE;
@@ -292,12 +298,16 @@ fn gitlab_token(scope: &serde_json::Value) -> Answers {
             200,
             json!({ "access_token": "person-value", "expires_in": 7200 }).to_string(),
         ),
-        (USER, 200, json!({ "username": "ada" }).to_string()),
+        (
+            USER,
+            200,
+            json!({ "id": 42, "username": "ada" }).to_string(),
+        ),
         (INFO, 200, json!({ "scope": scope }).to_string()),
     ]
 }
 
-/// The presser's Developer role on `g/open` and `g/open!1` open at `h1`,
+/// The presser's Developer role on `g/open` and `g/open!1` open at `1111…`,
 /// by `author`.
 fn gitlab_read_now(author: &str) -> Answers {
     vec![
@@ -309,7 +319,8 @@ fn gitlab_read_now(author: &str) -> Answers {
         (
             MERGE_REQUEST,
             200,
-            json!({ "state": "opened", "sha": "h1", "author": { "username": author } }).to_string(),
+            json!({ "iid": 7, "title": "t", "web_url": "https://gitlab.com/o/r/-/merge_requests/7",
+                "created_at": "2026-11-01T10:00:00Z", "state": "opened", "sha": HEAD, "author": { "username": author } }).to_string(),
         ),
     ]
 }
@@ -335,10 +346,10 @@ fn a_gitlab_review_press_approves_with_the_person_s_api_token_and_revokes_it_aft
     );
     let bodies = script.bodies();
     let body: serde_json::Value = serde_json::from_slice(&bodies[bodies.len() - 2]).unwrap();
-    assert_eq!(body, json!({ "sha": "h1" }));
+    assert_eq!(body, json!({ "sha": HEAD }));
     assert_eq!(
         String::from_utf8(bodies[bodies.len() - 1].clone()).unwrap(),
-        "client_id=gitlab-approves&token=person-value"
+        "token=person-value&client_id=gitlab-approves"
     );
 }
 
@@ -367,7 +378,8 @@ fn a_gitlab_review_press_approves_nothing_for_a_wider_token_or_its_author_and_re
                     (
                         MERGE_REQUEST,
                         200,
-                        json!({ "state": "opened", "sha": "h1" }).to_string(),
+                        json!({ "iid": 7, "title": "t", "web_url": "https://gitlab.com/o/r/-/merge_requests/7",
+                "created_at": "2026-11-01T10:00:00Z", "state": "opened", "sha": HEAD }).to_string(),
                     ),
                 ],
                 revoked.clone(),
@@ -408,7 +420,7 @@ fn a_gitlab_review_press_revokes_a_token_gitlab_named_no_expiry_for_and_approves
     let bodies = script.bodies();
     assert_eq!(
         String::from_utf8(bodies[bodies.len() - 1].clone()).unwrap(),
-        "client_id=gitlab-approves&token=person-value"
+        "token=person-value&client_id=gitlab-approves"
     );
     assert_eq!(kept(&store).pressed, None);
 }

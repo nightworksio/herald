@@ -248,9 +248,10 @@ fn a_presser_whose_token_reaches_the_write_app_is_refused() {
     let store = held(&offer(Confirm::SignIn));
     signed_in_now(&config, &store);
     let mut reaching = token();
-    reaching[2].2 = json!({ "installations": [{ "app_id": 1, "app_slug": "herald-sign-in",
+    reaching[2].2 =
+        json!({ "installations": [{ "id": 90, "app_id": 1, "app_slug": "herald-sign-in",
         "client_id": "Iv23liRerun", "permissions": { "metadata": "read" } }] })
-    .to_string();
+        .to_string();
     reaching.truncate(3);
     let answer = answered(
         (&config, &store),

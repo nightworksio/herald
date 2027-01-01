@@ -1,6 +1,6 @@
 # ADR-0087: a pull request a writer queues goes to its forge's merge queue, or herald's own proves it on its base and merges it
 
-**Status:** Accepted; decision 3's gestures extended with the chat gesture by [ADR-0098](0098-a-chat-user-acts-on-the-forge-only-as-the-person-the-operator-names-signed-in-at-the-forge-through-an-offer-bound-to-its-post.md); decision 6's GitLab take-out call amended in place on 2026-12-02; decision 7's other writers doctor names amended in place on 2026-12-05; decision 12's Action amended in place on 2026-12-05; decision 1's queue kept off amended in place on 2026-12-05; decisions 3, 5, 6, 11 and 14 extended with the rule gesture by [ADR-0124](0124-a-rule-enters-a-pull-request-into-a-merge-queue-by-the-facts-herald-reads-of-it-and-is-judged-again-before-each-step.md); decision 12's Vercel and Netlify dropped by [ADR-0132](0132-herald-serves-no-vercel-or-netlify-function-and-a-release-ships-no-archive-for-either.md); its paths superseded by [ADR-0142](0142-every-path-herald-serves-lies-under-server-base-alone-with-no-herald-segment-of-its-own.md), under which none carries a `herald` segment of its own
+**Status:** Accepted; decision 3's gestures extended with the chat gesture by [ADR-0098](0098-a-chat-user-acts-on-the-forge-only-as-the-person-the-operator-names-signed-in-at-the-forge-through-an-offer-bound-to-its-post.md); decision 6's GitLab take-out call amended in place on 2026-12-02 and 2027-01-01; decision 7's other writers doctor names amended in place on 2026-12-05; decision 12's Action amended in place on 2026-12-05; decision 1's queue kept off amended in place on 2026-12-05; decisions 3, 5, 6, 11 and 14 extended with the rule gesture by [ADR-0124](0124-a-rule-enters-a-pull-request-into-a-merge-queue-by-the-facts-herald-reads-of-it-and-is-judged-again-before-each-step.md); decision 12's Vercel and Netlify dropped by [ADR-0132](0132-herald-serves-no-vercel-or-netlify-function-and-a-release-ships-no-archive-for-either.md); its paths superseded by [ADR-0142](0142-every-path-herald-serves-lies-under-server-base-alone-with-no-herald-segment-of-its-own.md), under which none carries a `herald` segment of its own
 **Date:** 2026-11-24
 
 ## Context
@@ -138,14 +138,13 @@ once.
    handed over or written. The forge's queue decides the rest; its
    entries and reasons for leaving are read as ADR-0078 reads them. A
    pull request herald handed over is taken out of the forge's queue
-   again, with GitHub's `dequeuePullRequest`, or on GitLab, whose version
-   herald reads first from `GET /version` with the write credential, with
-   `POST /projects/:id/merge_requests/:iid/cancel_auto_merge` from GitLab
-   19.5 ("Introduced in GitLab 19.5"), and with `POST
+   again, with GitHub's `dequeuePullRequest`, or on GitLab with `POST
+   /projects/:id/merge_requests/:iid/cancel_auto_merge` ("Introduced in
+   GitLab 19.5"), and with `POST
    /projects/:id/merge_requests/:iid/cancel_merge_when_pipeline_succeeds`
    ("This endpoint was deprecated in GitLab 19.5. Use the
-   `cancel_auto_merge` endpoint instead.") before 19.5, where the version
-   cannot be read, and where `cancel_auto_merge` answers 404 or 405
+   `cancel_auto_merge` endpoint instead.") where a GitLab before it
+   answers the first 404 or 405
    ([Merge requests API](https://docs.gitlab.com/api/merge_requests/#cancel-auto-merge)).
    Either call takes it off the train or stops it joining. The take-out is anchored on herald's record of what it
    handed over, never on which marks count now: the anchor is the newest

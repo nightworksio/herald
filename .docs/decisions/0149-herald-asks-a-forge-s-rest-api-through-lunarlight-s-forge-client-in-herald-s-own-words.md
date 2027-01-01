@@ -1,6 +1,6 @@
 # ADR-0149: herald asks a forge's REST API through Lunarlight's forge client, in herald's own words
 
-**Status:** Accepted; decision 8 amended in place on 2026-12-28, as Lunarlight reads one tag; decisions 13 to 16 added on 2026-12-31; extends [ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md) to `lunarlight-forge`; narrows [ADR-0041](0041-an-owner-learns-of-its-repositories-by-push-and-reads-as-a-github-app.md) decision 3's `api`
+**Status:** Accepted; decision 8 amended in place on 2026-12-28, as Lunarlight reads one tag; decisions 13 to 16 added on 2026-12-31; decisions 17 and 18 added on 2027-01-01; extends [ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md) to `lunarlight-forge`; narrows [ADR-0041](0041-an-owner-learns-of-its-repositories-by-push-and-reads-as-a-github-app.md) decision 3's `api`
 **Date:** 2026-12-26
 
 ## Context
@@ -105,6 +105,21 @@ Read at Lunarlight `ebc0f0bf6`:
     source takes of it, the repository or owner it has to be of and the event
     it makes stay herald's. Deliveries of pull requests, issues, runs,
     milestones, deployments and alerts are read by herald.
+17. **A merge queue's write calls and a job's re-run are Lunarlight's
+    flows**: a pull request handed to its forge's queue or taken out of it,
+    its branch brought up to date, the pull request merged, and a job run
+    again. herald judges what the forge answered: a status of 400 to 499 but
+    408 and 429, or a refusal in a success's body, is a refusal, and
+    anything else but a success is lost and read back. herald hides the
+    write credential in what a refusal says, and a part of it where the text
+    is cut within it.
+18. **A person is signed in by Lunarlight's OAuth client**: a device's codes,
+    the wait for its token, the scopes GitLab says a token holds and its
+    revocation. Their role, the job and its run, the pull request approved,
+    who approved it and the installations their token reaches are read by
+    its forge client. What a token may hold stays herald's. The scopes
+    GitHub names in a header, an account's name and a merge request's
+    commits are read by herald, as Lunarlight reads none of them.
 
 ## Differences
 
@@ -154,6 +169,16 @@ Read at Lunarlight `ebc0f0bf6`:
 | A GitLab `Release Hook` whose body names another kind | refused naming the kind | read as the release its header names |
 | A delivery of a release naming a repository of a blank name | refused | announced under the last name of its path |
 | A repository's id above 9007199254740991 | read | refused as not the JSON it should be |
+| A refusal GitHub's merge queue or GitLab's older cancel gives in a success's body | "GitHub refused it: ", "GitLab answered error: " | "the forge refused it: " |
+| A merge request taken off a GitLab merge train | GitLab's version read first, and the call chosen by it | the call of GitLab 19.5 made, and the older one where it answers 404 or 405 |
+| A pull request GitHub's read names no node id for, handed to a queue or taken out | not sent | read once more for its id, then sent |
+| A merge or an update answered with a success that is not the JSON it should be | taken as done | read back |
+| A head that is no full sha | sent | not sent |
+| The role a refused person holds | "read or none", "access level 20" | "none", "read" or "triage" |
+| The codes of a device answered with no `expires_in` | taken to last 15 minutes | refused |
+| A device flow's refusal of its codes | what its answer lacks, or its status | the forge's own code for it, or its status |
+| A GitHub sign-in whose `web` has a path | asked below it | refused |
+| A token's record, a job, a run, a pull request, an installation or an App answered without a member its forge documents | read, without it | refused as not the JSON it should be |
 
 GitHub's documented answers hold every field the fifth row names. On
 2026-12-28 the listing's time was the tagger's for each of 20 annotated tags

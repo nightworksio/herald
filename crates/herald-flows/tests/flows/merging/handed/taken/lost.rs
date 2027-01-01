@@ -259,7 +259,7 @@ fn a_pull_request_shown_beside_a_step_keeps_what_its_read_said() {
     eight.key.number = 8;
     eight.key.gesture = 801;
     pollster::block_on(store.inner.put_gesture(&eight, None)).unwrap();
-    let mut pull_eight = pull("h8", &[]);
+    let mut pull_eight = pull(NEW_HEAD, &[]);
     pull_eight["number"] = json!(8);
     pull_eight["node_id"] = json!("PR_8");
     let queue = json!({ "data": { "repository": { "mergeQueue": { "entries": {

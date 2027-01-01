@@ -4,6 +4,7 @@
 use herald_kinds::{Approval, HandOver, Lifetime, TokenApprover as _, TokenApproving};
 use jiff::Timestamp;
 
+use super::approving::HEAD;
 use super::*;
 
 fn stored(expiry: bool, hand_over: HandOver) -> StoredApprover {
@@ -32,7 +33,7 @@ fn token() -> Secret<String> {
 const APPROVAL: Approval<'static> = Approval {
     repository: "group/project",
     number: 7,
-    head: "abc123",
+    head: HEAD,
 };
 
 #[test]
@@ -52,7 +53,7 @@ fn a_stored_token_approves_once_at_the_offer_s_head_and_reads_who_gitlab_names_a
         "https://gitlab.example/api/v4/projects/group%2Fproject/merge_requests/7/approve"
     );
     let body: Value = serde_json::from_slice(&requests[0].body).unwrap();
-    assert_eq!(body, json!({ "sha": "abc123" }));
+    assert_eq!(body, json!({ "sha": HEAD }));
     let authorization = requests[0]
         .headers
         .iter()
@@ -72,8 +73,10 @@ fn a_stored_token_approves_once_at_the_offer_s_head_and_reads_who_gitlab_names_a
 fn a_stored_token_s_end_is_the_start_of_its_expiry_day_and_whether_it_works_is_gitlab_s_word() {
     let approver = stored(true, HandOver::Page);
     let http = ScriptedHttp::new(vec![
-        ok(&json!({ "active": true, "expires_at": "2027-01-31", "user_id": 42 })),
-        ok(&json!({ "active": false, "expires_at": null })),
+        ok(
+            &json!({ "name": "approve", "scopes": [], "active": true, "expires_at": "2027-01-31", "user_id": 42 }),
+        ),
+        ok(&json!({ "name": "approve", "scopes": [], "active": false, "expires_at": null })),
     ]);
     let lifetime = pollster::block_on(approver.lifetime(&http, &token())).unwrap();
     assert_eq!(
@@ -143,12 +146,12 @@ fn a_stored_token_names_its_own_user_read_with_the_token_itself() {
 
 #[test]
 fn a_stored_approver_reads_the_merge_request_as_its_source_does() {
-    let http = ScriptedHttp::new(vec![ok(&json!({
-        "state": "opened", "sha": "abc123", "author": { "username": "linus" } }))]);
+    let http = ScriptedHttp::new(vec![pulled(&json!({
+        "state": "opened", "sha": HEAD, "author": { "username": "linus" } }))]);
     let open = pollster::block_on(stored(false, HandOver::Page).head(&http, ("group/project", 7)))
         .unwrap()
         .unwrap();
-    assert_eq!(open.head, "abc123");
+    assert_eq!(open.head, HEAD);
     assert_eq!(open.author.as_deref(), Some("linus"));
 }
 

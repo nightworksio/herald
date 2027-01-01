@@ -39,7 +39,10 @@ fn answered(world: &World, private: bool) {
         ),
         (
             "/repos/cli/cli/pulls?state=open&base=main&per_page=100&page=1",
-            json!([pull(1, "h1"), pull(2, "h2")]),
+            json!([
+                pull(1, "1111111111111111111111111111111111111111"),
+                pull(2, "2222222222222222222222222222222222222222")
+            ]),
         ),
         (
             "/repos/cli/cli/issues/1/events?per_page=100&page=1",
@@ -55,14 +58,14 @@ fn answered(world: &World, private: bool) {
         ),
         (
             "/repos/fork/cli/activity?ref=refs%2Fheads%2Ftopic-1&direction=desc&per_page=100",
-            json!([{"before": "h0", "timestamp": "2026-01-01T00:05:00Z", "activity_type": "push"}]),
+            json!([{"before": "0000000000000000000000000000000000000000", "timestamp": "2026-01-01T00:05:00Z", "activity_type": "push"}]),
         ),
         (
             "/repos/fork/cli/activity?ref=refs%2Fheads%2Ftopic-2&direction=desc&per_page=100",
-            json!([{"before": "h0", "timestamp": "2026-01-01T00:05:00Z", "activity_type": "push"}]),
+            json!([{"before": "0000000000000000000000000000000000000000", "timestamp": "2026-01-01T00:05:00Z", "activity_type": "push"}]),
         ),
         (
-            "/repos/cli/cli/compare/b1...h1?per_page=1",
+            "/repos/cli/cli/compare/b1...1111111111111111111111111111111111111111?per_page=1",
             json!({"behind_by": 0}),
         ),
         (
@@ -70,11 +73,11 @@ fn answered(world: &World, private: bool) {
             json!({"mergeable_state": "clean"}),
         ),
         (
-            "/repos/cli/cli/commits/h1/check-runs?per_page=100",
+            "/repos/cli/cli/commits/1111111111111111111111111111111111111111/check-runs?per_page=100",
             json!({"total_count": 1, "check_runs": [{"name": "test", "status": "completed", "conclusion": "success"}]}),
         ),
         (
-            "/repos/cli/cli/commits/h1/status?per_page=100",
+            "/repos/cli/cli/commits/1111111111111111111111111111111111111111/status?per_page=100",
             json!({"total_count": 0, "statuses": []}),
         ),
     ];
@@ -120,8 +123,8 @@ fn a_dry_run_reads_each_entry_from_the_forge_and_says_what_comes_next() {
                 "app: cli/cli into main, run by herald",
                 "  takes no step: a merge queue without a method does not start; give method = \"merge\", \"squash\", \"rebase\", \"fast-forward\" or \"repository\"",
                 "  takes no step: a merge queue without a write credential does not start; give write = { token = { secret = \"NAME\" } }, or on GitHub write = { app = \"<github_apps name>\" }",
-                "  #1 https://github.com/cli/cli/pull/1 queued by writer (write) at 2026-01-01T00:10:00Z, head h1: next, it is merged with its head as the expected head",
-                "  #2 https://github.com/cli/cli/pull/2 queued by writer (write) at 2026-01-01T00:20:00Z, head h2: waits its turn",
+                "  #1 https://github.com/cli/cli/pull/1 queued by writer (write) at 2026-01-01T00:10:00Z, head 1111111111111111111111111111111111111111: next, it is merged with its head as the expected head",
+                "  #2 https://github.com/cli/cli/pull/2 queued by writer (write) at 2026-01-01T00:20:00Z, head 2222222222222222222222222222222222222222: waits its turn",
             ],
             ""
         )
@@ -159,7 +162,7 @@ fn a_queue_taking_chat_gestures_reads_its_entries_from_the_chat_gestures_herald_
             into: true,
             by: "writer".to_owned(),
             at: "2026-01-01T00:30:00Z".parse().unwrap(),
-            head: Some("h1".to_owned()),
+            head: Some("1111111111111111111111111111111111111111".to_owned()),
             destination: "discord".to_owned(),
             user: "U1".to_owned(),
         },
@@ -172,7 +175,7 @@ fn a_queue_taking_chat_gestures_reads_its_entries_from_the_chat_gestures_herald_
         (
             DONE,
             Some(
-                "  #1 https://github.com/cli/cli/pull/1 queued by writer (write) at 2026-01-01T00:30:00Z, head h1: next, it is merged with its head as the expected head"
+                "  #1 https://github.com/cli/cli/pull/1 queued by writer (write) at 2026-01-01T00:30:00Z, head 1111111111111111111111111111111111111111: next, it is merged with its head as the expected head"
             ),
             ""
         )
@@ -303,8 +306,14 @@ fn forged(setup: &mut Setup, world: &World) {
             "/repos/cli/cli/rules/branches/main?per_page=100&page=1",
             json!([{ "type": "merge_queue" }]),
         ),
-        ("/repos/cli/cli/pulls/1", fresh(1, "h1")),
-        ("/repos/cli/cli/pulls/2", fresh(2, "h2")),
+        (
+            "/repos/cli/cli/pulls/1",
+            fresh(1, "1111111111111111111111111111111111111111"),
+        ),
+        (
+            "/repos/cli/cli/pulls/2",
+            fresh(2, "2222222222222222222222222222222222222222"),
+        ),
         (
             "/graphql",
             json!({ "data": {

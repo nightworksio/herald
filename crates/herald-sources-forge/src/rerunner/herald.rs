@@ -3,18 +3,20 @@
 //! the source's read credential, allows it, and what doctor says of it
 //! (ADR-0111).
 
-use herald_core::status;
 use herald_kinds::{
     Approval, BotApprover, BotApproving, Holds, MOST_COMMITS, OpenPull, SignsIn as _, Unpolled,
 };
-use herald_ports::{Answered as _, Answering as _, Boxed};
-use lunarlight_http::{DynHttp, Method};
+use herald_ports::Boxed;
+use lunarlight_forge::run;
+use lunarlight_http::DynHttp;
 use lunarlight_secret::Secret;
 
-use super::stored::Approved;
-use super::{Access, ForgeRerunner};
-use crate::forge::whole;
-use crate::roles::gitlab_role;
+use super::ForgeRerunner;
+use super::stored::logins;
+use crate::asked::{found, polled};
+use crate::forge::{REPOSITORY, named, whole};
+use crate::gitlab;
+use crate::roles::role_of;
 
 /// What approves a GitLab merge request as herald, reading the merge
 /// request and every role with the source's read credential.
@@ -64,12 +66,16 @@ impl BotApprover for HeraldApprover {
     ) -> Boxed<'a, Result<Vec<String>, Unpolled>> {
         Box::pin(async move {
             let reads = &self.reads;
-            let url = format!(
-                "{}/merge_requests/{number}/approvals",
-                reads.base(repository)?
-            );
-            let approved: Approved = reads.read(api, url, "who approved").await?;
-            Ok(approved.usernames())
+            let asked = reads
+                .repository(repository, reads.read.as_ref())
+                .and_then(|repository| repository.reviews(number));
+            let approved = found(api, "who approved", asked).await?;
+            let approvers: Vec<_> = approved
+                .into_items()
+                .iter()
+                .filter_map(|review| review.author().cloned())
+                .collect();
+            Ok(logins(&approvers))
         })
     }
 
@@ -96,9 +102,10 @@ impl BotApprover for HeraldApprover {
     ) -> Boxed<'a, Result<Option<Vec<String>>, Unpolled>> {
         Box::pin(async move {
             let reads = &self.reads;
+            named(repository, REPOSITORY)?;
             let url = format!(
                 "{}/merge_requests/{number}/commits?per_page={MOST_COMMITS}",
-                reads.base(repository)?
+                gitlab::project(&reads.api, repository)
             );
             let commits: Vec<Commit> = reads.read(api, url, "a merge request's commits").await?;
             if commits.len() >= MOST_COMMITS {
@@ -120,17 +127,14 @@ impl BotApprover for HeraldApprover {
     ) -> Boxed<'a, Result<Holds, Unpolled>> {
         Box::pin(async move {
             let reads = &self.reads;
-            let url = format!("{}/members/all/{id}", reads.base(repository)?);
-            let request = reads.request(Method::Get, url, reads.read.as_ref());
-            let answer = api.answer(request).await.map_err(Unpolled::unreachable)?;
-            if answer.status == status::NOT_FOUND {
-                return Ok(Holds::Nothing);
-            }
             let what = "a person's role";
-            crate::limited::checked(reads.forge, what, &answer)?;
-            let access: Access = herald_wire::read(what, reads.parse, answer.whole())
-                .map_err(Unpolled::unreadable)?;
-            Ok(gitlab_role(access.access_level).map_or(Holds::Nothing, Holds::Role))
+            let asked = reads
+                .repository(repository, reads.read.as_ref())
+                .and_then(|repository| repository.member_access(id));
+            let held = polled(what, run(polled(what, asked)?, api).await)?;
+            Ok(held
+                .and_then(|permission| role_of(permission.level()))
+                .map_or(Holds::Nothing, Holds::Role))
         })
     }
 

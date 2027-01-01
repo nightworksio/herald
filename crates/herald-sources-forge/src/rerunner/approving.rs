@@ -3,12 +3,14 @@
 //! what doctor says of it (ADR-0098 decision 7, ADR-0109).
 
 use herald_kinds::{Approval, Approver, SignIn, Unpolled};
-use herald_ports::{Answering as _, Boxed, OperatorToken};
-use lunarlight_http::{DynHttp, Method};
+use herald_ports::{Boxed, OperatorToken};
+use lunarlight_forge::Kind;
+use lunarlight_http::DynHttp;
 
 use super::ForgeRerunner;
+use super::stored::APPROVAL;
 use crate::Forge;
-use crate::forge::{Token, authorized};
+use crate::asked::polled;
 use crate::options::GITLAB_APPROVE_SCOPE;
 
 impl Approver for ForgeRerunner {
@@ -19,24 +21,10 @@ impl Approver for ForgeRerunner {
         approval: Approval<'a>,
     ) -> Boxed<'a, Result<(), Unpolled>> {
         Box::pin(async move {
-            let base = self.base(approval.repository)?;
-            let (url, body) = match self.forge {
-                Forge::GitLab => (
-                    format!("{base}/merge_requests/{}/approve", approval.number),
-                    serde_json::json!({ "sha": approval.head }),
-                ),
-                Forge::GitHub | Forge::Forgejo => (
-                    format!("{base}/pulls/{}/reviews", approval.number),
-                    serde_json::json!({ "event": "APPROVE", "commit_id": approval.head }),
-                ),
-            };
-            let request = authorized(
-                self.forge,
-                crate::graphql::sent(Method::Post, &url, &body, self.parse),
-                Some(&Token::Named(token.sent())),
-            );
-            let answer = api.answer(request).await.map_err(Unpolled::unreachable)?;
-            crate::limited::checked(self.forge, "the approval", &answer)
+            match self.given(api, &token.sent(), approval).await {
+                Err(error) if error.reason() == Kind::Malformed => Ok(()),
+                given => polled(APPROVAL, given).map(|_| ()),
+            }
         })
     }
 

@@ -13,6 +13,7 @@ use lunarlight_crypto::Sealing;
 use super::*;
 use crate::harness::{answer, keys_in};
 
+mod ending;
 mod failing;
 
 const MERGE_REQUEST: &str = "https://gitlab.com/api/v4/projects/g%2Fopen/merge_requests/1";
@@ -22,6 +23,14 @@ const TOKEN_SELF: &str = "https://gitlab.com/api/v4/personal_access_tokens/self"
 const USER_42: &str = "https://gitlab.com/api/v4/users/42";
 const USER: &str = "https://gitlab.com/api/v4/user";
 const KEY: &str = "HERALD_APPROVE_KEY";
+
+/// The merge request at `sha`, `author`'s, as GitLab answers it.
+fn merge_request(state: &str, sha: &str, author: &str) -> String {
+    json!({ "iid": 7, "title": "t", "web_url": "https://gitlab.com/o/r/-/merge_requests/7",
+        "created_at": "2026-11-01T10:00:00Z", "state": state, "sha": sha,
+        "author": { "username": author } })
+    .to_string()
+}
 
 /// The config text of a GitLab source approving with stored tokens as
 /// `approve_token` says, herald's public address given where `served`.
@@ -88,11 +97,7 @@ fn user_is(id: u64, username: &str) -> (&'static str, u16, String) {
 }
 
 pub(super) fn opened_at(sha: &str) -> (&'static str, u16, String) {
-    (
-        MERGE_REQUEST,
-        200,
-        json!({ "state": "opened", "sha": sha, "author": { "username": "author" } }).to_string(),
-    )
+    (MERGE_REQUEST, 200, merge_request("opened", sha, "author"))
 }
 
 fn keyed() -> FakeSecrets {
@@ -108,6 +113,7 @@ pub(super) fn review_offer() -> Offer {
         verb: Verb::Review,
         target: Target {
             job: None,
+            head: Some(HEAD.to_owned()),
             host: "gitlab.com".to_owned(),
             repository: "g/open".to_owned(),
             ..offered.target
@@ -501,7 +507,7 @@ fn a_review_press_with_a_token_kept_asks_to_confirm_and_the_confirm_press_approv
     assert_eq!(none.seen().len(), 0);
     assert!(answered_as(&store, PressAnswer::Confirming));
     let script = scripted(&[vec![
-        opened_at("h1"),
+        opened_at(HEAD),
         user_is(42, "ada"),
         (
             APPROVE,
@@ -529,7 +535,7 @@ fn a_review_press_with_a_token_kept_asks_to_confirm_and_the_confirm_press_approv
     assert!(carried(0, "read-value"));
     assert!(carried(1, "glpat-approve") && carried(2, "glpat-approve"));
     let body: serde_json::Value = serde_json::from_slice(&script.bodies()[2]).unwrap();
-    assert_eq!(body, json!({ "sha": "h1" }));
+    assert_eq!(body, json!({ "sha": HEAD }));
     assert!(kept_token(&store).is_some());
     let again = answered_with(&config, &store, &none, Stage::Confirmed);
     assert!(again.said.contains("pressed already"), "{}", again.said);
@@ -539,17 +545,12 @@ fn a_review_press_with_a_token_kept_asks_to_confirm_and_the_confirm_press_approv
 fn a_token_gitlab_names_someone_else_for_is_deleted_and_its_author_or_a_moved_head_approves_nothing()
  {
     let config = unbound();
-    let opened = |author: &str, sha: &str| {
-        (
-            MERGE_REQUEST,
-            200,
-            json!({ "state": "opened", "sha": sha, "author": { "username": author } }).to_string(),
-        )
-    };
+    let opened =
+        |author: &str, sha: &str| (MERGE_REQUEST, 200, merge_request("opened", sha, author));
     let store = held(&review_offer());
     keep(&store, "glpat-approve", (None, None));
     let script = scripted(&[vec![
-        opened("author", "h1"),
+        opened("author", HEAD),
         (
             APPROVE,
             201,
@@ -569,7 +570,7 @@ fn a_token_gitlab_names_someone_else_for_is_deleted_and_its_author_or_a_moved_he
     keep(&undeletable, "glpat-approve", (None, None));
     undeletable.fault = Fault::WritesApproveTokens;
     let script = scripted(&[vec![
-        opened("author", "h1"),
+        opened("author", HEAD),
         (
             APPROVE,
             201,
@@ -581,7 +582,7 @@ fn a_token_gitlab_names_someone_else_for_is_deleted_and_its_author_or_a_moved_he
     assert!(kept_on.trouble.is_some());
     assert!(kept_token(&undeletable).is_some());
     let refused = scripted(&[vec![
-        opened("author", "h1"),
+        opened("author", HEAD),
         (
             APPROVE,
             401,
@@ -595,24 +596,24 @@ fn a_token_gitlab_names_someone_else_for_is_deleted_and_its_author_or_a_moved_he
 
     for (read, said) in [
         (
-            vec![opened("ada", "h1")],
+            vec![opened("ada", HEAD)],
             "approves no pull request in its author",
         ),
-        (vec![opened("author", "h2")], "head moved to h2"),
+        (
+            vec![opened("author", "2222222222222222222222222222222222222222")],
+            "head moved to 2222222",
+        ),
         (
             vec![(
                 MERGE_REQUEST,
                 200,
-                json!({ "state": "opened", "sha": "h1" }).to_string(),
+                json!({ "iid": 7, "title": "t", "web_url": "https://gitlab.com/o/r/-/merge_requests/7",
+                    "created_at": "2026-11-01T10:00:00Z", "state": "opened", "sha": HEAD }).to_string(),
             )],
             "names no author",
         ),
         (
-            vec![(
-                MERGE_REQUEST,
-                200,
-                json!({ "state": "merged", "sha": "h1" }).to_string(),
-            )],
+            vec![(MERGE_REQUEST, 200, merge_request("merged", HEAD, "author"))],
             "no longer open",
         ),
     ] {
@@ -680,13 +681,12 @@ fn an_ended_token_is_deleted_and_refused_and_one_ending_soon_is_named_after_the_
         (
             MERGE_REQUEST,
             200,
-            json!({ "state": "opened", "sha": "h1", "author": { "username": "author" } })
-                .to_string(),
+            merge_request("opened", HEAD, "author"),
         ),
         (
             TOKEN_SELF,
             200,
-            json!({ "active": true, "expires_at": "2026-12-31", "user_id": 42 }).to_string(),
+            json!({ "name": "approve", "scopes": [], "active": true, "expires_at": "2026-12-31", "user_id": 42 }).to_string(),
         ),
         user_is(42, "ada"),
         (
@@ -743,7 +743,7 @@ fn token_self(user: u64) -> Answers {
         (
             TOKEN_SELF,
             200,
-            json!({ "active": true, "expires_at": "2027-06-30", "user_id": user }).to_string(),
+            json!({ "name": "approve", "scopes": [], "active": true, "expires_at": "2027-06-30", "user_id": user }).to_string(),
         ),
         if user == 42 {
             (
@@ -759,169 +759,6 @@ fn token_self(user: u64) -> Answers {
             )
         },
     ]
-}
-
-#[test]
-fn where_the_source_reads_a_token_s_end_a_token_of_another_user_is_never_stored() {
-    let config = expiring();
-    let store = held(&review_offer());
-    let none = scripted(&[]);
-    let handing = answered_with(&config, &store, &none, Stage::Pressed);
-    let path = page_of(&handing.said);
-    let page = served(
-        (&config, &store),
-        &none,
-        &page_request("GET", &path, &[], b""),
-        (NOON, true),
-    );
-    let html = String::from_utf8(page.reply.body).unwrap();
-    assert!(
-        html.contains("the token of ada for the source open")
-            && html.contains("Personal Access Token: Read")
-            && !html.contains("User: Read"),
-        "{html}"
-    );
-    let others = scripted(&[token_self(7)]);
-    let refused = served(
-        (&config, &store),
-        &others,
-        &page_request("POST", &path, &[("origin", SERVER)], b"token=glpat-mallory"),
-        (NOON, true),
-    );
-    assert_eq!(refused.reply.status, 422);
-    let said = String::from_utf8(refused.reply.body).unwrap();
-    assert!(said.contains("mallory&#39;s, not ada&#39;s"), "{said}");
-    assert!(!said.contains("glpat-mallory"), "{said}");
-    assert!(kept_token(&store).is_none());
-    assert!(!others.seen().iter().any(|line| line.ends_with("/approve")));
-
-    let handing = answered_with(&config, &store, &none, Stage::Pressed);
-    let path = page_of(&handing.said);
-    let own = scripted(&[token_self(42)]);
-    let stored = served(
-        (&config, &store),
-        &own,
-        &page_request("POST", &path, &[("origin", SERVER)], b"token=glpat-ada"),
-        (NOON, true),
-    );
-    assert_eq!(stored.reply.status, 200, "{:?}", stored.refused);
-    let record = kept_token(&store).unwrap();
-    assert_eq!(record.owner, Some(42));
-    assert_eq!(
-        record.expires,
-        Some("2027-06-30T00:00:00Z".parse::<Timestamp>().unwrap())
-    );
-    let opened = String::from_utf8(record.sealed_bytes().unwrap()).unwrap();
-    assert!(opened.contains("|open|ada|42|glpat-ada"), "{opened}");
-}
-
-#[test]
-fn where_the_source_reads_a_token_s_end_a_token_gitlab_no_longer_holds_to_its_person_approves_nothing()
- {
-    let config = expiring();
-    let opened = (
-        MERGE_REQUEST,
-        200,
-        json!({ "state": "opened", "sha": "h1", "author": { "username": "author" } }).to_string(),
-    );
-    for (told, deleted, said) in [
-        (token_self(7), true, "mallory"),
-        (
-            vec![(
-                TOKEN_SELF,
-                200,
-                json!({ "active": false, "user_id": 42 }).to_string(),
-            )],
-            true,
-            "no longer works",
-        ),
-        (
-            vec![(TOKEN_SELF, 200, json!({ "active": true }).to_string())],
-            true,
-            "names no user",
-        ),
-        (vec![(TOKEN_SELF, 503, "{}".to_owned())], false, "503"),
-    ] {
-        let store = held(&review_offer());
-        keep(&store, "glpat-approve", (None, Some(42)));
-        let mut answers = vec![opened.clone()];
-        answers.extend(told);
-        let script = scripted(&[answers]);
-        let refused = answered_with(&config, &store, &script, Stage::Confirmed);
-        assert!(refused.said.contains(said), "{said}: {}", refused.said);
-        assert!(!script.seen().iter().any(|line| line.ends_with("/approve")));
-        assert_eq!(kept_token(&store).is_none(), deleted, "{said}");
-        assert_eq!(kept(&store).pressed, None);
-    }
-}
-
-#[test]
-fn doctor_reads_each_stored_token_s_end_and_owner_where_its_source_reads_them() {
-    let config = expiring();
-    let doctored = |store: &Failing, script: &Script, takes: bool| {
-        serving_with((&config, store), script, (NOON, takes), |serving| {
-            pollster::block_on(herald_flows::approve_tokens_doctored(serving))
-        })
-    };
-    let none = scripted(&[]);
-    let empty = held(&review_offer());
-    let found = doctored(&empty, &none, true);
-    assert!(found.notes.is_empty() && found.mistakes.is_empty());
-
-    let store = held(&review_offer());
-    keep(&store, "glpat-approve", (None, Some(42)));
-    let soon = scripted(&[vec![(
-        TOKEN_SELF,
-        200,
-        json!({ "active": true, "expires_at": "2026-11-10", "user_id": 42 }).to_string(),
-    )]]);
-    let found = doctored(&store, &soon, true);
-    assert_eq!(
-        found.notes,
-        ["ada's Approve token for open: it ends at 2026-11-10T00:00:00Z".to_owned()]
-    );
-    assert_eq!(doctored(&store, &none, false).notes.len(), 0);
-    for (answer, said) in [
-        (
-            json!({ "active": false }).to_string(),
-            "ada's Approve token for open: GitLab says it no longer works; they hand over a new one",
-        ),
-        (
-            json!({ "active": true, "expires_at": "2026-01-01" }).to_string(),
-            "ada's Approve token for open: it ended at 2026-01-01T00:00:00Z; they hand over a new one",
-        ),
-    ] {
-        let script = scripted(&[vec![(TOKEN_SELF, 200, answer)]]);
-        assert_eq!(doctored(&store, &script, true).mistakes, [said.to_owned()]);
-    }
-    let far = scripted(&[vec![(
-        TOKEN_SELF,
-        200,
-        json!({ "active": true, "expires_at": "2027-12-01" }).to_string(),
-    )]]);
-    let found = doctored(&store, &far, true);
-    assert!(found.notes.is_empty() && found.mistakes.is_empty());
-    let unreachable = scripted(&[vec![(TOKEN_SELF, 503, "{}".to_owned())]]);
-    assert_eq!(doctored(&store, &unreachable, true).mistakes.len(), 1);
-    let mut unreadable = held(&review_offer());
-    unreadable.fault = Fault::ReadsApproveTokens;
-    assert_eq!(doctored(&unreadable, &none, true).mistakes.len(), 1);
-    let unopened = held(&review_offer());
-    keep_under(
-        &unopened,
-        ("another-key", "glpat-approve"),
-        (None, Some(42)),
-    );
-    let found = doctored(&unopened, &none, true);
-    assert_eq!(found.mistakes.len(), 1);
-    assert!(found.mistakes[0].contains("does not open"));
-    assert_eq!(none.seen().len(), 0);
-    let paged_store = held(&review_offer());
-    keep(&paged_store, "glpat-approve", (None, None));
-    let found = serving_with((&paged(), &paged_store), &none, (NOON, true), |serving| {
-        pollster::block_on(herald_flows::approve_tokens_doctored(serving))
-    });
-    assert!(found.notes.is_empty() && found.mistakes.is_empty());
 }
 
 #[test]
@@ -946,7 +783,7 @@ fn the_operator_stores_a_person_s_token_held_to_them_and_deletes_it() {
     let ended = scripted(&[vec![(
         TOKEN_SELF,
         200,
-        json!({ "active": true, "expires_at": "2026-01-01", "user_id": 42 }).to_string(),
+        json!({ "name": "approve", "scopes": [], "active": true, "expires_at": "2026-01-01", "user_id": 42 }).to_string(),
     )]]);
     let refused = by_operator(&ended, Some(&token), "ada").unwrap_err();
     assert!(refused.contains("ended at 2026-01-01"), "{refused}");

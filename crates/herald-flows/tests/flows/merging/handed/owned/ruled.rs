@@ -10,6 +10,7 @@ use jiff::SignedDuration;
 
 use super::{GITHUB_API, MERGE, OWN, answer, applied, github};
 use crate::harness::{Failing, Fault, NOON, healthy};
+use crate::merging::handed::HEAD;
 
 /// The rule `deps` entering whatever holds `label`, forks too.
 fn ruled(label: &str) -> String {
@@ -68,7 +69,7 @@ fn deps(recorded: Option<Result<(), String>>) -> Ruled {
 #[test]
 fn a_rule_enters_the_head_it_holds_for_once_and_the_queue_merges_it() {
     let store = healthy();
-    let forge = github("h7", &[], 0);
+    let forge = github(HEAD, &[], 0);
     let first = read(&ruled("herald:merge"), (&store, &forge), true);
     assert_eq!(first.ruled, [deps(Some(Ok(())))]);
     let Found::Entries(entries) = &first.found else {
@@ -87,11 +88,11 @@ fn a_rule_enters_the_head_it_holds_for_once_and_the_queue_merges_it() {
     );
     assert_eq!(
         marks(&store),
-        [(7, "deps".to_owned(), "h7".to_owned(), true)]
+        [(7, "deps".to_owned(), HEAD.to_owned(), true)]
     );
     let again = read(
         &ruled("herald:merge"),
-        (&store, &github("h7", &[], 0)),
+        (&store, &github(HEAD, &[], 0)),
         true,
     );
     assert_eq!(again.ruled, Vec::new(), "{again:?}");
@@ -101,7 +102,7 @@ fn a_rule_enters_the_head_it_holds_for_once_and_the_queue_merges_it() {
 #[test]
 fn a_dry_run_says_what_a_rule_would_enter_and_marks_nothing() {
     let store = healthy();
-    let forge = github("h7", &[], 0);
+    let forge = github(HEAD, &[], 0);
     let dry = read(&ruled("herald:merge"), (&store, &forge), false);
     assert_eq!(dry.ruled, [deps(None)]);
     assert_eq!(dry.found, Found::Entries(Vec::new()));
@@ -120,7 +121,7 @@ fn a_rule_entry_that_cannot_be_recorded_says_why_and_enters_nothing() {
         (Fault::RulesConflict, RULES_RACED),
     ] {
         let store = Failing { fault, ..healthy() };
-        let forge = github("h7", &[], 0);
+        let forge = github(HEAD, &[], 0);
         let refused = read(&ruled("herald:merge"), (&store, &forge), true);
         let [
             Ruled {
@@ -136,7 +137,7 @@ fn a_rule_entry_that_cannot_be_recorded_says_why_and_enters_nothing() {
     }
     for fault in [Fault::ReadsRules, Fault::ReadsRulesOnce] {
         let unread = Failing { fault, ..healthy() };
-        let forge = github("h7", &[], 0);
+        let forge = github(HEAD, &[], 0);
         let unreadable = read(&ruled("herald:merge"), (&unread, &forge), true);
         let Found::Unread(Some(why)) = &unreadable.found else {
             panic!("{fault:?}: {unreadable:?}");
@@ -153,7 +154,7 @@ fn a_rule_entry_that_cannot_be_recorded_says_why_and_enters_nothing() {
 #[test]
 fn a_queue_that_cannot_be_read_again_once_a_rule_entered_a_head_keeps_the_mark_and_steps_nothing() {
     let store = healthy();
-    let forge = github("h7", &[], 0).answering(
+    let forge = github(HEAD, &[], 0).answering(
         "GET https://api.github.com/repos/o/r/branches/main",
         &[
             answer(
@@ -170,7 +171,7 @@ fn a_queue_that_cannot_be_read_again_once_a_rule_entered_a_head_keeps_the_mark_a
     );
     assert_eq!(
         marks(&store),
-        [(7, "deps".to_owned(), "h7".to_owned(), true)]
+        [(7, "deps".to_owned(), HEAD.to_owned(), true)]
     );
     assert!(!forge.lines().contains(&MERGE.to_owned()));
 }
@@ -184,13 +185,13 @@ fn a_rule_that_no_longer_stands_right_before_the_step_takes_the_pull_request_out
         RuleMark {
             id: 9,
             rule: "deps".to_owned(),
-            head: "h7".to_owned(),
+            head: HEAD.to_owned(),
             at: NOON.checked_sub(SignedDuration::from_hours(1)).unwrap(),
             into: true,
         },
     );
     pollster::block_on(store.inner.put_rule_marks(&kept, None)).unwrap();
-    let forge = github("h7", &[], 0);
+    let forge = github(HEAD, &[], 0);
     assert_eq!(
         applied(&ruled("dependencies"), (&store, &forge), true),
         [Next::Acted(Acted::Left(Left::Removed))]

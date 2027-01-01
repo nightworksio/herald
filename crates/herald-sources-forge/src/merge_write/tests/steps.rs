@@ -1,10 +1,10 @@
 use herald_core::merging::{Message, Method, Update};
-use herald_kinds::{Done, Merge, MergeWriter};
+use herald_kinds::{Done, Merge, MergeWriter, Unpolled};
 use herald_testing::ScriptedHttp;
 use lunarlight_http::Method as Verb;
 use serde_json::{Value, json};
 
-use super::super::tests::{answer, bearer, entered, write_value, writer};
+use super::{HEAD, NO_SUCH_METHOD, answer, bearer, entered, write_value, writer};
 use crate::Forge;
 
 fn updated(
@@ -22,7 +22,7 @@ fn merged(
     forge: Forge,
     (method, message): (Method, Message),
     answers: Vec<lunarlight_http::Response>,
-) -> (ScriptedHttp, Result<Done, herald_kinds::Unpolled>) {
+) -> (ScriptedHttp, Result<Done, Unpolled>) {
     let http = ScriptedHttp::new(answers);
     let writer = writer(forge, None);
     let mut pull = entered(None);
@@ -63,7 +63,7 @@ fn each_forge_is_asked_to_update_the_branch_and_github_alone_with_the_head_it_mu
         (
             Verb::Put,
             "https://api.github.com/repos/o/r/pulls/7/update-branch".to_owned(),
-            json!({ "expected_head_sha": "h7" })
+            json!({ "expected_head_sha": HEAD })
         )
     );
     assert_eq!(
@@ -152,7 +152,7 @@ fn github_merges_with_the_head_it_must_find_the_method_and_the_pull_request_s_me
         (
             Verb::Put,
             "https://api.github.com/repos/o/r/pulls/7/merge".to_owned(),
-            json!({ "sha": "h7", "merge_method": "squash", "commit_title": "Add it", "commit_message": "Because" })
+            json!({ "sha": HEAD, "merge_method": "squash", "commit_title": "Add it", "commit_message": "Because" })
         )
     );
     let (http, _) = merged(
@@ -162,11 +162,16 @@ fn github_merges_with_the_head_it_must_find_the_method_and_the_pull_request_s_me
     );
     assert_eq!(
         sent(&http).2,
-        json!({ "sha": "h7", "merge_method": "rebase" })
+        json!({ "sha": HEAD, "merge_method": "rebase" })
     );
-    let (http, done) = merged(Forge::GitHub, (Method::FastForward, Message::Forge), vec![]);
-    assert!(done.is_err());
-    assert_eq!(http.requests().len(), 0);
+    for by in [Method::FastForward, Method::Repository] {
+        let (http, done) = merged(Forge::GitHub, (by, Message::Forge), vec![]);
+        assert!(
+            matches!(done, Err(Unpolled::Unreadable(ref why)) if why == NO_SUCH_METHOD),
+            "{done:?}"
+        );
+        assert_eq!(http.requests().len(), 0);
+    }
     for status in [405, 409, 422] {
         let (_, done) = merged(
             Forge::GitHub,
@@ -178,6 +183,26 @@ fn github_merges_with_the_head_it_must_find_the_method_and_the_pull_request_s_me
             Done::Refused(format!("the forge answered {status}: no"))
         );
     }
+}
+
+#[test]
+fn a_merge_or_an_update_of_a_head_that_is_no_full_sha_is_not_sent() {
+    let http = ScriptedHttp::new(vec![]);
+    let writer = writer(Forge::GitHub, None);
+    let mut pull = entered(None);
+    pull.head = "abc".to_owned();
+    let merge = Merge {
+        method: Method::Merge,
+        message: Message::Forge,
+        entered: &pull,
+    };
+    let merged = pollster::block_on(writer.merge(&http, merge));
+    assert!(
+        matches!(merged, Err(Unpolled::Unreadable(ref why)) if why != NO_SUCH_METHOD),
+        "{merged:?}"
+    );
+    assert!(pollster::block_on(writer.update(&http, &pull, Update::Merge)).is_err());
+    assert_eq!(http.requests().len(), 0);
 }
 
 #[test]
@@ -196,7 +221,7 @@ fn gitlab_and_forgejo_merge_with_the_head_they_must_find() {
     );
     assert_eq!(
         body,
-        json!({ "sha": "h7", "squash": true, "squash_commit_message": "Add it\n\nBecause" })
+        json!({ "sha": HEAD, "squash": true, "squash_commit_message": "Add it\n\nBecause" })
     );
     let (http, _) = merged(
         Forge::GitLab,
@@ -205,14 +230,14 @@ fn gitlab_and_forgejo_merge_with_the_head_they_must_find() {
     );
     assert_eq!(
         sent(&http).2,
-        json!({ "sha": "h7", "squash": false, "merge_commit_message": "Add it\n\nBecause" })
+        json!({ "sha": HEAD, "squash": false, "merge_commit_message": "Add it\n\nBecause" })
     );
     let (http, _) = merged(
         Forge::GitLab,
         (Method::FastForward, Message::Forge),
         vec![answer(200, &json!({}))],
     );
-    assert_eq!(sent(&http).2, json!({ "sha": "h7", "squash": false }));
+    assert_eq!(sent(&http).2, json!({ "sha": HEAD, "squash": false }));
     for (method, named) in [
         (Method::Merge, "merge"),
         (Method::Squash, "squash"),
@@ -229,7 +254,7 @@ fn gitlab_and_forgejo_merge_with_the_head_they_must_find() {
         assert_eq!(verb, Verb::Post);
         assert!(url.ends_with("/repos/o/r/pulls/7/merge"), "{url}");
         assert_eq!(body["Do"], named);
-        assert_eq!(body["head_commit_id"], "h7");
+        assert_eq!(body["head_commit_id"], HEAD);
         assert_eq!(
             body.get("MergeTitleField").is_some(),
             method.messaged(),
@@ -271,7 +296,7 @@ fn each_forge_with_jobs_is_asked_to_re_run_the_failed_job_alone_and_a_refusal_is
     ] {
         let http = ScriptedHttp::new(vec![answer(status, &json!({}))]);
         let done = pollster::block_on(writer(forge, None).rerun(&http, &job)).unwrap();
-        assert_eq!(sent(&http), (Verb::Post, url.to_owned(), json!({})));
+        assert_eq!(sent(&http), (Verb::Post, url.to_owned(), Value::Null));
         assert_eq!(done, said, "{forge:?}");
     }
     let unnumbered = herald_core::Rerun {

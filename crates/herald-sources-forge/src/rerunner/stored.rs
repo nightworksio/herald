@@ -9,12 +9,17 @@ use herald_kinds::{
 use herald_ports::Boxed;
 use jiff::Timestamp;
 use jiff::civil::Date;
+use lunarlight_forge::{Account, Error, run};
 use lunarlight_http::{DynHttp, Method};
 use lunarlight_secret::Secret;
 use serde::Deserialize;
 
-use super::{ForgeRerunner, GitlabAuthor, succeeded};
+use super::{ForgeRerunner, succeeded};
+use crate::asked::{found, polled};
 use crate::forge::Token;
+
+/// What an approval is read as where it was not given.
+pub(super) const APPROVAL: &str = "the approval";
 
 /// What approves a GitLab merge request with a person's stored token,
 /// reading the merge request as its source does.
@@ -26,40 +31,10 @@ pub struct StoredApprover {
     pub approving: TokenApproving,
 }
 
-/// GitLab's approval state of a merge request.
+/// An account, as GitLab reads one by its id.
 #[derive(Deserialize)]
-pub(super) struct Approved {
-    #[serde(default)]
-    approved_by: Vec<ApprovedBy>,
-}
-
-impl Approved {
-    /// The usernames of everyone it names as having approved.
-    pub(super) fn usernames(self) -> Vec<String> {
-        self.approved_by
-            .into_iter()
-            .map(|by| by.user.username)
-            .collect()
-    }
-}
-
-#[derive(Deserialize)]
-struct ApprovedBy {
-    user: GitlabAuthor,
-}
-
-#[derive(Deserialize)]
-struct TokenUser {
-    id: u64,
+struct Named {
     username: String,
-}
-
-#[derive(Deserialize)]
-struct TokenSelf {
-    active: bool,
-    expires_at: Option<Date>,
-    #[serde(default)]
-    user_id: Option<u64>,
 }
 
 impl TokenApprover for StoredApprover {
@@ -91,18 +66,17 @@ impl TokenApprover for StoredApprover {
     ) -> Boxed<'a, Result<Lifetime, Unpolled>> {
         Box::pin(async move {
             let reads = &self.reads;
-            let url = format!("{}/personal_access_tokens/self", reads.api);
-            let request = reads.request(Method::Get, url, Some(&Token::Named(token.clone())));
-            let told: TokenSelf = succeeded(
-                (reads.forge, api),
-                request,
-                ("the token's own record", reads.parse),
+            let token = Token::Named(token.clone());
+            let told = found(
+                api,
+                "the token's own record",
+                reads.asked(Some(&token)).and_then(|api| api.token_self()),
             )
             .await?;
             Ok(Lifetime {
-                active: told.active,
-                expires: told.expires_at.and_then(ended),
-                owner: told.user_id,
+                active: told.active().unwrap_or(false),
+                expires: told.expires().and_then(ended),
+                owner: told.user_id(),
             })
         })
     }
@@ -124,7 +98,7 @@ impl TokenApprover for StoredApprover {
             let reads = &self.reads;
             let url = format!("{}/users/{id}", reads.api);
             let request = reads.request(Method::Get, url, reads.read.as_ref());
-            let user: GitlabAuthor = succeeded(
+            let user: Named = succeeded(
                 (reads.forge, api),
                 request,
                 ("the token's owner", reads.parse),
@@ -180,17 +154,28 @@ impl ForgeRerunner {
         token: &Secret<String>,
         approval: Approval<'_>,
     ) -> Result<Vec<String>, Unpolled> {
-        let base = self.base(approval.repository)?;
-        let url = format!("{base}/merge_requests/{}/approve", approval.number);
-        let body = serde_json::json!({ "sha": approval.head });
-        let request = crate::forge::authorized(
-            self.forge,
-            crate::graphql::sent(Method::Post, &url, &body, self.parse),
-            Some(&Token::Named(token.clone())),
-        );
-        let approved: Approved =
-            succeeded((self.forge, api), request, ("the approval", self.parse)).await?;
-        Ok(approved.usernames())
+        polled(APPROVAL, self.given(api, token, approval).await)
+    }
+
+    /// `approval` given through `api` with `token`: the usernames the
+    /// answer names as having approved.
+    ///
+    /// # Errors
+    ///
+    /// Where the forge could not be asked, or refused the approval; and of
+    /// [`Kind::Malformed`](lunarlight_forge::Kind::Malformed) where it took
+    /// it and its answer is not the JSON it should be.
+    pub(super) async fn given(
+        &self,
+        api: &dyn DynHttp,
+        token: &Secret<String>,
+        approval: Approval<'_>,
+    ) -> Result<Vec<String>, Error> {
+        let token = Token::Named(token.clone());
+        let asked = self
+            .repository(approval.repository, Some(&token))?
+            .approve(approval.number, approval.head)?;
+        Ok(logins(run(asked, api).await?.approved_by()))
     }
 
     /// The id and username of the GitLab user `token` is of, read through
@@ -204,11 +189,11 @@ impl ForgeRerunner {
         api: &dyn DynHttp,
         token: &Secret<String>,
     ) -> Result<(u64, String), Unpolled> {
-        let url = format!("{}/user", self.api);
-        let request = self.request(Method::Get, url, Some(&Token::Named(token.clone())));
-        let user: TokenUser =
-            succeeded((self.forge, api), request, ("the token's user", self.parse)).await?;
-        Ok((user.id, user.username))
+        let token = Token::Named(token.clone());
+        let what = "the token's user";
+        let asked = polled(what, self.asked(Some(&token)))?.identity();
+        let user = polled(what, run(asked, api).await)?;
+        Ok((user.id(), user.login().to_owned()))
     }
 
     /// The host its API is on, as `[people]` names a forge.
@@ -217,6 +202,14 @@ impl ForgeRerunner {
             .map(|address| address.host().to_owned())
             .unwrap_or_default()
     }
+}
+
+/// The login of each of `accounts`.
+pub(super) fn logins(accounts: &[Account]) -> Vec<String> {
+    accounts
+        .iter()
+        .map(|account| account.login().to_owned())
+        .collect()
 }
 
 /// When a token expiring on `date` stops working: the start of that day,

@@ -22,6 +22,7 @@ use super::{
     queued, record, scripted, the_secrets, writer,
 };
 use crate::harness::{Failing, NOON, config, healthy, secrets};
+use crate::merging::handed::{HEAD, NEW_HEAD};
 
 const SERVED_BY: &str = "applied_by = \"server\"\n";
 
@@ -128,7 +129,7 @@ fn the_server_hands_a_pull_request_over_once_with_the_write_credential_alone() {
             handed.credential.as_str(),
             handed.outcome
         ),
-        ("h7", "HERALD_MERGE", HandedOff::Queued)
+        (HEAD, "HERALD_MERGE", HandedOff::Queued)
     );
     let again = scripted();
     assert_eq!(
@@ -143,7 +144,7 @@ fn the_server_hands_a_pull_request_over_once_with_the_write_credential_alone() {
 
 #[test]
 fn the_server_reads_again_right_before_the_step_and_hands_nothing_over_that_moved() {
-    let moved = scripted().answering(PULL, &[answer(200, &pull("h8", &["herald:merge"]))]);
+    let moved = scripted().answering(PULL, &[answer(200, &pull(NEW_HEAD, &["herald:merge"]))]);
     let unroled = scripted().answering(PERMISSION, &[writer(true), writer(false)]);
     let cancelled = scripted().answering(
         EVENTS,

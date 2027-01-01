@@ -76,7 +76,7 @@ fn signed_in(scopes: &[&str]) -> Answers {
             DEVICE,
             200,
             json!({ "device_code": "device-value", "user_code": "WDJB-MJHT",
-                "verification_uri": "https://gitlab.com/oauth/device" })
+                "verification_uri": "https://gitlab.com/oauth/device", "expires_in": 900 })
             .to_string(),
         ),
         (
@@ -84,7 +84,11 @@ fn signed_in(scopes: &[&str]) -> Answers {
             200,
             json!({ "access_token": "operator-value" }).to_string(),
         ),
-        (USER, 200, json!({ "username": "maintainer" }).to_string()),
+        (
+            USER,
+            200,
+            json!({ "id": 42, "username": "maintainer" }).to_string(),
+        ),
         (INFO, 200, json!({ "scope": scopes }).to_string()),
     ]
 }
@@ -110,7 +114,7 @@ fn an_operator_s_token_is_revoked_whether_it_was_refused_at_sign_in_or_by_a_chec
                 revoked(),
             ]
             .concat(),
-            "holds access level 20",
+            "holds triage",
         ),
     ];
     for (answers, said) in cases {
@@ -131,7 +135,7 @@ fn an_operator_s_token_is_revoked_whether_it_was_refused_at_sign_in_or_by_a_chec
         );
         assert_eq!(
             script.bodies().last().cloned().map(String::from_utf8),
-            Some(Ok("client_id=Iv23liClient&token=operator-value".to_owned())),
+            Some(Ok("token=operator-value&client_id=Iv23liClient".to_owned())),
             "{said}"
         );
         assert!(

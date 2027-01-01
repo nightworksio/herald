@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 
 use super::{Forge, answer, gestured_at, run_on, the_secrets};
 use crate::harness::{Failing, NOON, healthy};
+use crate::merging::handed::{HEAD, NEW_HEAD, OTHER_HEAD};
 
 const GITLAB: &str = "https://gitlab.com/api/v4";
 const PROJECT: &str = "https://gitlab.com/api/v4/projects/o%2Fr";
@@ -46,11 +47,11 @@ fn merge_request(head: &str) -> Value {
 }
 
 /// GitLab with merge request 7, head `head`, `behind` commits behind its
-/// base, queued by `w`'s label on the version `h7`.
+/// base, queued by `w`'s label on the version `7777…`.
 fn gitlab(head: &str, behind: u64) -> Forge {
     let mut versions =
-        vec![json!({ "head_commit_sha": "h7", "created_at": "2026-11-01T10:00:00Z" })];
-    if head != "h7" {
+        vec![json!({ "head_commit_sha": HEAD, "created_at": "2026-11-01T10:00:00Z" })];
+    if head != HEAD {
         versions.insert(
             0,
             json!({ "head_commit_sha": head, "created_at": "2026-11-01T11:30:00Z" }),
@@ -109,7 +110,7 @@ fn pull(head: &str, base: &str) -> Value {
 }
 
 /// Forgejo with pull request 7, head `head`, `behind` its base when not 0,
-/// queued by `w`'s label on `h7` and force-pushed since where `head` is
+/// queued by `w`'s label on `7777…` and force-pushed since where `head` is
 /// another.
 fn forgejo(head: &str, behind: u64) -> Forge {
     let base = if behind == 0 { "b1" } else { "b0" };
@@ -117,8 +118,8 @@ fn forgejo(head: &str, behind: u64) -> Forge {
         json!({ "id": 501, "type": "label", "user": { "login": "w" },
         "created_at": "2026-11-01T11:00:00Z", "body": "1", "label": { "name": "herald:merge" } }),
     ];
-    if head != "h7" {
-        let pushed = json!({ "is_force_push": true, "commit_ids": ["h7", head] }).to_string();
+    if head != HEAD {
+        let pushed = json!({ "is_force_push": true, "commit_ids": [HEAD, head] }).to_string();
         timeline.push(json!({ "type": "pull_push", "user": { "login": "author" },
             "created_at": "2026-11-01T11:30:00Z", "body": pushed }));
     }
@@ -201,7 +202,7 @@ fn reads_before(forge: &Forge, (line, until): (&str, &str)) -> usize {
 #[test]
 fn an_update_is_read_again_right_before_the_call_and_never_sent_on_a_moved_head() {
     for kind in kinds() {
-        let forge = (kind.forge)("h7", 2);
+        let forge = (kind.forge)(HEAD, 2);
         assert_eq!(
             applied(&kind, (&healthy(), &forge)),
             [Next::Acted(Acted::Stepped(StepKind::Update, Stepped::Took))],
@@ -215,10 +216,10 @@ fn an_update_is_read_again_right_before_the_call_and_never_sent_on_a_moved_head(
         let right_before = 1;
         let before = reads_before(&forge, (&kind.again, &kind.update)) - right_before;
         let moved = after(
-            (kind.forge)("h7", 2),
+            (kind.forge)(HEAD, 2),
             &kind.again,
             before,
-            &(kind.forge)("h9", 2),
+            &(kind.forge)(OTHER_HEAD, 2),
         );
         assert_eq!(
             applied(&kind, (&healthy(), &moved)),
@@ -236,7 +237,7 @@ fn an_update_is_read_again_right_before_the_call_and_never_sent_on_a_moved_head(
 #[test]
 fn a_merge_names_the_head_it_proved() {
     for (kind, field) in kinds().into_iter().zip(["sha", "head_commit_id"]) {
-        let forge = (kind.forge)("h7", 0);
+        let forge = (kind.forge)(HEAD, 0);
         assert_eq!(
             applied(&kind, (&healthy(), &forge)),
             [Next::Acted(Acted::Stepped(StepKind::Merge, Stepped::Took))],
@@ -247,7 +248,7 @@ fn a_merge_names_the_head_it_proved() {
             forge.carrying("write-value"),
             std::slice::from_ref(&kind.merge)
         );
-        assert_eq!(forge.bodies(&kind.merge)[0][field], "h7", "{}", kind.api);
+        assert_eq!(forge.bodies(&kind.merge)[0][field], HEAD, "{}", kind.api);
         let lines = forge.lines();
         let read = lines.iter().rposition(|line| *line == kind.settings);
         assert!(!lines[read.unwrap()..].contains(&kind.again), "{lines:?}");
@@ -269,14 +270,14 @@ fn an_update_herald_made_never_carries_the_gesture_to_its_head() {
             by: "w".to_owned(),
             at: gestured_at(),
             queue: "app".to_owned(),
-            seen: "h7".to_owned(),
+            seen: HEAD.to_owned(),
             seen_at: NOON,
             hand_off: None,
             taken_out: Vec::new(),
             own: Own {
                 steps: vec![Step {
                     kind: StepKind::Update,
-                    head: "h7".to_owned(),
+                    head: HEAD.to_owned(),
                     base: "b1".to_owned(),
                     clean: true,
                     made: None,
@@ -290,7 +291,7 @@ fn an_update_herald_made_never_carries_the_gesture_to_its_head() {
             entered_by: None,
         };
         pollster::block_on(store.inner.put_gesture(&record, None)).unwrap();
-        let forge = (kind.forge)("h8", 0);
+        let forge = (kind.forge)(NEW_HEAD, 0);
         assert_eq!(
             applied(&kind, (&store, &forge)),
             [Next::Acted(Acted::Left(Left::HeadMoved))],
@@ -302,7 +303,7 @@ fn an_update_herald_made_never_carries_the_gesture_to_its_head() {
             !forge
                 .lines()
                 .iter()
-                .any(|line| line.contains("/commits/h8")),
+                .any(|line| line.contains("/commits/8888888888888888888888888888888888888888")),
             "{:?}",
             forge.lines()
         );

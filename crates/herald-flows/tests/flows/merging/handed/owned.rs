@@ -20,6 +20,7 @@ use super::{
     record, run_config, run_on, the_secrets, writer,
 };
 use crate::harness::{Failing, Fault, NOON, healthy};
+use crate::merging::handed::{HEAD, NEW_HEAD, OTHER_HEAD, PUSHED_OVER};
 
 mod flown;
 mod made;
@@ -80,7 +81,7 @@ fn commit(head: &str, (verified, email): (bool, &str), parents: &[&str]) -> (Str
     )
 }
 
-/// GitHub with pull request 7, head `head`, queued by `w`'s label on `h7`
+/// GitHub with pull request 7, head `head`, queued by `w`'s label on `7777…`
 /// and pushed since from each of `pushed`, its checks green, `behind`
 /// commits behind base `b1`.
 fn github(head: &str, pushed: &[&str], behind: u64) -> Forge {
@@ -89,7 +90,7 @@ fn github(head: &str, pushed: &[&str], behind: u64) -> Forge {
         .map(|before| json!({ "before": before, "timestamp": "2026-11-01T11:30:00Z", "activity_type": "push" }))
         .collect();
     activity.push(
-        json!({ "before": "h6", "timestamp": "2026-11-01T10:00:00Z", "activity_type": "push" }),
+        json!({ "before": PUSHED_OVER, "timestamp": "2026-11-01T10:00:00Z", "activity_type": "push" }),
     );
     let (runs, statuses) = checks(head);
     Forge::default()
@@ -161,7 +162,7 @@ fn kept_on(store: &Failing, step: Step, api: &str) {
         by: "w".to_owned(),
         at: gestured_at(),
         queue: "app".to_owned(),
-        seen: "h7".to_owned(),
+        seen: HEAD.to_owned(),
         seen_at: NOON,
         hand_off: None,
         taken_out: Vec::new(),
@@ -175,14 +176,14 @@ fn kept_on(store: &Failing, step: Step, api: &str) {
 }
 
 /// A step of `kind` on `head` and `base` that came to `outcome`; an
-/// update recorded as having made `h8`.
+/// update recorded as having made `8888…`.
 fn taken(kind: StepKind, (head, base): (&str, &str), clean: bool, outcome: Stepped) -> Step {
     Step {
         kind,
         head: head.to_owned(),
         base: base.to_owned(),
         clean,
-        made: (kind == StepKind::Update).then(|| "h8".to_owned()),
+        made: (kind == StepKind::Update).then(|| NEW_HEAD.to_owned()),
         check: None,
         credential: "HERALD_MERGE".to_owned(),
         at: NOON,
@@ -206,13 +207,13 @@ fn reads(forge: &Forge, line: &str) -> usize {
 fn a_chat_gesture_is_merged_by_herald_s_own_queue_under_herald_s_own_key_with_no_label_read() {
     let store = healthy();
     kept_with(&store, &[chat_mark(900, true)]);
-    let forge = github("h7", &[], 0);
+    let forge = github(HEAD, &[], 0);
     assert_eq!(
         applied(CHAT, (&store, &forge), true),
         [Next::Acted(Acted::Stepped(StepKind::Merge, Stepped::Took))]
     );
     assert_eq!(forge.carrying("write-value"), [MERGE]);
-    assert_eq!(forge.bodies(MERGE)[0]["sha"], "h7");
+    assert_eq!(forge.bodies(MERGE)[0]["sha"], HEAD);
     assert!(
         !forge.lines().contains(&EVENTS.to_owned()),
         "{:?}",
@@ -237,7 +238,7 @@ fn a_chat_gesture_is_merged_by_herald_s_own_queue_under_herald_s_own_key_with_no
 #[test]
 fn the_dry_run_reads_alone_and_the_apply_merges_with_the_head_it_proved() {
     let store = healthy();
-    let forge = github("h7", &[], 0);
+    let forge = github(HEAD, &[], 0);
     assert_eq!(
         applied("", (&store, &forge), false),
         [Next::Verdict(Verdict::Merge)]
@@ -251,14 +252,14 @@ fn the_dry_run_reads_alone_and_the_apply_merges_with_the_head_it_proved() {
     );
     assert_eq!(forge.carrying("write-value"), [MERGE]);
     let body = &forge.bodies(MERGE)[0];
-    assert_eq!(body["sha"], "h7");
+    assert_eq!(body["sha"], HEAD);
     assert_eq!(body["merge_method"], "squash");
     assert_eq!(body.get("commit_title"), None);
     assert_eq!(
         steps(&store),
         [(
             StepKind::Merge,
-            "h7".to_owned(),
+            HEAD.to_owned(),
             "b1".to_owned(),
             true,
             Stepped::Took
@@ -268,7 +269,7 @@ fn the_dry_run_reads_alone_and_the_apply_merges_with_the_head_it_proved() {
         applied("", (&store, &forge), true),
         [Next::Held(taken(
             StepKind::Merge,
-            ("h7", "b1"),
+            (HEAD, "b1"),
             true,
             Stepped::Took
         ))]
@@ -279,7 +280,7 @@ fn the_dry_run_reads_alone_and_the_apply_merges_with_the_head_it_proved() {
 #[test]
 fn message_pull_merges_with_the_pull_request_s_title_and_body() {
     let store = healthy();
-    let forge = github("h7", &[], 0);
+    let forge = github(HEAD, &[], 0);
     assert_eq!(
         applied("message = \"pull\"\n", (&store, &forge), true),
         [Next::Acted(Acted::Stepped(StepKind::Merge, Stepped::Took))]
@@ -289,8 +290,8 @@ fn message_pull_merges_with_the_pull_request_s_title_and_body() {
     assert_eq!(body["commit_message"], "Why.");
 }
 
-/// What the run after herald's update to `h8` from `h7` on `b1`, recorded
-/// as `step`, comes to where GitHub says it made `h8` as `made` with
+/// What the run after herald's update to `8888…` from `7777…` on `b1`, recorded
+/// as `step`, comes to where GitHub says it made `8888…` as `made` with
 /// `parents`, under the queue's `extra` settings: each next step, why it
 /// left, and each request carrying the write credential.
 fn carried(
@@ -302,8 +303,8 @@ fn carried(
     if let Some(step) = step {
         kept_step(&store, step);
     }
-    let (line, commit) = commit("h8", made, parents);
-    let forge = github("h8", &["h7"], 0).answering(&line, &[answer(200, &commit)]);
+    let (line, commit) = commit(NEW_HEAD, made, parents);
+    let forge = github(NEW_HEAD, &[HEAD], 0).answering(&line, &[answer(200, &commit)]);
     let nexts = applied(extra, (&store, &forge), true);
     (nexts, left(&store), forge.carrying("write-value"))
 }
@@ -314,38 +315,38 @@ type CarryCase<'a> = (Option<Step>, (bool, &'a str), &'a [&'a str], &'a str);
 
 #[test]
 fn each_condition_of_the_carry_failing_alone_carries_nothing_and_the_pull_request_leaves() {
-    let update = |clean, outcome| Some(taken(StepKind::Update, ("h7", "b1"), clean, outcome));
+    let update = |clean, outcome| Some(taken(StepKind::Update, (HEAD, "b1"), clean, outcome));
     let signed = (true, "noreply@github.com");
-    let (nexts, gone, writes) = carried(update(true, Stepped::Took), (signed, &["h7", "b1"]), "");
+    let (nexts, gone, writes) = carried(update(true, Stepped::Took), (signed, &[HEAD, "b1"]), "");
     assert_eq!(
         nexts,
         [Next::Acted(Acted::Stepped(StepKind::Merge, Stepped::Took))]
     );
     assert_eq!((gone, writes), (None, vec![MERGE.to_owned()]));
     let failing: [CarryCase; 10] = [
-        (None, signed, &["h7", "b1"], "no step recorded"),
+        (None, signed, &[HEAD, "b1"], "no step recorded"),
         (
             update(false, Stepped::Took),
             signed,
-            &["h7", "b1"],
+            &[HEAD, "b1"],
             "a step that read a conflict",
         ),
         (
             update(true, Stepped::Refused),
             signed,
-            &["h7", "b1"],
+            &[HEAD, "b1"],
             "a step refused",
         ),
         (
             update(true, Stepped::Unsent),
             signed,
-            &["h7", "b1"],
+            &[HEAD, "b1"],
             "a step never sent",
         ),
         (
             update(true, Stepped::Took),
             signed,
-            &["b1", "h7"],
+            &["b1", HEAD],
             "parents in the other order",
         ),
         (
@@ -357,25 +358,25 @@ fn each_condition_of_the_carry_failing_alone_carries_nothing_and_the_pull_reques
         (
             update(true, Stepped::Took),
             (false, "noreply@github.com"),
-            &["h7", "b1"],
+            &[HEAD, "b1"],
             "unsigned",
         ),
         (
             update(true, Stepped::Took),
             (true, "someone@example.com"),
-            &["h7", "b1"],
+            &[HEAD, "b1"],
             "another signer",
         ),
         (
             update(true, Stepped::Took),
             signed,
-            &["h7", "b9"],
+            &[HEAD, "b9"],
             "another base",
         ),
         (
-            Some(taken(StepKind::Merge, ("h7", "b1"), true, Stepped::Took)),
+            Some(taken(StepKind::Merge, (HEAD, "b1"), true, Stepped::Took)),
             signed,
-            &["h7", "b1"],
+            &[HEAD, "b1"],
             "a merge, not an update",
         ),
     ];
@@ -387,7 +388,7 @@ fn each_condition_of_the_carry_failing_alone_carries_nothing_and_the_pull_reques
     }
     let (nexts, gone, _) = carried(
         update(true, Stepped::Took),
-        (signed, &["h7", "b1"]),
+        (signed, &[HEAD, "b1"]),
         "updated = \"never\"\n",
     );
     assert_eq!(
@@ -399,8 +400,8 @@ fn each_condition_of_the_carry_failing_alone_carries_nothing_and_the_pull_reques
     );
 }
 
-/// What the run after a recorded update to `h8` comes to on the GitHub
-/// server at `api`, the queue naming `signer` where it does, where `h8` is
+/// What the run after a recorded update to `8888…` comes to on the GitHub
+/// server at `api`, the queue naming `signer` where it does, where `8888…` is
 /// signed for `email`.
 fn on_server(api: &str, signer: Option<&str>, email: &str) -> Vec<Next> {
     let server = format!(
@@ -412,12 +413,12 @@ fn on_server(api: &str, signer: Option<&str>, email: &str) -> Vec<Next> {
     let store = healthy();
     kept_on(
         &store,
-        taken(StepKind::Update, ("h7", "b1"), true, Stepped::Took),
+        taken(StepKind::Update, (HEAD, "b1"), true, Stepped::Took),
         api,
     );
-    let (line, made) = commit("h8", (true, email), &["h7", "b1"]);
+    let (line, made) = commit(NEW_HEAD, (true, email), &[HEAD, "b1"]);
     let forge = rebased(
-        &github("h8", &["h7"], 0).answering(&line, &[answer(200, &made)]),
+        &github(NEW_HEAD, &[HEAD], 0).answering(&line, &[answer(200, &made)]),
         api,
     );
     run_on(
@@ -467,8 +468,8 @@ fn on_a_github_server_only_the_signer_named_carries_and_none_without_one() {
 #[test]
 fn a_conflict_read_leaves_and_a_conflict_github_still_works_out_waits() {
     let store = healthy();
-    let dirty = answer(200, &own_pull("h7", (Some(false), "dirty"), false));
-    let forge = github("h7", &[], 2).answering(PULL, &[dirty]);
+    let dirty = answer(200, &own_pull(HEAD, (Some(false), "dirty"), false));
+    let forge = github(HEAD, &[], 2).answering(PULL, &[dirty]);
     assert_eq!(
         applied("", (&store, &forge), true),
         [Next::Acted(Acted::Left(Left::Conflict))]
@@ -476,8 +477,8 @@ fn a_conflict_read_leaves_and_a_conflict_github_still_works_out_waits() {
     assert_eq!(left(&store), Some(Left::Conflict));
     assert_eq!(forge.carrying("write-value"), Vec::<String>::new());
     let store = healthy();
-    let unknown = answer(200, &own_pull("h7", (None, "unknown"), false));
-    let forge = github("h7", &[], 2).answering(PULL, &[unknown]);
+    let unknown = answer(200, &own_pull(HEAD, (None, "unknown"), false));
+    let forge = github(HEAD, &[], 2).answering(PULL, &[unknown]);
     assert_eq!(
         applied("", (&store, &forge), true),
         [Next::Verdict(Verdict::Wait)]
@@ -487,42 +488,47 @@ fn a_conflict_read_leaves_and_a_conflict_github_still_works_out_waits() {
 
 #[test]
 fn a_head_moved_a_role_lost_a_cancel_or_a_draft_since_the_queue_s_read_takes_no_step() {
-    let probe = github("h7", &[], 0);
+    let probe = github(HEAD, &[], 0);
     applied("", (&healthy(), &probe), false);
     let pulls = reads(&probe, PULL);
     let events = reads(&probe, EVENTS);
     let roles = reads(&probe, PERMISSION);
-    let moved = after(github("h7", &[], 0), PULL, (open("h7"), pulls), open("h9"));
+    let moved = after(
+        github(HEAD, &[], 0),
+        PULL,
+        (open(HEAD), pulls),
+        open(OTHER_HEAD),
+    );
     let unroled = after(
-        github("h7", &[], 0),
+        github(HEAD, &[], 0),
         PERMISSION,
         (writer(true), roles),
         writer(false),
     );
     let ghost = after(
-        github("h7", &[], 0),
+        github(HEAD, &[], 0),
         PERMISSION,
         (writer(true), roles),
         answer(404, &json!({})),
     );
     let unsaid = after(
-        github("h7", &[], 0),
+        github(HEAD, &[], 0),
         PERMISSION,
         (writer(true), roles),
         answer(200, &json!({})),
     );
     let cancelled = after(
-        github("h7", &[], 0),
+        github(HEAD, &[], 0),
         EVENTS,
         (answer(200, &json!([labeled()])), events),
         answer(200, &json!([labeled(), label("unlabeled", 502, "11:40")])),
     );
-    let mut drafted = own_pull("h7", (Some(true), "clean"), false);
+    let mut drafted = own_pull(HEAD, (Some(true), "clean"), false);
     drafted["draft"] = json!(true);
     let drafted = after(
-        github("h7", &[], 0),
+        github(HEAD, &[], 0),
         PULL,
-        (open("h7"), pulls),
+        (open(HEAD), pulls),
         answer(200, &drafted),
     );
     for (forge, next, gone) in [
@@ -575,15 +581,15 @@ fn a_head_moved_a_role_lost_a_cancel_or_a_draft_since_the_queue_s_read_takes_no_
 
 #[test]
 fn a_fresh_read_due_for_another_step_or_a_method_the_repository_refuses_takes_none() {
-    let probe = github("h7", &[], 0);
+    let probe = github(HEAD, &[], 0);
     applied("", (&healthy(), &probe), true);
     let compares = reads(
         &probe,
-        "GET https://api.github.com/repos/o/r/compare/b1...h7?per_page=1",
+        "GET https://api.github.com/repos/o/r/compare/b1...7777777777777777777777777777777777777777?per_page=1",
     ) - 1;
     let behind = after(
-        github("h7", &[], 0),
-        "GET https://api.github.com/repos/o/r/compare/b1...h7?per_page=1",
+        github(HEAD, &[], 0),
+        "GET https://api.github.com/repos/o/r/compare/b1...7777777777777777777777777777777777777777?per_page=1",
         (answer(200, &json!({ "behind_by": 0 })), compares),
         answer(200, &json!({ "behind_by": 3 })),
     );
@@ -593,7 +599,7 @@ fn a_fresh_read_due_for_another_step_or_a_method_the_repository_refuses_takes_no
         [Next::Acted(Acted::Refused(UNDUE.to_owned()))]
     );
     assert_eq!(record(&store), None);
-    let refusing = github("h7", &[], 0).answering(
+    let refusing = github(HEAD, &[], 0).answering(
         "GET https://api.github.com/repos/o/r",
         &[answer(200, &json!({ "allow_merge_commit": true, "allow_squash_merge": false, "allow_rebase_merge": false }))],
     );
@@ -603,7 +609,7 @@ fn a_fresh_read_due_for_another_step_or_a_method_the_repository_refuses_takes_no
         matches!(&refused[..], [Next::Acted(Acted::Refused(why))] if why.contains("does not allow a merge by \"squash\"")),
         "{refused:?}"
     );
-    let unsaid = github("h7", &[], 0).answering(
+    let unsaid = github(HEAD, &[], 0).answering(
         "GET https://api.github.com/repos/o/r",
         &[answer(200, &json!({ "allow_squash_merge": true }))],
     );
@@ -622,7 +628,7 @@ fn a_duplicate_run_a_record_unwritten_or_one_unsettled_takes_no_second_step() {
         fault: Fault::ActionsConflict,
         ..healthy()
     };
-    let forge = github("h7", &[], 0);
+    let forge = github(HEAD, &[], 0);
     assert_eq!(
         applied("", (&store, &forge), true),
         [Next::Acted(Acted::Refused(RACED.to_owned()))]
@@ -632,7 +638,7 @@ fn a_duplicate_run_a_record_unwritten_or_one_unsettled_takes_no_second_step() {
         fault: Fault::WritesActions,
         ..healthy()
     };
-    let forge = github("h7", &[], 0);
+    let forge = github(HEAD, &[], 0);
     let refused = applied("", (&store, &forge), true);
     assert!(
         matches!(&refused[..], [Next::Acted(Acted::Refused(why))] if why.contains("could not be written")),
@@ -643,7 +649,7 @@ fn a_duplicate_run_a_record_unwritten_or_one_unsettled_takes_no_second_step() {
         fault: Fault::SettlesNoAction,
         ..healthy()
     };
-    let forge = github("h7", &[], 0);
+    let forge = github(HEAD, &[], 0);
     assert_eq!(
         applied("", (&store, &forge), true),
         [Next::Acted(Acted::Unrecorded(
@@ -658,9 +664,9 @@ fn a_duplicate_run_a_record_unwritten_or_one_unsettled_takes_no_second_step() {
 fn a_step_recorded_before_a_crash_is_never_taken_again_and_one_never_sent_is() {
     for outcome in [Stepped::Calling, Stepped::Unsettled] {
         let store = healthy();
-        let step = taken(StepKind::Merge, ("h7", "b1"), true, outcome);
+        let step = taken(StepKind::Merge, (HEAD, "b1"), true, outcome);
         kept_step(&store, step.clone());
-        let forge = github("h7", &[], 0);
+        let forge = github(HEAD, &[], 0);
         assert_eq!(
             applied("", (&store, &forge), true),
             [Next::Held(step.clone())]
@@ -668,19 +674,19 @@ fn a_step_recorded_before_a_crash_is_never_taken_again_and_one_never_sent_is() {
         assert_eq!(applied("", (&store, &forge), false), [Next::Held(step)]);
         assert_eq!(forge.carrying("write-value"), Vec::<String>::new());
         let store = healthy();
-        let step = taken(StepKind::Update, ("h7", "b1"), true, outcome);
+        let step = taken(StepKind::Update, (HEAD, "b1"), true, outcome);
         kept_step(&store, step.clone());
         let failed = json!({ "total_count": 1, "check_runs": [{ "name": "ci", "status": "completed", "conclusion": "failure" }] });
-        let forge = github("h7", &[], 0).answering(&checks("h7").0, &[answer(200, &failed)]);
+        let forge = github(HEAD, &[], 0).answering(&checks(HEAD).0, &[answer(200, &failed)]);
         assert_eq!(applied("", (&store, &forge), true), [Next::Held(step)]);
         assert_eq!(left(&store), None);
     }
     let store = healthy();
     kept_step(
         &store,
-        taken(StepKind::Merge, ("h7", "b1"), true, Stepped::Unsent),
+        taken(StepKind::Merge, (HEAD, "b1"), true, Stepped::Unsent),
     );
-    let forge = github("h7", &[], 0);
+    let forge = github(HEAD, &[], 0);
     assert_eq!(
         applied("", (&store, &forge), true),
         [Next::Acted(Acted::Stepped(StepKind::Merge, Stepped::Took))]
@@ -690,13 +696,13 @@ fn a_step_recorded_before_a_crash_is_never_taken_again_and_one_never_sent_is() {
 
 #[test]
 fn a_lost_answer_is_read_back_and_never_asked_again() {
-    let probe = github("h7", &[], 0);
+    let probe = github(HEAD, &[], 0);
     applied("", (&healthy(), &probe), true);
     let pulls = reads(&probe, PULL);
     let lost = answer(502, &json!({}));
     for (merged, outcome) in [(true, Stepped::Took), (false, Stepped::Unsettled)] {
-        let back = answer(200, &own_pull("h7", (Some(true), "clean"), merged));
-        let forge = after(github("h7", &[], 0), PULL, (open("h7"), pulls), back)
+        let back = answer(200, &own_pull(HEAD, (Some(true), "clean"), merged));
+        let forge = after(github(HEAD, &[], 0), PULL, (open(HEAD), pulls), back)
             .answering(MERGE, std::slice::from_ref(&lost));
         let store = healthy();
         assert_eq!(
@@ -709,18 +715,18 @@ fn a_lost_answer_is_read_back_and_never_asked_again() {
         assert!(matches!(&again[..], [Next::Held(_)]), "{again:?}");
         assert_eq!(forge.carrying("write-value"), [MERGE]);
     }
-    let probe = github("h7", &[], 2).answering(UPDATE, std::slice::from_ref(&lost));
+    let probe = github(HEAD, &[], 2).answering(UPDATE, std::slice::from_ref(&lost));
     applied("", (&healthy(), &probe), true);
     let pulls = reads(&probe, PULL);
-    let (line, made) = commit("h8", (true, "noreply@github.com"), &["h7", "b1"]);
+    let (line, made) = commit(NEW_HEAD, (true, "noreply@github.com"), &[HEAD, "b1"]);
     for (head, outcome, kept) in [
-        ("h8", Stepped::Took, Some("h8")),
-        ("h7", Stepped::Unsettled, None),
+        (NEW_HEAD, Stepped::Took, Some(NEW_HEAD)),
+        (HEAD, Stepped::Unsettled, None),
     ] {
         let forge = after(
-            github("h7", &[], 2),
+            github(HEAD, &[], 2),
             PULL,
-            (open("h7"), pulls - 1),
+            (open(HEAD), pulls - 1),
             open(head),
         )
         .answering(UPDATE, std::slice::from_ref(&lost))
@@ -742,15 +748,15 @@ fn a_lost_answer_is_read_back_and_never_asked_again() {
 
 #[test]
 fn a_refusal_or_a_conflict_leaves_and_a_refusal_on_a_moved_head_says_so() {
-    let probe = github("h7", &[], 0);
+    let probe = github(HEAD, &[], 0);
     applied("", (&healthy(), &probe), true);
     let pulls = reads(&probe, PULL);
     let refused = answer(405, &json!({ "message": "Base branch was modified" }));
     for (head, outcome, gone) in [
-        ("h7", Stepped::Refused, Left::MergeRefused),
-        ("h9", Stepped::HeadMoved, Left::HeadMoved),
+        (HEAD, Stepped::Refused, Left::MergeRefused),
+        (OTHER_HEAD, Stepped::HeadMoved, Left::HeadMoved),
     ] {
-        let forge = after(github("h7", &[], 0), PULL, (open("h7"), pulls), open(head))
+        let forge = after(github(HEAD, &[], 0), PULL, (open(HEAD), pulls), open(head))
             .answering(MERGE, std::slice::from_ref(&refused));
         let store = healthy();
         assert_eq!(
@@ -768,7 +774,7 @@ fn a_refusal_or_a_conflict_leaves_and_a_refusal_on_a_moved_head_says_so() {
         422,
         &json!({ "message": "merge conflict between base and head" }),
     );
-    let forge = github("h7", &[], 2).answering(UPDATE, &[conflicting]);
+    let forge = github(HEAD, &[], 2).answering(UPDATE, &[conflicting]);
     let store = healthy();
     assert_eq!(
         applied("", (&store, &forge), true),
@@ -783,7 +789,7 @@ fn a_refusal_or_a_conflict_leaves_and_a_refusal_on_a_moved_head_says_so() {
 #[test]
 fn a_call_the_budget_never_sent_is_recorded_unsent_and_taken_on_the_next_run() {
     let store = healthy();
-    let forge = github("h7", &[], 0);
+    let forge = github(HEAD, &[], 0);
     let budget = Budget {
         until: Some(NOON),
         ..Budget::UNBOUNDED
