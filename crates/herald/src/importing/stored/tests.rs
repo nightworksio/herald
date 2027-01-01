@@ -180,19 +180,31 @@ fn each_github_failure_after_the_mint_says_why_and_the_token_is_revoked() {
             public_key.clone(),
             200,
             json!({"key_id": "k1", "key": "%%%"}),
-            "the repository's public key is not base64".to_owned(),
+            "the repository's public key could not be read: the forge's answer could not be read: the forge's answer is not the JSON it should be".to_owned(),
         ),
         (
             public_key.clone(),
             200,
             json!({"key_id": "k1", "key": "AAAA"}),
-            "a secret could not be sealed: the public key is 3 bytes long, not the 32 of a Curve25519 key".to_owned(),
+            "the repository's public key could not be read: the forge's answer could not be read: the forge's answer is not the JSON it should be".to_owned(),
         ),
         (
             public_key.clone(),
             200,
             json!({"key_id": "k1", "key": lunarlight_crypto::encode_base64(&[0; 32])}),
             "a secret could not be sealed: the key is refused here: its size, or a number in it, is not one this implementation signs, verifies, agrees or seals with".to_owned(),
+        ),
+        (
+            public_key.clone(),
+            404,
+            json!({}),
+            "GitHub answered 404 for the repository's public key".to_owned(),
+        ),
+        (
+            format!("GET {GITHUB}/repos/o/r/hooks/1/config"),
+            404,
+            json!({}),
+            "GitHub answered 404 for hook 1's configuration".to_owned(),
         ),
         (
             format!("GET {GITHUB}/repos/o/r/hooks/1/config"),
@@ -321,7 +333,7 @@ fn gitlab_forge(exists: u16) -> Fake {
         (
             &format!("GET {GITLAB}/personal_access_tokens/self"),
             200,
-            json!({"active": true, "scopes": ["api"], "user_id": 7}),
+            json!({"name": "herald", "active": true, "scopes": ["api"], "user_id": 7}),
         ),
         (
             &format!("GET {GITLAB}/projects/g%2Fp/members/all/7"),
@@ -364,6 +376,13 @@ fn a_gitlab_variable_that_exists_is_kept_or_replaced_in_place() {
         fake.seen().last().unwrap(),
         &format!("PUT {GITLAB}/projects/g%2Fp/variables/{NAME}")
     );
+    let put = fake.requests().pop().unwrap();
+    let body: Value = serde_json::from_slice(&put.body).unwrap();
+    assert_eq!(
+        body,
+        json!({"value": CANARY, "masked": true, "raw": true, "protected": false})
+    );
+    assert!(!format!("{put:?}").contains("canary"));
     let fake = gitlab_forge(500);
     assert_eq!(
         store(&fake, &storing(Forge::GitLab, GITLAB, token(), true), url()),
@@ -398,37 +417,49 @@ fn a_gitlab_write_token_is_refused_unless_it_is_what_the_documentation_names() {
         (
             own.clone(),
             200,
-            json!({"active": false, "scopes": ["api"], "user_id": 7}),
+            json!({"name": "herald", "active": false, "scopes": ["api"], "user_id": 7}),
             "GitLab says it is not active",
         ),
         (
             own.clone(),
             200,
-            json!({"active": true, "scopes": ["api"], "granular_scopes": [{}], "user_id": 7}),
+            json!({"name": "herald", "scopes": ["api"], "user_id": 7}),
+            "GitLab says it is not active",
+        ),
+        (
+            own.clone(),
+            404,
+            json!({}),
+            "GitLab answered 404 for its own record",
+        ),
+        (
+            own.clone(),
+            200,
+            json!({"name": "herald", "active": true, "scopes": ["api"], "granular_scopes": [{"access": "user", "permissions": ["read_job"]}], "user_id": 7}),
             "it holds granular scopes, which herald does not read",
         ),
         (
             own.clone(),
             200,
-            json!({"active": true, "scopes": ["read_api", "api"], "user_id": 7}),
+            json!({"name": "herald", "active": true, "scopes": ["read_api", "api"], "user_id": 7}),
             "it holds read_api, api",
         ),
         (
             own.clone(),
             200,
-            json!({"active": true, "user_id": 7}),
+            json!({"name": "herald", "active": true, "scopes": [], "user_id": 7}),
             "it holds no scope",
         ),
         (
             own.clone(),
             200,
-            json!({"active": true, "scopes": ["api"]}),
+            json!({"name": "herald", "active": true, "scopes": ["api"]}),
             "GitLab names no user for it",
         ),
         (
             member.clone(),
             200,
-            json!({"access_level": 30}),
+            json!({"access_level": 39}),
             "its user does not hold the Maintainer role on the project",
         ),
         (
@@ -448,6 +479,12 @@ fn a_gitlab_write_token_is_refused_unless_it_is_what_the_documentation_names() {
             ))
         );
     }
+}
+
+#[test]
+fn a_gitlab_write_token_whose_record_or_role_is_not_read_says_why() {
+    let own = format!("GET {GITLAB}/personal_access_tokens/self");
+    let member = format!("GET {GITLAB}/projects/g%2Fp/members/all/7");
     let fake = gitlab_forge(404);
     fake.answer(&member, 502, &json!({}));
     assert_eq!(
@@ -455,12 +492,16 @@ fn a_gitlab_write_token_is_refused_unless_it_is_what_the_documentation_names() {
         Err("GitLab answered 502 for what it was asked of".to_owned())
     );
     let fake = gitlab_forge(404);
-    fake.answer(&own, 200, &json!({"active": "yes"}));
-    assert!(
-        store(&fake, &storing(Forge::GitLab, GITLAB, token(), true), url())
-            .unwrap_err()
-            .starts_with("the token's own record could not be read: ")
-    );
+    for unread in [
+        json!({"name": "herald", "active": "yes", "scopes": ["api"], "user_id": 7}),
+        json!({"name": "herald", "active": true, "user_id": 7}),
+    ] {
+        fake.answer(&own, 200, &unread);
+        assert_eq!(
+            store(&fake, &storing(Forge::GitLab, GITLAB, token(), true), url()),
+            Err("the token's own record could not be read: the forge's answer could not be read: the forge's answer is not the JSON it should be".to_owned())
+        );
+    }
     let fake = Fake::default();
     assert!(
         store(&fake, &storing(Forge::GitLab, GITLAB, token(), true), url())
@@ -475,6 +516,109 @@ fn a_gitlab_write_token_is_refused_unless_it_is_what_the_documentation_names() {
         ),
         Err("https://unreachable.example cannot be reached".to_owned())
     );
+}
+
+#[test]
+fn a_gitlab_variable_another_writer_makes_after_the_check_is_kept() {
+    let fake = gitlab_forge(404);
+    let made = format!("POST {GITLAB}/projects/g%2Fp/variables");
+    fake.answer(
+        &made,
+        400,
+        &json!({"message": {"key": [format!("{CANARY} has already been taken")]}}),
+    );
+    for replace in [false, true] {
+        assert_eq!(
+            store(
+                &fake,
+                &storing(Forge::GitLab, GITLAB, token(), replace),
+                url()
+            ),
+            Err(format!(
+                "a secret was not stored: the forge answered 400; the write token must be {}",
+                permits::storing(Forge::GitLab)
+            ))
+        );
+        assert_eq!(fake.seen().last(), Some(&made));
+    }
+    assert!(!fake.seen().iter().any(|seen| seen.starts_with("PUT ")));
+}
+
+#[test]
+fn whether_a_secret_exists_is_told_by_the_status_alone() {
+    let fake = gitlab_forge(200);
+    fake.answer(
+        &format!("GET {GITLAB}/projects/g%2Fp/variables/{NAME}"),
+        200,
+        &json!([CANARY]),
+    );
+    assert_eq!(
+        store(
+            &fake,
+            &storing(Forge::GitLab, GITLAB, token(), false),
+            url()
+        ),
+        Ok(vec![format!(
+            "{NAME} exists in g/p; it is not replaced without --replace"
+        )])
+    );
+}
+
+#[test]
+fn a_maintainer_s_token_stores_through_a_self_managed_gitlab_s_own_api() {
+    let api = "https://git.example/gitlab/api/v4";
+    let fake = Fake::answering(&[
+        (
+            &format!("GET {api}/personal_access_tokens/self"),
+            200,
+            json!({"name": "herald", "active": true, "scopes": ["api"], "user_id": 7}),
+        ),
+        (
+            &format!("GET {api}/projects/g%2Fp/members/all/7"),
+            200,
+            json!({"access_level": 40}),
+        ),
+        (
+            &format!("GET {api}/projects/g%2Fp/variables/{NAME}"),
+            404,
+            json!({}),
+        ),
+        (
+            &format!("POST {api}/projects/g%2Fp/variables"),
+            201,
+            json!({"key": NAME, "value": CANARY}),
+        ),
+    ]);
+    assert_eq!(
+        store(&fake, &storing(Forge::GitLab, api, token(), false), url()),
+        Ok(vec![format!(
+            "stored {NAME} as a masked CI/CD variable of g/p"
+        )])
+    );
+    assert_eq!(fake.seen().len(), 4);
+}
+
+#[test]
+fn an_api_or_a_token_no_request_is_made_with_is_refused_before_anything_is_asked() {
+    let fake = Fake::default();
+    assert_eq!(
+        store(
+            &fake,
+            &storing(Forge::GitLab, "https://git.example/api?x", token(), true),
+            url()
+        ),
+        Err("the repository could not be read: the API's address is not a web address that names no user, no query and no fragment".to_owned())
+    );
+    let unsendable = Credential::Token(Secret::named("WRITE", "canary\nvalue"));
+    assert_eq!(
+        store(
+            &fake,
+            &storing(Forge::GitLab, GITLAB, unsendable, true),
+            url()
+        ),
+        Err("the repository could not be read: the credential is empty, or holds a character its header cannot carry as it is written".to_owned())
+    );
+    assert_eq!(fake.seen(), Vec::<String>::new());
 }
 
 /// Forgejo with the token's user an admin of the repository where `admin`,
@@ -548,6 +692,82 @@ fn a_forgejo_secret_is_found_page_by_page_and_written_where_replaced() {
     );
 }
 
+/// What is stored on a Forgejo that lists `pages` of Actions secrets, each
+/// page so many, saying it holds `total` where given; and how many pages
+/// were asked for.
+fn paged(pages: &[usize], total: Option<&str>) -> (Result<Lines, String>, usize) {
+    let fake = forgejo_forge(true);
+    for (page, listed) in (1..).zip(pages) {
+        let secrets = (0..*listed)
+            .map(|n| json!({"name": format!("X_{page}_{n}")}))
+            .collect();
+        let asked = format!("GET {FORGEJO}/repos/o/r/actions/secrets?limit=50&page={page}");
+        fake.answer(&asked, 200, &Value::Array(secrets));
+        if let Some(total) = total {
+            fake.sending(&asked, "X-Total-Count", total);
+        }
+    }
+    let stored = store(
+        &fake,
+        &storing(Forge::Forgejo, FORGEJO, token(), false),
+        url(),
+    );
+    let asked = fake
+        .seen()
+        .iter()
+        .filter(|seen| seen.contains("?limit="))
+        .count();
+    (stored, asked)
+}
+
+#[test]
+fn a_forgejo_s_secrets_are_read_until_as_many_as_it_says_it_holds_or_a_page_lists_none() {
+    let stored = || Ok(vec![format!("stored {NAME} as an Actions secret of o/r")]);
+    assert_eq!(paged(&[3], Some("3")), (stored(), 1));
+    assert_eq!(paged(&[50, 50], Some("100")), (stored(), 2));
+    assert_eq!(paged(&[0], Some("0")), (stored(), 1));
+    assert_eq!(paged(&[3, 0], None), (stored(), 2));
+    assert_eq!(paged(&[30, 0], Some("31")), (stored(), 2));
+    let found = Ok(vec![format!(
+        "{NAME} exists in o/r; it is not replaced without --replace"
+    )]);
+    assert_eq!(paged(&[30], Some("31")), (found, 2));
+    let many = paged(&[30; 20], Some("601"));
+    assert_eq!(
+        many,
+        (
+            Err("the repository lists more than 600 Actions secrets".to_owned()),
+            20
+        )
+    );
+}
+
+#[test]
+fn a_forgejo_page_whose_next_link_names_another_host_is_followed_by_its_number() {
+    let fake = forgejo_forge(true);
+    fake.sending(
+        &format!("GET {FORGEJO}/repos/o/r/actions/secrets?limit=50&page=1"),
+        "Link",
+        "<https://other.example/secrets?page=2>; rel=\"next\"",
+    );
+    assert_eq!(
+        store(
+            &fake,
+            &storing(Forge::Forgejo, FORGEJO, token(), false),
+            url()
+        ),
+        Ok(vec![format!(
+            "{NAME} exists in o/r; it is not replaced without --replace"
+        )])
+    );
+    assert!(
+        !fake
+            .seen()
+            .iter()
+            .any(|seen| seen.contains("other.example"))
+    );
+}
+
 #[test]
 fn a_forgejo_store_that_fails_says_why() {
     let fake = forgejo_forge(false);
@@ -588,6 +808,36 @@ fn a_forgejo_store_that_fails_says_why() {
             url()
         ),
         Err("Forgejo answered 403 for the Actions secrets".to_owned())
+    );
+    let fake = forgejo_forge(true);
+    fake.answer(
+        &format!("PUT {FORGEJO}/repos/o/r/actions/secrets/{NAME}"),
+        404,
+        &json!({"message": CANARY}),
+    );
+    assert_eq!(
+        store(
+            &fake,
+            &storing(Forge::Forgejo, FORGEJO, token(), true),
+            url()
+        ),
+        Err(format!(
+            "a secret was not stored: the forge answered 404; the write token must be {}",
+            permits::storing(Forge::Forgejo)
+        ))
+    );
+    let fake = forgejo_forge(true);
+    fake.answer(&format!("GET {FORGEJO}/repos/o/r"), 200, &json!({}));
+    assert_eq!(
+        store(
+            &fake,
+            &storing(Forge::Forgejo, FORGEJO, token(), true),
+            url()
+        ),
+        Err(format!(
+            "the write token is refused: its user is neither the repository's owner nor an admin of it; it must be {}",
+            permits::storing(Forge::Forgejo)
+        ))
     );
     let fake = forgejo_forge(true);
     let full: Vec<Value> = (1..=50)

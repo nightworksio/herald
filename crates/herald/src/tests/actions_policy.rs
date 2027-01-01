@@ -116,7 +116,11 @@ fn doctor_says_what_each_policy_of_the_repository_says_of_herald() {
         ),
         (
             vec![(PERMISSIONS, 200, "[]")],
-            "Whether cli/cli's Actions settings let a workflow run nightworksio/herald is unknown: they could not be read, as GitHub's answer could not be read",
+            "Whether cli/cli's Actions settings let a workflow run nightworksio/herald is unknown: they could not be read, as GitHub's answer could not be read: the Actions settings could not be read: the forge's answer is not the JSON it should be.\n",
+        ),
+        (
+            vec![(PERMISSIONS, 401, r#"{"message":"Bad credentials"}"#)],
+            "they could not be read, as GitHub answered 401: the token may not read them, which takes a classic token's repo scope.\n",
         ),
     ] {
         let run = cli(&forge);
@@ -169,6 +173,25 @@ fn doctor_says_the_organization_s_settings_where_the_repository_s_cannot_be_read
                 ),
             ],
             "; its organization cli's settings leave nightworksio/herald unknown, as their list names it only in",
+        ),
+        (
+            vec![
+                (
+                    ORGANIZATION,
+                    200,
+                    r#"{"enabled_repositories":"all","allowed_actions":"selected"}"#,
+                ),
+                (ORGANIZATION_SELECTED, 403, "{}"),
+            ],
+            "; its organization cli's settings leave nightworksio/herald unknown, as their list of allowed actions could not be read: GitHub answered 403: the token may not read them, which takes a classic token's admin:org scope, and",
+        ),
+        (
+            vec![(
+                ORGANIZATION,
+                200,
+                r#"{"enabled_repositories":"all","allowed_actions":"local_only"}"#,
+            )],
+            "; its organization cli's settings refuse nightworksio/herald, as they allow only the actions of cli and its enterprise, and",
         ),
         (Vec::new(), ".\n"),
     ] {
@@ -288,6 +311,15 @@ fn doctor_reads_a_github_enterprise_server_s_settings_at_the_api_its_source_read
         "{}",
         elsewhere.out
     );
+}
+
+#[test]
+fn doctor_asks_nothing_with_a_token_no_header_carries_and_does_not_show_it() {
+    let run = doctored((CONFIG, "git@github.com:cli/cli.git"), &[], |vars| {
+        vars.insert("GITHUB_TOKEN".to_owned(), "canary\ntoken".to_owned());
+    });
+    assert!(run.out.contains("Whether cli/cli's Actions settings let a workflow run nightworksio/herald is unknown: GitHub is not asked: the Actions settings could not be read: the credential is empty, or holds a character its header cannot carry as it is written.\n"), "{}", run.out);
+    assert!(!run.out.contains("canary"), "{}", run.out);
 }
 
 /// What a first run on owner/app at `url` writing a GitHub workflow

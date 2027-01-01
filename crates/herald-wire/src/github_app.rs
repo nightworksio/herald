@@ -4,11 +4,11 @@
 
 use std::fmt;
 
-use herald_core::{Address, Installation};
+use herald_core::Installation;
 use herald_ports::{Answered as _, Answering as _};
 use jiff::Timestamp;
 use lunarlight_crypto::{Algorithm, Key, Signer};
-use lunarlight_forge::{Api, App, Error, Flow, Forge, Installed, Limits, Narrowing, Token, run};
+use lunarlight_forge::{Api, App, Error, Flow, Forge, Installed, Narrowing, run};
 use lunarlight_http::{DynHttp, Method};
 use lunarlight_secret::Secret;
 use serde::Deserialize;
@@ -249,15 +249,7 @@ pub async fn asserted<S: Signer + ?Sized>(
 /// Where `api` is no address it can be asked at, or no header carries
 /// `token`.
 pub fn reached(api: &str, token: &Secret<String>) -> Result<Api, Error> {
-    let address = Address::parse(api);
-    let base = address.as_ref().map_or(api, Address::written);
-    let limits = Limits::new().answer(PARSE_LIMIT);
-    crate::api::at(
-        Forge::GitHub,
-        base,
-        Some(Token::Access(token.clone())),
-        limits,
-    )
+    crate::api::reached(Forge::GitHub, api, token)
 }
 
 /// What the flow `asked` finds of `what` through `http`.

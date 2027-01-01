@@ -1,8 +1,12 @@
-//! A forge's API, as herald's sources and stores reach it through
-//! Lunarlight's client (ADR-0149).
+//! A forge's API, as herald reaches it through Lunarlight's client
+//! (ADR-0149).
 
+use herald_core::Address;
 use herald_core::itself::USER_AGENT;
 use lunarlight_forge::{Api, Error, Forge, Limits, Token};
+use lunarlight_secret::Secret;
+
+use crate::PARSE_LIMIT;
 
 /// `forge`'s API at `base`, asked as herald with `token` where there is one,
 /// each answer read within `limits`.
@@ -21,11 +25,24 @@ pub fn at(forge: Forge, base: &str, token: Option<Token>, limits: Limits) -> Res
     }
 }
 
+/// `forge`'s API at `api`, as a client reaches it, each request carrying
+/// `token` and each answer read as far as herald parses one.
+///
+/// # Errors
+///
+/// Where `api` is no address it can be asked at, or no header carries
+/// `token`.
+pub fn reached(forge: Forge, api: &str, token: &Secret<String>) -> Result<Api, Error> {
+    let address = Address::parse(api);
+    let base = address.as_ref().map_or(api, Address::written);
+    let limits = Limits::new().answer(PARSE_LIMIT);
+    at(forge, base, Some(Token::Access(token.clone())), limits)
+}
+
 #[cfg(test)]
 mod tests {
     use herald_testing::ScriptedHttp;
     use lunarlight_forge::{Kind, run};
-    use lunarlight_secret::Secret;
 
     use super::*;
 
@@ -66,5 +83,18 @@ mod tests {
         assert_eq!(refused.unwrap_err().reason(), Kind::BadUrl);
         let empty = Token::Access(Secret::named("TOKEN", ""));
         assert_eq!(asked(Some(empty)).unwrap_err().reason(), Kind::BadToken);
+    }
+
+    #[test]
+    fn each_forge_s_api_is_reached_as_a_client_writes_it_and_read_as_far_as_herald_parses() {
+        let token = Secret::named("TOKEN", "t0ken-value");
+        for forge in [Forge::GitHub, Forge::GitLab, Forge::Forgejo] {
+            let api = reached(forge, "HTTPS://g\u{ef}t.example/api/", &token).unwrap();
+            assert_eq!(api.forge(), forge);
+            assert_eq!(api.base(), "https://xn--gt-tja.example/api");
+            assert_eq!(api.read_within().most_answer(), PARSE_LIMIT);
+        }
+        let refused = reached(Forge::GitLab, "not a url", &token).map(|_| ());
+        assert_eq!(refused.unwrap_err().reason(), Kind::BadUrl);
     }
 }
