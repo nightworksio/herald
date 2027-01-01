@@ -483,15 +483,17 @@ fn part(body: &str) -> Text {
 fn an_answer_replies_to_the_member_s_message_as_cards_through_the_service_its_activity_named() {
     let bot = bot();
     let conversation = format!("{CHANNEL_ID};messageid=1481567603816");
-    let requests = bot.answered(
-        &Replying::new(reply(&conversation)),
-        &[
-            part("**herald 1.0**"),
-            part("\\<at\\>x"),
-            part(&"a".repeat(40_001)),
-        ],
-        false,
-    );
+    let requests = bot
+        .answered(
+            &Replying::new(reply(&conversation)),
+            &[
+                part("**herald 1.0**"),
+                part("\\<at\\>x"),
+                part(&"a".repeat(40_001)),
+            ],
+            false,
+        )
+        .unwrap();
     let url = "https://smba.trafficmanager.net/emea/v3/conversations/19%3Aabc%40thread.tacv2%3Bmessageid%3D1481567603816/activities/1481567603816";
     assert_eq!(requests.len(), 2);
     for (request, said) in requests.iter().zip(["**herald 1.0**", "\\<at\\>x"]) {
@@ -518,7 +520,10 @@ fn an_answer_replies_to_the_member_s_message_as_cards_through_the_service_its_ac
             json!([{ "type": "TextBlock", "text": said, "wrap": true }])
         );
     }
-    assert_eq!(bot.answered(&Replying::new(1_u8), &[part("a")], true), []);
+    assert_eq!(
+        bot.answered(&Replying::new(1_u8), &[part("a")], true),
+        Ok(Vec::new())
+    );
     for (conversation, activity) in [("", "1"), ("19:a", ".."), (".", "1")] {
         let unsegmented = Reply {
             conversation: conversation.to_owned(),
@@ -527,7 +532,7 @@ fn an_answer_replies_to_the_member_s_message_as_cards_through_the_service_its_ac
         };
         assert_eq!(
             bot.answered(&Replying::new(unsegmented), &[part("a")], true),
-            [],
+            Ok(Vec::new()),
             "{conversation} {activity}"
         );
     }

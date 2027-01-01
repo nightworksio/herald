@@ -59,17 +59,30 @@ pub trait Interacts: fmt::Debug + Send + Sync + Itself {
     /// The requests that answer the command `replying` names with `parts`,
     /// seen by the asker alone unless `public`; none where `replying` is of
     /// another kind.
-    fn answered(&self, replying: &Replying, parts: &[Text], public: bool) -> Vec<Request>;
+    ///
+    /// # Errors
+    ///
+    /// Why they could not be written.
+    fn answered(
+        &self,
+        replying: &Replying,
+        parts: &[Text],
+        public: bool,
+    ) -> Result<Vec<Request>, String>;
 
     /// The requests that answer the press `replying` names with `parts`
     /// and `button`, seen by the presser alone, where its answers carry a
     /// button; as [`Interacts::answered`] answers otherwise.
+    ///
+    /// # Errors
+    ///
+    /// Why they could not be written.
     fn answered_with(
         &self,
         replying: &Replying,
         parts: &[Text],
         _button: &AnswerButton,
-    ) -> Vec<Request> {
+    ) -> Result<Vec<Request>, String> {
         self.answered(replying, parts, false)
     }
 
@@ -77,8 +90,12 @@ pub trait Interacts: fmt::Debug + Send + Sync + Itself {
     /// names, where the press carries none of its own: a Matrix `done`
     /// names herald's answer it replies to (ADR-0106); none where it
     /// carries its button.
-    fn press_reads(&self, _replying: &Replying) -> Vec<Request> {
-        Vec::new()
+    ///
+    /// # Errors
+    ///
+    /// Why they could not be written.
+    fn press_reads(&self, _replying: &Replying) -> Result<Vec<Request>, String> {
+        Ok(Vec::new())
     }
 
     /// `pressed`, and where its answer goes, with the button `answers`,

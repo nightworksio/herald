@@ -222,7 +222,8 @@ pub(crate) fn unlisted(error: &StoreError) -> String {
 ///
 /// # Errors
 ///
-/// When the destination takes no commands, or refuses a part.
+/// When the destination takes no commands, a part could not be written, or
+/// the destination refuses one.
 pub async fn replied<H: Http>(
     connected: &Connected<H>,
     destination: &DestinationName,
@@ -238,7 +239,7 @@ pub async fn replied<H: Http>(
     let requests = match &answer.button {
         Some(button) => interacting.answered_with(replying, &parts, button),
         None => interacting.answered(replying, &parts, answer.public),
-    };
+    }?;
     for request in requests {
         sent(interacting, http, request, now).await?;
     }
@@ -262,22 +263,19 @@ pub(crate) async fn named<H: Http>(
     let Some((interacting, http)) = connected.interacting(&pressed.destination) else {
         return Ok((pressed, replying));
     };
-    let mut answers = Vec::new();
-    for request in interacting.press_reads(&replying) {
-        match answered(interacting, http, request, now).await {
-            Ok(answer) => answers.push(answer),
-            Err(error) => {
-                let trouble = format!("what a press names could not be read: {error}");
-                return Err(unnamed(
-                    connected,
-                    &pressed.destination,
-                    UNREAD.to_owned(),
-                    Some(trouble),
-                ));
-            }
-        }
-    }
     let destination = pressed.destination.clone();
+    let unread = |error: String| {
+        let trouble = format!("what a press names could not be read: {error}");
+        unnamed(connected, &destination, UNREAD.to_owned(), Some(trouble))
+    };
+    let mut answers = Vec::new();
+    for request in interacting.press_reads(&replying).map_err(unread)? {
+        answers.push(
+            answered(interacting, http, request, now)
+                .await
+                .map_err(unread)?,
+        );
+    }
     interacting
         .press_read(pressed, replying, &answers)
         .map_err(|reason| unnamed(connected, &destination, reason, None))

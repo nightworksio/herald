@@ -10,7 +10,7 @@ use herald_core::{Confirm, DestinationName, Offer, OfferId, PlannedJob, SourceNa
 use herald_flows::{Connected, Did, Inbound, Job, Ports, Presses, Serving, prepare, work};
 use herald_ports::{Actions as _, Base};
 use herald_records::MemoryKeyring;
-use herald_testing::{FakeClock, FakeMacs, FakeVerifier};
+use herald_testing::{FakeClock, FakeMacs, FakeSecrets, FakeVerifier};
 use jiff::SignedDuration;
 use serde_json::{Value, json};
 
@@ -67,7 +67,7 @@ forge = {{ "github.com" = "bobcat" }}
     .unwrap()
 }
 
-fn secrets() -> herald_testing::FakeSecrets {
+fn secrets() -> FakeSecrets {
     super::secrets()
         .with("HERALD_MATRIX_TOKEN", "matrix-value")
         .with("HERALD_MATRIX_HS", "hs-value")
@@ -116,9 +116,18 @@ fn offer() -> Offer {
 /// `body` pushed to herald in the transaction `transaction`, its work done
 /// over `store` with every connection answered by `script`.
 fn pushed(store: &Failing, script: &Script, transaction: &str, event: &Value) -> Did {
+    pushed_with(&secrets(), (store, script), transaction, event)
+}
+
+/// As [`pushed`], with the secrets `held`.
+fn pushed_with(
+    held: &FakeSecrets,
+    (store, script): (&Failing, &Script),
+    transaction: &str,
+    event: &Value,
+) -> Did {
     let config = config();
-    let prepared =
-        pollster::block_on(prepare(&config, &secrets(), &FakeMacs, Uses::Serves)).unwrap();
+    let prepared = pollster::block_on(prepare(&config, held, &FakeMacs, Uses::Serves)).unwrap();
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
@@ -132,10 +141,9 @@ fn pushed(store: &Failing, script: &Script, transaction: &str, event: &Value) ->
     };
     let keyring = MemoryKeyring::new(8);
     let keys = keys_in(&keyring);
-    let held = secrets();
     let connect = |_: Base<'_>| Ok::<_, String>(script.clone());
     let reaching = Presses {
-        secrets: &held,
+        secrets: held,
         connect: &connect,
     };
     let serving = Serving {
@@ -196,7 +204,7 @@ fn read_back() -> Vec<(&'static str, u16, String)> {
         (
             "/rooms/%21room%3Amatrix.example/event/%24answer",
             200,
-            json!({ "sender": HERALD, "content": {
+            json!({ "type": "m.room.message", "event_id": "$answer", "sender": HERALD, "content": {
                 "io.nightworks.herald.button": done,
                 "m.relates_to": { "rel_type": "m.thread", "event_id": "$post" },
             } })
@@ -315,4 +323,29 @@ fn a_matrix_re_run_is_pressed_by_replies_and_finished_by_its_presser_alone() {
         said,
         "Nothing was done: herald could not read what your press names\\; try again later."
     );
+}
+
+#[test]
+fn a_press_whose_token_no_request_carries_is_told_in_the_log_and_sends_nothing() {
+    let script = Script::default();
+    let held = secrets().with("HERALD_MATRIX_AS", "as-value\n");
+    let done = given(
+        ANN,
+        "!herald done",
+        &json!({ "m.in_reply_to": { "event_id": "$answer" } }),
+    );
+    let Did::Pressed(pressing) = pushed_with(&held, (&healthy(), &script), "t1", &done) else {
+        panic!("a press is answered");
+    };
+    let refused = "Matrix: the credential is empty, or holds a character its header cannot carry as it is written";
+    assert_eq!(
+        pressing.answer.said,
+        "Nothing was done: herald could not read what your press names\\; try again later."
+    );
+    assert_eq!(
+        pressing.answer.trouble,
+        Some(format!("what a press names could not be read: {refused}"))
+    );
+    assert_eq!(pressing.sent, Err(refused.to_owned()));
+    assert_eq!(script.seen(), Vec::<String>::new());
 }

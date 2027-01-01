@@ -575,7 +575,7 @@ fn an_answer_to_a_command_of_another_kind_is_no_request() {
     let foreign = herald_kinds::Replying::new(0_u8);
     assert_eq!(
         herald_kinds::Interacts::answered(&interacting(""), &foreign, &[], false),
-        Vec::new()
+        Ok(Vec::new())
     );
 }
 
@@ -656,12 +656,13 @@ fn an_answer_to_a_press_carries_its_button_on_the_answer_in_place_of_the_deferra
     let texts = [herald_core::Text::from_parts("one".to_owned(), None)];
     let interacting = interacting("");
     assert_eq!(
-        herald_kinds::Interacts::answered_with(&interacting, &kinds, &texts, &button).len(),
-        1
+        herald_kinds::Interacts::answered_with(&interacting, &kinds, &texts, &button)
+            .map(|answers| answers.len()),
+        Ok(1)
     );
     let foreign = herald_kinds::Replying::new(0_u8);
     assert_eq!(
         herald_kinds::Interacts::answered_with(&interacting, &foreign, &texts, &button),
-        Vec::new()
+        Ok(Vec::new())
     );
 }

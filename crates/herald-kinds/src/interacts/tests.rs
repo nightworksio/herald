@@ -40,8 +40,13 @@ impl Interacts for Plain {
         )
     }
 
-    fn answered(&self, replying: &Replying, parts: &[Text], _public: bool) -> Vec<Request> {
-        replying
+    fn answered(
+        &self,
+        replying: &Replying,
+        parts: &[Text],
+        _public: bool,
+    ) -> Result<Vec<Request>, String> {
+        Ok(replying
             .of::<&'static str>()
             .map(|place| {
                 parts
@@ -49,7 +54,7 @@ impl Interacts for Plain {
                     .map(|_| Request::new(Method::Post, SecretText::plain(*place)))
                     .collect()
             })
-            .unwrap_or_default()
+            .unwrap_or_default())
     }
 
     fn accepted(&self, response: &Response) -> Result<(), String> {
@@ -167,8 +172,16 @@ fn where_an_answer_goes_is_its_kinds_own_and_equal_only_to_the_same_place() {
     assert_eq!(format!("{replying:?}"), "\"https://answers.example\"");
     let interacted = Interacted::new(Plain("https://plain.example"));
     let parts = [Text::from_parts("said".to_owned(), None)];
-    assert_eq!(interacted.answered(&replying, &parts, false).len(), 1);
-    assert_eq!(interacted.answered(&Replying::new(7_u8), &parts, false), []);
+    assert_eq!(
+        interacted
+            .answered(&replying, &parts, false)
+            .map(|answers| answers.len()),
+        Ok(1)
+    );
+    assert_eq!(
+        interacted.answered(&Replying::new(7_u8), &parts, false),
+        Ok(Vec::new())
+    );
     let asked = Asked {
         destination: DestinationName::new("plain"),
         place: Place::new("here"),
@@ -187,7 +200,7 @@ fn where_an_answer_goes_is_its_kinds_own_and_equal_only_to_the_same_place() {
         label: "Done".to_owned(),
     };
     assert_eq!(interacted.press_answer("said", Some(&button)), "said");
-    assert_eq!(interacted.press_reads(&replying), []);
+    assert_eq!(interacted.press_reads(&replying), Ok(Vec::new()));
     let pressed = herald_core::Pressed {
         destination: DestinationName::new("plain"),
         workspace: None,
@@ -232,7 +245,9 @@ fn an_answer_to_a_press_with_a_button_is_answered_as_any_where_answers_carry_non
         id: "herald:rerun:x:done".to_owned(),
         label: "Done".to_owned(),
     };
-    let answered = Plain("https://plain.example").answered_with(&place, &parts, &button);
+    let answered = Plain("https://plain.example")
+        .answered_with(&place, &parts, &button)
+        .unwrap();
     assert_eq!(answered.len(), 1);
     assert_eq!(
         answered[0].url.expose().as_str(),

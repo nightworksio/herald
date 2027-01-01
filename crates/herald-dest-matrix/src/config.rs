@@ -267,11 +267,16 @@ impl Interacts for Interacting {
         )
     }
 
-    fn answered(&self, replying: &Replying, parts: &[Text], public: bool) -> Vec<Request> {
-        replying
-            .of::<interact::Replying>()
-            .map(|replying| Self::answered(self, replying, parts, public))
-            .unwrap_or_default()
+    fn answered(
+        &self,
+        replying: &Replying,
+        parts: &[Text],
+        public: bool,
+    ) -> Result<Vec<Request>, String> {
+        replying.of::<interact::Replying>().map_or_else(
+            || Ok(Vec::new()),
+            |replying| Self::answered(self, replying, parts, public),
+        )
     }
 
     fn answered_with(
@@ -279,18 +284,18 @@ impl Interacts for Interacting {
         replying: &Replying,
         parts: &[Text],
         button: &AnswerButton,
-    ) -> Vec<Request> {
-        replying
-            .of::<interact::Replying>()
-            .map(|replying| Self::answered_with(self, replying, parts, button))
-            .unwrap_or_default()
+    ) -> Result<Vec<Request>, String> {
+        replying.of::<interact::Replying>().map_or_else(
+            || Ok(Vec::new()),
+            |replying| Self::answered_with(self, replying, parts, button),
+        )
     }
 
-    fn press_reads(&self, replying: &Replying) -> Vec<Request> {
-        replying
-            .of::<interact::Replying>()
-            .map(|replying| Self::press_reads(self, replying))
-            .unwrap_or_default()
+    fn press_reads(&self, replying: &Replying) -> Result<Vec<Request>, String> {
+        replying.of::<interact::Replying>().map_or_else(
+            || Ok(Vec::new()),
+            |replying| Self::press_reads(self, replying),
+        )
     }
 
     fn press_read(
