@@ -84,6 +84,14 @@ export function host(vars) {
           },
         };
       }
+      if (at.kind === "postgres") {
+        return {
+          transaction: async (asked) => asked.map(({ params }, index) => ({
+            rows: [[params.map((value) => (value === null ? "null" : typeof value)).join(" "), ...params]],
+            changed: index,
+          })),
+        };
+      }
       if (at.kind !== "durable-object") throw new Error(`no ${at.kind} here`);
       if (at.object === "inside") return { storage: storage() };
       const stub = {

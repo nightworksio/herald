@@ -278,4 +278,14 @@ mod tests {
         assert!(!connector.is_paced());
         assert!(connector.paced().is_paced());
     }
+
+    #[test]
+    fn connections_hear_an_entry_not_kept_where_the_run_gave_what_hears_one() {
+        let connector = Connector::new(&native, &waiting);
+        assert!(connector.missed().is_none());
+        let missed = Missed::default();
+        missed.missed("the store is full".to_owned());
+        let heard = connector.missing(missed).missed().unwrap();
+        assert_eq!(heard.taken().as_deref(), Some("the store is full"));
+    }
 }

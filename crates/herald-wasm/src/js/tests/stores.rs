@@ -211,3 +211,36 @@ async fn a_key_value_store_deletes_only_at_the_stamp_it_was_given() {
     assert_eq!(kv.delete_if(&key, stamp).await, Ok(true));
     assert_eq!(kv.get(&key).await, Ok(None));
 }
+
+#[wasm_bindgen_test]
+async fn a_host_s_own_database_is_handed_each_kind_of_value_as_javascript_writes_it() {
+    let url = lunarlight_secret::Secret::named("HERALD_POSTGRES_URL", "postgres://db/herald");
+    let wait = jiff::SignedDuration::from_secs(10);
+    let hosted = hosted();
+    let sql = hosted
+        .sql(SqlAt::Postgres {
+            url: &url,
+            connect: wait,
+            statement: wait,
+            answer: wait,
+        })
+        .await
+        .unwrap();
+    assert_eq!(sql.dialect(), Dialect::Postgres);
+    let values = vec![
+        Value::Null,
+        Value::Integer(-5),
+        Value::Integer(1_i64 << 60),
+        Value::Text("t".to_owned()),
+    ];
+    let answered = sql
+        .transaction(vec![Statement::query(
+            "SELECT $1, $2, $3, $4",
+            values.clone(),
+        )])
+        .await
+        .unwrap();
+    let mut row = vec![Value::Text("null number bigint string".to_owned())];
+    row.extend(values);
+    assert_eq!(answered[0].rows, [row]);
+}

@@ -443,3 +443,9 @@ fn a_file_naming_more_areas_than_its_source_reads_is_refused() {
     assert_eq!(parsed(Dialect::GitLab, &unnamed).refused(), None);
     assert_eq!((MOST_AREAS_READ, MOST_AREAS), (200, 2000));
 }
+
+#[test]
+fn a_pattern_compiles_to_a_quarter_mebibyte_and_a_file_s_to_16_mebibytes_together() {
+    assert_eq!(MOST_RULE_COMPILED, 262_144);
+    assert_eq!(MOST_RULES_COMPILED, 16_777_216);
+}
