@@ -26,7 +26,7 @@ const JOB: &str = "/repos/o/open/actions/jobs/420";
 const DEVICE: &str = "https://github.com/login/device/code";
 const SIGNED: &str = "https://github.com/login/oauth/access_token";
 const USER: &str = "https://api.github.com/user";
-const INSTALLATIONS: &str = "https://api.github.com/user/installations?per_page=100&page=1";
+const INSTALLATIONS: &str = "https://api.github.com/user/installations?per_page=100";
 const SIGN_IN_APP: &str = "https://api.github.com/apps/herald-sign-in";
 const REPOSITORY: &str = "https://api.github.com/repos/o/open";
 const PULL: &str = "/repos/o/open/pulls/1";
@@ -114,7 +114,7 @@ fn signed_in() -> Vec<(&'static str, u16, String)> {
             DEVICE,
             200,
             json!({ "device_code": "device-value", "user_code": "WDJB-MJHT",
-                "verification_uri": "https://github.com/login/device" })
+                "verification_uri": "https://github.com/login/device", "expires_in": 900 })
             .to_string(),
         ),
         (
@@ -131,7 +131,7 @@ fn signed_in() -> Vec<(&'static str, u16, String)> {
         (
             INSTALLATIONS,
             200,
-            json!({ "installations": [{ "app_id": 1, "app_slug": "herald-sign-in",
+            json!({ "installations": [{ "id": 90, "app_id": 1, "app_slug": "herald-sign-in",
                 "client_id": "Iv23liClient",
                 "permissions": { "metadata": "read", "pull_requests": "read" } }] })
             .to_string(),
@@ -139,7 +139,7 @@ fn signed_in() -> Vec<(&'static str, u16, String)> {
         (
             SIGN_IN_APP,
             200,
-            json!({ "id": 1, "slug": "herald-sign-in",
+            json!({ "id": 1, "slug": "herald-sign-in", "name": "herald",
                 "permissions": { "metadata": "read", "pull_requests": "read", "emails": "read" } })
             .to_string(),
         ),
@@ -159,7 +159,8 @@ fn checked(head: &str, attempt: u64) -> Vec<(&'static str, u16, String)> {
         (
             PULL,
             200,
-            json!({ "state": "open", "head": { "sha": head } }).to_string(),
+            json!({ "number": 7, "title": "t", "html_url": "https://github.com/o/r/pull/7",
+                "created_at": "2026-11-01T10:00:00Z", "state": "open", "head": { "ref": "topic", "sha": head } }).to_string(),
         ),
     ];
     checks.extend(job_read(attempt, "failure"));
@@ -171,12 +172,16 @@ fn checked(head: &str, attempt: u64) -> Vec<(&'static str, u16, String)> {
 fn job_read(attempt: u64, conclusion: &str) -> Vec<(&'static str, u16, String)> {
     vec![
         (JOB, 200, job(42, "h1", conclusion)),
-        (RUN, 200, json!({ "run_attempt": attempt }).to_string()),
+        (
+            RUN,
+            200,
+            json!({ "id": 42, "status": "completed", "run_attempt": attempt }).to_string(),
+        ),
     ]
 }
 
 fn job(run: u64, head: &str, conclusion: &str) -> String {
-    json!({ "run_id": run, "head_sha": head, "status": "completed", "conclusion": conclusion })
+    json!({ "id": 420, "name": "test", "run_id": run, "head_sha": head, "status": "completed", "conclusion": conclusion })
         .to_string()
 }
 
@@ -486,7 +491,7 @@ fn each_check_right_before_the_call_refuses_without_a_write() {
                 200,
                 json!({ "permissions": { "pull": true } }).to_string(),
             )],
-            "octocat holds read or none on o/open",
+            "octocat holds read on o/open",
         ),
         (
             vec![(REPOSITORY, 500, String::new())],
@@ -498,7 +503,8 @@ fn each_check_right_before_the_call_refuses_without_a_write() {
                 (
                     PULL,
                     200,
-                    json!({ "state": "closed", "head": { "sha": "h1" } }).to_string(),
+                    json!({ "number": 7, "title": "t", "html_url": "https://github.com/o/r/pull/7",
+                "created_at": "2026-11-01T10:00:00Z", "state": "closed", "head": { "ref": "topic", "sha": "h1" } }).to_string(),
                 ),
             ],
             "no longer open",
@@ -528,7 +534,7 @@ fn each_check_right_before_the_call_refuses_without_a_write() {
                 checked("h1", 1)[..2].to_vec(),
                 vec![
                     (JOB, 200, job(42, "h9", "failure")),
-                    (RUN, 200, json!({ "run_attempt": 1 }).to_string()),
+                    (RUN, 200, json!({ "id": 42, "status": "completed", "run_attempt": 1 }).to_string()),
                 ],
             ]
             .concat(),

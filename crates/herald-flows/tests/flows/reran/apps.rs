@@ -169,7 +169,7 @@ fn an_operator_without_the_role_or_who_declines_causes_no_request_of_the_write_a
     for (signing, said) in [
         (
             [signed_in(), vec![(REPOSITORY, 200, unwritten)]].concat(),
-            "holds read or none",
+            "holds read",
         ),
         (declined, "declined"),
     ] {
@@ -378,18 +378,19 @@ fn each_job_of_one_write_app_source_is_called_with_a_token_minted_for_it_alone()
         (
             "/repos/o/open/pulls/1",
             200,
-            json!({ "state": "open", "head": { "sha": "h1" } }).to_string(),
+            json!({ "number": 7, "title": "t", "html_url": "https://github.com/o/r/pull/7",
+                "created_at": "2026-11-01T10:00:00Z", "state": "open", "head": { "ref": "topic", "sha": "h1" } }).to_string(),
         ),
         (
             "/repos/o/open/actions/jobs/430",
             200,
-            json!({ "run_id": 43, "head_sha": "h1", "status": "completed", "conclusion": "failure" })
+            json!({ "id": 420, "name": "test", "run_id": 43, "head_sha": "h1", "status": "completed", "conclusion": "failure" })
                 .to_string(),
         ),
         (
             "/repos/o/open/actions/runs/43",
             200,
-            json!({ "run_attempt": 1 }).to_string(),
+            json!({ "id": 42, "status": "completed", "run_attempt": 1 }).to_string(),
         ),
     ];
     let script = scripted(&[
@@ -440,7 +441,7 @@ fn an_operator_whose_token_reaches_the_write_app_is_refused_as_its_user() {
     let store = healthy();
     flaky(&store, "Change");
     let mut signing = signed_in();
-    signing[4].2 = json!({ "installations": [{ "app_id": 1, "app_slug": "herald-sign-in",
+    signing[4].2 = json!({ "installations": [{ "id": 90, "app_id": 1, "app_slug": "herald-sign-in",
         "client_id": "Iv23liRerun", "permissions": { "metadata": "read" } }] })
     .to_string();
     signing.truncate(5);

@@ -4,6 +4,7 @@
 
 use herald_kinds::{Approval, BotApprover as _, BotApproving};
 
+use super::approving::HEAD;
 use super::*;
 use crate::rerunner::HeraldApprover;
 
@@ -69,7 +70,7 @@ fn the_bot_reads_its_own_user_and_approves_with_its_token() {
     let http = ScriptedHttp::new(vec![
         ok(&json!({ "id": 42, "username": "project_7_bot" })),
         ok(&json!({ "approved_by": [ { "user": { "username": "project_7_bot" } } ] })),
-        ok(&json!({ "sha": "abc123", "state": "opened", "author": { "username": "grace" } })),
+        pulled(&json!({ "sha": HEAD, "state": "opened", "author": { "username": "grace" } })),
     ]);
     let approver = bot_approver(Some("HERALD_BOT"));
     assert_eq!(
@@ -79,7 +80,7 @@ fn the_bot_reads_its_own_user_and_approves_with_its_token() {
     let approval = Approval {
         repository: "group/project",
         number: 7,
-        head: "abc123",
+        head: HEAD,
     };
     assert_eq!(
         pollster::block_on(approver.approved_by(&http, &bot(), approval)).unwrap(),
@@ -88,7 +89,7 @@ fn the_bot_reads_its_own_user_and_approves_with_its_token() {
     let open = pollster::block_on(approver.head(&http, ("group/project", 7)))
         .unwrap()
         .unwrap();
-    assert_eq!(open.head, "abc123");
+    assert_eq!(open.head, HEAD);
     let requests = http.requests();
     assert_eq!(
         requests[0].url.expose().as_str(),

@@ -511,7 +511,6 @@ impl SourceConfig for ForgeSource {
     ) -> Option<Arc<dyn herald_kinds::MergeWriter>> {
         Some(Arc::new(crate::merge_write::ForgeMergeWriter {
             origin: Origin::new(self.forge, &self.options, &with.merging.repository),
-            graphql: crate::graphql::graphql_of(self.forge, &self.options),
             token: Token::of(with.credential),
         }))
     }

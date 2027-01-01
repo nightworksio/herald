@@ -11,15 +11,15 @@ use super::{
     run_config, the_secrets,
 };
 use crate::harness::{Failing, healthy};
+use crate::merging::handed::{HEAD, PUSHED_OVER};
 
 const RETRIES: &str = "retries = { checks = [\"ci\"], times = 1 }\n";
-const RUNS: &str =
-    "GET https://api.github.com/repos/o/r/actions/runs?head_sha=h7&status=failure&per_page=5";
+const RUNS: &str = "GET https://api.github.com/repos/o/r/actions/runs?head_sha=7777777777777777777777777777777777777777&status=failure&per_page=5";
 const JOBS: &str =
     "GET https://api.github.com/repos/o/r/actions/runs/42/jobs?filter=latest&per_page=100";
 const RERUN: &str = "POST https://api.github.com/repos/o/r/actions/jobs/420/rerun";
 
-/// The check runs on `h7`, each by its name and conclusion.
+/// The check runs on `7777…`, each by its name and conclusion.
 fn ran(conclusions: &[(&str, &str)]) -> Response {
     let runs: Vec<Value> = conclusions
         .iter()
@@ -31,7 +31,7 @@ fn ran(conclusions: &[(&str, &str)]) -> Response {
     )
 }
 
-/// The failed runs on `h7`: run 42 where `failed`, else none.
+/// The failed runs on `7777…`: run 42 where `failed`, else none.
 fn failed_runs(failed: bool) -> Response {
     let runs = if failed {
         json!([{ "id": 42, "html_url": "https://github.com/o/r/actions/runs/42" }])
@@ -41,11 +41,11 @@ fn failed_runs(failed: bool) -> Response {
     answer(200, &json!({ "workflow_runs": runs }))
 }
 
-/// GitHub with pull request 7 up to date on `h7`, its check `ci` failed,
+/// GitHub with pull request 7 up to date on `7777…`, its check `ci` failed,
 /// run 42's job 420 of it failed, and the re-run answered `rerun`.
 fn failing(rerun: &[Response]) -> Forge {
-    github("h7", &[], 0)
-        .answering(&checks("h7").0, &[ran(&[("ci", "failure")])])
+    github(HEAD, &[], 0)
+        .answering(&checks(HEAD).0, &[ran(&[("ci", "failure")])])
         .answering(RUNS, &[failed_runs(true)])
         .answering(
             JOBS,
@@ -114,9 +114,9 @@ fn a_re_run_never_sent_is_sent_again_and_one_on_another_head_or_check_counts_not
         outcome,
     };
     for kept in [
-        step("h7", "ci", Stepped::Unsent),
-        step("h6", "ci", Stepped::Took),
-        step("h7", "lint", Stepped::Took),
+        step(HEAD, "ci", Stepped::Unsent),
+        step(PUSHED_OVER, "ci", Stepped::Took),
+        step(HEAD, "lint", Stepped::Took),
     ] {
         let store = healthy();
         kept_step(&store, kept.clone());
@@ -139,7 +139,7 @@ fn a_failed_check_the_retries_do_not_name_or_no_failed_run_ran_leaves_at_once() 
         (
             RETRIES,
             failing(&[answer(201, &json!({}))]).answering(
-                &checks("h7").0,
+                &checks(HEAD).0,
                 &[ran(&[("ci", "failure"), ("lint", "failure")])],
             ),
         ),
@@ -232,7 +232,7 @@ fn jobs_of(run: u64) -> (String, Response) {
     )
 }
 
-/// The failed runs on `h7`, newest first.
+/// The failed runs on `7777…`, newest first.
 fn runs_of(runs: &[u64]) -> Response {
     let runs: Vec<Value> = runs
         .iter()
@@ -264,11 +264,11 @@ fn the_newest_failed_run_is_re_run_and_another_still_failed_reads_back_as_re_run
 #[test]
 fn a_conflict_leaves_before_a_failed_check_is_re_run_and_no_write_credential_refuses() {
     let store = healthy();
-    let dirty = answer(200, &own_pull("h7", (Some(false), "dirty"), false));
+    let dirty = answer(200, &own_pull(HEAD, (Some(false), "dirty"), false));
     let forge = failing(&[answer(201, &json!({}))])
         .answering(PULL, &[dirty])
         .answering(
-            "GET https://api.github.com/repos/o/r/compare/b1...h7?per_page=1",
+            "GET https://api.github.com/repos/o/r/compare/b1...7777777777777777777777777777777777777777?per_page=1",
             &[answer(200, &json!({ "behind_by": 1 }))],
         );
     assert_eq!(

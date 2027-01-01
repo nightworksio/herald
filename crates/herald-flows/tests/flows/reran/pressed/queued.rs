@@ -71,7 +71,8 @@ fn read_as(permissions: &serde_json::Value, (head, author): (&str, &str)) -> Ans
         (
             crate::reran::PULL,
             200,
-            json!({ "state": "open", "head": { "sha": head }, "user": { "login": author } })
+            json!({ "number": 7, "title": "t", "html_url": "https://github.com/o/r/pull/7",
+                "created_at": "2026-11-01T10:00:00Z", "state": "open", "head": { "ref": "topic", "sha": head }, "user": { "login": author } })
                 .to_string(),
         ),
     ]
@@ -214,7 +215,8 @@ fn a_queue_press_on_a_pull_request_no_longer_open_records_nothing() {
     let config = queued_config("octocat", true);
     let store = held(&queuing(Verb::Queue));
     let mut closed = read_as(&maintainer(), ("h1", "author"));
-    closed[1].2 = json!({ "state": "closed", "head": { "sha": "h1" } }).to_string();
+    closed[1].2 = json!({ "number": 7, "title": "t", "html_url": "https://github.com/o/r/pull/7",
+                "created_at": "2026-11-01T10:00:00Z", "state": "closed", "head": { "ref": "topic", "sha": "h1" } }).to_string();
     let answer = pressed_through(&config, &store, Verb::Queue, closed);
     assert_eq!(
         answer.said,

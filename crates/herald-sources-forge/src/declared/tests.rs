@@ -1,6 +1,7 @@
 use herald_kinds::Permit;
 use herald_testing::unwritten;
 use herald_wire::github_app;
+use lunarlight_oauth::vendors::forge::Instance;
 
 use super::*;
 use crate::Forge;
@@ -12,13 +13,21 @@ fn paths(permits: &'static [Permit]) -> impl Iterator<Item = &'static str> {
         .map(|call| call.path)
 }
 
+/// Whether `path` is the one Lunarlight asks a forge for a device's codes at.
+fn device(path: &str) -> bool {
+    [Forge::GitHub, Forge::GitLab]
+        .into_iter()
+        .filter_map(|forge| Instance::public(forge.into()).device_authorization_url())
+        .any(|url| url.ends_with(path))
+}
+
 #[test]
 fn every_path_each_forge_declares_but_a_registry_s_is_in_its_code_or_the_wire() {
     let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let src = manifest.join("src");
     let wire = manifest.join("../herald-wire/src");
     for permits in [github::PERMITS, gitlab::PERMITS, forgejo::PERMITS] {
-        let forges = paths(permits).filter(|path| !path.starts_with("/v2/"));
+        let forges = paths(permits).filter(|path| !path.starts_with("/v2/") && !device(path));
         assert_eq!(
             unwritten(forges, &[&src, &wire]).unwrap(),
             Vec::<String>::new()

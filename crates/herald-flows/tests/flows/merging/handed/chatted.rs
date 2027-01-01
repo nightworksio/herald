@@ -17,7 +17,7 @@ pub(super) fn chat_mark(id: u64, into: bool) -> ChatMark {
         into,
         by: "w".to_owned(),
         at: gestured_at(),
-        head: Some("h7".to_owned()),
+        head: Some(HEAD.to_owned()),
         destination: "team".to_owned(),
         user: "U1".to_owned(),
     }

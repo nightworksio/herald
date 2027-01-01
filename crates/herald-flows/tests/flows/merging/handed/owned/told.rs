@@ -10,6 +10,7 @@ use serde_json::json;
 
 use super::{MERGE, PULL, after, answer, applied, github, key, left, open, reads, record};
 use crate::harness::{Failing, Fault, healthy};
+use crate::merging::handed::{HEAD, OTHER_HEAD};
 
 fn kept(store: &Failing) -> Option<Versioned<LeftRecord>> {
     pollster::block_on(store.inner.left_record(&key().pull())).unwrap()
@@ -17,7 +18,7 @@ fn kept(store: &Failing) -> Option<Versioned<LeftRecord>> {
 
 fn refusing() -> super::Forge {
     let refused = answer(405, &json!({ "message": "Base branch was modified" }));
-    github("h7", &[], 0).answering(MERGE, &[refused])
+    github(HEAD, &[], 0).answering(MERGE, &[refused])
 }
 
 #[test]
@@ -78,7 +79,7 @@ fn a_leaving_its_rows_could_not_be_told_of_is_said_and_written_by_the_next_run()
 
 #[test]
 fn a_head_moved_since_the_queue_s_read_is_kept_for_its_rows_or_said_untold() {
-    let probe = github("h7", &[], 0);
+    let probe = github(HEAD, &[], 0);
     applied("", (&healthy(), &probe), false);
     let pulls = reads(&probe, PULL);
     for (fault, acted) in [
@@ -86,7 +87,12 @@ fn a_head_moved_since_the_queue_s_read_is_kept_for_its_rows_or_said_untold() {
         (Fault::WritesLeft, Acted::Untold(Left::HeadMoved)),
         (Fault::ReadsLeft, Acted::Untold(Left::HeadMoved)),
     ] {
-        let forge = after(github("h7", &[], 0), PULL, (open("h7"), pulls), open("h9"));
+        let forge = after(
+            github(HEAD, &[], 0),
+            PULL,
+            (open(HEAD), pulls),
+            open(OTHER_HEAD),
+        );
         let mut store = healthy();
         store.fault = fault;
         assert_eq!(

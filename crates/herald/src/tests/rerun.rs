@@ -393,7 +393,7 @@ fn a_held_plan_is_printed_and_an_apply_tells_the_operator_where_to_sign_in() {
     ] });
     let jobs = json!({ "jobs": [{ "id": 420, "name": "test", "conclusion": "failure" }] });
     let device = json!({ "device_code": "device-value", "user_code": "WDJB-MJHT",
-        "verification_uri": "https://github.com/login/device", "interval": 1 });
+        "verification_uri": "https://github.com/login/device", "expires_in": 900, "interval": 1 });
     {
         let forge = &mut world.state.lock().unwrap().forge;
         for (path, body) in [

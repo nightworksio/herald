@@ -6,6 +6,9 @@ use super::*;
 use crate::options::GITLAB_APPROVE_SCOPE;
 use herald_kinds::{Approval, Approver as _};
 
+/// The head of the pull request approved.
+pub(super) const HEAD: &str = "abcabcabcabcabcabcabcabcabcabcabcabcabca";
+
 fn approver() -> ForgeRerunner {
     let github = github();
     ForgeRerunner {
@@ -20,7 +23,7 @@ fn approver() -> ForgeRerunner {
 }
 
 fn approving_installation(permissions: &Value) -> Value {
-    json!({ "app_id": 2, "app_slug": "herald-approves", "client_id": "Iv23liApproves",
+    json!({ "id": 91, "app_id": 2, "app_slug": "herald-approves", "client_id": "Iv23liApproves",
         "permissions": permissions })
 }
 
@@ -29,7 +32,7 @@ fn exactly() -> Value {
 }
 
 fn approving_app(permissions: &Value) -> Response {
-    ok(&json!({ "id": 2, "slug": "herald-approves", "permissions": permissions }))
+    ok(&json!({ "id": 2, "slug": "herald-approves", "name": "herald", "permissions": permissions }))
 }
 
 fn signed_in(token: &OperatorToken, answers: Vec<Response>) -> Result<String, Unpolled> {
@@ -44,8 +47,8 @@ fn an_approving_sign_in_stands_only_where_github_names_its_token_s_expiry() {
         user_code: "WDJB-MJHT".to_owned(),
         verification: "https://github.com/login/device".to_owned(),
         device_code: Secret::named("the device code", "device-value"),
-        interval: INTERVAL,
-        expires: EXPIRES,
+        interval: SignedDuration::from_secs(5),
+        expires: SignedDuration::from_mins(15),
     };
     for (approver, answer, said) in [
         (
@@ -79,7 +82,7 @@ fn an_approving_sign_in_stands_only_where_github_names_its_token_s_expiry() {
         assert_eq!(shown, said);
         let body = String::from_utf8(http.requests()[0].body.clone()).unwrap();
         let client = approver.signing.as_ref().unwrap().client_id.clone();
-        assert!(body.starts_with(&format!("client_id={client}&")), "{body}");
+        assert!(body.ends_with(&format!("&client_id={client}")), "{body}");
     }
 }
 
@@ -121,8 +124,10 @@ fn an_approving_token_is_an_app_s_user_token_whose_app_holds_the_two_permissions
             "the GitHub App the operator signed in through holds {contents: write",
         ),
         (
-            vec![installations(&[json!({ "app_id": 3, "app_slug": "other",
-                "client_id": "Iv23liOther", "permissions": exactly() })])],
+            vec![installations(&[
+                json!({ "id": 92, "app_id": 3, "app_slug": "other",
+                "client_id": "Iv23liOther", "permissions": exactly() }),
+            ])],
             FOREIGN_APP,
         ),
     ] {
@@ -139,7 +144,7 @@ fn an_approval_is_one_review_approving_the_post_s_head_with_the_person_s_token()
     let approval = Approval {
         repository: "o/r",
         number: 7,
-        head: "abc1234",
+        head: HEAD,
     };
     let http = ScriptedHttp::new(vec![ok(&json!({ "id": 1, "state": "APPROVED" }))]);
     pollster::block_on(approver().approved(&http, &app_user(), approval)).unwrap();
@@ -151,11 +156,13 @@ fn an_approval_is_one_review_approving_the_post_s_head_with_the_person_s_token()
         "https://api.github.com/repos/o/r/pulls/7/reviews"
     );
     let body: Value = serde_json::from_slice(&requests[0].body).unwrap();
-    assert_eq!(body, json!({ "event": "APPROVE", "commit_id": "abc1234" }));
+    assert_eq!(body, json!({ "event": "APPROVE", "commit_id": HEAD }));
     assert_eq!(
         bearer(&requests[0]).as_deref(),
         Some("Bearer ghu_operator-value")
     );
+    let odd = ScriptedHttp::new(vec![ok(&json!({ "state": "APPROVED" }))]);
+    pollster::block_on(approver().approved(&odd, &app_user(), approval)).unwrap();
     let refused = ScriptedHttp::new(vec![answer(
         422,
         &json!({ "message": "Can not approve your own pull request" }),
@@ -234,7 +241,7 @@ fn a_gitlab_approving_sign_in_asks_for_the_api_scope_and_stands_only_where_gitla
 {
     let http = ScriptedHttp::new(vec![ok(&json!({
         "device_code": "device-value", "user_code": "WDJB-MJHT",
-        "verification_uri": "https://gitlab.example/oauth/device" }))]);
+        "verification_uri": "https://gitlab.example/oauth/device", "expires_in": 900 }))]);
     pollster::block_on(gitlab_approver().device(&http)).unwrap();
     let requests = http.requests();
     assert_eq!(
@@ -249,8 +256,8 @@ fn a_gitlab_approving_sign_in_asks_for_the_api_scope_and_stands_only_where_gitla
         user_code: "WDJB-MJHT".to_owned(),
         verification: "https://gitlab.example/oauth/device".to_owned(),
         device_code: Secret::named("the device code", "device-value"),
-        interval: INTERVAL,
-        expires: EXPIRES,
+        interval: SignedDuration::from_secs(5),
+        expires: SignedDuration::from_mins(15),
     };
     let revoked = || ok(&json!({}));
     let unrevoked = || answer(400, &json!({}));
@@ -296,7 +303,7 @@ fn a_gitlab_approving_sign_in_asks_for_the_api_scope_and_stands_only_where_gitla
             );
             assert_eq!(
                 String::from_utf8(requests[1].body.clone()).unwrap(),
-                "client_id=gitlab-approves&token=person-value"
+                "token=person-value&client_id=gitlab-approves"
             );
         }
     }
@@ -307,7 +314,7 @@ fn a_gitlab_approving_token_holds_the_api_scope_alone() {
     let token = OperatorToken::new("person-value");
     let signed_in = |scope: Value| {
         let http = ScriptedHttp::new(vec![
-            ok(&json!({ "username": "maintainer" })),
+            ok(&json!({ "id": 42, "username": "maintainer" })),
             ok(&json!({ "scope": scope, "expires_in": 7200 })),
         ]);
         let named = pollster::block_on(gitlab_approver().operator((&http, &http), &token, None));
@@ -351,7 +358,7 @@ fn a_gitlab_approval_is_one_approve_call_at_the_post_s_head_with_the_person_s_to
     let approval = Approval {
         repository: "group/project",
         number: 7,
-        head: "abc1234",
+        head: HEAD,
     };
     let http = ScriptedHttp::new(vec![ok(&json!({ "id": 1, "approved": true }))]);
     pollster::block_on(gitlab_approver().approved(&http, &token, approval)).unwrap();
@@ -363,7 +370,7 @@ fn a_gitlab_approval_is_one_approve_call_at_the_post_s_head_with_the_person_s_to
         "https://gitlab.example/api/v4/projects/group%2Fproject/merge_requests/7/approve"
     );
     let body: Value = serde_json::from_slice(&requests[0].body).unwrap();
-    assert_eq!(body, json!({ "sha": "abc1234" }));
+    assert_eq!(body, json!({ "sha": HEAD }));
     assert_eq!(bearer(&requests[0]).as_deref(), Some("Bearer person-value"));
     let moved = ScriptedHttp::new(vec![answer(
         409,

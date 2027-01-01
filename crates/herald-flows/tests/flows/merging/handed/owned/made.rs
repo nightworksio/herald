@@ -12,24 +12,25 @@ use super::{
     applied, carried, commit, github, healthy, open, paused, reads, record, run_config, steps,
     taken, the_secrets,
 };
+use crate::merging::handed::{HEAD, NEW_HEAD, OTHER_HEAD};
 
 const SIGNED: (bool, &str) = (true, "noreply@github.com");
 
-/// What the read right after the update answers, how GitHub made `h8`,
+/// What the read right after the update answers, how GitHub made `8888…`,
 /// its parents, and what the case is named.
 type Unmade<'a> = (Response, (bool, &'a str), &'a [&'a str], &'a str);
 
-/// The run bringing `h7` up to date with `b1` under the queue's `extra`
+/// The run bringing `7777…` up to date with `b1` under the queue's `extra`
 /// settings, where the read of the pull request after the first `before`
-/// answers `then` and GitHub says it made `h8` as `made` with `parents`:
+/// answers `then` and GitHub says it made `8888…` as `made` with `parents`:
 /// each next step, the head recorded as made, and the forge it ran against.
 fn updated(
     (extra, before): (&str, usize),
     then: Response,
     (made, parents): ((bool, &str), &[&str]),
 ) -> (Vec<Next>, Option<String>, Forge) {
-    let (line, commit) = commit("h8", made, parents);
-    let forge = after(github("h7", &[], 2), PULL, (open("h7"), before), then)
+    let (line, commit) = commit(NEW_HEAD, made, parents);
+    let forge = after(github(HEAD, &[], 2), PULL, (open(HEAD), before), then)
         .answering(&line, &[answer(200, &commit)]);
     let store = healthy();
     let nexts = applied(extra, (&store, &forge), true);
@@ -70,10 +71,10 @@ fn read_after(pauses: usize) -> Vec<String> {
     lines
 }
 
-/// How often a run that brings `h7` up to date reads the pull request
+/// How often a run that brings `7777…` up to date reads the pull request
 /// before the read right after its update.
 fn pulls() -> usize {
-    let probe = github("h7", &[], 2);
+    let probe = github(HEAD, &[], 2);
     applied("", (&healthy(), &probe), true);
     let lines = probe.lines();
     let updated = lines.iter().take_while(|line| *line != UPDATE);
@@ -84,34 +85,39 @@ fn pulls() -> usize {
 fn a_branch_behind_is_brought_up_to_date_with_the_head_it_must_find_then_merged_on_the_forge_s_signed_merge()
  {
     let store = healthy();
-    let probe = github("h7", &[], 2);
+    let probe = github(HEAD, &[], 2);
     applied("", (&healthy(), &probe), true);
-    let (line, made) = commit("h8", SIGNED, &["h7", "b1"]);
+    let (line, made) = commit(NEW_HEAD, SIGNED, &[HEAD, "b1"]);
     let before = reads(&probe, PULL) - 1;
-    let forge = after(github("h7", &[], 2), PULL, (open("h7"), before), open("h8"))
-        .answering(&line, &[answer(200, &made)]);
+    let forge = after(
+        github(HEAD, &[], 2),
+        PULL,
+        (open(HEAD), before),
+        open(NEW_HEAD),
+    )
+    .answering(&line, &[answer(200, &made)]);
     assert_eq!(
         applied("", (&store, &forge), true),
         [Next::Acted(Acted::Stepped(StepKind::Update, Stepped::Took))]
     );
     assert_eq!(forge.carrying("write-value"), [UPDATE]);
-    assert_eq!(forge.bodies(UPDATE)[0]["expected_head_sha"], "h7");
+    assert_eq!(forge.bodies(UPDATE)[0]["expected_head_sha"], HEAD);
     assert_eq!(
         steps(&store),
         [(
             StepKind::Update,
-            "h7".to_owned(),
+            HEAD.to_owned(),
             "b1".to_owned(),
             true,
             Stepped::Took
         )]
     );
-    let forge = github("h8", &["h7"], 0).answering(&line, &[answer(200, &made)]);
+    let forge = github(NEW_HEAD, &[HEAD], 0).answering(&line, &[answer(200, &made)]);
     assert_eq!(
         applied("", (&store, &forge), true),
         [Next::Acted(Acted::Stepped(StepKind::Merge, Stepped::Took))]
     );
-    assert_eq!(forge.bodies(MERGE)[0]["sha"], "h8");
+    assert_eq!(forge.bodies(MERGE)[0]["sha"], NEW_HEAD);
 }
 
 #[test]
@@ -119,33 +125,33 @@ fn an_update_records_the_head_read_right_after_it_only_where_the_forge_made_it_f
  {
     let took = [Next::Acted(Acted::Stepped(StepKind::Update, Stepped::Took))];
     let right_after = ("", pulls() - 1);
-    let (nexts, made, _) = updated(right_after, open("h8"), (SIGNED, &["h7", "b1"]));
-    assert_eq!((nexts, made), (took.to_vec(), Some("h8".to_owned())));
+    let (nexts, made, _) = updated(right_after, open(NEW_HEAD), (SIGNED, &[HEAD, "b1"]));
+    assert_eq!((nexts, made), (took.to_vec(), Some(NEW_HEAD.to_owned())));
     let unmade: [Unmade; 6] = [
         (
-            open("h8"),
+            open(NEW_HEAD),
             (false, "noreply@github.com"),
-            &["h7", "b1"],
+            &[HEAD, "b1"],
             "unsigned",
         ),
         (
-            open("h8"),
+            open(NEW_HEAD),
             (true, "someone@example.com"),
-            &["h7", "b1"],
+            &[HEAD, "b1"],
             "another signer",
         ),
         (
-            open("h8"),
+            open(NEW_HEAD),
             SIGNED,
-            &["b1", "h7"],
+            &["b1", HEAD],
             "parents in the other order",
         ),
-        (open("h8"), SIGNED, &["h7", "b9"], "another base"),
-        (open("h7"), SIGNED, &["h7", "b1"], "the head not moved yet"),
+        (open(NEW_HEAD), SIGNED, &[HEAD, "b9"], "another base"),
+        (open(HEAD), SIGNED, &[HEAD, "b1"], "the head not moved yet"),
         (
             answer(500, &json!({})),
             SIGNED,
-            &["h7", "b1"],
+            &[HEAD, "b1"],
             "the head unread",
         ),
     ];
@@ -154,9 +160,13 @@ fn an_update_records_the_head_read_right_after_it_only_where_the_forge_made_it_f
         assert_eq!((nexts, made), (took.to_vec(), None), "{case}");
     }
     let never = "updated = \"never\"\n";
-    let (nexts, made, forge) = updated((never, right_after.1), open("h8"), (SIGNED, &["h7", "b1"]));
+    let (nexts, made, forge) = updated(
+        (never, right_after.1),
+        open(NEW_HEAD),
+        (SIGNED, &[HEAD, "b1"]),
+    );
     assert_eq!((nexts, made), (took.to_vec(), None));
-    let (line, _) = commit("h8", SIGNED, &[]);
+    let (line, _) = commit(NEW_HEAD, SIGNED, &[]);
     assert_eq!(
         (reads(&forge, PULL), reads(&forge, &line)),
         (right_after.1, 0)
@@ -169,7 +179,7 @@ fn an_update_whose_outcome_cannot_be_recorded_is_never_taken_again() {
         fault: Fault::SettlesNoAction,
         ..healthy()
     };
-    let forge = github("h7", &[], 2);
+    let forge = github(HEAD, &[], 2);
     assert_eq!(
         applied("", (&store, &forge), true),
         [Next::Acted(Acted::Unrecorded(
@@ -192,16 +202,16 @@ fn a_gesture_vouches_only_for_the_head_recorded_right_after_herald_s_update() {
     let recorded = |made: Option<&str>| {
         Some(Step {
             made: made.map(ToOwned::to_owned),
-            ..taken(StepKind::Update, ("h7", "b1"), true, Stepped::Took)
+            ..taken(StepKind::Update, (HEAD, "b1"), true, Stepped::Took)
         })
     };
-    let (nexts, _, _) = carried(recorded(Some("h8")), (SIGNED, &["h7", "b1"]), "");
+    let (nexts, _, _) = carried(recorded(Some(NEW_HEAD)), (SIGNED, &[HEAD, "b1"]), "");
     assert_eq!(
         nexts,
         [Next::Acted(Acted::Stepped(StepKind::Merge, Stepped::Took))]
     );
-    for made in [None, Some("h7"), Some("h9")] {
-        let (nexts, gone, writes) = carried(recorded(made), (SIGNED, &["h7", "b1"]), "");
+    for made in [None, Some(HEAD), Some(OTHER_HEAD)] {
+        let (nexts, gone, writes) = carried(recorded(made), (SIGNED, &[HEAD, "b1"]), "");
         assert_eq!(
             nexts,
             [Next::Acted(Acted::Left(Left::HeadMoved))],
@@ -219,26 +229,26 @@ fn a_gesture_vouches_only_for_the_head_recorded_right_after_herald_s_update() {
 fn a_head_the_update_moves_within_update_wait_is_read_again_until_it_moved_then_recorded_and_carried()
  {
     let took = [Next::Acted(Acted::Stepped(StepKind::Update, Stepped::Took))];
-    let (line, made) = commit("h8", SIGNED, &["h7", "b1"]);
+    let (line, made) = commit(NEW_HEAD, SIGNED, &[HEAD, "b1"]);
     let store = healthy();
     let forge = after(
-        github("h7", &[], 2),
+        github(HEAD, &[], 2),
         PULL,
-        (open("h7"), pulls() + 1),
-        open("h8"),
+        (open(HEAD), pulls() + 1),
+        open(NEW_HEAD),
     )
     .answering(&line, &[answer(200, &made)]);
     assert_eq!(applied("", (&store, &forge), true), took);
     let mut expected = read_after(2);
     expected.push(line.clone());
     assert_eq!(after_update(&forge), expected);
-    assert_eq!(made_in(&store), Some("h8".to_owned()));
-    let merging = github("h8", &["h7"], 0).answering(&line, &[answer(200, &made)]);
+    assert_eq!(made_in(&store), Some(NEW_HEAD.to_owned()));
+    let merging = github(NEW_HEAD, &[HEAD], 0).answering(&line, &[answer(200, &made)]);
     assert_eq!(
         applied("", (&store, &merging), true),
         [Next::Acted(Acted::Stepped(StepKind::Merge, Stepped::Took))]
     );
-    assert_eq!(merging.bodies(MERGE)[0]["sha"], "h8");
+    assert_eq!(merging.bodies(MERGE)[0]["sha"], NEW_HEAD);
 }
 
 #[test]
@@ -252,7 +262,7 @@ fn a_head_still_unmoved_once_update_wait_is_paused_through_records_none() {
         ("update_wait = \"1m\"\n", 30),
     ] {
         let store = healthy();
-        let forge = github("h7", &[], 2);
+        let forge = github(HEAD, &[], 2);
         assert_eq!(applied(extra, (&store, &forge), true), took, "{extra}");
         assert_eq!(after_update(&forge), read_after(pauses), "{extra}");
         assert_eq!(made_in(&store), None, "{extra}");
@@ -262,13 +272,13 @@ fn a_head_still_unmoved_once_update_wait_is_paused_through_records_none() {
 #[test]
 fn the_first_head_read_moved_is_proved_once_and_read_no_more_where_the_forge_did_not_make_it() {
     let took = [Next::Acted(Acted::Stepped(StepKind::Update, Stepped::Took))];
-    let (line, unmade) = commit("h8", SIGNED, &["h7", "b9"]);
+    let (line, unmade) = commit(NEW_HEAD, SIGNED, &[HEAD, "b9"]);
     let store = healthy();
     let forge = after(
-        github("h7", &[], 2),
+        github(HEAD, &[], 2),
         PULL,
-        (open("h7"), pulls()),
-        open("h8"),
+        (open(HEAD), pulls()),
+        open(NEW_HEAD),
     )
     .answering(&line, &[answer(200, &unmade)]);
     assert_eq!(applied("", (&store, &forge), true), took);
@@ -281,7 +291,7 @@ fn the_first_head_read_moved_is_proved_once_and_read_no_more_where_the_forge_did
 #[test]
 fn no_head_is_read_after_the_update_once_the_run_s_budget_is_out() {
     let took = [Next::Acted(Acted::Stepped(StepKind::Update, Stepped::Took))];
-    let probe = github("h7", &[], 2);
+    let probe = github(HEAD, &[], 2);
     applied("", (&healthy(), &probe), true);
     let updated_by = probe
         .lines()
@@ -293,7 +303,7 @@ fn no_head_is_read_after_the_update_once_the_run_s_budget_is_out() {
     once.push(paused(UPDATE_PAUSE.unsigned_abs()));
     for (reads, expected) in [(0, Vec::new()), (read_once().len(), once)] {
         let store = healthy();
-        let forge = github("h7", &[], 2);
+        let forge = github(HEAD, &[], 2);
         let requests = Requests {
             made: &forge.made,
             from: 0,

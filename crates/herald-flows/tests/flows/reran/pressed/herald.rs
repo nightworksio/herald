@@ -63,7 +63,7 @@ fn read_through(presser: u64, bot: u64) -> Vec<(&'static str, u16, String)> {
 /// presser's account and role.
 fn presser_through(presser: u64) -> Vec<(&'static str, u16, String)> {
     vec![
-        opened_at("h1"),
+        opened_at(HEAD),
         json_at(
             ACCOUNT,
             &json!([{ "id": 7, "username": "Ada", "name": "Ada L" }]),
@@ -165,20 +165,20 @@ fn a_source_approving_as_herald_with_no_bot_token_refuses_review_naming_the_fix(
 #[test]
 fn a_presser_or_bot_short_of_its_role_or_unknown_to_gitlab_approves_nothing() {
     let config = bot_config();
-    let unknown = vec![opened_at("h1"), json_at(ACCOUNT, &json!([]))];
+    let unknown = vec![opened_at(HEAD), json_at(ACCOUNT, &json!([]))];
     let unread_role = vec![
-        opened_at("h1"),
+        opened_at(HEAD),
         json_at(ACCOUNT, &json!([{ "id": 7, "username": "ada" }])),
         (PRESSER_ROLE, 500, "{}".to_owned()),
     ];
     let unread_bot = vec![
-        opened_at("h1"),
+        opened_at(HEAD),
         json_at(ACCOUNT, &json!([{ "id": 7, "username": "ada" }])),
         json_at(PRESSER_ROLE, &json!({ "access_level": 40 })),
         commits_by("Grace"),
         (BOT, 401, "{}".to_owned()),
     ];
-    let unread_account = vec![opened_at("h1"), (ACCOUNT, 500, "{}".to_owned())];
+    let unread_account = vec![opened_at(HEAD), (ACCOUNT, 500, "{}".to_owned())];
     let mut unread_approvals = read_through(40, 30);
     unread_approvals.push((APPROVALS, 503, "{}".to_owned()));
     let mut unnamed = approved_already(&[]);
@@ -188,7 +188,8 @@ fn a_presser_or_bot_short_of_its_role_or_unknown_to_gitlab_approves_nothing() {
     let authored = vec![(
         "https://gitlab.com/api/v4/projects/g%2Fopen/merge_requests/1",
         200,
-        json!({ "state": "opened", "sha": "h1", "author": { "username": "ada" } }).to_string(),
+        json!({ "iid": 7, "title": "t", "web_url": "https://gitlab.com/o/r/-/merge_requests/7",
+                "created_at": "2026-11-01T10:00:00Z", "state": "opened", "sha": HEAD, "author": { "username": "ada" } }).to_string(),
     )];
     for (answers, said, approves) in [
         (read_through(30, 30), "which you do not hold", false),
@@ -324,7 +325,9 @@ fn a_presser_who_added_a_commit_or_a_merge_request_of_unknown_author_or_commits_
     let authorless = vec![(
         "https://gitlab.com/api/v4/projects/g%2Fopen/merge_requests/1",
         200,
-        json!({ "state": "opened", "sha": "h1" }).to_string(),
+        json!({ "iid": 7, "title": "t", "web_url": "https://gitlab.com/o/r/-/merge_requests/7",
+                "created_at": "2026-11-01T10:00:00Z", "state": "opened", "sha": HEAD })
+        .to_string(),
     )];
     for (answers, said) in [
         (committed, "you added a commit"),

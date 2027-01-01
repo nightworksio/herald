@@ -48,7 +48,7 @@ pub(super) fn dequeued() -> Response {
 /// The forge with pull request 7 in its merge queue, `w`'s label taken off
 /// again by `m`, a writer.
 fn taken_back() -> Forge {
-    taken_back_read(&pull("h7", &[]))
+    taken_back_read(&pull(HEAD, &[]))
 }
 
 /// [`taken_back`], pull request 7 read again on its own as `fresh`.
@@ -56,7 +56,7 @@ fn taken_back_read(fresh: &Value) -> Forge {
     scripted()
         .answering(
             "GET https://api.github.com/repos/o/r/pulls?state=open&base=main&per_page=100&page=1",
-            &[answer(200, &json!([pull("h7", &[])]))],
+            &[answer(200, &json!([pull(HEAD, &[])]))],
         )
         .answering(PULL, &[answer(200, fresh)])
         .answering(EVENTS, &[events(&[labeled(), unlabeled()])])
@@ -178,7 +178,7 @@ fn a_pull_request_found_already_queued_is_recorded_with_no_call_and_a_cancel_tak
     let found = record(&store).unwrap().hand_off.unwrap();
     assert_eq!(
         (found.head.as_str(), found.outcome),
-        ("h7", HandedOff::FoundQueued)
+        (HEAD, HandedOff::FoundQueued)
     );
     let again = scripted().answering(QUEUED, &[queued(true)]);
     assert_eq!(
@@ -254,7 +254,7 @@ fn a_pull_request_herald_never_handed_over_is_left_in_the_forge_s_queue() {
         assert_eq!(taken_out(&store), []);
     }
     let store = healthy();
-    kept_seen(&store, "h7");
+    kept_seen(&store, HEAD);
     assert_eq!(undone(&store, &forge, true), []);
     assert_eq!(forge.carrying("write-value"), Vec::<String>::new());
     let unqueued = taken_back().answering(
@@ -384,7 +384,7 @@ fn what_changed_since_the_queue_s_read_takes_nothing_out() {
         (
             taken_back().answering(
                 PULL,
-                &[answer(200, &pull("h7", &[])), answer(404, &json!({}))],
+                &[answer(200, &pull(HEAD, &[])), answer(404, &json!({}))],
             ),
             UNTAKEN,
         ),
@@ -401,7 +401,7 @@ fn what_changed_since_the_queue_s_read_takes_nothing_out() {
     }
     let unread = taken_back().answering(
         PULL,
-        &[answer(200, &pull("h7", &[])), answer(500, &json!({}))],
+        &[answer(200, &pull(HEAD, &[])), answer(500, &json!({}))],
     );
     let store = healthy();
     kept(&store, HandedOff::Queued);
@@ -511,7 +511,7 @@ fn a_lost_or_refused_answer_is_read_back_and_a_new_cancel_asks_again() {
         (
             (refused.clone(), queued(true)),
             Undo::Took(TookOut::Declined(
-                "GitHub refused it: not queued, [the write credential]".to_owned(),
+                "the forge refused it: not queued, [the write credential]".to_owned(),
             )),
             TakenOut::Refused,
         ),
@@ -568,9 +568,9 @@ fn a_gesture_made_again_after_a_cancel_is_another_record_and_is_handed_over_agai
     let regestured = taken_back()
         .answering(
             "GET https://api.github.com/repos/o/r/pulls?state=open&base=main&per_page=100&page=1",
-            &[answer(200, &json!([pull("h7", &["herald:merge"])]))],
+            &[answer(200, &json!([pull(HEAD, &["herald:merge"])]))],
         )
-        .answering(PULL, &[answer(200, &pull("h7", &["herald:merge"]))])
+        .answering(PULL, &[answer(200, &pull(HEAD, &["herald:merge"]))])
         .answering(
             EVENTS,
             &[events(&[labeled(), unlabeled(), mark("labeled", Some(503), Some("w"), "11:45")])],
@@ -616,18 +616,22 @@ fn a_queue_that_takes_no_step_takes_nothing_out() {
 
 #[test]
 fn a_take_out_that_cannot_be_made_or_whose_app_token_was_never_minted_is_recorded_unsent() {
-    let mut nameless = pull("h7", &[]);
-    nameless["node_id"] = Value::Null;
     let store = healthy();
     kept(&store, HandedOff::Queued);
-    let forge = taken_back_read(&nameless);
-    let unsent = undone(&store, &forge, true);
+    let forge = taken_back();
+    let read = run_read(
+        QUEUE,
+        (&store, &forge, &uncarried()),
+        (true, Budget::UNBOUNDED),
+    );
+    let Cancels::Read(cancels) = read.cancels else {
+        panic!("unread");
+    };
     assert!(
-        matches!(&unsent[..], [Undo::Uncarried(why)] if why.contains("taken out of the merge queue")),
-        "{unsent:?}"
+        matches!(&cancels[0].next, Undo::Uncarried(why) if why.starts_with("the pull request could not be read: ")),
+        "{cancels:?}"
     );
     assert_eq!(taken_out(&store)[0].outcome, TakenOut::Unsent);
-    assert_eq!(dequeues(&forge), 0);
     let app = "[github_apps.merger]\nclient_id = \"Iv23liMerger\"\nprivate_key = { secret = \"HERALD_MERGER_KEY\" }\n";
     let as_app = format!("{QUEUE}{app}").replace(
         "write = { token = { secret = \"HERALD_MERGE\" } }",

@@ -3,77 +3,39 @@
 
 use herald_core::Permission;
 use herald_kinds::{Granted, Unpolled};
-use herald_ports::{Answered as _, Answering as _, OperatorToken};
-use lunarlight_http::{DynHttp, Response};
-use serde::Deserialize;
+use herald_ports::OperatorToken;
+use lunarlight_forge::{AccessLevel, run};
+use lunarlight_http::DynHttp;
 
-use super::{Access, ForgeRerunner};
-use crate::Forge;
+use super::ForgeRerunner;
+use crate::asked::polled;
+use crate::forge::Token;
+use crate::roles::role_of;
 
 /// What the role is read as where it cannot be.
-const WHAT: &str = "the operator's role on the repository";
-
-#[derive(Deserialize)]
-struct GithubRepository {
-    permissions: Option<crate::roles::GithubPermissions>,
-}
-
-#[derive(Deserialize, Default)]
-struct GitlabPermissions {
-    project_access: Option<Access>,
-    group_access: Option<Access>,
-}
-
-#[derive(Deserialize)]
-struct GitlabProject {
-    #[serde(default)]
-    permissions: GitlabPermissions,
-}
+pub(super) const WHAT: &str = "the operator's role on the repository";
 
 impl ForgeRerunner {
-    /// What the forge answers, asked through `api` with `token`, of
-    /// `repository` and the role the token's holder holds on it.
-    pub(super) async fn role_asked(
+    /// What the holder of `token` may do on `repository`, asked through
+    /// `api` with it: none where the forge has no such repository, or shows
+    /// them none.
+    pub(super) async fn held_on(
         &self,
         api: &dyn DynHttp,
         token: &OperatorToken,
         repository: &str,
-    ) -> Result<Response, Unpolled> {
-        let request = self.operators(self.base(repository)?, token);
-        api.answer(request).await.map_err(Unpolled::unreachable)
+    ) -> Result<Option<AccessLevel>, Unpolled> {
+        let token = Token::Named(token.sent());
+        let asked = polled(WHAT, self.repository(repository, Some(&token)))?.own_access();
+        polled(WHAT, run(asked, api).await)
     }
+}
 
-    /// Whether the role `answer` names holds `least` or above.
-    pub(super) fn role(&self, answer: &Response, least: Permission) -> Result<Granted, Unpolled> {
-        crate::limited::checked(self.forge, WHAT, answer)?;
-        if self.forge == Forge::GitLab {
-            let project: GitlabProject = herald_wire::read(WHAT, self.parse, answer.whole())
-                .map_err(Unpolled::unreadable)?;
-            let held = [
-                project.permissions.project_access,
-                project.permissions.group_access,
-            ]
-            .into_iter()
-            .flatten()
-            .map(|access| access.access_level)
-            .max()
-            .unwrap_or_default();
-            let enough = crate::roles::gitlab_role(held).is_some_and(|role| role >= least);
-            return Ok(if enough {
-                Granted::Enough
-            } else {
-                Granted::Short(format!("access level {held}"))
-            });
-        }
-        let repository: GithubRepository =
-            herald_wire::read(WHAT, self.parse, answer.whole()).map_err(Unpolled::unreadable)?;
-        let Some(named) = repository.permissions.unwrap_or_default().role() else {
-            return Ok(Granted::Short("read or none".to_owned()));
-        };
-        Ok(if named >= least {
-            Granted::Enough
-        } else {
-            Granted::Short(named.name().to_owned())
-        })
+/// Whether `level` is the role `least` or above.
+pub(super) fn granted(level: AccessLevel, least: Permission) -> Granted {
+    if role_of(level).is_some_and(|role| role >= least) {
+        Granted::Enough
+    } else {
+        Granted::Short(level.name().to_owned())
     }
 }

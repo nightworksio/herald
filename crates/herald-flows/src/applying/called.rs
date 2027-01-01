@@ -4,11 +4,11 @@
 //! App's token is minted only after all of them (ADR-0068).
 
 use herald_core::{Reran, Rerun, RerunRecord, RunKey};
-use herald_kinds::{Granted, OpenPull, RunNow};
-use herald_ports::{Actions, OperatorToken, Store, Unread, Version, Written};
+use herald_kinds::{Called, Granted, OpenPull, RunNow};
+use herald_ports::{Actions, OperatorToken, Store, Version, Written};
 use lunarlight_clock::Clock;
 use lunarlight_crypto::Signer;
-use lunarlight_http::{DynHttp, Http, Response};
+use lunarlight_http::{DynHttp, Http};
 
 use super::Planned;
 use super::signing::said;
@@ -81,22 +81,6 @@ impl Applied {
     /// `planned`'s job `rerun`, not asked for, as `reason` says.
     pub(super) fn refused(planned: &Planned, rerun: &Rerun, reason: &str) -> Self {
         Self::of(planned, rerun, Done::Refused(reason.to_owned()))
-    }
-}
-
-/// What the forge's answer to the call says: re-run, refused outright, or
-/// lost, in which case the run is read back.
-fn answered(answer: &Result<Response, Unread>) -> Option<Reran> {
-    match answer {
-        Ok(response) if response.succeeded() => Some(Reran::Rerun),
-        Ok(response)
-            if (400..500).contains(&response.status) && !matches!(response.status, 408 | 429) =>
-        {
-            Some(Reran::Refused {
-                status: response.status,
-            })
-        }
-        _ => None,
     }
 }
 
@@ -269,12 +253,11 @@ pub(super) async fn called<S: Store, C: Clock, G: Signer, H: Http, A: Actions>(
         .await;
     action.outcome = match answer.as_ref().ok().filter(|_| !written.unsent()) {
         None => Reran::Unsent,
-        Some(answer) => match answered(answer) {
-            Some(outcome) => outcome,
-            None => match signed.rerunner.run(api, (repository, rerun)).await {
-                Ok(after) if after.reruns > before.reruns || !after.failed => Reran::Rerun,
-                _ => Reran::Unsettled,
-            },
+        Some(Called::Took) => Reran::Rerun,
+        Some(Called::Refused(status)) => Reran::Refused { status: *status },
+        Some(Called::Lost) => match signed.rerunner.run(api, (repository, rerun)).await {
+            Ok(after) if after.reruns > before.reruns || !after.failed => Reran::Rerun,
+            _ => Reran::Unsettled,
         },
     };
     let done = match action.outcome {

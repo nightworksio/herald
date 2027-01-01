@@ -23,6 +23,8 @@ use super::{Answers, CALL, DEVICE, REPOSITORY, SIGNED, checked, planned, scripte
 use crate::boards::flaky;
 use crate::harness::{Failing, Fault, NOON, Script, healthy};
 
+/// The head of a request a Review press approves, a whole commit id.
+const HEAD: &str = "1111111111111111111111111111111111111111";
 const TEAM: &str = "T0123456789";
 const CHANNEL: &str = "C0123456789";
 const POSTED: &str = "1793448000.000100";

@@ -4,7 +4,6 @@
 //! repository for them (ADR-0099 decision 6).
 
 use herald_core::Permission;
-use herald_core::status::NOT_FOUND;
 use herald_kinds::{Granted, Unpolled, Viewer};
 use herald_ports::{Boxed, OperatorToken};
 use lunarlight_http::DynHttp;
@@ -14,6 +13,7 @@ use lunarlight_secret::Secret;
 use lunarlight_signin::Provider;
 
 use super::ForgeRerunner;
+use super::role::granted;
 
 impl Viewer for ForgeRerunner {
     fn host(&self) -> String {
@@ -53,11 +53,8 @@ impl Viewer for ForgeRerunner {
         repository: &'a str,
     ) -> Boxed<'a, Result<bool, Unpolled>> {
         Box::pin(async move {
-            let answer = self.role_asked(api, token, repository).await?;
-            if answer.status == NOT_FOUND {
-                return Ok(false);
-            }
-            Ok(self.role(&answer, Permission::Admin)? == Granted::Enough)
+            let held = self.held_on(api, token, repository).await?;
+            Ok(held.is_some_and(|level| granted(level, Permission::Admin) == Granted::Enough))
         })
     }
 }

@@ -37,6 +37,21 @@ method = "squash"
 write = { token = { secret = "HERALD_MERGE" } }
 "#;
 
+/// The secrets of [`QUEUE`], its write credential one no header carries.
+fn uncarried() -> FakeSecrets {
+    secrets()
+        .with("HERALD_READ", "read-value")
+        .with("HERALD_MERGE", "write\nvalue")
+}
+
+/// The head a push replaced.
+const PUSHED_OVER: &str = "6666666666666666666666666666666666666666";
+/// The head of the pull request.
+const HEAD: &str = "7777777777777777777777777777777777777777";
+/// The head after another push, or after an update.
+const NEW_HEAD: &str = "8888888888888888888888888888888888888888";
+/// A head of neither.
+const OTHER_HEAD: &str = "9999999999999999999999999999999999999999";
 const GITHUB_API: &str = "https://api.github.com";
 const GRAPHQL: &str = "POST https://api.github.com/graphql";
 const IN_QUEUE: &str = "POST https://api.github.com/graphql mergeQueue";
@@ -197,8 +212,8 @@ fn enqueued() -> Response {
     Response::new(200, Headers::new(), ENQUEUED.as_bytes().to_vec())
 }
 
-/// The forge with pull request 7, head `h7`, queued by `w`'s label after
-/// a push from `h6`, on a branch with a merge queue.
+/// The forge with pull request 7, head `7777…`, queued by `w`'s label after
+/// a push from `6666…`, on a branch with a merge queue.
 fn scripted() -> Forge {
     Forge::default()
         .answering("GET https://api.github.com/repos/o/r", &[answer(200, &json!({ "private": false }))])
@@ -212,14 +227,14 @@ fn scripted() -> Forge {
         )
         .answering(
             "GET https://api.github.com/repos/o/r/pulls?state=open&base=main&per_page=100&page=1",
-            &[answer(200, &json!([pull("h7", &["herald:merge"])]))],
+            &[answer(200, &json!([pull(HEAD, &["herald:merge"])]))],
         )
-        .answering(PULL, &[answer(200, &pull("h7", &["herald:merge"]))])
+        .answering(PULL, &[answer(200, &pull(HEAD, &["herald:merge"]))])
         .answering(EVENTS, &[answer(200, &json!([labeled()]))])
         .answering(PERMISSION, &[writer(true)])
         .answering(
             "GET https://api.github.com/repos/fork/r/activity?ref=refs%2Fheads%2Ftopic&direction=desc&per_page=100",
-            &[answer(200, &json!([{ "before": "h6", "timestamp": "2026-11-01T10:00:00Z", "activity_type": "push" }]))],
+            &[answer(200, &json!([{ "before": PUSHED_OVER, "timestamp": "2026-11-01T10:00:00Z", "activity_type": "push" }]))],
         )
         .answering(QUEUED, &[queued(false)])
         .answering(GRAPHQL, &[enqueued()])
@@ -388,7 +403,7 @@ fn a_pull_request_due_is_handed_over_once_with_the_write_credential_alone() {
     assert!(asked < called, "{sent:?}");
     assert_eq!(
         forge.bodies(GRAPHQL)[0]["variables"],
-        json!({ "id": "PR_7", "head": "h7" })
+        json!({ "id": "PR_7", "head": HEAD })
     );
     let lines = forge.lines();
     let call = lines.iter().position(|line| line == GRAPHQL).unwrap();
@@ -401,7 +416,7 @@ fn a_pull_request_due_is_handed_over_once_with_the_write_credential_alone() {
     assert_eq!(
         record(&store).unwrap().hand_off,
         Some(HandOff {
-            head: "h7".to_owned(),
+            head: HEAD.to_owned(),
             base: "b1".to_owned(),
             credential: "HERALD_MERGE".to_owned(),
             at: NOON,
@@ -449,7 +464,7 @@ fn the_dry_run_and_every_read_path_need_no_write_credential_and_never_send_it() 
 
 #[test]
 fn a_head_moved_a_role_lost_or_a_cancel_since_the_queue_s_read_hands_nothing_over() {
-    let moved = scripted().answering(PULL, &[answer(200, &pull("h8", &["herald:merge"]))]);
+    let moved = scripted().answering(PULL, &[answer(200, &pull(NEW_HEAD, &["herald:merge"]))]);
     let unroled = scripted().answering(PERMISSION, &[writer(true), writer(false)]);
     let cancelled = scripted().answering(
         EVENTS,
@@ -489,8 +504,8 @@ fn a_forge_refusal_is_recorded_as_head_moved_where_the_head_read_back_moved() {
         &json!({ "errors": [{ "message": "Expected head oid does not match" }] }),
     );
     let pulls = [
-        answer(200, &pull("h7", &["herald:merge"])),
-        answer(200, &pull("h8", &["herald:merge"])),
+        answer(200, &pull(HEAD, &["herald:merge"])),
+        answer(200, &pull(NEW_HEAD, &["herald:merge"])),
     ];
     let moved = scripted()
         .answering(GRAPHQL, std::slice::from_ref(&refused))
@@ -509,7 +524,7 @@ fn a_forge_refusal_is_recorded_as_head_moved_where_the_head_read_back_moved() {
     assert_eq!(
         run("", (&store, &stood, &the_secrets()), true),
         [Next::Took(Took::Declined(
-            "GitHub refused it: Expected head oid does not match".to_owned()
+            "the forge refused it: Expected head oid does not match".to_owned()
         ))]
     );
     assert_eq!(
@@ -595,10 +610,10 @@ fn kept(store: &Failing, outcome: HandedOff) {
         by: "w".to_owned(),
         at: gestured_at(),
         queue: "app".to_owned(),
-        seen: "h7".to_owned(),
+        seen: HEAD.to_owned(),
         seen_at: NOON,
         hand_off: Some(HandOff {
-            head: "h7".to_owned(),
+            head: HEAD.to_owned(),
             base: "b1".to_owned(),
             credential: "HERALD_MERGE".to_owned(),
             at: NOON,
@@ -710,9 +725,9 @@ fn a_seen_head_is_recorded_by_the_first_apply_and_vouches_from_then_on() {
         [Next::Took(Took::Queued)]
     );
     let kept = record(&store).unwrap();
-    assert_eq!((kept.seen.as_str(), kept.seen_at), ("h7", NOON));
+    assert_eq!((kept.seen.as_str(), kept.seen_at), (HEAD, NOON));
     let store = healthy();
-    kept_seen(&store, "h6");
+    kept_seen(&store, PUSHED_OVER);
     let moved = scripted();
     assert_eq!(
         run(
@@ -885,13 +900,11 @@ fn a_gesture_the_forge_names_no_id_for_is_never_handed_over() {
 
 #[test]
 fn a_call_that_cannot_be_made_or_an_app_token_never_minted_is_recorded_unsent() {
-    let mut nameless = pull("h7", &["herald:merge"]);
-    nameless["node_id"] = Value::Null;
-    let forge = scripted().answering(PULL, &[answer(200, &nameless)]);
+    let forge = scripted();
     let store = healthy();
-    let refused = run("", (&store, &forge, &the_secrets()), true);
+    let refused = run("", (&store, &forge, &uncarried()), true);
     assert!(
-        matches!(&refused[..], [Next::Took(Took::Refused(why))] if why.contains("no node id")),
+        matches!(&refused[..], [Next::Took(Took::Refused(why))] if why.starts_with("the pull request could not be read: ")),
         "{refused:?}"
     );
     assert_eq!(
@@ -921,13 +934,13 @@ fn a_call_that_cannot_be_made_or_an_app_token_never_minted_is_recorded_unsent() 
 
 #[test]
 fn an_entry_not_due_passes_by_the_hand_off_untouched() {
-    let mut draft = pull("h8", &["herald:merge"]);
+    let mut draft = pull(NEW_HEAD, &["herald:merge"]);
     draft["number"] = json!(8);
     draft["draft"] = json!(true);
     let forge = scripted()
         .answering(
             "GET https://api.github.com/repos/o/r/pulls?state=open&base=main&per_page=100&page=1",
-            &[answer(200, &json!([pull("h7", &["herald:merge"]), draft]))],
+            &[answer(200, &json!([pull(HEAD, &["herald:merge"]), draft]))],
         )
         .answering(
             "GET https://api.github.com/repos/o/r/issues/8/events?per_page=100&page=1",

@@ -336,24 +336,6 @@ impl Checked<'_> {
         .at_most(self.origin.reading.parse);
         authorized(self.origin.forge, request, token)
     }
-
-    /// The request sending `body` as JSON to `path` under the repository
-    /// with `method`, carrying `token`.
-    pub(crate) fn sent(
-        &self,
-        method: Method,
-        path: &str,
-        body: &serde_json::Value,
-        token: &Token,
-    ) -> Request {
-        let request = crate::graphql::sent(
-            method,
-            &format!("{}{path}", self.base),
-            body,
-            self.origin.reading.parse,
-        );
-        authorized(self.origin.forge, request, Some(token))
-    }
 }
 
 impl Origin {
@@ -514,6 +496,11 @@ impl Origin {
         limits: Limits,
     ) -> Result<lunarlight_forge::Repository, Error> {
         at(self.forge, &self.api, token, limits)?.repository(&self.repository)
+    }
+
+    /// The repository, written to with `token` through Lunarlight's client.
+    pub(crate) fn written(&self, token: &Token) -> Result<lunarlight_forge::Repository, Error> {
+        self.within(Some(token), Limits::new().answer(self.reading.parse))
     }
 }
 

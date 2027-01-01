@@ -138,7 +138,7 @@ fn the_operator_stores_a_person_s_approve_token_from_standard_input_and_is_told_
     );
     answered(
         "/personal_access_tokens/self",
-        serde_json::json!({ "active": true, "expires_at": "2027-06-30", "user_id": 42 }),
+        serde_json::json!({ "name": "approve", "scopes": [], "active": true, "expires_at": "2027-06-30", "user_id": 42 }),
     );
     let mut expiring = setup(&TOKENED.replace(
         "approve_token = { key = { secret = \"HERALD_APPROVE_KEY\" } }",

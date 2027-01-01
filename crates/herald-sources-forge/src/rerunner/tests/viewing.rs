@@ -165,3 +165,16 @@ fn a_press_still_reads_a_repository_the_forge_finds_none_of_as_a_failed_read() {
     let granted = rerunner.granted(&http, &token, ("o/r", Permission::Write));
     assert!(pollster::block_on(granted).is_err());
 }
+
+#[test]
+fn a_gitlab_job_counts_only_the_retried_jobs_of_its_own_name() {
+    let found =
+        json!({ "name": "test", "status": "failed", "pipeline": { "id": 7, "sha": "abc" } });
+    let others = ok(&json!([
+        { "id": 71, "status": "failed", "name": "lint", "retried": true },
+        { "id": 72, "status": "failed", "name": "test" }
+    ]));
+    let http = ScriptedHttp::new(vec![ran(&found), others]);
+    let run = pollster::block_on(gitlab().run(&http, ("g/p", &job("7", "70")))).unwrap();
+    assert_eq!(run.reruns, 0);
+}

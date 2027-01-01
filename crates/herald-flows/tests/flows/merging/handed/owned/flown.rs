@@ -13,6 +13,7 @@ use super::{
     Failing, Fault, GITHUB_API, MERGE, applied, github, healthy, kept_step, key, left, steps, taken,
 };
 use crate::harness::NOON;
+use crate::merging::handed::{HEAD, NEW_HEAD};
 
 /// The branch `main` of `o/r` on GitHub.
 fn branch() -> FlightKey {
@@ -52,7 +53,7 @@ fn kept(store: &Failing) -> Flight {
 fn another_pull_request_s_unended_lease_on_the_branch_keeps_the_next_from_its_step() {
     let store = healthy();
     let held = flying(&store, SignedDuration::from_mins(1));
-    let forge = github("h7", &[], 0);
+    let forge = github(HEAD, &[], 0);
     assert_eq!(
         applied("", (&store, &forge), true),
         [Next::Acted(Acted::Unsent(
@@ -81,7 +82,7 @@ fn a_lease_ended_or_released_is_taken_over_and_the_step_releases_its_own_once_se
     for holding in [released as fn(&Failing), ended] {
         let store = healthy();
         holding(&store);
-        let forge = github("h7", &[], 0);
+        let forge = github(HEAD, &[], 0);
         assert_eq!(
             applied("", (&store, &forge), true),
             [Next::Acted(Acted::Stepped(StepKind::Merge, Stepped::Took))]
@@ -96,7 +97,7 @@ fn a_lease_ended_or_released_is_taken_over_and_the_step_releases_its_own_once_se
 fn a_branch_whose_record_could_not_be_read_or_another_run_wrote_first_takes_no_step() {
     for fault in [Fault::ReadsFlight, Fault::FlightConflicts] {
         let store = Failing { fault, ..healthy() };
-        let forge = github("h7", &[], 0);
+        let forge = github(HEAD, &[], 0);
         assert_eq!(
             applied("", (&store, &forge), true),
             [Next::Acted(Acted::Unsent(
@@ -111,9 +112,9 @@ fn a_branch_whose_record_could_not_be_read_or_another_run_wrote_first_takes_no_s
 #[test]
 fn a_head_moved_while_its_own_update_s_end_is_unknown_holds_the_pull_request_in_the_queue() {
     let store = healthy();
-    let step = taken(StepKind::Update, ("h7", "b1"), true, Stepped::Calling);
+    let step = taken(StepKind::Update, (HEAD, "b1"), true, Stepped::Calling);
     kept_step(&store, step.clone());
-    let forge = github("h8", &["h7"], 0);
+    let forge = github(NEW_HEAD, &[HEAD], 0);
     assert_eq!(applied("", (&store, &forge), true), [Next::Held(step)]);
     assert_eq!(left(&store), None);
 }

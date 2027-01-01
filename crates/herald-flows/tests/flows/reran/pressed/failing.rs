@@ -365,7 +365,11 @@ fn a_sign_in_whose_token_cannot_be_revoked_says_so_for_the_log() {
             200,
             json!({ "access_token": "operator-value" }).to_string(),
         ),
-        (USER, 200, json!({ "username": "maintainer" }).to_string()),
+        (
+            USER,
+            200,
+            json!({ "id": 42, "username": "maintainer" }).to_string(),
+        ),
         (INFO, 200, json!({ "scope": ["read_api"] }).to_string()),
         (REVOKE, 500, String::new()),
     ]]);

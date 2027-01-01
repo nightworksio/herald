@@ -6,9 +6,9 @@
 use std::fmt;
 
 use herald_core::{Address, Permission, Rerun, SecretRef};
-use herald_ports::{Boxed, OperatorToken, Unread};
+use herald_ports::{Boxed, OperatorToken};
 use jiff::SignedDuration;
-use lunarlight_http::{DynHttp, Response};
+use lunarlight_http::DynHttp;
 use lunarlight_secret::Secret;
 
 use crate::Credential;
@@ -236,15 +236,27 @@ pub trait Rerunner: SignsIn {
         job: (&'a str, &'a Rerun),
     ) -> Boxed<'a, Result<RunNow, Unpolled>>;
 
-    /// The answer to the call re-running the planned job `rerun` of
-    /// `repository` alone, made through `write`, which reaches the
-    /// source's API alone, with the write credential `credential`.
+    /// What the forge answers the call re-running the planned job `rerun`
+    /// of `repository` alone, made through `write`, which reaches the
+    /// source's API alone, with the write credential `credential`; or why
+    /// nothing was sent.
     fn rerun<'a>(
         &'a self,
         write: &'a dyn DynHttp,
         credential: Credential,
         job: (&'a str, &'a Rerun),
-    ) -> Boxed<'a, Result<Result<Response, Unread>, Unpolled>>;
+    ) -> Boxed<'a, Result<Called, Unpolled>>;
+}
+
+/// What the forge answered the call re-running a job.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Called {
+    /// It took it.
+    Took,
+    /// It refused outright, with this status.
+    Refused(u16),
+    /// Its answer says neither, or was lost.
+    Lost,
 }
 
 /// The one approval a person signed in through a source's approving App or
