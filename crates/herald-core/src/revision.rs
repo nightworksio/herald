@@ -12,18 +12,10 @@ use crate::key::digest;
 use crate::ledger::{Entry, State, Step};
 use crate::route::Delivery;
 use crate::signal::Signal;
-use crate::status;
 
 /// Why a part of a post cannot be edited or deleted: its message is not
 /// recorded.
 pub const NO_PART: Declined = Declined::Missing("the message of the part");
-
-/// Whether `step`, answered `status`, found its message already gone: a
-/// deletion answered not found or gone, which leaves what it would.
-#[must_use]
-pub const fn already_deleted(step: &Step, status: u16) -> bool {
-    matches!(step, Step::Delete(_)) && matches!(status, status::NOT_FOUND | status::GONE)
-}
 
 /// What an announcement shows: the signal of the event it announced, a
 /// digest of what the route rendered of it, and when a deployment it shows

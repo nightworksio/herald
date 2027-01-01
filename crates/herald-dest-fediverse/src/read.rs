@@ -1,10 +1,12 @@
+use herald_chat::sent;
 use herald_core::{Facts, Sent, Waits};
-use herald_ports::{Answered as _, signed};
-use jiff::Timestamp;
+use herald_ports::Answered as _;
+use lunarlight_chat::Target;
 use lunarlight_http::Response;
 use serde_json::Value;
 
-use crate::mastodon::PLATFORM;
+/// What is said when the server names no account for the token.
+pub(crate) const UNNAMED: &str = "Mastodon did not say which account the token is";
 
 pub(crate) fn text(value: &Value, field: &str) -> Option<String> {
     value
@@ -19,24 +21,13 @@ pub(crate) fn json(response: &Response) -> Value {
     serde_json::from_slice(response.whole()).unwrap_or(Value::Null)
 }
 
-/// What a failed response means: when to ask again, or why the server
-/// refused.
-pub(crate) fn failure(response: &Response, waits: Waits) -> Option<Sent> {
-    let reset = response
-        .headers
-        .get("x-ratelimit-reset")
-        .and_then(|reset| reset.expose().trim().parse::<Timestamp>().ok())
-        .and_then(|reset| response.until(reset))
-        .and_then(signed);
-    let named = response.waited().or(reset);
-    response.failure(waits, named, PLATFORM, || {
-        text(&json(response), "error").unwrap_or_default()
-    })
-}
-
-pub(crate) fn read(response: &Response, waits: Waits) -> Sent {
-    if let Some(sent) = failure(response, waits) {
-        return sent;
+/// What the server's `response` to a status posted or edited through
+/// `target` says landed. The id and the page it gives are kept as it writes
+/// them, so a status it took is never read as refused for how its id is
+/// shaped.
+pub(crate) fn read(target: &Target, response: &Response, waits: Waits) -> Sent {
+    if let Err(refused) = target.read(response) {
+        return sent(Err(refused), waits);
     }
     let body = json(response);
     text(&body, "id").map_or_else(

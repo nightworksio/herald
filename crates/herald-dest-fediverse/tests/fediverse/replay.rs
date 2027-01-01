@@ -116,7 +116,7 @@ fn a_reply_follows_the_status_before_it_and_waits_for_it() {
     assert_eq!(key, Some(format!("{}.2", announcement().key)));
     assert_eq!(
         mastodon.request(&Step::Chunk(2), &announcement(), &posted()),
-        Err(herald_core::Declined::Missing("the status before it"))
+        Err(herald_core::Declined::Missing("the status before it").into())
     );
     assert_eq!(
         mastodon.request(
@@ -124,7 +124,7 @@ fn a_reply_follows_the_status_before_it_and_waits_for_it() {
             &announcement(),
             &Entry::new(announcement().key)
         ),
-        Err(herald_core::Declined::Missing("the announcement's status"))
+        Err(herald_core::Declined::Missing("the announcement's status").into())
     );
     assert_eq!(
         herald_core::Declined::Missing("the status before it").to_string(),

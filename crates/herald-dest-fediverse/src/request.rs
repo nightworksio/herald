@@ -1,12 +1,17 @@
+use herald_chat::Untaken;
 use herald_core::itself::USER_AGENT;
 use herald_core::media;
 use herald_core::{Announcement, Declined, Entry, NO_PART, Step};
 use herald_ports::Asking as _;
+use lunarlight_chat::{Posted, Target, Vendor};
 use lunarlight_http::{Method, Request};
 use lunarlight_secret::SecretText;
 use serde_json::{Map, Value, json};
 
 use crate::mastodon::{Mastodon, PLATFORM};
+
+/// Where the server takes a status.
+const STATUSES: &str = "/api/v1/statuses";
 
 /// Why Mastodon cannot take a step.
 pub(crate) const fn cannot(what: &'static str) -> Declined {
@@ -16,15 +21,15 @@ pub(crate) const fn cannot(what: &'static str) -> Declined {
     }
 }
 
-pub(crate) fn get(mastodon: &Mastodon, path: &str) -> Request {
-    let url = format!("{}{path}", mastodon.server);
-    authorised(Request::new(Method::Get, SecretText::plain(url)), mastodon)
-}
-
-fn authorised(request: Request, mastodon: &Mastodon) -> Request {
-    request
+/// A request of `method` to `path` on the server, sending `body` as the
+/// account.
+fn sending(mastodon: &Mastodon, method: Method, path: &str, body: Map<String, Value>) -> Request {
+    let url = SecretText::plain(format!("{}{path}", mastodon.server));
+    Request::new(method, url)
         .identified(USER_AGENT)
         .bearing(mastodon.token.clone())
+        .header("Content-Type", SecretText::plain(media::JSON))
+        .body(Value::Object(body).to_string())
 }
 
 /// What a status reads, `text`, in the route's language and behind its
@@ -55,42 +60,21 @@ fn status(mastodon: &Mastodon, text: &str, reply_to: Option<&str>, key: String) 
         json!(mastodon.route.visibility.as_str()),
     );
     body.extend(reply_to.map(|reply_to| ("in_reply_to_id".to_owned(), json!(reply_to))));
-    let url = SecretText::plain(format!("{}/api/v1/statuses", mastodon.server));
-    authorised(Request::new(Method::Post, url), mastodon)
-        .header("Content-Type", SecretText::plain(media::JSON))
+    sending(mastodon, Method::Post, STATUSES, body)
         .header("Idempotency-Key", SecretText::plain(key))
-        .body(Value::Object(body).to_string())
 }
 
-/// The longest status or account id herald takes from a server.
-const ID: usize = 64;
-
-/// Why a recorded status is not used: it is not shaped as an id.
-const MALFORMED_STATUS: Declined = Declined::Malformed("Mastodon status id");
-
-/// `id`, where it is shaped as a Mastodon API server's status or account
-/// id: one to 64 ASCII letters, digits, `-` or `_`, which covers
-/// Mastodon's numbers, the flake ids of Pleroma and Akkoma, and the ULIDs
-/// of `GoToSocial`.
-pub(crate) fn shaped(id: &str) -> Option<&str> {
-    let fits = !id.is_empty()
-        && id.len() <= ID
-        && id
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_');
-    fits.then_some(id)
-}
-
-/// The status of `part` in the record `entry` keeps, addressed.
-fn statused(mastodon: &Mastodon, entry: &Entry, part: u32) -> Result<SecretText, Declined> {
+/// The status of `part` in the record `entry` keeps, and its id.
+///
+/// # Errors
+///
+/// Where none is recorded, or its id is not one a server speaking the
+/// Mastodon API gives.
+fn recorded(entry: &Entry, part: u32) -> Result<(&str, Posted), Declined> {
     let id = entry.part(part).ok_or(NO_PART)?;
-    let id = shaped(id)
-        .and_then(herald_core::segment)
-        .ok_or(MALFORMED_STATUS)?;
-    Ok(SecretText::plain(format!(
-        "{}/api/v1/statuses/{id}",
-        mastodon.server
-    )))
+    Posted::kept(Vendor::Mastodon, id)
+        .map(|status| (id, status))
+        .map_err(|_| Declined::Malformed("Mastodon status id"))
 }
 
 /// What `part` of `announcement` reads.
@@ -119,12 +103,20 @@ fn first(announcement: &Announcement) -> String {
         .join("\n\n")
 }
 
+/// The request for `step` of `announcement`, given what `entry` says already
+/// landed. herald writes each status itself, as it reads and under its own
+/// key, and Lunarlight's `target` writes the rest.
+///
+/// # Errors
+///
+/// Where Mastodon cannot take the step, or an earlier step it needs is not
+/// recorded.
 pub(crate) fn step(
-    mastodon: &Mastodon,
+    (mastodon, target): (&Mastodon, &Target),
     step: &Step,
     announcement: &Announcement,
     entry: &Entry,
-) -> Result<Request, Declined> {
+) -> Result<Request, Untaken> {
     match step {
         Step::Post => Ok(status(
             mastodon,
@@ -147,25 +139,23 @@ pub(crate) fn step(
                 entry.chunk_token(*index),
             ))
         }
-        Step::Crosspost => Err(cannot("crosspost")),
-        Step::OpenThread => Err(cannot("open a thread; its replies are the thread")),
-        Step::Pin | Step::Unpin => Err(cannot("pin a route's announcement")),
+        Step::Crosspost => Err(cannot("crosspost").into()),
+        Step::OpenThread => Err(cannot("open a thread; its replies are the thread").into()),
+        Step::Pin | Step::Unpin => Err(cannot("pin a route's announcement").into()),
         Step::Deliver(_) | Step::Deliveries | Step::Updates(_) | Step::Deletes => {
-            Err(cannot("deliver to an inbox"))
+            Err(cannot("deliver to an inbox").into())
         }
         Step::Edit { part, .. } => {
-            let body = Value::Object(written(mastodon, &text_of(announcement, *part)));
-            Ok(authorised(
-                Request::new(Method::Put, statused(mastodon, entry, *part)?),
+            let (id, _) = recorded(entry, *part)?;
+            let body = written(mastodon, &text_of(announcement, *part));
+            Ok(sending(
                 mastodon,
-            )
-            .header("Content-Type", SecretText::plain(media::JSON))
-            .body(body.to_string()))
+                Method::Put,
+                &format!("{STATUSES}/{id}"),
+                body,
+            ))
         }
-        Step::Delete(part) => Ok(authorised(
-            Request::new(Method::Delete, statused(mastodon, entry, *part)?),
-            mastodon,
-        )),
-        Step::Rename(_) => Err(cannot("rename a thread; its replies are the thread")),
+        Step::Delete(part) => Ok(target.delete(&recorded(entry, *part)?.1)?),
+        Step::Rename(_) => Err(cannot("rename a thread; its replies are the thread").into()),
     }
 }

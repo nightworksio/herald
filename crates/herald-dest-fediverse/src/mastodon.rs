@@ -1,15 +1,18 @@
+use herald_chat::{Reading, Untaken, acted};
 use herald_core::{
-    Announcement, Declined, Entry, Features, Limits, Markup, Measure, MentionStyle, Pins, Profile,
-    ReadBack, Sent, Step, Threads, Waits,
+    Announcement, Entry, Features, Limits, Markup, Measure, MentionStyle, Pins, Profile, ReadBack,
+    Sent, Step, Threads, Waits,
 };
 use herald_ports::{Answering as _, Learned, Unread};
 use jiff::SignedDuration;
+use lunarlight_chat::{Account, Act};
 use lunarlight_http::{Http, Request};
 use lunarlight_secret::Secret;
 
 use crate::options::RouteOptions;
-use crate::read::read;
+use crate::read::{UNNAMED, read};
 use crate::request::step;
+use crate::target::placed;
 
 /// Plain text, as Mastodon shows it.
 pub const MASTODON_MARKUP: Markup = Markup::PLAIN;
@@ -30,7 +33,7 @@ pub struct Mastodon {
     pub(crate) route: RouteOptions,
     pub(crate) read_back: ReadBack,
     pub(crate) waits: Waits,
-    pub(crate) account: Learned<String>,
+    pub(crate) account: Learned<Account>,
 }
 
 impl Mastodon {
@@ -85,15 +88,15 @@ impl Mastodon {
     ///
     /// # Errors
     ///
-    /// When Mastodon cannot take the step, or an earlier step it needs has
-    /// not landed.
+    /// When Mastodon cannot take the step, an earlier step it needs has not
+    /// landed, or the server or the token is none a request may name.
     pub fn request(
         &self,
         step_to_take: &Step,
         announcement: &Announcement,
         entry: &Entry,
-    ) -> Result<Request, Declined> {
-        step(self, step_to_take, announcement, entry)
+    ) -> Result<Request, Untaken> {
+        step((self, &placed(self)?), step_to_take, announcement, entry)
     }
 
     /// Sends `step` of `announcement` and reads Mastodon's answer.
@@ -108,15 +111,30 @@ impl Mastodon {
         announcement: &Announcement,
         entry: &Entry,
     ) -> Result<Sent, Unread> {
-        let request = match self.request(step_to_take, announcement, entry) {
-            Ok(request) => request,
-            Err(refusal) => return Ok(Sent::Refused(refusal.to_string())),
+        let asked = placed(self).and_then(|target| {
+            let request = step((self, &target), step_to_take, announcement, entry)?;
+            Ok((target, request))
+        });
+        let (target, request) = match asked {
+            Ok(asked) => asked,
+            Err(untaken) => return Ok(untaken.into()),
         };
         let response = http.answer(request).await?;
-        if herald_core::already_deleted(step_to_take, response.status) {
-            return Ok(Sent::Landed(herald_core::Facts::default()));
+        Ok(match step_to_take {
+            Step::Delete(_) => acted(target.read_act(Act::Delete, &response), self.waits),
+            _ => read(&target, &response, self.waits),
+        })
+    }
+
+    /// The account reading its server through `http`.
+    pub(crate) fn reading<'a, H: ?Sized>(&'a self, http: &'a H) -> Reading<'a, H> {
+        Reading {
+            http,
+            waits: self.waits,
+            pages: self.read_back.get(),
+            account: &self.account,
+            unnamed: UNNAMED,
         }
-        Ok(read(&response, self.waits))
     }
 }
 

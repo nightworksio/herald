@@ -233,8 +233,8 @@ pub use reran::{Permission, Reran, RerunRecord, RunKey};
 pub use rerun::{MOST_RUNS, MOST_RUNS_ALLOWED, RERUN_PREFIX, Rerun, RerunPlan, rerun_event};
 pub use retention::Retention;
 pub use revision::{
-    Edits, LateRelease, NO_PART, Replacing, Revise, Revision, Stray, Withdraw, already_deleted,
-    regrouped, replaced, resumed, resumes, revise, revised,
+    Edits, LateRelease, NO_PART, Replacing, Revise, Revision, Stray, Withdraw, regrouped, replaced,
+    resumed, resumes, revise, revised,
 };
 pub use route::{
     Acting, AreaPaths, Delivery, DestinationName, Filter, FilterKey, Mentions, Pinning,

@@ -1,6 +1,6 @@
 # ADR-0147: herald's chat destinations post through Lunarlight's chat and one kit
 
-**Status:** Accepted; extends [ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md) to the chat destinations
+**Status:** Accepted; decision 6 added on 2027-01-01; extends [ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md) to the chat destinations
 **Date:** 2026-12-21
 
 ## Context
@@ -33,6 +33,26 @@ what, the buttons that act, and what the ledger records.
    step of a post shares it.
 5. **An upgrade edits no post.** A revision's digest is of herald's own
    parts, as before, so a post already made reads as unchanged.
+6. **A Mastodon status is written by herald, and all else there through
+   Lunarlight.** Lunarlight deletes a status, and reads the refusals, whose
+   the token is, the account's statuses page by page, whether the account
+   is locked and what the server allows of a status. herald writes the
+   request that posts or edits one, as Lunarlight takes no text that is
+   written already, and its own cut changes what a status reads:
+   - it counts a grapheme where herald counts a character, and each address
+     in the text as its length and 23 more, so a text holding an emoji of
+     two characters or an address is cut elsewhere;
+   - it folds the spaces of a title and of a content warning, and refuses a
+     link holding a character past ASCII, a space, `<` or `>`, or a scheme
+     in capitals;
+   - an edit with no content warning sends an empty `spoiler_text`, which
+     herald leaves out.
+
+   herald also keeps two readings. The id and the page of a status the
+   server took are recorded as it gives them, as Lunarlight drops an id of
+   another shape and a status read as refused is sent again. And each link
+   of a status is read for its marker, as Lunarlight reads the first that
+   carries one, which may be a link in the text to another announcement.
 
 ## Differences
 
@@ -154,9 +174,9 @@ what, the buttons that act, and what the ledger records.
 | who may read a channel, where Slack's answer leaves out `is_archived` | read | not read, so no advisories section is sent there |
 | a `symbols` entry that is a letter, a digit, ASCII punctuation other than `-`, `*`, `+`, `_`, `=`, `.`, `,`, `;`, `?`, `^` or `%`, or a character outside ASCII that is no sign, arrow, mathematical operator, shape, dingbat or emoji `lunarlight_markdown` names, such as `done = "x"` or `rule = "€"` | written | refused at load, naming a symbol to give |
 
-The owner accepted every difference above on 2026-12-26, and those below on
-2026-12-29, but for what doctor says of a bot that is timed out, on
-2026-12-30.
+The owner accepted every difference above on 2026-12-26, and those across the
+destinations on 2026-12-29, but for what doctor says of a bot that is timed
+out, on 2026-12-30.
 
 ### Across the destinations
 
@@ -191,6 +211,30 @@ machine, or has a login or a fragment".
 | Matrix | a line told whose content passes 57,344 bytes | sent, and refused by the homeserver past 65,536 | refused before it is asked |
 | Matrix | a `room` that is empty or a dot segment, pinned, unpinned, redacted or read back | "the Matrix id in the request's path is empty or a dot segment, …" | "Matrix: the channel, the room or the topic is not one the vendor names" |
 
+### Mastodon
+
+| What | Before | Now |
+| --- | --- | --- |
+| a deletion's headers in a preview | `User-Agent` before `Authorization` | `Authorization` before `User-Agent` |
+| a deletion the server took, its answer holding no id | refused: "Mastodon's answer holds no id" | done |
+| what the ledger records of a deletion | the id and the page the answer names | neither |
+| a recorded status id, or the account's, of 65 to 255 characters | refused | taken |
+| what the server says of a refusal in `error` | as sent | with credentials withheld, and its first 200 characters |
+| a refusal whose answer holds no `error` text, such as a proxy's page | what it says left out | its first 200 characters, with credentials withheld |
+| an answer that names its wait in `RateLimit-Reset` or `X-RateLimit-Reset-After`, or in `X-RateLimit-Reset` as seconds or an HTTP date | the config's wait | the wait it names |
+| an answer of 408 | refused | a wait: the one it names, or the config's `outage` |
+| an answer of 403 with a `Retry-After`, or that says no request is left | refused | a wait: the one it names, or the config's `limited` |
+| an answer of 501 that names a wait | the wait it names | the config's `outage` |
+| a page of the account's statuses that cannot be read: not JSON, no list, a member named twice, or nested deeper than 64 | read, or read as none, so an announcement could be posted again | refused: "Mastodon's answer could not be read" |
+| such a page past 4 MiB, or the token's account past 1 MiB | read, up to 32 MiB | not read, as no answer: the step is taken again |
+| a status read back whose id is not 1 to 255 ASCII letters, digits, `-` and `_` | read back | not read |
+| the page of a status read back that is no `http` or `https` address in ASCII | recorded | not recorded |
+| the token's account in an answer with a member named twice or nested deeper than 64 | read | refused: "Mastodon did not say which account the token is" |
+| who may read a `private` route, where the server's answer names the account no id, or cannot be read as above | read from `locked` | not read, so no advisories section is sent there |
+| doctor, where the server says a status holds 0 characters, or its limits cannot be read as above or pass 1 MiB | the limits checked | "the server does not say how many characters a status holds at /api/v2/instance, …" |
+| a `server` with a login, a query or a fragment, or plain `http` to a loopback address other than `localhost`, `127.0.0.1` and `[::1]` | asked | refused before it is asked: "Mastodon: the URL is not https, or plain http to this machine, or has a login or a fragment" |
+| a token that is empty, holds anything but printable ASCII and spaces, or has a space at an end | not sent, as no answer, and the step taken again; one with a tab inside it sent | refused before the server is asked: "Mastodon: the credential is empty, or holds a character its header cannot carry as it is written" |
+
 ## Alternatives
 
 - **Pass the cut through every flow.** `Reach::send` would take the cut
@@ -213,7 +257,7 @@ machine, or has a login or a fragment".
   space; on Matrix, the commands a member sends and herald's answers to
   them, and messages that mention whom a post has no room for; on Slack,
   the commands and presses members send and herald's answers to them, and
-  Socket Mode.
+  Socket Mode; on Mastodon, a status as it is written.
 - On Slack, herald counts a message as its own by its app beside its bot
   (ADR-0011), as Lunarlight reads the bot alone: it asks `bots.info` for the
   app, and keeps of each page Lunarlight reads the messages that name it.

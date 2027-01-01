@@ -19,6 +19,7 @@ mod options;
 mod probe;
 mod read;
 mod request;
+mod target;
 
 pub use activitypub::{
     ACTOR_MARKUP, ActivityPub, ActorOptions, ActorRouteOptions, Approve, Audience, FIRST,
