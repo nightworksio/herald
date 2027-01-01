@@ -1,14 +1,14 @@
-use herald_core::{Entry, Facts, Key, Marker, Marks, Step, unreserved};
-use herald_ports::{Answering as _, MarkedThread, Markers, MarkersError};
-use lunarlight_http::Http;
+use herald_chat::Stopped;
+use herald_core::{Entry, Facts, Key, Marker, Marks, Sent, Step};
+use herald_ports::{Learned, MarkedThread, Markers, MarkersError};
+use lunarlight_chat::{Found, Page, Posted, Vendor};
+use lunarlight_http::{Http, Response};
 use serde_json::Value;
 
 use crate::mastodon::Mastodon;
-use crate::read::{failure, json, text};
-use crate::request::get;
+use crate::read::{UNNAMED, json, text};
+use crate::target::placed;
 
-/// The most statuses Mastodon lists in one page.
-const PAGE: u8 = 40;
 /// What opens a link's target in a status's HTML.
 const HREF: &str = "href=\"";
 
@@ -28,89 +28,87 @@ impl<'a, H: Http> MastodonMarkers<'a, H> {
         Self { mastodon, http }
     }
 
-    async fn read(&self, path: &str) -> Result<Value, MarkersError> {
-        let response = self.http.answer(get(self.mastodon, path)).await?;
-        match failure(&response, self.mastodon.waits) {
-            Some(sent) => Err(MarkersError::unlanded(sent)),
-            None => Ok(json(&response)),
+    /// The post marked `marker` and each reply in the chain under it, oldest
+    /// first: nothing where the account's statuses, read back page by page
+    /// until a page holds the post, hold none.
+    ///
+    /// # Errors
+    ///
+    /// Where the server could not be asked, would not answer or answered
+    /// what cannot be read, or names the account an id it gives none.
+    async fn marked(&self, marker: &Marker) -> Result<Vec<Posted>, Stopped> {
+        let target = placed(self.mastodon)?;
+        let reading = self.mastodon.reading(&self.http);
+        let account = reading.account(&target).await?;
+        if account
+            .id()
+            .is_none_or(|id| Posted::kept(Vendor::Mastodon, id).is_err())
+        {
+            return Err(Stopped::Told(Sent::Refused(UNNAMED.to_owned())));
         }
-    }
-
-    /// The account the token is, as Mastodon names it, asked once.
-    async fn account(&self) -> Result<String, MarkersError> {
-        if let Some(account) = self.mastodon.account.get() {
-            return Ok(account.clone());
-        }
-        let account = self.read("/api/v1/accounts/verify_credentials").await?;
-        let herald = text(&account, "id")
-            .filter(|id| crate::request::shaped(id).is_some())
-            .and_then(|id| herald_core::segment(&id))
-            .ok_or_else(|| MarkersError::Unreadable {
-                reason: "Mastodon did not say which account the token is".to_owned(),
-            })?;
-        Ok(self.mastodon.account.learn(herald).clone())
-    }
-
-    /// The account's own statuses, newest first, read back page by page
-    /// until a page holds one `sought`, or none is left.
-    async fn statuses(&self, sought: impl Fn(&Value) -> bool) -> Result<Vec<Value>, MarkersError> {
-        let herald = self.account().await?;
-        let listing =
-            format!("/api/v1/accounts/{herald}/statuses?limit={PAGE}&exclude_reblogs=true");
-        let mut own = Vec::new();
-        let mut older: Option<String> = None;
-        for _ in 0..self.mastodon.read_back.get() {
-            let path = older.as_deref().map_or_else(
-                || listing.clone(),
-                |id| format!("{listing}&max_id={}", unreserved(id)),
-            );
-            let page = self.read(&path).await?;
-            let listed = page.as_array().map(Vec::as_slice).unwrap_or_default();
-            let mine: Vec<Value> = listed
-                .iter()
-                .filter(|status| {
-                    status
-                        .get("account")
-                        .and_then(|account| text(account, "id"))
-                        .is_some_and(|author| author == herald)
-                })
-                .cloned()
-                .collect();
-            let found = mine.iter().any(&sought);
-            own.extend(mine);
-            older = listed.last().and_then(|status| text(status, "id"));
-            if found || listed.len() < usize::from(PAGE) || older.is_none() {
+        let post = Learned::new();
+        let own = reading
+            .messages(
+                |older| target.history(&account, older),
+                |response| {
+                    let page = target.read_history(&account, response)?;
+                    if let Some(found) = carrying(&page, response, marker) {
+                        post.learn(found);
+                    }
+                    Ok(page)
+                },
+                |found| Some(found.posted()) == post.get(),
+            )
+            .await?;
+        let mut chain: Vec<Posted> = post.get().cloned().into_iter().collect();
+        for _ in &own {
+            let Some(reply) = chain
+                .last()
+                .and_then(|before| own.iter().find(|found| found.replies_to() == before.id()))
+            else {
                 break;
-            }
+            };
+            chain.push(reply.posted().clone());
         }
-        Ok(own)
+        Ok(chain)
     }
 }
 
-/// The announcement markers the links of `status` carry.
-fn carried(status: &Value) -> Vec<String> {
-    let content = status
-        .get("content")
-        .and_then(Value::as_str)
-        .unwrap_or_default();
-    content
+/// The newest status of `page`, which `response` holds, with a link that
+/// carries `marker`. Each link is read, as the text of a status may hold one
+/// that carries the marker of another announcement.
+fn carrying(page: &Page, response: &Response, marker: &Marker) -> Option<Posted> {
+    let listed = json(response);
+    let ids: Vec<String> = listed
+        .as_array()?
+        .iter()
+        .filter(|status| carries(status, marker))
+        .filter_map(|status| text(status, "id"))
+        .collect();
+    page.found()
+        .iter()
+        .map(Found::posted)
+        .find(|posted| ids.iter().any(|id| posted.id() == Some(id)))
+        .cloned()
+}
+
+/// Whether a link of `status` carries the announcement marker `marker`.
+fn carries(status: &Value, marker: &Marker) -> bool {
+    text(status, "content")
+        .unwrap_or_default()
         .split(HREF)
         .skip(1)
         .filter_map(|rest| rest.split_once('"'))
         .filter_map(|(link, _)| Marks::carried(link))
-        .map(|(_, announcement)| announcement.to_owned())
-        .collect()
+        .any(|(_, announcement)| announcement == marker.as_str())
 }
 
-fn reply_to(status: &Value) -> Option<String> {
-    text(status, "in_reply_to_id")
-}
-
-fn landed(status: &Value) -> Facts {
+/// `message` as the ledger records one read back.
+fn read_back(message: &Posted) -> Facts {
     Facts {
-        message: text(status, "id"),
+        message: message.id().map(ToOwned::to_owned),
         thread: None,
-        permalink: text(status, "url"),
+        permalink: message.permalink().map(ToOwned::to_owned),
     }
 }
 
@@ -123,28 +121,15 @@ impl<H: Http> Markers for MastodonMarkers<'_, H> {
     }
 
     async fn entry(&self, key: &Key, marker: &Marker) -> Result<Option<Entry>, MarkersError> {
-        let carrying = |status: &Value| {
-            carried(status)
-                .iter()
-                .any(|carried| carried == marker.as_str())
-        };
-        let statuses = self.statuses(carrying).await?;
-        let Some(post) = statuses.iter().find(|status| carrying(status)) else {
+        let chain = self.marked(marker).await?;
+        let Some((post, replies)) = chain.split_first() else {
             return Ok(None);
         };
-        let mut entry = Entry::new(*key).landed(Step::Post, landed(post));
-        let mut before = text(post, "id");
-        for index in 1..=u32::try_from(statuses.len()).unwrap_or(u32::MAX) {
-            let Some(reply) = before.as_deref().and_then(|id| {
-                statuses
-                    .iter()
-                    .find(|status| reply_to(status).as_deref() == Some(id))
-            }) else {
-                break;
-            };
-            entry = entry.landed(Step::Chunk(index), landed(reply));
-            before = text(reply, "id");
-        }
-        Ok(Some(entry))
+        let entry = Entry::new(*key).landed(Step::Post, read_back(post));
+        Ok(Some(
+            (1..).zip(replies).fold(entry, |entry, (index, reply)| {
+                entry.landed(Step::Chunk(index), read_back(reply))
+            }),
+        ))
     }
 }

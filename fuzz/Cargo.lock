@@ -353,11 +353,13 @@ dependencies = [
 name = "herald-dest-fediverse"
 version = "0.3.1"
 dependencies = [
+ "herald-chat",
  "herald-core",
  "herald-kinds",
  "herald-ports",
  "jiff",
  "lunarlight-activitypub",
+ "lunarlight-chat",
  "lunarlight-crypto",
  "lunarlight-http",
  "lunarlight-secret",

@@ -290,14 +290,6 @@ fn a_deleted_chunk_and_each_edit_superseded_leave_the_ledger() {
 }
 
 #[test]
-fn a_deletion_of_a_message_already_gone_leaves_what_it_would() {
-    assert!(already_deleted(&Step::Delete(1), 404));
-    assert!(already_deleted(&Step::Delete(1), 410));
-    assert!(!already_deleted(&Step::Delete(1), 403));
-    assert!(!already_deleted(&Step::Chunk(1), 404));
-}
-
-#[test]
 fn a_chunk_is_told_apart_by_the_revision_its_entry_brings_the_post_to() {
     let unrevised = Entry::new(key());
     assert_eq!(unrevised.chunk_token(2), format!("{}.2", key()));
