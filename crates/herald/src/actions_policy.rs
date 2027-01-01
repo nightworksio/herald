@@ -228,6 +228,28 @@ fn verdict(selected: &SelectedActions, run: Run<'_>) -> Verdict {
     })
 }
 
+/// That GitHub answered `status` for settings a token needs `scope` to read.
+fn refused(status: u16, scope: &str) -> String {
+    match status {
+        status::UNAUTHORIZED | status::FORBIDDEN | status::NOT_FOUND => format!(
+            "GitHub answered {status}: the token may not read them, which takes a classic token's {scope} scope"
+        ),
+        other => format!("GitHub answered {other}"),
+    }
+}
+
+/// Why settings a token needs `scope` to read were not, as `error` says.
+fn unread(error: &Error, scope: &str) -> String {
+    match (error.unanswered_by(), error.status()) {
+        (Some(unanswered), _) => format!("GitHub could not be asked: {unanswered}"),
+        (None, Some(status)) => refused(status, scope),
+        (None, None) => format!(
+            "GitHub's answer could not be read: {}",
+            SourceError::of_forge(SETTINGS, error)
+        ),
+    }
+}
+
 /// Whose settings are read: their owner, and the classic scope a token
 /// reading them needs.
 #[derive(Clone, Copy)]
@@ -249,28 +271,8 @@ impl Reader<'_> {
     /// not.
     async fn read<T>(&self, asked: Result<Get<T>, Error>, scope: &str) -> Result<T, String> {
         let read = async { run(asked?, self.http).await }.await;
-        let status = match read {
-            Ok(Some(read)) => return Ok(read),
-            Ok(None) => status::NOT_FOUND,
-            Err(error) => match (error.unanswered_by(), error.status()) {
-                (Some(unanswered), _) => {
-                    return Err(format!("GitHub could not be asked: {unanswered}"));
-                }
-                (None, Some(status)) => status,
-                (None, None) => {
-                    return Err(format!(
-                        "GitHub's answer could not be read: {}",
-                        SourceError::of_forge(SETTINGS, &error)
-                    ));
-                }
-            },
-        };
-        Err(match status {
-            status::UNAUTHORIZED | status::FORBIDDEN | status::NOT_FOUND => format!(
-                "GitHub answered {status}: the token may not read them, which takes a classic token's {scope} scope"
-            ),
-            other => format!("GitHub answered {other}"),
-        })
+        read.map_err(|error| unread(&error, scope))
+            .and_then(|read| read.ok_or_else(|| refused(status::NOT_FOUND, scope)))
     }
 
     /// What `permissions`, the settings of `whose`, say of each of `runs`,
