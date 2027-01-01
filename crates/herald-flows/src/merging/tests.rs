@@ -217,7 +217,7 @@ pub(super) fn entry(number: u64, (gestured, head): (&str, &str), whole: bool) ->
         draft: false,
         head: head.to_owned(),
         gesture: Gesture {
-            id: Some(70),
+            id: 70,
             by: "w".to_owned(),
             at: now() - SignedDuration::from_mins(30),
             head: Some(gestured.to_owned()),
@@ -568,7 +568,7 @@ fn a_queue_whose_installation_token_was_not_minted_says_why_where_it_can() {
 
 pub(super) fn record(seen: &str, outcome: Option<HandedOff>) -> GestureRecord {
     GestureRecord {
-        key: gesture_key(&queue(Runs::Forge), &entry(1, ("h1", "h1"), true)).unwrap(),
+        key: gesture_key(&queue(Runs::Forge), &entry(1, ("h1", "h1"), true)),
         by: "w".to_owned(),
         at: now() - SignedDuration::from_mins(30),
         queue: "app-main".to_owned(),
@@ -598,7 +598,7 @@ fn an_apply_records_the_head_it_first_reads_with_a_gesture_and_a_dry_run_only_re
         judging(&reader, &seen, entries.clone(), (Some(&store), false)),
         [(Next::HandOff, None)]
     );
-    let key = gesture_key(&seen, &entries[0]).unwrap();
+    let key = gesture_key(&seen, &entries[0]);
     assert_eq!(pollster::block_on(store.gesture(&key)).unwrap(), None);
     let applied = judging(&reader, &seen, entries.clone(), (Some(&store), true));
     assert_eq!(applied, [(Next::HandOff, Some(record("h1", None)))]);
@@ -820,20 +820,6 @@ fn a_queue_takes_its_steps_only_in_the_runs_its_applied_by_names() {
 }
 
 #[test]
-fn a_gesture_the_forge_named_no_id_for_keeps_no_record() {
-    let reader = Fixed::proving(Vec::new());
-    let mut seen = queue(Runs::Forge);
-    seen.vouches = Vouches::Seen;
-    let mut unnamed = entry(1, ("h1", "h1"), true);
-    unnamed.gesture.id = None;
-    let store = FakeStore::default();
-    assert_eq!(
-        judging(&reader, &seen, vec![unnamed], (Some(&store), true)),
-        [(Next::Verdict(Verdict::Leaves(Left::Unrecorded)), None)]
-    );
-}
-
-#[test]
 fn a_dry_run_never_writes_a_record_whatever_its_queue_vouches_for() {
     let reader = Fixed::proving(Vec::new());
     for vouches in [Vouches::Gesture, Vouches::Seen, Vouches::Approved] {
@@ -868,7 +854,7 @@ fn an_entry_read_in_part_records_no_first_seen_head() {
         judging(&reader, &seen, vec![partial.clone()], (Some(&store), true)),
         [(Next::Verdict(Verdict::Leaves(Left::Unread)), None)]
     );
-    let key = gesture_key(&seen, &partial).unwrap();
+    let key = gesture_key(&seen, &partial);
     assert_eq!(pollster::block_on(store.gesture(&key)).unwrap(), None);
 }
 
@@ -879,13 +865,13 @@ pub(super) fn taken_back(role: Option<Permission>) -> TakenBack {
         url: "u1".to_owned(),
         id: None,
         gestures: vec![herald_kinds::Marked {
-            id: Some(10),
+            id: 10,
             by: "w".to_owned(),
             at: now() - SignedDuration::from_mins(1),
             entered_by: herald_core::merging::EnteredBy::Label,
         }],
         cancels: vec![herald_kinds::Marked {
-            id: Some(12),
+            id: 12,
             by: "x".to_owned(),
             at: now(),
             entered_by: herald_core::merging::EnteredBy::Label,

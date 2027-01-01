@@ -641,7 +641,7 @@ fn a_chat_gesture_herald_keeps_stands_as_a_forge_gesture_on_the_head_its_post_na
     let gesture = &read[0].gesture;
     assert_eq!(
         (gesture.id, gesture.by.as_str(), gesture.at),
-        (Some(70), "w", at(10))
+        (70, "w", at(10))
     );
     assert_eq!(gesture.named.as_deref(), Some(H2));
     assert_eq!(gesture.role, Some(Permission::Write));
@@ -688,7 +688,7 @@ fn a_rule_s_mark_herald_keeps_stands_as_a_gesture_of_the_queue_s_least_role_unas
     let gesture = &read[0].gesture;
     assert_eq!(
         (gesture.id, gesture.by.as_str(), gesture.at),
-        (Some(10), "rule:deps", at(10))
+        (10, "rule:deps", at(10))
     );
     assert_eq!(gesture.role, Some(Permission::Write));
     assert_eq!(gesture.entered_by, EnteredBy::Rule("deps".to_owned()));
@@ -740,6 +740,24 @@ fn a_status_in_a_state_herald_does_not_know_fails_and_a_run_not_done_waits() {
 }
 
 #[test]
+fn a_neutral_or_skipped_check_run_passes_and_one_cancelled_or_out_of_time_fails() {
+    for (conclusion, state) in [
+        ("neutral", CheckState::Passed),
+        ("skipped", CheckState::Passed),
+        ("cancelled", CheckState::Failed),
+        ("timed_out", CheckState::Failed),
+    ] {
+        let runs = json!({ "total_count": 1, "check_runs": [
+            { "id": 1, "name": "test", "status": "completed", "conclusion": conclusion }
+        ]});
+        let statuses = json!({ "state": "pending", "total_count": 0, "statuses": [] });
+        let proved = checked(vec![ok(&runs), ok(&statuses)]).unwrap();
+        let states: Vec<CheckState> = proved.checks.iter().map(|check| check.state).collect();
+        assert_eq!(states, [state], "{conclusion}");
+    }
+}
+
+#[test]
 fn a_branch_s_rules_cut_or_not_shown_are_never_taken_for_every_rule() {
     let read = |rules: Vec<Response>| {
         let mut answers = vec![ok(&hub_repository())];
@@ -775,7 +793,7 @@ fn a_person_s_role_github_names_without_what_they_may_do_is_unsaid() {
     let http = herald_testing::ScriptedHttp::new(vec![ok(&named)]);
     let actor = Actor {
         login: "w".to_owned(),
-        id: Some(2),
+        id: 2,
     };
     let role = pollster::block_on(role(&reader(Forge::GitHub), &http, &actor));
     assert_eq!(role.unwrap(), Holds::Unsaid);
@@ -787,7 +805,7 @@ fn a_person_s_role_github_refuses_names_the_credential_and_its_rate_limit_stops_
         let http = herald_testing::ScriptedHttp::new(vec![refused(status)]);
         let actor = Actor {
             login: "w".to_owned(),
-            id: Some(2),
+            id: 2,
         };
         pollster::block_on(role(&reader(Forge::GitHub), &http, &actor))
     };

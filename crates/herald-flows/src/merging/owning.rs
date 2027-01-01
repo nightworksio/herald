@@ -28,8 +28,8 @@ use super::left::told;
 use super::ruling;
 use super::taking::{after, holding, holds};
 use super::{
-    Flow, Found, GONE, Handing, Judged, Next, RACED, UNNAMED, UNREAD_AGAIN, again, asked,
-    first_record, gesture_key, version,
+    Flow, Found, GONE, Handing, Judged, Next, RACED, UNREAD_AGAIN, again, asked, first_record,
+    gesture_key, version,
 };
 use crate::Ports;
 use crate::applying::minted_with;
@@ -396,39 +396,17 @@ async fn settled<A: Actions>(
 }
 
 /// The record of `entered`'s gesture in the queue `named`, `kept` where
-/// one is, a new one first seen `now` where none is; none where the forge
-/// named no id for the gesture.
+/// one is, a new one first seen `now` where none is.
 fn record_of(
     (named, queue): (&str, &MergeQueue),
     entered: &Entered,
     kept: Option<&Versioned<GestureRecord>>,
     now: Timestamp,
-) -> Option<GestureRecord> {
-    if let Some(kept) = kept {
-        return Some(kept.value.clone());
-    }
-    Some(first_record(
-        gesture_key(queue, entered)?,
-        named,
-        entered,
-        now,
-    ))
-}
-
-/// What a pull request read again right before a step says: it, its base,
-/// what proves it and the step due.
-type Again = (Entered, Branched, Proved, Due);
-
-/// `again` with the record [`record_of`] gives its gesture, or why it has
-/// none.
-fn recorded(
-    queued: (&str, &MergeQueue),
-    again: Again,
-    kept: Option<&Versioned<GestureRecord>>,
-    now: Timestamp,
-) -> Result<(GestureRecord, Again), String> {
-    let record = record_of(queued, &again.0, kept, now).ok_or_else(|| UNNAMED.to_owned())?;
-    Ok((record, again))
+) -> GestureRecord {
+    kept.map_or_else(
+        || first_record(gesture_key(queue, entered), named, entered, now),
+        |kept| kept.value.clone(),
+    )
 }
 
 /// `entered`'s leaving for `left` as of `now` recorded in `store` over
@@ -440,9 +418,7 @@ async fn leaving<A: Actions>(
     (entered, kept): (&Entered, Option<&Versioned<GestureRecord>>),
     (left, now): (Left, Timestamp),
 ) -> Next {
-    let Some(mut record) = record_of(queued, entered, kept, now) else {
-        return Next::Verdict(Verdict::Leaves(left));
-    };
+    let mut record = record_of(queued, entered, kept, now);
     let leaving = Leaving { left, at: now };
     record.own.left = Some(leaving);
     match store.put_gesture(&record, version(kept)).await {
@@ -503,7 +479,7 @@ async fn fresh_read(
     queue: &MergeQueue,
     (entered, kept, kind): (&Entered, Option<&Versioned<GestureRecord>>, StepKind),
     now: Timestamp,
-) -> Result<Again, Result<Left, String>> {
+) -> Result<(Entered, Branched, Proved, Due), Result<Left, String>> {
     let (reader, http) = read;
     let unread = |error: Unpolled| Err(unread_again(error));
     let fresh = match again(read, queue, entered.number).await {
@@ -633,15 +609,15 @@ async fn step<S: Store, C: Clock, G: Signer, H: Http, A: Actions>(
     (entered, kept, kind): (&Entered, Option<&Versioned<GestureRecord>>, StepKind),
 ) -> Next {
     let now = ports.clock.now();
-    let again = fresh_read(read, queue, (entered, kept, kind), now).await;
-    let recorded = again.and_then(|again| recorded((named, queue), again, kept, now).map_err(Err));
-    let (mut record, (fresh, branched, proved, due)) = match recorded {
-        Ok(recorded) => recorded,
-        Err(Ok(left)) => {
-            return leaving(store, (named, queue), (entered, kept), (left, now)).await;
-        }
-        Err(Err(why)) => return Next::Acted(Acted::Refused(why)),
-    };
+    let (fresh, branched, proved, due) =
+        match fresh_read(read, queue, (entered, kept, kind), now).await {
+            Ok(fresh) => fresh,
+            Err(Ok(left)) => {
+                return leaving(store, (named, queue), (entered, kept), (left, now)).await;
+            }
+            Err(Err(why)) => return Next::Acted(Acted::Refused(why)),
+        };
+    let mut record = record_of((named, queue), &fresh, kept, now);
     record.own.steps.push(Step {
         kind,
         head: fresh.head.clone(),

@@ -84,7 +84,7 @@ struct Opened {
 /// it out.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Mark {
-    id: Option<u64>,
+    id: u64,
     by: Actor,
     at: Timestamp,
     into: bool,
@@ -142,7 +142,7 @@ type Marks<'a> = (Vec<(Mark, Made<'a>)>, bool);
 /// A comment, as the forge records it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Said {
-    id: Option<u64>,
+    id: u64,
     by: Actor,
     at: Timestamp,
     body: String,
@@ -240,7 +240,7 @@ fn may_stand(asked: EnterAsked<'_>, pull: &Opened) -> bool {
 /// the rule, vouching for the head it entered.
 fn ruled(name: &str, mark: &RuleMark) -> Mark {
     Mark {
-        id: Some(mark.id),
+        id: mark.id,
         by: Actor {
             login: herald_core::merging::ruled_by(name),
             id: None,
@@ -430,7 +430,7 @@ impl ForgeMergeReader {
             Forge::GitHub | Forge::Forgejo => None,
         };
         Ok(Mark {
-            id: Some(mark.id),
+            id: mark.id,
             by: Actor {
                 login: mark.by.clone(),
                 id,

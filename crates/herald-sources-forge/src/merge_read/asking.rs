@@ -294,7 +294,7 @@ impl ForgeMergeReader {
             .filter(|event| event.label() == label)
             .filter_map(|event| {
                 Some(Mark {
-                    id: Some(event.id()),
+                    id: event.id(),
                     by: label_actor(event.actor().map(Into::into), event.added())?,
                     at: event.at(),
                     into: event.added(),
@@ -322,7 +322,7 @@ impl ForgeMergeReader {
             .filter(|comment| !comment.system())
             .filter_map(|comment| {
                 Some(Said {
-                    id: Some(comment.id()),
+                    id: comment.id(),
                     by: comment.author()?.into(),
                     at: comment.created(),
                     body: comment.body().to_owned(),

@@ -46,7 +46,7 @@ pub(super) fn entered(id: Option<&str>) -> Entered {
         draft: false,
         head: HEAD.to_owned(),
         gesture: Gesture {
-            id: Some(70),
+            id: 70,
             by: "w".to_owned(),
             at: Timestamp::UNIX_EPOCH,
             head: Some(HEAD.to_owned()),
@@ -280,7 +280,7 @@ fn taken(id: Option<&str>) -> TakenBack {
         id: id.map(ToOwned::to_owned),
         gestures: Vec::new(),
         cancels: vec![herald_kinds::Marked {
-            id: Some(80),
+            id: 80,
             by: "m".to_owned(),
             at,
             entered_by: herald_core::merging::EnteredBy::Label,

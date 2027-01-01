@@ -456,8 +456,7 @@ stays and is not listed. Against the anchor, in this order:
 Marks made before the anchor, and marks by makers below `least`, never
 count for or against. Where the anchor's maker holds `least` and no
 cancel of rule 2 stands, the newest cancel after the anchor (by one
-below `least`, or one the forge named no id for) is shown as one herald
-could not carry out, and the pull request stays; one who holds `least`
+below `least`) is shown as one herald could not carry out, and the pull request stays; one who holds `least`
 may take it back again. A cancel stamped up to `skew` before a gesture
 counts as made after it. Each pull request taken out, or shown, is
 listed with the cancel judged, who made it, their role now, and what
@@ -559,8 +558,9 @@ answer was lost, that the forge refused it or that its head moved is
 never called again; a new gesture is. Only a record whose call
 provably never left herald (the run's request budget ended, the write
 App's token could not be minted, or the request could not be made) is
-handed over again, after a fresh read. A gesture the forge names no id
-for is never handed over. The record of each pull request's last leaving
+handed over again, after a fresh read. A label event or a
+comment the forge names no id for stops the read, so nothing is handed over
+on it. The record of each pull request's last leaving
 of herald's own queue is kept beside these, in every store that keeps
 them. A store that keeps no records (`markers`) runs no queue. The forge's audit log names the credential; herald's records
 name who queued.

@@ -201,7 +201,7 @@ pub(super) fn entry(head: &str) -> Entered {
         draft: false,
         head: head.to_owned(),
         gesture: Gesture {
-            id: Some(70),
+            id: 70,
             by: "w".to_owned(),
             at: at(10),
             head: Some(head.to_owned()),
@@ -246,7 +246,7 @@ fn actor(login: &str) -> Actor {
 
 fn mark(login: &str, minute: u32, into: bool) -> Mark {
     Mark {
-        id: Some(u64::from(minute)),
+        id: u64::from(minute),
         by: actor(login),
         at: at(minute),
         into,
@@ -356,7 +356,7 @@ fn a_push_stamped_within_the_skew_before_a_gesture_counts_as_after_it() {
 #[test]
 fn an_edited_comment_is_no_gesture_but_still_a_cancel() {
     let said = |body: &str, edited| Said {
-        id: Some(1),
+        id: 1,
         by: actor("w"),
         at: at(1),
         body: body.to_owned(),

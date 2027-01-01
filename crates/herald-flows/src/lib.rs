@@ -101,10 +101,9 @@ pub use merging::{
     Acted, Applier, BranchSaid, COMMANDED, Cancel, Cancels, DRAFTED, FLOWN, Found, GONE, Handing,
     Judged, METHODS_UNREAD, MergeQueueRead, Next, OWN_DRAFTED, OWN_REGESTURED, OWN_UNSAID, RACED,
     RACED_OUT, RECANCELLED, REGESTURED, ROUNDED, RULES_RACED, Ruled, SERVED, Took, TookOut,
-    UNCLAIMED, UNDRAWN, UNDUE, UNHANDED, UNMATCHED, UNMATCHED_OUT, UNNAMED, UNNAMED_CANCEL,
-    UNREAD_AGAIN, UNREAD_CANCEL, UNRECORDED_HEAD, UNROLED, UNROLED_CANCEL, UNSAID_ROLE, UNTAKEN,
-    Undo, allowed, applied, merge_apply, merge_branch, merge_queues, merge_round, merge_served,
-    served,
+    UNCLAIMED, UNDRAWN, UNDUE, UNHANDED, UNMATCHED, UNMATCHED_OUT, UNREAD_AGAIN, UNREAD_CANCEL,
+    UNRECORDED_HEAD, UNROLED, UNROLED_CANCEL, UNSAID_ROLE, UNTAKEN, Undo, allowed, applied,
+    merge_apply, merge_branch, merge_queues, merge_round, merge_served, served,
 };
 pub use orphans::{Orphaned, orphans, orphans_cleared};
 pub use poll::{

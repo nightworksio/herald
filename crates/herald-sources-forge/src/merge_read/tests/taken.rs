@@ -59,7 +59,7 @@ fn pushes(push: bool) -> Value {
 
 fn made(id: u64, by: &str, minute: u32) -> Marked {
     Marked {
-        id: Some(id),
+        id,
         by: by.to_owned(),
         at: at(minute),
         entered_by: herald_core::merging::EnteredBy::Label,
@@ -189,7 +189,7 @@ fn a_rule_s_marks_are_taken_back_its_maker_holding_the_queue_s_least_role_unaske
     let http = ScriptedHttp::new(vec![ok(&github_pull("open", "main", &[]))]);
     let read = pollster::block_on(reader(Forge::GitHub).took_back(&http, ("main", 7), ruling));
     let marked = |id: u64, minute: u32| Marked {
-        id: Some(id),
+        id,
         by: "rule:deps".to_owned(),
         at: at(minute),
         entered_by: herald_core::merging::EnteredBy::Rule("deps".to_owned()),
@@ -328,6 +328,7 @@ fn a_cancel_on_a_merge_request_on_gitlab_s_train_or_set_to_join_it_takes_it_back
             "https://gitlab.com/api/v4/projects/o%2Fr/members/all/7",
         ]
     );
+    assert!(asked[6].ends_with("/merge_requests/8"), "{asked:?}");
     assert_eq!(asked.len(), 7);
 }
 

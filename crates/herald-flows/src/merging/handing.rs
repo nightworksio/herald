@@ -8,7 +8,7 @@
 use std::sync::Arc;
 
 use herald_config::MergeQueue;
-use herald_core::merging::{GestureKey, GestureRecord, HandOff, HandedOff, Heads, Left, unvouched};
+use herald_core::merging::{GestureRecord, HandOff, HandedOff, Heads, Left, unvouched};
 use herald_kinds::{Answered, Branched, Entered, MergeReader, Source, WriteWith};
 use herald_ports::{Actions, Base, Store, Version, Versioned, Written};
 use herald_wire::github_app::handing_off;
@@ -29,10 +29,6 @@ pub const GONE: &str = "read again right before the step, it is no longer open i
 
 /// Why a pull request is not handed over where another gesture stands now.
 pub const REGESTURED: &str = "read again right before the step, the gesture standing on it is another one, so nothing was handed over; the next run reads it afresh";
-
-/// Why a pull request is not handed over where the forge named no id for
-/// its gesture.
-pub const UNNAMED: &str = "the forge named no id for the gesture, so herald can keep no record of it and hands nothing over";
 
 /// Why a pull request is not handed over where reading it again was not
 /// whole.
@@ -215,24 +211,6 @@ async fn refused_back(
     }
 }
 
-/// The key `fresh`'s gesture is recorded by, where nothing read again right
-/// before the step refuses `entered` and the forge named an id for it.
-///
-/// # Errors
-///
-/// What the queue took in place of the step: why it is handed over to no
-/// queue.
-fn keyed(
-    queue: &MergeQueue,
-    (entered, fresh): (&Entered, &Entered),
-    seen: Option<&str>,
-) -> Result<GestureKey, Took> {
-    match unauthorised(queue, (entered, fresh), seen) {
-        Some(refused) => Err(refused),
-        None => gesture_key(queue, fresh).ok_or_else(|| Took::Refused(UNNAMED.to_owned())),
-    }
-}
-
 /// `entered`, judged due in the queue `named`, `queue`, on the base
 /// `branched`, handed to the forge's queue as `ready` makes it, its record
 /// `kept` where one was read: read again through `reader` and `http` and
@@ -258,13 +236,12 @@ async fn handed_off<S: Store, C: Clock, G: Signer, H: Http, A: Actions>(
         }
     };
     let seen = kept.as_ref().map(|kept| kept.value.seen.as_str());
-    let key = match keyed(queue, (entered, &fresh), seen) {
-        Ok(key) => key,
-        Err(refused) => return refused,
-    };
+    if let Some(refused) = unauthorised(queue, (entered, &fresh), seen) {
+        return refused;
+    }
     let now = ports.clock.now();
     let mut record = kept.as_ref().map_or_else(
-        || first_record(key, named, &fresh, now),
+        || first_record(gesture_key(queue, &fresh), named, &fresh, now),
         |kept| kept.value.clone(),
     );
     let outcome = match reader.queued(http, fresh.number).await {
