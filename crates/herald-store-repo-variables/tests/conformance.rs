@@ -302,6 +302,20 @@ mod conformance {
     }
 
     #[test]
+    fn an_earlier_path_is_read_where_a_variable_can_be_named_for_it_and_holds_none_elsewhere() {
+        let store = store(Model::default());
+        let records = store.records();
+        let path = |letters: usize| "p".repeat(letters);
+        pollster::block_on(async {
+            let most = path(635);
+            assert_eq!(records.write(&most, b"{}", None).await, Ok(Wrote::Written));
+            assert!(records.read_earlier(&most).await.unwrap().is_some());
+            assert!(records.read(&path(636)).await.is_err());
+            assert_eq!(records.read_earlier(&path(636)).await, Ok(None));
+        });
+    }
+
+    #[test]
     fn every_page_of_variables_is_read_and_others_variables_are_left_alone() {
         let mut model = Model::default();
         model

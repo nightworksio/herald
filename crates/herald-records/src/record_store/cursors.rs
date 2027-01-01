@@ -6,6 +6,7 @@ use herald_ports::{Cursors, StoreError, Version, Versioned, Written};
 
 use super::RecordStore;
 use crate::paths;
+use crate::place::Place;
 use crate::records::RecordBackend;
 
 impl<R: RecordBackend> Cursors for RecordStore<R> {
@@ -39,8 +40,8 @@ impl<R: RecordBackend> Cursors for RecordStore<R> {
 
     async fn members(&self, source: &SourceName) -> Result<Vec<Versioned<Membership>>, StoreError> {
         let mut found = Vec::new();
-        for path in self.records.list(&paths::members(source)).await? {
-            found.extend(self.listed::<Membership>(&path).await?);
+        for place in self.places(&paths::members(source)).await? {
+            found.extend(self.listed::<Membership>(&place).await?);
         }
         Ok(found)
     }
@@ -68,7 +69,7 @@ impl<R: RecordBackend> Cursors for RecordStore<R> {
     }
 
     async fn standings(&self) -> Result<Option<Versioned<Standings>>, StoreError> {
-        self.record(paths::STANDINGS).await
+        self.record(&Place::record(paths::STANDINGS)).await
     }
 
     async fn put_standings(
@@ -76,7 +77,7 @@ impl<R: RecordBackend> Cursors for RecordStore<R> {
         standings: &Standings,
         expected: Option<Version>,
     ) -> Result<Written, StoreError> {
-        self.compare_and_set(paths::STANDINGS, standings, expected)
+        self.compare_and_set(&Place::record(paths::STANDINGS), standings, expected)
             .await
     }
 }

@@ -7,7 +7,9 @@ use herald_records::{Blob, RecordBackend, RecordStore, Wrote};
 use herald_wire::github::{self, GITHUB};
 use herald_wire::{SourceError, github_app};
 use jiff::Timestamp;
-use lunarlight_forge::{Error, Kind, Limits, Listed, Repository, Variable, VariableOptions};
+use lunarlight_forge::{
+    Error, Kind, Limits, Listed, MOST_NAME, Repository, Variable, VariableOptions,
+};
 use lunarlight_http::{Flow, Http, Request, Response, Step, run};
 use lunarlight_secret::Secret;
 
@@ -402,6 +404,13 @@ impl<H: Http> RecordBackend for VariableRecords<'_, H> {
             bytes: value.as_bytes().to_vec(),
             token: value.to_owned(),
         }))
+    }
+
+    async fn read_earlier(&self, path: &str) -> Result<Option<Blob>, StoreError> {
+        if name::of(path).len() > MOST_NAME {
+            return Ok(None);
+        }
+        self.read(path).await
     }
 
     async fn list(&self, directory: &str) -> Result<Vec<String>, StoreError> {

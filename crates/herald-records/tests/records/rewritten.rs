@@ -11,6 +11,7 @@ use herald_ports::{
 };
 use herald_records::RecordBackend as _;
 use herald_testing::tried_once;
+use lunarlight_crypto::{Hash, SharedKey, encode_base64, hmac};
 use lunarlight_forge::Forge;
 use lunarlight_secret::Secret;
 use serde_json::json;
@@ -627,4 +628,56 @@ fn a_branch_listed_in_part_or_gone_meanwhile_is_never_read_as_one_with_no_old_re
             "{forge}: {refused}"
         );
     }
+}
+
+/// `record`, sealed at `path` with the key `key`.
+fn sealed_at(path: &str, record: &str, key: &str) -> String {
+    let key = SharedKey::from_text(&Secret::named("HERALD_STORE_KEY", key)).unwrap();
+    let message = [path.as_bytes(), &[0], record.as_bytes()].concat();
+    let seal = encode_base64(&hmac(&key, Hash::Sha256, &message));
+    json!({"record": record, "seal": seal}).to_string()
+}
+
+#[test]
+fn a_record_whose_name_is_shortened_is_moved_to_that_name_and_sealed_for_it() {
+    for forge in FORGES {
+        let model = model(forge);
+        let (route, other) = ("r".repeat(400), "o".repeat(400));
+        let [path, another] = [&route, &other].map(|name| format!("pins/{name}.json"));
+        let record = r#"{"version":4,"record":"post"}"#;
+        model.put(first(forge, &path, &sealed_at(&path, record, "golden")));
+        model.put(first(
+            forge,
+            &another,
+            &sealed_at(&another, record, "another"),
+        ));
+        let store = open(forge, &model).unwrap();
+        assert_eq!(
+            block(store.pinned(&RouteId::new(&route))),
+            Ok(Some("post".to_owned())),
+            "{forge}"
+        );
+        let shortened = format!("pins/~~{}.json", herald_core::digest(&route));
+        assert_eq!(
+            block(store.records().list("pins")),
+            Ok(vec![shortened]),
+            "{forge}"
+        );
+        assert!(
+            left(&model).iter().all(|file| file.starts_with(&another)),
+            "{forge}: {:?}",
+            left(&model)
+        );
+        assert!(!left(&model).is_empty(), "{forge}");
+        assert_eq!(block(store.pinned(&RouteId::new(&other))), Ok(None));
+    }
+}
+
+#[test]
+fn a_record_whose_name_is_shortened_stays_where_it_is_where_the_store_has_no_key() {
+    let model = model(Forge::GitHub);
+    let path = format!("pins/{}.json", "r".repeat(400));
+    model.put([(path.as_str(), sealed("post"))]);
+    opened(Forge::GitHub, &model, RecordOptions::default()).unwrap();
+    assert_eq!(left(&model), [path]);
 }

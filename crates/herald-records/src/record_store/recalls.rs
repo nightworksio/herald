@@ -6,11 +6,12 @@ use herald_ports::{Recalls, StoreError, Version, Versioned, Written};
 
 use super::RecordStore;
 use crate::paths;
+use crate::place::Place;
 use crate::records::RecordBackend;
 
 impl<R: RecordBackend> Recalls for RecordStore<R> {
     async fn advised(&self) -> Result<Option<Versioned<AdvisedReports>>, StoreError> {
-        self.record(paths::RECALLS).await
+        self.record(&Place::record(paths::RECALLS)).await
     }
 
     async fn put_advised(
@@ -18,7 +19,7 @@ impl<R: RecordBackend> Recalls for RecordStore<R> {
         reports: &AdvisedReports,
         expected: Option<Version>,
     ) -> Result<Written, StoreError> {
-        self.compare_and_set(paths::RECALLS, reports, expected)
+        self.compare_and_set(&Place::record(paths::RECALLS), reports, expected)
             .await
     }
 }

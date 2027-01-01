@@ -16,6 +16,7 @@ mod forgets;
 mod keyring;
 mod latest;
 mod link_keys;
+mod long;
 mod pending;
 mod published;
 mod pulls;
@@ -202,6 +203,11 @@ enum Fault {
     ReadsTheFirstDay,
     ListsNoEarlierDay,
     ExpiresEveryDay,
+    ListsLongSubscribersTwice,
+    KeepsLongSubscribers,
+    ListsLongLatestTwice,
+    KeepsForgottenLongLatest,
+    ForgetsEveryLongLatest,
 }
 
 struct Faulty {
@@ -389,6 +395,9 @@ impl Subscriptions for Faulty {
         if self.fault == Fault::IgnoresProjects {
             held.extend(self.inner.subscribers(destination, "other").await?);
         }
+        if self.fault == Fault::ListsLongSubscribersTwice && long::is_long(project) {
+            held.extend(held.clone());
+        }
         Ok(held)
     }
 
@@ -426,6 +435,9 @@ impl Subscriptions for Faulty {
             if !held.contains(subscription) {
                 return Ok(());
             }
+        }
+        if self.fault == Fault::KeepsLongSubscribers && long::is_long(&subscription.project) {
+            return Ok(());
         }
         self.inner.unsubscribe(subscription).await
     }

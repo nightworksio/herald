@@ -1,5 +1,5 @@
 use herald_ports::{RecordOptions, StoreError};
-use lunarlight_store::{Kv, Versionstamp};
+use lunarlight_store::{FailedKind, Kv, Versionstamp};
 
 use crate::record_store::RecordStore;
 use crate::records::{Blob, RecordBackend, Wrote};
@@ -47,6 +47,19 @@ impl<K: Kv> KvRecords<K> {
             .chain(path.split('/').map(ToOwned::to_owned))
             .collect()
     }
+
+    /// The paths of the records in `directory` that `keys` hold, in order.
+    fn paths(&self, directory: &str, keys: Vec<Vec<String>>) -> Vec<String> {
+        let mut paths: Vec<String> = keys
+            .into_iter()
+            .filter_map(|key| {
+                let path = key.get(self.prefix.len()..)?.join("/");
+                (path.len() > directory.len()).then_some(path)
+            })
+            .collect();
+        paths.sort();
+        paths
+    }
 }
 
 /// The record `kv` keeps at `key`, the token of its value's versionstamp.
@@ -59,6 +72,17 @@ pub(crate) async fn read<K: Kv>(
         token: stamped.versionstamp.0,
         bytes: stamped.value,
     }))
+}
+
+/// What a store `answered` of a key that may be longer than it takes:
+/// nothing where it refused the key, as it then holds nothing there.
+pub(crate) fn unrefused<T: Default>(
+    answered: Result<T, lunarlight_store::StoreError>,
+) -> Result<T, lunarlight_store::StoreError> {
+    match answered {
+        Err(error) if error.failed() == FailedKind::Refused => Ok(T::default()),
+        answered => answered,
+    }
 }
 
 /// `bytes` written at `key` in `kv` where its value is still the one
@@ -103,17 +127,18 @@ impl<K: Kv> RecordBackend for KvRecords<K> {
         Ok(read(&self.kv, &self.key(path)).await?)
     }
 
+    async fn read_earlier(&self, path: &str) -> Result<Option<Blob>, StoreError> {
+        Ok(unrefused(read(&self.kv, &self.key(path)).await)?)
+    }
+
     async fn list(&self, directory: &str) -> Result<Vec<String>, StoreError> {
         let keys = self.kv.keys(&self.key(directory)).await?;
-        let mut paths: Vec<String> = keys
-            .into_iter()
-            .filter_map(|key| {
-                let path = key.get(self.prefix.len()..)?.join("/");
-                (path.len() > directory.len()).then_some(path)
-            })
-            .collect();
-        paths.sort();
-        Ok(paths)
+        Ok(self.paths(directory, keys))
+    }
+
+    async fn list_earlier(&self, directory: &str) -> Result<Vec<String>, StoreError> {
+        let keys = unrefused(self.kv.keys(&self.key(directory)).await)?;
+        Ok(self.paths(directory, keys))
     }
 
     async fn write(

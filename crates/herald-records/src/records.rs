@@ -33,9 +33,29 @@ pub trait RecordBackend: Sync {
     /// The record at `path`, if it holds one.
     fn read(&self, path: &str) -> impl Future<Output = Result<Option<Blob>, StoreError>> + Send;
 
+    /// The record at `path`, which holds a name of any length written out,
+    /// as an earlier herald keeps it (ADR-0159): none where the backend
+    /// takes no path like it, as it then holds none there.
+    fn read_earlier(
+        &self,
+        path: &str,
+    ) -> impl Future<Output = Result<Option<Blob>, StoreError>> + Send {
+        self.read(path)
+    }
+
     /// The paths of the records in the directory `directory`.
     fn list(&self, directory: &str)
     -> impl Future<Output = Result<Vec<String>, StoreError>> + Send;
+
+    /// The paths of the records in the directory `directory`, whose path
+    /// holds a name of any length written out: none where the backend takes
+    /// no path like it.
+    fn list_earlier(
+        &self,
+        directory: &str,
+    ) -> impl Future<Output = Result<Vec<String>, StoreError>> + Send {
+        self.list(directory)
+    }
 
     /// Writes `bytes` at `path` where the record there is still the one
     /// `replacing` names, or where there is none when `replacing` is `None`.

@@ -13,6 +13,7 @@ use jiff::Timestamp;
 
 use super::RecordStore;
 use crate::paths;
+use crate::place::Place;
 use crate::records::RecordBackend;
 
 impl<R: RecordBackend> Pulls for RecordStore<R> {
@@ -26,9 +27,9 @@ impl<R: RecordBackend> Pulls for RecordStore<R> {
     ) -> Result<Vec<Versioned<KeptPull>>, StoreError> {
         let start = paths::repository_pulls(repository);
         let mut found = Vec::new();
-        for path in self.records.list(paths::PULLS).await? {
-            if path.starts_with(&start) {
-                found.extend(self.listed::<KeptPull>(&path).await?);
+        for place in self.places(&Place::directory(paths::PULLS)).await? {
+            if place.path().starts_with(&start) {
+                found.extend(self.listed::<KeptPull>(&place).await?);
             }
         }
         Ok(found)
@@ -44,23 +45,23 @@ impl<R: RecordBackend> Pulls for RecordStore<R> {
     }
 
     async fn expire_pulls(&self, before: Timestamp) -> Result<(), StoreError> {
-        for path in self.records.list(paths::PULLS).await? {
-            let kept = self.listed::<KeptPull>(&path).await?;
+        for place in self.places(&Place::directory(paths::PULLS)).await? {
+            let kept = self.listed::<KeptPull>(&place).await?;
             let closed = kept.and_then(|kept| kept.value.closed);
             if closed.is_some_and(|closed| closed.at < before) {
-                self.removed(&path).await?;
+                self.removed(&place).await?;
             }
         }
-        for path in self.records.list(paths::CODEOWNERS).await? {
-            let kept = self.listed::<KeptCodeowners>(&path).await?;
+        for place in self.places(&Place::directory(paths::CODEOWNERS)).await? {
+            let kept = self.listed::<KeptCodeowners>(&place).await?;
             if kept.is_some_and(|kept| kept.value.at < before) {
-                self.removed(&path).await?;
+                self.removed(&place).await?;
             }
         }
-        for path in self.records.list(paths::BASES).await? {
-            let kept = self.listed::<KeptBase>(&path).await?;
+        for place in self.places(&Place::directory(paths::BASES)).await? {
+            let kept = self.listed::<KeptBase>(&place).await?;
             if kept.is_some_and(|kept| kept.value.at < before) {
-                self.removed(&path).await?;
+                self.removed(&place).await?;
             }
         }
         Ok(())

@@ -423,3 +423,14 @@ fn a_store_seals_its_records_as_its_options_say() {
         Err(StoreError::Unavailable { .. })
     ));
 }
+
+#[test]
+fn an_earlier_path_that_a_forge_fails_to_answer_is_not_taken_to_hold_nothing() {
+    let model = model(Forge::GitHub);
+    let store = store(Forge::GitHub, &model);
+    block(store.put_pinned(&RouteId::new("r"), "1")).unwrap();
+    let earlier = || block(store.records().read_earlier("pins/r.json"));
+    assert!(earlier().unwrap().is_some());
+    model.state().answering = Some(("/contents/".to_owned(), 500, json!({})));
+    assert!(matches!(earlier(), Err(StoreError::Unavailable { .. })));
+}

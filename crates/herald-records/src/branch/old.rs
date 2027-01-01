@@ -12,7 +12,9 @@ use lunarlight_store::{Pair, StoreError};
 use lunarlight_store_forge::{Moving, store_error};
 
 use super::key;
-use crate::{paths, seal};
+use crate::paths;
+use crate::place::Place;
+use crate::seal::{self, Seal};
 
 /// What the name of every record ends with.
 const RECORD: &str = ".json";
@@ -58,6 +60,22 @@ fn half(path: &str) -> StoreError {
     StoreError::refused(format_args!(
         "{path} is half a record, a {BORN} file without a version or a version without one; delete the directory {path} from the branch, or put back what it lacks"
     ))
+}
+
+/// The path the store keeps the record at `path` at, and `value`, the sealed
+/// record there, as it is kept at it: sealed anew where its name is
+/// shortened, as a seal is over a record's path; none where `seal` does not
+/// open that one.
+fn named(seal: Option<&Seal>, path: &str, value: Vec<u8>) -> Option<(String, Vec<u8>)> {
+    let place = Place::record(path);
+    let value = match place.earlier() {
+        Some(earlier) => {
+            let seal = seal?;
+            seal.sealed(place.path(), &seal.opened(earlier, &value).ok()?)
+        }
+        None => value,
+    };
+    Some((place.path().to_owned(), value))
 }
 
 /// Whether the entry at `path` is a file, or one git marks executable.
@@ -186,12 +204,17 @@ impl<'a, H: Http> Old<'a, H> {
     }
 
     /// Each of `kept` that is a sealed record, to be moved with the files it
-    /// is kept in. A file that is none is left where it is.
+    /// is kept in. A file that is none is left where it is, and so is a
+    /// record whose name is shortened where `seal` did not seal it.
     ///
     /// # Errors
     ///
     /// Where the forge does not answer, or a sealed record is half a record.
-    pub(super) async fn read(&self, kept: &[Kept]) -> Result<Vec<Moving>, StoreError> {
+    pub(super) async fn read(
+        &self,
+        kept: &[Kept],
+        seal: Option<&Seal>,
+    ) -> Result<Vec<Moving>, StoreError> {
         let paths: Vec<&str> = kept.iter().map(|one| one.file.as_str()).collect();
         let mut moves = Vec::with_capacity(kept.len());
         for (one, file) in kept.iter().zip(self.files(&paths).await?) {
@@ -206,8 +229,11 @@ impl<'a, H: Http> Old<'a, H> {
             if !one.whole {
                 return Err(half(&one.path));
             }
+            let Some((path, value)) = named(seal, &one.path, value) else {
+                continue;
+            };
             let pair = Pair {
-                key: key(&one.path),
+                key: key(&path),
                 value,
             };
             let mut moving = Moving::new(pair).kept_in(&one.file, revision.clone());
