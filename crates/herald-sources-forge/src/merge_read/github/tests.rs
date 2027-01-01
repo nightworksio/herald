@@ -792,6 +792,30 @@ fn a_branch_s_rules_cut_or_not_shown_are_never_taken_for_every_rule() {
 }
 
 #[test]
+fn a_branch_s_rules_out_of_reach_limited_or_failed_stop_the_read_each_as_what_it_is() {
+    let read = |rules: Vec<Response>| {
+        let mut answers = vec![ok(&hub_repository())];
+        answers.extend(rules);
+        branched(Forge::GitHub, answers).unwrap_err()
+    };
+    let unreached = read(Vec::new());
+    assert!(
+        matches!(unreached, Unpolled::Unreachable(ref why) if why == "the forge's listing of a branch's rules could not be reached"),
+        "{unreached:?}"
+    );
+    let limited = read(vec![refused(429)]);
+    assert!(
+        matches!(limited, Unpolled::RateLimited { .. }),
+        "{limited:?}"
+    );
+    let failed = read(vec![refused(500)]);
+    assert!(
+        matches!(failed, Unpolled::Answered { status: 500, .. }),
+        "{failed:?}"
+    );
+}
+
+#[test]
 fn a_person_s_role_github_names_without_what_they_may_do_is_unsaid() {
     let named = json!({ "permission": "admin", "role_name": "admin", "user": hub_user("w", 2) });
     let http = herald_testing::ScriptedHttp::new(vec![ok(&named)]);
