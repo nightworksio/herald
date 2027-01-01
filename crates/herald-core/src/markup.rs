@@ -16,7 +16,7 @@ pub fn convert(markdown: &str, markup: Markup) -> Text {
     markup
         .spelled(Symbols::DEFAULT)
         .profile()
-        .convert_or_literal(markdown)
+        .convert_or_literal(&title::trimmed(markdown))
         .into_written()
 }
 
@@ -31,3 +31,4 @@ pub fn literal(text: &str, markup: Markup) -> Text {
 pub(crate) mod inert;
 #[cfg(test)]
 mod tests;
+pub(crate) mod title;

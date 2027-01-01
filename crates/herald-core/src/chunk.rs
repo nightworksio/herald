@@ -1,6 +1,7 @@
 use lunarlight_markdown::chat::Part;
 
 use crate::markup::Text;
+use crate::markup::title::trimmed;
 use crate::profile::{Markup, Measure};
 use crate::symbols::Symbols;
 
@@ -34,7 +35,7 @@ pub fn chunk(markdown: &str, markup: Markup, room: Room) -> Vec<Text> {
         .profile()
         .length(room.measure, room.rest)
         .first(room.first)
-        .chunk_or_literal(markdown)
+        .chunk_or_literal(&trimmed(markdown))
         .into_written()
 }
 
@@ -51,7 +52,9 @@ pub(crate) fn chunk_in(
     markup
         .spelled(symbols)
         .profile()
-        .chunk_fitting_or_literal(markdown, |text, part| fits(text, part == Part::First))
+        .chunk_fitting_or_literal(&trimmed(markdown), |text, part| {
+            fits(text, part == Part::First)
+        })
         .into_written()
 }
 
