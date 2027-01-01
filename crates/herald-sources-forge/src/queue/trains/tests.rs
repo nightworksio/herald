@@ -4,7 +4,7 @@ use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 use super::*;
-use crate::SourceOptions;
+use crate::{Forge, SourceOptions};
 
 fn answer(status: u16, body: &Value) -> Response {
     Response::new(status, Headers::new(), body.to_string().into_bytes())
@@ -25,15 +25,7 @@ fn car(iid: u64, status: &str, branch: &str) -> Value {
 }
 
 fn pulled(number: u64) -> Pull {
-    let page = json!([{ "iid": number, "title": "t", "web_url": "https://gitlab.example/group/app/-/merge_requests/1",
-        "created_at": "2026-11-18T10:00:00Z", "updated_at": "2026-11-18T11:00:00Z" }]);
-    let page = super::super::gitlab::page(
-        page.to_string().as_bytes(),
-        1 << 16,
-        ("app", "group/app", None),
-    )
-    .unwrap();
-    page.pulls.into_iter().next().unwrap()
+    crate::queue::tests::row(Forge::GitLab, &json!({ "iid": number }), None).0
 }
 
 fn trains(http: &ScriptedHttp, pulls: &mut [Pull]) -> Result<(), Unpolled> {
@@ -127,4 +119,27 @@ fn a_refused_read_is_no_train_unless_it_is_the_rate_limit() {
         trains(&http, &mut pulls),
         Err(Unpolled::Unreachable(_))
     ));
+}
+
+#[test]
+fn a_car_that_names_no_target_branch_fails_the_read_and_a_link_elsewhere_ends_the_first_page() {
+    let mut pulls = [pulled(2)];
+    let mut unplaced = car(2, "fresh", "main");
+    unplaced["target_branch"] = Value::Null;
+    let http = ScriptedHttp::new(vec![answer(200, &json!([unplaced]))]);
+    assert_eq!(
+        trains(&http, &mut pulls),
+        Err(Unpolled::Unreadable(
+            "merge train listing could not be read: the forge's answer is not the JSON it should be"
+                .to_owned()
+        ))
+    );
+    let linked = Response {
+        headers: Headers::received([("Link", "<https://elsewhere.example/x>; rel=\"next\"")]),
+        ..answer(200, &json!([car(2, "fresh", "main")]))
+    };
+    let http = ScriptedHttp::new(vec![linked]);
+    trains(&http, &mut pulls).unwrap();
+    assert!(pulls[0].queue.is_some());
+    assert_eq!(http.asked().len(), 1);
 }

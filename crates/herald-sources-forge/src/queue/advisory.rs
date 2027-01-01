@@ -2,26 +2,25 @@
 //! read from its own listings or its owner's, and each listing that could
 //! not be read named with the permission it needs (ADR-0067).
 
-use herald_core::{Advisories, Advisory, Unread, Visibility};
+use herald_core::{Advisories, Advisory, Unread, Visibility, status};
 use herald_kinds::Unpolled;
-use herald_ports::{Answered as _, Answering as _};
-use herald_wire::answered;
-use lunarlight_http::{DynHttp, Method, Request};
+use herald_ports::Answering as _;
+use lunarlight_forge::{
+    Alert, AlertState, AlertTool, Error, Flow as _, Kind, Limits, List, Severity, Which,
+};
+use lunarlight_http::DynHttp;
 use lunarlight_secret::SecretText;
+use serde_json::json;
 
-use crate::alerts::{ForgeAlert, OPENED, Scanner, github_listed, opened, opened_listing};
-use crate::forge::{OWNER, authorized, whole};
-use crate::limited::limited;
+use crate::alerts::{ForgeAlert, OPENED, Scanner, opened, opened_query};
+use crate::asked::{paged, polled, refusable, unasked};
+use crate::forge::{OWNER, whole};
 use crate::options::{AlertAction, Tool};
 use crate::paging::{NextPage, next_page};
 use crate::{Forge, Origin, Token};
 
 /// The most alerts one page of a listing asks for.
 const ADVISORY_PAGE: usize = 100;
-
-/// What GitHub's secret scanning listing is asked with so it answers no
-/// secret's value (ADR-0067).
-pub(crate) const HIDE_SECRET: &str = "&hide_secret=true";
 
 /// Why a GitHub repository's alerts of one scanner could not be read where
 /// it refused.
@@ -109,12 +108,25 @@ const fn stops(
     }
 }
 
-/// `alert` as a section shows it, of the repository at `repository`: a
-/// secret's type alone, never its severity, path or what it found.
-fn advisory(alert: ForgeAlert, repository: &str) -> Advisory {
+/// What a section calls an alert that is open, and that nobody confirmed.
+const OPEN: &str = "open";
+
+/// Whether `error` says GitLab would not list vulnerabilities: to a token
+/// that may not read them, or on an instance whose GraphQL API has none.
+fn refuses(error: &Error) -> bool {
+    matches!(
+        error.reason(),
+        Kind::Unauthorized | Kind::Forbidden | Kind::Declined
+    )
+}
+
+/// `alert`, one of GitLab's, as a section shows it, of the project at
+/// `repository`: a secret's type alone, never its severity, path or what it
+/// found.
+fn advisory(alert: ForgeAlert, repository: String) -> Advisory {
     let secret = alert.tool == Tool::SecretScanning;
     Advisory {
-        repository: repository.to_owned(),
+        repository,
         tool: alert.tool.name().to_owned(),
         severity: alert
             .severity
@@ -123,7 +135,7 @@ fn advisory(alert: ForgeAlert, repository: &str) -> Advisory {
         summary: alert.summary,
         state: match alert.action {
             AlertAction::Confirmed => "confirmed",
-            _ => "open",
+            _ => OPEN,
         }
         .to_owned(),
         url: alert.url,
@@ -131,25 +143,50 @@ fn advisory(alert: ForgeAlert, repository: &str) -> Advisory {
     }
 }
 
+/// `alert`, which a GitHub `scanner` raised, as a section shows it, of the
+/// repository at `repository`: a secret's type alone, never its path or what
+/// it found.
+fn scanned(scanner: Scanner, alert: &Alert, repository: String) -> Advisory {
+    Advisory {
+        repository,
+        tool: scanner.tool().name().to_owned(),
+        severity: alert
+            .severity()
+            .map(|severity| Severity::name(severity).to_owned()),
+        summary: alert.summary().map(ToOwned::to_owned),
+        state: OPEN.to_owned(),
+        url: alert.url().to_owned(),
+        opened: alert.created(),
+    }
+}
+
+/// The tool whose alerts Lunarlight lists for a GitHub `scanner`.
+const fn raised_by(scanner: Scanner) -> AlertTool {
+    match scanner {
+        Scanner::CodeScanning => AlertTool::CodeScanning,
+        Scanner::Dependabot => AlertTool::DependencyScanning,
+        Scanner::SecretScanning => AlertTool::SecretScanning,
+    }
+}
+
 impl Reader<'_> {
-    /// The GitHub request for the first page of `scanner`'s open alerts of
-    /// `holder`.
-    fn github_first(&self, scanner: Scanner, holder: Holder<'_>) -> Result<Request, Unpolled> {
-        let hidden = if scanner == Scanner::SecretScanning {
-            HIDE_SECRET
-        } else {
-            ""
-        };
-        let path = format!(
-            "/{}/alerts?state=open&per_page={ADVISORY_PAGE}{hidden}",
-            scanner.segment()
-        );
-        match holder {
-            Holder::Repository(_) => self.origin.get(&path, self.token),
-            Holder::Owner(owner) => Ok(self
+    /// `scanner`'s open alerts of `holder` on GitHub, read a page at a time,
+    /// a secret's value left out of the answer (ADR-0067).
+    fn alerts(&self, scanner: Scanner, holder: Holder<'_>) -> Result<List<Alert>, Unpolled> {
+        let (tool, what) = (Some(raised_by(scanner)), scanner.listed_what());
+        let listing = match holder {
+            Holder::Repository(_) => self
                 .origin
-                .rooted(&format!("/orgs/{}{path}", whole(owner, OWNER)?), self.token)),
-        }
+                .paged(self.token, ADVISORY_PAGE)?
+                .alerts(tool, Which::Open),
+            Holder::Owner(owner) => {
+                whole(owner, OWNER)?;
+                self.origin
+                    .reached(self.token, self.origin.one_page(ADVISORY_PAGE))
+                    .and_then(|api| api.organization(owner)?.alerts(tool, Which::Open))
+            }
+        };
+        polled(what, listing)
     }
 
     /// `scanner`'s open advisories of `holder` that `kept` names a
@@ -162,12 +199,10 @@ impl Reader<'_> {
         (scanner, holder, kept): (Scanner, Holder<'_>, Kept<'_>),
         left: usize,
     ) -> Result<Result<Paged, String>, Unpolled> {
-        let parse = self.origin.reading().parse;
-        let refused = match holder {
-            Holder::Repository(_) => GITHUB_REFUSED,
-            Holder::Owner(_) => GITHUB_ORGANIZATION_REFUSED,
-        };
-        let mut request = self.github_first(scanner, holder)?;
+        let what = scanner.listed_what();
+        let mut list = self.alerts(scanner, holder)?;
+        let mut request = list.start();
+        let under = format!("{}/", self.origin.api());
         let mut alerts = Vec::new();
         let pages = left.div_ceil(ADVISORY_PAGE);
         let mut page = 0;
@@ -175,43 +210,40 @@ impl Reader<'_> {
             page += 1;
             let url = request.url.expose().to_string();
             let answer = http.answer(request).await.map_err(Unpolled::unreachable)?;
-            if let Some(limited) = limited(Forge::GitHub, scanner.listed_what(), &answer) {
-                return Err(limited);
-            }
-            let reason = match answer.status {
-                401 | 403 => Some(refused),
-                404 => Some(GITHUB_UNSEEN),
-                _ => None,
-            };
-            if let Some(reason) = reason {
-                return Ok(Err(format!("{}: {reason}", scanner.listed_what())));
-            }
-            answered(scanner.listed_what(), &answer).map_err(Unpolled::unread)?;
-            let found =
-                github_listed(scanner, parse, answer.whole()).map_err(Unpolled::unreadable)?;
-            alerts.extend(
-                found
-                    .into_iter()
-                    .filter(|alert| alert.action == AlertAction::Created)
-                    .filter_map(kept),
-            );
             let next = next_page(&answer, &url);
-            let under = format!("{}/", self.origin.api());
+            let listed = match refusable(paged(what, &mut list, answer))? {
+                Ok(listed) => listed,
+                Err(status) => {
+                    let reason = match (status, holder) {
+                        (status::NOT_FOUND, _) => GITHUB_UNSEEN,
+                        (_, Holder::Repository(_)) => GITHUB_REFUSED,
+                        (_, Holder::Owner(_)) => GITHUB_ORGANIZATION_REFUSED,
+                    };
+                    return Ok(Err(format!("{what}: {reason}")));
+                }
+            };
+            alerts.extend(
+                listed
+                    .items()
+                    .iter()
+                    .filter(|alert| alert.state() == AlertState::Open)
+                    .filter_map(|alert| Some(scanned(scanner, alert, kept(alert.repository())?))),
+            );
             let followed = match next {
                 Some(NextPage::At(ref next)) if next.starts_with(&under) => Some(next.clone()),
                 _ => None,
             };
             let elsewhere = next.is_some() && followed.is_none();
-            let last = if elsewhere { page } else { pages };
-            if let Some(cut) = stops(holder, (alerts.len(), left), (page, last), next.is_some()) {
+            let most = if elsewhere { page } else { pages };
+            if let Some(cut) = stops(holder, (alerts.len(), left), (page, most), next.is_some()) {
                 alerts.truncate(left);
                 return Ok(Ok((alerts, cut)));
             }
             let Some(next) = followed else {
                 return Ok(Ok((alerts, Cut::Whole)));
             };
-            let asked = Request::new(Method::Get, SecretText::plain(next)).at_most(parse);
-            request = authorized(Forge::GitHub, asked, self.token);
+            request = list.start();
+            request.url = SecretText::plain(next);
         }
     }
 
@@ -223,34 +255,28 @@ impl Reader<'_> {
         (holder, kept): (Holder<'_>, Kept<'_>),
         left: usize,
     ) -> Result<Result<Paged, String>, Unpolled> {
-        let parse = self.origin.reading().parse;
-        let endpoint = crate::gitlab::graphql(self.origin.api());
-        let group = matches!(holder, Holder::Owner(_));
+        let limits = Limits::new().answer(self.origin.reading().parse);
+        let query = opened_query(matches!(holder, Holder::Owner(_)));
         let mut after: Option<String> = None;
         let mut alerts = Vec::new();
         let pages = left.div_ceil(ADVISORY_PAGE);
         let mut page = 0;
         loop {
             page += 1;
-            let request = opened_listing(
-                &endpoint,
-                (group, holder.path(), self.token),
-                (after.as_deref(), ADVISORY_PAGE, parse),
-            );
-            let answer = http.answer(request).await.map_err(Unpolled::unreachable)?;
-            if let Some(limited) = limited(Forge::GitLab, OPENED, &answer) {
-                return Err(limited);
-            }
-            if matches!(answer.status, 401 | 403) {
-                return Ok(Err(GITLAB_REFUSED.to_owned()));
-            }
-            answered(OPENED, &answer).map_err(Unpolled::unread)?;
-            let Some((found, next)) =
-                opened(parse, answer.whole()).map_err(Unpolled::unreadable)?
-            else {
+            let variables = json!({ "path": holder.path(), "page": ADVISORY_PAGE, "after": after });
+            let asked = self.origin.reached(self.token, limits);
+            let data = match crate::graphql::answered(http, asked, (&query, &variables)).await {
+                Ok(data) => data,
+                Err(error) if refuses(&error) => return Ok(Err(GITLAB_REFUSED.to_owned())),
+                Err(error) => return Err(unasked(OPENED, &error).into()),
+            };
+            let Some((found, next)) = opened(data).map_err(Unpolled::unreadable)? else {
                 return Ok(Err(GITLAB_REFUSED.to_owned()));
             };
-            alerts.extend(found.into_iter().filter_map(kept));
+            alerts.extend(found.into_iter().filter_map(|alert| {
+                let repository = kept(alert.repository.as_deref())?;
+                Some(advisory(alert, repository))
+            }));
             if let Some(cut) = stops(holder, (alerts.len(), left), (page, pages), next.is_some()) {
                 alerts.truncate(left);
                 return Ok(Ok((alerts, cut)));
@@ -285,12 +311,9 @@ impl Reader<'_> {
                 return Ok(found);
             }
         };
-        let kept = |alert: ForgeAlert| {
-            let repository = match holder {
-                Holder::Repository(path) => Some(path.to_owned()),
-                Holder::Owner(_) => member(alert.repository.as_deref()?),
-            }?;
-            Some(advisory(alert, &repository))
+        let kept = |named: Option<&str>| match holder {
+            Holder::Repository(path) => Some(path.to_owned()),
+            Holder::Owner(_) => member(named?),
         };
         for scanner in listings {
             let left = most.saturating_sub(found.open.len());
@@ -331,9 +354,10 @@ fn short(what: &str, pages: usize) -> String {
     )
 }
 
-/// What keeps an alert of a listing as an advisory: of the repository a
-/// repository's listing is, or of a member an owner's names.
-type Kept<'k> = &'k (dyn Fn(ForgeAlert) -> Option<Advisory> + Sync);
+/// The path of the repository an alert a listing names one of is kept as an
+/// advisory of: the repository a repository's listing is, or the member an
+/// owner's names.
+type Kept<'k> = &'k (dyn Fn(Option<&str>) -> Option<String> + Sync);
 
 #[cfg(test)]
 mod tests;

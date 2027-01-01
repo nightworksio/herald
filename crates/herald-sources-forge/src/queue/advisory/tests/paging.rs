@@ -209,3 +209,50 @@ fn a_next_page_at_the_forge_but_outside_its_api_is_not_asked() {
         "{asked:?}"
     );
 }
+
+#[test]
+fn a_full_page_that_names_no_link_ends_the_listing() {
+    let alerts: Vec<Value> = (1..=100).map(|number| dependabot(number, None)).collect();
+    let (found, asked) = read(
+        &queued(Forge::GitHub),
+        vec![
+            answer(200, &json!([])),
+            answer(200, &json!(alerts)),
+            answer(200, &json!([])),
+        ],
+        (
+            Asked::default(),
+            &[],
+            advising(AdvisoriesFrom::Owner, (20, 1000)),
+        ),
+    );
+    assert_eq!((found.open.len(), found.more), (100, false));
+    assert_eq!(asked.len(), 3);
+}
+
+#[test]
+fn a_later_page_the_forge_refuses_names_the_listing_unread() {
+    let (found, asked) = read(
+        &queued(Forge::GitHub),
+        vec![
+            paged(
+                &json!([dependabot(1, None)]),
+                "https://api.github.com/repos/o/r/code-scanning/alerts?page=2",
+            ),
+            answer(404, &json!({})),
+            answer(200, &json!([])),
+            answer(200, &json!([])),
+        ],
+        (
+            Asked::default(),
+            &[],
+            advising(AdvisoriesFrom::Owner, (20, 1000)),
+        ),
+    );
+    assert_eq!(found.open, []);
+    assert_eq!(
+        found.unread[0].reason,
+        format!("GitHub's code scanning alerts: {GITHUB_UNSEEN}")
+    );
+    assert_eq!(asked.len(), 4);
+}

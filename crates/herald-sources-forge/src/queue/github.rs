@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use herald_core::{
@@ -5,14 +6,13 @@ use herald_core::{
 };
 use herald_wire::SourceError;
 use jiff::Timestamp;
-use lunarlight_http::Request;
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::Titled;
 use super::{FAILED, Named, PAGE, Page, Renamed};
 use crate::github::Label;
-use crate::graphql::queried;
+use crate::graphql::read;
 
 /// What GitHub's open pull requests are read as.
 pub(super) const WHAT: &str = "GitHub's open pull requests";
@@ -28,12 +28,11 @@ pub(super) const MOST_FILES: usize = 100;
 /// a view reads the queue (ADR-0078).
 const ENTRY: &str = " mergeQueueEntry { position state enqueuedAt estimatedTimeToMerge }";
 
-/// How a request reads its answer: at most `parse` bytes, each pull
-/// request's changed paths too where `files` says (ADR-0063), and its
-/// merge queue entry where `queue` says (ADR-0078).
+/// What a query asks of each pull request beside the rest: its changed
+/// paths where `files` says (ADR-0063), and its merge queue entry where
+/// `queue` says (ADR-0078).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Ask {
-    pub(super) parse: usize,
     pub(super) files: bool,
     pub(super) queue: bool,
 }
@@ -51,18 +50,28 @@ fn fields(ask: Ask) -> String {
     )
 }
 
-/// The query for one page of a repository's open pull requests, the most
-/// recently updated first.
-fn query(ask: Ask) -> String {
-    format!(
+/// A query of GitHub's GraphQL API, and the variables it is asked with.
+pub(super) type Query = (String, Value);
+
+/// The query for the page after `after` of the open pull requests of the
+/// repository at `path`, the most recently updated first, asking what `ask`
+/// says.
+pub(super) fn listing(path: &str, after: Option<&str>, ask: Ask) -> Query {
+    let query = format!(
         "query($owner: String!, $name: String!, $after: String) {{ repository(owner: $owner, name: $name) {{ visibility pullRequests(states: OPEN, first: {PAGE}, after: $after, orderBy: {{field: UPDATED_AT, direction: DESC}}) {{ pageInfo {{ hasNextPage endCursor }} nodes {{ {} }} }} }} }}",
         fields(ask)
+    );
+    let (owner, name) = path.split_once('/').unwrap_or((path, ""));
+    (
+        query,
+        json!({ "owner": owner, "name": name, "after": after }),
     )
 }
 
-/// The query reading each of a repository's pull requests `numbers` in
-/// full, under an alias holding its place.
-fn numbered_query(numbers: &[u64], ask: Ask) -> String {
+/// The query reading each of the pull requests `numbers` of the repository
+/// at `path` in full, under an alias holding its place, asking what `ask`
+/// says.
+pub(super) fn numbering(path: &str, numbers: &[u64], ask: Ask) -> Query {
     let fields = fields(ask);
     let mut pulls = String::new();
     for (place, number) in numbers.iter().enumerate() {
@@ -71,19 +80,23 @@ fn numbered_query(numbers: &[u64], ask: Ask) -> String {
             " p{place}: pullRequest(number: {number}) {{ {fields} }}"
         );
     }
-    format!(
+    let query = format!(
         "query($owner: String!, $name: String!) {{ repository(owner: $owner, name: $name) {{ visibility{pulls} }} }}"
-    )
+    );
+    let (owner, name) = path.split_once('/').unwrap_or((path, ""));
+    (query, json!({ "owner": owner, "name": name }))
 }
 
 /// The query reading in full each of the pull requests of each repository
-/// of `groups`, a repository under the alias `r<place>` and each of its
-/// pull requests under `p<place>` (ADR-0062).
-fn scoped_query(groups: &[(&str, Vec<u64>)], ask: Ask) -> String {
+/// of `groups`, each a repository's full path and its pull requests'
+/// numbers, a repository under the alias `r<place>` and each of its pull
+/// requests under `p<place>`, asking what `ask` says (ADR-0062).
+pub(super) fn scoping(groups: &[(&str, Vec<u64>)], ask: Ask) -> Query {
     let fields = fields(ask);
     let mut declared = Vec::new();
     let mut repositories = String::new();
-    for (place, (_, numbers)) in groups.iter().enumerate() {
+    let mut variables = serde_json::Map::new();
+    for (place, (path, numbers)) in groups.iter().enumerate() {
         declared.push(format!("$o{place}: String!, $n{place}: String!"));
         let _ = write!(
             repositories,
@@ -96,50 +109,12 @@ fn scoped_query(groups: &[(&str, Vec<u64>)], ask: Ask) -> String {
             );
         }
         repositories.push_str(" }");
-    }
-    format!("query({}) {{{repositories} }}", declared.join(", "))
-}
-
-/// The request reading in full each pull request of each repository of
-/// `groups`, each a repository's full path and its pull requests' numbers,
-/// posted to `endpoint`, read as `ask` says (ADR-0062).
-pub(super) fn scoped_request(endpoint: &str, groups: &[(&str, Vec<u64>)], ask: Ask) -> Request {
-    let mut variables = serde_json::Map::new();
-    for (place, (path, _)) in groups.iter().enumerate() {
         let (owner, name) = path.split_once('/').unwrap_or((path, ""));
         variables.insert(format!("o{place}"), json!(owner));
         variables.insert(format!("n{place}"), json!(name));
     }
-    let body = json!({ "query": scoped_query(groups, ask), "variables": variables });
-    queried(endpoint, &body, ask.parse)
-}
-
-/// The request for the page of the repository at `path` after `after`,
-/// posted to `endpoint`, read as `ask` says.
-pub(super) fn request(endpoint: &str, path: &str, after: Option<&str>, ask: Ask) -> Request {
-    let (owner, name) = path.split_once('/').unwrap_or((path, ""));
-    let body = json!({
-        "query": query(ask),
-        "variables": { "owner": owner, "name": name, "after": after },
-    });
-    queried(endpoint, &body, ask.parse)
-}
-
-/// The request reading each of the pull requests `numbers` of the
-/// repository at `path` in full, posted to `endpoint`, read as `ask`
-/// says.
-pub(super) fn numbered_request(endpoint: &str, path: &str, numbers: &[u64], ask: Ask) -> Request {
-    let (owner, name) = path.split_once('/').unwrap_or((path, ""));
-    let body = json!({
-        "query": numbered_query(numbers, ask),
-        "variables": { "owner": owner, "name": name },
-    });
-    queried(endpoint, &body, ask.parse)
-}
-
-#[derive(Deserialize)]
-struct Answer {
-    data: Option<Data>,
+    let query = format!("query({}) {{{repositories} }}", declared.join(", "));
+    (query, Value::Object(variables))
 }
 
 #[derive(Deserialize)]
@@ -155,11 +130,6 @@ struct Repository {
 }
 
 #[derive(Deserialize)]
-struct NumberedAnswer {
-    data: Option<NumberedData>,
-}
-
-#[derive(Deserialize)]
 struct NumberedData {
     repository: Option<Numbered>,
 }
@@ -168,7 +138,7 @@ struct NumberedData {
 struct Numbered {
     visibility: Option<String>,
     #[serde(flatten)]
-    pulls: std::collections::BTreeMap<String, Option<Node>>,
+    pulls: BTreeMap<String, Option<Node>>,
 }
 
 #[derive(Deserialize)]
@@ -477,14 +447,11 @@ impl Node {
     }
 }
 
-/// The page of open pull requests `body` holds, parsing no more than
-/// `parse` bytes, named by `named`.
-pub(super) fn page(body: &[u8], parse: usize, named: Named<'_>) -> Result<Page, SourceError> {
+/// The page of open pull requests `data` holds, named by `named`.
+pub(super) fn page(data: Value, named: Named<'_>) -> Result<Page, SourceError> {
     let (project, repository, known) = named;
-    let answer: Answer = herald_wire::read(WHAT, parse, body)?;
-    let Some(found) = answer.data.and_then(|data| data.repository) else {
-        return Err(unnamed());
-    };
+    let data: Data = read(WHAT, data)?;
+    let found = data.repository.ok_or_else(unnamed)?;
     let seen = known.unwrap_or_else(|| visibility(found.visibility.as_deref()));
     let next = found
         .pull_requests
@@ -502,23 +469,16 @@ pub(super) fn page(body: &[u8], parse: usize, named: Named<'_>) -> Result<Page, 
         pulls,
         next,
         renamed,
-        ..Page::default()
     })
 }
 
-/// The pull requests `body` reads in full, parsing no more than `parse`
-/// bytes, named by `named`, and those of them naming a renamed file; one
-/// the answer holds no pull request for is left out.
-pub(super) fn numbered(
-    body: &[u8],
-    parse: usize,
-    named: Named<'_>,
-) -> Result<(Vec<Pull>, Renamed), SourceError> {
+/// The pull requests `data` reads in full, named by `named`, and those of
+/// them naming a renamed file; one it holds no pull request for is left
+/// out.
+pub(super) fn numbered(data: Value, named: Named<'_>) -> Result<(Vec<Pull>, Renamed), SourceError> {
     let (project, repository, known) = named;
-    let answer: NumberedAnswer = herald_wire::read(WHAT, parse, body)?;
-    let Some(found) = answer.data.and_then(|data| data.repository) else {
-        return Err(unnamed());
-    };
+    let data: NumberedData = read(WHAT, data)?;
+    let found = data.repository.ok_or_else(unnamed)?;
     let seen = known.unwrap_or_else(|| visibility(found.visibility.as_deref()));
     let mut renamed = Renamed::new();
     let pulls = found
@@ -530,24 +490,16 @@ pub(super) fn numbered(
     Ok((pulls, renamed))
 }
 
-#[derive(Deserialize)]
-struct ScopedAnswer {
-    data: Option<std::collections::BTreeMap<String, Option<Numbered>>>,
-}
-
-/// The pull requests `body` reads in full of each repository `named`
-/// names in the order [`scoped_request`] asked them, parsing no more than
-/// `parse` bytes, each seen by the stricter of who its repository's own
-/// answer and `named` say may see it, and those of them naming a renamed
-/// file; a repository or pull request the answer holds nothing for is
-/// left out (ADR-0062).
+/// The pull requests `data` reads in full of each repository `named` names
+/// in the order [`scoping`] asked them, each seen by the stricter of who
+/// its repository's own answer and `named` say may see it, and those of
+/// them naming a renamed file; a repository or pull request it holds
+/// nothing for is left out (ADR-0062).
 pub(super) fn scoped(
-    body: &[u8],
-    parse: usize,
+    data: Value,
     named: &[Named<'_>],
 ) -> Result<(Vec<Pull>, Renamed), SourceError> {
-    let answer: ScopedAnswer = herald_wire::read(WHAT, parse, body)?;
-    let mut found = answer.data.unwrap_or_default();
+    let mut found: BTreeMap<String, Option<Numbered>> = read(WHAT, data)?;
     let mut pulls = Vec::new();
     let mut renamed = Renamed::new();
     for (place, (project, repository, known)) in named.iter().enumerate() {

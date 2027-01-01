@@ -326,29 +326,17 @@ pub(crate) type OpenedPage = (Vec<ForgeAlert>, Option<String>);
 /// What GitLab's listing of open vulnerabilities is read as.
 pub(crate) const OPENED: &str = "GitLab's open vulnerabilities";
 
-/// The request asking GitLab's GraphQL API at `endpoint` for a page of
-/// `page` vulnerabilities detected or confirmed in the project at `path`,
-/// or in the group there with its projects' paths where `group` says,
-/// after `after`, carrying `token`, reading at most `parse` bytes.
-pub(crate) fn opened_listing(
-    endpoint: &str,
-    (group, path, token): (bool, &str, Option<&Token>),
-    (after, page, parse): (Option<&str>, usize, usize),
-) -> Request {
+/// The query of a page of the vulnerabilities detected or confirmed in a
+/// project, or in a group with its projects' paths where `group` says: its
+/// `$page` items after `$after` of what is at `$path`.
+pub(crate) fn opened_query(group: bool) -> String {
     let (holder, project) = if group {
         ("group", " project { fullPath }")
     } else {
         ("project", "")
     };
-    let query = format!(
+    format!(
         "query($path: ID!, $page: Int!, $after: String) {{ {holder}(fullPath: $path) {{ vulnerabilities(first: $page, after: $after, state: [DETECTED, CONFIRMED], sort: detected_desc) {{ nodes {{ {OPENED_FIELDS}{project} }} pageInfo {{ hasNextPage endCursor }} }} }} }}"
-    );
-    let body =
-        json!({ "query": query, "variables": { "path": path, "page": page, "after": after } });
-    authorized(
-        Forge::GitLab,
-        crate::graphql::queried(endpoint, &body, parse),
-        token,
     )
 }
 
@@ -382,25 +370,19 @@ struct OpenedData {
     group: Option<Holder>,
 }
 
-/// A listing of open vulnerabilities, as GitLab's GraphQL API answers it.
-#[derive(Deserialize)]
-struct OpenedEnvelope {
-    data: Option<OpenedData>,
-}
-
-/// The open vulnerabilities GitLab's GraphQL page `body` holds, parsing no
-/// more than `limit` bytes, and the cursor of the next page where one
-/// follows; none where GitLab answered no vulnerabilities, as it does for
-/// a token that may not read them or an instance without Ultimate.
+/// The open vulnerabilities `data`, a page GitLab's GraphQL API answered,
+/// holds, and the cursor of the next page where one follows; none where
+/// GitLab answered no vulnerabilities, as it does for a token that may not
+/// read them or an instance without Ultimate.
 ///
 /// # Errors
 ///
-/// Where the body is no listing, or a vulnerability's page names none.
-pub(crate) fn opened(limit: usize, body: &[u8]) -> Result<Option<OpenedPage>, SourceError> {
-    let envelope: OpenedEnvelope = herald_wire::read(OPENED, limit, body)?;
-    let Some(listed) = envelope
-        .data
-        .and_then(|data| data.project.or(data.group))
+/// Where it is no listing, or a vulnerability's page names none.
+pub(crate) fn opened(data: Value) -> Result<Option<OpenedPage>, SourceError> {
+    let data: OpenedData = crate::graphql::read(OPENED, data)?;
+    let Some(listed) = data
+        .project
+        .or(data.group)
         .and_then(|holder| holder.vulnerabilities)
     else {
         return Ok(None);

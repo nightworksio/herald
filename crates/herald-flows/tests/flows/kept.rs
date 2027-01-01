@@ -44,9 +44,9 @@ fn listed_as(numbers: &[(u64, &str, &str)], private: bool) -> Value {
         numbers
             .iter()
             .map(|(number, head, updated)| {
-                json!({ "number": number, "title": "t", "html_url": format!("https://github.com/o/r/pull/{number}"),
+                json!({ "number": number, "title": "t", "state": "open", "html_url": format!("https://github.com/o/r/pull/{number}"),
                     "created_at": "2026-10-30T10:00:00Z", "updated_at": updated,
-                    "head": { "sha": head }, "base": { "repo": { "id": 1, "private": private } } })
+                    "head": { "ref": "topic", "sha": head }, "base": { "ref": "main", "repo": { "id": 1, "private": private } } })
             })
             .collect::<Vec<Value>>(),
     )

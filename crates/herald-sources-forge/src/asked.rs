@@ -5,10 +5,14 @@ use herald_core::status;
 use herald_kinds::Unpolled;
 use herald_ports::signed;
 use herald_wire::SourceError;
-use lunarlight_forge::{Api, Error, Flow, Kind, Limits, Raw, RawRead, ReadRaw, run};
-use lunarlight_http::{DynHttp, HttpError};
+use lunarlight_forge::{
+    Api, Error, Flow, Kind, Limits, List, Listed, Raw, RawRead, ReadRaw, Step, run,
+};
+use lunarlight_http::{DynHttp, HttpError, Request, Response};
+use lunarlight_secret::SecretText;
 
 use crate::limited::limit_reached;
+use crate::paging::REFUSED;
 use crate::{Forge, Token};
 
 /// Why a forge gave no answer herald reads.
@@ -108,4 +112,58 @@ pub(crate) async fn file(
         RawRead::Read(raw) => Some(raw),
         RawRead::Unchanged => None,
     })
+}
+
+/// What the forge must say of `what`, and did not where `said` is none.
+pub(crate) fn needed<T>(what: &'static str, said: Option<T>) -> Result<T, SourceError> {
+    said.ok_or_else(|| SourceError::Unreadable {
+        what,
+        reason: Kind::Malformed.to_string(),
+    })
+}
+
+/// `read`, or the status the forge refused it with: no token, a token
+/// without the permission, or nothing there as the token sees. A rate limit
+/// reached is no refusal.
+pub(crate) fn refusable<T>(read: Result<T, Unasked>) -> Result<Result<T, u16>, Unasked> {
+    match read {
+        Err(Unasked::Unread(SourceError::Answered { status, .. })) if REFUSED.contains(&status) => {
+            Ok(Err(status))
+        }
+        read => read.map(Ok),
+    }
+}
+
+/// What the flow `asked` finds of `what` through `http`, or the status the
+/// forge refused it with, as [`refusable`] tells one.
+pub(crate) async fn allowed<F, T>(
+    http: &(dyn DynHttp + '_),
+    what: &'static str,
+    asked: Result<F, Error>,
+) -> Result<Result<T, u16>, Unasked>
+where
+    F: Flow<Error = Error, Output = Option<T>>,
+{
+    refusable(found(http, what, asked).await)
+}
+
+/// The request for the page numbered `number` of `list`.
+pub(crate) fn numbered<T>(list: &mut List<T>, number: usize) -> Request {
+    let mut request = list.start();
+    request.url = SecretText::plain(format!("{}&page={number}", *request.url.expose()));
+    request
+}
+
+/// What `answer`, one page of `list`, lists of `what`, whichever page it is:
+/// `list` is read no further than one page.
+pub(crate) fn paged<T>(
+    what: &'static str,
+    list: &mut List<T>,
+    answer: Response,
+) -> Result<Listed<T>, Unasked> {
+    list.start();
+    match list.answer(answer).map_err(|error| unasked(what, &error))? {
+        Step::Done(Some(listed)) => Ok(listed),
+        Step::Done(None) | Step::Send(_) => Err(Unasked::Unread(not_found(what))),
+    }
 }

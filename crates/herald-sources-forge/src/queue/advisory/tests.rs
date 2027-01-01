@@ -87,6 +87,14 @@ fn member(path: &str) -> Listed {
     }
 }
 
+/// The repositories at `paths`, as GitHub lists an owner's.
+fn pushed(paths: &[&str]) -> Value {
+    Value::from_iter(paths.iter().map(|path| {
+        json!({ "id": 1, "name": path, "full_name": path,
+            "html_url": format!("https://github.com/{path}") })
+    }))
+}
+
 fn dependabot(number: u64, repository: Option<&str>) -> Value {
     json!({
         "number": number, "state": "open",
@@ -146,10 +154,10 @@ fn a_github_repository_s_three_listings_are_read_page_by_page_and_a_refusal_name
     assert_eq!(
         urls,
         [
-            "https://api.github.com/repos/o/r/code-scanning/alerts?state=open&per_page=100",
-            "https://api.github.com/repos/o/r/dependabot/alerts?state=open&per_page=100",
+            "https://api.github.com/repos/o/r/code-scanning/alerts?per_page=100&state=open",
+            "https://api.github.com/repos/o/r/dependabot/alerts?per_page=100&state=open",
             "https://api.github.com/repos/o/r/dependabot/alerts?after=c1",
-            "https://api.github.com/repos/o/r/secret-scanning/alerts?state=open&per_page=100&hide_secret=true",
+            "https://api.github.com/repos/o/r/secret-scanning/alerts?per_page=100&state=open&hide_secret=true",
         ]
     );
     assert_eq!(found.open.len(), 2);
@@ -288,7 +296,12 @@ fn gitlab_answering_no_vulnerabilities_or_refusing_reads_as_unread_never_clean()
             200,
             &json!({ "data": { "project": { "vulnerabilities": null } } }),
         ),
+        answer(
+            200,
+            &json!({ "errors": [{ "message": "Field 'vulnerabilities' doesn't exist on type 'Project'" }] }),
+        ),
         answer(401, &json!({})),
+        answer(403, &json!({})),
     ] {
         let (found, _) = read(
             &queued(Forge::GitLab),
@@ -301,6 +314,28 @@ fn gitlab_answering_no_vulnerabilities_or_refusing_reads_as_unread_never_clean()
         );
         assert_eq!(found.open, []);
         assert_eq!(found.unread[0].reason, GITLAB_REFUSED);
+    }
+}
+
+#[test]
+fn a_gitlab_answer_that_is_neither_a_refusal_nor_a_listing_stops_the_read() {
+    for (answer, status) in [
+        (answer(404, &json!({})), Some(404)),
+        (answer(500, &json!({})), Some(500)),
+        (answer(200, &json!({ "data": [] })), None),
+    ] {
+        let http = ScriptedHttp::new(vec![answer]);
+        let queue = queued(Forge::GitLab);
+        let queue: &dyn herald_kinds::Queue = &queue;
+        let advising = advising(AdvisoriesFrom::Owner, (20, 1000));
+        let read = pollster::block_on(queue.advisories(&http, (Asked::default(), &[]), advising));
+        match status {
+            Some(wanted) => assert!(
+                matches!(read, Err(Unpolled::Answered { status, .. }) if status == wanted),
+                "{read:?}"
+            ),
+            None => assert!(matches!(read, Err(Unpolled::Unreadable(_))), "{read:?}"),
+        }
     }
 }
 
@@ -362,7 +397,7 @@ fn an_organization_s_listings_keep_only_the_members_its_record_holds() {
     );
     assert_eq!(
         urls[0].0,
-        "https://api.github.com/orgs/o/code-scanning/alerts?state=open&per_page=100"
+        "https://api.github.com/orgs/o/code-scanning/alerts?per_page=100&state=open"
     );
     assert_eq!(found.open.len(), 1);
     assert_eq!(found.open[0].repository, "o/app");
@@ -413,10 +448,7 @@ fn a_user_s_or_the_shown_members_are_read_one_by_one_within_the_bounds() {
     let (found, urls) = read(
         &scoped(Forge::GitHub),
         vec![
-            answer(
-                200,
-                &json!([{ "full_name": "o/lib" }, { "full_name": "o/app" }]),
-            ),
+            answer(200, &pushed(&["o/lib", "o/app"])),
             answer(200, &json!([dependabot(1, None)])),
             empty(),
             empty(),
@@ -425,7 +457,7 @@ fn a_user_s_or_the_shown_members_are_read_one_by_one_within_the_bounds() {
     );
     assert_eq!(
         urls[0].0,
-        "https://api.github.com/users/o/repos?sort=pushed&direction=desc&per_page=2"
+        "https://api.github.com/users/o/repos?type=owner&per_page=2&sort=pushed&direction=desc"
     );
     assert!(
         urls[1].0.contains("/repos/o/lib/code-scanning/"),
@@ -474,12 +506,7 @@ fn an_organization_s_newest_pushed_members_are_read_and_the_rest_named_unread() 
     };
     let (members_read, urls) = read(
         &scoped(Forge::GitHub),
-        vec![
-            answer(200, &json!([{ "full_name": "o/app" }])),
-            empty(),
-            empty(),
-            empty(),
-        ],
+        vec![answer(200, &pushed(&["o/app"])), empty(), empty(), empty()],
         (
             organization,
             &[],
@@ -500,7 +527,7 @@ fn an_organization_s_newest_pushed_members_are_read_and_the_rest_named_unread() 
     );
     assert_eq!(
         urls[0].0,
-        "https://api.github.com/orgs/o/repos?sort=pushed&direction=desc&per_page=1"
+        "https://api.github.com/orgs/o/repos?type=all&per_page=1&sort=pushed&direction=desc"
     );
     let (unscoped, urls) = read(
         &scoped(Forge::GitHub),
@@ -534,7 +561,7 @@ fn the_secret_scanning_listing_is_asked_to_hide_each_secret() {
     );
     let hidden: Vec<bool> = asked
         .iter()
-        .map(|(url, _)| url.ends_with(HIDE_SECRET))
+        .map(|(url, _)| url.ends_with("&hide_secret=true"))
         .collect();
     let secret: Vec<bool> = asked
         .iter()

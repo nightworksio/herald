@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use herald_core::{Checks, Review, Visibility};
 use herald_kinds::Queue as _;
 use herald_testing::ScriptedHttp;
-use lunarlight_http::Headers;
+use lunarlight_http::{Headers, Response};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
@@ -71,7 +71,8 @@ fn asked(owner: Owner, members: &[Listed], most: Most) -> Asked<'_> {
 
 fn found(number: u64, repository: &str) -> Value {
     json!({
-        "number": number, "title": "t", "html_url": format!("https://github.com/{repository}/pull/{number}"),
+        "number": number, "title": "t", "state": "open", "pull_request": {},
+        "html_url": format!("https://github.com/{repository}/pull/{number}"),
         "created_at": "2026-11-18T10:00:00Z", "updated_at": "2026-11-18T11:00:00Z",
         "user": { "login": "dependabot[bot]", "type": "Bot" }, "labels": [{ "name": "deps" }],
         "repository_url": format!("https://api.github.com/repos/{repository}")
@@ -131,7 +132,7 @@ fn github_searches_the_owner_once_keeps_its_members_rows_and_reads_them_by_one_g
     assert_eq!(
         urls(&http),
         [
-            "https://api.github.com/search/issues?q=is%3Apr%20is%3Aopen%20org%3Ao&sort=updated&order=desc&per_page=100&page=1",
+            "https://api.github.com/search/issues?q=is%3Apr+is%3Aopen+org%3Ao&sort=updated&order=desc&per_page=100&page=1",
             "https://api.github.com/graphql",
         ]
     );
@@ -188,7 +189,7 @@ fn a_user_is_searched_by_user_and_a_repository_graphql_cannot_read_is_left_out()
         asked(Owner::User, &members, Most::default()),
     );
     assert_eq!(pulls, Vec::<Pull>::new());
-    assert!(urls(&http)[0].contains("q=is%3Apr%20is%3Aopen%20user%3Ao&"));
+    assert!(urls(&http)[0].contains("q=is%3Apr+is%3Aopen+user%3Ao&"));
 }
 
 #[test]
@@ -196,10 +197,10 @@ fn past_what_github_s_search_lists_each_repository_is_listed_on_its_own() {
     let scoped = scoped(Forge::GitHub, false);
     let members = members();
     let row = |number: u64, repository: &str| {
-        json!({ "number": number, "title": "t",
+        json!({ "number": number, "title": "t", "state": "open",
             "html_url": format!("https://github.com/{repository}/pull/{number}"),
             "created_at": "2026-11-18T10:00:00Z", "updated_at": "2026-11-18T11:00:00Z",
-            "head": { "sha": "abc" } })
+            "head": { "ref": "fix", "sha": "abc" } })
     };
     let http = ScriptedHttp::new(vec![
         answer(200, &searched(SEARCHED + 1, &[found(1, "o/app")])),
@@ -240,7 +241,7 @@ fn past_what_github_s_search_lists_each_repository_is_listed_on_its_own() {
 fn listing_each_repository_stops_once_it_listed_the_most() {
     let scoped = scoped(Forge::GitLab, false);
     let members = members();
-    let request = json!({ "iid": 1, "title": "t", "web_url": "https://gitlab.com/o/app/-/merge_requests/1",
+    let request = json!({ "iid": 1, "title": "t", "state": "opened", "web_url": "https://gitlab.com/o/app/-/merge_requests/1",
         "created_at": "2026-11-18T10:00:00Z", "updated_at": "2026-11-18T11:00:00Z" });
     let http = ScriptedHttp::new(vec![answer(200, &json!([request]))]);
     let most = Most { open: 1, pulls: 1 };
@@ -259,11 +260,11 @@ fn a_gitlab_group_lists_its_merge_requests_once_each_placed_by_its_project_id() 
     let scoped = scoped(Forge::GitLab, true);
     let members = members();
     let request = |iid: u64, project: u64| {
-        json!({ "iid": iid, "title": "t", "web_url": "https://gitlab.com/o/x/-/merge_requests/1",
+        json!({ "iid": iid, "title": "t", "state": "opened", "web_url": "https://gitlab.com/o/x/-/merge_requests/1",
             "created_at": "2026-11-18T10:00:00Z", "updated_at": "2026-11-18T11:00:00Z",
             "detailed_merge_status": "mergeable", "project_id": project })
     };
-    let unplaced = json!({ "iid": 9, "title": "t", "web_url": "https://gitlab.com/o/x/-/merge_requests/9",
+    let unplaced = json!({ "iid": 9, "title": "t", "state": "opened", "web_url": "https://gitlab.com/o/x/-/merge_requests/9",
         "created_at": "2026-11-18T10:00:00Z", "updated_at": "2026-11-18T11:00:00Z" });
     let http = ScriptedHttp::new(vec![answer(
         200,
@@ -292,12 +293,12 @@ fn forgejo_searches_the_owner_reads_each_pull_request_first_and_the_rest_past_it
     let scoped = scoped(Forge::Forgejo, true);
     let members = members();
     let issue = |number: u64, id: u64| {
-        json!({ "number": number, "title": "t",
+        json!({ "number": number, "title": "t", "state": "open",
             "html_url": format!("https://codeberg.org/o/app/pulls/{number}"),
             "created_at": "2026-11-18T10:00:00Z", "updated_at": "2026-11-18T11:00:00Z",
             "repository": { "id": id }, "pull_request": { "draft": number == 2 } })
     };
-    let not_a_pull = json!({ "number": 8, "title": "t", "html_url": "https://codeberg.org/o/app/issues/8",
+    let not_a_pull = json!({ "number": 8, "title": "t", "state": "open", "html_url": "https://codeberg.org/o/app/issues/8",
         "created_at": "2026-11-18T10:00:00Z", "updated_at": "2026-11-18T11:00:00Z",
         "repository": { "id": 1 } });
     let http = ScriptedHttp::new(vec![
@@ -305,9 +306,9 @@ fn forgejo_searches_the_owner_reads_each_pull_request_first_and_the_rest_past_it
         answer(200, &json!([])),
         answer(
             200,
-            &json!({ "number": 1, "title": "t", "html_url": "https://codeberg.org/o/app/pulls/1",
+            &json!({ "number": 1, "title": "t", "state": "open", "html_url": "https://codeberg.org/o/app/pulls/1",
                 "created_at": "2026-11-18T10:00:00Z", "updated_at": "2026-11-18T11:00:00Z",
-                "mergeable": true, "head": { "sha": "abc" },
+                "mergeable": true, "head": { "ref": "fix", "sha": "abc" },
                 "requested_reviewers": [{ "login": "bob" }] }),
         ),
         answer(200, &json!([])),
@@ -442,7 +443,7 @@ fn a_failed_scope_query_fails_the_read() {
         scoped.opened(&http, asked(Owner::Organization, &members, Most::default())),
     );
     assert!(
-        matches!(&failed, Err(Unpolled::Answered { status: 500, reason }) if reason.starts_with(search::GITHUB)),
+        matches!(&failed, Err(Unpolled::Answered { status: 500, reason }) if reason.starts_with(GITHUB)),
         "{failed:?}"
     );
 }
@@ -507,7 +508,7 @@ fn a_full_page_of_a_group_s_merge_requests_is_followed_by_the_next() {
     let members = members();
     let page: Vec<Value> = (1..=PAGE as u64)
         .map(|iid| {
-            json!({ "iid": iid, "title": "t", "web_url": "https://gitlab.com/o/app/-/merge_requests/1",
+            json!({ "iid": iid, "title": "t", "state": "opened", "web_url": "https://gitlab.com/o/app/-/merge_requests/1",
                 "created_at": "2026-11-18T10:00:00Z", "updated_at": "2026-11-18T11:00:00Z",
                 "project_id": 1 })
         })
@@ -596,25 +597,81 @@ fn a_kept_completion_of_a_pull_request_whose_head_is_known_reads_only_its_review
 fn a_placed_row_is_seen_as_its_member_is_whatever_the_listing_said() {
     let scoped = scoped(Forge::GitHub, false);
     let members = members();
-    let listed = |visibility: Visibility, path: &str| Pull {
-        visibility,
-        ..pull_of(path)
-    };
     for (said, path, seen) in [
-        (Visibility::Private, "o/app", Visibility::Public),
-        (Visibility::Public, "o/vault", Visibility::Private),
+        ("private", "o/app", Visibility::Public),
+        ("public", "o/vault", Visibility::Private),
     ] {
-        let placed = scoped
-            .placed(
-                &members,
-                &Located::Path(path.to_owned()),
-                listed(said, path),
-            )
-            .unwrap();
+        let mut listed = found(1, path);
+        listed["base"] = json!({ "ref": "main", "repo": { "id": 1, "visibility": said } });
+        let http = ScriptedHttp::new(vec![answer(200, &searched(1, &[listed]))]);
+        let most = Most { open: 1, pulls: 0 };
+        let pulls = opened(&scoped, &http, asked(Owner::Organization, &members, most));
         assert_eq!(
-            (placed.repository.as_str(), placed.visibility),
+            (pulls[0].repository.as_str(), pulls[0].visibility),
             (path, seen)
         );
+    }
+}
+
+#[test]
+fn a_search_that_does_not_say_how_many_it_found_is_refused() {
+    let scoped = scoped(Forge::GitHub, true);
+    let members = members();
+    for unsaid in [
+        json!({}),
+        json!({ "items": [found(1, "o/app")] }),
+        json!({ "total_count": null, "items": [] }),
+    ] {
+        let http = ScriptedHttp::new(vec![answer(200, &unsaid)]);
+        let refused = pollster::block_on(
+            scoped.opened(&http, asked(Owner::Organization, &members, Most::default())),
+        );
+        assert_eq!(
+            refused,
+            Err(Unpolled::Unreadable(format!(
+                "{GITHUB} could not be read: the forge's answer is not the JSON it should be"
+            )))
+        );
+    }
+}
+
+#[test]
+fn a_search_item_whose_repository_cannot_be_told_is_left_out() {
+    let scoped = scoped(Forge::GitHub, false);
+    let members = members();
+    let mut unplaced = found(1, "o/app");
+    unplaced["repository_url"] = json!("app");
+    let mut placed = found(2, "o/app");
+    placed["milestone"] = json!({ "title": "v2.0" });
+    placed["author_association"] = json!("MEMBER");
+    let http = ScriptedHttp::new(vec![answer(200, &searched(2, &[unplaced, placed]))]);
+    let most = Most { open: 9, pulls: 0 };
+    let pulls = opened(&scoped, &http, asked(Owner::Organization, &members, most));
+    let read: Vec<_> = pulls
+        .iter()
+        .map(|pull| (pull.number, pull.milestone.as_deref(), pull.association))
+        .collect();
+    assert_eq!(
+        read,
+        [(2, Some("v2.0"), Some(herald_core::Association::Member))]
+    );
+}
+
+#[test]
+fn a_count_a_forge_other_than_github_gives_never_lists_each_repository() {
+    for (forge, header) in [
+        (Forge::GitLab, "X-Total"),
+        (Forge::Forgejo, "X-Total-Count"),
+    ] {
+        let members = members();
+        let counted = Response {
+            headers: Headers::received([(header, "5000")]),
+            ..answer(200, &json!([]))
+        };
+        let http = ScriptedHttp::new(vec![counted]);
+        let asked = asked(Owner::Organization, &members, Most::default());
+        assert_eq!(opened(&scoped(forge, true), &http, asked), []);
+        assert_eq!(http.asked().len(), 1);
     }
 }
 
@@ -638,7 +695,10 @@ fn an_owner_s_member_s_changed_paths_are_read_from_that_member_once() {
             "https://codeberg.org/api/v1/repos/o/app/pulls/7/files?limit=100",
         ),
     ] {
-        let http = ScriptedHttp::new(vec![answer(200, &json!([{"filename": "web/a.ts"}]))]);
+        let http = ScriptedHttp::new(vec![answer(
+            200,
+            &json!([{"filename": "web/a.ts", "status": "added"}]),
+        )]);
         let changed = pollster::block_on(scoped(forge, true).changed(&http, ("o/app", 7))).unwrap();
         assert!(changed.whole, "{forge:?}");
         assert_eq!(
@@ -705,7 +765,7 @@ fn an_owner_source_reads_its_owner_s_teams_once_under_its_api() {
             .into_iter()
             .map(|(url, _)| url)
             .collect::<Vec<_>>(),
-        ["https://api.github.com/orgs/o/teams?per_page=100&page=1"]
+        ["https://api.github.com/orgs/o/teams?per_page=100"]
     );
 }
 
@@ -714,7 +774,7 @@ fn a_gitlab_group_read_with_the_queue_reads_each_project_s_trains_once() {
     let scoped = scoped(Forge::GitLab, true);
     let members = members();
     let request = |iid: u64| {
-        json!({ "iid": iid, "title": "t", "web_url": "https://gitlab.com/o/vault/-/merge_requests/1",
+        json!({ "iid": iid, "title": "t", "state": "opened", "web_url": "https://gitlab.com/o/vault/-/merge_requests/1",
             "created_at": "2026-11-18T10:00:00Z", "updated_at": "2026-11-18T11:00:00Z",
             "project_id": 2 })
     };
@@ -870,7 +930,7 @@ fn an_owner_s_renamed_file_on_graphql_has_its_old_path_read_from_its_member_at_m
         ),
         answer(
             200,
-            &json!([{ "filename": "b.rs", "previous_filename": "a.rs" }]),
+            &json!([{ "filename": "b.rs", "previous_filename": "a.rs", "status": "renamed" }]),
         ),
     ]);
     let most = Most {

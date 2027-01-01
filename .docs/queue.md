@@ -89,6 +89,9 @@ update.
 | GitLab | the merge request listing | the same |
 | Forgejo | REST: the listing, then each pull request's reviews and its head's combined status | the same |
 
+GitHub's GraphQL is asked at the `graphql` an owner source names, and
+beside the source's `api` where it names none.
+
 Where each pull request takes requests of its own, those past
 `most_pulls` read as `unknown`. GitHub's REST listing names no
 mergeability, so without a token no bot batch counts green. On REST, only

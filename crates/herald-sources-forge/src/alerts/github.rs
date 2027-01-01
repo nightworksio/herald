@@ -291,7 +291,7 @@ pub(super) fn delivered(
 
 /// The alerts `scanner` raised in GitHub's listing `body`, parsing no more
 /// than `limit` bytes, each as its state says.
-pub(crate) fn listed(
+pub(super) fn listed(
     scanner: Scanner,
     limit: usize,
     body: &[u8],

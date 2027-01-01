@@ -44,14 +44,14 @@ token = { secret = "HERALD_FORGE_TOKEN" }
 "#,
     );
     let script = Script::answering(&[
-        ("/orgs/a/teams?per_page=100&page=1", 403, "{}"),
+        ("/orgs/a/teams?per_page=100", 403, "{}"),
         (
-            "/orgs/b/teams?per_page=100&page=1",
+            "/orgs/b/teams?per_page=100",
             200,
-            r#"[{"slug":"secret-team"}]"#,
+            r#"[{"id":1,"name":"A team","slug":"secret-team"}]"#,
         ),
         (
-            "/orgs/b/teams/secret-team/members?per_page=100&page=1",
+            "/orgs/b/teams/secret-team/members?per_page=100",
             200,
             r#"[{"login":"secret-login"}]"#,
         ),
@@ -61,7 +61,7 @@ token = { secret = "HERALD_FORGE_TOKEN" }
             "down",
         ),
         (
-            "/orgs/e/teams?per_page=100&page=1",
+            "/orgs/e/teams?per_page=100",
             403,
             r#"{"message":"API rate limit exceeded for installation ID 7."}"#,
         ),

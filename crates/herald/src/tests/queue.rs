@@ -15,7 +15,7 @@ fn viewed() -> String {
 pub(super) fn listed(world: &World) {
     let pull = |number: u64, title: &str, login: &str| {
         json!({
-            "number": number, "title": title,
+            "number": number, "title": title, "state": "open",
             "html_url": format!("https://github.com/cli/cli/pull/{number}"),
             "created_at": "2026-10-01T12:00:00Z", "updated_at": "2026-10-01T12:00:00Z",
             "user": { "login": login, "type": "User" }
@@ -143,7 +143,7 @@ fn a_view_s_advisories_are_printed_only_where_the_operator_says_the_output_is_pr
         } else {
             ""
         };
-        let path = format!("/repos/cli/cli/{listing}/alerts?state=open&per_page=100{hidden}");
+        let path = format!("/repos/cli/cli/{listing}/alerts?per_page=100&state=open{hidden}");
         state.forge.insert(path, answer);
     }
     drop(state);
@@ -553,9 +553,9 @@ fn secret_kept(world: &World) {
     let forge = &mut world.state.lock().unwrap().forge;
     let jobs = json!({ "jobs": [{ "id": 420, "name": "test", "status": "completed", "conclusion": "failure" }] });
     for (asked, listed) in [
-        ("?status=queued&per_page=100", runs(&full)),
+        ("?per_page=100&status=queued", runs(&full)),
         (
-            "?status=in_progress&per_page=100",
+            "?per_page=100&status=in_progress",
             runs(&[(101, "c0ffee7040")]),
         ),
         (

@@ -1,24 +1,12 @@
+use herald_core::{Pull, Visibility};
 use serde_json::{Value, json};
 
 use super::*;
-
-fn request(fields: &Value) -> Value {
-    let mut request = json!({
-        "iid": 3, "title": "Add feature", "web_url": "https://gitlab.com/g/p/-/merge_requests/3",
-        "created_at": "2026-11-18T10:00:00Z", "updated_at": "2026-11-18T11:00:00Z"
-    });
-    for (key, value) in fields.as_object().unwrap() {
-        request[key] = value.clone();
-    }
-    request
-}
+use crate::Forge;
+use crate::queue::tests::row;
 
 fn one(fields: &Value, known: Option<Visibility>) -> Pull {
-    let body = Value::from(vec![request(fields)]).to_string();
-    page(body.as_bytes(), 1 << 20, ("p", "g/p", known))
-        .unwrap()
-        .pulls
-        .remove(0)
+    row(Forge::GitLab, fields, known).0
 }
 
 fn status(status: &str, reviewers: bool) -> Pull {
@@ -38,7 +26,7 @@ fn a_bare_merge_request_reads_as_a_private_unasked_one_of_its_project() {
     let pull = one(&json!({}), None);
     assert_eq!(
         (pull.project.as_str(), pull.repository.as_str()),
-        ("p", "g/p")
+        ("r", "o/r")
     );
     assert_eq!(pull.visibility, Visibility::Private);
     assert_eq!(pull.number, 3);
@@ -66,6 +54,7 @@ fn authors_labels_drafts_and_bots_are_read() {
     );
     assert_eq!(pull.author.as_deref(), Some("ann"));
     assert!(pull.draft && !pull.bot);
+    assert!(one(&json!({ "work_in_progress": true }), None).draft);
     assert_eq!(pull.labels, ["a", "b"]);
     assert!(
         one(
@@ -146,20 +135,4 @@ fn the_forge_s_own_turn_is_its_detailed_merge_status_mapped() {
     for (named, turn) in turns {
         assert_eq!(status(named, false).forge, Some((turn, named.to_owned())));
     }
-}
-
-#[test]
-fn a_page_is_asked_by_its_number_and_reads_within_its_size() {
-    assert_eq!(
-        path(2),
-        "/merge_requests?state=opened&order_by=updated_at&sort=desc&per_page=100&page=2"
-    );
-    assert!(matches!(
-        page(b"[]", 1, ("p", "g/p", None)),
-        Err(SourceError::TooLarge {
-            what: WHAT,
-            limit: 1
-        })
-    ));
-    assert_eq!(page(b"[]", 2, ("p", "g/p", None)).unwrap(), Page::default());
 }

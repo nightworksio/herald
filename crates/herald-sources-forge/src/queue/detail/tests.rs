@@ -1,9 +1,45 @@
+use herald_core::Review;
+use lunarlight_forge::{List, Repository};
+use lunarlight_http::{Headers, Response};
 use serde_json::{Value, json};
 
-use super::*;
+use super::{CHECKS, Changed, Checks, FILES, PAGE, REVIEWS, runs, runs_path};
+use crate::{Forge, Origin, SourceOptions};
+
+fn repository(forge: Forge) -> Repository {
+    Origin::new(forge, &SourceOptions::default(), "o/r")
+        .paged(None, PAGE)
+        .unwrap()
+}
+
+fn answer(body: &Value, headers: &[(&str, &str)]) -> Response {
+    Response::new(
+        200,
+        Headers::received(headers.iter().copied()),
+        body.to_string().into_bytes(),
+    )
+}
+
+/// What `list` lists in `answer`.
+fn listed<T>(
+    what: &'static str,
+    mut list: List<T>,
+    answer: Response,
+) -> lunarlight_forge::Listed<T> {
+    match crate::asked::paged(what, &mut list, answer) {
+        Ok(listed) => listed,
+        Err(unasked) => panic!("{:?}", herald_kinds::Unpolled::from(unasked)),
+    }
+}
 
 fn on(forge: Forge, body: &Value, requested: bool) -> Review {
-    reviews(forge, body.to_string().as_bytes(), 1 << 20, requested).unwrap()
+    let mut given = body.clone();
+    for (id, review) in given.as_array_mut().unwrap().iter_mut().enumerate() {
+        review["id"] = json!(id);
+    }
+    let list = repository(forge).reviews(7).unwrap();
+    let given = listed(REVIEWS, list, answer(&given, &[]));
+    super::reviews(forge, given.items(), requested)
 }
 
 fn review(body: &Value, requested: bool) -> Review {
@@ -122,9 +158,9 @@ fn a_verdict_whose_reviewer_s_standing_is_unread_leaves_the_review_unknown() {
     assert_eq!(review(&dismissed, false), Review::Unasked);
 }
 
-fn github(runs: &Value) -> Checks {
-    let body = json!({ "check_runs": runs }).to_string();
-    checks(Forge::GitHub, body.as_bytes(), 1 << 20).unwrap()
+fn github(listed: &Value) -> Checks {
+    let body = json!({ "check_runs": listed }).to_string();
+    runs(body.as_bytes(), 1 << 20).unwrap()
 }
 
 fn run(name: &str, status: &str, conclusion: Option<&str>) -> Value {
@@ -134,10 +170,7 @@ fn run(name: &str, status: &str, conclusion: Option<&str>) -> Value {
 #[test]
 fn github_s_check_runs_tell_the_checks_naming_each_that_failed() {
     assert_eq!(github(&json!([])), Checks::Absent);
-    assert_eq!(
-        checks(Forge::GitHub, b"{}", 1 << 20).unwrap(),
-        Checks::Absent
-    );
+    assert_eq!(runs(b"{}", 1 << 20).unwrap(), Checks::Absent);
     assert_eq!(
         github(&json!([run("test", "completed", Some("success"))])),
         Checks::Passed
@@ -160,8 +193,16 @@ fn github_s_check_runs_tell_the_checks_naming_each_that_failed() {
 }
 
 fn forgejo(statuses: &Value) -> Checks {
-    let body = json!({ "state": "ignored", "statuses": statuses }).to_string();
-    checks(Forge::Forgejo, body.as_bytes(), 1 << 20).unwrap()
+    let http = herald_testing::ScriptedHttp::new(vec![answer(
+        &json!({ "state": "ignored", "statuses": statuses }),
+        &[],
+    )]);
+    let asked = repository(Forge::Forgejo).checks("abc");
+    let found = pollster::block_on(crate::asked::found(&http, CHECKS, asked));
+    let Ok(found) = found else {
+        panic!("the statuses read");
+    };
+    super::statuses(found.items())
 }
 
 fn status(context: &str, state: &str) -> Value {
@@ -186,63 +227,62 @@ fn forgejo_s_combined_status_tells_the_checks_naming_each_that_failed() {
 }
 
 #[test]
-fn each_detail_is_asked_by_its_path_and_reads_within_its_size() {
-    assert_eq!(
-        reviews_path(Forge::GitHub, 7),
-        "/pulls/7/reviews?per_page=100"
-    );
-    assert_eq!(
-        reviews_path(Forge::Forgejo, 7),
-        "/pulls/7/reviews?limit=100"
-    );
-    assert_eq!(
-        checks_path(Forge::GitHub, "abc"),
-        "/commits/abc/check-runs?per_page=100"
-    );
-    assert_eq!(
-        checks_path(Forge::Forgejo, "abc"),
-        "/commits/abc/status?limit=100"
-    );
+fn github_s_check_runs_are_asked_by_their_path_and_read_within_their_size() {
+    assert_eq!(runs_path("abc"), "/commits/abc/check-runs?per_page=100");
     assert!(matches!(
-        reviews(Forge::GitHub, b"[]", 1, false),
-        Err(SourceError::TooLarge {
-            what: REVIEWS,
-            limit: 1
-        })
-    ));
-    assert!(matches!(
-        checks(Forge::Forgejo, b"{}", 1),
-        Err(SourceError::TooLarge {
+        runs(b"{}", 1),
+        Err(herald_wire::SourceError::TooLarge {
             what: CHECKS,
             limit: 1
         })
     ));
 }
 
+fn files(forge: Forge, body: &Value, headers: &[(&str, &str)]) -> Changed {
+    let list = repository(forge).changed_files(4).unwrap();
+    super::changed(&listed(FILES, list, answer(body, headers)))
+}
+
+fn paths(changed: &Changed) -> Vec<&str> {
+    changed.paths.iter().map(String::as_str).collect()
+}
+
 #[test]
 fn a_pull_request_s_changed_paths_are_read_with_each_path_it_changes_from() {
-    let listed = json!([
-        { "filename": "src/new.rs", "previous_filename": "src/old.rs" },
-        { "new_path": "docs/a.md", "old_path": "docs/a.md" },
-        { "filename": "README.md" }
-    ]);
-    let read = files(listed.to_string().as_bytes(), 1 << 20).unwrap();
-    let paths: Vec<&str> = read.paths.iter().map(String::as_str).collect();
-    assert_eq!(
-        paths,
-        ["README.md", "docs/a.md", "src/new.rs", "src/old.rs"]
+    let read = files(
+        Forge::GitHub,
+        &json!([
+            { "filename": "src/new.rs", "previous_filename": "src/old.rs", "status": "renamed" },
+            { "filename": "README.md", "status": "modified" }
+        ]),
+        &[],
     );
+    assert_eq!(paths(&read), ["README.md", "src/new.rs", "src/old.rs"]);
     assert!(read.whole);
-    let full: Vec<Value> = (0..PAGE)
-        .map(|place| json!({ "filename": format!("f{place}") }))
-        .collect();
-    let partial = files(Value::from(full).to_string().as_bytes(), 1 << 20).unwrap();
-    assert!(!partial.whole);
-    assert!(files(b"{}", 1 << 20).is_err());
-    assert_eq!(
-        files_path(Forge::GitLab, 4),
-        "/merge_requests/4/diffs?per_page=100"
+    let read = files(
+        Forge::GitLab,
+        &json!([
+            { "new_path": "docs/a.md", "old_path": "docs/a.md" },
+            { "new_path": "b.md", "old_path": "a.md", "renamed_file": true }
+        ]),
+        &[],
     );
-    assert_eq!(files_path(Forge::GitHub, 4), "/pulls/4/files?per_page=100");
-    assert_eq!(files_path(Forge::Forgejo, 4), "/pulls/4/files?limit=100");
+    assert_eq!(paths(&read), ["a.md", "b.md", "docs/a.md"]);
+}
+
+#[test]
+fn a_full_page_or_one_the_forge_counts_more_than_is_not_every_path() {
+    let page = |count: usize| {
+        let files: Vec<Value> = (0..count)
+            .map(|place| json!({ "filename": format!("f{place}"), "status": "added" }))
+            .collect();
+        Value::from(files)
+    };
+    assert!(files(Forge::GitHub, &page(PAGE - 1), &[]).whole);
+    assert!(!files(Forge::GitHub, &page(PAGE), &[]).whole);
+    for (total, whole) in [("49", true), ("50", true), ("51", false)] {
+        let read = files(Forge::Forgejo, &page(50), &[("X-Total-Count", total)]);
+        assert_eq!(read.whole, whole, "{total}");
+        assert_eq!(read.paths.len(), 50);
+    }
 }

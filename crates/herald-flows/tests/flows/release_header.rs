@@ -461,7 +461,7 @@ fn a_release_listing_issues_whose_milestones_could_not_be_read_lists_none_and_sa
 }
 
 const SEARCH: &str =
-    "/search/issues?q=is%3Apr%20is%3Aopen%20org%3Ao&sort=updated&order=desc&per_page=100&page=1";
+    "/search/issues?q=is%3Apr+is%3Aopen+org%3Ao&sort=updated&order=desc&per_page=100&page=1";
 
 /// A store holding the organization `o`'s listing, `members` its members.
 fn owned(members: &[(&str, Visibility)]) -> Failing {
@@ -511,7 +511,7 @@ fn searched(names: &[&str]) -> (String, String) {
     let items: Vec<serde_json::Value> = (1..)
         .zip(names)
         .map(|(number, name)| {
-            json!({ "number": number, "title": "t",
+            json!({ "number": number, "title": "t", "state": "open", "pull_request": {},
                 "html_url": format!("https://github.com/o/{name}/pull/{number}"),
                 "created_at": "2026-10-30T10:00:00Z", "updated_at": "2026-10-30T11:00:00Z",
                 "repository_url": format!("https://api.github.com/repos/o/{name}") })

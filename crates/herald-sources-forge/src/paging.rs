@@ -22,7 +22,7 @@ pub(crate) type Kept = (Option<Validators>, Option<jiff::Timestamp>);
 
 /// The answers a forge refuses a listing with: no token, a token without
 /// the permission, or nothing there as the token sees.
-const REFUSED: [u16; 3] = [401, 403, 404];
+pub(crate) const REFUSED: [u16; 3] = [401, 403, 404];
 
 /// The most items one page lists on `forge`: Forgejo and Gitea list at
 /// most 50 by default.
@@ -33,10 +33,11 @@ pub(crate) const fn page(forge: Forge) -> usize {
     }
 }
 
-/// Each item of the listing `ask` makes the request for, given the query
-/// that sizes and numbers a page, at most `most`, a page at a time through
-/// `http`, read as `what`, with whether the listing was read whole: never
-/// where it holds more than `most`; none where `forge` refuses it.
+/// Each item of the listing `ask` makes the request for on `forge`, GitHub
+/// or GitLab, given the query that sizes and numbers a page, at most `most`,
+/// a page at a time through `http`, read as `what`, with whether the listing
+/// was read whole: never where it holds more than `most`; none where `forge`
+/// refuses it.
 ///
 /// # Errors
 ///
@@ -49,14 +50,10 @@ pub(crate) async fn paged<T: DeserializeOwned>(
     (most, what): (usize, &'static str),
 ) -> Result<Option<(Vec<T>, bool)>, Unpolled> {
     let size = page(forge);
-    let sized = match forge {
-        Forge::Forgejo => "limit",
-        Forge::GitHub | Forge::GitLab => "per_page",
-    };
     let mut read = Vec::new();
     let mut ended = false;
     for number in 1..=most.div_ceil(size) {
-        let request = ask(&format!("{sized}={size}&page={number}"))?;
+        let request = ask(&format!("per_page={size}&page={number}"))?;
         let answer = http.answer(request).await.map_err(|_| {
             Unpolled::Unreachable(format!("the forge's {what} could not be reached"))
         })?;
@@ -70,10 +67,7 @@ pub(crate) async fn paged<T: DeserializeOwned>(
         let listed: Vec<T> = serde_json::from_slice(answer.whole()).map_err(|_| {
             Unpolled::Unreadable(format!("the forge's {what} is not one herald reads"))
         })?;
-        let more = match forge {
-            Forge::Forgejo => !listed.is_empty(),
-            Forge::GitHub | Forge::GitLab => listed.len() >= size,
-        };
+        let more = listed.len() >= size;
         read.extend(listed);
         if !more {
             ended = true;

@@ -13,10 +13,10 @@ use serde_json::json;
 use crate::harness::{Failing, NOON, POSTED, Script, healthy};
 
 pub(crate) const GRAPHQL: &str = "https://api.github.com/graphql";
-pub(crate) const CODE: &str = "/repos/o/open/code-scanning/alerts?state=open&per_page=100";
-pub(crate) const DEPENDABOT: &str = "/repos/o/open/dependabot/alerts?state=open&per_page=100";
+pub(crate) const CODE: &str = "/repos/o/open/code-scanning/alerts?per_page=100&state=open";
+pub(crate) const DEPENDABOT: &str = "/repos/o/open/dependabot/alerts?per_page=100&state=open";
 pub(crate) const SECRETS: &str =
-    "/repos/o/open/secret-scanning/alerts?state=open&per_page=100&hide_secret=true";
+    "/repos/o/open/secret-scanning/alerts?per_page=100&state=open&hide_secret=true";
 pub(crate) const ALERT_PAGE: &str = "https://github.com/o/open/security/dependabot/3";
 pub(crate) const WITHHELD: &str = "withheld from this route because it is not private";
 pub(crate) const EDITED: (&str, u16, &str) = (

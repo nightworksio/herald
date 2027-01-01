@@ -38,7 +38,7 @@ pub const UNRERUN: &str = "Forgejo has no API to re-run a run, so re-run it by h
 const MOST_PAGES: usize = 10;
 
 /// What GitLab names a pipeline and a job that failed.
-const GITLAB_FAILED: &str = "failed";
+pub(super) const GITLAB_FAILED: &str = "failed";
 
 /// What GitHub names a workflow run that failed.
 const GITHUB_FAILED: &str = "failure";

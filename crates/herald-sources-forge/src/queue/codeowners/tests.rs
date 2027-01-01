@@ -265,7 +265,7 @@ fn a_gitlab_name_is_a_person_a_group_or_a_name_by_at_most_two_lookups() {
         assert_eq!(looked_up(&http, forge, name), Ok(AreaKind::Name), "{name}");
     }
     assert_eq!(urls(&http), Vec::<String>::new());
-    let http = ScriptedHttp::new(vec![text(200, "[{}]")]);
+    let http = ScriptedHttp::new(vec![text(200, "[{\"id\": 3}]")]);
     assert_eq!(
         looked_up(&http, Forge::GitLab, "under_score-1"),
         Ok(AreaKind::Person)

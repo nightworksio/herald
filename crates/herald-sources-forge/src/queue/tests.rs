@@ -12,6 +12,55 @@ fn answer(status: u16, body: &Value) -> Response {
     Response::new(status, Headers::new(), body.to_string().into_bytes())
 }
 
+/// The one pull request `forge` lists with `fields`, at 10:00 and changed at
+/// 11:00, as a reconcile reads it where its source knows `known` of who may
+/// see its repository, and who the listing says may.
+pub(super) fn row(
+    forge: Forge,
+    fields: &Value,
+    known: Option<Visibility>,
+) -> (Pull, Option<Visibility>) {
+    let mut listed = match forge {
+        Forge::GitLab => json!({
+            "iid": 3, "title": "Add feature", "state": "opened",
+            "web_url": "https://gitlab.com/g/p/-/merge_requests/3"
+        }),
+        Forge::GitHub | Forge::Forgejo => json!({
+            "number": 5, "title": "Fix", "state": "open",
+            "html_url": "https://codeberg.org/o/r/pulls/5"
+        }),
+    };
+    listed["created_at"] = json!("2026-11-18T10:00:00Z");
+    listed["updated_at"] = json!("2026-11-18T11:00:00Z");
+    for (key, value) in fields.as_object().unwrap() {
+        listed[key] = value.clone();
+    }
+    let origin = origin(forge);
+    let opened = Opened {
+        origin: &origin,
+        token: None,
+        project: "r",
+        graphql: "https://api.github.com/graphql",
+        visibility: known,
+        most_open: PAGE,
+        most_pulls: 0,
+        stated: false,
+        files: false,
+        queue: false,
+    };
+    let http = ScriptedHttp::new(vec![answer(200, &json!([listed])), answer(200, &json!([]))]);
+    let relisted = pollster::block_on(opened.relisted(&http as &dyn DynHttp, &[])).unwrap();
+    let Relisted::Listed {
+        mut pulls,
+        visibility,
+        ..
+    } = relisted
+    else {
+        panic!("{relisted:?}");
+    };
+    (pulls.remove(0), visibility)
+}
+
 fn origin(forge: Forge) -> Origin {
     let options = SourceOptions {
         repository: Some("o/r".to_owned()),
@@ -73,11 +122,11 @@ fn rest_page(numbers: std::ops::Range<u64>, forge: Forge) -> Value {
     let rows: Vec<Value> = numbers
         .map(|number| match forge {
             Forge::GitLab => json!({
-                "iid": number, "title": "t", "web_url": "https://gitlab.com/o/r/-/merge_requests/1",
+                "iid": number, "title": "t", "state": "opened", "web_url": "https://gitlab.com/o/r/-/merge_requests/1",
                 "created_at": "2026-11-18T10:00:00Z", "updated_at": "2026-11-18T11:00:00Z"
             }),
             Forge::GitHub | Forge::Forgejo => json!({
-                "number": number, "title": "t", "html_url": "https://codeberg.org/o/r/pulls/1",
+                "number": number, "title": "t", "state": "open", "html_url": "https://codeberg.org/o/r/pulls/1",
                 "created_at": "2026-11-18T10:00:00Z", "updated_at": "2026-11-18T11:00:00Z"
             }),
         })
@@ -179,10 +228,10 @@ fn headed(numbers: std::ops::Range<u64>) -> Value {
     let rows: Vec<Value> = numbers
         .map(|number| {
             json!({
-                "number": number, "title": "t", "html_url": "https://github.com/o/r/pull/1",
+                "number": number, "title": "t", "state": "open", "html_url": "https://github.com/o/r/pull/1",
                 "created_at": "2026-11-18T10:00:00Z", "updated_at": "2026-11-18T11:00:00Z",
                 "requested_reviewers": [ { "login": "bob" } ],
-                "head": { "sha": format!("s{number}") }
+                "head": { "ref": "fix", "sha": format!("s{number}") }
             })
         })
         .collect();
@@ -199,7 +248,7 @@ fn github_without_a_token_lists_by_rest_and_reads_each_in_full_up_to_its_most() 
             answer(200, &headed(1..3)),
             answer(
                 200,
-                &json!([ { "user": { "login": "bob" }, "state": "APPROVED", "author_association": "MEMBER" } ]),
+                &json!([ { "id": 1, "user": { "login": "bob" }, "state": "APPROVED", "author_association": "MEMBER" } ]),
             ),
             answer(
                 200,
@@ -322,7 +371,7 @@ fn a_queued_repository_reads_its_pulls_through_its_own_path_at_its_most() {
         origin: origin(Forge::GitHub),
         token: Some(Token::Named(Secret::named("TOKEN", "t"))),
         project: "r".to_owned(),
-        graphql: "https://ghe.example/api/graphql".to_owned(),
+        graphql: "https://api.github.com/operated/graphql".to_owned(),
     };
     let http = ScriptedHttp::new(vec![answer(200, &github_page(1..3, None))]);
     let pulls = pollster::block_on(herald_kinds::Queue::opened(
@@ -335,7 +384,7 @@ fn a_queued_repository_reads_its_pulls_through_its_own_path_at_its_most() {
     ));
     assert_eq!(numbers(pulls), [1]);
     let asked: Vec<String> = http.asked().into_iter().map(|(url, _)| url).collect();
-    assert_eq!(asked, ["https://ghe.example/api/graphql"]);
+    assert_eq!(asked, ["https://api.github.com/operated/graphql"]);
     assert!(!herald_kinds::Queue::scoped(&queued));
     assert_eq!(herald_kinds::Queue::milestone_groups(&queued), None);
 }
@@ -349,11 +398,16 @@ fn stated_rows(forge: Forge, tokened: bool, stated: bool, named: &str) -> Vec<Vi
         project: "r".to_owned(),
         graphql: "https://api.github.com/graphql".to_owned(),
     };
+    let state = if forge == Forge::GitLab {
+        "opened"
+    } else {
+        "open"
+    };
     let row = json!({
-        "number": 1, "title": "t", "html_url": "https://codeberg.org/o/r/pulls/1",
+        "number": 1, "title": "t", "state": state, "html_url": "https://codeberg.org/o/r/pulls/1",
         "iid": 1, "web_url": "https://gitlab.com/o/r/-/merge_requests/1",
         "created_at": "2026-11-18T10:00:00Z", "updated_at": "2026-11-18T11:00:00Z",
-        "base": { "repo": { "id": 42, "visibility": named } }
+        "base": { "ref": "main", "repo": { "id": 42, "visibility": named } }
     });
     let http = ScriptedHttp::new(vec![
         answer(200, &json!([row])),
@@ -409,9 +463,9 @@ fn a_kept_listing_never_takes_the_stated_visibility_for_its_rows() {
         graphql: "https://api.github.com/graphql".to_owned(),
     };
     let row = json!({
-        "number": 1, "title": "t", "html_url": "https://github.com/o/r/pull/1",
+        "number": 1, "title": "t", "state": "open", "html_url": "https://github.com/o/r/pull/1",
         "created_at": "2026-11-18T10:00:00Z", "updated_at": "2026-11-18T11:00:00Z",
-        "base": { "repo": { "id": 42, "visibility": "public" } }
+        "base": { "ref": "main", "repo": { "id": 42, "visibility": "public" } }
     });
     let http = ScriptedHttp::new(vec![answer(200, &json!([row]))]);
     let asked = Asked {
@@ -485,9 +539,9 @@ fn a_kept_listing_never_takes_the_visibility_a_tokenless_listing_states() {
     };
     assert!(!herald_kinds::Queue::scoped(&queued));
     let row = json!({
-        "number": 1, "title": "t", "html_url": "https://github.com/o/r/pull/1",
+        "number": 1, "title": "t", "state": "open", "html_url": "https://github.com/o/r/pull/1",
         "created_at": "2026-11-18T10:00:00Z", "updated_at": "2026-11-18T11:00:00Z",
-        "base": { "repo": { "id": 42, "visibility": "public" } }
+        "base": { "ref": "main", "repo": { "id": 42, "visibility": "public" } }
     });
     let http = ScriptedHttp::new(vec![answer(200, &json!([row]))]);
     let asked = Asked {
@@ -545,10 +599,10 @@ fn predicted(
 #[test]
 fn predicting_conflicts_reads_each_pull_request_s_changed_paths_and_branch_up_to_its_most() {
     let rows = json!([
-        { "number": 1, "title": "t", "html_url": "https://codeberg.org/o/r/pulls/1",
+        { "number": 1, "title": "t", "state": "open", "html_url": "https://codeberg.org/o/r/pulls/1",
           "created_at": "2026-11-18T10:00:00Z", "updated_at": "2026-11-18T11:00:00Z",
           "base": { "ref": "main" }, "milestone": { "title": "v2.0" } },
-        { "number": 2, "title": "t", "html_url": "https://codeberg.org/o/r/pulls/2",
+        { "number": 2, "title": "t", "state": "open", "html_url": "https://codeberg.org/o/r/pulls/2",
           "created_at": "2026-11-18T10:00:00Z", "updated_at": "2026-11-18T11:00:00Z" }
     ]);
     let (pulls, asked) = predicting(
@@ -558,7 +612,7 @@ fn predicting_conflicts_reads_each_pull_request_s_changed_paths_and_branch_up_to
             answer(200, &rows),
             answer(200, &json!([])),
             answer(200, &json!([])),
-            answer(200, &json!([{ "filename": "a.rs" }])),
+            answer(200, &json!([{ "filename": "a.rs", "status": "modified" }])),
         ],
     );
     assert_eq!(
@@ -572,10 +626,10 @@ fn predicting_conflicts_reads_each_pull_request_s_changed_paths_and_branch_up_to
     assert_eq!(first.files.as_ref().map(|files| files.paths.len()), Some(1));
     assert_eq!(pulls.get(1).unwrap().files, None);
     let requests = json!([
-        { "iid": 1, "title": "t", "web_url": "https://gitlab.com/o/r/-/merge_requests/1",
+        { "iid": 1, "title": "t", "state": "opened", "web_url": "https://gitlab.com/o/r/-/merge_requests/1",
           "created_at": "2026-11-18T10:00:00Z", "updated_at": "2026-11-18T11:00:00Z",
           "target_branch": "main", "source_branch": "fix", "milestone": { "title": "v2.0" } },
-        { "iid": 2, "title": "t", "web_url": "https://gitlab.com/o/r/-/merge_requests/2",
+        { "iid": 2, "title": "t", "state": "opened", "web_url": "https://gitlab.com/o/r/-/merge_requests/2",
           "created_at": "2026-11-18T10:00:00Z", "updated_at": "2026-11-18T11:00:00Z" }
     ]);
     let (pulls, asked) = predicting(
@@ -643,7 +697,14 @@ fn changed_at(
 
 #[test]
 fn a_delivered_pull_request_s_changed_paths_are_read_once_through_the_configured_api_base() {
-    let few = json!([{"filename": "web/a.ts"}, {"new_path": "docs/b.md", "old_path": "b.md"}]);
+    let hub = json!([
+        {"filename": "web/a.ts", "status": "modified"},
+        {"filename": "docs/b.md", "previous_filename": "b.md", "status": "renamed"}
+    ]);
+    let lab = json!([
+        {"new_path": "web/a.ts", "old_path": "web/a.ts"},
+        {"new_path": "docs/b.md", "old_path": "b.md", "renamed_file": true}
+    ]);
     for (forge, api, wanted) in [
         (
             Forge::GitHub,
@@ -661,7 +722,8 @@ fn a_delivered_pull_request_s_changed_paths_are_read_once_through_the_configured
             "https://git.example/api/v1/repos/o/r/pulls/7/files?limit=100",
         ),
     ] {
-        let (changed, asked) = changed_at(forge, api, answer(200, &few));
+        let few = if forge == Forge::GitLab { &lab } else { &hub };
+        let (changed, asked) = changed_at(forge, api, answer(200, few));
         let changed = changed.unwrap();
         assert_eq!(asked, [wanted], "{forge:?}");
         assert!(changed.whole, "{forge:?}");
@@ -672,7 +734,7 @@ fn a_delivered_pull_request_s_changed_paths_are_read_once_through_the_configured
         );
     }
     let full: Vec<Value> = (0..PAGE)
-        .map(|index| json!({"filename": format!("f{index}")}))
+        .map(|index| json!({"filename": format!("f{index}"), "status": "added"}))
         .collect();
     let (changed, _) = changed_at(
         Forge::GitHub,
@@ -846,8 +908,8 @@ fn a_renamed_file_on_graphql_has_its_old_path_read_over_rest_at_most_most_pulls_
     ]);
     page["data"]["repository"]["pullRequests"]["nodes"][0]["files"]["totalCount"] = json!(2);
     let renamed = json!([
-        { "filename": "b.rs", "previous_filename": "a.rs" },
-        { "filename": "e.rs" }
+        { "filename": "b.rs", "previous_filename": "a.rs", "status": "renamed" },
+        { "filename": "e.rs", "status": "added" }
     ]);
     let (pulls, asked) = predicting(
         Forge::GitHub,
@@ -900,3 +962,5 @@ fn renamed_files_cost_a_request_a_pull_request_on_graphql_and_none_elsewhere() {
     let few = herald_kinds::Most { open: 5, pulls: 20 };
     assert_eq!(cost(Forge::GitHub, true, few).renames, 5);
 }
+
+mod asking;

@@ -2,17 +2,15 @@
 //! running, read as its forge lists them, and what could not be read with
 //! why (ADR-0066).
 
-use herald_core::{Overviews, Running, Unread, Visibility};
+use herald_core::{Overviews, Running, Unread, Visibility, status};
 use herald_kinds::Unpolled;
-use herald_ports::{Answered as _, Answering as _};
-use herald_wire::answered;
-use jiff::Timestamp;
+use herald_wire::SourceError;
+use lunarlight_forge::{Listed, Run, RunQuery};
 use lunarlight_http::DynHttp;
-use serde::Deserialize;
 
 use super::{Opened, PAGE};
 use crate::Forge;
-use crate::limited::limited;
+use crate::asked::{allowed, needed};
 
 /// What a listing that filled its page says of the runs it counts.
 pub const MORE: &str = "a listing held more than";
@@ -49,44 +47,36 @@ pub const FORGEJO_UNLISTED: &str =
 /// it.
 pub const UNSEEN: &str = "the forge found no such repository, or the token may not see it";
 
-#[derive(Deserialize)]
-struct Runs {
-    #[serde(default)]
-    workflow_runs: Vec<Run>,
-}
+/// What Forgejo says of a task that waits for a runner.
+const WAITING: &str = "waiting";
 
-#[derive(Deserialize)]
-struct Run {
-    id: u64,
-    html_url: String,
-    head_sha: String,
-    event: String,
-    created_at: Timestamp,
-}
+/// What Forgejo says of a task that runs.
+const RUNNING: &str = "running";
 
-#[derive(Deserialize)]
-struct Pipeline {
-    id: u64,
-    web_url: String,
-    sha: String,
-    source: Option<String>,
-    created_at: Timestamp,
-}
+/// One of a repository's listings of runs: the status it asks for, and
+/// whether the runs of it are queued. One that asks for none lists
+/// Forgejo's tasks, whatever their status.
+type Listing = (Option<&'static str>, bool);
 
-#[derive(Deserialize)]
-struct Tasks {
-    #[serde(default)]
-    workflow_runs: Vec<Task>,
-}
+/// Each listing of a GitHub repository's runs, those queued first.
+const GITHUB: [Listing; 2] = [(Some("queued"), true), (Some("in_progress"), false)];
 
-#[derive(Deserialize)]
-struct Task {
-    id: u64,
-    url: String,
-    head_sha: String,
-    event: String,
-    status: String,
-    created_at: Timestamp,
+/// Each listing of a GitLab project's pipelines, those pending first.
+const GITLAB: [Listing; 2] = [(Some("pending"), true), (Some("running"), false)];
+
+/// The one listing of a Forgejo repository's tasks.
+const FORGEJO: [Listing; 1] = [(None, false)];
+
+/// Why the listing of a repository's runs on `forge` could not be read where
+/// it was refused with `status`.
+const fn refused(forge: Forge, status: u16) -> &'static str {
+    match (forge, status) {
+        (Forge::Forgejo, status::NOT_FOUND) => FORGEJO_UNLISTED,
+        (_, status::NOT_FOUND) => UNSEEN,
+        (Forge::GitHub, _) => GITHUB_REFUSED,
+        (Forge::GitLab, _) => GITLAB_REFUSED,
+        (Forge::Forgejo, _) => FORGEJO_REFUSED,
+    }
 }
 
 /// Whether a run started by `event` was started for a pull request.
@@ -104,90 +94,38 @@ impl Opened<'_> {
         }
     }
 
-    /// The runs its forge's listing `body` holds, each queued where
-    /// `queued` says or its state does, seen as `visibility`, and how many
-    /// the listing held.
-    fn listed_runs(
+    /// `run`, queued where `queued` says or on Forgejo where its status does,
+    /// seen as `visibility`; none where it is a task of Forgejo's that
+    /// neither waits nor runs.
+    fn running(
         &self,
-        body: &[u8],
+        run: &Run,
         queued: bool,
         visibility: Visibility,
-    ) -> Result<(Vec<Running>, usize), Unpolled> {
-        let parse = self.origin.reading().parse;
-        let path = self.origin.path();
-        let running = |(id, url, sha, pull, created): (u64, String, String, bool, Timestamp),
-                       queued: bool| Running {
-            repository: path.to_owned(),
-            visibility,
-            id: id.to_string(),
-            url,
-            sha,
-            pull,
-            queued,
-            created,
+    ) -> Result<Option<Running>, SourceError> {
+        let (forge, what) = (self.origin.forge(), self.runs_what());
+        let queued = match (forge, run.said()) {
+            (Forge::Forgejo, WAITING) => true,
+            (Forge::Forgejo, RUNNING) => false,
+            (Forge::Forgejo, _) => return Ok(None),
+            _ => queued,
         };
-        Ok(match self.origin.forge() {
-            Forge::GitHub => {
-                let listed: Runs =
-                    herald_wire::read(RUNS, parse, body).map_err(Unpolled::unreadable)?;
-                let held = listed.workflow_runs.len();
-                let runs = listed
-                    .workflow_runs
-                    .into_iter()
-                    .map(|run| {
-                        let pull = pulled(&run.event);
-                        running(
-                            (run.id, run.html_url, run.head_sha, pull, run.created_at),
-                            queued,
-                        )
-                    })
-                    .collect();
-                (runs, held)
-            }
-            Forge::GitLab => {
-                let listed: Vec<Pipeline> =
-                    herald_wire::read(PIPELINES, parse, body).map_err(Unpolled::unreadable)?;
-                let held = listed.len();
-                let runs = listed
-                    .into_iter()
-                    .map(|pipeline| {
-                        let pull = pipeline.source.as_deref().is_some_and(pulled);
-                        let read = (
-                            pipeline.id,
-                            pipeline.web_url,
-                            pipeline.sha,
-                            pull,
-                            pipeline.created_at,
-                        );
-                        running(read, queued)
-                    })
-                    .collect();
-                (runs, held)
-            }
-            Forge::Forgejo => {
-                let listed: Tasks =
-                    herald_wire::read(TASKS, parse, body).map_err(Unpolled::unreadable)?;
-                let held = listed.workflow_runs.len();
-                let runs = listed
-                    .workflow_runs
-                    .into_iter()
-                    .filter(|task| matches!(task.status.as_str(), "waiting" | "running"))
-                    .map(|task| {
-                        let queued = task.status == "waiting";
-                        let pull = pulled(&task.event);
-                        running(
-                            (task.id, task.url, task.head_sha, pull, task.created_at),
-                            queued,
-                        )
-                    })
-                    .collect();
-                (runs, held)
-            }
-        })
+        let event = match forge {
+            Forge::GitLab => run.event(),
+            Forge::GitHub | Forge::Forgejo => Some(needed(what, run.event())?),
+        };
+        Ok(Some(Running {
+            repository: self.origin.path().to_owned(),
+            visibility,
+            id: run.id().to_string(),
+            url: needed(what, run.url())?.to_owned(),
+            sha: needed(what, run.sha())?.to_owned(),
+            pull: event.is_some_and(pulled),
+            queued,
+            created: needed(what, run.created())?,
+        }))
     }
-}
 
-impl Opened<'_> {
     /// The CI runs of its repository queued and running, seen as
     /// `visibility`, asked through `http`: each run a listing holds, a
     /// listing that filled its page named as holding more than it counts,
@@ -208,62 +146,36 @@ impl Opened<'_> {
             visibility,
             reason,
         };
-        let listings: Vec<(String, bool, usize)> = match self.origin.forge() {
-            Forge::GitHub => vec![
-                (
-                    format!("/actions/runs?status=queued&per_page={PAGE}"),
-                    true,
-                    PAGE,
-                ),
-                (
-                    format!("/actions/runs?status=in_progress&per_page={PAGE}"),
-                    false,
-                    PAGE,
-                ),
-            ],
-            Forge::GitLab => vec![
-                (
-                    format!("/pipelines?status=pending&per_page={PAGE}"),
-                    true,
-                    PAGE,
-                ),
-                (
-                    format!("/pipelines?status=running&per_page={PAGE}"),
-                    false,
-                    PAGE,
-                ),
-            ],
-            Forge::Forgejo => vec![(
-                format!("/actions/tasks?limit={FORGEJO_PAGE}"),
-                false,
-                FORGEJO_PAGE,
-            )],
+        let forge = self.origin.forge();
+        let (page, listings): (usize, &[Listing]) = match forge {
+            Forge::GitHub => (PAGE, &GITHUB),
+            Forge::GitLab => (PAGE, &GITLAB),
+            Forge::Forgejo => (FORGEJO_PAGE, &FORGEJO),
         };
+        let repository = self.origin.paged(self.token, page)?;
         let mut overviews = Overviews::default();
-        for (listing, queued, page) in &listings {
-            let asked = self.origin.get(listing, self.token)?;
-            let answer = http.answer(asked).await.map_err(Unpolled::unreachable)?;
-            if let Some(limited) = limited(self.origin.forge(), self.runs_what(), &answer) {
-                return Err(limited);
-            }
-            let refused = match (self.origin.forge(), answer.status) {
-                (Forge::Forgejo, 404) => Some(FORGEJO_UNLISTED),
-                (_, 404) => Some(UNSEEN),
-                (Forge::GitHub, 401 | 403) => Some(GITHUB_REFUSED),
-                (Forge::GitLab, 401 | 403) => Some(GITLAB_REFUSED),
-                (Forge::Forgejo, 401 | 403) => Some(FORGEJO_REFUSED),
-                _ => None,
+        for (status, queued) in listings {
+            let asked = status.map_or_else(
+                || repository.tasks(),
+                |status| repository.runs(&RunQuery::new().status(status)),
+            );
+            let listed: Listed<Run> = match allowed(http, self.runs_what(), asked).await? {
+                Ok(listed) => listed,
+                Err(status) => {
+                    return Ok(Overviews {
+                        capacity: Some(Vec::new()),
+                        unread: vec![unread(refused(forge, status).to_owned())],
+                        ..Overviews::default()
+                    });
+                }
             };
-            if let Some(reason) = refused {
-                return Ok(Overviews {
-                    capacity: Some(Vec::new()),
-                    unread: vec![unread(reason.to_owned())],
-                    ..Overviews::default()
-                });
-            }
-            answered(self.runs_what(), &answer).map_err(Unpolled::unread)?;
-            let (runs, listed) = self.listed_runs(answer.whole(), *queued, visibility)?;
-            if listed >= *page {
+            let runs = listed
+                .items()
+                .iter()
+                .filter_map(|run| self.running(run, *queued, visibility).transpose())
+                .collect::<Result<Vec<Running>, _>>()
+                .map_err(Unpolled::unreadable)?;
+            if listed.items().len() >= page {
                 overviews.unread.push(unread(format!(
                     "{MORE} {page} of its runs; only those {page} are counted"
                 )));

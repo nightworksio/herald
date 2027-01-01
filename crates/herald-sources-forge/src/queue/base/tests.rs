@@ -272,9 +272,10 @@ fn a_gitlab_base_branch_is_its_newest_pipeline_naming_the_jobs_that_failed() {
         answer(
             200,
             &json!([
-                { "name": "test", "allow_failure": false },
-                { "name": "flaky", "allow_failure": true },
-                { "name": "lint" },
+                { "id": 1, "name": "test", "status": "failed", "allow_failure": false },
+                { "id": 2, "name": "flaky", "status": "failed", "allow_failure": true },
+                { "id": 3, "name": "stopped", "status": "canceled" },
+                { "id": 4, "name": "lint", "status": "failed" },
             ]),
         ),
     ]);
@@ -288,7 +289,7 @@ fn a_gitlab_base_branch_is_its_newest_pipeline_naming_the_jobs_that_failed() {
                 None
             ),
             (
-                "https://gitlab.com/api/v4/projects/o%2Fr/pipelines/9/jobs?scope[]=failed&per_page=100"
+                "https://gitlab.com/api/v4/projects/o%2Fr/pipelines/9/jobs?per_page=100&scope%5B%5D=failed&scope%5B%5D=canceled"
                     .to_owned(),
                 None
             ),
@@ -298,7 +299,10 @@ fn a_gitlab_base_branch_is_its_newest_pipeline_naming_the_jobs_that_failed() {
     assert_eq!(found.parts, [part("\"p\"", failed(&["test", "lint"]))]);
     let allowed = ScriptedHttp::new(vec![
         answer(200, &json!([{ "id": 9, "status": "canceled" }])),
-        answer(200, &json!([{ "name": "flaky", "allow_failure": true }])),
+        answer(
+            200,
+            &json!([{ "id": 2, "name": "flaky", "status": "failed", "allow_failure": true }]),
+        ),
     ]);
     let found = read(Forge::GitLab, &allowed, ("main", None)).unwrap();
     assert_eq!(found.read, BaseRead::Checked(failed(&[PIPELINE])));
@@ -336,4 +340,28 @@ fn a_forgejo_base_branch_is_its_combined_status() {
             .0
             .ends_with("/repos/o/r/commits/main/status?limit=100")
     );
+}
+
+#[test]
+fn a_forgejo_base_branch_is_asked_on_what_it_was_last_answered_with() {
+    let before = kept(vec![part("\"old\"", failed(&["ci"]))]);
+    let http = ScriptedHttp::new(vec![tagged(304, &json!(null), None)]);
+    let found = read(Forge::Forgejo, &http, ("main", Some(&before))).unwrap();
+    assert_eq!(http.asked()[0].1.as_deref(), Some("\"old\""));
+    assert_eq!(http.asked().len(), 1);
+    assert_eq!(found.read, BaseRead::Checked(failed(&["ci"])));
+    assert_eq!(found.parts, before.parts);
+    let statuses = json!({ "statuses": [{ "context": "ci", "status": "success" }] });
+    let http = ScriptedHttp::new(vec![tagged(200, &statuses, Some("\"new\""))]);
+    let found = read(Forge::Forgejo, &http, ("main", Some(&before))).unwrap();
+    assert_eq!(http.asked().len(), 1);
+    assert_eq!(found.parts, [part("\"new\"", Checks::Passed)]);
+    let unfitting = kept(vec![
+        part("\"one\"", Checks::Passed),
+        part("\"two\"", Checks::Passed),
+    ]);
+    let http = ScriptedHttp::new(vec![answer(200, &statuses)]);
+    let found = read(Forge::Forgejo, &http, ("main", Some(&unfitting))).unwrap();
+    assert_eq!(http.asked()[0].1, None);
+    assert_eq!(found.parts[0].validators, Validators::default());
 }
