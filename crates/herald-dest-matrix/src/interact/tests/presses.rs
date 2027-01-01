@@ -135,7 +135,7 @@ fn a_done_or_a_confirm_names_the_answer_it_truly_replies_to() {
             room: ROOM.to_owned(),
             event: "$command".to_owned(),
             thread: None,
-            named: Named::Answer("$answer".to_owned()),
+            named: named("$answer").named,
         }
     );
     let (confirmed, _) = one(replying_to("!herald confirm", reply("$answer")));
@@ -151,7 +151,7 @@ fn a_done_or_a_confirm_names_the_answer_it_truly_replies_to() {
                 replying.thread.as_deref(),
                 replying.named
             ),
-            ("$post", Some("$post"), Named::Answer("$answer".to_owned())),
+            ("$post", Some("$post"), named("$answer").named),
             "{falling_back:?}"
         );
     }
@@ -163,7 +163,11 @@ fn a_done_or_a_confirm_names_the_answer_it_truly_replies_to() {
     let mut unthreaded = reply("$answer");
     unthreaded["is_falling_back"] = json!(true);
     let (_, replied) = one(replying_to("!herald done", unthreaded));
-    assert_eq!(replied.named, Named::Answer("$answer".to_owned()));
+    assert_eq!(replied.named, named("$answer").named);
+    for answer in ["..", "answer", "$an\"swer"] {
+        let (_, unnamed) = one(replying_to("!herald done", reply(answer)));
+        assert_eq!(unnamed.named, Named::Unreplied, "{answer}");
+    }
     let (_, unreplied) = one(message("!herald done", "@ann:matrix.example"));
     assert_eq!(unreplied.named, Named::Unreplied);
 }
@@ -173,13 +177,20 @@ fn named(answer: &str) -> Replying {
         room: ROOM.to_owned(),
         event: "$command".to_owned(),
         thread: None,
-        named: Named::Answer(answer.to_owned()),
+        named: Named::Answer(
+            Pressing::kept(
+                &Reply::kept(ROOM, "$command", None).unwrap(),
+                answer,
+                "@ann:matrix.example",
+            )
+            .unwrap(),
+        ),
     }
 }
 
 #[test]
 fn a_reply_to_an_answer_is_read_by_herald_s_account_and_the_answer_s_event() {
-    let reads = interacting("").press_reads(&named("$an/swer"));
+    let reads = interacting("").press_reads(&named("$an/swer")).unwrap();
     let urls: Vec<String> = reads
         .iter()
         .map(|read| read.url.expose().to_string())
@@ -207,14 +218,21 @@ fn a_reply_to_an_answer_is_read_by_herald_s_account_and_the_answer_s_event() {
             named: Named::Unreplied,
             ..named("$answer")
         },
-        Replying {
-            room: "..".to_owned(),
-            ..named("$answer")
-        },
-        named(".."),
     ] {
-        assert_eq!(interacting("").press_reads(&replying), [], "{replying:?}");
+        assert_eq!(
+            interacting("").press_reads(&replying),
+            Ok(Vec::new()),
+            "{replying:?}"
+        );
     }
+    let roomless = Replying {
+        room: "..".to_owned(),
+        ..named("$answer")
+    };
+    assert_eq!(
+        interacting("").press_reads(&roomless),
+        Err("Matrix: the channel, the room or the topic is not one the vendor names".to_owned())
+    );
 }
 
 fn answer(status: u16, body: &Value) -> Response {
@@ -233,6 +251,9 @@ fn herald_s(button: &str, relates: &Value) -> Response {
     answer(
         200,
         &json!({
+            "type": "m.room.message",
+            "room_id": ROOM,
+            "event_id": "$answer",
             "sender": "@herald:matrix.example",
             "content": { "io.nightworks.herald.button": button, "m.relates_to": relates },
         }),
@@ -323,6 +344,9 @@ fn a_reply_to_anything_but_herald_s_answer_of_its_stage_presses_nothing() {
     );
     let not_ours = "!h done replies to a message that is not herald's answer";
     let mut theirs = json!({
+        "type": "m.room.message",
+        "room_id": ROOM,
+        "event_id": "$answer",
         "sender": "@herald:elsewhere.example",
         "content": { "io.nightworks.herald.button": done_id() },
     });
@@ -341,6 +365,20 @@ fn a_reply_to_anything_but_herald_s_answer_of_its_stage_presses_nothing() {
         read(named("$answer"), &[herald(), answer(200, &theirs)]),
         not_ours
     );
+    theirs["content"] = json!({ "io.nightworks.herald.button": done_id() });
+    for (field, other) in [
+        ("type", "m.room.encrypted"),
+        ("event_id", "$other"),
+        ("room_id", "!other:matrix.example"),
+    ] {
+        let mut another = theirs.clone();
+        another[field] = json!(other);
+        assert_eq!(
+            read(named("$answer"), &[herald(), answer(200, &another)]),
+            not_ours,
+            "{field}"
+        );
+    }
     let confirm = format!("herald:rerun:{}:confirm", OfferId::drawn([3; OFFER_BYTES]));
     assert_eq!(
         read(named("$answer"), &[herald(), herald_s(&confirm, &threaded)]),
@@ -360,7 +398,9 @@ fn an_answer_carrying_a_button_carries_its_id_and_says_how_to_reply_to_it() {
         id: done_id(),
         label: "Done".to_owned(),
     };
-    let answered = interacting("").answered_with(&replying, &parts, &button);
+    let answered = interacting("")
+        .answered_with(&replying, &parts, &button)
+        .unwrap();
     let bodies: Vec<Value> = answered
         .iter()
         .map(|request| serde_json::from_slice(&request.body).unwrap())
@@ -387,7 +427,9 @@ fn an_answer_carrying_a_button_carries_its_id_and_says_how_to_reply_to_it() {
         id: format!("herald:rerun:{}:confirm", OfferId::drawn([3; OFFER_BYTES])),
         label: "Go".to_owned(),
     };
-    let confirming = interacting(r#", "prefix": "!h""#).answered_with(&replying, &parts, &confirm);
+    let confirming = interacting(r#", "prefix": "!h""#)
+        .answered_with(&replying, &parts, &confirm)
+        .unwrap();
     let last: Value = serde_json::from_slice(&confirming[1].body).unwrap();
     assert_eq!(
         last["body"],
@@ -400,10 +442,11 @@ fn an_answer_carrying_a_button_carries_its_id_and_says_how_to_reply_to_it() {
     assert_eq!(
         interacting("")
             .answered_with(&replying, &parts, &pressing)
+            .unwrap()
             .len(),
         1
     );
-    let plain = interacting("").answered(&replying, &parts, false);
+    let plain = interacting("").answered(&replying, &parts, false).unwrap();
     let content: Value = serde_json::from_slice(&plain[0].body).unwrap();
     assert_eq!(content.get("io.nightworks.herald.button"), None);
 }

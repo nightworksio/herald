@@ -310,16 +310,16 @@ fn commands_are_answered_through_the_interaction_they_came_with() {
     );
     assert_eq!(
         Interacts::answered(&interacting, &replying, &parts, true),
-        Interacting::answered(
+        Ok(Interacting::answered(
             &interacting,
             &reply(),
             &["one".to_owned(), "two".to_owned()],
             true
-        )
+        ))
     );
     assert_eq!(
         Interacts::answered(&interacting, &Replying::new(()), &parts, true),
-        []
+        Ok(Vec::new())
     );
     assert_eq!(
         Interacts::accepted(&interacting, &response(400, &json!({ "message": "no" }))),

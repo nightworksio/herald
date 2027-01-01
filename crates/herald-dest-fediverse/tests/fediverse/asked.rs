@@ -460,6 +460,25 @@ fn a_status_is_found_by_its_own_link_where_its_text_links_to_another_announcemen
 }
 
 #[test]
+fn a_status_whose_text_links_to_the_announcement_is_not_taken_for_it() {
+    let own = link(&format!(
+        "https://a.example/v2#herald-{}.{}",
+        "b6".repeat(32),
+        "0c".repeat(32)
+    ));
+    let telling = status("3", &format!("<p>after {}</p><p>{own}</p>", marked()));
+    let mut reply = status("2", &marked());
+    reply["in_reply_to_id"] = json!("3");
+    let answers = |statuses: &[Value]| vec![account(), page(statuses)];
+    let (read, _) = read_back(&mastodon(), answers(&[telling.clone(), reply.clone()]));
+    assert_eq!(read, Ok(None));
+    let unlinked = status("0", "<p>no link</p>");
+    let post = status("1", &marked());
+    let (read, _) = read_back(&mastodon(), answers(&[telling, reply, unlinked, post]));
+    assert_eq!(read, Ok(Some(posted("1"))));
+}
+
+#[test]
 fn a_status_someone_else_wrote_is_not_taken_for_the_post_or_its_reply() {
     let mut theirs = status("3", &marked());
     theirs["account"]["id"] = json!("8");
@@ -485,13 +504,17 @@ fn a_status_someone_else_wrote_is_not_taken_for_the_post_or_its_reply() {
 
 #[test]
 fn a_reply_to_itself_is_read_back_no_more_than_once_for_each_status() {
-    let mut post = status("1", &marked());
-    post["in_reply_to_id"] = json!("1");
-    let (read, _) = read_back(&mastodon(), vec![account(), page(&[post])]);
-    assert_eq!(
-        read,
-        Ok(Some(posted("1").landed(Step::Chunk(1), sent("1"))))
-    );
+    let replying = |to: &str| {
+        let mut reply = status("2", "<p>more</p>");
+        reply["in_reply_to_id"] = json!(to);
+        reply
+    };
+    let statuses = [replying("2"), replying("1"), status("1", &marked())];
+    let (read, _) = read_back(&mastodon(), vec![account(), page(&statuses)]);
+    let chain = (1..=3).fold(posted("1"), |entry, index| {
+        entry.landed(Step::Chunk(index), sent("2"))
+    });
+    assert_eq!(read, Ok(Some(chain)));
 }
 
 #[test]

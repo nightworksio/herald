@@ -201,6 +201,58 @@ fn a_sync_s_commands_are_read_from_each_joined_room_with_where_the_next_starts()
 }
 
 #[test]
+fn an_event_that_cannot_be_read_keeps_no_other_from_being_read() {
+    let deep = format!("{}{}", "[".repeat(5000), "]".repeat(5000));
+    let listed = |command: &str| {
+        let given = message(command, "@ann:x");
+        format!(
+            r#"[{{"type": "m.room.message", "content": {deep}}}, {{"type": "\ud800"}}, 7, {given}]"#
+        )
+    };
+    let pushed = format!(
+        r#"{{"ephemeral": {deep}, "events": {}}}"#,
+        listed("!herald latest")
+    );
+    let heard = interacting("")
+        .transaction(&destination(), pushed.as_bytes())
+        .unwrap();
+    assert!(matches!(heard.as_slice(), [Heard::Asked(..)]), "{heard:?}");
+    let synced = format!(
+        r#"{{"next_batch": "s2", "presence": {deep}, "rooms": {{"join": {{
+            "!a:x": {{"timeline": {{"events": {}}}}},
+            "!b:x": {{"timeline": {{"events": {deep}}}}},
+            "!c:x": {deep},
+            "!d:x": {{"timeline": {{"events": {}}}}}
+        }}}}}}"#,
+        listed("!herald latest"),
+        listed("!herald latest")
+    );
+    let synced = interacting("")
+        .synced(&destination(), synced.as_bytes())
+        .unwrap();
+    assert_eq!(synced.next, "s2");
+    let rooms: Vec<&str> = synced
+        .heard
+        .iter()
+        .filter_map(|(heard, _)| match heard {
+            Heard::Asked(_, replying) => Some(replying.room.as_str()),
+            Heard::Pressed(..) => None,
+        })
+        .collect();
+    assert_eq!(rooms, ["!a:x", "!d:x"]);
+}
+
+#[test]
+fn a_member_named_twice_is_the_last_one() {
+    let given = message("!herald latest", "@ann:x");
+    let pushed = format!(r#"{{"events": 1, "events": [{given}]}}"#);
+    let heard = interacting("")
+        .transaction(&destination(), pushed.as_bytes())
+        .unwrap();
+    assert_eq!(heard.len(), 1);
+}
+
+#[test]
 fn a_sync_waits_from_where_the_last_left_off_with_herald_s_filter() {
     let first = interacting("").sync(None, 0);
     assert_eq!(first.method, Method::Get);
@@ -255,7 +307,7 @@ fn an_answer_is_threaded_under_the_command_unless_public_once_per_part() {
         Text::from_parts("one".to_owned(), Some("<p>one</p>".to_owned())),
         Text::from_parts("two".to_owned(), None),
     ];
-    let threaded = interacting("").answered(&replying, &parts, false);
+    let threaded = interacting("").answered(&replying, &parts, false).unwrap();
     assert_eq!(threaded.len(), 2);
     assert_eq!(threaded[0].method, Method::Put);
     let drawn: String = digest("$command").chars().take(32).collect();
@@ -266,6 +318,16 @@ fn an_answer_is_threaded_under_the_command_unless_public_once_per_part() {
         )
     );
     assert!(threaded[1].url.expose().ends_with(".1"));
+    assert_eq!(
+        headers(&threaded[0]),
+        [
+            ("Authorization", "Bearer as-token"),
+            ("Content-Type", "application/json; charset=utf-8"),
+            ("User-Agent", USER_AGENT),
+        ]
+        .map(|(name, value)| (name.to_owned(), value.to_owned()))
+    );
+    assert!(!threaded[0].repeatable);
     assert_eq!(
         serde_json::from_slice::<Value>(&threaded[0].body).unwrap(),
         json!({
@@ -284,16 +346,111 @@ fn an_answer_is_threaded_under_the_command_unless_public_once_per_part() {
     );
     let plain = serde_json::from_slice::<Value>(&threaded[1].body).unwrap();
     assert_eq!(plain.get("format"), None);
-    let public = interacting("").answered(&replying, &parts, true);
+    let public = interacting("").answered(&replying, &parts, true).unwrap();
     assert_eq!(
         serde_json::from_slice::<Value>(&public[0].body).unwrap()["m.relates_to"],
         json!({ "m.in_reply_to": { "event_id": "$command" } })
     );
-    let dotted = Replying {
-        room: "..".to_owned(),
-        ..replying
+}
+
+fn headers(request: &Request) -> Vec<(String, String)> {
+    request
+        .headers
+        .iter()
+        .map(|(name, value)| (name.clone(), value.expose().to_string()))
+        .collect()
+}
+
+fn to_command() -> Replying {
+    Replying {
+        room: "!room:matrix.example".to_owned(),
+        event: "$command".to_owned(),
+        thread: None,
+        named: Named::Carried,
+    }
+}
+
+#[test]
+fn an_answer_s_transactions_are_drawn_from_its_command_and_part_alone() {
+    let parts = [
+        Text::from_parts("one".to_owned(), None),
+        Text::from_parts("two".to_owned(), None),
+    ];
+    let urls = |homeserver: &str| -> Vec<String> {
+        Interacting::new(
+            homeserver,
+            interactions(""),
+            Secret::named("HERALD_MATRIX_AS", "as-token"),
+        )
+        .answered(&to_command(), &parts, false)
+        .unwrap()
+        .iter()
+        .map(|request| request.url.expose().to_string())
+        .collect()
     };
-    assert_eq!(interacting("").answered(&dotted, &parts, false).len(), 0);
+    assert_eq!(
+        urls("https://matrix.example/under/"),
+        [
+            "https://matrix.example/under/_matrix/client/v3/rooms/%21room%3Amatrix.example/send/m.room.message/herald.00ea3a08efc97dbe76d14f9c492c4ce5.0",
+            "https://matrix.example/under/_matrix/client/v3/rooms/%21room%3Amatrix.example/send/m.room.message/herald.00ea3a08efc97dbe76d14f9c492c4ce5.1",
+        ]
+    );
+}
+
+#[test]
+fn an_answer_is_sent_whole_however_many_parts_it_has_and_however_long_they_are() {
+    let long = "\"".repeat(60_000);
+    let parts: Vec<Text> = (0..51)
+        .map(|_| Text::from_parts(long.clone(), None))
+        .collect();
+    let answers = interacting("")
+        .answered(&to_command(), &parts, false)
+        .unwrap();
+    assert_eq!(answers.len(), 51);
+    assert!(answers[50].url.expose().ends_with(".50"));
+    let last: Value = serde_json::from_slice(&answers[50].body).unwrap();
+    assert_eq!(last["body"], json!(long));
+}
+
+#[test]
+fn an_answer_that_cannot_be_written_says_why_and_shows_no_token() {
+    let parts = [Text::from_parts("one".to_owned(), None)];
+    let roomless = Replying {
+        room: "..".to_owned(),
+        ..to_command()
+    };
+    let eventless = Replying {
+        event: "command".to_owned(),
+        ..to_command()
+    };
+    let refused = |interacting: Interacting, replying: &Replying| {
+        interacting.answered(replying, &parts, false).unwrap_err()
+    };
+    assert_eq!(
+        refused(interacting(""), &roomless),
+        "Matrix: the channel, the room or the topic is not one the vendor names"
+    );
+    assert_eq!(
+        refused(interacting(""), &eventless),
+        "Matrix: an id is not one the vendor gives or writes"
+    );
+    let button = AnswerButton {
+        id: "b".to_owned(),
+        label: "Done".to_owned(),
+    };
+    assert_eq!(
+        interacting("").answered_with(&eventless, &parts, &button),
+        Err("Matrix: an id is not one the vendor gives or writes".to_owned())
+    );
+    let unsendable = Interacting::new(
+        "https://matrix.example",
+        interactions(""),
+        Secret::named("HERALD_MATRIX_AS", "as-token\n"),
+    );
+    assert_eq!(
+        refused(unsendable, &to_command()),
+        "Matrix: the credential is empty, or holds a character its header cannot carry as it is written"
+    );
 }
 
 #[test]
@@ -306,7 +463,7 @@ fn an_answer_to_a_command_given_in_a_thread_replies_to_it_in_that_thread_public_
     };
     let parts = [Text::from_parts("one".to_owned(), None)];
     for public in [false, true] {
-        let answered = interacting("").answered(&replying, &parts, public);
+        let answered = interacting("").answered(&replying, &parts, public).unwrap();
         assert_eq!(
             serde_json::from_slice::<Value>(&answered[0].body).unwrap()["m.relates_to"],
             json!({

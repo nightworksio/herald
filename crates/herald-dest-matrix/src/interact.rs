@@ -2,24 +2,35 @@
 //! application service is pushed or a sync returns, and herald's answers as
 //! the requests the homeserver takes (ADR-0016).
 
+use std::collections::BTreeMap;
 use std::fmt;
 
+use herald_chat::refusal;
 use herald_core::itself::USER_AGENT;
-use herald_core::media;
 use herald_core::{
     AnswerButton, Answering, Asked, DestinationName, Duration, OfferButton, OfferId, Place,
     Pressed, Stage, Text, Verb, Worded, convert, digest, status, unreserved, worded,
 };
 use herald_ports::{Answered as _, Asking as _};
 use jiff::Timestamp;
+use lunarlight_chat::{
+    Button, Error, Inbox, Limits, Pressing, Reply, Seen, Style, Target, Written,
+};
 use lunarlight_http::{Method, Request, Response};
 use lunarlight_secret::{Secret, SecretText};
-use serde_json::{Map, Value, json};
+use serde_json::value::RawValue;
+use serde_json::{Value, json};
 
 use crate::interactions::{Interactions, Via};
 use crate::matrix::{MARKUP, MATRIX};
 use crate::read::{UNNAMED, error_text, json, text, waited};
-use crate::request::{BUTTON, CLIENT, HTML, MESSAGE, THREAD, segment};
+use crate::request::{CLIENT, MESSAGE, THREAD};
+use crate::target::{inside, once};
+
+/// The prefix of the inbox that reads herald's answer back, and the label of
+/// the button an answer carries: a press read back is under no prefix, and a
+/// Matrix message shows no button.
+const UNSEEN: &str = "herald";
 
 /// How a Matrix destination takes and answers commands.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -51,10 +62,10 @@ pub struct Replying {
 pub enum Named {
     /// The message itself: a command, or a press of its post's button.
     Carried,
-    /// herald's answer the message replies to, by its event id: a Done or a
-    /// Confirm.
-    Answer(String),
-    /// Nothing: a Done or a Confirm that replies to no message.
+    /// herald's answer the message replies to: a Done or a Confirm.
+    Answer(Pressing),
+    /// Nothing: a Done or a Confirm that replies to no message Matrix could
+    /// name.
     Unreplied,
 }
 
@@ -66,6 +77,28 @@ pub enum Heard {
     Asked(Asked, Replying),
     /// A press.
     Pressed(Box<Pressed>, Replying),
+}
+
+/// The members of a JSON object, each as it is written: what one holds is
+/// read by itself, so one that cannot be read leaves the others.
+type Members<'a> = BTreeMap<String, &'a RawValue>;
+
+/// The members of `value`, none where it is no object.
+fn members<'a>(value: Option<&&'a RawValue>) -> Members<'a> {
+    value
+        .and_then(|value| serde_json::from_str(value.get()).ok())
+        .unwrap_or_default()
+}
+
+/// Each event `value` lists that can be read, or none where it is no list:
+/// a member may send an event that nests deeper than herald reads, which
+/// keeps no other from being read.
+fn events(value: Option<&&RawValue>) -> Option<Vec<Value>> {
+    let listed: Vec<&RawValue> = serde_json::from_str(value?.get()).ok()?;
+    let read = listed
+        .into_iter()
+        .filter_map(|event| serde_json::from_str(event.get()).ok());
+    Some(read.collect())
 }
 
 /// What a sync returned: the commands and presses given since the last,
@@ -154,7 +187,11 @@ impl Given<'_> {
     fn answer_pressed(&self, stage: Stage) -> Heard {
         let named = self
             .replied
-            .map_or(Named::Unreplied, |answer| Named::Answer(answer.to_owned()));
+            .and_then(|answer| {
+                let reply = Reply::kept(self.room, self.id, None).ok()?;
+                Pressing::kept(&reply, answer, self.sender).ok()
+            })
+            .map_or(Named::Unreplied, Named::Answer);
         let unread = OfferButton {
             verb: Verb::Review,
             id: OfferId::of_post((self.destination, self.room, self.id), Verb::Review, None),
@@ -293,12 +330,9 @@ impl Interacting {
         destination: &DestinationName,
         body: &[u8],
     ) -> Result<Vec<Heard>, UnreadTransaction> {
-        let value: Value =
+        let body: Members<'_> =
             serde_json::from_slice(body).map_err(|_| UnreadTransaction::NotEvents)?;
-        let events = value
-            .get("events")
-            .and_then(Value::as_array)
-            .ok_or(UnreadTransaction::NotEvents)?;
+        let events = events(body.get("events")).ok_or(UnreadTransaction::NotEvents)?;
         Ok(events
             .iter()
             .filter_map(|event| self.command(destination, text(event, "room_id")?, event))
@@ -316,28 +350,21 @@ impl Interacting {
         destination: &DestinationName,
         body: &[u8],
     ) -> Result<Synced, UnreadTransaction> {
-        let value: Value =
+        let body: Members<'_> =
             serde_json::from_slice(body).map_err(|_| UnreadTransaction::NotEvents)?;
-        let next = text(&value, "next_batch")
-            .ok_or(UnreadTransaction::NotEvents)?
-            .to_owned();
-        let heard = value
-            .pointer("/rooms/join")
-            .and_then(Value::as_object)
-            .into_iter()
-            .flatten()
-            .flat_map(|(room, joined)| {
-                joined
-                    .pointer("/timeline/events")
-                    .and_then(Value::as_array)
-                    .into_iter()
-                    .flatten()
-                    .filter_map(|event| {
-                        let heard = self.command(destination, room, event)?;
-                        Some((heard, received(event)))
-                    })
-            })
-            .collect();
+        let next = body
+            .get("next_batch")
+            .and_then(|next| serde_json::from_str::<String>(next.get()).ok())
+            .ok_or(UnreadTransaction::NotEvents)?;
+        let mut heard = Vec::new();
+        for (room, joined) in members(members(body.get("rooms")).get("join")) {
+            let timeline = members(Some(&joined));
+            let timeline = members(timeline.get("timeline"));
+            for event in events(timeline.get("events")).unwrap_or_default() {
+                let given = self.command(destination, &room, &event);
+                heard.extend(given.map(|given| (given, received(&event))));
+            }
+        }
         Ok(Synced { next, heard })
     }
 
@@ -386,27 +413,25 @@ impl Interacting {
         }
     }
 
+    /// The room `room`, as the account herald answers as.
+    fn inside(&self, room: &str) -> Result<Target, Error> {
+        inside(&self.homeserver, &self.token, room)
+    }
+
     /// The requests reading what names the button of the press `replying`
     /// names: herald's own account, and the answer the press replies to,
     /// where it replies to one.
-    #[must_use]
-    pub fn press_reads(&self, replying: &Replying) -> Vec<Request> {
-        let Named::Answer(answer) = &replying.named else {
-            return Vec::new();
+    ///
+    /// # Errors
+    ///
+    /// Why they could not be written.
+    pub fn press_reads(&self, replying: &Replying) -> Result<Vec<Request>, String> {
+        let Named::Answer(pressing) = &replying.named else {
+            return Ok(Vec::new());
         };
-        let (Ok(room), Ok(event)) = (segment(&replying.room), segment(answer)) else {
-            return Vec::new();
-        };
-        let get = |path: String| {
-            self.authorised(Request::new(
-                Method::Get,
-                SecretText::plain(format!("{}{CLIENT}{path}", self.homeserver)),
-            ))
-        };
-        vec![
-            get("/account/whoami".to_owned()),
-            get(format!("/rooms/{room}/event/{event}")),
-        ]
+        self.inside(&replying.room)
+            .and_then(|target| Ok(vec![target.whoami()?, target.pressed_answer(pressing)?]))
+            .map_err(|error| refusal(&error))
     }
 
     /// `pressed`, and where its answer goes, with the button of herald's
@@ -426,31 +451,38 @@ impl Interacting {
     ) -> Result<(Pressed, Replying), String> {
         let word = pressing(pressed.button.stage).unwrap_or_default();
         let given = format!("{} {word}", self.interactions.prefix);
-        let answer = match &replying.named {
+        let replied = match &replying.named {
             Named::Carried => return Ok((pressed, replying)),
             Named::Unreplied => {
                 return Err(format!("give {given} as a reply to herald's answer"));
             }
-            Named::Answer(answer) => answer.clone(),
+            Named::Answer(replied) => replied,
         };
         let [account, event] = answers else {
             return Err(format!("{given} could not be read through"));
         };
-        let herald = (account.status == status::OK)
-            .then(|| json(account))
-            .and_then(|account| text(&account, "user_id").map(ToOwned::to_owned))
-            .ok_or_else(|| UNNAMED.to_owned())?;
+        let (target, inbox) = self
+            .inside(&replying.room)
+            .and_then(|target| {
+                let herald = target.read_whoami(account)?;
+                let inbox = Inbox::matrix(UNSEEN, herald.id().unwrap_or_default())?;
+                Ok((target, inbox))
+            })
+            .map_err(|_| UNNAMED.to_owned())?;
         if event.status != status::OK {
             return Err(format!(
                 "the message {given} replies to cannot be read: {}",
                 error_text(&json(event))
             ));
         }
-        let found = json(event);
-        let content = found.get("content").unwrap_or(&Value::Null);
-        let button = (text(&found, "sender") == Some(herald.as_str()))
-            .then(|| text(content, BUTTON).and_then(OfferButton::pressed))
+        let (button, thread) = inbox
+            .read_press(&target, replied, event)
+            .ok()
             .flatten()
+            .and_then(|press| {
+                let thread = press.reply().thread().map(ToOwned::to_owned);
+                Some((OfferButton::pressed(press.action())?, thread))
+            })
             .ok_or_else(|| format!("{given} replies to a message that is not herald's answer"))?;
         if button.stage != pressed.button.stage {
             let expected = pressing(button.stage).unwrap_or_default();
@@ -460,7 +492,7 @@ impl Interacting {
             ));
         }
         pressed.button = button;
-        replying.thread = related(content).0.map(ToOwned::to_owned).or(Some(answer));
+        replying.thread = thread;
         replying.named = Named::Carried;
         Ok((pressed, replying))
     }
@@ -515,22 +547,35 @@ impl Interacting {
     /// one, else in a thread under it unless `public`, else in the room as a
     /// reply to it. Each is sent once whatever retries it, by a transaction
     /// id drawn from the command and the part.
-    #[must_use]
-    pub fn answered(&self, replying: &Replying, parts: &[Text], public: bool) -> Vec<Request> {
-        self.sent(replying, parts, public, None)
+    ///
+    /// # Errors
+    ///
+    /// Why they could not be written.
+    pub fn answered(
+        &self,
+        replying: &Replying,
+        parts: &[Text],
+        public: bool,
+    ) -> Result<Vec<Request>, String> {
+        let seen = if public { Seen::Everyone } else { Seen::Asker };
+        self.sent(replying, parts, seen, None)
+            .map_err(|error| refusal(&error))
     }
 
     /// The requests that answer the press `replying` names with `parts`
     /// and `button`, as [`Self::answered`] answers in the post's thread:
     /// each carrying the button's id, which a reply to it presses, and the
     /// last told how to give that reply (ADR-0106).
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Why they could not be written.
     pub fn answered_with(
         &self,
         replying: &Replying,
         parts: &[Text],
         button: &AnswerButton,
-    ) -> Vec<Request> {
+    ) -> Result<Vec<Request>, String> {
         let mut parts = parts.to_vec();
         if let Some(word) = OfferButton::pressed(&button.id).and_then(|named| pressing(named.stage))
         {
@@ -541,60 +586,41 @@ impl Interacting {
                 .reply_button(&button.label, &command);
             parts.push(convert(&told, MARKUP));
         }
-        self.sent(replying, &parts, false, Some(&button.id))
+        self.sent(replying, &parts, Seen::Asker, Some(&button.id))
+            .map_err(|error| refusal(&error))
     }
 
+    /// The requests that answer `replying` with `parts`, seen as `seen`
+    /// says, each carrying the button whose id is `button`. Each part is a
+    /// request of its own, whose transaction herald names, so an answer
+    /// holds as many parts as it has and one sent again is the same message.
     fn sent(
         &self,
         replying: &Replying,
         parts: &[Text],
-        public: bool,
+        seen: Seen,
         button: Option<&str>,
-    ) -> Vec<Request> {
-        let relates = match (&replying.thread, public) {
-            (Some(thread), _) => json!({
-                "rel_type": THREAD,
-                "event_id": thread,
-                "is_falling_back": false,
-                "m.in_reply_to": { "event_id": replying.event },
-            }),
-            (None, true) => json!({ "m.in_reply_to": { "event_id": replying.event } }),
-            (None, false) => json!({
-                "rel_type": THREAD,
-                "event_id": replying.event,
-                "is_falling_back": true,
-                "m.in_reply_to": { "event_id": replying.event },
-            }),
-        };
+    ) -> Result<Vec<Request>, Error> {
+        let target = self
+            .inside(&replying.room)?
+            .limits(Limits::new().message(usize::MAX));
+        let reply = Reply::kept(&replying.room, &replying.event, replying.thread.as_deref())?;
+        let button = button
+            .map(|id| Button::action(UNSEEN, id, Style::default()))
+            .transpose()?;
         let drawn: String = digest(&replying.event).chars().take(32).collect();
-        let Ok(room) = segment(&replying.room) else {
-            return Vec::new();
-        };
-        parts
-            .iter()
-            .enumerate()
-            .map(|(index, part)| {
-                let mut content = Map::new();
-                content.insert("msgtype".to_owned(), json!("m.notice"));
-                content.insert("body".to_owned(), json!(part.body()));
-                content.insert("m.mentions".to_owned(), json!({}));
-                content.insert("m.relates_to".to_owned(), relates.clone());
-                if let Some(html) = &part.html() {
-                    content.insert("format".to_owned(), json!(HTML));
-                    content.insert("formatted_body".to_owned(), json!(html));
-                }
-                if let Some(button) = button {
-                    content.insert(BUTTON.to_owned(), json!(button));
-                }
-                let url = format!(
-                    "{}{CLIENT}/rooms/{room}/send/{MESSAGE}/herald.{drawn}.{index}",
-                    self.homeserver
-                );
-                self.authorised(Request::new(Method::Put, SecretText::plain(url)))
-                    .header("Content-Type", SecretText::plain(media::JSON))
-                    .body(Value::Object(content).to_string())
-            })
-            .collect()
+        let mut requests = Vec::new();
+        for (index, part) in parts.iter().enumerate() {
+            let line = Written::new(part.body());
+            let line = part.html().map_or(line, |html| line.with_html(html));
+            let written = target.answer_written_with(&reply, &[line], seen, button.as_slice())?;
+            requests.extend(
+                written
+                    .into_iter()
+                    .map(|request| under(once(request), &format!("herald.{drawn}.{index}"))),
+            );
+        }
+        Ok(requests)
     }
 
     /// The registration the homeserver's administrator installs for the
@@ -642,6 +668,15 @@ impl Interacting {
 /// quote, written twice.
 fn quoted(value: &str) -> String {
     format!("'{}'", value.replace('\'', "''"))
+}
+
+/// `request`, which sends a message, under the transaction `transaction`,
+/// the last segment of its path.
+fn under(mut request: Request, transaction: &str) -> Request {
+    let url = request.url.expose().to_string();
+    let sending = url.trim_end_matches(|letter| letter != '/');
+    request.url = SecretText::plain(format!("{sending}{transaction}"));
+    request
 }
 
 /// Whether the homeserver took an answer, or else why not.

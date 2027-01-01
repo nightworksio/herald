@@ -316,16 +316,16 @@ fn commands_are_answered_through_the_response_url_they_came_with() {
     );
     assert_eq!(
         Interacts::answered(&interacting, &Replying::new(reply.clone()), &parts, false),
-        [Interacting::answered(
+        Ok(vec![Interacting::answered(
             &interacting,
             &reply,
             &["one".to_owned()],
             false
-        )]
+        )])
     );
     assert_eq!(
         Interacts::answered(&interacting, &Replying::new(()), &parts, false),
-        []
+        Ok(Vec::new())
     );
     assert_eq!(
         Interacts::accepted(&interacting, &response(404, &json!("no_service"))),

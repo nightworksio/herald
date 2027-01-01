@@ -632,20 +632,25 @@ impl Interacts for Interacting {
         )
     }
 
-    fn answered(&self, replying: &Replying, parts: &[Text], _: bool) -> Vec<Request> {
+    fn answered(
+        &self,
+        replying: &Replying,
+        parts: &[Text],
+        _: bool,
+    ) -> Result<Vec<Request>, String> {
         let Some(reply) = replying.of::<Reply>() else {
-            return Vec::new();
+            return Ok(Vec::new());
         };
         let (Some(conversation), Some(activity)) =
             (segment(&reply.conversation), segment(&reply.activity))
         else {
-            return Vec::new();
+            return Ok(Vec::new());
         };
         let url = format!(
             "{}/v3/conversations/{conversation}/activities/{activity}",
             reply.service
         );
-        parts
+        Ok(parts
             .iter()
             .filter_map(|part| fitted(answer(part.body()).to_string(), BOT_MESSAGE).ok())
             .map(|body| {
@@ -654,7 +659,7 @@ impl Interacts for Interacting {
                     .header("Content-Type", SecretText::plain(JSON))
                     .body(body)
             })
-            .collect()
+            .collect())
     }
 
     fn accepted(&self, response: &Response) -> Result<(), String> {

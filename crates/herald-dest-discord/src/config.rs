@@ -344,12 +344,17 @@ impl Interacts for Interacting {
         )
     }
 
-    fn answered(&self, replying: &Replying, parts: &[Text], public: bool) -> Vec<Request> {
+    fn answered(
+        &self,
+        replying: &Replying,
+        parts: &[Text],
+        public: bool,
+    ) -> Result<Vec<Request>, String> {
         let Some(replying) = replying.of::<interact::Replying>() else {
-            return Vec::new();
+            return Ok(Vec::new());
         };
         let bodies: Vec<String> = parts.iter().map(|part| part.body().to_owned()).collect();
-        Self::answered(self, replying, &bodies, public)
+        Ok(Self::answered(self, replying, &bodies, public))
     }
 
     fn answered_with(
@@ -357,12 +362,12 @@ impl Interacts for Interacting {
         replying: &Replying,
         parts: &[Text],
         button: &herald_core::AnswerButton,
-    ) -> Vec<Request> {
+    ) -> Result<Vec<Request>, String> {
         let Some(replying) = replying.of::<interact::Replying>() else {
-            return Vec::new();
+            return Ok(Vec::new());
         };
         let bodies: Vec<String> = parts.iter().map(|part| part.body().to_owned()).collect();
-        Self::answered_with(self, replying, &bodies, button)
+        Ok(Self::answered_with(self, replying, &bodies, button))
     }
 
     fn accepted(&self, response: &Response) -> Result<(), String> {

@@ -11,9 +11,6 @@ use serde_json::{Value, json};
 use crate::matrix::Matrix;
 use crate::target::once;
 
-/// The field of herald's answer to a press carrying the id of the button a
-/// reply to it presses (ADR-0106).
-pub(crate) const BUTTON: &str = "io.nightworks.herald.button";
 /// The format of a message's sanitised HTML.
 pub(crate) const HTML: &str = "org.matrix.custom.html";
 /// Where the client-server API lies under the homeserver.

@@ -1,6 +1,6 @@
 # ADR-0147: herald's chat destinations post through Lunarlight's chat and one kit
 
-**Status:** Accepted; decision 6 added on 2027-01-01; extends [ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md) to the chat destinations
+**Status:** Accepted; decisions 6 and 7 added on 2027-01-01; extends [ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md) to the chat destinations
 **Date:** 2026-12-21
 
 ## Context
@@ -50,9 +50,34 @@ what, the buttons that act, and what the ledger records.
 
    herald also keeps two readings. The id and the page of a status the
    server took are recorded as it gives them, as Lunarlight drops an id of
-   another shape and a status read as refused is sent again. And each link
-   of a status is read for its marker, as Lunarlight reads the first that
-   carries one, which may be a link in the text to another announcement.
+   another shape and a status read as refused is sent again. And a post is
+   known by its last link alone, its own, where Lunarlight reads the first
+   link that carries a marker, which may be one in the text to another
+   announcement.
+7. **A Matrix command is answered through Lunarlight, and read by herald.**
+   Lunarlight writes each message of an answer and the button it carries,
+   asks for herald's account and the answer a `done` or a `confirm` replies
+   to, and believes that answer only where herald's account sent it in that
+   room. herald words the answer, cuts it, and hands each part over on its
+   own, so an answer holds as many as it has. It names each message's
+   transaction itself, `herald.{digest of the event}.{part}`, as Lunarlight
+   draws one of its own, and an answer sent again must be the same message.
+
+   herald reads what a homeserver pushes and what a sync answers, and asks
+   the sync:
+   - Lunarlight reads a transaction, or a sync, whole or not at all, and
+     refuses one that nests deeper than 64. Matrix bounds an event's size and
+     not its nesting, so one member's event would have every other in it
+     refused, and a homeserver pushes a refused transaction again. herald
+     reads each event by itself, and passes over one it cannot read;
+   - it reads a transaction within 1 MiB, where `[server] body` may allow 4;
+   - it takes a command at the very start of a message, where herald passes
+     over the space before it, and a prefix of at most 64 bytes;
+   - its sync waits 30 seconds at most, where `sync_wait` may say more.
+
+   It writes no application service's registration. What herald asks an
+   interaction's destination to write, an answer or what a press names, says
+   why where it cannot be written (`Interacts`).
 
 ## Differences
 
@@ -229,11 +254,29 @@ machine, or has a login or a fragment".
 | such a page past 4 MiB, or the token's account past 1 MiB | read, up to 32 MiB | not read, as no answer: the step is taken again |
 | a status read back whose id is not 1 to 255 ASCII letters, digits, `-` and `_` | read back | not read |
 | the page of a status read back that is no `http` or `https` address in ASCII | recorded | not recorded |
+| a post whose text links to another herald announcement, or a reply that does, where that announcement is looked for | taken for it, so that one was not posted | not taken for it |
 | the token's account in an answer with a member named twice or nested deeper than 64 | read | refused: "Mastodon did not say which account the token is" |
 | who may read a `private` route, where the server's answer names the account no id, or cannot be read as above | read from `locked` | not read, so no advisories section is sent there |
 | doctor, where the server says a status holds 0 characters, or its limits cannot be read as above or pass 1 MiB | the limits checked | "the server does not say how many characters a status holds at /api/v2/instance, …" |
 | a `server` with a login, a query or a fragment, or plain `http` to a loopback address other than `localhost`, `127.0.0.1` and `[::1]` | asked | refused before it is asked: "Mastodon: the URL is not https, or plain http to this machine, or has a login or a fragment" |
 | a token that is empty, holds anything but printable ASCII and spaces, or has a space at an end | not sent, as no answer, and the step taken again; one with a tab inside it sent | refused before the server is asked: "Mastodon: the credential is empty, or holds a character its header cannot carry as it is written" |
+
+### Matrix's commands and presses
+
+| What | Before | Now |
+| --- | --- | --- |
+| JSON members of an answer, and the headers of it and of what a press reads back | sorted; `User-Agent` before `Authorization` | Lunarlight's order; `Authorization` before `User-Agent` |
+| `Content-Type` of an answer | `application/json` | `application/json; charset=utf-8` |
+| a `done` or a `confirm` that replies to an id Matrix gives no message, or whose sender's id names no server or is not printable ASCII | refused: "the message … replies to cannot be read: …" where the homeserver does not find it, or taken | refused: "give … as a reply to herald's answer" |
+| a `done` or a `confirm` that replies to herald's answer, where the homeserver names another event, room or type than was asked for, or its answer names a member twice or nests deeper than 64 | taken | refused: "… replies to a message that is not herald's answer" |
+| a transaction, or a sync, holding an event that nests deeper than 128 or is otherwise not read | refused whole, with every command in it, and pushed or synced again | that event passed over, and the others read |
+| herald's account, in an answer that names a member twice or nests deeper than 64, or an id that is no Matrix user's | read | refused: "the homeserver did not say which account the token is" |
+| herald's account, answered with a success other than 200 | refused: "the homeserver did not say which account the token is" | read |
+| what the homeserver answers a message herald sent, or the question of its account, past 1 MiB, or the message a press replies to, past 4 MiB | read, up to 32 MiB | not read, as no answer: logged, and a press refused: "herald could not read what your press names; try again later" |
+| an answer to a message whose id, or whose thread's, is none Matrix gives | sent | not sent, and logged: "Matrix: an id is not one the vendor gives or writes" |
+| an answer in a room whose id passes 255 bytes or is not printable ASCII | sent | not sent, and logged: "Matrix: the channel, the room or the topic is not one the vendor names" |
+| an answer, or what a press reads back, where the access token is empty, holds anything but printable ASCII and spaces, or has a space at an end | not sent, and logged as a request no connection sends; one with a tab inside it sent | not sent, and logged: "Matrix: the credential is empty, or holds a character its header cannot carry as it is written" |
+| an answer, or what a press reads back, where `homeserver` has a login, a query or a fragment, or is plain `http` to a loopback address other than `localhost`, `127.0.0.1` and `[::1]` | asked | not sent, and logged: "Matrix: the URL is not https, or plain http to this machine, or has a login or a fragment" |
 
 ## Alternatives
 
@@ -254,8 +297,8 @@ machine, or has a login or a fragment".
   written already.
 - What Lunarlight does not do stays in herald until it does: on Teams, a
   card that only mentions members; on Discord, a button's id that holds a
-  space; on Matrix, the commands a member sends and herald's answers to
-  them, and messages that mention whom a post has no room for; on Slack,
+  space; on Matrix, the commands a member sends, as decision 7 says, and
+  messages that mention whom a post has no room for; on Slack,
   the commands and presses members send and herald's answers to them, and
   Socket Mode; on Mastodon, a status as it is written.
 - On Slack, herald counts a message as its own by its app beside its bot

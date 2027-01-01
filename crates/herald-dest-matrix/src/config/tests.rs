@@ -1,6 +1,7 @@
 use herald_core::{ReadBack, Waits};
 use herald_kinds::{Connect, Effect};
 use herald_testing::FakeSecrets;
+use lunarlight_chat::{Pressing, Reply};
 use lunarlight_http::Headers;
 use serde_json::{Value, json};
 
@@ -253,7 +254,11 @@ fn commands_are_answered_in_the_room_they_were_given_in() {
         room: ROOM.to_owned(),
         event: "$command".to_owned(),
         thread: None,
-        named: interact::Named::Answer("$answer".to_owned()),
+        named: interact::Named::Answer(
+            Reply::kept(ROOM, "$command", None)
+                .and_then(|reply| Pressing::kept(&reply, "$answer", "@ann:matrix.example"))
+                .unwrap(),
+        ),
     };
     let parts = [Text::from_parts("one".to_owned(), None)];
     let answered = Interacts::answered(&pushed, &Replying::new(replying.clone()), &parts, true);
@@ -261,10 +266,10 @@ fn commands_are_answered_in_the_room_they_were_given_in() {
         answered,
         Interacting::answered(&pushed, &replying, &parts, true)
     );
-    assert_eq!(answered.len(), 1);
+    assert_eq!(answered.map(|answers| answers.len()), Ok(1));
     assert_eq!(
         Interacts::answered(&pushed, &Replying::new(()), &parts, true),
-        []
+        Ok(Vec::new())
     );
     let button = herald_core::AnswerButton {
         id: "herald:rerun:AAAAAAAAAAAAAAAAAAAAAA:done".to_owned(),
@@ -276,13 +281,16 @@ fn commands_are_answered_in_the_room_they_were_given_in() {
     );
     assert_eq!(
         Interacts::answered_with(&pushed, &Replying::new(()), &parts, &button),
-        []
+        Ok(Vec::new())
     );
     assert_eq!(
         Interacts::press_reads(&pushed, &Replying::new(replying.clone())),
         Interacting::press_reads(&pushed, &replying)
     );
-    assert_eq!(Interacts::press_reads(&pushed, &Replying::new(())), []);
+    assert_eq!(
+        Interacts::press_reads(&pushed, &Replying::new(())),
+        Ok(Vec::new())
+    );
     let pressed = herald_core::Pressed {
         destination: herald_core::DestinationName::new("matrix"),
         workspace: None,
