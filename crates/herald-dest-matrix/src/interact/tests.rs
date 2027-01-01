@@ -434,6 +434,14 @@ fn an_answer_that_cannot_be_written_says_why_and_shows_no_token() {
         refused(interacting(""), &eventless),
         "Matrix: an id is not one the vendor gives or writes"
     );
+    let button = AnswerButton {
+        id: "b".to_owned(),
+        label: "Done".to_owned(),
+    };
+    assert_eq!(
+        interacting("").answered_with(&eventless, &parts, &button),
+        Err("Matrix: an id is not one the vendor gives or writes".to_owned())
+    );
     let unsendable = Interacting::new(
         "https://matrix.example",
         interactions(""),
