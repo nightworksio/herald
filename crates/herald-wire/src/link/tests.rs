@@ -129,3 +129,17 @@ fn a_link_names_its_target_and_whether_it_relates_so() {
     assert_eq!(read[1].target, "b");
     assert!(!read[1].relates("next"));
 }
+
+#[test]
+fn the_next_page_is_followed_at_the_page_s_origin_alone_and_none_ends_the_listing() {
+    let after = |field: &str| next_page(&answered(&[field]), "https://a.example/x");
+    assert_eq!(
+        after("</x?page=2>; rel=\"next\""),
+        Some(NextPage::At("https://a.example/x?page=2".to_owned()))
+    );
+    assert_eq!(
+        after("<https://b.example/x?page=2>; rel=\"next\""),
+        Some(NextPage::Unfollowed)
+    );
+    assert_eq!(after("</x?page=1>; rel=\"prev\""), None);
+}

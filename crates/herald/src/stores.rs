@@ -195,4 +195,16 @@ mod tests {
         let unpaced = Connector::new(&native, &waiting);
         assert!(Native::new(&vars, &unpaced).timer().is_none());
     }
+
+    #[test]
+    fn a_native_host_hears_an_entry_not_kept_as_its_connections_do() {
+        let vars = BTreeMap::new();
+        let unheard = Connector::new(&native, &waiting);
+        assert!(Native::new(&vars, &unheard).missed().is_none());
+        let missed = herald_flows::Missed::default();
+        missed.missed("the store is full".to_owned());
+        let hearing = Connector::new(&native, &waiting).missing(missed);
+        let heard = Native::new(&vars, &hearing).missed().unwrap();
+        assert_eq!(heard.taken().as_deref(), Some("the store is full"));
+    }
 }

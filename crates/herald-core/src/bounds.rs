@@ -238,6 +238,19 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_config_may_set_four_times_the_default_signatures_and_headers_and_no_larger_document() {
+        assert_eq!(
+            Inbound::MOST,
+            Inbound {
+                replay_window: SignedDuration::from_mins(20),
+                signatures: 16,
+                covered: 64,
+                document: 262_144,
+            }
+        );
+    }
+
+    #[test]
     fn a_destination_looks_up_1_to_100_pins_and_25_by_default() {
         assert_eq!(PinLookups::default().get(), 25);
         assert_eq!(PinLookups::MOST.get(), 100);

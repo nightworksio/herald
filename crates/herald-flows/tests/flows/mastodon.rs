@@ -141,3 +141,65 @@ fn a_mastodon_route_keeps_no_thread_chores_and_its_account_lists_no_threads() {
     let listed = pollster::block_on(reached.read(&script).threads(&Marker::of(&[1]))).unwrap();
     assert_eq!(listed, []);
 }
+
+#[test]
+fn a_mastodon_status_is_written_with_the_symbols_its_destination_sets() {
+    let text = r#"version = 1
+[store]
+kind = "markers"
+[destinations.social]
+kind = "mastodon"
+server = "https://mastodon.example"
+token = { secret = "HERALD_MASTODON_TOKEN" }
+symbols = { done = "✓" }
+[sources.gate]
+kind = "github"
+repository = "o/r"
+[[routes]]
+id = "tooted"
+sources = ["gate"]
+destination = "social"
+template = "t"
+[templates.t]
+title = "{{ event.title }}"
+body = "- [x] {{ event.attributes.version }}"
+"#;
+    let config = crate::harness::loaded(text);
+    let script = Script::answering(&[
+        ACCOUNT,
+        NOTHING_POSTED,
+        (
+            "/api/v1/statuses",
+            200,
+            r#"{"id":"1","url":"https://mastodon.example/@h/1"}"#,
+        ),
+    ]);
+    let prepared = pollster::block_on(prepare(&config, &token(), &FakeMacs, Uses::Polls)).unwrap();
+    let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
+    let marked = connected.marked(FakeMacs);
+    let ports = Ports {
+        streams: &herald_ports::Unstreamed,
+        timer: None,
+        recorded: None,
+        store: &marked,
+        clock: &FakeClock::at(NOON),
+        signer: &FakeMacs,
+        budget: herald_flows::Budget::UNBOUNDED,
+    };
+    let announced = pollster::block_on(announce(
+        &config,
+        &connected,
+        &ports,
+        &SourceName::new("gate"),
+        &event("v1"),
+        "r1",
+    ));
+    assert_eq!(
+        outcome(&announced),
+        &Outcome::Sent {
+            steps: vec![Step::Post]
+        }
+    );
+    let posted = String::from_utf8(script.bodies().concat()).unwrap();
+    assert!(posted.contains("✓ v1"), "{posted}");
+}
