@@ -3,6 +3,10 @@ pub(crate) const PREFIX: &str = "HERALD_";
 /// The variable whose existence is the lock.
 pub(crate) const LOCK: &str = "HERALDLOCK";
 
+/// The most bytes of a path a variable can be named for: as many as, in
+/// Base32 after [`PREFIX`], Lunarlight names one by.
+pub(crate) const MOST_PATH: usize = (lunarlight_forge::MOST_NAME - PREFIX.len()) * 5 / 8;
+
 const ALPHABET: &[u8; 32] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
 /// The Base32 letter or digit of the low five bits of `value`.
@@ -56,6 +60,13 @@ pub(crate) fn path(name: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_longest_path_s_name_is_as_long_as_one_is_read_and_the_next_is_longer() {
+        assert_eq!(MOST_PATH, 635);
+        assert!(of(&"p".repeat(MOST_PATH)).len() <= lunarlight_forge::MOST_NAME);
+        assert!(of(&"p".repeat(MOST_PATH + 1)).len() > lunarlight_forge::MOST_NAME);
+    }
 
     #[test]
     fn a_path_becomes_a_name_of_letters_and_digits_and_back() {
