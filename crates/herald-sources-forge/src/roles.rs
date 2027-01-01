@@ -4,14 +4,6 @@ use herald_core::Permission;
 use lunarlight_forge::AccessLevel;
 use serde::Deserialize;
 
-/// The least GitLab access level of each permission: Developer,
-/// Maintainer and Owner.
-const GITLAB_LEVELS: [(Permission, u64); 3] = [
-    (Permission::Write, 30),
-    (Permission::Maintain, 40),
-    (Permission::Admin, 50),
-];
-
 /// What GitHub says a person may do on a repository.
 #[derive(Debug, Deserialize, Default)]
 pub(crate) struct GithubPermissions {
@@ -46,15 +38,6 @@ pub(crate) const fn role_of(level: AccessLevel) -> Option<Permission> {
         AccessLevel::Write => Some(Permission::Write),
         _ => None,
     }
-}
-
-/// The role GitLab's access level `level` makes, none below Developer.
-pub(crate) fn gitlab_role(level: u64) -> Option<Permission> {
-    GITLAB_LEVELS
-        .iter()
-        .rev()
-        .find(|(_, least)| level >= *least)
-        .map(|(permission, _)| *permission)
 }
 
 /// The role Forgejo's or Gitea's permission `named` makes, none below

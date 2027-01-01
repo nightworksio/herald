@@ -2,28 +2,17 @@
 //! forge: its listing, the bump its title or Dependabot's commit metadata
 //! names, its changed paths, approvals, pushes and checks (ADR-0124).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use herald_core::merging::{Facts, MOST_ENTERED, Needs};
 use herald_core::{Bumped, proposed, read_moved};
 use herald_kinds::{Branched, Candidate, Holds, Proved, RuleAsked, Unpolled};
+use lunarlight_forge::Account;
 use lunarlight_http::DynHttp;
-use serde::Deserialize;
 
 use super::{ForgeMergeReader, Opened, arrived, forgejo, github, gitlab};
 use crate::Forge;
-
-/// A commit's message, as GitHub and GitLab give it.
-#[derive(Deserialize)]
-struct Message {
-    message: String,
-}
-
-/// A commit, as Forgejo gives it.
-#[derive(Deserialize)]
-struct Committed {
-    commit: Message,
-}
+use crate::queue::FILES;
 
 /// What a commit is called in an error.
 const COMMIT: &str = "the head commit";
@@ -57,51 +46,53 @@ impl ForgeMergeReader {
 
     /// The message of the commit `head`.
     async fn message(&self, http: &(dyn DynHttp + '_), head: &str) -> Result<String, Unpolled> {
-        Ok(match self.forge() {
-            Forge::GitHub => {
-                let path = format!("/git/commits/{head}");
-                self.needed::<Message>(http, self.get(&path)?, COMMIT)
-                    .await?
-                    .message
-            }
-            Forge::GitLab => {
-                let path = format!("/repository/commits/{head}");
-                self.needed::<Message>(http, self.get(&path)?, COMMIT)
-                    .await?
-                    .message
-            }
-            Forge::Forgejo => {
-                let path = format!("/git/commits/{head}");
-                self.needed::<Committed>(http, self.get(&path)?, COMMIT)
-                    .await?
-                    .commit
-                    .message
-            }
-        })
+        let asked = self.repository()?.commit(head);
+        let commit = self.needed(http, COMMIT, asked).await?;
+        Ok(commit.message().to_owned())
     }
 
-    /// Every path `pull` changes, where the forge listed them whole.
+    /// Every path the pull request `number` changes, or changes from, where
+    /// the forge listed them whole.
     async fn changed(
         &self,
         http: &(dyn DynHttp + '_),
-        pull: &Opened,
+        number: u64,
     ) -> Result<Option<Vec<String>>, Unpolled> {
-        let path = crate::queue::files_path(self.forge(), pull.number);
-        let listed: Vec<crate::queue::File> = self
-            .needed(http, self.get(&path)?, crate::queue::FILES)
-            .await?;
-        let changed = crate::queue::changed(listed);
-        Ok(changed.whole.then(|| changed.paths.into_iter().collect()))
+        let asked = self.repository()?.changed_files(number);
+        let listed = self.needed(http, FILES, asked).await?;
+        let counted = (number, listed.items().len());
+        if !listed.whole()
+            || (self.forge() == Forge::GitLab && !gitlab::listed_all(self, http, counted).await?)
+        {
+            return Ok(None);
+        }
+        let paths: BTreeSet<&str> = listed
+            .items()
+            .iter()
+            .flat_map(|file| [Some(file.path()), file.previous()])
+            .flatten()
+            .collect();
+        Ok(Some(paths.into_iter().map(ToOwned::to_owned).collect()))
     }
 
-    /// Whether `pull`'s head is on a fork: on a repository other than the
+    /// Whether `opened`'s head is on a fork: on a repository other than the
     /// queue's, by the forge's word or its head's repository, a fork since
     /// deleted counted as one.
-    fn fork(&self, pull: &Opened) -> Option<bool> {
-        pull.forked.or_else(|| {
-            let repository = pull.head_repository.as_deref();
-            Some(repository.is_none_or(|held| !held.eq_ignore_ascii_case(self.origin.path())))
-        })
+    fn fork(&self, Opened { pull, .. }: &Opened) -> bool {
+        match self.forge() {
+            Forge::GitLab => pull.fork().unwrap_or(true),
+            Forge::GitHub | Forge::Forgejo => pull
+                .head_repository()
+                .is_none_or(|held| !held.eq_ignore_ascii_case(self.origin.path())),
+        }
+    }
+
+    /// Whether the account of `opened`'s author is a bot's, where the forge
+    /// marks one, as GitHub alone does.
+    fn bot(&self, Opened { pull, .. }: &Opened) -> Option<bool> {
+        pull.author()
+            .filter(|_| self.forge() == Forge::GitHub)
+            .map(Account::bot)
     }
 
     /// `pull` with the facts a rule is judged by, the costly ones read
@@ -121,12 +112,12 @@ impl ForgeMergeReader {
             arrived: pushed,
             ..
         } = asked.needs;
-        let mut bumped = titled(&pull.title);
+        let mut bumped = titled(pull.pull.title());
         if bumps && !sized(bumped.as_deref()) {
             bumped = proposed(&self.message(http, &pull.head).await?, bumped);
         }
         let changed = if paths {
-            self.changed(http, &pull).await?
+            self.changed(http, pull.pull.number()).await?
         } else {
             None
         };
@@ -145,26 +136,26 @@ impl ForgeMergeReader {
         };
         let proved = match branched {
             Some(branched) => Some(
-                self.proving(http, (pull.number, &pull.head), branched)
+                self.proving(http, (pull.pull.number(), &pull.head), branched)
                     .await?,
             ),
             None => None,
         };
         Ok(Candidate {
             facts: Facts {
-                fork: self.fork(&pull),
-                author: pull.author,
-                bot: pull.bot,
-                labels: pull.labels,
+                fork: Some(self.fork(&pull)),
+                author: pull.pull.author().map(|author| author.login().to_owned()),
+                bot: self.bot(&pull),
+                labels: pull.pull.labels().to_vec(),
                 bumps: bumped,
                 paths: changed,
                 green: None,
                 approved: approval,
                 arrived: arrival,
             },
-            number: pull.number,
+            number: pull.pull.number(),
+            draft: pull.pull.draft(),
             head: pull.head,
-            draft: pull.draft,
             proved,
         })
     }
@@ -183,11 +174,7 @@ impl ForgeMergeReader {
                 .await?
                 .into_iter()
                 .collect(),
-            None => match self.forge() {
-                Forge::GitHub => github::opened(self, http, branch).await?,
-                Forge::GitLab => gitlab::opened(self, http, branch).await?,
-                Forge::Forgejo => forgejo::opened(self, http, branch).await?,
-            },
+            None => self.opened(http, branch).await?,
         };
         let costly = asked.needs != Needs::default();
         if costly && opened.len() > MOST_ENTERED {

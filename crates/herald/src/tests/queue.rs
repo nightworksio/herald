@@ -543,7 +543,7 @@ fn secret_kept(world: &World) {
         let runs: Vec<_> = listed
             .iter()
             .map(|(id, sha)| {
-                json!({ "id": id, "html_url": format!("https://github.com/acme/secret-plans/actions/runs/{id}"),
+                json!({ "id": id, "status": "completed", "conclusion": "failure", "html_url": format!("https://github.com/acme/secret-plans/actions/runs/{id}"),
                     "head_sha": sha, "event": "pull_request", "created_at": "2026-11-20T10:00:00Z" })
             })
             .collect();
@@ -551,7 +551,7 @@ fn secret_kept(world: &World) {
     };
     let full: Vec<(u64, &str)> = (1..=100).map(|id| (id, "c0ffee7041")).collect();
     let forge = &mut world.state.lock().unwrap().forge;
-    let jobs = json!({ "jobs": [{ "id": 420, "name": "test", "conclusion": "failure" }] });
+    let jobs = json!({ "jobs": [{ "id": 420, "name": "test", "status": "completed", "conclusion": "failure" }] });
     for (asked, listed) in [
         ("?status=queued&per_page=100", runs(&full)),
         (
@@ -559,10 +559,10 @@ fn secret_kept(world: &World) {
             runs(&[(101, "c0ffee7040")]),
         ),
         (
-            "?head_sha=c0ffee7041&status=failure&per_page=5",
+            "?per_page=5&status=failure&head_sha=c0ffee7041",
             runs(&[(42, "c0ffee7041")]),
         ),
-        ("/42/jobs?filter=latest&per_page=100", jobs.to_string()),
+        ("/42/jobs?per_page=100&filter=latest", jobs.to_string()),
     ] {
         forge.insert(
             format!("/repos/acme/secret-plans/actions/runs{asked}"),

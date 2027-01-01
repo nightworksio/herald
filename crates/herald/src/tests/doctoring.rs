@@ -372,8 +372,8 @@ fn online_doctor_counts_the_workflow_it_runs_from_as_herald_s_own_writer() {
                 r#"{"default_workflow_permissions":"read"}"#,
             ),
             (
-                "/repos/cli/cli/contents/.github/workflows?ref=main",
-                r#"[{"path":".github/workflows/herald.yml","type":"file","size":80}]"#,
+                "/repos/cli/cli/git/trees/main:.github/workflows",
+                r#"{"sha":"b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1","truncated":false,"tree":[{"path":"herald.yml","type":"blob","mode":"100644","sha":"1111111111111111111111111111111111111111","size":80}]}"#,
             ),
             (
                 "/orgs/cli/installations?per_page=100",

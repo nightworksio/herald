@@ -7,6 +7,7 @@ use herald_ports::Version;
 use herald_testing::ScriptedHttp;
 use jiff::SignedDuration;
 
+use super::super::tests::stores::Judging;
 use super::super::tests::{Fixed, base, entry, green, now, queue, record};
 use super::*;
 
@@ -402,4 +403,26 @@ fn a_fresh_read_whose_gesture_maker_holds_no_role_now_judges_every_mark_on_it() 
         now(),
     ));
     assert!(matches!(read, Err(Ok(Left::Removed))));
+}
+
+#[test]
+fn a_gesture_the_forge_names_no_id_for_is_recorded_nowhere_and_takes_no_step() {
+    let queued = queue(Runs::Herald);
+    let mut entered = entry(1, ("h1", "h1"), true);
+    entered.gesture.id = None;
+    let again = (
+        entered.clone(),
+        base(),
+        green(CheckState::Passed, true),
+        Due::Update,
+    );
+    let recorded = recorded(("app", &queued), again, None, now());
+    assert_eq!(recorded.err().as_deref(), Some(UNNAMED));
+    let left = pollster::block_on(leaving(
+        &Judging::ReadOnly,
+        ("app", &queued),
+        (&entered, None),
+        (Left::ChecksFailed, now()),
+    ));
+    assert_eq!(left, Next::Verdict(Verdict::Leaves(Left::ChecksFailed)));
 }

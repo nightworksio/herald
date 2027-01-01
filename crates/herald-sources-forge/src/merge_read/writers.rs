@@ -6,23 +6,19 @@
 use herald_kinds::{Unpolled, Writers, WritingApp};
 use herald_wire::yaml::{MOST_BYTES, options, why};
 use lunarlight_ci::workflow::{Access, Workflow, WorkflowKind};
-use lunarlight_forge::Raw;
+use lunarlight_forge::{Entry, EntryKind, Installation, Raw};
 use lunarlight_http::DynHttp;
 use lunarlight_yaml::Kind;
-use serde::Deserialize;
 
 use super::ForgeMergeReader;
+use super::asking::{MOST_LISTED, there};
 use crate::asked::file;
-use crate::forge::whole;
 
 /// Where GitHub keeps a repository's workflow files.
 const WORKFLOWS: &str = ".github/workflows";
 
 /// The most workflow files read.
 const MOST_WORKFLOWS: usize = 100;
-
-/// The most of an owner's App installations listed.
-const MOST_INSTALLATIONS: usize = 100;
 
 /// What a workflow file's listing is named in a refusal.
 const LISTING: &str = "the repository's workflow files";
@@ -43,46 +39,8 @@ const WRITE: &str = "write";
 /// The scope of a repository's contents, as GitHub names it.
 const CONTENTS: &str = "contents";
 
-/// The type of a directory's entry that is a file, as GitHub names it.
-const FILE: &str = "file";
-
 /// An installation's repository selection that holds every repository.
 const EVERY: &str = "all";
-
-/// An entry of a directory GitHub lists.
-#[derive(Deserialize)]
-struct Entry {
-    path: String,
-    #[serde(rename = "type")]
-    kind: String,
-    #[serde(default)]
-    size: u64,
-}
-
-/// A repository's default workflow permissions.
-#[derive(Deserialize)]
-struct Defaults {
-    default_workflow_permissions: String,
-}
-
-/// An owner's App installations, as GitHub lists them.
-#[derive(Deserialize)]
-struct Installations {
-    #[serde(default)]
-    installations: Vec<Installation>,
-}
-
-/// An App's installation, as GitHub lists it.
-#[derive(Deserialize)]
-struct Installation {
-    id: u64,
-    app_id: u64,
-    app_slug: String,
-    client_id: Option<String>,
-    repository_selection: String,
-    #[serde(default)]
-    permissions: std::collections::BTreeMap<String, String>,
-}
 
 /// Whether a workflow's jobs may write the repository's contents.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -104,17 +62,9 @@ pub(super) async fn writers(
     branch: &str,
 ) -> Writers {
     let mut writers = Writers::default();
-    let defaults = match reader.get("/actions/permissions/workflow") {
-        Ok(request) => reader.read::<Defaults>(http, request, DEFAULTS).await,
-        Err(error) => Err(error),
-    };
-    let default_writes = match defaults {
-        Ok(Some(defaults)) => Ok(defaults.default_workflow_permissions == WRITE),
-        Ok(None) => Err(format!(
-            "{DEFAULTS} could not be read: GitHub did not say them"
-        )),
-        Err(error) => Err(said(DEFAULTS, error)),
-    };
+    let default_writes = defaults(reader, http)
+        .await
+        .map_err(|error| said(DEFAULTS, error));
     match workflows(reader, http, branch).await {
         Ok(read) => {
             for (path, verdict) in read {
@@ -139,6 +89,14 @@ pub(super) async fn writers(
     writers
 }
 
+/// Whether the repository's default workflow permissions write.
+async fn defaults(reader: &ForgeMergeReader, http: &(dyn DynHttp + '_)) -> Result<bool, Unpolled> {
+    let asked = reader.repository()?.workflow_permissions();
+    let defaults = reader.asked(http, DEFAULTS, asked).await?;
+    let unsaid = || Unpolled::Unreadable("GitHub did not say them".to_owned());
+    Ok(defaults.ok_or_else(unsaid)?.writes())
+}
+
 /// `error`, met reading `what`, said.
 fn said(what: &str, error: Unpolled) -> String {
     format!("{what} could not be read: {}", error.into_reason())
@@ -151,18 +109,21 @@ async fn workflows(
     http: &(dyn DynHttp + '_),
     branch: &str,
 ) -> Result<Vec<(String, Result<Writes, String>)>, Unpolled> {
-    let listing = reader.get(&format!(
-        "/contents/{WORKFLOWS}?ref={}",
-        herald_core::unreserved(branch)
-    ))?;
-    let Some(entries) = reader.read::<Vec<Entry>>(http, listing, LISTING).await? else {
+    let asked = reader.repository()?.directory(branch, Some(WORKFLOWS));
+    let Some(listed) = reader.asked(http, LISTING, asked).await? else {
         return Ok(Vec::new());
     };
-    let files: Vec<Entry> = entries
-        .into_iter()
+    if !listed.whole() {
+        return Err(Unpolled::Unreadable(
+            "GitHub listed only a part of them".to_owned(),
+        ));
+    }
+    let files: Vec<&Entry> = listed
+        .items()
+        .iter()
         .filter(|entry| {
-            entry.kind == FILE
-                && std::path::Path::new(&entry.path)
+            matches!(entry.kind(), EntryKind::File | EntryKind::Executable)
+                && std::path::Path::new(entry.path())
                     .extension()
                     .is_some_and(|extension| extension == "yml" || extension == "yaml")
         })
@@ -174,14 +135,14 @@ async fn workflows(
     }
     let mut read = Vec::new();
     for entry in files {
-        let verdict = if entry.size > MOST_BYTES {
+        let verdict = if entry.size().is_some_and(|size| size > MOST_BYTES) {
             Err(format!("it is larger than {MOST_BYTES} bytes"))
         } else {
-            text(reader, http, (&entry.path, branch))
+            text(reader, http, (entry.path(), branch))
                 .await
                 .and_then(|text| written(&text))
         };
-        read.push((entry.path, verdict));
+        read.push((entry.path().to_owned(), verdict));
     }
     Ok(read)
 }
@@ -243,17 +204,18 @@ async fn apps(
     http: &(dyn DynHttp + '_),
 ) -> Result<Vec<WritingApp>, String> {
     let fail = |error: Unpolled| said(INSTALLATIONS, error);
+    let repository = reader.repository().map_err(fail)?;
     let owner = reader
         .origin
         .path()
         .split_once('/')
         .map_or(reader.origin.path(), |(owner, _)| owner);
-    let owner = whole(owner, "owner").map_err(fail)?;
-    let request = reader.rooted(&format!(
-        "/orgs/{owner}/installations?per_page={MOST_INSTALLATIONS}"
-    ));
-    let listed: Installations = reader
-        .read(http, request, INSTALLATIONS)
+    let asked = repository
+        .api()
+        .organization(owner)
+        .and_then(|owner| owner.installations());
+    let listed = reader
+        .asked(http, INSTALLATIONS, asked)
         .await
         .map_err(fail)?
         .ok_or_else(|| {
@@ -261,23 +223,34 @@ async fn apps(
                 "{INSTALLATIONS} could not be read: GitHub lists an organization's Apps to its owners alone and a user's to that user alone, and named none here"
             )
         })?;
-    if listed.installations.len() >= MOST_INSTALLATIONS {
+    if !listed.whole() {
         return Err(format!(
-            "{INSTALLATIONS} could not be read: the owner has {MOST_INSTALLATIONS} or more, and herald reads no more"
+            "{INSTALLATIONS} could not be read: the owner has {MOST_LISTED} or more, and herald reads no more"
         ));
     }
-    Ok(listed
-        .installations
-        .into_iter()
-        .filter(|installed| installed.permissions.get(CONTENTS).map(String::as_str) == Some(WRITE))
-        .map(|installed| WritingApp {
-            name: installed.app_slug,
-            id: installed.app_id,
-            client_id: installed.client_id,
-            installation: installed.id,
-            every: installed.repository_selection == EVERY,
+    let writing = listed
+        .items()
+        .iter()
+        .filter(|installed| {
+            installed
+                .permissions()
+                .iter()
+                .any(|(scope, level)| scope == CONTENTS && level == WRITE)
         })
-        .collect())
+        .map(writing)
+        .collect::<Option<_>>();
+    there(writing, "App an installation is of").map_err(fail)
+}
+
+/// The App `installed` is of, where GitHub names it.
+fn writing(installed: &Installation) -> Option<WritingApp> {
+    Some(WritingApp {
+        name: installed.slug()?.to_owned(),
+        id: installed.app()?,
+        client_id: installed.client_id().map(ToOwned::to_owned),
+        installation: installed.id(),
+        every: installed.selection() == Some(EVERY),
+    })
 }
 
 #[cfg(test)]

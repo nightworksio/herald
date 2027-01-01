@@ -156,20 +156,20 @@ fn a_queue_s_base_branch_is_read_through_its_own_source_and_a_failure_said_where
 #[test]
 fn a_queue_s_base_branch_read_says_the_forge_s_queue_and_the_methods_its_repository_allows() {
     let gate = "https://api.github.com/repos/nightworksio/php-mutation-gate";
+    let squashing = json!([{"type": "merge_queue", "parameters": {"merge_method": "SQUASH"}}]);
     let answers = [
         (
             "",
-            json!({"private": false, "owner": {"type": "Organization"},
+            json!({"id": 1, "name": "php-mutation-gate", "full_name": "nightworksio/php-mutation-gate",
+                "html_url": "https://github.com/nightworksio/php-mutation-gate", "private": false, "owner": {"type": "Organization"},
                 "allow_merge_commit": false, "allow_squash_merge": true, "allow_rebase_merge": false}),
         ),
         (
             "/branches/dev",
-            json!({"commit": {"sha": "b1"}, "protected": false}),
+            json!({"commit": {"sha": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"}, "protected": false}),
         ),
-        (
-            "/rules/branches/dev?per_page=100&page=1",
-            json!([{"type": "merge_queue", "parameters": {"merge_method": "SQUASH"}}]),
-        ),
+        ("/rules/branches/dev?per_page=100", squashing.clone()),
+        ("/rules/branches/dev?per_page=100&page=1", squashing),
     ];
     let script = Script::keyed(
         answers

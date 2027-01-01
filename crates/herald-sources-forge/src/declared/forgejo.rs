@@ -171,14 +171,16 @@ pub(crate) const PERMITS: &[Permit] = &[
         ],
     },
     Permit {
-        feature: "read the branches and timelines a merge queue proves pull requests with",
+        feature: "read the branches, commits, comments and timelines a merge queue proves pull requests with",
         platform_permission: &["`read:repository` and `read:issue`"],
-        why: "Forgejo's token scope page maps branches to `repository` and timelines to `issue`",
+        why: "Forgejo's token scope page maps branches and commits to `repository`, and comments and timelines to `issue`",
         documented: &[SCOPES, ROUTES],
         when: MERGE_QUEUE,
         job: Job::Apart,
         calls: &[
             call(Method::Get, "/api/v1/repos/{}/{}/branches/{}"),
+            call(Method::Get, "/api/v1/repos/{}/{}/git/commits/{}"),
+            call(Method::Get, "/api/v1/repos/{}/{}/issues/{}/comments"),
             call(Method::Get, "/api/v1/repos/{}/{}/issues/{}/timeline"),
         ],
     },

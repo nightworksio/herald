@@ -17,7 +17,7 @@ mod base;
 pub(crate) mod capacity;
 mod codeowners;
 mod detail;
-pub(crate) use detail::{FILES, File, changed, files_path};
+pub(crate) use detail::FILES;
 mod github;
 mod gitlab;
 mod listing;
@@ -39,6 +39,7 @@ async fn asked(
     checked(origin.forge(), what, &answer)?;
     Ok(answer.body.unwrap_or_default())
 }
+
 mod scope;
 pub(crate) mod teams;
 mod trains;

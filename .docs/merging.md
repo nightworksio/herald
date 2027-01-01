@@ -103,7 +103,7 @@ pressed most lately, twice the 50 one queue's read takes in.
 
 | `vouches` | The head it vouches for | What it accepts |
 |-----------|-------------------------|-----------------|
-| `"gesture"` | the head the pull request had at the gesture's time on the forge, by the forge's own record of pushes to its branch (GitHub's repository activity, GitLab's diff versions, Forgejo's timeline), a push stamped up to `skew` before the gesture counted as after it | nothing past that record: where it cannot be read, as for a fork whose activity the read credential does not reach, a label vouches for no head. GitHub's activity, read newest first, may drop old pushes, so there a label places a head only after a push the activity lists, and otherwise vouches for none. A GitLab merge request with 100 diff versions or more, or a Forgejo timeline longer than herald reads, gives no record |
+| `"gesture"` | the head the pull request had at the gesture's time on the forge, by the forge's own record of pushes to its branch (GitHub's repository activity, GitLab's diff versions, Forgejo's timeline), a push stamped up to `skew` before the gesture counted as after it | nothing past that record: where it cannot be read, as for a fork whose activity the read credential does not reach, a label vouches for no head. GitHub's activity, read newest first, may drop old pushes, so there a label places a head only after a push the activity lists, and otherwise vouches for none. A GitLab merge request with 500 diff versions or more, or a Forgejo timeline longer than herald reads, gives no record |
 | `"seen"` | the head herald first reads with the gesture standing, by the store's record of it | the window between the gesture and herald's first read: a push in it, by the author, a fork's author too, is vouched for as if the writer had seen it; under `"approved"` only where a writer approved that head. This is why `"gesture"` is the default. `herald merge-queue --apply` writes that record the first time it reads the gesture standing; the dry run only reads it, and where none is kept takes the head it reads now as the one `--apply` would record. Where the record cannot be read or written, the pull request leaves as `unrecorded` |
 | `"approved"` | the head herald first reads with the gesture standing, by the store's record of it, once a person holding `least` has approved that exact commit on the forge | the forge's review record. On GitHub and Forgejo each reviewer's last review that approves or asks for changes counts, and approves only where it names that commit; a dismissed one counts against. A GitLab approval names no commit: it counts for the head of the latest diff version only where GitLab's own note of the approval is stamped more than `skew` after that version, and a note that the approval was taken back undoes it. The record of the first-seen head is kept as for `"seen"` |
 
@@ -296,12 +296,13 @@ for (`unrecorded`), its gesture is taken back (`removed`), the forge says it
 cannot merge (`unmergeable`) or refuses the merge (`merge-refused`), or
 what decides whether it stands or is green could not be read whole
 (`unread`): a failure, never taken as `removed`. herald reads at most 500
-of a pull request's label events, comments or timeline entries and one
-page of its head's checks, so a pull request with more leaves as
-`unread`. A queue whose branch has more than 500 open pull requests, or
-more than 50 that may hold a gesture (those carrying the label, or every
-open one where the gesture is a comment), is not read at all: `herald
-merge-queue` says why, and herald takes no step in it.
+of a pull request's label events, comments, timeline entries, reviews,
+check runs and commit statuses, so a pull request with more leaves as
+`unread`; Forgejo lists a pull request's comments whole. A queue whose
+branch has more than 500 open pull requests, or more than 50 that may hold
+a gesture (those carrying the label, or every open one where the gesture is
+a comment), is not read at all: `herald merge-queue` says why, and herald
+takes no step in it.
 A view's row holds when and why in `queue.left`, and a rule with
 `dequeued = true` tells people: every reason but `removed` is a failure
 of the pull request. herald keeps the last time each pull request left

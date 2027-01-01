@@ -512,6 +512,7 @@ impl SourceConfig for ForgeSource {
         Some(Arc::new(crate::merge_write::ForgeMergeWriter {
             origin: Origin::new(self.forge, &self.options, &with.merging.repository),
             token: Token::of(with.credential),
+            graphql: crate::graphql::graphql_of(self.forge, &self.options),
         }))
     }
 

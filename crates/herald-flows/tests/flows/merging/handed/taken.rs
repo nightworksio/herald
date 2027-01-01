@@ -6,8 +6,8 @@
 
 use herald_core::merging::{CancelKey, TakeOut, TakenOut};
 use herald_flows::{
-    Cancels, RACED_OUT, RECANCELLED, TookOut, UNHANDED, UNNAMED_CANCEL, UNREAD_CANCEL,
-    UNROLED_CANCEL, UNTAKEN, Undo,
+    Cancels, RACED_OUT, RECANCELLED, TookOut, UNHANDED, UNREAD_CANCEL, UNROLED_CANCEL, UNTAKEN,
+    Undo,
 };
 
 use super::*;
@@ -33,7 +33,7 @@ pub(super) fn in_queue(total: usize) -> Response {
     answer(
         200,
         &json!({ "data": { "repository": { "mergeQueue": { "entries": {
-            "totalCount": total, "nodes": [{ "pullRequest": { "number": 7 } }]
+            "totalCount": total, "nodes": [{ "position": 1, "state": "QUEUED", "enqueuedAt": "2026-11-01T11:10:00Z", "pullRequest": { "number": 7, "url": "https://github.com/o/r/pull/7" } }], "pageInfo": { "hasNextPage": false, "endCursor": null }
         } } } } }),
     )
 }
@@ -55,7 +55,7 @@ fn taken_back() -> Forge {
 fn taken_back_read(fresh: &Value) -> Forge {
     scripted()
         .answering(
-            "GET https://api.github.com/repos/o/r/pulls?state=open&base=main&per_page=100&page=1",
+            "GET https://api.github.com/repos/o/r/pulls?state=open&base=main&sort=updated&direction=desc&per_page=100",
             &[answer(200, &json!([pull(HEAD, &[])]))],
         )
         .answering(PULL, &[answer(200, fresh)])
@@ -109,6 +109,15 @@ pub(super) fn dequeues(forge: &Forge) -> usize {
                 .is_some_and(|query| query.contains(DEQUEUE))
         })
         .count()
+}
+
+/// The line page `page` of pull request 7's events is asked by.
+fn events_page(page: usize) -> String {
+    if page == 1 {
+        EVENTS.to_owned()
+    } else {
+        format!("{EVENTS}&page={page}")
+    }
 }
 
 #[test]
@@ -201,7 +210,26 @@ fn a_pull_request_found_already_queued_is_recorded_with_no_call_and_a_cancel_tak
 }
 
 #[test]
-fn a_cancel_by_one_without_the_role_or_without_an_id_is_shown_and_takes_nothing_out() {
+fn a_cancel_the_forge_names_no_id_for_leaves_the_cancels_unread() {
+    let unnamed = taken_back().answering(
+        EVENTS,
+        &[events(&[
+            labeled(),
+            mark("unlabeled", None, Some("m"), "11:30"),
+        ])],
+    );
+    let store = healthy();
+    kept(&store, HandedOff::Queued);
+    for apply in [false, true] {
+        let cancels = read_with(&store, &unnamed, ("", apply, Budget::UNBOUNDED));
+        assert!(matches!(cancels, Cancels::Unread(Some(_))), "{cancels:?}");
+    }
+    assert_eq!(unnamed.carrying("write-value"), Vec::<String>::new());
+    assert_eq!(taken_out(&store), []);
+}
+
+#[test]
+fn a_cancel_by_one_without_the_role_is_shown_and_takes_nothing_out() {
     let unroled = taken_back().answering(MERGER, &[writer(false)]);
     let deleted = taken_back().answering(
         EVENTS,
@@ -210,18 +238,7 @@ fn a_cancel_by_one_without_the_role_or_without_an_id_is_shown_and_takes_nothing_
             mark("unlabeled", Some(502), None, "11:30"),
         ])],
     );
-    let unnamed = taken_back().answering(
-        EVENTS,
-        &[events(&[
-            labeled(),
-            mark("unlabeled", None, Some("m"), "11:30"),
-        ])],
-    );
-    for (forge, why) in [
-        (unroled, UNROLED_CANCEL),
-        (deleted, UNROLED_CANCEL),
-        (unnamed, UNNAMED_CANCEL),
-    ] {
+    for (forge, why) in [(unroled, UNROLED_CANCEL), (deleted, UNROLED_CANCEL)] {
         let store = healthy();
         kept(&store, HandedOff::Queued);
         for apply in [false, true] {
@@ -306,12 +323,7 @@ fn what_decides_a_cancel_read_in_part_or_not_at_all_takes_nothing_out() {
         if page == 1 {
             marks.splice(0..2, [labeled(), unlabeled()]);
         }
-        capped = capped.answering(
-            &format!(
-                "GET https://api.github.com/repos/o/r/issues/7/events?per_page=100&page={page}"
-            ),
-            &[events(&marks)],
-        );
+        capped = capped.answering(&events_page(page), &[events(&marks)]);
     }
     let store = healthy();
     kept(&store, HandedOff::Queued);
@@ -567,7 +579,7 @@ fn a_gesture_made_again_after_a_cancel_is_another_record_and_is_handed_over_agai
     let before = record(&store).unwrap();
     let regestured = taken_back()
         .answering(
-            "GET https://api.github.com/repos/o/r/pulls?state=open&base=main&per_page=100&page=1",
+            "GET https://api.github.com/repos/o/r/pulls?state=open&base=main&sort=updated&direction=desc&per_page=100",
             &[answer(200, &json!([pull(HEAD, &["herald:merge"])]))],
         )
         .answering(PULL, &[answer(200, &pull(HEAD, &["herald:merge"]))])
@@ -575,7 +587,7 @@ fn a_gesture_made_again_after_a_cancel_is_another_record_and_is_handed_over_agai
             EVENTS,
             &[events(&[labeled(), unlabeled(), mark("labeled", Some(503), Some("w"), "11:45")])],
         )
-        .answering(IN_QUEUE, &[answer(200, &json!({ "data": { "repository": { "mergeQueue": { "entries": { "totalCount": 0, "nodes": [] } } } } }))])
+        .answering(IN_QUEUE, &[answer(200, &json!({ "data": { "repository": { "mergeQueue": { "entries": { "totalCount": 0, "nodes": [], "pageInfo": { "hasNextPage": false, "endCursor": null } } } } } }))])
         .answering(GRAPHQL, &[enqueued()]);
     assert_eq!(
         run("", (&store, &regestured, &the_secrets()), true),

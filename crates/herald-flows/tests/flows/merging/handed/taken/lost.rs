@@ -185,14 +185,15 @@ fn the_same_gesture_id_by_another_maker_is_another_gesture_and_writes_nothing() 
 }
 
 #[test]
-fn a_later_gesture_the_forge_named_no_id_for_is_passed_over_for_the_one_herald_handed() {
+fn a_later_gesture_the_forge_names_no_id_for_leaves_the_cancels_unread() {
     let store = healthy();
     kept(&store, HandedOff::Queued);
     let unnamed = mark("labeled", None, Some("w"), "11:10");
     let forge = lost(&[labeled(), unnamed, unlabeled()], &[writer(true)]);
-    assert_eq!(undone(&store, &forge, true), [Undo::Took(TookOut::Out)]);
-    assert_eq!(dequeues(&forge), 1);
-    assert_eq!(taken_out(&store)[0].cancel, Some(cancel()));
+    let cancels = read_with(&store, &forge, ("", true, Budget::UNBOUNDED));
+    assert!(matches!(cancels, Cancels::Unread(Some(_))), "{cancels:?}");
+    assert_eq!(dequeues(&forge), 0);
+    assert_eq!(taken_out(&store), []);
 }
 
 #[test]
@@ -263,7 +264,7 @@ fn a_pull_request_shown_beside_a_step_keeps_what_its_read_said() {
     pull_eight["number"] = json!(8);
     pull_eight["node_id"] = json!("PR_8");
     let queue = json!({ "data": { "repository": { "mergeQueue": { "entries": {
-        "totalCount": 1, "nodes": [{ "pullRequest": { "number": 8 } }]
+        "totalCount": 1, "nodes": [{ "position": 1, "state": "QUEUED", "enqueuedAt": "2026-11-01T11:10:00Z", "pullRequest": { "number": 8, "url": "https://github.com/o/r/pull/8" } }], "pageInfo": { "hasNextPage": false, "endCursor": null }
     } } } } });
     let forge = scripted()
         .answering(IN_QUEUE, &[answer(200, &queue)])
@@ -272,7 +273,7 @@ fn a_pull_request_shown_beside_a_step_keeps_what_its_read_said() {
             &[answer(200, &pull_eight)],
         )
         .answering(
-            "GET https://api.github.com/repos/o/r/issues/8/events?per_page=100&page=1",
+            "GET https://api.github.com/repos/o/r/issues/8/events?per_page=100",
             &[events(&[
                 gesture("labeled", 801, "11:00:00"),
                 mark("unlabeled", Some(802), Some("r"), "11:30"),

@@ -12,7 +12,7 @@ use super::{
     applied, carried, commit, github, healthy, open, paused, reads, record, run_config, steps,
     taken, the_secrets,
 };
-use crate::merging::handed::{HEAD, NEW_HEAD, OTHER_HEAD};
+use crate::merging::handed::{BASE, HEAD, NEW_HEAD, OTHER_HEAD};
 
 const SIGNED: (bool, &str) = (true, "noreply@github.com");
 
@@ -87,7 +87,7 @@ fn a_branch_behind_is_brought_up_to_date_with_the_head_it_must_find_then_merged_
     let store = healthy();
     let probe = github(HEAD, &[], 2);
     applied("", (&healthy(), &probe), true);
-    let (line, made) = commit(NEW_HEAD, SIGNED, &[HEAD, "b1"]);
+    let (line, made) = commit(NEW_HEAD, SIGNED, &[HEAD, BASE]);
     let before = reads(&probe, PULL) - 1;
     let forge = after(
         github(HEAD, &[], 2),
@@ -107,7 +107,7 @@ fn a_branch_behind_is_brought_up_to_date_with_the_head_it_must_find_then_merged_
         [(
             StepKind::Update,
             HEAD.to_owned(),
-            "b1".to_owned(),
+            BASE.to_owned(),
             true,
             Stepped::Took
         )]
@@ -125,33 +125,33 @@ fn an_update_records_the_head_read_right_after_it_only_where_the_forge_made_it_f
  {
     let took = [Next::Acted(Acted::Stepped(StepKind::Update, Stepped::Took))];
     let right_after = ("", pulls() - 1);
-    let (nexts, made, _) = updated(right_after, open(NEW_HEAD), (SIGNED, &[HEAD, "b1"]));
+    let (nexts, made, _) = updated(right_after, open(NEW_HEAD), (SIGNED, &[HEAD, BASE]));
     assert_eq!((nexts, made), (took.to_vec(), Some(NEW_HEAD.to_owned())));
     let unmade: [Unmade; 6] = [
         (
             open(NEW_HEAD),
             (false, "noreply@github.com"),
-            &[HEAD, "b1"],
+            &[HEAD, BASE],
             "unsigned",
         ),
         (
             open(NEW_HEAD),
             (true, "someone@example.com"),
-            &[HEAD, "b1"],
+            &[HEAD, BASE],
             "another signer",
         ),
         (
             open(NEW_HEAD),
             SIGNED,
-            &["b1", HEAD],
+            &[BASE, HEAD],
             "parents in the other order",
         ),
         (open(NEW_HEAD), SIGNED, &[HEAD, "b9"], "another base"),
-        (open(HEAD), SIGNED, &[HEAD, "b1"], "the head not moved yet"),
+        (open(HEAD), SIGNED, &[HEAD, BASE], "the head not moved yet"),
         (
             answer(500, &json!({})),
             SIGNED,
-            &[HEAD, "b1"],
+            &[HEAD, BASE],
             "the head unread",
         ),
     ];
@@ -163,7 +163,7 @@ fn an_update_records_the_head_read_right_after_it_only_where_the_forge_made_it_f
     let (nexts, made, forge) = updated(
         (never, right_after.1),
         open(NEW_HEAD),
-        (SIGNED, &[HEAD, "b1"]),
+        (SIGNED, &[HEAD, BASE]),
     );
     assert_eq!((nexts, made), (took.to_vec(), None));
     let (line, _) = commit(NEW_HEAD, SIGNED, &[]);
@@ -202,16 +202,16 @@ fn a_gesture_vouches_only_for_the_head_recorded_right_after_herald_s_update() {
     let recorded = |made: Option<&str>| {
         Some(Step {
             made: made.map(ToOwned::to_owned),
-            ..taken(StepKind::Update, (HEAD, "b1"), true, Stepped::Took)
+            ..taken(StepKind::Update, (HEAD, BASE), true, Stepped::Took)
         })
     };
-    let (nexts, _, _) = carried(recorded(Some(NEW_HEAD)), (SIGNED, &[HEAD, "b1"]), "");
+    let (nexts, _, _) = carried(recorded(Some(NEW_HEAD)), (SIGNED, &[HEAD, BASE]), "");
     assert_eq!(
         nexts,
         [Next::Acted(Acted::Stepped(StepKind::Merge, Stepped::Took))]
     );
     for made in [None, Some(HEAD), Some(OTHER_HEAD)] {
-        let (nexts, gone, writes) = carried(recorded(made), (SIGNED, &[HEAD, "b1"]), "");
+        let (nexts, gone, writes) = carried(recorded(made), (SIGNED, &[HEAD, BASE]), "");
         assert_eq!(
             nexts,
             [Next::Acted(Acted::Left(Left::HeadMoved))],
@@ -229,7 +229,7 @@ fn a_gesture_vouches_only_for_the_head_recorded_right_after_herald_s_update() {
 fn a_head_the_update_moves_within_update_wait_is_read_again_until_it_moved_then_recorded_and_carried()
  {
     let took = [Next::Acted(Acted::Stepped(StepKind::Update, Stepped::Took))];
-    let (line, made) = commit(NEW_HEAD, SIGNED, &[HEAD, "b1"]);
+    let (line, made) = commit(NEW_HEAD, SIGNED, &[HEAD, BASE]);
     let store = healthy();
     let forge = after(
         github(HEAD, &[], 2),

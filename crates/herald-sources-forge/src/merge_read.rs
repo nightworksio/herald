@@ -11,14 +11,14 @@ use herald_kinds::{
     Branched, Candidate, EnterAsked, Entered, Gesture, Holds, Marked, MergeReader, Methods, Plan,
     Proved, RuleAsked, TakenBack, Unpolled, Writers,
 };
-use herald_ports::{Answered as _, Answering as _, Boxed};
+use herald_ports::Boxed;
 use jiff::{SignedDuration, Timestamp};
-use lunarlight_http::{DynHttp, Request};
-use serde::de::DeserializeOwned;
+use lunarlight_forge::{Account, PullRequest, PushRecord};
+use lunarlight_http::DynHttp;
 
-use crate::limited::{checked, limited};
 use crate::{Forge, Origin, Token};
 
+mod asking;
 mod forgejo;
 mod github;
 mod gitlab;
@@ -30,27 +30,8 @@ mod writers;
 /// out.
 const CANCEL: &str = "cancel";
 
-/// The review state that approves, as GitHub and Forgejo name it.
-const APPROVED: &str = "APPROVED";
-
 /// The lengths of a commit's full id: SHA-1's and SHA-256's.
 const FULL_IDS: [usize; 2] = [40, 64];
-
-/// The most pushes, comments or label events one pull request's read
-/// takes.
-const MOST_MARKS: usize = 500;
-
-/// The most open pull requests into a branch one read lists.
-const MOST_OPENED: usize = 500;
-
-/// What a pull request read on its own is called in an error.
-const PULL: &str = "the pull request";
-
-/// The state of an open pull request on GitHub and Forgejo.
-const OPEN: &str = "open";
-
-/// What a listing of open pull requests is called in an error.
-const OPENED: &str = "open pull requests";
 
 /// What reads a merge queue's repository on its forge.
 #[derive(Debug)]
@@ -70,6 +51,15 @@ struct Actor {
     id: Option<u64>,
 }
 
+impl From<&Account> for Actor {
+    fn from(account: &Account) -> Self {
+        Self {
+            login: account.login().to_owned(),
+            id: account.id(),
+        }
+    }
+}
+
 /// Who made a label mark: the actor the forge names, or, where it names
 /// none, as for a deleted account, an unnamed one whose taking the label
 /// off still counts and who never queues.
@@ -82,26 +72,12 @@ fn label_actor(by: Option<Actor>, into: bool) -> Option<Actor> {
     })
 }
 
-/// An open pull request into the branch, as the forge lists it.
+/// An open pull request into the branch, as the forge lists it, and the
+/// commit its head is at.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Opened {
-    number: u64,
-    title: String,
-    body: String,
-    url: String,
-    id: Option<String>,
-    draft: bool,
     head: String,
-    author: Option<String>,
-    /// Whether the forge marks its author's account as a bot, where it
-    /// says.
-    bot: Option<bool>,
-    /// Whether its head is on a fork, where the forge says so apart from
-    /// its head's repository.
-    forked: Option<bool>,
-    labels: Vec<String>,
-    head_repository: Option<String>,
-    head_branch: Option<String>,
+    pull: PullRequest,
 }
 
 /// A mark on a pull request: a gesture that puts it in, or one that takes
@@ -181,6 +157,15 @@ struct Push {
     before: Option<String>,
 }
 
+impl From<&PushRecord> for Push {
+    fn from(push: &PushRecord) -> Self {
+        Self {
+            at: push.at(),
+            before: push.before().map(ToOwned::to_owned),
+        }
+    }
+}
+
 /// The pushes to a pull request's head the forge listed, and whether it
 /// listed every one.
 type Pushes = (Vec<Push>, bool);
@@ -241,12 +226,12 @@ fn standing(mut marks: Vec<(Mark, Made<'_>)>) -> Option<(Mark, Made<'_>)> {
 /// on it; any may hold a comment.
 fn may_stand(asked: EnterAsked<'_>, pull: &Opened) -> bool {
     asked.enter.iter().any(|enter| match enter {
-        Enter::Label(label) => pull.labels.iter().any(|held| held == label),
+        Enter::Label(label) => pull.pull.labels().contains(label),
         Enter::Comment(_) => true,
-        Enter::Chat(_) => asked.chat.contains_key(&pull.number),
+        Enter::Chat(_) => asked.chat.contains_key(&pull.pull.number()),
         Enter::Rule(rule) => asked
             .rules
-            .get(&pull.number)
+            .get(&pull.pull.number())
             .is_some_and(|marks| marks.iter().any(|mark| mark.rule == rule.name)),
     })
 }
@@ -340,106 +325,6 @@ fn comment_marks(said: Vec<Said>, command: &str) -> Vec<Mark> {
 }
 
 impl ForgeMergeReader {
-    /// The forge.
-    const fn forge(&self) -> Forge {
-        self.origin.forge()
-    }
-
-    /// The request for `path` under the repository.
-    fn get(&self, path: &str) -> Result<Request, Unpolled> {
-        self.origin.get(path, self.token.as_ref())
-    }
-
-    /// The request for `path` under the API's base URL.
-    fn rooted(&self, path: &str) -> Request {
-        self.origin.rooted(path, self.token.as_ref())
-    }
-
-    /// The answer to `request`, sent through `http`, read as `what`; none
-    /// where the forge says nothing is there.
-    async fn read<T: DeserializeOwned>(
-        &self,
-        http: &(dyn DynHttp + '_),
-        request: Request,
-        what: &'static str,
-    ) -> Result<Option<T>, Unpolled> {
-        let forge = self.forge();
-        let answer = http.answer(request).await.map_err(Unpolled::unreachable)?;
-        if let Some(limited) = limited(forge, what, &answer) {
-            return Err(limited);
-        }
-        match answer.status {
-            404 => return Ok(None),
-            401 | 403 => {
-                return Err(Unpolled::Unreadable(format!(
-                    "the forge refused {what}: a merge queue reads with {}",
-                    scopes(forge)
-                )));
-            }
-            _ => {}
-        }
-        checked(forge, what, &answer)?;
-        herald_wire::read(what, self.origin.reading().parse, answer.whole())
-            .map(Some)
-            .map_err(Unpolled::unreadable)
-    }
-
-    /// The answer to `request`, read as `what`, where it must be there.
-    async fn needed<T: DeserializeOwned>(
-        &self,
-        http: &(dyn DynHttp + '_),
-        request: Request,
-        what: &'static str,
-    ) -> Result<T, Unpolled> {
-        self.read(http, request, what)
-            .await?
-            .ok_or_else(|| Unpolled::Unreadable(format!("the forge found no {what}")))
-    }
-
-    /// Each item of the listing `ask` makes the request for, at most
-    /// `most`, read as `what`, with whether it was read whole.
-    ///
-    /// # Errors
-    ///
-    /// Where the forge refuses it, or it could not be read.
-    async fn paged<T: DeserializeOwned>(
-        &self,
-        http: &(dyn DynHttp + '_),
-        ask: &(dyn Fn(&str) -> Result<Request, Unpolled> + Sync),
-        bound: (usize, &'static str),
-    ) -> Result<(Vec<T>, bool), Unpolled> {
-        crate::paging::paged(http, self.forge(), ask, bound)
-            .await?
-            .ok_or_else(|| {
-                Unpolled::Unreadable(format!(
-                    "the forge refused {}: a merge queue reads with {}",
-                    bound.1,
-                    scopes(self.forge())
-                ))
-            })
-    }
-
-    /// Each open pull request into the branch the listing `ask` makes the
-    /// request for reads.
-    ///
-    /// # Errors
-    ///
-    /// Where the forge refuses it, or it holds more than [`MOST_OPENED`],
-    /// so a gesture past them would go unseen.
-    async fn opened<T: DeserializeOwned>(
-        &self,
-        http: &(dyn DynHttp + '_),
-        ask: &(dyn Fn(&str) -> Result<Request, Unpolled> + Sync),
-    ) -> Result<Vec<T>, Unpolled> {
-        let (opened, whole) = self.paged(http, ask, (MOST_OPENED, OPENED)).await?;
-        if !whole {
-            return Err(Unpolled::Unreadable(format!(
-                "more than {MOST_OPENED} pull requests are open, and herald reads no more"
-            )));
-        }
-        Ok(opened)
-    }
-
     /// The role `actor` holds on the repository now, read once a read.
     async fn role(
         &self,
@@ -468,28 +353,21 @@ impl ForgeMergeReader {
         pull: &Opened,
         asked: EnterAsked<'a>,
     ) -> Result<Marks<'a>, Unpolled> {
+        let number = pull.pull.number();
         let mut all = Vec::new();
         let mut whole = true;
         for enter in asked.enter {
             let (marks, made, read) = match enter {
                 Enter::Label(label) => {
-                    let (marks, read) = match self.forge() {
-                        Forge::GitHub => github::labelled(self, http, pull.number, label).await?,
-                        Forge::GitLab => gitlab::labelled(self, http, pull.number, label).await?,
-                        Forge::Forgejo => forgejo::labelled(self, http, pull.number, label).await?,
-                    };
+                    let (marks, read) = self.labelled(http, number, label).await?;
                     (marks, Made::Label, read)
                 }
                 Enter::Comment(command) => {
-                    let (said, read) = match self.forge() {
-                        Forge::GitHub => github::commented(self, http, pull.number).await?,
-                        Forge::GitLab => gitlab::commented(self, http, pull.number).await?,
-                        Forge::Forgejo => forgejo::commented(self, http, pull.number).await?,
-                    };
+                    let (said, read) = self.commented(http, number).await?;
                     (comment_marks(said, command), Made::Comment, read)
                 }
                 Enter::Chat(_) => {
-                    let kept = asked.chat.get(&pull.number).map_or(&[][..], Vec::as_slice);
+                    let kept = asked.chat.get(&number).map_or(&[][..], Vec::as_slice);
                     let mut marks = Vec::with_capacity(kept.len());
                     for mark in kept {
                         marks.push(self.chatted(http, mark).await?);
@@ -497,7 +375,7 @@ impl ForgeMergeReader {
                     (marks, Made::Chat, true)
                 }
                 Enter::Rule(rule) => {
-                    let kept = asked.rules.get(&pull.number).map_or(&[][..], Vec::as_slice);
+                    let kept = asked.rules.get(&number).map_or(&[][..], Vec::as_slice);
                     let marks = kept
                         .iter()
                         .filter(|mark| mark.rule == rule.name)
@@ -523,10 +401,10 @@ impl ForgeMergeReader {
         (marks, least): (Vec<(Mark, Made<'a>)>, Permission),
         roles: &mut BTreeMap<String, Holds>,
     ) -> Result<Vec<(Mark, Made<'a>)>, Unpolled> {
+        let author = pull.pull.author().map(Account::login);
         let mut counted = Vec::new();
         for (mark, made) in marks {
-            let free =
-                made == Made::Label || pull.author.as_deref() == Some(mark.by.login.as_str());
+            let free = made == Made::Label || author == Some(mark.by.login.as_str());
             let counts = if matches!(made, Made::Rule(_)) {
                 true
             } else if mark.into {
@@ -609,27 +487,14 @@ impl ForgeMergeReader {
         let (gestures, cancels): (Vec<_>, Vec<_>) =
             marks.into_iter().partition(|(mark, _)| mark.into);
         Ok(Some(TakenBack {
-            number: pull.number,
-            url: pull.url,
-            id: pull.id,
+            number: pull.pull.number(),
+            url: pull.pull.url().to_owned(),
+            id: pull.pull.node_id().map(ToOwned::to_owned),
             gestures: gestures.into_iter().map(marked).collect(),
             cancels: cancels.into_iter().map(marked).collect(),
             makers,
             whole,
         }))
-    }
-
-    /// The pull request `number`, where it is open into `branch`.
-    async fn opened_one(
-        &self,
-        http: &(dyn DynHttp + '_),
-        (branch, number): (&str, u64),
-    ) -> Result<Option<Opened>, Unpolled> {
-        match self.forge() {
-            Forge::GitHub => github::one(self, http, (branch, number)).await,
-            Forge::GitLab => gitlab::one(self, http, (branch, number)).await,
-            Forge::Forgejo => forgejo::one(self, http, (branch, number)).await,
-        }
     }
 
     /// Each open pull request into `branch` in the forge's queue that may
@@ -675,9 +540,9 @@ impl ForgeMergeReader {
         roles: &mut BTreeMap<String, Holds>,
     ) -> Result<(bool, bool), Unpolled> {
         let (reviews, whole) = match self.forge() {
-            Forge::GitHub => github::reviews(self, http, pull.number).await?,
+            Forge::GitHub => github::reviews(self, http, pull.pull.number()).await?,
             Forge::GitLab => gitlab::reviews(self, http, (pull, skew)).await?,
-            Forge::Forgejo => forgejo::reviews(self, http, pull.number).await?,
+            Forge::Forgejo => forgejo::reviews(self, http, pull.pull.number()).await?,
         };
         for by in approving(reviews, &pull.head) {
             if self
@@ -696,8 +561,8 @@ impl ForgeMergeReader {
     async fn pushes(&self, http: &(dyn DynHttp + '_), pull: &Opened) -> Result<Pushes, Unpolled> {
         match self.forge() {
             Forge::GitHub => github::pushes(self, http, pull).await,
-            Forge::GitLab => gitlab::pushes(self, http, pull.number).await,
-            Forge::Forgejo => forgejo::pushes(self, http, pull.number).await,
+            Forge::GitLab => gitlab::pushes(self, http, pull).await,
+            Forge::Forgejo => forgejo::pushes(self, http, pull).await,
         }
     }
 
@@ -746,12 +611,12 @@ impl ForgeMergeReader {
             arrived: arrived(&pushes.0),
             approved,
             whole: whole && reviewed,
-            number: pull.number,
-            title: pull.title,
-            body: pull.body,
-            url: pull.url,
-            id: pull.id,
-            draft: pull.draft,
+            number: pull.pull.number(),
+            title: pull.pull.title().to_owned(),
+            body: pull.pull.body().unwrap_or_default().to_owned(),
+            url: pull.pull.url().to_owned(),
+            id: pull.pull.node_id().map(ToOwned::to_owned),
+            draft: pull.pull.draft(),
             head: pull.head,
         }))
     }
@@ -793,11 +658,7 @@ impl ForgeMergeReader {
         branch: &str,
         asked: EnterAsked<'_>,
     ) -> Result<Vec<Entered>, Unpolled> {
-        let opened = match self.forge() {
-            Forge::GitHub => github::opened(self, http, branch).await?,
-            Forge::GitLab => gitlab::opened(self, http, branch).await?,
-            Forge::Forgejo => forgejo::opened(self, http, branch).await?,
-        };
+        let opened = self.opened(http, branch).await?;
         let candidates: Vec<Opened> = opened
             .into_iter()
             .filter(|pull| may_stand(asked, pull))

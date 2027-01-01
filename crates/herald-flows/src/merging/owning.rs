@@ -415,6 +415,22 @@ fn record_of(
     ))
 }
 
+/// What a pull request read again right before a step says: it, its base,
+/// what proves it and the step due.
+type Again = (Entered, Branched, Proved, Due);
+
+/// `again` with the record [`record_of`] gives its gesture, or why it has
+/// none.
+fn recorded(
+    queued: (&str, &MergeQueue),
+    again: Again,
+    kept: Option<&Versioned<GestureRecord>>,
+    now: Timestamp,
+) -> Result<(GestureRecord, Again), String> {
+    let record = record_of(queued, &again.0, kept, now).ok_or_else(|| UNNAMED.to_owned())?;
+    Ok((record, again))
+}
+
 /// `entered`'s leaving for `left` as of `now` recorded in `store` over
 /// `kept`: what the apply did, or the verdict alone where it could not be
 /// recorded and the next run judges it again.
@@ -487,7 +503,7 @@ async fn fresh_read(
     queue: &MergeQueue,
     (entered, kept, kind): (&Entered, Option<&Versioned<GestureRecord>>, StepKind),
     now: Timestamp,
-) -> Result<(Entered, Branched, Proved, Due), Result<Left, String>> {
+) -> Result<Again, Result<Left, String>> {
     let (reader, http) = read;
     let unread = |error: Unpolled| Err(unread_again(error));
     let fresh = match again(read, queue, entered.number).await {
@@ -617,16 +633,14 @@ async fn step<S: Store, C: Clock, G: Signer, H: Http, A: Actions>(
     (entered, kept, kind): (&Entered, Option<&Versioned<GestureRecord>>, StepKind),
 ) -> Next {
     let now = ports.clock.now();
-    let (fresh, branched, proved, due) =
-        match fresh_read(read, queue, (entered, kept, kind), now).await {
-            Ok(fresh) => fresh,
-            Err(Ok(left)) => {
-                return leaving(store, (named, queue), (entered, kept), (left, now)).await;
-            }
-            Err(Err(why)) => return Next::Acted(Acted::Refused(why)),
-        };
-    let Some(mut record) = record_of((named, queue), &fresh, kept, now) else {
-        return Next::Acted(Acted::Refused(UNNAMED.to_owned()));
+    let again = fresh_read(read, queue, (entered, kept, kind), now).await;
+    let recorded = again.and_then(|again| recorded((named, queue), again, kept, now).map_err(Err));
+    let (mut record, (fresh, branched, proved, due)) = match recorded {
+        Ok(recorded) => recorded,
+        Err(Ok(left)) => {
+            return leaving(store, (named, queue), (entered, kept), (left, now)).await;
+        }
+        Err(Err(why)) => return Next::Acted(Acted::Refused(why)),
     };
     record.own.steps.push(Step {
         kind,

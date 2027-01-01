@@ -4,10 +4,11 @@
 
 use herald_core::Rerun;
 use herald_kinds::{Plan, Unpolled};
+use lunarlight_forge::{Job, JobQuery, Limits, RunQuery};
 use lunarlight_http::DynHttp;
-use serde::Deserialize;
 
 use super::{Opened, PAGE, failed};
+use crate::asked::found;
 use crate::{Forge, Origin, Token};
 
 /// What a head's failed GitHub Actions runs are read as.
@@ -33,42 +34,14 @@ pub const NO_PIPELINE: &str =
 /// Why nothing on Forgejo can be re-run.
 pub const UNRERUN: &str = "Forgejo has no API to re-run a run, so re-run it by hand";
 
-#[derive(Deserialize)]
-struct Runs {
-    #[serde(default)]
-    workflow_runs: Vec<Run>,
-}
+/// The most pages of one run's jobs a plan reads.
+const MOST_PAGES: usize = 10;
 
-#[derive(Deserialize)]
-struct Run {
-    id: u64,
-    html_url: String,
-}
+/// What GitLab names a pipeline and a job that failed.
+const GITLAB_FAILED: &str = "failed";
 
-#[derive(Deserialize)]
-struct Jobs {
-    #[serde(default)]
-    jobs: Vec<Job>,
-}
-
-#[derive(Deserialize)]
-struct Job {
-    id: u64,
-    name: String,
-    conclusion: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct PipelineJob {
-    id: u64,
-    name: String,
-}
-
-#[derive(Deserialize)]
-struct Pipeline {
-    id: u64,
-    web_url: String,
-}
+/// What GitHub names a workflow run that failed.
+const GITHUB_FAILED: &str = "failure";
 
 impl Opened<'_> {
     /// The failed runs on `head` that ran the check `check`, the newest
@@ -105,81 +78,53 @@ pub(crate) async fn planned(
     (head, check): (&str, &str),
     most: usize,
 ) -> Result<Plan, Unpolled> {
-    let parse = origin.reading().parse;
-    let (api, path) = (origin.api(), origin.path());
-    let runs = match origin.forge() {
+    let forge = origin.forge();
+    let (runs, jobs, status) = match forge {
         Forge::Forgejo => return Ok(Plan::Unplanned(UNRERUN)),
-        Forge::GitLab => {
-            let checked = origin.checked()?;
-            let asked = checked.get(
-                &format!("/pipelines?sha={head}&status=failed&per_page={most}"),
-                token,
-            );
-            let body = super::asked(origin, http, asked, PIPELINES).await?;
-            let pipelines: Vec<Pipeline> =
-                herald_wire::read(PIPELINES, parse, &body).map_err(Unpolled::unreadable)?;
-            let project = crate::gitlab::project(api, path);
-            let mut planned = Vec::new();
-            for pipeline in pipelines.into_iter().take(most) {
-                let asked = checked.get(
-                    &format!(
-                        "/pipelines/{}/jobs?scope=failed&per_page={PAGE}",
-                        pipeline.id
-                    ),
-                    token,
-                );
-                let body = super::asked(origin, http, asked, FAILED_JOBS).await?;
-                let jobs: Vec<PipelineJob> =
-                    herald_wire::read(FAILED_JOBS, parse, &body).map_err(Unpolled::unreadable)?;
-                if let Some(job) = jobs.iter().find(|job| job.name == check) {
-                    planned.push(Rerun {
-                        run: pipeline.id.to_string(),
-                        job: job.id.to_string(),
-                        page: pipeline.web_url,
-                        call: format!("POST {project}/jobs/{}/retry", job.id),
-                    });
-                }
+        Forge::GitLab => (PIPELINES, FAILED_JOBS, GITLAB_FAILED),
+        Forge::GitHub => (RUNS, JOBS, GITHUB_FAILED),
+    };
+    origin.checked()?;
+    let limits = Limits::new().answer(origin.reading().parse);
+    let newest = RunQuery::new().status(status).head_sha(head);
+    let asked = origin
+        .within(token, limits.page(most).items(most).pages(1))
+        .and_then(|repository| repository.runs(&newest));
+    let listed = found(http, runs, asked).await?;
+    let rerun = |job: &Job| {
+        let (api, path, id) = (origin.api(), origin.path(), job.id());
+        match forge {
+            Forge::GitLab => format!("POST {}/jobs/{id}/retry", crate::gitlab::project(api, path)),
+            Forge::GitHub | Forge::Forgejo => {
+                format!("POST {api}/repos/{path}/actions/jobs/{id}/rerun")
             }
-            planned
-        }
-        Forge::GitHub => {
-            let checked = origin.checked()?;
-            let asked = checked.get(
-                &format!("/actions/runs?head_sha={head}&status=failure&per_page={most}"),
-                token,
-            );
-            let body = super::asked(origin, http, asked, RUNS).await?;
-            let runs: Runs = herald_wire::read(RUNS, parse, &body).map_err(Unpolled::unreadable)?;
-            let mut planned = Vec::new();
-            for run in runs.workflow_runs.into_iter().take(most) {
-                let asked = checked.get(
-                    &format!(
-                        "/actions/runs/{}/jobs?filter=latest&per_page={PAGE}",
-                        run.id
-                    ),
-                    token,
-                );
-                let body = super::asked(origin, http, asked, JOBS).await?;
-                let jobs: Jobs =
-                    herald_wire::read(JOBS, parse, &body).map_err(Unpolled::unreadable)?;
-                let ran = jobs
-                    .jobs
-                    .iter()
-                    .find(|job| job.name == check && job.conclusion.as_deref().is_some_and(failed));
-                if let Some(job) = ran {
-                    planned.push(Rerun {
-                        run: run.id.to_string(),
-                        job: job.id.to_string(),
-                        page: run.html_url,
-                        call: format!("POST {api}/repos/{path}/actions/jobs/{}/rerun", job.id),
-                    });
-                }
-            }
-            planned
         }
     };
-    Ok(match (runs.is_empty(), origin.forge()) {
-        (false, _) => Plan::Runs(runs),
+    let fails = |job: &Job| match forge {
+        Forge::GitLab => job.said() == GITLAB_FAILED,
+        Forge::GitHub | Forge::Forgejo => failed(job.said()),
+    };
+    let mut planned = Vec::new();
+    for run in listed.items() {
+        let asked = origin
+            .within(token, limits.page(PAGE).pages(MOST_PAGES))
+            .and_then(|repository| repository.jobs(run.id(), &JobQuery::new().failed()));
+        let ran = found(http, jobs, asked).await?;
+        if let Some(job) = ran
+            .items()
+            .iter()
+            .find(|job| job.name() == check && fails(job))
+        {
+            planned.push(Rerun {
+                run: run.id().to_string(),
+                job: job.id().to_string(),
+                page: run.url().unwrap_or_default().to_owned(),
+                call: rerun(job),
+            });
+        }
+    }
+    Ok(match (planned.is_empty(), forge) {
+        (false, _) => Plan::Runs(planned),
         (true, Forge::GitLab) => Plan::Unplanned(NO_PIPELINE),
         (true, Forge::GitHub | Forge::Forgejo) => Plan::Unplanned(NO_RUN),
     })

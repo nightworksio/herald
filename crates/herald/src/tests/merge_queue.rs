@@ -7,7 +7,12 @@ const QUEUE: &str = "[merge_queues.app]\nsource = \"cli\"\nbranch = \"main\"\nru
 
 fn pull(number: u64, head: &str) -> Value {
     json!({
+        "id": number,
         "number": number,
+        "title": "",
+        "state": "open",
+        "created_at": "2026-01-01T00:00:00Z",
+        "base": {"ref": "main"},
         "html_url": format!("https://github.com/cli/cli/pull/{number}"),
         "draft": false,
         "head": {"sha": head, "ref": format!("topic-{number}"), "repo": {"full_name": "fork/cli"}},
@@ -26,35 +31,40 @@ fn labeled(minute: u32) -> Value {
     }])
 }
 
+/// Pull request 1 as GitHub reads it on its own, clean to merge.
+fn clean() -> Value {
+    let mut read = pull(1, "1111111111111111111111111111111111111111");
+    read["mergeable_state"] = json!("clean");
+    read
+}
+
 fn answered(world: &World, private: bool) {
     let answers = [
-        ("/repos/cli/cli", json!({"private": private})),
+        (
+            "/repos/cli/cli",
+            json!({"id": 1, "name": "cli", "full_name": "cli/cli", "html_url": "https://github.com/cli/cli", "private": private}),
+        ),
         (
             "/repos/cli/cli/branches/main",
-            json!({"commit": {"sha": "b1"}, "protected": false}),
+            json!({"commit": {"sha": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"}, "protected": false}),
         ),
+        ("/repos/cli/cli/rules/branches/main?per_page=100", json!([])),
         (
             "/repos/cli/cli/rules/branches/main?per_page=100&page=1",
             json!([]),
         ),
         (
-            "/repos/cli/cli/pulls?state=open&base=main&per_page=100&page=1",
+            "/repos/cli/cli/pulls?state=open&base=main&sort=updated&direction=desc&per_page=100",
             json!([
                 pull(1, "1111111111111111111111111111111111111111"),
                 pull(2, "2222222222222222222222222222222222222222")
             ]),
         ),
-        (
-            "/repos/cli/cli/issues/1/events?per_page=100&page=1",
-            labeled(10),
-        ),
-        (
-            "/repos/cli/cli/issues/2/events?per_page=100&page=1",
-            labeled(20),
-        ),
+        ("/repos/cli/cli/issues/1/events?per_page=100", labeled(10)),
+        ("/repos/cli/cli/issues/2/events?per_page=100", labeled(20)),
         (
             "/repos/cli/cli/collaborators/writer/permission",
-            json!({"user": {"permissions": {"pull": true, "push": true}}}),
+            json!({"permission": "write", "role_name": "write", "user": {"login": "writer", "permissions": {"pull": true, "push": true}}}),
         ),
         (
             "/repos/fork/cli/activity?ref=refs%2Fheads%2Ftopic-1&direction=desc&per_page=100",
@@ -65,13 +75,10 @@ fn answered(world: &World, private: bool) {
             json!([{"before": "0000000000000000000000000000000000000000", "timestamp": "2026-01-01T00:05:00Z", "activity_type": "push"}]),
         ),
         (
-            "/repos/cli/cli/compare/b1...1111111111111111111111111111111111111111?per_page=1",
-            json!({"behind_by": 0}),
+            "/repos/cli/cli/compare/b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1...1111111111111111111111111111111111111111?per_page=1",
+            json!({"ahead_by": 1, "behind_by": 0}),
         ),
-        (
-            "/repos/cli/cli/pulls/1",
-            json!({"mergeable_state": "clean"}),
-        ),
+        ("/repos/cli/cli/pulls/1", clean()),
         (
             "/repos/cli/cli/commits/1111111111111111111111111111111111111111/check-runs?per_page=100",
             json!({"total_count": 1, "check_runs": [{"name": "test", "status": "completed", "conclusion": "success"}]}),
@@ -296,12 +303,14 @@ fn forged(setup: &mut Setup, world: &World) {
     answered(world, false);
     let fresh = |number: u64, head: &str| {
         let mut fresh = pull(number, head);
-        fresh["state"] = json!("open");
-        fresh["base"] = json!({ "ref": "main" });
         fresh["node_id"] = json!(format!("PR_{number}"));
         fresh
     };
     let answers = [
+        (
+            "/repos/cli/cli/rules/branches/main?per_page=100",
+            json!([{ "type": "merge_queue" }]),
+        ),
         (
             "/repos/cli/cli/rules/branches/main?per_page=100&page=1",
             json!([{ "type": "merge_queue" }]),

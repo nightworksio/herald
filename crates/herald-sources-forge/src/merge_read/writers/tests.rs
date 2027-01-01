@@ -3,8 +3,9 @@ use herald_testing::ScriptedHttp;
 use lunarlight_http::{Headers, Response};
 use serde_json::{Value, json};
 
+use super::super::tests::whole::B1;
 use super::super::tests::{ok, reader, refused};
-use super::{MOST_BYTES, MOST_INSTALLATIONS, MOST_WORKFLOWS, WORKFLOWS, Writes, written};
+use super::{MOST_BYTES, MOST_LISTED, MOST_WORKFLOWS, WORKFLOWS, Writes, written};
 use crate::Forge;
 
 fn raw(text: &str) -> Response {
@@ -18,14 +19,34 @@ const READS_ALL: &str = "on: push\npermissions: read-all\njobs:\n  test:\n    ru
 
 const UNSET: &str = "on: push\njobs:\n  test:\n    runs-on: x\n";
 
+/// The entry `name` of a tree, a blob of `size` bytes, or a tree of its
+/// own where it has none.
+fn entry(name: &str, size: Option<u64>) -> Value {
+    let (kind, mode) = match size {
+        Some(_) => ("blob", "100644"),
+        None => ("tree", "040000"),
+    };
+    json!({ "path": name, "type": kind, "mode": mode, "sha": B1, "size": size })
+}
+
+/// The workflows' directory holding `entries`.
+fn tree(entries: &[Value]) -> Response {
+    ok(&json!({ "sha": B1, "tree": entries, "truncated": false }))
+}
+
 fn listing() -> Response {
-    ok(&json!([
-        { "path": ".github/workflows/bump.yml", "type": "file", "size": 80 },
-        { "path": ".github/workflows/test.yml", "type": "file", "size": 60 },
-        { "path": ".github/workflows/unset.yaml", "type": "file", "size": 40 },
-        { "path": ".github/workflows/README.md", "type": "file", "size": 10 },
-        { "path": ".github/workflows/shared", "type": "dir", "size": 0 },
-    ]))
+    let mut executable = entry("test.yml", Some(60));
+    executable["mode"] = json!("100755");
+    let mut link = entry("linked.yml", Some(10));
+    link["mode"] = json!("120000");
+    tree(&[
+        entry("README.md", Some(10)),
+        entry("bump.yml", Some(80)),
+        link,
+        entry("shared", None),
+        executable,
+        entry("unset.yaml", Some(40)),
+    ])
 }
 
 fn installations() -> Response {
@@ -100,7 +121,7 @@ fn each_workflow_whose_jobs_may_write_contents_and_each_app_installed_with_conte
         urls,
         [
             "https://api.github.com/repos/o/r/actions/permissions/workflow",
-            "https://api.github.com/repos/o/r/contents/.github/workflows?ref=main",
+            "https://api.github.com/repos/o/r/git/trees/main:.github/workflows",
             "https://api.github.com/repos/o/r/contents/.github/workflows/bump.yml?ref=main",
             "https://api.github.com/repos/o/r/contents/.github/workflows/test.yml?ref=main",
             "https://api.github.com/repos/o/r/contents/.github/workflows/unset.yaml?ref=main",
@@ -233,7 +254,7 @@ fn a_repository_path_naming_nothing_is_asked_nothing_and_named_unread() {
             apps: Vec::new(),
             unread: vec![
                 "the repository's workflow files could not be read: the repository's path \"..\" is empty or a dot segment, or holds one, which names nothing in a URL path, so it is not asked for".to_owned(),
-                "the Apps installed on the repository's owner could not be read: the owner \"..\" is empty or a dot segment, or holds one, which names nothing in a URL path, so it is not asked for".to_owned(),
+                "the Apps installed on the repository's owner could not be read: the repository's path \"..\" is empty or a dot segment, or holds one, which names nothing in a URL path, so it is not asked for".to_owned(),
             ],
         }
     );
@@ -258,7 +279,7 @@ fn a_workflow_taking_a_default_github_does_not_say_is_named_unread() {
         Forge::GitHub,
         vec![
             refused(404),
-            ok(&json!([{ "path": ".github/workflows/unset.yaml", "type": "file", "size": 40 }])),
+            tree(&[entry("unset.yaml", Some(40))]),
             raw(UNSET),
             installations(),
         ],
@@ -275,11 +296,11 @@ fn a_workflow_taking_a_default_github_does_not_say_is_named_unread() {
 #[test]
 fn workflow_files_past_herald_s_reach_are_named_unread() {
     let many: Vec<Value> = (0..=MOST_WORKFLOWS)
-        .map(|index| json!({ "path": format!("{WORKFLOWS}/w{index}.yml"), "type": "file", "size": 10 }))
+        .map(|index| entry(&format!("w{index}.yml"), Some(10)))
         .collect();
     let (http, writers) = read(
         Forge::GitHub,
-        vec![defaults("write"), ok(&json!(many)), installations()],
+        vec![defaults("write"), tree(&many), installations()],
     );
     assert_eq!(writers.workflows, Vec::<String>::new());
     assert_eq!(
@@ -294,10 +315,10 @@ fn workflow_files_past_herald_s_reach_are_named_unread() {
         Forge::GitHub,
         vec![
             defaults("write"),
-            ok(&json!([
-                { "path": ".github/workflows/bump.yml", "type": "file", "size": MOST_BYTES + 1 },
-                { "path": ".github/workflows/test.yml", "type": "file", "size": 10 },
-            ])),
+            tree(&[
+                entry("bump.yml", Some(MOST_BYTES + 1)),
+                entry("test.yml", Some(10)),
+            ]),
             raw(&"#".repeat(over)),
             installations(),
         ],
@@ -323,11 +344,11 @@ fn as_many_workflow_files_as_herald_reads_each_as_large_as_it_reads_are_read() {
     let listed: Vec<Value> = (0..MOST_WORKFLOWS)
         .map(|index| {
             let size = if index == 0 { MOST_BYTES } else { 10 };
-            json!({ "path": format!("{WORKFLOWS}/w{index}.yml"), "type": "file", "size": size })
+            entry(&format!("w{index}.yml"), Some(size))
         })
         .collect();
     let largest = format!("{UNSET}{}", "#".repeat(most - UNSET.len()));
-    let mut answers = vec![defaults("write"), ok(&json!(listed)), raw(&largest)];
+    let mut answers = vec![defaults("write"), tree(&listed), raw(&largest)];
     answers.extend((1..MOST_WORKFLOWS).map(|_| raw(READS_ALL)));
     answers.push(installations());
     let (http, writers) = read(Forge::GitHub, answers);
@@ -338,7 +359,7 @@ fn as_many_workflow_files_as_herald_reads_each_as_large_as_it_reads_are_read() {
 
 #[test]
 fn a_workflow_file_the_forge_does_not_answer_or_that_is_not_utf_8_is_named_unread() {
-    let one = || ok(&json!([{ "path": ".github/workflows/bump.yml", "type": "file", "size": 10 }]));
+    let one = || tree(&[entry("bump.yml", Some(10))]);
     let (_, unanswered) = read(Forge::GitHub, vec![defaults("read"), one()]);
     assert_eq!(
         unanswered.unread[0],
@@ -357,25 +378,51 @@ fn a_workflow_file_the_forge_does_not_answer_or_that_is_not_utf_8_is_named_unrea
 
 #[test]
 fn an_owner_with_as_many_installations_as_herald_reads_names_its_apps_unread() {
-    let installed: Vec<Value> = (0..MOST_INSTALLATIONS)
-        .map(|index| {
-            json!({ "id": index, "app_id": index, "app_slug": format!("a{index}"),
-                "repository_selection": "selected", "permissions": { "contents": "write" } })
-        })
-        .collect();
+    let installed = |page: usize, total: usize| -> Response {
+        let listed: Vec<Value> = (0..100)
+            .map(|index| {
+                let id = page * 100 + index;
+                json!({ "id": id, "app_id": id, "app_slug": format!("a{id}"),
+                    "repository_selection": "selected", "permissions": { "contents": "write" } })
+            })
+            .collect();
+        ok(&json!({ "total_count": total, "installations": listed }))
+    };
+    let mut answers = vec![defaults("read"), refused(404)];
+    answers.extend((0..5).map(|page| installed(page, MOST_LISTED)));
+    let (_, writers) = read(Forge::GitHub, answers);
+    assert_eq!(writers.apps, Vec::new());
+    assert_eq!(
+        writers.unread,
+        [format!(
+            "the Apps installed on the repository's owner could not be read: the owner has {MOST_LISTED} or more, and herald reads no more"
+        )]
+    );
+    let mut fewer = vec![defaults("read"), refused(404)];
+    let most = ok(&json!({ "total_count": 400, "installations": [] }));
+    fewer.extend((0..4).map(|page| installed(page, 400)).chain([most]));
+    let (_, writers) = read(Forge::GitHub, fewer);
+    assert_eq!(writers.apps.len(), 400);
+}
+
+#[test]
+fn a_writing_app_github_does_not_name_and_a_directory_it_cuts_are_named_unread() {
+    let unnamed = json!({ "id": 7, "app_id": 70, "repository_selection": "all", "permissions": { "contents": "write" } });
+    let cut = json!({ "sha": B1, "tree": [entry("bump.yml", Some(10))], "truncated": true });
     let (_, writers) = read(
         Forge::GitHub,
         vec![
             defaults("read"),
-            refused(404),
-            ok(&json!({ "installations": installed })),
+            ok(&cut),
+            ok(&json!({ "total_count": 1, "installations": [unnamed] })),
         ],
     );
     assert_eq!(writers.apps, Vec::new());
     assert_eq!(
         writers.unread,
-        [format!(
-            "the Apps installed on the repository's owner could not be read: the owner has {MOST_INSTALLATIONS} or more, and herald reads no more"
-        )]
+        [
+            "the repository's workflow files could not be read: GitHub listed only a part of them",
+            "the Apps installed on the repository's owner could not be read: the forge found no App an installation is of",
+        ]
     );
 }

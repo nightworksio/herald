@@ -1,6 +1,6 @@
 # ADR-0149: herald asks a forge's REST API through Lunarlight's forge client, in herald's own words
 
-**Status:** Accepted; decision 8 amended in place on 2026-12-28, as Lunarlight reads one tag; decisions 13 to 16 added on 2026-12-31; decisions 17 and 18 added on 2027-01-01; extends [ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md) to `lunarlight-forge`; narrows [ADR-0041](0041-an-owner-learns-of-its-repositories-by-push-and-reads-as-a-github-app.md) decision 3's `api`
+**Status:** Accepted; decision 8 amended in place on 2026-12-28, as Lunarlight reads one tag; decisions 13 to 16 added on 2026-12-31; decisions 17 to 19 added on 2027-01-01; extends [ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md) to `lunarlight-forge`; narrows [ADR-0041](0041-an-owner-learns-of-its-repositories-by-push-and-reads-as-a-github-app.md) decision 3's `api`
 **Date:** 2026-12-26
 
 ## Context
@@ -120,6 +120,29 @@ Read at Lunarlight `ebc0f0bf6`:
     its forge client. What a token may hold stays herald's. The scopes
     GitHub names in a header, an account's name and a merge request's
     commits are read by herald, as Lunarlight reads none of them.
+19. **A merge queue's reads are Lunarlight's flows**: the pull requests into a
+    branch and one alone, its label events, comments, reviews, pushes, files
+    and commits, the forge's queue or merge train, the repository and its
+    branch, what the branch requires, a head's checks, a person's role, who
+    else may write the repository, and the failed runs and jobs a re-run is
+    planned from. What each says of a pull request stays herald's ruling, by
+    the forge's own words and not by Lunarlight's states: which conclusion
+    passes, which review approves, which comment is a gesture, who holds a
+    role and whose head is on a fork. A listing is read no further than 500
+    items in pages, and one cut there is never taken as whole.
+
+    herald reads four things itself. GitHub's role of a person is told by
+    what GitHub says they may do, as Lunarlight takes a role's name where
+    GitHub says nothing of it. Whether GitHub's rules of a branch were read
+    whole is not said by Lunarlight's read of what a branch requires, so
+    their listing is read once more for that alone. GitLab's account of a
+    username is taken only where it is the one that was asked for. GitLab
+    lists no more of a merge request's files than its operator's limits of a
+    diff and does not say so there, so herald reads its count of them, and
+    names no path where that is more than was listed or is no number, such
+    as `1000+`. An answer of `404` to GitHub's statuses or rules, which
+    Lunarlight reads as none, is refused, and so is a merge queue read as
+    none of a repository GitHub does not show.
 
 ## Differences
 
@@ -179,6 +202,34 @@ Read at Lunarlight `ebc0f0bf6`:
 | A device flow's refusal of its codes | what its answer lacks, or its status | the forge's own code for it, or its status |
 | A GitHub sign-in whose `web` has a path | asked below it | refused |
 | A token's record, a job, a run, a pull request, an installation or an App answered without a member its forge documents | read, without it | refused as not the JSON it should be |
+| A merge queue's listing past its first page | asked for by its number | asked for by its `Link`, and refused where that is outside the API |
+| A merge queue's listing the forge does not answer, or answers with what is not one | "the forge's open pull requests could not be reached", "is not one herald reads" | the address that did not answer, "could not be read: the forge's answer is not the JSON it should be" |
+| The open pull requests of a merge queue | the last made first | the last changed first, each once |
+| The check runs, commit statuses, pushes, diff versions, rules, files, App installations and queue entries a merge queue reads | the first 100 | the first 500 |
+| A GitHub branch's rules | read once | read twice, once for whether they are whole |
+| The comments of a Forgejo pull request | its timeline's | its comments', in one answer |
+| The comments of a GitLab merge request with more than 500 notes | the newest 500, not whole | the oldest 500, not whole |
+| A comment the forge names no change of | not edited on Forgejo, refused elsewhere | counted as edited, so it queues nothing |
+| The statuses of a Forgejo head | one request | read until a page lists none |
+| A head commit's message on GitHub | read from the Git commit | read from the commit, whose answer lists its files too |
+| A label event, a comment or a review the forge names no id for | read, and its gesture refused as one without an id | the read refused as not the JSON it should be |
+| A push entry of Forgejo's timeline whose body is not the JSON it should be | a push whose earlier head is unknown | the read refused |
+| A Forgejo pull request whose title marks it as work in progress | a draft where Forgejo says so | a draft |
+| An account on GitHub whose login ends in `[bot]`, or of which GitHub names no kind | a bot by its kind alone, or unsaid | a bot, or not one |
+| An owner GitHub names as neither a user nor an organization | a personal repository's | unsaid, and judged by the repository's rules |
+| A GitLab `squash_option` that is none herald knows | allows a squash | unsaid |
+| GitHub's merge queue of a repository it says is not there | refused, "GitHub did not say the branch's merge queue" | refused, "the forge found no repository" |
+| A GitHub branch with no merge queue | one request | one more, for whether GitHub shows the repository |
+| The files of a GitLab merge request its operator's limits of a diff cut short | taken as every one | none named, so no path rule admits it; GitLab's count of them is one request more |
+| GitHub's workflow files | listed by its contents API | listed by its Git trees API, and refused where it lists only a part |
+| The failed GitLab pipelines a re-run is planned from | the newest made | the last changed |
+| A branch, a login or an owner that is `.` or `..` in a merge queue's read | not asked, "the branch \"..\" is empty or a dot segment, or holds one" | not asked, "it names nothing the forge has; check the names and ids the config gives" |
+| A car on GitLab's merge train that holds no merge request | passed over | the read refused |
+| A GitLab commit status without an id | the read refused | a check of its own |
+| A role on Forgejo | by its `permission` | by its `role_name`, and by its `permission` where it gives none |
+| GitHub's GraphQL API answering with an error | "GitHub did not say the branch's merge queue" | "the branch's merge queue could not be read: the forge declined to do what was asked", with what it said |
+| A failed run the forge names no page of | the plan refused | planned with no page |
+| A job past a run's first hundred | not found | found, up to ten pages |
 
 GitHub's documented answers hold every field the fifth row names. On
 2026-12-28 the listing's time was the tagger's for each of 20 annotated tags

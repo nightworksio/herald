@@ -529,27 +529,27 @@ fn a_rule_plans_a_re_run_of_a_flaky_check_once_a_run_and_head_to_its_private_rou
     let store = healthy();
     flaky(&store, "Change");
     let runs = json!({ "workflow_runs": [
-        { "id": 42, "html_url": "https://github.com/o/open/actions/runs/42" },
-        { "id": 43, "html_url": "https://github.com/o/open/actions/runs/43" }
+        { "id": 42, "status": "completed", "conclusion": "failure", "html_url": "https://github.com/o/open/actions/runs/42" },
+        { "id": 43, "status": "completed", "conclusion": "failure", "html_url": "https://github.com/o/open/actions/runs/43" }
     ] })
     .to_string();
     let jobs = |name: &str| {
-        json!({ "jobs": [{ "id": 420, "name": name, "conclusion": "failure" }] }).to_string()
+        json!({ "jobs": [{ "id": 420, "name": name, "status": "completed", "conclusion": "failure" }] }).to_string()
     };
     let (failing, other) = (jobs("test"), jobs("lint"));
     let script = Script::answering(&[
         (
-            "/repos/o/open/actions/runs?head_sha=h1&status=failure&per_page=5",
+            "/repos/o/open/actions/runs?per_page=5&status=failure&head_sha=h1",
             200,
             &runs,
         ),
         (
-            "/repos/o/open/actions/runs/42/jobs?filter=latest&per_page=100",
+            "/repos/o/open/actions/runs/42/jobs?per_page=100&filter=latest",
             200,
             &failing,
         ),
         (
-            "/repos/o/open/actions/runs/43/jobs?filter=latest&per_page=100",
+            "/repos/o/open/actions/runs/43/jobs?per_page=100&filter=latest",
             200,
             &other,
         ),
@@ -573,17 +573,17 @@ fn a_rule_plans_a_re_run_of_a_flaky_check_once_a_run_and_head_to_its_private_rou
     );
     let again = Script::answering(&[
         (
-            "/repos/o/open/actions/runs?head_sha=h1&status=failure&per_page=5",
+            "/repos/o/open/actions/runs?per_page=5&status=failure&head_sha=h1",
             200,
             &runs,
         ),
         (
-            "/repos/o/open/actions/runs/42/jobs?filter=latest&per_page=100",
+            "/repos/o/open/actions/runs/42/jobs?per_page=100&filter=latest",
             200,
             &failing,
         ),
         (
-            "/repos/o/open/actions/runs/43/jobs?filter=latest&per_page=100",
+            "/repos/o/open/actions/runs/43/jobs?per_page=100&filter=latest",
             200,
             &other,
         ),
@@ -605,7 +605,7 @@ fn a_flaky_check_no_failed_run_ran_is_planned_with_the_reason_and_a_passing_pull
     );
     let script = Script::answering(&[
         (
-            "/repos/o/open/actions/runs?head_sha=h1&status=failure&per_page=5",
+            "/repos/o/open/actions/runs?per_page=5&status=failure&head_sha=h1",
             200,
             r#"{"workflow_runs":[]}"#,
         ),
@@ -632,7 +632,7 @@ fn a_plan_that_makes_no_event_stops_the_rule_until_the_next_round() {
     let store = healthy();
     flaky(&store, " ");
     let script = Script::answering(&[(
-        "/repos/o/open/actions/runs?head_sha=h1&status=failure&per_page=5",
+        "/repos/o/open/actions/runs?per_page=5&status=failure&head_sha=h1",
         200,
         r#"{"workflow_runs":[]}"#,
     )]);
@@ -650,7 +650,7 @@ fn a_rule_whose_runs_cannot_be_read_stops_until_the_next_round() {
     let store = healthy();
     flaky(&store, "Change");
     let script = Script::answering(&[(
-        "/repos/o/open/actions/runs?head_sha=h1&status=failure&per_page=5",
+        "/repos/o/open/actions/runs?per_page=5&status=failure&head_sha=h1",
         502,
         "",
     )]);
@@ -664,31 +664,31 @@ fn a_plan_charges_each_request_it_makes_and_stops_where_the_budget_ends() {
     let store = healthy();
     flaky(&store, "Change");
     let runs = json!({ "workflow_runs": [
-        { "id": 41, "html_url": "https://github.com/o/open/actions/runs/41" },
-        { "id": 42, "html_url": "https://github.com/o/open/actions/runs/42" },
-        { "id": 43, "html_url": "https://github.com/o/open/actions/runs/43" }
+        { "id": 41, "status": "completed", "conclusion": "failure", "html_url": "https://github.com/o/open/actions/runs/41" },
+        { "id": 42, "status": "completed", "conclusion": "failure", "html_url": "https://github.com/o/open/actions/runs/42" },
+        { "id": 43, "status": "completed", "conclusion": "failure", "html_url": "https://github.com/o/open/actions/runs/43" }
     ] })
     .to_string();
     let jobs =
-        json!({ "jobs": [{ "id": 421, "name": "lint", "conclusion": "failure" }] }).to_string();
+        json!({ "jobs": [{ "id": 421, "name": "lint", "status": "completed", "conclusion": "failure" }] }).to_string();
     let script = Script::answering(&[
         (
-            "/repos/o/open/actions/runs?head_sha=h1&status=failure&per_page=5",
+            "/repos/o/open/actions/runs?per_page=5&status=failure&head_sha=h1",
             200,
             &runs,
         ),
         (
-            "/repos/o/open/actions/runs/41/jobs?filter=latest&per_page=100",
+            "/repos/o/open/actions/runs/41/jobs?per_page=100&filter=latest",
             200,
             &jobs,
         ),
         (
-            "/repos/o/open/actions/runs/42/jobs?filter=latest&per_page=100",
+            "/repos/o/open/actions/runs/42/jobs?per_page=100&filter=latest",
             200,
             &jobs,
         ),
         (
-            "/repos/o/open/actions/runs/43/jobs?filter=latest&per_page=100",
+            "/repos/o/open/actions/runs/43/jobs?per_page=100&filter=latest",
             200,
             &jobs,
         ),

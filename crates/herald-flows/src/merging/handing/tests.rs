@@ -95,6 +95,19 @@ fn every_input_read_again_right_before_the_step_must_still_stand_at_the_head_han
 }
 
 #[test]
+fn a_gesture_the_forge_names_no_id_for_has_no_key_to_be_handed_over_by() {
+    let queued = queue(Runs::Forge);
+    let mut entered = entry(7, ("h7", "h7"), true);
+    let key = keyed(&queued, (&entered, &entered), None).unwrap();
+    assert_eq!((key.number, key.gesture), (7, 70));
+    entered.gesture.id = None;
+    assert_eq!(
+        keyed(&queued, (&entered, &entered), None),
+        Err(refused(UNNAMED))
+    );
+}
+
+#[test]
 fn an_approved_head_must_still_be_approved_when_read_again() {
     let approved = checked(|fresh| fresh.approved = true, Vouches::Approved, Some("h7"));
     assert_eq!(approved, None);

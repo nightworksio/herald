@@ -10,7 +10,7 @@ use jiff::SignedDuration;
 
 use super::{GITHUB_API, MERGE, OWN, answer, applied, github};
 use crate::harness::{Failing, Fault, NOON, healthy};
-use crate::merging::handed::HEAD;
+use crate::merging::handed::{BASE, HEAD};
 
 /// The rule `deps` entering whatever holds `label`, forks too.
 fn ruled(label: &str) -> String {
@@ -159,7 +159,7 @@ fn a_queue_that_cannot_be_read_again_once_a_rule_entered_a_head_keeps_the_mark_a
         &[
             answer(
                 200,
-                &serde_json::json!({ "commit": { "sha": "b1" }, "protected": false }),
+                &serde_json::json!({ "commit": { "sha": BASE }, "protected": false }),
             ),
             answer(502, &serde_json::json!({})),
         ],

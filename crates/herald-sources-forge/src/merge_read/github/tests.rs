@@ -3,39 +3,41 @@ use herald_core::merging::{Check, CheckState, Enter, EnteredBy, Rule, RuleMark, 
 use lunarlight_http::Response;
 use serde_json::{Value, json};
 
+use super::super::tests::whole::{
+    B1, H1, H2, H3, H9, hub_branch, hub_comment, hub_event, hub_label, hub_pull, hub_repository,
+    hub_review, hub_user, with,
+};
 use super::super::tests::{
     LABEL, approved_by, at, at_second, base, branched, branched_at, chat_mark, entered,
-    entered_chat, entered_least, entered_ruled, entry, ok, pages, proved, refused, stamp,
+    entered_chat, entered_least, entered_ruled, entry, ok, pages, proved, reader, refused, stamp,
 };
 use super::*;
 use crate::Forge;
 
 fn pull(head: &str) -> Value {
-    json!([{
-        "number": 1,
-        "html_url": "https://github.com/o/r/pull/1",
-        "draft": false,
-        "head": {"sha": head, "ref": "feature", "repo": {"full_name": "fork/r"}},
-        "user": {"login": "author", "id": 1},
-        "labels": [{"name": LABEL}]
-    }])
+    let fork = json!({ "ref": "feature", "sha": head, "repo": { "id": 9, "full_name": "fork/r" } });
+    json!([with(
+        hub_pull(1, head),
+        &json!({ "head": fork, "labels": [hub_label(LABEL)] }),
+    )])
 }
 
 fn labeled(event: &str, login: &str, minute: u32) -> Value {
-    json!({
-        "event": event,
-        "actor": {"login": login, "id": 2},
-        "created_at": stamp(minute),
-        "label": {"name": LABEL}
-    })
+    hub_event(event, &hub_user(login, 2), minute)
+}
+
+/// What GitHub says the person holding `permissions` may do, under the
+/// name of the role `role`.
+fn permitted(role: &str, permissions: &Value) -> Value {
+    json!({ "permission": role, "role_name": role, "user": with(hub_user("w", 2), &json!({ "permissions": permissions })) })
 }
 
 fn writer() -> Value {
-    json!({"permission": "write", "role_name": "write", "user": {"permissions": {"pull": true, "push": true}}})
+    permitted("write", &json!({ "pull": true, "push": true }))
 }
 
 fn pushed(before: &str, minute: u32) -> Value {
-    json!({"before": before, "after": "x", "timestamp": stamp(minute), "activity_type": "push"})
+    json!({ "id": minute, "node_id": "A", "before": before, "after": H9, "ref": "refs/heads/feature", "timestamp": stamp(minute), "activity_type": "push", "actor": hub_user("author", 1) })
 }
 
 #[test]
@@ -43,10 +45,13 @@ fn a_label_a_writer_added_stands_on_the_head_github_records_then() {
     let read = entered(
         Forge::GitHub,
         vec![
-            ok(&pull("h2")),
-            ok(&json!([labeled("labeled", "w", 10), {"event": "labeled", "actor": null, "created_at": stamp(11), "label": {"name": LABEL}}])),
+            ok(&pull(H2)),
+            ok(&json!([
+                labeled("labeled", "w", 10),
+                hub_event("labeled", &Value::Null, 11)
+            ])),
             ok(&writer()),
-            ok(&json!([pushed("h1", 5)])),
+            ok(&json!([pushed(H1, 5)])),
         ],
         &Enter::default(),
     )
@@ -55,7 +60,7 @@ fn a_label_a_writer_added_stands_on_the_head_github_records_then() {
     let entered = &read[0];
     assert_eq!(entered.gesture.by, "w");
     assert_eq!(entered.gesture.at, at(10));
-    assert_eq!(entered.gesture.head.as_deref(), Some("h2"));
+    assert_eq!(entered.gesture.head.as_deref(), Some(H2));
     assert_eq!(entered.gesture.role, Some(Permission::Write));
     assert_eq!(entered.arrived, Some(at(5)));
     assert!(entered.whole);
@@ -66,25 +71,25 @@ fn a_push_after_the_label_leaves_the_gesture_on_the_head_it_was_made_on() {
     let read = entered(
         Forge::GitHub,
         vec![
-            ok(&pull("h3")),
+            ok(&pull(H3)),
             ok(&json!([labeled("labeled", "w", 10)])),
             ok(&writer()),
-            ok(&json!([pushed("h2", 20), pushed("h1", 5)])),
+            ok(&json!([pushed(H2, 20), pushed(H1, 5)])),
         ],
         &Enter::default(),
     )
     .unwrap();
-    assert_eq!(read[0].gesture.head.as_deref(), Some("h2"));
-    assert_eq!(read[0].head, "h3");
+    assert_eq!(read[0].gesture.head.as_deref(), Some(H2));
+    assert_eq!(read[0].head, H3);
 }
 
 #[test]
 fn a_label_removed_by_a_deleted_account_still_takes_the_gesture_out() {
-    let ghost = |event: &str, minute: u32| json!({"event": event, "actor": null, "created_at": stamp(minute), "label": {"name": LABEL}});
+    let ghost = |event: &str, minute: u32| hub_event(event, &Value::Null, minute);
     let read = entered(
         Forge::GitHub,
         vec![
-            ok(&pull("h2")),
+            ok(&pull(H2)),
             ok(&json!([
                 labeled("labeled", "w", 10),
                 ghost("unlabeled", 11),
@@ -103,7 +108,7 @@ fn a_label_removed_or_added_by_a_reader_queues_nothing() {
     let removed = entered(
         Forge::GitHub,
         vec![
-            ok(&pull("h2")),
+            ok(&pull(H2)),
             ok(&json!([
                 labeled("labeled", "w", 10),
                 labeled("unlabeled", "x", 12)
@@ -114,11 +119,11 @@ fn a_label_removed_or_added_by_a_reader_queues_nothing() {
     )
     .unwrap();
     assert_eq!(removed, []);
-    let reader_only = json!({"user": {"permissions": {"pull": true, "triage": true}}});
+    let reader_only = permitted("triage", &json!({ "pull": true, "triage": true }));
     let triaged = entered(
         Forge::GitHub,
         vec![
-            ok(&pull("h2")),
+            ok(&pull(H2)),
             ok(&json!([labeled("labeled", "t", 10)])),
             ok(&reader_only),
         ],
@@ -130,12 +135,12 @@ fn a_label_removed_or_added_by_a_reader_queues_nothing() {
 
 #[test]
 fn a_label_removed_past_the_events_herald_reads_is_never_read_as_standing() {
-    let mut answers = vec![ok(&pull("h2"))];
+    let mut answers = vec![ok(&pull(H2))];
     answers.extend(pages(5, 100, |index| {
         if index == 0 {
             labeled("labeled", "w", 10)
         } else {
-            json!({"event": "mentioned", "actor": {"login": "m"}, "created_at": stamp(11)})
+            json!({ "id": index, "event": "mentioned", "actor": hub_user("m", 3), "created_at": stamp(11) })
         }
     }));
     answers.push(ok(&writer()));
@@ -148,11 +153,12 @@ fn a_label_removed_past_the_events_herald_reads_is_never_read_as_standing() {
 #[test]
 fn a_comment_cancel_counts_from_its_author_a_writer_or_the_one_who_queued() {
     let enter = Enter::Comment("/merge".to_owned());
-    let comment = |login: &str, body: &str, minute: u32| json!({"user": {"login": login}, "body": body, "created_at": stamp(minute), "updated_at": stamp(minute)});
+    let comment =
+        |login: &str, body: &str, minute: u32| hub_comment(&hub_user(login, 2), body, minute);
     let stranger = entered(
         Forge::GitHub,
         vec![
-            ok(&pull("h2")),
+            ok(&pull(H2)),
             ok(&json!([
                 comment("w", "/merge", 10),
                 comment("s", "/merge cancel", 11)
@@ -168,7 +174,7 @@ fn a_comment_cancel_counts_from_its_author_a_writer_or_the_one_who_queued() {
     let by_author = entered(
         Forge::GitHub,
         vec![
-            ok(&pull("h2")),
+            ok(&pull(H2)),
             ok(&json!([
                 comment("w", "/merge", 10),
                 comment("author", "/merge cancel", 11)
@@ -183,13 +189,15 @@ fn a_comment_cancel_counts_from_its_author_a_writer_or_the_one_who_queued() {
 
 #[test]
 fn a_gesture_counts_only_from_one_who_holds_the_least_role_the_queue_asks() {
-    let maintainer =
-        json!({"user": {"permissions": {"pull": true, "push": true, "maintain": true}}});
+    let maintainer = permitted(
+        "maintain",
+        &json!({ "pull": true, "push": true, "maintain": true }),
+    );
     let asked = |role: &Value| {
         entered_least(
             Forge::GitHub,
             vec![
-                ok(&pull("h2")),
+                ok(&pull(H2)),
                 ok(&json!([labeled("labeled", "w", 10)])),
                 ok(role),
                 ok(&json!([])),
@@ -207,45 +215,48 @@ fn a_gesture_counts_only_from_one_who_holds_the_least_role_the_queue_asks() {
 #[test]
 fn a_new_command_after_a_push_vouches_for_the_head_then() {
     let enter = Enter::Comment("/merge".to_owned());
-    let comment = |minute: u32| json!({"user": {"login": "w"}, "body": "/merge", "created_at": stamp(minute), "updated_at": stamp(minute)});
+    let comment = |minute: u32| hub_comment(&hub_user("w", 2), "/merge", minute);
     let read = entered(
         Forge::GitHub,
         vec![
-            ok(&pull("h2")),
+            ok(&pull(H2)),
             ok(&json!([comment(10), comment(20)])),
             ok(&writer()),
-            ok(&json!([pushed("h1", 15)])),
+            ok(&json!([pushed(H1, 15)])),
         ],
         &enter,
     )
     .unwrap();
     assert_eq!(read.len(), 1);
     assert_eq!(read[0].gesture.at, at(20));
-    assert_eq!(read[0].gesture.head.as_deref(), Some("h2"));
+    assert_eq!(read[0].gesture.head.as_deref(), Some(H2));
 }
 
 #[test]
 fn a_head_is_proved_from_its_comparison_merge_state_runs_and_statuses() {
     let answers = |runs_total: usize| {
         vec![
-            ok(&json!({"behind_by": 0})),
-            ok(&json!({"mergeable_state": "clean"})),
+            ok(&json!({ "status": "ahead", "ahead_by": 1, "behind_by": 0, "commits": [] })),
+            ok(&with(
+                hub_pull(1, H2),
+                &json!({ "mergeable_state": "clean" }),
+            )),
             ok(&json!({"total_count": runs_total, "check_runs": [
-                {"name": "test", "status": "completed", "conclusion": "success"},
-                {"name": "lint", "status": "in_progress", "conclusion": null},
-                {"name": "old", "status": "completed", "conclusion": "stale"}
+                {"id": 1, "name": "test", "status": "completed", "conclusion": "success"},
+                {"id": 1, "name": "lint", "status": "in_progress", "conclusion": null},
+                {"id": 1, "name": "old", "status": "completed", "conclusion": "stale"}
             ]})),
             ok(&json!({"total_count": 3, "statuses": [
-                {"context": "ci/x", "state": "error"},
-                {"context": "ci/y", "state": "pending"},
-                {"context": "ci/z", "state": "success"}
+                {"id": 1, "context": "ci/x", "state": "error"},
+                {"id": 1, "context": "ci/y", "state": "pending"},
+                {"id": 1, "context": "ci/z", "state": "success"}
             ]})),
         ]
     };
     let read = proved(
         Forge::GitHub,
         answers(3),
-        (&entry("h2"), &base(&["test"], true)),
+        (&entry(H2), &base(&["test"], true)),
     )
     .unwrap();
     assert!(read.whole);
@@ -267,9 +278,9 @@ fn a_head_is_proved_from_its_comparison_merge_state_runs_and_statuses() {
             named("ci/z", CheckState::Passed)
         ]
     );
-    let partial = proved(Forge::GitHub, answers(4), (&entry("h2"), &base(&[], true))).unwrap();
+    let partial = proved(Forge::GitHub, answers(4), (&entry(H2), &base(&[], true))).unwrap();
     assert!(!partial.whole);
-    let unread_base = proved(Forge::GitHub, answers(3), (&entry("h2"), &base(&[], false))).unwrap();
+    let unread_base = proved(Forge::GitHub, answers(3), (&entry(H2), &base(&[], false))).unwrap();
     assert!(!unread_base.whole);
     for (merged, clean) in [
         (
@@ -283,8 +294,8 @@ fn a_head_is_proved_from_its_comparison_merge_state_runs_and_statuses() {
         (json!({"mergeable_state": "clean"}), None),
     ] {
         let mut asked = answers(3);
-        asked[1] = ok(&merged);
-        let read = proved(Forge::GitHub, asked, (&entry("h2"), &base(&[], true))).unwrap();
+        asked[1] = ok(&with(hub_pull(1, H2), &merged));
+        let read = proved(Forge::GitHub, asked, (&entry(H2), &base(&[], true))).unwrap();
         assert_eq!(read.clean, clean, "{merged}");
     }
 }
@@ -310,13 +321,17 @@ fn github_s_merge_states_say_whether_it_merges() {
 #[test]
 fn a_branch_s_required_checks_come_from_its_protection_and_rulesets() {
     let answers = |protected: bool, rules: Value| {
+        let protection = json!({ "protected": protected, "protection": {
+            "enabled": protected,
+            "required_status_checks": { "contexts": ["a"], "checks": [{ "context": "b", "app_id": null }] }
+        }});
         vec![
-            ok(&json!({"visibility": "internal", "private": true})),
-            ok(
-                &json!({"commit": {"sha": "b1"}, "protected": protected, "protection": {
-                    "required_status_checks": {"contexts": ["a"], "checks": [{"context": "b"}]}
-                }}),
-            ),
+            ok(&with(
+                hub_repository(),
+                &json!({ "visibility": "internal", "private": true }),
+            )),
+            ok(&rules),
+            ok(&with(hub_branch(B1), &protection)),
             ok(&rules),
         ]
     };
@@ -326,7 +341,7 @@ fn a_branch_s_required_checks_come_from_its_protection_and_rulesets() {
     ]);
     let read = branched(Forge::GitHub, answers(true, queued)).unwrap();
     assert_eq!(read.visibility, herald_core::Visibility::Internal);
-    assert_eq!(read.head, "b1");
+    assert_eq!(read.head, B1);
     assert_eq!(read.required, ["a", "b", "c"]);
     assert_eq!(read.queue, Some(true));
     assert!(read.whole);
@@ -341,16 +356,21 @@ fn a_branch_s_required_checks_come_from_its_protection_and_rulesets() {
 
 #[test]
 fn a_branch_says_why_github_hands_nothing_to_a_queue_and_by_which_method_its_queue_merges() {
-    let repository =
-        |kind: &str, private: bool| ok(&json!({"private": private, "owner": {"type": kind}}));
-    let found = |protected: bool| ok(&json!({"commit": {"sha": "b1"}, "protected": protected}));
+    let repository = |kind: &str, private: bool| {
+        let owner = json!({ "login": "o", "id": 2, "type": kind });
+        ok(&with(
+            hub_repository(),
+            &json!({ "private": private, "owner": owner }),
+        ))
+    };
+    let found = |protected: bool| ok(&with(hub_branch(B1), &json!({ "protected": protected })));
     let unruled = || ok(&json!([]));
     let read = |at: Option<&str>, answers: Vec<Response>| {
         branched_at((Forge::GitHub, at), answers).unwrap()
     };
     let personal = read(
         None,
-        vec![repository("User", false), found(true), unruled()],
+        vec![repository("User", false), unruled(), found(true), unruled()],
     );
     assert_eq!(personal.queue, Some(false));
     assert_eq!(personal.queued.unhanded.as_deref(), Some(PERSONAL));
@@ -359,12 +379,22 @@ fn a_branch_says_why_github_hands_nothing_to_a_queue_and_by_which_method_its_que
         (None, false, RULELESS),
         (Some("https://api.acme.ghe.com"), true, RULELESS),
     ] {
-        let answers = vec![repository("Organization", private), found(false), unruled()];
+        let answers = vec![
+            repository("Organization", private),
+            unruled(),
+            found(false),
+            unruled(),
+        ];
         assert_eq!(read(at, answers).queued.unhanded.as_deref(), Some(why));
     }
     let classic = read(
         None,
-        vec![repository("Organization", true), found(true), unruled()],
+        vec![
+            repository("Organization", true),
+            unruled(),
+            found(true),
+            unruled(),
+        ],
     );
     assert_eq!((classic.queue, classic.queued.unhanded), (None, None));
     let rule = |method: &str| {
@@ -378,7 +408,12 @@ fn a_branch_says_why_github_hands_nothing_to_a_queue_and_by_which_method_its_que
     ] {
         let queued = read(
             None,
-            vec![repository("Organization", false), found(true), rule(named)],
+            vec![
+                repository("Organization", false),
+                rule(named),
+                found(true),
+                rule(named),
+            ],
         );
         assert_eq!(
             queued.queued,
@@ -399,6 +434,7 @@ fn a_branch_says_why_github_hands_nothing_to_a_queue_and_by_which_method_its_que
             (Forge::GitHub, server),
             vec![
                 repository("Organization", true),
+                rule("MERGE"),
                 found(true),
                 rule("MERGE"),
                 listed,
@@ -414,12 +450,12 @@ fn a_branch_says_why_github_hands_nothing_to_a_queue_and_by_which_method_its_que
 }
 
 fn reviewed(login: &str, state: &str, commit: &str) -> Value {
-    json!({"user": {"login": login, "id": 3}, "state": state, "commit_id": commit})
+    hub_review(&hub_user(login, 3), state, commit)
 }
 
 #[test]
 fn a_writer_s_last_review_approving_the_head_approves_it() {
-    let approve = reviewed("r", "APPROVED", "h2");
+    let approve = reviewed("r", "APPROVED", H2);
     let read = |reviews: Value, role: Value| {
         approved_by(
             Forge::GitHub,
@@ -428,18 +464,18 @@ fn a_writer_s_last_review_approving_the_head_approves_it() {
         )
         .unwrap()
     };
-    let reader_only = json!({"user": {"permissions": {"pull": true}}});
+    let reader_only = permitted("read", &json!({ "pull": true }));
     assert_eq!(read(json!([approve.clone()]), writer()), (true, true));
     assert_eq!(read(json!([approve.clone()]), reader_only), (false, true));
     assert_eq!(
-        read(json!([reviewed("r", "APPROVED", "h1")]), writer()),
+        read(json!([reviewed("r", "APPROVED", H1)]), writer()),
         (false, true)
     );
     for after in ["DISMISSED", "CHANGES_REQUESTED", "SOMETHING_NEW"] {
-        let reviews = json!([approve.clone(), reviewed("r", after, "h2")]);
+        let reviews = json!([approve.clone(), reviewed("r", after, H2)]);
         assert_eq!(read(reviews, writer()), (false, true));
     }
-    let commented = json!([approve.clone(), reviewed("r", "COMMENTED", "h2")]);
+    let commented = json!([approve.clone(), reviewed("r", "COMMENTED", H2)]);
     assert_eq!(read(commented, writer()), (true, true));
     let above = approved_by(
         Forge::GitHub,
@@ -454,7 +490,7 @@ fn a_writer_s_last_review_approving_the_head_approves_it() {
 fn an_approved_queue_reads_each_entry_s_reviews_whole_or_never_stands() {
     let asked = |reviews: Vec<Response>| {
         let mut answers = vec![
-            ok(&pull("h2")),
+            ok(&pull(H2)),
             ok(&json!([labeled("labeled", "w", 10)])),
             ok(&writer()),
             ok(&json!([])),
@@ -467,16 +503,16 @@ fn an_approved_queue_reads_each_entry_s_reviews_whole_or_never_stands() {
         )
         .unwrap()
     };
-    let approved = asked(vec![ok(&json!([reviewed("w", "APPROVED", "h2")]))]);
+    let approved = asked(vec![ok(&json!([reviewed("w", "APPROVED", H2)]))]);
     assert!(approved[0].approved);
     assert!(approved[0].whole);
-    let partial = asked(pages(5, 100, |_| reviewed("x", "COMMENTED", "h2")));
+    let partial = asked(pages(5, 100, |_| reviewed("x", "COMMENTED", H2)));
     assert!(!partial[0].approved);
     assert!(!partial[0].whole);
     let unasked = entered(
         Forge::GitHub,
         vec![
-            ok(&pull("h2")),
+            ok(&pull(H2)),
             ok(&json!([labeled("labeled", "w", 10)])),
             ok(&writer()),
             ok(&json!([])),
@@ -495,7 +531,11 @@ fn a_comment_naming_a_commit_stands_where_the_pushes_cannot_be_read() {
         Forge::GitHub,
         vec![
             ok(&pull(sha)),
-            ok(&json!([{"user": {"login": "w"}, "body": format!("/merge {sha}"), "created_at": stamp(10), "updated_at": stamp(10)}])),
+            ok(&json!([hub_comment(
+                &hub_user("w", 2),
+                &format!("/merge {sha}"),
+                10
+            )])),
             ok(&writer()),
             refused(404),
         ],
@@ -512,7 +552,7 @@ fn github_s_activity_places_a_gesture_only_after_a_push_it_lists() {
         entered(
             Forge::GitHub,
             vec![
-                ok(&pull("h2")),
+                ok(&pull(H2)),
                 ok(&json!([labeled("labeled", "w", 10)])),
                 ok(&writer()),
                 ok(&pushes),
@@ -523,8 +563,8 @@ fn github_s_activity_places_a_gesture_only_after_a_push_it_lists() {
     };
     assert_eq!(read(json!([]))[0].gesture.head, None);
     assert_eq!(
-        read(json!([pushed("h1", 5)]))[0].gesture.head.as_deref(),
-        Some("h2")
+        read(json!([pushed(H1, 5)]))[0].gesture.head.as_deref(),
+        Some(H2)
     );
 }
 
@@ -533,13 +573,13 @@ fn an_event_on_the_label_that_neither_adds_nor_removes_it_is_no_mark() {
     let read = entered(
         Forge::GitHub,
         vec![
-            ok(&pull("h2")),
+            ok(&pull(H2)),
             ok(&json!([
                 labeled("labeled", "w", 10),
                 labeled("renamed", "w", 12)
             ])),
             ok(&writer()),
-            ok(&json!([pushed("h1", 5)])),
+            ok(&json!([pushed(H1, 5)])),
         ],
         &Enter::default(),
     )
@@ -550,7 +590,7 @@ fn an_event_on_the_label_that_neither_adds_nor_removes_it_is_no_mark() {
 
 #[test]
 fn a_pull_request_whose_head_repository_is_gone_has_no_head_on_record() {
-    let mut gone = pull("h2");
+    let mut gone = pull(H2);
     gone[0]["head"]["repo"] = Value::Null;
     let read = entered(
         Forge::GitHub,
@@ -572,22 +612,20 @@ fn a_push_github_stamps_within_the_skew_before_a_label_counts_as_after_it() {
         entered(
             Forge::GitHub,
             vec![
-                ok(&pull("h3")),
-                ok(&json!([{
-                    "event": "labeled",
-                    "actor": {"login": "w", "id": 2},
-                    "created_at": at_second(10, second).to_string(),
-                    "label": {"name": LABEL}
-                }])),
+                ok(&pull(H3)),
+                ok(&json!([with(
+                    labeled("labeled", "w", 10),
+                    &json!({ "created_at": at_second(10, second).to_string() }),
+                )])),
                 ok(&writer()),
-                ok(&json!([pushed("h2", 10), pushed("h1", 5)])),
+                ok(&json!([pushed(H2, 10), pushed(H1, 5)])),
             ],
             &Enter::default(),
         )
         .unwrap()
     };
-    assert_eq!(read(5)[0].gesture.head.as_deref(), Some("h2"));
-    assert_eq!(read(6)[0].gesture.head.as_deref(), Some("h3"));
+    assert_eq!(read(5)[0].gesture.head.as_deref(), Some(H2));
+    assert_eq!(read(6)[0].gesture.head.as_deref(), Some(H3));
 }
 
 #[test]
@@ -595,11 +633,7 @@ fn a_chat_gesture_herald_keeps_stands_as_a_forge_gesture_on_the_head_its_post_na
     let chat = std::collections::BTreeMap::from([(1, vec![chat_mark(70, "w", (10, true))])]);
     let (_, read) = entered_chat(
         Forge::GitHub,
-        vec![
-            ok(&pull("h2")),
-            ok(&writer()),
-            ok(&json!([pushed("h1", 5)])),
-        ],
+        vec![ok(&pull(H2)), ok(&writer()), ok(&json!([pushed(H1, 5)]))],
         &chat,
     );
     let read = read.unwrap();
@@ -609,7 +643,7 @@ fn a_chat_gesture_herald_keeps_stands_as_a_forge_gesture_on_the_head_its_post_na
         (gesture.id, gesture.by.as_str(), gesture.at),
         (Some(70), "w", at(10))
     );
-    assert_eq!(gesture.named.as_deref(), Some("h2"));
+    assert_eq!(gesture.named.as_deref(), Some(H2));
     assert_eq!(gesture.role, Some(Permission::Write));
     assert!(read[0].whole);
     let out = std::collections::BTreeMap::from([(
@@ -619,10 +653,10 @@ fn a_chat_gesture_herald_keeps_stands_as_a_forge_gesture_on_the_head_its_post_na
             chat_mark(71, "w", (12, false)),
         ],
     )]);
-    let (_, read) = entered_chat(Forge::GitHub, vec![ok(&pull("h2")), ok(&writer())], &out);
+    let (_, read) = entered_chat(Forge::GitHub, vec![ok(&pull(H2)), ok(&writer())], &out);
     assert_eq!(read.unwrap(), []);
     let elsewhere = std::collections::BTreeMap::from([(2, vec![chat_mark(70, "w", (10, true))])]);
-    let (http, read) = entered_chat(Forge::GitHub, vec![ok(&pull("h2"))], &elsewhere);
+    let (http, read) = entered_chat(Forge::GitHub, vec![ok(&pull(H2))], &elsewhere);
     assert_eq!(read.unwrap(), []);
     assert_eq!(http.requests().len(), 1);
 }
@@ -639,14 +673,14 @@ fn a_rule_s_mark_herald_keeps_stands_as_a_gesture_of_the_queue_s_least_role_unas
         vec![RuleMark {
             id: 10,
             rule: "deps".to_owned(),
-            head: "h2".to_owned(),
+            head: H2.to_owned(),
             at: at(10),
             into: true,
         }],
     )]);
     let read = entered_ruled(
         Forge::GitHub,
-        vec![ok(&pull("h2")), ok(&json!([pushed("h1", 5)]))],
+        vec![ok(&pull(H2)), ok(&json!([pushed(H1, 5)]))],
         (Enter::Rule(Box::new(rule)), &rules),
     )
     .unwrap();
@@ -658,4 +692,113 @@ fn a_rule_s_mark_herald_keeps_stands_as_a_gesture_of_the_queue_s_least_role_unas
     );
     assert_eq!(gesture.role, Some(Permission::Write));
     assert_eq!(gesture.entered_by, EnteredBy::Rule("deps".to_owned()));
+}
+
+/// What a head whose checks are answered with `checks` proves.
+fn checked(checks: Vec<Response>) -> Result<Proved, Unpolled> {
+    let compared = json!({ "status": "identical", "ahead_by": 0, "behind_by": 0, "commits": [] });
+    let mut answers = vec![ok(&compared), ok(&hub_pull(1, H2))];
+    answers.extend(checks);
+    proved(Forge::GitHub, answers, (&entry(H2), &base(&[], true)))
+}
+
+#[test]
+fn check_runs_or_statuses_github_shows_none_of_prove_nothing() {
+    let runs = ok(&json!({ "total_count": 0, "check_runs": [] }));
+    for (answers, unfound) in [
+        (vec![refused(404)], "head's check runs"),
+        (vec![runs.clone(), refused(404)], "head's statuses"),
+    ] {
+        assert_eq!(
+            checked(answers).unwrap_err().into_reason(),
+            format!("the forge found no {unfound}")
+        );
+    }
+    let statuses = ok(&json!({ "state": "pending", "total_count": 0, "statuses": [] }));
+    assert!(checked(vec![runs, statuses]).unwrap().whole);
+}
+
+#[test]
+fn a_status_in_a_state_herald_does_not_know_fails_and_a_run_not_done_waits() {
+    let runs = json!({ "total_count": 2, "check_runs": [
+        { "id": 1, "name": "done", "status": "completed", "conclusion": null },
+        { "id": 2, "name": "early", "status": "in_progress", "conclusion": "success" }
+    ]});
+    let statuses = json!({ "state": "pending", "total_count": 1, "statuses": [
+        { "id": 3, "context": "ci/new", "state": "something_new" }
+    ]});
+    let states: Vec<CheckState> = checked(vec![ok(&runs), ok(&statuses)])
+        .unwrap()
+        .checks
+        .into_iter()
+        .map(|check| check.state)
+        .collect();
+    assert_eq!(
+        states,
+        [CheckState::Failed, CheckState::Pending, CheckState::Failed]
+    );
+}
+
+#[test]
+fn a_branch_s_rules_cut_or_not_shown_are_never_taken_for_every_rule() {
+    let read = |rules: Vec<Response>| {
+        let mut answers = vec![ok(&hub_repository())];
+        answers.extend(rules);
+        branched(Forge::GitHub, answers)
+    };
+    let rule = |_| json!({ "type": "deletion", "ruleset_id": 1 });
+    let mut cut = pages(5, 100, rule);
+    cut.push(ok(&hub_branch(B1)));
+    cut.extend(pages(5, 100, rule));
+    assert!(!read(cut).unwrap().whole);
+    let hidden = read(vec![refused(404)]).unwrap_err().into_reason();
+    assert!(
+        hidden.starts_with("the forge refused a branch's rules"),
+        "{hidden}"
+    );
+    let gone = read(vec![ok(&json!([])), ok(&hub_branch(B1)), refused(404)]);
+    assert_eq!(
+        gone.unwrap_err().into_reason(),
+        "the forge found no branch's rules"
+    );
+    let headless = with(hub_branch(B1), &json!({ "commit": null }));
+    let unheaded = read(vec![ok(&json!([])), ok(&headless), ok(&json!([]))]);
+    assert_eq!(
+        unheaded.unwrap_err().into_reason(),
+        "the forge found no head of the branch"
+    );
+}
+
+#[test]
+fn a_person_s_role_github_names_without_what_they_may_do_is_unsaid() {
+    let named = json!({ "permission": "admin", "role_name": "admin", "user": hub_user("w", 2) });
+    let http = herald_testing::ScriptedHttp::new(vec![ok(&named)]);
+    let actor = Actor {
+        login: "w".to_owned(),
+        id: Some(2),
+    };
+    let role = pollster::block_on(role(&reader(Forge::GitHub), &http, &actor));
+    assert_eq!(role.unwrap(), Holds::Unsaid);
+}
+
+#[test]
+fn a_person_s_role_github_refuses_names_the_credential_and_its_rate_limit_stops_the_read() {
+    let asked = |status: u16| {
+        let http = herald_testing::ScriptedHttp::new(vec![refused(status)]);
+        let actor = Actor {
+            login: "w".to_owned(),
+            id: Some(2),
+        };
+        pollster::block_on(role(&reader(Forge::GitHub), &http, &actor))
+    };
+    let refused = asked(403).unwrap_err().into_reason();
+    assert!(
+        refused.starts_with("the forge refused a person's role: a merge queue reads with"),
+        "{refused}"
+    );
+    let limited = asked(429).unwrap_err();
+    assert!(matches!(limited, Unpolled::RateLimited(_)), "{limited:?}");
+    let failed = asked(500).unwrap_err().into_reason();
+    assert_eq!(failed, "a person's role was answered with 500");
+    assert_eq!(asked(404).unwrap(), Holds::Nothing);
 }
