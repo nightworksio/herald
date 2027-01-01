@@ -389,20 +389,20 @@ fn a_held_plan_is_printed_and_an_apply_tells_the_operator_where_to_sign_in() {
     let world = World::default();
     flaky(&world);
     let runs = json!({ "workflow_runs": [
-        { "id": 42, "html_url": "https://github.com/cli/cli/actions/runs/42" }
+        { "id": 42, "status": "completed", "conclusion": "failure", "html_url": "https://github.com/cli/cli/actions/runs/42" }
     ] });
-    let jobs = json!({ "jobs": [{ "id": 420, "name": "test", "conclusion": "failure" }] });
+    let jobs = json!({ "jobs": [{ "id": 420, "name": "test", "status": "completed", "conclusion": "failure" }] });
     let device = json!({ "device_code": "device-value", "user_code": "WDJB-MJHT",
         "verification_uri": "https://github.com/login/device", "expires_in": 900, "interval": 1 });
     {
         let forge = &mut world.state.lock().unwrap().forge;
         for (path, body) in [
             (
-                "/repos/cli/cli/actions/runs?head_sha=h1&status=failure&per_page=5",
+                "/repos/cli/cli/actions/runs?per_page=5&status=failure&head_sha=h1",
                 runs,
             ),
             (
-                "/repos/cli/cli/actions/runs/42/jobs?filter=latest&per_page=100",
+                "/repos/cli/cli/actions/runs/42/jobs?per_page=100&filter=latest",
                 jobs,
             ),
             ("/login/device/code", device),

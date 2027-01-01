@@ -264,7 +264,7 @@ fn a_gesture_vouches_for_herald_s_own_update_only_where_every_condition_holds() 
 /// A mark with id `id` by `by`, `mins` minutes before now.
 fn marked(id: u64, by: &str, mins: i64) -> Marked {
     Marked {
-        id: Some(id),
+        id,
         by: by.to_owned(),
         at: now() - SignedDuration::from_mins(mins),
         entered_by: herald_core::merging::EnteredBy::Label,

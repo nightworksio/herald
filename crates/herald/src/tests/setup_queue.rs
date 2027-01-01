@@ -32,10 +32,17 @@ fn ruled(world: &World, queued: bool) {
     answered(
         world,
         [
-            ("/repos/cli/cli", json!({"private": false})),
+            (
+                "/repos/cli/cli",
+                json!({"id": 1, "name": "cli", "full_name": "cli/cli", "html_url": "https://github.com/cli/cli", "private": false}),
+            ),
             (
                 "/repos/cli/cli/branches/main",
-                json!({"commit": {"sha": "b1"}, "protected": false}),
+                json!({"commit": {"sha": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"}, "protected": false}),
+            ),
+            (
+                "/repos/cli/cli/rules/branches/main?per_page=100",
+                rules.clone(),
             ),
             (
                 "/repos/cli/cli/rules/branches/main?per_page=100&page=1",

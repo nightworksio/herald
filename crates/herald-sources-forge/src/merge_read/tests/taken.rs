@@ -1,5 +1,6 @@
 use herald_kinds::Holds;
 
+use super::whole::{hub_repository, lab_note};
 use super::*;
 
 type Read<T> = (ScriptedHttp, Result<T, Unpolled>);
@@ -31,14 +32,25 @@ fn took(forge: Forge, answers: Vec<Response>, enter: &Enter) -> Read<Option<Take
 fn github_queue(numbers: &[u64], total: usize) -> Value {
     let nodes: Vec<Value> = numbers
         .iter()
-        .map(|number| json!({ "pullRequest": { "number": number } }))
+        .zip(1..)
+        .map(|(number, position)| {
+            json!({
+                "position": position, "state": "QUEUED", "enqueuedAt": stamp(20),
+                "estimatedTimeToMerge": null, "enqueuer": { "login": "w", "type": "User" },
+                "headCommit": { "oid": H7 },
+                "pullRequest": { "number": number, "url": "https://github.com/o/r/pull/7" }
+            })
+        })
         .collect();
-    json!({ "data": { "repository": { "mergeQueue": { "entries": { "totalCount": total, "nodes": nodes } } } } })
+    json!({ "data": { "repository": { "mergeQueue": { "entries": { "totalCount": total, "nodes": nodes, "pageInfo": { "hasNextPage": false, "endCursor": null } } } } } })
 }
 
 fn label_event(event: &str, login: Option<&str>, minute: u32) -> Value {
-    json!({ "id": minute, "event": event, "actor": login.map(|login| json!({ "login": login, "id": 2 })),
-        "created_at": stamp(minute), "label": { "name": LABEL } })
+    hub_event(
+        event,
+        &login.map_or(Value::Null, |login| hub_user(login, 2)),
+        minute,
+    )
 }
 
 fn pushes(push: bool) -> Value {
@@ -47,7 +59,7 @@ fn pushes(push: bool) -> Value {
 
 fn made(id: u64, by: &str, minute: u32) -> Marked {
     Marked {
-        id: Some(id),
+        id,
         by: by.to_owned(),
         at: at(minute),
         entered_by: herald_core::merging::EnteredBy::Label,
@@ -111,7 +123,7 @@ fn a_pull_request_in_github_s_merge_queue_is_read_with_every_mark_newest_first()
         [
             "https://api.github.com/graphql",
             "https://api.github.com/repos/o/r/pulls/7",
-            "https://api.github.com/repos/o/r/issues/7/events?per_page=100&page=1",
+            "https://api.github.com/repos/o/r/issues/7/events?per_page=100",
             "https://api.github.com/repos/o/r/collaborators/w/permission",
             "https://api.github.com/repos/o/r/collaborators/x/permission",
         ]
@@ -165,7 +177,7 @@ fn a_rule_s_marks_are_taken_back_its_maker_holding_the_queue_s_least_role_unaske
     let mark = |id: u64, minute: u32, into: bool| RuleMark {
         id,
         rule: "deps".to_owned(),
-        head: "h7".to_owned(),
+        head: H7.to_owned(),
         at: at(minute),
         into,
     };
@@ -177,7 +189,7 @@ fn a_rule_s_marks_are_taken_back_its_maker_holding_the_queue_s_least_role_unaske
     let http = ScriptedHttp::new(vec![ok(&github_pull("open", "main", &[]))]);
     let read = pollster::block_on(reader(Forge::GitHub).took_back(&http, ("main", 7), ruling));
     let marked = |id: u64, minute: u32| Marked {
-        id: Some(id),
+        id,
         by: "rule:deps".to_owned(),
         at: at(minute),
         entered_by: herald_core::merging::EnteredBy::Rule("deps".to_owned()),
@@ -238,37 +250,48 @@ fn github_s_queue_read_in_part_or_past_herald_s_reach_stops_the_read() {
     assert_eq!(within.unwrap(), []);
     assert_eq!(http.requests().len(), MOST_ENTERED + 1);
     let unqueued = json!({ "data": { "repository": { "mergeQueue": null } } });
-    let (http, none) = taken(Forge::GitHub, vec![ok(&unqueued)], &label);
+    let unshown = json!({
+        "data": { "repository": null },
+        "errors": [{ "type": "NOT_FOUND", "path": ["repository"], "message": "Could not resolve to a Repository" }]
+    });
+    let shown = || vec![ok(&unqueued), ok(&hub_repository())];
+    let (http, none) = taken(Forge::GitHub, shown(), &label);
     assert_eq!(none.unwrap(), []);
-    assert_eq!(http.requests().len(), 1);
+    assert_eq!(http.requests().len(), 2);
+    let (_, hidden) = taken(Forge::GitHub, vec![ok(&unshown), refused(404)], &label);
+    assert!(
+        matches!(hidden, Err(Unpolled::Unreadable(ref why)) if why == "the forge found no repository"),
+        "{hidden:?}"
+    );
     let (http, forgejo) = taken(Forge::Forgejo, Vec::new(), &label);
     assert_eq!(forgejo.unwrap(), []);
     assert_eq!(http.requests().len(), 0);
 }
 
 fn merge(iid: u64, state: &str, set: bool) -> Value {
-    json!({ "iid": iid, "web_url": format!("u{iid}"), "sha": "h7", "state": state, "target_branch": "main",
-        "author": { "username": "r", "id": 7 }, "merge_when_pipeline_succeeds": set })
+    with(
+        lab_merge(iid, H7),
+        &json!({ "state": state, "author": lab_user("r", 7), "merge_when_pipeline_succeeds": set }),
+    )
 }
 
-fn note(id: u64, (username, user): (&str, u64), body: &str, minute: u32) -> Value {
-    json!({ "id": id, "author": { "id": user, "username": username }, "body": body,
-        "created_at": stamp(minute), "updated_at": stamp(minute), "system": false })
+fn note((username, user): (&str, u64), body: &str, minute: u32) -> Value {
+    lab_note(&lab_user(username, user), body, minute)
 }
 
 #[test]
 fn a_cancel_on_a_merge_request_on_gitlab_s_train_or_set_to_join_it_takes_it_back() {
     let comment = Enter::Comment("/merge".to_owned());
     let answers = vec![
-        ok(&json!([{ "merge_request": { "iid": 7 } }, { "merge_request": null }])),
+        ok(&json!([car(7)])),
         ok(&json!([
             merge(8, "opened", true),
             merge(9, "opened", false)
         ])),
         ok(&merge(7, "opened", false)),
         ok(&json!([
-            note(10, ("w", 2), "/merge", 10),
-            note(12, ("r", 7), "/merge cancel", 12)
+            note(("w", 2), "/merge", 10),
+            note(("r", 7), "/merge cancel", 12)
         ])),
         ok(&json!({ "access_level": 30 })),
         refused(404),
@@ -279,7 +302,7 @@ fn a_cancel_on_a_merge_request_on_gitlab_s_train_or_set_to_join_it_takes_it_back
         read.unwrap(),
         [TakenBack {
             number: 7,
-            url: "u7".to_owned(),
+            url: "https://gitlab.com/o/r/-/merge_requests/7".to_owned(),
             id: None,
             gestures: vec![commented(10, "w", 10)],
             cancels: vec![commented(12, "r", 12)],
@@ -294,8 +317,8 @@ fn a_cancel_on_a_merge_request_on_gitlab_s_train_or_set_to_join_it_takes_it_back
     assert_eq!(
         asked[..2],
         [
-            "https://gitlab.com/api/v4/projects/o%2Fr/merge_trains/main?scope=active&per_page=100&page=1",
-            "https://gitlab.com/api/v4/projects/o%2Fr/merge_requests?state=opened&target_branch=main&per_page=100&page=1",
+            "https://gitlab.com/api/v4/projects/o%2Fr/merge_trains/main?scope=active&sort=asc&per_page=100",
+            "https://gitlab.com/api/v4/projects/o%2Fr/merge_requests?state=opened&target_branch=main&order_by=updated_at&sort=desc&per_page=100",
         ]
     );
     assert_eq!(
@@ -305,13 +328,14 @@ fn a_cancel_on_a_merge_request_on_gitlab_s_train_or_set_to_join_it_takes_it_back
             "https://gitlab.com/api/v4/projects/o%2Fr/members/all/7",
         ]
     );
+    assert!(asked[6].ends_with("/merge_requests/8"), "{asked:?}");
     assert_eq!(asked.len(), 7);
 }
 
 #[test]
 fn gitlab_s_train_longer_than_herald_reads_stops_the_read() {
     let comment = Enter::Comment("/merge".to_owned());
-    let car = |index: usize| json!({ "merge_request": { "iid": index } });
+    let car = |index: usize| car(index as u64);
     let (_, long) = taken(Forge::GitLab, pages(5, 100, car), &comment);
     assert!(
         matches!(long, Err(Unpolled::Unreadable(ref why)) if why.contains("merge train")),

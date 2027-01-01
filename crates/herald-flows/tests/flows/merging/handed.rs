@@ -11,7 +11,7 @@ use herald_core::Printed;
 use herald_core::merging::{GestureKey, GestureRecord, HandOff, HandedOff};
 use herald_flows::{
     Budget, Cancels, Connected, Found, GONE, Handing, MergeQueueRead, Next, Ports, RACED, SERVED,
-    Took, UNNAMED, UNSEPARATED, merge_apply, merge_queues, prepare,
+    Took, UNSEPARATED, merge_apply, merge_queues, prepare,
 };
 use herald_ports::{Actions as _, Base};
 use herald_testing::{FakeClock, FakeMacs, FakeSecrets};
@@ -50,6 +50,9 @@ const PUSHED_OVER: &str = "6666666666666666666666666666666666666666";
 const HEAD: &str = "7777777777777777777777777777777777777777";
 /// The head after another push, or after an update.
 const NEW_HEAD: &str = "8888888888888888888888888888888888888888";
+/// The head of the base branch.
+const BASE: &str = "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1";
+const RULES: &str = "GET https://api.github.com/repos/o/r/rules/branches/main?per_page=100";
 /// A head of neither.
 const OTHER_HEAD: &str = "9999999999999999999999999999999999999999";
 const GITHUB_API: &str = "https://api.github.com";
@@ -57,7 +60,7 @@ const GRAPHQL: &str = "POST https://api.github.com/graphql";
 const IN_QUEUE: &str = "POST https://api.github.com/graphql mergeQueue";
 const QUEUED: &str = "POST https://api.github.com/graphql isInMergeQueue";
 const PULL: &str = "GET https://api.github.com/repos/o/r/pulls/7";
-const EVENTS: &str = "GET https://api.github.com/repos/o/r/issues/7/events?per_page=100&page=1";
+const EVENTS: &str = "GET https://api.github.com/repos/o/r/issues/7/events?per_page=100";
 const PERMISSION: &str = "GET https://api.github.com/repos/o/r/collaborators/w/permission";
 
 /// A forge answering each request by its method and URL, with the next of
@@ -83,6 +86,14 @@ impl Forge {
             .unwrap()
             .insert(line.to_owned(), answers.iter().cloned().collect());
         self
+    }
+
+    /// The branch's rules, as Lunarlight's read of what the branch requires
+    /// and herald's own of whether they are whole both ask for them.
+    fn ruled(self, rules: &Value) -> Self {
+        let rules = [answer(200, rules)];
+        self.answering(RULES, &rules)
+            .answering(&format!("{RULES}&page=1"), &rules)
     }
 
     /// Each request sent, as its line.
@@ -173,8 +184,34 @@ impl Http for Forge {
     }
 }
 
+/// `whole` with each member of `changed` in place of its own.
+fn with(mut whole: Value, changed: &Value) -> Value {
+    for (name, value) in changed.as_object().unwrap() {
+        whole[name] = value.clone();
+    }
+    whole
+}
+
+/// The repository `o/r`, as GitHub and Forgejo describe it, with the
+/// members `changed` says.
+fn repository(changed: &Value) -> Value {
+    with(
+        json!({
+            "id": 1, "name": "r", "full_name": "o/r", "html_url": "https://github.com/o/r",
+            "private": false, "owner": { "login": "o", "id": 2, "type": "Organization" }
+        }),
+        changed,
+    )
+}
+
+/// A push GitHub's activity lists: the head it moved from, and when.
+fn push(before: &str, at: &str) -> Value {
+    json!({ "id": 1, "before": before, "after": OTHER_HEAD, "ref": "refs/heads/topic", "timestamp": at, "activity_type": "push" })
+}
+
 fn pull(head: &str, labels: &[&str]) -> Value {
     json!({
+        "id": 1007, "title": "", "created_at": "2026-11-01T09:00:00Z", "updated_at": "2026-11-01T09:00:00Z",
         "number": 7, "html_url": "https://github.com/o/r/pull/7", "node_id": "PR_7",
         "state": "open", "draft": false, "base": { "ref": "main" },
         "head": { "sha": head, "ref": "topic", "repo": { "full_name": "fork/r" } },
@@ -195,7 +232,11 @@ fn label(event: &str, id: u64, at: &str) -> Value {
 fn writer(push: bool) -> Response {
     answer(
         200,
-        &json!({ "user": { "permissions": { "pull": true, "push": push } } }),
+        &json!({
+            "permission": if push { "write" } else { "read" },
+            "role_name": if push { "write" } else { "read" },
+            "user": { "login": "w", "id": 2, "permissions": { "pull": true, "push": push } }
+        }),
     )
 }
 
@@ -216,17 +257,14 @@ fn enqueued() -> Response {
 /// a push from `6666…`, on a branch with a merge queue.
 fn scripted() -> Forge {
     Forge::default()
-        .answering("GET https://api.github.com/repos/o/r", &[answer(200, &json!({ "private": false }))])
+        .answering("GET https://api.github.com/repos/o/r", &[answer(200, &repository(&json!({})))])
         .answering(
             "GET https://api.github.com/repos/o/r/branches/main",
-            &[answer(200, &json!({ "commit": { "sha": "b1" }, "protected": false }))],
+            &[answer(200, &json!({ "name": "main", "commit": { "sha": BASE }, "protected": false }))],
         )
+        .ruled(&json!([{ "type": "merge_queue" }]))
         .answering(
-            "GET https://api.github.com/repos/o/r/rules/branches/main?per_page=100&page=1",
-            &[answer(200, &json!([{ "type": "merge_queue" }]))],
-        )
-        .answering(
-            "GET https://api.github.com/repos/o/r/pulls?state=open&base=main&per_page=100&page=1",
+            "GET https://api.github.com/repos/o/r/pulls?state=open&base=main&sort=updated&direction=desc&per_page=100",
             &[answer(200, &json!([pull(HEAD, &["herald:merge"])]))],
         )
         .answering(PULL, &[answer(200, &pull(HEAD, &["herald:merge"]))])
@@ -234,7 +272,7 @@ fn scripted() -> Forge {
         .answering(PERMISSION, &[writer(true)])
         .answering(
             "GET https://api.github.com/repos/fork/r/activity?ref=refs%2Fheads%2Ftopic&direction=desc&per_page=100",
-            &[answer(200, &json!([{ "before": PUSHED_OVER, "timestamp": "2026-11-01T10:00:00Z", "activity_type": "push" }]))],
+            &[answer(200, &json!([push(PUSHED_OVER, "2026-11-01T10:00:00Z")]))],
         )
         .answering(QUEUED, &[queued(false)])
         .answering(GRAPHQL, &[enqueued()])
@@ -417,7 +455,7 @@ fn a_pull_request_due_is_handed_over_once_with_the_write_credential_alone() {
         record(&store).unwrap().hand_off,
         Some(HandOff {
             head: HEAD.to_owned(),
-            base: "b1".to_owned(),
+            base: BASE.to_owned(),
             credential: "HERALD_MERGE".to_owned(),
             at: NOON,
             outcome: HandedOff::Queued,
@@ -472,7 +510,7 @@ fn a_head_moved_a_role_lost_or_a_cancel_since_the_queue_s_read_hands_nothing_ove
             answer(200, &json!([labeled()])),
             answer(
                 200,
-                &json!([labeled(), { "event": "unlabeled", "actor": { "login": "x", "id": 3 },
+                &json!([labeled(), { "id": 502, "event": "unlabeled", "actor": { "login": "x", "id": 3 },
                 "created_at": "2026-11-01T11:30:00Z", "label": { "name": "herald:merge" } }]),
             ),
         ],
@@ -614,7 +652,7 @@ fn kept(store: &Failing, outcome: HandedOff) {
         seen_at: NOON,
         hand_off: Some(HandOff {
             head: HEAD.to_owned(),
-            base: "b1".to_owned(),
+            base: BASE.to_owned(),
             credential: "HERALD_MERGE".to_owned(),
             at: NOON,
             outcome,
@@ -690,10 +728,7 @@ fn a_queue_the_server_runs_or_without_a_forge_queue_takes_no_step() {
     );
     assert!(!forge.lines().contains(&GRAPHQL.to_owned()));
     assert_eq!(record(&store), None);
-    let queueless = scripted().answering(
-        "GET https://api.github.com/repos/o/r/rules/branches/main?per_page=100&page=1",
-        &[answer(200, &json!([]))],
-    );
+    let queueless = scripted().ruled(&json!([]));
     let store = healthy();
     let nexts = run("", (&store, &queueless, &the_secrets()), true);
     assert!(
@@ -891,10 +926,13 @@ fn a_gesture_the_forge_names_no_id_for_is_never_handed_over() {
         "created_at": "2026-11-01T11:00:00Z", "label": { "name": "herald:merge" } });
     let forge = scripted().answering(EVENTS, &[answer(200, &json!([unnamed]))]);
     let store = healthy();
-    assert_eq!(
-        run("", (&store, &forge, &the_secrets()), true),
-        [Next::Took(Took::Refused(UNNAMED.to_owned()))]
+    let read = run_read(
+        QUEUE,
+        (&store, &forge, &the_secrets()),
+        (true, Budget::UNBOUNDED),
     );
+    assert!(matches!(read.found, Found::Unread(Some(_))), "{read:?}");
+    assert_eq!(record(&store), None);
     assert!(!forge.lines().contains(&GRAPHQL.to_owned()));
 }
 
@@ -939,11 +977,11 @@ fn an_entry_not_due_passes_by_the_hand_off_untouched() {
     draft["draft"] = json!(true);
     let forge = scripted()
         .answering(
-            "GET https://api.github.com/repos/o/r/pulls?state=open&base=main&per_page=100&page=1",
+            "GET https://api.github.com/repos/o/r/pulls?state=open&base=main&sort=updated&direction=desc&per_page=100",
             &[answer(200, &json!([pull(HEAD, &["herald:merge"]), draft]))],
         )
         .answering(
-            "GET https://api.github.com/repos/o/r/issues/8/events?per_page=100&page=1",
+            "GET https://api.github.com/repos/o/r/issues/8/events?per_page=100",
             &[answer(200, &json!([label("labeled", 801, "11:30")]))],
         );
     let store = healthy();

@@ -25,9 +25,14 @@ pub(super) fn writer(forge: Forge, api: Option<&str>) -> ForgeMergeWriter {
         api: api.map(ToOwned::to_owned),
         ..SourceOptions::default()
     };
+    writer_of(forge, &options)
+}
+
+fn writer_of(forge: Forge, options: &SourceOptions) -> ForgeMergeWriter {
     ForgeMergeWriter {
-        origin: Origin::new(forge, &options, "o/r"),
+        origin: Origin::new(forge, options, "o/r"),
         token: Token::Named(Secret::named("HERALD_MERGE", write_value())),
+        graphql: crate::graphql::graphql_of(forge, options),
     }
 }
 
@@ -41,7 +46,7 @@ pub(super) fn entered(id: Option<&str>) -> Entered {
         draft: false,
         head: HEAD.to_owned(),
         gesture: Gesture {
-            id: Some(70),
+            id: 70,
             by: "w".to_owned(),
             at: Timestamp::UNIX_EPOCH,
             head: Some(HEAD.to_owned()),
@@ -275,7 +280,7 @@ fn taken(id: Option<&str>) -> TakenBack {
         id: id.map(ToOwned::to_owned),
         gestures: Vec::new(),
         cancels: vec![herald_kinds::Marked {
-            id: Some(80),
+            id: 80,
             by: "m".to_owned(),
             at,
             entered_by: herald_core::merging::EnteredBy::Label,
@@ -316,6 +321,27 @@ fn github_is_asked_to_dequeue_the_pull_request_by_its_node_id_with_the_write_cre
         assert_eq!(request.url.expose().as_str(), endpoint);
         assert_eq!(bearer(request), [format!("Bearer {}", write_value())]);
         assert_eq!(http.bodies()[0]["variables"], json!({ "id": "PR_7" }));
+    }
+}
+
+#[test]
+fn a_hand_off_and_its_undoing_are_asked_at_the_graphql_endpoint_the_operator_gives() {
+    let endpoint = "https://ghe.example/queue/graphql";
+    let options = SourceOptions {
+        api: Some("https://ghe.example/api/v3".to_owned()),
+        graphql: Some(endpoint.to_owned()),
+        ..SourceOptions::default()
+    };
+    let writer = writer_of(Forge::GitHub, &options);
+    let queued =
+        json!({ "data": { "enqueuePullRequest": { "mergeQueueEntry": { "id": "MQE_1" } } } });
+    let (handing, handed) = handed(&writer, vec![answer(200, &queued)]);
+    let out = json!({ "data": { "dequeuePullRequest": { "mergeQueueEntry": { "id": "MQE_1" } } } });
+    let (taking, took) = took_out(&writer, vec![answer(200, &out)]);
+    assert_eq!(handed.unwrap(), Answered::Done);
+    assert_eq!(took.unwrap(), Answered::Done);
+    for http in [handing, taking] {
+        assert_eq!(http.requests()[0].url.expose().as_str(), endpoint);
     }
 }
 

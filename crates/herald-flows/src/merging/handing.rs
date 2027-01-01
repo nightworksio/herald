@@ -30,10 +30,6 @@ pub const GONE: &str = "read again right before the step, it is no longer open i
 /// Why a pull request is not handed over where another gesture stands now.
 pub const REGESTURED: &str = "read again right before the step, the gesture standing on it is another one, so nothing was handed over; the next run reads it afresh";
 
-/// Why a pull request is not handed over where the forge named no id for
-/// its gesture.
-pub const UNNAMED: &str = "the forge named no id for the gesture, so herald can keep no record of it and hands nothing over";
-
 /// Why a pull request is not handed over where reading it again was not
 /// whole.
 pub const UNREAD_AGAIN: &str = "read again right before the step, what decides whether it stands was not read whole, so nothing was handed over";
@@ -244,11 +240,8 @@ async fn handed_off<S: Store, C: Clock, G: Signer, H: Http, A: Actions>(
         return refused;
     }
     let now = ports.clock.now();
-    let Some(key) = gesture_key(queue, &fresh) else {
-        return Took::Refused(UNNAMED.to_owned());
-    };
     let mut record = kept.as_ref().map_or_else(
-        || first_record(key, named, &fresh, now),
+        || first_record(gesture_key(queue, &fresh), named, &fresh, now),
         |kept| kept.value.clone(),
     );
     let outcome = match reader.queued(http, fresh.number).await {

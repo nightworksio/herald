@@ -36,15 +36,13 @@ mod taking;
 pub(crate) use branch::unhanded;
 pub use branch::{BranchSaid, merge_branch};
 pub use flying::{FLOWN, UNCLAIMED};
-pub use handing::{
-    DRAFTED, GONE, RACED, REGESTURED, UNNAMED, UNREAD_AGAIN, UNRECORDED_HEAD, UNROLED,
-};
+pub use handing::{DRAFTED, GONE, RACED, REGESTURED, UNREAD_AGAIN, UNRECORDED_HEAD, UNROLED};
 pub(crate) use left::with_left;
 pub use owning::{Acted, METHODS_UNREAD, OWN_DRAFTED, OWN_REGESTURED, OWN_UNSAID, UNDUE, allowed};
 pub use ruling::{RULES_RACED, Ruled, UNDRAWN};
 pub use taking::{
-    RACED_OUT, RECANCELLED, UNHANDED, UNMATCHED_OUT, UNNAMED_CANCEL, UNREAD_CANCEL, UNROLED_CANCEL,
-    UNSAID_ROLE, UNTAKEN,
+    RACED_OUT, RECANCELLED, UNHANDED, UNMATCHED_OUT, UNREAD_CANCEL, UNROLED_CANCEL, UNSAID_ROLE,
+    UNTAKEN,
 };
 
 /// Why a queue without a method does not start.
@@ -405,16 +403,15 @@ fn named<'c>(config: &'c Config, name: Option<&str>) -> Result<Vec<&'c str>, Sto
     }
 }
 
-/// The key of the record of `entered`'s gesture in `queue`; none where
-/// the forge named no id for the gesture, which then takes no step.
-fn gesture_key(queue: &MergeQueue, entered: &Entered) -> Option<GestureKey> {
-    Some(GestureKey {
+/// The key of the record of `entered`'s gesture in `queue`.
+fn gesture_key(queue: &MergeQueue, entered: &Entered) -> GestureKey {
+    GestureKey {
         api: queue.forge.api.clone(),
         repository: queue.forge.repository.clone(),
         number: entered.number,
-        gesture: entered.gesture.id?,
+        gesture: entered.gesture.id,
         made: entered.gesture.entered_by.made(),
-    })
+    }
 }
 
 /// The record of `entered`'s gesture in the queue `named` as `keeping`
@@ -434,9 +431,7 @@ async fn seen<A: Actions>(
     entered: &Entered,
     now: Timestamp,
 ) -> Result<(Option<Versioned<GestureRecord>>, Option<String>), &'static str> {
-    let Some(key) = gesture_key(queue, entered) else {
-        return Ok((None, None));
-    };
+    let key = gesture_key(queue, entered);
     let store = &keeping.store;
     Ok(match store.gesture(&key).await {
         Ok(Some(kept))

@@ -19,7 +19,7 @@ use serde_json::json;
 
 use super::{
     EVENTS, Forge, GITHUB_API, GRAPHQL, PERMISSION, PULL, QUEUE, QUEUED, answer, labeled, pull,
-    queued, record, scripted, the_secrets, writer,
+    queued, record, repository, scripted, the_secrets, writer,
 };
 use crate::harness::{Failing, NOON, config, healthy, secrets};
 use crate::merging::handed::{HEAD, NEW_HEAD};
@@ -152,7 +152,7 @@ fn the_server_reads_again_right_before_the_step_and_hands_nothing_over_that_move
             answer(200, &json!([labeled()])),
             answer(
                 200,
-                &json!([labeled(), { "event": "unlabeled", "actor": { "login": "x", "id": 3 },
+                &json!([labeled(), { "id": 502, "event": "unlabeled", "actor": { "login": "x", "id": 3 },
                 "created_at": "2026-11-01T11:30:00Z", "label": { "name": "herald:merge" } }]),
             ),
         ],
@@ -235,7 +235,7 @@ fn the_server_steps_only_its_own_queues_and_those_of_the_source_that_woke_it() {
 fn the_server_steps_a_private_repository_s_queue_and_says_only_how_many() {
     let private = scripted().answering(
         "GET https://api.github.com/repos/o/r",
-        &[answer(200, &json!({ "private": true }))],
+        &[answer(200, &repository(&json!({ "private": true })))],
     );
     let store = healthy();
     let (read, _) = serve(

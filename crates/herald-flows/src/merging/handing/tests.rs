@@ -39,12 +39,10 @@ fn every_input_read_again_right_before_the_step_must_still_stand_at_the_head_han
         ),
         Some(refused(REGESTURED))
     );
-    for id in [None, Some(71)] {
-        assert_eq!(
-            checked(|fresh| fresh.gesture.id = id, Vouches::Gesture, None),
-            Some(refused(REGESTURED))
-        );
-    }
+    assert_eq!(
+        checked(|fresh| fresh.gesture.id = 71, Vouches::Gesture, None),
+        Some(refused(REGESTURED))
+    );
     assert_eq!(
         checked(
             |fresh| fresh.gesture.at += SignedDuration::from_secs(1),

@@ -17,7 +17,7 @@ fn judged(next: Next, role: Option<Permission>) -> Judged {
             draft: false,
             head: "h1".to_owned(),
             gesture: Gesture {
-                id: Some(70),
+                id: 70,
                 by: "w".to_owned(),
                 at: "2026-01-01T00:10:00Z".parse().unwrap(),
                 head: Some("h1".to_owned()),
@@ -196,7 +196,7 @@ fn a_queue_with_nothing_to_show_says_why() {
 
 fn cancel(next: Undo, (by, role): (&str, Option<Permission>)) -> Cancel {
     let marked = Marked {
-        id: Some(12),
+        id: 12,
         by: by.to_owned(),
         at: "2026-01-01T00:12:00Z".parse().unwrap(),
         entered_by: herald_core::merging::EnteredBy::Label,

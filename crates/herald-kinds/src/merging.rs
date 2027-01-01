@@ -155,9 +155,9 @@ pub struct Queued {
 /// A gesture that queued a pull request, as the forge records it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Gesture {
-    /// The forge's id of the label event or comment it is, where the forge
-    /// names one: no two gestures share it.
-    pub id: Option<u64>,
+    /// The forge's id of the label event or comment it is: no two gestures
+    /// share it.
+    pub id: u64,
     /// Who made it, as the forge records its actor.
     pub by: String,
     /// When the forge recorded it.
@@ -435,7 +435,7 @@ pub enum Done {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Marked {
     /// The forge's id of the label event or comment.
-    pub id: Option<u64>,
+    pub id: u64,
     /// Who made it, as the forge records its actor; empty where the forge
     /// names none, as for a deleted account.
     pub by: String,

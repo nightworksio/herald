@@ -3,6 +3,10 @@ use herald_testing::ScriptedHttp;
 use lunarlight_http::{Headers, Response};
 use serde_json::{Value, json};
 
+use self::whole::{
+    B1, H1, H2, H3, H4, H7, hub_comment, hub_event, hub_label, hub_pull, hub_user, lab_merge,
+    lab_user, with,
+};
 use super::*;
 use crate::SourceOptions;
 
@@ -109,7 +113,7 @@ pub(super) fn chat_mark(
         into,
         by: by.to_owned(),
         at: at(minute),
-        head: Some("h2".to_owned()),
+        head: Some(H2.to_owned()),
         destination: "team".to_owned(),
         user: "U1".to_owned(),
     }
@@ -142,27 +146,25 @@ pub(super) fn approved_by(
     approved_within(forge, answers, (least, SKEW))
 }
 
+/// The pull request 1 on `h2`, as `forge` answers it.
+fn opened(forge: Forge) -> Opened {
+    let body = match forge {
+        Forge::GitLab => lab_merge(1, H2),
+        Forge::GitHub | Forge::Forgejo => hub_pull(1, H2),
+    };
+    let http = ScriptedHttp::new(vec![ok(&body)]);
+    pollster::block_on(reader(forge).opened_one(&http, ("main", 1)))
+        .unwrap()
+        .unwrap()
+}
+
 pub(super) fn approved_within(
     forge: Forge,
     answers: Vec<Response>,
     asked: (Permission, SignedDuration),
 ) -> Result<(bool, bool), Unpolled> {
     let http = ScriptedHttp::new(answers);
-    let pull = Opened {
-        number: 1,
-        title: String::new(),
-        body: String::new(),
-        url: "u1".to_owned(),
-        id: None,
-        draft: false,
-        head: "h2".to_owned(),
-        author: Some("author".to_owned()),
-        bot: None,
-        forked: None,
-        labels: Vec::new(),
-        head_repository: None,
-        head_branch: None,
-    };
+    let pull = opened(forge);
     pollster::block_on(reader(forge).approved(&http, &pull, asked, &mut BTreeMap::new()))
 }
 
@@ -199,7 +201,7 @@ pub(super) fn entry(head: &str) -> Entered {
         draft: false,
         head: head.to_owned(),
         gesture: Gesture {
-            id: Some(70),
+            id: 70,
             by: "w".to_owned(),
             at: at(10),
             head: Some(head.to_owned()),
@@ -216,7 +218,7 @@ pub(super) fn entry(head: &str) -> Entered {
 pub(super) fn base(required: &[&str], whole: bool) -> Branched {
     Branched {
         visibility: herald_core::Visibility::Public,
-        head: "b1".to_owned(),
+        head: B1.to_owned(),
         required: required.iter().map(|name| (*name).to_owned()).collect(),
         queue: Some(false),
         queued: herald_kinds::Queued::default(),
@@ -244,7 +246,7 @@ fn actor(login: &str) -> Actor {
 
 fn mark(login: &str, minute: u32, into: bool) -> Mark {
     Mark {
-        id: Some(u64::from(minute)),
+        id: u64::from(minute),
         by: actor(login),
         at: at(minute),
         into,
@@ -279,37 +281,34 @@ fn the_head_then_is_the_head_now_or_the_one_the_first_later_push_moved_from() {
         at: at(minute),
         before: Some(before.to_owned()),
     };
-    let pushes = vec![push(5, "h1"), push(20, "h3"), push(15, "h2")];
+    let pushes = vec![push(5, H1), push(20, H3), push(15, H2)];
     assert_eq!(
-        head_then(&(pushes.clone(), true), (at(10), SKEW), "h4"),
-        Some("h2".to_owned())
+        head_then(&(pushes.clone(), true), (at(10), SKEW), H4),
+        Some(H2.to_owned())
     );
     assert_eq!(
-        head_then(&(pushes.clone(), true), (at(15), SKEW), "h4"),
-        Some("h2".to_owned())
+        head_then(&(pushes.clone(), true), (at(15), SKEW), H4),
+        Some(H2.to_owned())
     );
     assert_eq!(
-        head_then(&(pushes.clone(), true), (at(30), SKEW), "h4"),
-        Some("h4".to_owned())
+        head_then(&(pushes.clone(), true), (at(30), SKEW), H4),
+        Some(H4.to_owned())
     );
     assert_eq!(
-        head_then(&(pushes.clone(), false), (at(10), SKEW), "h4"),
-        Some("h2".to_owned())
+        head_then(&(pushes.clone(), false), (at(10), SKEW), H4),
+        Some(H2.to_owned())
     );
-    assert_eq!(head_then(&(pushes, false), (at(1), SKEW), "h4"), None);
+    assert_eq!(head_then(&(pushes, false), (at(1), SKEW), H4), None);
     assert_eq!(
-        head_then(&(Vec::new(), true), (at(1), SKEW), "h4"),
-        Some("h4".to_owned())
+        head_then(&(Vec::new(), true), (at(1), SKEW), H4),
+        Some(H4.to_owned())
     );
-    assert_eq!(head_then(&(Vec::new(), false), (at(1), SKEW), "h4"), None);
+    assert_eq!(head_then(&(Vec::new(), false), (at(1), SKEW), H4), None);
     let unsaid = vec![Push {
         at: at(20),
         before: None,
     }];
-    assert_eq!(
-        head_then(&(unsaid.clone(), true), (at(10), SKEW), "h4"),
-        None
-    );
+    assert_eq!(head_then(&(unsaid.clone(), true), (at(10), SKEW), H4), None);
     assert_eq!(arrived(&unsaid), Some(at(20)));
     assert_eq!(arrived(&[]), None);
 }
@@ -320,44 +319,44 @@ fn a_push_stamped_within_the_skew_before_a_gesture_counts_as_after_it() {
         vec![
             Push {
                 at: at(1),
-                before: Some("h1".to_owned()),
+                before: Some(H1.to_owned()),
             },
             Push {
                 at: at(10),
-                before: Some("h2".to_owned()),
+                before: Some(H2.to_owned()),
             },
         ],
         true,
     );
     let skew = SignedDuration::from_secs(5);
-    let then = |second| head_then(&pushes, (at_second(10, second), skew), "h3");
-    assert_eq!(then(3), Some("h2".to_owned()));
-    assert_eq!(then(5), Some("h2".to_owned()));
-    assert_eq!(then(6), Some("h3".to_owned()));
+    let then = |second| head_then(&pushes, (at_second(10, second), skew), H3);
+    assert_eq!(then(3), Some(H2.to_owned()));
+    assert_eq!(then(5), Some(H2.to_owned()));
+    assert_eq!(then(6), Some(H3.to_owned()));
     assert_eq!(
         head_then(
             &pushes,
             (at_second(10, 6), SignedDuration::from_secs(10)),
-            "h3"
+            H3
         ),
-        Some("h2".to_owned())
+        Some(H2.to_owned())
     );
     assert_eq!(
-        head_then(&pushes, (Timestamp::MIN, skew), "h3"),
-        Some("h1".to_owned())
+        head_then(&pushes, (Timestamp::MIN, skew), H3),
+        Some(H1.to_owned())
     );
     let listed = (pushes.0[1..].to_vec(), false);
-    assert_eq!(head_then(&listed, (at_second(10, 5), skew), "h3"), None);
+    assert_eq!(head_then(&listed, (at_second(10, 5), skew), H3), None);
     assert_eq!(
-        head_then(&listed, (at_second(10, 6), skew), "h3"),
-        Some("h3".to_owned())
+        head_then(&listed, (at_second(10, 6), skew), H3),
+        Some(H3.to_owned())
     );
 }
 
 #[test]
 fn an_edited_comment_is_no_gesture_but_still_a_cancel() {
     let said = |body: &str, edited| Said {
-        id: Some(1),
+        id: 1,
         by: actor("w"),
         at: at(1),
         body: body.to_owned(),
@@ -390,7 +389,7 @@ fn a_refused_read_names_the_credential_a_merge_queue_reads_with() {
 
 #[test]
 fn more_open_pull_requests_than_herald_reads_stop_the_read() {
-    let pull = |index: usize| json!({"iid": index, "web_url": "u", "sha": "h", "labels": []});
+    let pull = |index: usize| lab_merge(index as u64, H1);
     let error = entered(Forge::GitLab, pages(5, 100, pull), &Enter::default()).unwrap_err();
     assert_eq!(
         error.into_reason(),
@@ -400,7 +399,7 @@ fn more_open_pull_requests_than_herald_reads_stop_the_read() {
 
 #[test]
 fn more_pull_requests_that_may_hold_a_gesture_than_herald_reads_stop_the_read() {
-    let pull = |index: usize| json!({"iid": index, "web_url": "u", "sha": "h", "labels": []});
+    let pull = |index: usize| lab_merge(index as u64, H1);
     let error = entered(
         Forge::GitLab,
         pages(1, 51, pull),
@@ -432,16 +431,16 @@ fn review(login: &str, commit: &str, approves: Option<bool>) -> Review {
 #[test]
 fn each_reviewer_s_last_verdict_alone_approves_the_head() {
     let reviews = vec![
-        review("a", "h2", Some(true)),
-        review("b", "h1", Some(true)),
-        review("c", "h2", Some(true)),
-        review("c", "h2", Some(false)),
-        review("d", "h2", Some(false)),
-        review("d", "h2", Some(true)),
-        review("e", "h2", Some(true)),
-        review("e", "h2", None),
+        review("a", H2, Some(true)),
+        review("b", H1, Some(true)),
+        review("c", H2, Some(true)),
+        review("c", H2, Some(false)),
+        review("d", H2, Some(false)),
+        review("d", H2, Some(true)),
+        review("e", H2, Some(true)),
+        review("e", H2, None),
     ];
-    let logins: Vec<String> = approving(reviews, "h2")
+    let logins: Vec<String> = approving(reviews, H2)
         .into_iter()
         .map(|by| by.login)
         .collect();
@@ -501,7 +500,7 @@ fn a_forge_source_reads_a_merge_queue_s_repository_on_its_own_forge() {
 
 #[test]
 fn as_many_pull_requests_that_may_hold_a_gesture_as_herald_reads_are_read() {
-    let pull = |index: usize| json!({"iid": index, "web_url": "u", "sha": "h", "labels": []});
+    let pull = |index: usize| lab_merge(index as u64, H1);
     let mut answers = vec![ok(&Value::Array((0..MOST_ENTERED).map(pull).collect()))];
     answers.extend((0..MOST_ENTERED).map(|_| ok(&json!([]))));
     let read = entered(Forge::GitLab, answers, &Enter::Comment("/merge".to_owned()));
@@ -528,12 +527,13 @@ fn one(
 }
 
 fn github_pull(state: &str, base: &str, labels: &[&str]) -> Value {
-    json!({
-        "number": 7, "html_url": "https://github.com/o/r/pull/7", "node_id": "PR_7",
-        "state": state, "draft": false, "base": { "ref": base },
-        "head": { "sha": "h7" }, "user": { "login": "author" },
-        "labels": labels.iter().map(|name| json!({ "name": name })).collect::<Vec<_>>()
-    })
+    with(
+        hub_pull(7, H7),
+        &json!({
+            "state": state, "base": { "ref": base, "sha": B1 },
+            "labels": labels.iter().map(|name| hub_label(name)).collect::<Vec<_>>()
+        }),
+    )
 }
 
 #[test]
@@ -544,7 +544,7 @@ fn a_pull_request_read_again_on_its_own_stands_only_open_into_the_branch_with_it
         (github_pull("open", "dev", &[LABEL]), "into another branch"),
         (github_pull("open", "main", &[]), "without the label"),
         (
-            json!({ "number": 7, "html_url": "u", "head": { "sha": "h7" } }),
+            with(hub_pull(7, H7), &json!({ "base": null })),
             "without a base",
         ),
     ] {
@@ -556,8 +556,7 @@ fn a_pull_request_read_again_on_its_own_stands_only_open_into_the_branch_with_it
     assert_eq!(gone.unwrap(), None);
     let (_, failed) = one(Forge::GitHub, vec![refused(403)], &label);
     assert!(failed.is_err());
-    let events = json!([{ "event": "labeled", "actor": { "login": "w", "id": 2 },
-        "created_at": stamp(10), "label": { "name": LABEL } }]);
+    let events = json!([hub_event("labeled", &hub_user("w", 2), 10)]);
     let permission = json!({ "user": { "permissions": { "push": true } } });
     let (http, entry) = one(
         Forge::GitHub,
@@ -565,6 +564,7 @@ fn a_pull_request_read_again_on_its_own_stands_only_open_into_the_branch_with_it
             ok(&github_pull("open", "main", &[LABEL])),
             ok(&events),
             ok(&permission),
+            ok(&json!([])),
         ],
         &label,
     );
@@ -577,7 +577,7 @@ fn a_pull_request_read_again_on_its_own_stands_only_open_into_the_branch_with_it
             entry.gesture.by.as_str(),
             entry.gesture.role
         ),
-        (7, Some("PR_7"), "h7", "w", Some(Permission::Write))
+        (7, Some("PR_7"), H7, "w", Some(Permission::Write))
     );
     assert_eq!(
         http.asked()
@@ -586,8 +586,9 @@ fn a_pull_request_read_again_on_its_own_stands_only_open_into_the_branch_with_it
             .collect::<Vec<_>>(),
         [
             "https://api.github.com/repos/o/r/pulls/7",
-            "https://api.github.com/repos/o/r/issues/7/events?per_page=100&page=1",
+            "https://api.github.com/repos/o/r/issues/7/events?per_page=100",
             "https://api.github.com/repos/o/r/collaborators/w/permission",
+            "https://api.github.com/repos/o/r/activity?ref=refs%2Fheads%2Ffeature&direction=desc&per_page=100",
         ]
     );
     let (_, ungestured) = one(
@@ -601,21 +602,24 @@ fn a_pull_request_read_again_on_its_own_stands_only_open_into_the_branch_with_it
 #[test]
 fn a_merge_request_and_a_forgejo_pull_request_read_again_stand_only_open_into_the_branch() {
     let comment = Enter::Comment("/merge".to_owned());
-    let merge = |state: &str, target: &str| json!({ "iid": 7, "web_url": "u", "sha": "h7", "state": state, "target_branch": target });
+    let merge = |state: &str, target: Value| {
+        with(
+            lab_merge(7, H7),
+            &json!({ "state": state, "target_branch": target }),
+        )
+    };
     for (body, stands) in [
-        (merge("opened", "main"), true),
-        (merge("merged", "main"), false),
-        (merge("opened", "dev"), false),
-        (
-            json!({ "iid": 7, "web_url": "u", "sha": "h7", "state": "opened" }),
-            false,
-        ),
+        (merge("opened", json!("main")), true),
+        (merge("locked", json!("main")), false),
+        (merge("merged", json!("main")), false),
+        (merge("opened", json!("dev")), false),
+        (merge("opened", Value::Null), false),
     ] {
         let (http, entry) = one(Forge::GitLab, vec![ok(&body), ok(&json!([]))], &comment);
         assert_eq!(entry.unwrap(), None);
         assert_eq!(http.requests().len(), if stands { 2 } else { 1 }, "{body}");
     }
-    let pull = |state: &str, base: &str| json!({ "number": 7, "html_url": "u", "state": state, "head": { "sha": "h7" }, "base": { "ref": base } });
+    let pull = |state: &str, base: &str| github_pull(state, base, &[]);
     for (body, stands) in [
         (pull("open", "main"), true),
         (pull("closed", "main"), false),
@@ -625,6 +629,14 @@ fn a_merge_request_and_a_forgejo_pull_request_read_again_stand_only_open_into_th
         assert_eq!(entry.unwrap(), None);
         assert_eq!(http.requests().len(), if stands { 2 } else { 1 }, "{body}");
     }
+}
+
+/// The car of the merge request `iid` on its merge train.
+fn car(iid: u64) -> Value {
+    json!({
+        "id": 1, "merge_request": { "id": 1000 + iid, "iid": iid, "web_url": "https://gitlab.com/o/r/-/merge_requests/7" },
+        "user": lab_user("w", 2), "status": "fresh", "created_at": stamp(1), "target_branch": "main"
+    })
 }
 
 fn queued(forge: Forge, answers: Vec<Response>) -> (ScriptedHttp, Result<bool, Unpolled>) {
@@ -639,6 +651,7 @@ fn whether_a_pull_request_is_in_the_forge_s_queue_is_read_back_from_the_forge() 
     let (http, yes) = queued(Forge::GitHub, vec![ok(&github(json!(true)))]);
     assert!(yes.unwrap());
     let request = &http.requests()[0];
+    assert!(request.repeats());
     assert_eq!(
         request.url.expose().as_str(),
         "https://api.github.com/graphql"
@@ -661,13 +674,18 @@ fn whether_a_pull_request_is_in_the_forge_s_queue_is_read_back_from_the_forge() 
             "{unsaid}"
         );
     }
-    let (http, carried) = queued(Forge::GitLab, vec![ok(&json!({ "id": 1 }))]);
+    let (http, carried) = queued(Forge::GitLab, vec![ok(&car(7))]);
     assert!(carried.unwrap());
     assert_eq!(
         http.asked()[0].0,
         "https://gitlab.com/api/v4/projects/o%2Fr/merge_trains/merge_requests/7"
     );
-    let merge = |set: bool| json!({ "iid": 7, "web_url": "u", "sha": "h7", "merge_when_pipeline_succeeds": set });
+    let merge = |set: bool| {
+        with(
+            lab_merge(7, H7),
+            &json!({ "merge_when_pipeline_succeeds": set }),
+        )
+    };
     let (http, set) = queued(Forge::GitLab, vec![refused(404), ok(&merge(true))]);
     assert!(set.unwrap());
     assert_eq!(
@@ -703,10 +721,40 @@ fn a_repository_named_without_its_owner_cannot_be_read_back_from_github_s_merge_
     let http = ScriptedHttp::new(Vec::new());
     let queued = pollster::block_on(unowned.queued(&http, 7));
     assert!(
-        matches!(queued, Err(Unpolled::Unreadable(ref why)) if why == "r names no owner"),
+        matches!(queued, Err(Unpolled::Unreadable(ref why)) if why == "the repository could not be read: it names nothing the forge has; check the names and ids the config gives"),
         "{queued:?}"
     );
     assert_eq!(http.requests().len(), 0);
 }
 
+#[test]
+fn a_pull_request_the_forge_lists_twice_is_read_once_and_one_without_its_head_is_refused() {
+    let comment = Enter::Comment("/merge".to_owned());
+    let twice = json!([lab_merge(7, H7), lab_merge(7, H7)]);
+    let http = ScriptedHttp::new(vec![ok(&twice)]);
+    let opened = pollster::block_on(reader(Forge::GitLab).opened(&http, "main")).unwrap();
+    assert_eq!(opened.len(), 1);
+    let headless = json!([with(lab_merge(7, H7), &json!({ "sha": null }))]);
+    let error = entered(Forge::GitLab, vec![ok(&headless)], &comment).unwrap_err();
+    assert_eq!(
+        error.into_reason(),
+        "the forge found no head of the pull request"
+    );
+}
+
+#[test]
+fn a_comment_the_forge_names_no_change_of_queues_nothing() {
+    let comment = with(
+        hub_comment(&hub_user("w", 2), "/merge", 10),
+        &json!({ "updated_at": null }),
+    );
+    let read = entered(
+        Forge::GitHub,
+        vec![ok(&json!([hub_pull(1, H1)])), ok(&json!([comment]))],
+        &Enter::Comment("/merge".to_owned()),
+    );
+    assert_eq!(read.unwrap(), []);
+}
+
 mod taken;
+pub(super) mod whole;

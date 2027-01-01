@@ -393,7 +393,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         ],
     },
     Permit {
-        feature: "read the label events, notes, versions, branches, commit statuses and members a merge queue proves merge requests with",
+        feature: "read the label events, notes, versions, branches, commits, commit statuses and members a merge queue proves merge requests with",
         platform_permission: &[
             "`read_api` or `api`; the Reporter role or above for commit statuses",
         ],
@@ -402,6 +402,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.gitlab.com/api/merge_requests/#retrieve-merge-request-diff-versions",
             "https://docs.gitlab.com/api/notes/#list-all-merge-request-notes",
             "https://docs.gitlab.com/api/branches/#retrieve-a-repository-branch",
+            "https://docs.gitlab.com/api/commits/",
             "https://docs.gitlab.com/user/permissions/#project-repositories",
             "https://docs.gitlab.com/api/project_members/#retrieve-a-member-of-a-project",
             SCOPES,
@@ -419,6 +420,7 @@ pub(crate) const PERMITS: &[Permit] = &[
                 "/api/v4/projects/{}/merge_requests/{}/versions",
             ),
             call(Method::Get, "/api/v4/projects/{}/repository/branches/{}"),
+            call(Method::Get, "/api/v4/projects/{}/repository/commits/{}"),
             call(
                 Method::Get,
                 "/api/v4/projects/{}/repository/commits/{}/statuses",

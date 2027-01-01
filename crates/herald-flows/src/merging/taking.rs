@@ -41,9 +41,6 @@ const RULE_LOST: &str = "rule_lost";
 /// whole.
 pub const UNREAD_CANCEL: &str = "what decides whether it is taken out of the forge's queue was not read whole, so herald did not take it out";
 
-/// Why a cancel is not carried out where the forge named no id for it.
-pub const UNNAMED_CANCEL: &str = "the forge named no id for the cancel, so herald can keep no record of it and did not take it out of the forge's queue";
-
 /// Why a cancel is not carried out where its maker holds no role at or
 /// above the queue's least now.
 pub const UNROLED_CANCEL: &str = "the person who took it back does not hold the queue's least role now, so herald did not take it out of the forge's queue; one who does may take it back again";
@@ -156,33 +153,24 @@ fn carried<'t>(
     if unruled && queue.rule_lost == RoleLost::Stay {
         return (Carried::Stays(RULE_LOST), None);
     }
-    let uncarried = match cancel {
-        Some(Marked {
-            id: Some(id),
-            by,
-            at,
-            ..
-        }) => {
-            let key = CancelKey {
-                id: *id,
-                by: by.clone(),
-                at: *at,
-            };
-            return (Carried::Out(Some(key)), cancel);
-        }
-        Some(_) => Some(UNNAMED_CANCEL),
-        None => newest.map(|_| UNROLED_CANCEL),
-    };
-    let shown = cancel.or(newest);
+    if let Some(Marked { id, by, at, .. }) = cancel {
+        let key = CancelKey {
+            id: *id,
+            by: by.clone(),
+            at: *at,
+        };
+        return (Carried::Out(Some(key)), cancel);
+    }
+    let uncarried = newest.map(|_| UNROLED_CANCEL);
     match holds(taken, handed) {
         Some(Holds::Role(role)) if role >= queue.least => {
-            (uncarried.map_or(Carried::Stands, Carried::Kept), shown)
+            (uncarried.map_or(Carried::Stands, Carried::Kept), newest)
         }
         Some(Holds::Role(_) | Holds::Nothing) if queue.role_lost == RoleLost::Stay => {
             (Carried::Stays(ROLE_LOST), None)
         }
         Some(Holds::Role(_) | Holds::Nothing) => (Carried::Out(None), None),
-        Some(Holds::Unsaid) | None => (Carried::Kept(uncarried.unwrap_or(UNSAID_ROLE)), shown),
+        Some(Holds::Unsaid) | None => (Carried::Kept(uncarried.unwrap_or(UNSAID_ROLE)), newest),
     }
 }
 
@@ -202,7 +190,7 @@ fn made<'t>(taken: &'t TakenBack, record: &GestureRecord) -> Option<Anchor<'t>> 
         .gestures
         .iter()
         .enumerate()
-        .find(|(_, gesture)| gesture.id == Some(record.key.gesture) && gesture.at == record.at)
+        .find(|(_, gesture)| gesture.id == record.key.gesture && gesture.at == record.at)
         .map(|found| anchored(taken, found))
 }
 
@@ -235,14 +223,11 @@ async fn handed<'t, A: Actions>(
 ) -> Result<Option<(Anchor<'t>, Versioned<GestureRecord>)>, String> {
     let Some(store) = store else { return Ok(None) };
     for (at, gesture) in taken.gestures.iter().enumerate() {
-        let Some(id) = gesture.id else {
-            continue;
-        };
         let key = GestureKey {
             api: queue.forge.api.clone(),
             repository: queue.forge.repository.clone(),
             number: taken.number,
-            gesture: id,
+            gesture: gesture.id,
             made: gesture.entered_by.made(),
         };
         let kept = store.gesture(&key).await.map_err(|error| {

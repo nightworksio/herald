@@ -11,12 +11,12 @@ use super::{
     run_config, the_secrets,
 };
 use crate::harness::{Failing, healthy};
-use crate::merging::handed::{HEAD, PUSHED_OVER};
+use crate::merging::handed::{BASE, HEAD, PUSHED_OVER};
 
 const RETRIES: &str = "retries = { checks = [\"ci\"], times = 1 }\n";
-const RUNS: &str = "GET https://api.github.com/repos/o/r/actions/runs?head_sha=7777777777777777777777777777777777777777&status=failure&per_page=5";
+const RUNS: &str = "GET https://api.github.com/repos/o/r/actions/runs?per_page=5&status=failure&head_sha=7777777777777777777777777777777777777777";
 const JOBS: &str =
-    "GET https://api.github.com/repos/o/r/actions/runs/42/jobs?filter=latest&per_page=100";
+    "GET https://api.github.com/repos/o/r/actions/runs/42/jobs?per_page=100&filter=latest";
 const RERUN: &str = "POST https://api.github.com/repos/o/r/actions/jobs/420/rerun";
 
 /// The check runs on `7777…`, each by its name and conclusion.
@@ -34,7 +34,7 @@ fn ran(conclusions: &[(&str, &str)]) -> Response {
 /// The failed runs on `7777…`: run 42 where `failed`, else none.
 fn failed_runs(failed: bool) -> Response {
     let runs = if failed {
-        json!([{ "id": 42, "html_url": "https://github.com/o/r/actions/runs/42" }])
+        json!([{ "id": 42, "status": "completed", "conclusion": "failure", "html_url": "https://github.com/o/r/actions/runs/42" }])
     } else {
         json!([])
     };
@@ -51,7 +51,7 @@ fn failing(rerun: &[Response]) -> Forge {
             JOBS,
             &[answer(
                 200,
-                &json!({ "jobs": [{ "id": 420, "name": "ci", "conclusion": "failure" }] }),
+                &json!({ "jobs": [{ "id": 420, "name": "ci", "status": "completed", "conclusion": "failure" }] }),
             )],
         )
         .answering(RERUN, rerun)
@@ -105,7 +105,7 @@ fn a_re_run_never_sent_is_sent_again_and_one_on_another_head_or_check_counts_not
     let step = |head: &str, check: &str, outcome| Step {
         kind: StepKind::Rerun,
         head: head.to_owned(),
-        base: "b1".to_owned(),
+        base: BASE.to_owned(),
         clean: true,
         made: None,
         check: Some(check.to_owned()),
@@ -223,11 +223,11 @@ fn a_write_app_mints_its_re_run_token_with_actions_write_alone() {
 fn jobs_of(run: u64) -> (String, Response) {
     (
         format!(
-            "GET https://api.github.com/repos/o/r/actions/runs/{run}/jobs?filter=latest&per_page=100"
+            "GET https://api.github.com/repos/o/r/actions/runs/{run}/jobs?per_page=100&filter=latest"
         ),
         answer(
             200,
-            &json!({ "jobs": [{ "id": run * 10, "name": "ci", "conclusion": "failure" }] }),
+            &json!({ "jobs": [{ "id": run * 10, "name": "ci", "status": "completed", "conclusion": "failure" }] }),
         ),
     )
 }
@@ -236,7 +236,7 @@ fn jobs_of(run: u64) -> (String, Response) {
 fn runs_of(runs: &[u64]) -> Response {
     let runs: Vec<Value> = runs
         .iter()
-        .map(|run| json!({ "id": run, "html_url": format!("https://github.com/o/r/actions/runs/{run}") }))
+        .map(|run| json!({ "id": run, "status": "completed", "conclusion": "failure", "html_url": format!("https://github.com/o/r/actions/runs/{run}") }))
         .collect();
     answer(200, &json!({ "workflow_runs": runs }))
 }
@@ -268,8 +268,8 @@ fn a_conflict_leaves_before_a_failed_check_is_re_run_and_no_write_credential_ref
     let forge = failing(&[answer(201, &json!({}))])
         .answering(PULL, &[dirty])
         .answering(
-            "GET https://api.github.com/repos/o/r/compare/b1...7777777777777777777777777777777777777777?per_page=1",
-            &[answer(200, &json!({ "behind_by": 1 }))],
+            "GET https://api.github.com/repos/o/r/compare/b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1...7777777777777777777777777777777777777777?per_page=1",
+            &[answer(200, &json!({ "ahead_by": 1, "behind_by": 1 }))],
         );
     assert_eq!(
         applied(RETRIES, (&store, &forge), true),

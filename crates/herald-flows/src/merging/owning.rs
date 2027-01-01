@@ -28,8 +28,8 @@ use super::left::told;
 use super::ruling;
 use super::taking::{after, holding, holds};
 use super::{
-    Flow, Found, GONE, Handing, Judged, Next, RACED, UNNAMED, UNREAD_AGAIN, again, asked,
-    first_record, gesture_key, version,
+    Flow, Found, GONE, Handing, Judged, Next, RACED, UNREAD_AGAIN, again, asked, first_record,
+    gesture_key, version,
 };
 use crate::Ports;
 use crate::applying::minted_with;
@@ -396,23 +396,17 @@ async fn settled<A: Actions>(
 }
 
 /// The record of `entered`'s gesture in the queue `named`, `kept` where
-/// one is, a new one first seen `now` where none is; none where the forge
-/// named no id for the gesture.
+/// one is, a new one first seen `now` where none is.
 fn record_of(
     (named, queue): (&str, &MergeQueue),
     entered: &Entered,
     kept: Option<&Versioned<GestureRecord>>,
     now: Timestamp,
-) -> Option<GestureRecord> {
-    if let Some(kept) = kept {
-        return Some(kept.value.clone());
-    }
-    Some(first_record(
-        gesture_key(queue, entered)?,
-        named,
-        entered,
-        now,
-    ))
+) -> GestureRecord {
+    kept.map_or_else(
+        || first_record(gesture_key(queue, entered), named, entered, now),
+        |kept| kept.value.clone(),
+    )
 }
 
 /// `entered`'s leaving for `left` as of `now` recorded in `store` over
@@ -424,9 +418,7 @@ async fn leaving<A: Actions>(
     (entered, kept): (&Entered, Option<&Versioned<GestureRecord>>),
     (left, now): (Left, Timestamp),
 ) -> Next {
-    let Some(mut record) = record_of(queued, entered, kept, now) else {
-        return Next::Verdict(Verdict::Leaves(left));
-    };
+    let mut record = record_of(queued, entered, kept, now);
     let leaving = Leaving { left, at: now };
     record.own.left = Some(leaving);
     match store.put_gesture(&record, version(kept)).await {
@@ -625,9 +617,7 @@ async fn step<S: Store, C: Clock, G: Signer, H: Http, A: Actions>(
             }
             Err(Err(why)) => return Next::Acted(Acted::Refused(why)),
         };
-    let Some(mut record) = record_of((named, queue), &fresh, kept, now) else {
-        return Next::Acted(Acted::Refused(UNNAMED.to_owned()));
-    };
+    let mut record = record_of((named, queue), &fresh, kept, now);
     record.own.steps.push(Step {
         kind,
         head: fresh.head.clone(),

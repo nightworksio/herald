@@ -4,10 +4,11 @@
 
 use herald_core::merging::Method;
 use herald_kinds::{Methods, Unpolled};
+use lunarlight_forge::State;
 use lunarlight_http::DynHttp;
-use serde::Deserialize;
 
-use super::{ForgeMergeReader, PULL};
+use super::ForgeMergeReader;
+use super::asking::PULL;
 use crate::Forge;
 
 /// What a commit read is named in a refusal.
@@ -16,87 +17,15 @@ const COMMIT: &str = "the commit herald's update made";
 /// What a repository's settings read is named in a refusal.
 const SETTINGS: &str = "the repository's merge settings";
 
-/// GitLab's state of a merged merge request.
-const MERGED: &str = "merged";
-
-/// GitLab's squash setting that allows no squash.
-const NEVER: &str = "never";
-
-#[derive(Deserialize)]
-struct Pull {
-    #[serde(default)]
-    merged: bool,
-    #[serde(default)]
-    state: String,
-}
-
-#[derive(Deserialize)]
-struct Parent {
-    sha: String,
-}
-
-#[derive(Deserialize)]
-struct Verification {
-    verified: bool,
-}
-
-#[derive(Deserialize)]
-struct Committer {
-    email: String,
-}
-
-#[derive(Deserialize)]
-struct Signed {
-    committer: Committer,
-    verification: Verification,
-}
-
-#[derive(Deserialize)]
-struct Commit {
-    parents: Vec<Parent>,
-    commit: Signed,
-}
-
-#[derive(Deserialize)]
-struct GitHubSettings {
-    #[serde(rename = "allow_merge_commit")]
-    merge: Option<bool>,
-    #[serde(rename = "allow_squash_merge")]
-    squash: Option<bool>,
-    #[serde(rename = "allow_rebase_merge")]
-    rebase: Option<bool>,
-}
-
-#[derive(Deserialize)]
-struct ForgejoSettings {
-    #[serde(rename = "allow_merge_commits")]
-    merge: Option<bool>,
-    #[serde(rename = "allow_squash_merge")]
-    squash: Option<bool>,
-    #[serde(rename = "allow_rebase")]
-    rebase: Option<bool>,
-    #[serde(rename = "allow_fast_forward_only_merge")]
-    fast_forward: Option<bool>,
-}
-
-#[derive(Deserialize)]
-struct GitLabSettings {
-    merge_method: Option<String>,
-    squash_option: Option<String>,
-}
-
 /// Whether the pull request `number` is merged.
 pub(super) async fn merged(
     reader: &ForgeMergeReader,
     http: &(dyn DynHttp + '_),
     number: u64,
 ) -> Result<bool, Unpolled> {
-    let path = match reader.forge() {
-        Forge::GitHub | Forge::Forgejo => format!("/pulls/{number}"),
-        Forge::GitLab => format!("/merge_requests/{number}"),
-    };
-    let pull: Pull = reader.needed(http, reader.get(&path)?, PULL).await?;
-    Ok(pull.merged || pull.state == MERGED)
+    let asked = reader.repository()?.pull(number);
+    let pull = reader.needed(http, PULL, asked).await?;
+    Ok(pull.state() == State::Merged)
 }
 
 /// The committer GitHub signs the commits it makes through its own API
@@ -119,18 +48,14 @@ pub(super) async fn forge_made(
     let Some(signer) = signing(reader, signer) else {
         return Ok(None);
     };
-    let sha = crate::forge::named(sha, COMMIT)?;
-    let commit: Commit = reader
-        .needed(http, reader.get(&format!("/commits/{sha}"))?, COMMIT)
-        .await?;
-    let made = commit.commit.verification.verified && commit.commit.committer.email == signer;
-    Ok(made.then(|| {
-        commit
-            .parents
-            .into_iter()
-            .map(|parent| parent.sha)
-            .collect()
-    }))
+    crate::forge::named(sha, COMMIT)?;
+    let asked = reader.repository()?.commit(sha);
+    let commit = reader.needed(http, COMMIT, asked).await?;
+    let made = commit.verified() == Some(true)
+        && commit
+            .committer()
+            .is_some_and(|committer| committer.email() == signer);
+    Ok(made.then(|| commit.parents().to_vec()))
 }
 
 /// Each method of `allowed` the settings allow, and whether every one of
@@ -146,56 +71,23 @@ fn allowing(allowed: &[(Method, Option<bool>)]) -> Methods {
     }
 }
 
-/// The methods a GitLab project's merge method and squash setting allow.
-fn gitlab_methods(settings: &GitLabSettings) -> Methods {
-    let method = match settings.merge_method.as_deref() {
-        Some("merge") => Some(Method::Merge),
-        Some("rebase_merge") => Some(Method::Rebase),
-        Some("ff") => Some(Method::FastForward),
-        _ => None,
-    };
-    let squashing = settings
-        .squash_option
-        .as_deref()
-        .map(|option| option != NEVER);
-    let mut allowed: Vec<Method> = method.into_iter().collect();
-    if squashing == Some(true) {
-        allowed.push(Method::Squash);
-    }
-    Methods {
-        allowed,
-        whole: method.is_some() && squashing.is_some(),
-    }
-}
-
-/// The methods the repository allows a merge by.
+/// The methods the repository allows a merge by: on GitLab the one its
+/// project merges by, and a squash where its squash setting allows one.
 pub(super) async fn methods(
     reader: &ForgeMergeReader,
     http: &(dyn DynHttp + '_),
 ) -> Result<Methods, Unpolled> {
-    let request = reader.get("")?;
+    let asked = reader.repository()?.details();
+    let details = reader.needed(http, SETTINGS, Ok(asked)).await?;
+    let allows = details.merge();
+    let merge = (Method::Merge, allows.merge());
+    let squash = (Method::Squash, allows.squash());
+    let rebase = (Method::Rebase, allows.rebase());
+    let fast_forward = (Method::FastForward, allows.fast_forward());
     Ok(match reader.forge() {
-        Forge::GitHub => {
-            let settings: GitHubSettings = reader.needed(http, request, SETTINGS).await?;
-            allowing(&[
-                (Method::Merge, settings.merge),
-                (Method::Squash, settings.squash),
-                (Method::Rebase, settings.rebase),
-            ])
-        }
-        Forge::Forgejo => {
-            let settings: ForgejoSettings = reader.needed(http, request, SETTINGS).await?;
-            allowing(&[
-                (Method::Merge, settings.merge),
-                (Method::Squash, settings.squash),
-                (Method::Rebase, settings.rebase),
-                (Method::FastForward, settings.fast_forward),
-            ])
-        }
-        Forge::GitLab => {
-            let settings: GitLabSettings = reader.needed(http, request, SETTINGS).await?;
-            gitlab_methods(&settings)
-        }
+        Forge::GitHub => allowing(&[merge, squash, rebase]),
+        Forge::GitLab => allowing(&[merge, rebase, fast_forward, squash]),
+        Forge::Forgejo => allowing(&[merge, squash, rebase, fast_forward]),
     })
 }
 

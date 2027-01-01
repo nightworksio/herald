@@ -20,8 +20,8 @@ use crate::harness::{Failing, Fault, NOON, Script, healthy};
 const TOKEN_WRITE: &str = r#"write = { token = { secret = "HERALD_RERUN" } }
 sign_in = { client_id = "Iv23liClient" }"#;
 
-const RUNS: &str = "/repos/o/open/actions/runs?head_sha=h1&status=failure&per_page=5";
-const JOBS: &str = "/repos/o/open/actions/runs/42/jobs?filter=latest&per_page=100";
+const RUNS: &str = "/repos/o/open/actions/runs?per_page=5&status=failure&head_sha=h1";
+const JOBS: &str = "/repos/o/open/actions/runs/42/jobs?per_page=100&filter=latest";
 const JOB: &str = "/repos/o/open/actions/jobs/420";
 const DEVICE: &str = "https://github.com/login/device/code";
 const SIGNED: &str = "https://github.com/login/oauth/access_token";
@@ -91,9 +91,9 @@ fn secrets() -> FakeSecrets {
 /// `test`, job 420, failed.
 fn planned() -> Vec<(&'static str, u16, String)> {
     let runs = json!({ "workflow_runs": [
-        { "id": 42, "html_url": "https://github.com/o/open/actions/runs/42" }
+        { "id": 42, "status": "completed", "conclusion": "failure", "html_url": "https://github.com/o/open/actions/runs/42" }
     ] });
-    let jobs = json!({ "jobs": [{ "id": 420, "name": "test", "conclusion": "failure" }] });
+    let jobs = json!({ "jobs": [{ "id": 420, "name": "test", "status": "completed", "conclusion": "failure" }] });
     vec![(RUNS, 200, runs.to_string()), (JOBS, 200, jobs.to_string())]
 }
 

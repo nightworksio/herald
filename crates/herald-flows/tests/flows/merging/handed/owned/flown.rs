@@ -13,7 +13,7 @@ use super::{
     Failing, Fault, GITHUB_API, MERGE, applied, github, healthy, kept_step, key, left, steps, taken,
 };
 use crate::harness::NOON;
-use crate::merging::handed::{HEAD, NEW_HEAD};
+use crate::merging::handed::{BASE, HEAD, NEW_HEAD};
 
 /// The branch `main` of `o/r` on GitHub.
 fn branch() -> FlightKey {
@@ -112,7 +112,7 @@ fn a_branch_whose_record_could_not_be_read_or_another_run_wrote_first_takes_no_s
 #[test]
 fn a_head_moved_while_its_own_update_s_end_is_unknown_holds_the_pull_request_in_the_queue() {
     let store = healthy();
-    let step = taken(StepKind::Update, (HEAD, "b1"), true, Stepped::Calling);
+    let step = taken(StepKind::Update, (HEAD, BASE), true, Stepped::Calling);
     kept_step(&store, step.clone());
     let forge = github(NEW_HEAD, &[HEAD], 0);
     assert_eq!(applied("", (&store, &forge), true), [Next::Held(step)]);

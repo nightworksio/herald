@@ -4,7 +4,7 @@ use super::*;
 fn gitlab_levels_make_each_role_from_developer_up() {
     let roles: Vec<Option<Permission>> = [0, 10, 20, 29, 30, 39, 40, 49, 50, 60]
         .into_iter()
-        .map(gitlab_role)
+        .map(|level| role_of(AccessLevel::of_gitlab(level)))
         .collect();
     let (write, maintain, admin) = (
         Some(Permission::Write),

@@ -365,10 +365,10 @@ fn each_job_of_one_write_app_source_is_called_with_a_token_minted_for_it_alone()
     let store = healthy();
     flaky(&store, "Change");
     let runs = json!({ "workflow_runs": [
-        { "id": 42, "html_url": "https://github.com/o/open/actions/runs/42" },
-        { "id": 43, "html_url": "https://github.com/o/open/actions/runs/43" }
+        { "id": 42, "status": "completed", "conclusion": "failure", "html_url": "https://github.com/o/open/actions/runs/42" },
+        { "id": 43, "status": "completed", "conclusion": "failure", "html_url": "https://github.com/o/open/actions/runs/43" }
     ] });
-    let jobs = |id: u64| json!({ "jobs": [{ "id": id, "name": "test", "conclusion": "failure" }] });
+    let jobs = |id: u64| json!({ "jobs": [{ "id": id, "name": "test", "status": "completed", "conclusion": "failure" }] });
     let second = vec![
         (
             REPOSITORY,
@@ -398,7 +398,7 @@ fn each_job_of_one_write_app_source_is_called_with_a_token_minted_for_it_alone()
             (super::RUNS, 200, runs.to_string()),
             (super::JOBS, 200, jobs(420).to_string()),
             (
-                "/repos/o/open/actions/runs/43/jobs?filter=latest&per_page=100",
+                "/repos/o/open/actions/runs/43/jobs?per_page=100&filter=latest",
                 200,
                 jobs(430).to_string(),
             ),

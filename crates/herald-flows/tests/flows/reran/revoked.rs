@@ -52,16 +52,16 @@ at = "00:00"
 /// The plan's answers: the failed pipeline 42 on `h1`, whose job `test`,
 /// 420, failed.
 fn planned() -> Answers {
-    let pipelines = json!([{ "id": 42, "web_url": "https://gitlab.com/g/open/-/pipelines/42" }]);
-    let jobs = json!([{ "id": 420, "name": "test" }]);
+    let pipelines = json!([{ "id": 42, "status": "failed", "web_url": "https://gitlab.com/g/open/-/pipelines/42" }]);
+    let jobs = json!([{ "id": 420, "name": "test", "status": "failed" }]);
     vec![
         (
-            "/pipelines?sha=h1&status=failed&per_page=5",
+            "/pipelines?per_page=5&order_by=updated_at&sort=desc&status=failed&sha=h1",
             200,
             pipelines.to_string(),
         ),
         (
-            "/pipelines/42/jobs?scope=failed&per_page=100",
+            "/pipelines/42/jobs?per_page=100&scope%5B%5D=failed&scope%5B%5D=canceled",
             200,
             jobs.to_string(),
         ),

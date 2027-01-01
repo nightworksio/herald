@@ -9,12 +9,17 @@ fn squashing(world: &World, rebases: bool) {
         [
             (
                 "/repos/cli/cli",
-                json!({"private": false, "owner": {"type": "Organization"},
+                json!({"id": 1, "name": "cli", "full_name": "cli/cli", "html_url": "https://github.com/cli/cli",
+                    "private": false, "owner": {"type": "Organization"},
                     "allow_merge_commit": false, "allow_squash_merge": true, "allow_rebase_merge": rebases}),
             ),
             (
                 "/repos/cli/cli/branches/main",
-                json!({"commit": {"sha": "b1"}, "protected": true}),
+                json!({"commit": {"sha": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"}, "protected": true}),
+            ),
+            (
+                "/repos/cli/cli/rules/branches/main?per_page=100",
+                json!([{"type": "merge_queue", "parameters": {"merge_method": "SQUASH"}}]),
             ),
             (
                 "/repos/cli/cli/rules/branches/main?per_page=100&page=1",
@@ -76,11 +81,16 @@ fn an_enterprise_server_whose_graphql_takes_no_enqueue_is_said_and_runs_herald_b
         [
             (
                 "/v3/repos/cli/cli",
-                json!({"private": false, "owner": {"type": "Organization"}}),
+                json!({"id": 1, "name": "cli", "full_name": "cli/cli", "html_url": "https://ghe.example/cli/cli",
+                    "private": false, "owner": {"type": "Organization"}}),
             ),
             (
                 "/v3/repos/cli/cli/branches/main",
-                json!({"commit": {"sha": "b1"}, "protected": false}),
+                json!({"commit": {"sha": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"}, "protected": false}),
+            ),
+            (
+                "/v3/repos/cli/cli/rules/branches/main?per_page=100",
+                json!([{"type": "merge_queue", "parameters": {}}]),
             ),
             (
                 "/v3/repos/cli/cli/rules/branches/main?per_page=100&page=1",

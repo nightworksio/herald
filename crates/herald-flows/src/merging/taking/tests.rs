@@ -40,7 +40,7 @@ fn asked() -> MergeQueue {
 /// A mark with id `id` by `by`, `secs` seconds after minute zero.
 fn mark(id: u64, by: &str, secs: i64) -> Marked {
     Marked {
-        id: Some(id),
+        id,
         by: by.to_owned(),
         at: now() + SignedDuration::from_secs(secs),
         entered_by: herald_core::merging::EnteredBy::Label,
@@ -68,7 +68,7 @@ fn pull(gestures: Vec<Marked>, cancels: Vec<Marked>) -> TakenBack {
 /// The key of `cancel`.
 fn key(cancel: &Marked) -> CancelKey {
     CancelKey {
-        id: cancel.id.unwrap(),
+        id: cancel.id,
         by: cancel.by.clone(),
         at: cancel.at,
     }
@@ -127,22 +127,6 @@ fn the_newest_cancel_after_the_gesture_handed_over_by_one_holding_the_role_takes
         judged(&low, 0).0,
         Carried::Kept(UNROLED_CANCEL),
         "one below the least role"
-    );
-    let mut unnamed = holder.clone();
-    unnamed.id = None;
-    let nameless = pull(vec![handed.clone()], vec![unnamed.clone()]);
-    assert_eq!(
-        judged(&nameless, 0),
-        (Carried::Kept(UNNAMED_CANCEL), Some(unnamed.clone())),
-    );
-    let below = pull(
-        vec![handed.clone()],
-        vec![mark(16, "r", 180), unnamed.clone()],
-    );
-    assert_eq!(
-        judged(&below, 0),
-        (Carried::Kept(UNNAMED_CANCEL), Some(unnamed)),
-        "the role-holder's cancel is shown, not a newer one below the role"
     );
     let none = pull(vec![handed.clone()], Vec::new());
     assert_eq!(
@@ -209,10 +193,6 @@ fn the_gesture_s_maker_who_lost_the_role_has_it_taken_out_unless_a_newer_gesture
     );
     let author = pull(vec![handed.clone()], vec![mark(11, "r", 60)]);
     assert_eq!(judged(&author, 0), (Carried::Out(None), None));
-    let mut unnamed = mark(11, "h", 60);
-    unnamed.id = None;
-    let nameless = pull(vec![handed.clone()], vec![unnamed]);
-    assert_eq!(judged(&nameless, 0), (Carried::Out(None), None));
     let gone = pull(vec![mark(10, "", 0)], Vec::new());
     assert_eq!(
         judged(&gone, 0),
@@ -375,7 +355,7 @@ fn a_rule_s_taking_out_is_a_cancel_unless_the_queue_says_rule_lost_stay() {
         ..mark(10, "w", 0)
     };
     let out = Marked {
-        id: Some(11),
+        id: 11,
         at: now() + SignedDuration::from_secs(60),
         ..entered.clone()
     };

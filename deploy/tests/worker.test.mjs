@@ -148,29 +148,47 @@ test("the Worker keeps its records in its Durable Object's SQLite storage, reach
   });
 });
 
+function discord(store) {
+  const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+  const key = publicKey.export({ format: "der", type: "spki" }).subarray(-32).toString("hex");
+  const { worker } = shipped(interacting(store), { bindings: { HERALD_DISCORD_PUBLIC_KEY: key, HERALD_DISCORD_TOKEN: "bot-token" } });
+  const stamp = String(Math.floor(Date.now() / 1000));
+  const ping = (id) => JSON.stringify({ id, application_id: APPLICATION, type: 1, token: "t", version: 1 });
+  const posted = (body, signed = body) =>
+    worker.dispatchFetch("http://localhost/interactions/discord", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-signature-ed25519": sign(null, Buffer.from(stamp + signed), privateKey).toString("hex"),
+        "x-signature-timestamp": stamp,
+      },
+      body,
+    });
+  return { worker, ping, posted };
+}
+
 for (const store of ["durable-object", "d1"]) {
   test(`each request reaches a ${store} store anew, so Discord's endpoint check passes on every request after the first`, async () => {
-    const { publicKey, privateKey } = generateKeyPairSync("ed25519");
-    const key = publicKey.export({ format: "der", type: "spki" }).subarray(-32).toString("hex");
-    const { worker } = shipped(interacting(store), { bindings: { HERALD_DISCORD_PUBLIC_KEY: key, HERALD_DISCORD_TOKEN: "bot-token" } });
+    const { worker, ping, posted } = discord(store);
     await within(worker, async () => {
       for (const id of ["1200000000000000003", "1200000000000000004"]) {
-        const body = JSON.stringify({ id, application_id: APPLICATION, type: 1, token: "t", version: 1 });
-        const stamp = String(Math.floor(Date.now() / 1000));
-        const posted = (signature) =>
-          worker.dispatchFetch("http://localhost/interactions/discord", {
-            method: "POST",
-            headers: { "content-type": "application/json", "x-signature-ed25519": signature, "x-signature-timestamp": stamp },
-            body,
-          });
-        const forged = await posted(sign(null, Buffer.from(`${stamp}{}`), privateKey).toString("hex"));
+        const forged = await posted(ping(id), "{}");
         assert.equal(await forged.text(), "herald does not take this request");
         assert.equal(forged.status, 401);
-        const ping = await posted(sign(null, Buffer.from(stamp + body), privateKey).toString("hex"));
-        assert.equal(await ping.text(), '{"type":1}');
-        assert.equal(ping.status, 200);
-        assert.equal(ping.headers.get("content-type"), "application/json");
+        const answered = await posted(ping(id));
+        assert.equal(await answered.text(), '{"type":1}');
+        assert.equal(answered.status, 200);
+        assert.equal(answered.headers.get("content-type"), "application/json");
       }
+    });
+  });
+
+  test(`requests that reach a fresh isolate at once are each answered, over a ${store} store`, async () => {
+    const { worker, ping, posted } = discord(store);
+    await within(worker, async () => {
+      const ids = Array.from({ length: 12 }, (_, nth) => `${1200000000000000003n + BigInt(nth)}`);
+      const answers = await Promise.all(ids.map((id) => posted(ping(id)).then(async (answer) => [answer.status, await answer.text()])));
+      assert.deepEqual(answers, ids.map(() => [200, '{"type":1}']));
     });
   });
 }

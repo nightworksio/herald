@@ -229,7 +229,7 @@ fn secret_runs() -> Script {
         let runs: Vec<_> = listed
             .iter()
             .map(|(id, sha)| {
-                json!({ "id": id, "html_url": format!("https://github.com/{SECRET}/actions/runs/{id}"),
+                json!({ "id": id, "status": "completed", "conclusion": "failure", "html_url": format!("https://github.com/{SECRET}/actions/runs/{id}"),
                     "head_sha": sha, "event": "pull_request", "created_at": "2026-11-20T10:00:00Z" })
             })
             .collect();
@@ -251,12 +251,14 @@ fn secret_runs() -> Script {
             runs(&[(101, "c0ffee7040")]),
         ),
         (
-            format!("{api}?head_sha=c0ffee7041&status=failure&per_page=5"),
+            format!("{api}?per_page=5&status=failure&head_sha=c0ffee7041"),
             runs(&[(42, "c0ffee7041")]),
         ),
         (
-            format!("{api}/42/jobs?filter=latest&per_page=100"),
-            answer(json!({ "jobs": [{ "id": 420, "name": "test", "conclusion": "failure" }] })),
+            format!("{api}/42/jobs?per_page=100&filter=latest"),
+            answer(
+                json!({ "jobs": [{ "id": 420, "name": "test", "status": "completed", "conclusion": "failure" }] }),
+            ),
         ),
     ]))
 }

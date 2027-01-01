@@ -590,11 +590,15 @@ pub(crate) const PERMITS: &[Permit] = &[
         platform_permission: CONTENTS_READ,
         why: PUBLIC_WHY,
         documented: &[
+            "https://docs.github.com/en/rest/git/trees#get-a-tree--fine-grained-access-tokens",
             "https://docs.github.com/en/rest/repos/contents#get-repository-content--fine-grained-access-tokens",
         ],
         when: WRITERS,
         job: Job::Token(CONTENTS_JOB),
-        calls: &[call(Method::Get, "/repos/{}/{}/contents/*")],
+        calls: &[
+            call(Method::Get, "/repos/{}/{}/git/trees/*"),
+            call(Method::Get, "/repos/{}/{}/contents/*"),
+        ],
     },
     Permit {
         feature: "list the Apps installed on the repository's organization, for who else may write it",

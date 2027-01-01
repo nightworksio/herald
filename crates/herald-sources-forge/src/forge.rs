@@ -498,9 +498,17 @@ impl Origin {
         at(self.forge, &self.api, token, limits)?.repository(&self.repository)
     }
 
-    /// The repository, written to with `token` through Lunarlight's client.
-    pub(crate) fn written(&self, token: &Token) -> Result<lunarlight_forge::Repository, Error> {
-        self.within(Some(token), Limits::new().answer(self.reading.parse))
+    /// The repository, written to with `token` through Lunarlight's client,
+    /// its forge's GraphQL API asked at `graphql`.
+    pub(crate) fn written(
+        &self,
+        token: &Token,
+        graphql: &str,
+    ) -> Result<lunarlight_forge::Repository, Error> {
+        let limits = Limits::new().answer(self.reading.parse);
+        at(self.forge, &self.api, Some(token), limits)?
+            .graphql_at(graphql)?
+            .repository(&self.repository)
     }
 }
 

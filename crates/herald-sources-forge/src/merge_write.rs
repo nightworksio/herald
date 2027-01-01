@@ -37,6 +37,8 @@ pub(crate) struct ForgeMergeWriter {
     pub(crate) origin: Origin,
     /// The queue's write credential.
     pub(crate) token: Token,
+    /// Its forge's GraphQL endpoint.
+    pub(crate) graphql: String,
 }
 
 /// `text` with the write credential `held` hidden in it, and the part of it
@@ -82,7 +84,7 @@ const fn method(forge: Forge, method: Method) -> Option<MergeMethod> {
 impl ForgeMergeWriter {
     /// The repository, asked with the write credential.
     fn repository(&self) -> Result<Repository, Unpolled> {
-        polled(WRITTEN, self.origin.written(&self.token))
+        polled(WRITTEN, self.origin.written(&self.token, &self.graphql))
     }
 
     /// The repository of a forge that has a merge queue, asked with the
