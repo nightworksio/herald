@@ -1,17 +1,23 @@
 //! A release's base branch read: its head's combined check state, each
 //! request asked on the validators kept from the last read (ADR-0083).
 
-use herald_core::{BaseRead, Checks, KeptBase, KeptCheck, joined_checks, unreserved};
+use herald_core::{
+    BaseRead, Checks, KeptBase, KeptCheck, Validators, joined_checks, status, unreserved,
+};
 use herald_kinds::{BaseFound, Unpolled};
 use herald_ports::{Answered as _, Answering as _};
+use lunarlight_forge::{CheckValidators, Job, JobQuery, Listed, Rechecked};
 use lunarlight_http::DynHttp;
 use serde::Deserialize;
 
 use super::detail::{self, CHECKS};
 use super::gitlab::PIPELINE;
+use super::rerun::GITLAB_FAILED;
 use super::{PAGE, failed};
+use crate::asked::{allowed, found};
 use crate::forge::validators;
 use crate::limited::{checked, limited};
+use crate::paging::REFUSED;
 use crate::queue::capacity::UNSEEN;
 use crate::{Forge, Origin, Token};
 
@@ -44,13 +50,6 @@ struct Pipeline {
 }
 
 #[derive(Deserialize)]
-struct Job {
-    name: String,
-    #[serde(default)]
-    allow_failure: bool,
-}
-
-#[derive(Deserialize)]
 struct Combined {
     #[serde(default)]
     statuses: Vec<Status>,
@@ -62,29 +61,21 @@ struct Status {
     state: String,
 }
 
-/// The paths, under the repository, of the requests reading `branch`'s
-/// head's checks on `forge`, in the order they are asked.
-fn paths(forge: Forge, branch: &str) -> Vec<String> {
-    let branch = unreserved(branch);
-    let page = forge.api().page;
-    match forge {
-        Forge::GitHub => vec![
-            format!("/commits/{branch}/check-runs?{page}={PAGE}"),
-            format!("/commits/{branch}/status?{page}={PAGE}"),
-        ],
-        Forge::GitLab => vec![format!("/pipelines?ref={branch}&{page}=1")],
-        Forge::Forgejo => vec![format!("/commits/{branch}/status?{page}={PAGE}")],
+/// What a branch whose read was refused for `reason` is found as.
+fn unread(reason: &str) -> BaseFound {
+    BaseFound {
+        read: BaseRead::Unread(reason.to_owned()),
+        parts: Vec::new(),
     }
 }
 
-/// Why `forge` refused a read answered with `status`, where it did.
-fn refused(forge: Forge, status: u16) -> Option<&'static str> {
+/// Why `forge` refused a read with `status`, one of [`REFUSED`].
+const fn refused(forge: Forge, status: u16) -> &'static str {
     match (forge, status) {
-        (_, 404) => Some(UNSEEN),
-        (Forge::GitHub, 401 | 403) => Some(GITHUB_REFUSED),
-        (Forge::GitLab, 401 | 403) => Some(GITLAB_REFUSED),
-        (Forge::Forgejo, 401 | 403) => Some(FORGEJO_REFUSED),
-        _ => None,
+        (_, status::NOT_FOUND) => UNSEEN,
+        (Forge::GitHub, _) => GITHUB_REFUSED,
+        (Forge::GitLab, _) => GITLAB_REFUSED,
+        (Forge::Forgejo, _) => FORGEJO_REFUSED,
     }
 }
 
@@ -99,56 +90,98 @@ fn statuses(body: &[u8], parse: usize) -> Result<Checks, herald_wire::SourceErro
     })))
 }
 
-/// What the `index`th request's answer `body` says on `forge`, parsing no
-/// more than `parse` bytes; on GitLab, the newest pipeline's state, its
-/// failed jobs read by one more request where it failed.
-async fn said(
+/// The names of the jobs that failed the GitLab pipeline `pipeline` of the
+/// project at `origin`, read with `token` through `http`: those that may
+/// fail left out, and the pipeline named where no other is.
+async fn failures(
     http: &(dyn DynHttp + '_),
     (origin, token): (&Origin, Option<&Token>),
-    (index, body): (usize, &[u8]),
+    pipeline: u64,
+) -> Result<Vec<String>, Unpolled> {
+    let repository = origin.paged(token, PAGE)?;
+    let asked = repository.jobs(pipeline, &JobQuery::new().failed());
+    let jobs: Listed<Job> = found(http, FAILED_JOBS, asked).await?;
+    let mut names: Vec<String> = jobs
+        .items()
+        .iter()
+        .filter(|job| job.said() == GITLAB_FAILED && !job.allowed_to_fail())
+        .map(|job| job.name().to_owned())
+        .collect();
+    if names.is_empty() {
+        names.push(PIPELINE.to_owned());
+    }
+    Ok(names)
+}
+
+/// What the newest pipeline GitLab's listing `body` holds says, its failed
+/// jobs read by one more request where it failed.
+async fn pipeline(
+    http: &(dyn DynHttp + '_),
+    (origin, token): (&Origin, Option<&Token>),
+    body: &[u8],
 ) -> Result<Checks, Unpolled> {
-    let forge = origin.forge();
     let parse = origin.reading().parse;
-    match (forge, index) {
-        (Forge::GitHub, 1) => statuses(body, parse).map_err(Unpolled::unreadable),
-        (Forge::GitHub | Forge::Forgejo, _) => {
-            detail::checks(forge, body, parse).map_err(Unpolled::unreadable)
+    let listed: Vec<Pipeline> =
+        herald_wire::read(BASE, parse, body).map_err(Unpolled::unreadable)?;
+    let Some(pipeline) = listed.into_iter().next() else {
+        return Ok(Checks::Absent);
+    };
+    let status = pipeline.status.as_str();
+    if PIPELINE_PASSED.contains(&status) {
+        return Ok(Checks::Passed);
+    }
+    if !PIPELINE_FAILED.contains(&status) {
+        return Ok(Checks::Pending);
+    }
+    let names = failures(http, (origin, token), pipeline.id).await?;
+    Ok(Checks::Failed(names))
+}
+
+/// The combined status of `branch`'s head on Forgejo, as [`based`] reads
+/// one, asked on the validators of `kept` where there is one.
+async fn combined(
+    http: &(dyn DynHttp + '_),
+    (origin, token): (&Origin, Option<&Token>),
+    branch: &str,
+    kept: Option<&KeptCheck>,
+) -> Result<BaseFound, Unpolled> {
+    let known = kept.map(|part| {
+        let Validators {
+            etag,
+            last_modified,
+        } = &part.validators;
+        lunarlight_http::Validators::given(etag.as_deref(), last_modified.as_deref())
+    });
+    let known = CheckValidators::new(Vec::new(), known.into_iter().collect());
+    let asked = origin
+        .paged(token, PAGE)?
+        .checks(branch)
+        .and_then(|checks| checks.relisted(known));
+    let rechecked = match allowed(http, BASE, asked).await? {
+        Ok(rechecked) => rechecked,
+        Err(status) => {
+            return Ok(unread(refused(Forge::Forgejo, status)));
         }
-        (Forge::GitLab, _) => {
-            let listed: Vec<Pipeline> =
-                herald_wire::read(BASE, parse, body).map_err(Unpolled::unreadable)?;
-            let Some(pipeline) = listed.into_iter().next() else {
-                return Ok(Checks::Absent);
-            };
-            let status = pipeline.status.as_str();
-            if PIPELINE_PASSED.contains(&status) {
-                return Ok(Checks::Passed);
-            }
-            if !PIPELINE_FAILED.contains(&status) {
-                return Ok(Checks::Pending);
-            }
-            let page = forge.api().page;
-            let path = format!(
-                "/pipelines/{}/jobs?scope[]=failed&{page}={PAGE}",
-                pipeline.id
-            );
-            let answer = http
-                .answer(origin.get(&path, token)?)
-                .await
-                .map_err(Unpolled::unreachable)?;
-            checked(forge, FAILED_JOBS, &answer)?;
-            let jobs: Vec<Job> = herald_wire::read(FAILED_JOBS, parse, answer.whole())
-                .map_err(Unpolled::unreadable)?;
-            let mut names: Vec<String> = jobs
-                .into_iter()
-                .filter(|job| !job.allow_failure)
-                .map(|job| job.name)
-                .collect();
-            if names.is_empty() {
-                names.push(PIPELINE.to_owned());
-            }
-            Ok(Checks::Failed(names))
-        }
+    };
+    let part = match rechecked {
+        Rechecked::Unchanged => kept.cloned(),
+        Rechecked::Listed { listed, validators } => Some(KeptCheck {
+            validators: validators
+                .statuses()
+                .first()
+                .map(herald_wire::kept)
+                .unwrap_or_default(),
+            checks: detail::statuses(listed.items()),
+        }),
+    };
+    Ok(checked_as(part.into_iter().collect()))
+}
+
+/// What a branch whose requests came to `parts` is found as.
+fn checked_as(parts: Vec<KeptCheck>) -> BaseFound {
+    BaseFound {
+        read: BaseRead::Checked(joined_checks(parts.iter().map(|part| part.checks.clone()))),
+        parts,
     }
 }
 
@@ -168,7 +201,18 @@ pub(crate) async fn based(
     kept: Option<&KeptBase>,
 ) -> Result<BaseFound, Unpolled> {
     let forge = origin.forge();
-    let paths = paths(forge, branch);
+    let name = unreserved(branch);
+    let paths = match forge {
+        Forge::Forgejo => {
+            let kept = kept.and_then(|kept| kept.fitting(1)?.first());
+            return combined(http, (origin, token), branch, kept).await;
+        }
+        Forge::GitHub => vec![
+            detail::runs_path(&name),
+            format!("/commits/{name}/status?per_page={PAGE}"),
+        ],
+        Forge::GitLab => vec![format!("/pipelines?ref={name}&per_page=1")],
+    };
     let kept = kept.and_then(|kept| kept.fitting(paths.len()));
     let mut parts = Vec::with_capacity(paths.len());
     for (index, path) in paths.iter().enumerate() {
@@ -181,27 +225,26 @@ pub(crate) async fn based(
         if let Some(limited) = limited(forge, BASE, &answer) {
             return Err(limited);
         }
-        if let Some(reason) = refused(forge, answer.status) {
-            return Ok(BaseFound {
-                read: BaseRead::Unread(reason.to_owned()),
-                parts: Vec::new(),
-            });
+        if REFUSED.contains(&answer.status) {
+            return Ok(unread(refused(forge, answer.status)));
         }
         if let Some(part) = before.filter(|_| Forge::unchanged(&answer)) {
             parts.push(part.clone());
             continue;
         }
         checked(forge, BASE, &answer)?;
-        let checks = said(http, (origin, token), (index, answer.whole())).await?;
+        let (body, parse) = (answer.whole(), origin.reading().parse);
+        let checks = match (forge, index) {
+            (Forge::GitLab, _) => pipeline(http, (origin, token), body).await?,
+            (_, 0) => detail::runs(body, parse).map_err(Unpolled::unreadable)?,
+            _ => statuses(body, parse).map_err(Unpolled::unreadable)?,
+        };
         parts.push(KeptCheck {
             validators: validators(&answer),
             checks,
         });
     }
-    Ok(BaseFound {
-        read: BaseRead::Checked(joined_checks(parts.iter().map(|part| part.checks.clone()))),
-        parts,
-    })
+    Ok(checked_as(parts))
 }
 
 #[cfg(test)]

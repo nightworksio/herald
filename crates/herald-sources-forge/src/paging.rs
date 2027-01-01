@@ -22,7 +22,7 @@ pub(crate) type Kept = (Option<Validators>, Option<jiff::Timestamp>);
 
 /// The answers a forge refuses a listing with: no token, a token without
 /// the permission, or nothing there as the token sees.
-const REFUSED: [u16; 3] = [401, 403, 404];
+pub(crate) const REFUSED: [u16; 3] = [401, 403, 404];
 
 /// The most items one page lists on `forge`: Forgejo and Gitea list at
 /// most 50 by default.

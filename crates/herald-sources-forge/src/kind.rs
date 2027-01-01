@@ -626,7 +626,7 @@ impl SourceConfig for ForgeSource {
     }
 
     fn queue(&self, token: Option<Credential>) -> Option<Arc<dyn herald_kinds::Queue>> {
-        let api = api_of(self.forge, &self.options);
+        let graphql = crate::graphql::graphql_of(self.forge, &self.options);
         if let Some(owner) = &self.options.owner {
             let owned = Owned::new(
                 self.forge,
@@ -638,7 +638,7 @@ impl SourceConfig for ForgeSource {
                 (self.forge, owner),
                 &self.options,
                 token.map(Token::of),
-                (herald_wire::github::graphql(&api), owned),
+                (graphql, owned),
             )));
         }
         let repository = self.options.repository.as_deref()?;
@@ -646,7 +646,7 @@ impl SourceConfig for ForgeSource {
             origin: Origin::new(self.forge, &self.options, repository),
             token: token.map(Token::of),
             project: named(repository).to_owned(),
-            graphql: herald_wire::github::graphql(&api),
+            graphql,
         }))
     }
 

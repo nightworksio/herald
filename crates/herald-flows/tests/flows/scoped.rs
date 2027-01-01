@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 use crate::harness::{Failing, NOON, Script, healthy};
 
 const SEARCH: &str =
-    "/search/issues?q=is%3Apr%20is%3Aopen%20org%3Ao&sort=updated&order=desc&per_page=100&page=1";
+    "/search/issues?q=is%3Apr+is%3Aopen+org%3Ao&sort=updated&order=desc&per_page=100&page=1";
 const GRAPHQL: &str = "https://api.github.com/graphql";
 
 fn config(view: &str) -> Config {
@@ -82,7 +82,7 @@ fn listed(store: &Failing) {
 }
 
 fn found(number: u64, repository: &str) -> Value {
-    json!({ "number": number, "title": "t",
+    json!({ "number": number, "title": "t", "state": "open", "pull_request": {},
         "html_url": format!("https://github.com/o/{repository}/pull/{number}"),
         "created_at": "2026-10-30T10:00:00Z", "updated_at": "2026-10-30T11:00:00Z",
         "repository_url": format!("https://api.github.com/repos/o/{repository}") })
@@ -407,7 +407,7 @@ fn a_view_scoped_to_one_repository_reads_and_names_nothing_of_another_s_ci() {
     let none = json!({ "workflow_runs": [] });
     let app = |status: &str| {
         answer(
-            &format!("/repos/o/app/actions/runs?status={status}&per_page=100"),
+            &format!("/repos/o/app/actions/runs?per_page=100&status={status}"),
             200,
             None,
             &none,

@@ -6,37 +6,16 @@ use std::collections::BTreeMap;
 use herald_core::status::FORBIDDEN;
 use herald_core::{Pull, QueueEntry, QueueState};
 use herald_kinds::Unpolled;
-use herald_ports::{Answered as _, Answering as _};
-use jiff::Timestamp;
+use herald_wire::SourceError;
 use lunarlight_http::DynHttp;
-use serde::Deserialize;
 
 use super::PAGE;
+use crate::Token;
+use crate::asked::{Unasked, found, needed};
 use crate::forge::Origin;
-use crate::limited::{checked, limited};
-use crate::{Forge, Token};
 
 /// What a project's merge trains are read as.
 pub(crate) const WHAT: &str = "merge train listing";
-
-/// The path, under a project, of the first page of its active merge train
-/// cars, the oldest first: at most [`PAGE`] are read.
-fn path() -> String {
-    format!("/merge_trains?scope=active&sort=asc&per_page={PAGE}")
-}
-
-#[derive(Deserialize)]
-struct Request {
-    iid: u64,
-}
-
-#[derive(Deserialize)]
-struct Car {
-    merge_request: Request,
-    status: String,
-    target_branch: String,
-    created_at: Timestamp,
-}
 
 /// The state GitLab's train car `status` is.
 fn state(status: &str) -> QueueState {
@@ -47,32 +26,32 @@ fn state(status: &str) -> QueueState {
     }
 }
 
-/// Each merge request `body` names, by its number, with its entry: its
-/// place in its target branch's train, counting from 1, its state and
-/// when it joined; parsing no more than `parse` bytes.
-fn cars(body: &[u8], parse: usize) -> Result<BTreeMap<u64, QueueEntry>, herald_wire::SourceError> {
-    let cars: Vec<Car> = herald_wire::read(WHAT, parse, body)?;
-    let mut places: BTreeMap<String, u64> = BTreeMap::new();
+/// Each merge request `cars` names, by its number, with its entry: its
+/// place in its target branch's train, counting from 1, its state and when
+/// it joined.
+fn cars(cars: &[lunarlight_forge::QueueEntry]) -> Result<BTreeMap<u64, QueueEntry>, SourceError> {
+    let mut places: BTreeMap<&str, u64> = BTreeMap::new();
     let mut entries = BTreeMap::new();
     for car in cars {
-        let place = places.entry(car.target_branch).or_default();
+        let place = places.entry(needed(WHAT, car.branch())?).or_default();
         *place += 1;
         let entry = QueueEntry {
             position: Some(*place),
-            state: state(&car.status),
-            since: Some(car.created_at),
+            state: state(car.said()),
+            since: Some(car.queued()),
             estimate: None,
             left: None,
             entered_by: None,
         };
-        entries.insert(car.merge_request.iid, entry);
+        entries.insert(car.number(), entry);
     }
     Ok(entries)
 }
 
-/// The merge train entries of the project `origin` names, read with
-/// `token`: none where GitLab refuses the read other than for its rate
-/// limit, as it does without Premium or the permission to read them.
+/// The merge train entries of the project `origin` names, the first
+/// [`PAGE`] to join, read with `token`: none where GitLab refuses the read
+/// other than for its rate limit, as it does without Premium or the
+/// permission to read them.
 ///
 /// # Errors
 ///
@@ -82,13 +61,13 @@ async fn entries(
     http: &(dyn DynHttp + '_),
     (origin, token): (&Origin, Option<&Token>),
 ) -> Result<BTreeMap<u64, QueueEntry>, Unpolled> {
-    let request = origin.get(&path(), token)?;
-    let answer = http.answer(request).await.map_err(Unpolled::unreachable)?;
-    if answer.status == FORBIDDEN && limited(Forge::GitLab, WHAT, &answer).is_none() {
-        return Ok(BTreeMap::new());
+    let asked = origin.paged(token, PAGE)?.merge_trains();
+    match found(http, WHAT, asked).await {
+        Err(Unasked::Unread(SourceError::Answered {
+            status: FORBIDDEN, ..
+        })) => Ok(BTreeMap::new()),
+        listed => cars(listed?.items()).map_err(Unpolled::unreadable),
     }
-    checked(Forge::GitLab, WHAT, &answer)?;
-    cars(answer.whole(), origin.reading().parse).map_err(Unpolled::unreadable)
 }
 
 /// `pulls`, each of the project `origin` names, with its merge train

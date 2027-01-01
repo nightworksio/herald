@@ -245,9 +245,9 @@ fn secret_runs() -> Script {
     let answer =
         |body: serde_json::Value| Response::new(200, Headers::new(), body.to_string().into_bytes());
     Script::keyed(BTreeMap::from([
-        (format!("{api}?status=queued&per_page=100"), runs(&full)),
+        (format!("{api}?per_page=100&status=queued"), runs(&full)),
         (
-            format!("{api}?status=in_progress&per_page=100"),
+            format!("{api}?per_page=100&status=in_progress"),
             runs(&[(101, "c0ffee7040")]),
         ),
         (

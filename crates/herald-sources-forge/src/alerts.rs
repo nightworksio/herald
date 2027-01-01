@@ -28,8 +28,7 @@ mod github;
 mod gitlab;
 
 pub(crate) use github::Scanner;
-pub(crate) use github::listed as github_listed;
-pub(crate) use gitlab::{OPENED, opened, opened_listing};
+pub(crate) use gitlab::{OPENED, opened, opened_query};
 
 /// How an alert's title names what raised it.
 const fn label(tool: Tool) -> &'static str {

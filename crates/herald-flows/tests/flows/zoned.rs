@@ -272,7 +272,7 @@ fn paths_not_all_kept_or_not_kept_leave_an_event_in_no_area() {
 #[test]
 fn a_route_reading_paths_at_delivery_reads_them_once_and_a_failed_read_leaves_no_area() {
     let config = config("area_paths = \"delivery\"");
-    let files = r#"[{"filename":"web/a.ts"},{"filename":"docs/b.md"}]"#;
+    let files = r#"[{"filename":"web/a.ts","status":"modified"},{"filename":"docs/b.md","status":"modified"}]"#;
     let script = Script::keyed(BTreeMap::from([(
         FILES.to_owned(),
         lunarlight_http::Response::new(200, Headers::new(), files.as_bytes().to_vec()),
@@ -438,7 +438,11 @@ fn an_event_s_owners_are_read_from_codeowners_at_each_route_s_paths_and_branch()
     kept(&store, "c0ffee", &["web/index.html"], true);
     let script = Script::answering(&[
         (FILE_AT_DEFAULT, 200, "web/ @org/web\n"),
-        (FILES, 200, r#"[{"filename": "web/index.html"}]"#),
+        (
+            FILES,
+            200,
+            r#"[{"filename": "web/index.html","status":"modified"}]"#,
+        ),
         (
             "/repos/o/r/contents/.github/CODEOWNERS?ref=dev",
             200,
@@ -460,7 +464,11 @@ fn an_event_whose_codeowners_cannot_be_read_falls_in_no_area() {
     kept(&store, "c0ffee", &["web/index.html"], true);
     let script = Script::answering(&[
         (FILE_AT_DEFAULT, 500, "{}"),
-        (FILES, 200, r#"[{"filename": "web/index.html"}]"#),
+        (
+            FILES,
+            200,
+            r#"[{"filename": "web/index.html","status":"modified"}]"#,
+        ),
         (FILE_AT_DEFAULT, 500, "{}"),
     ]);
     assert_eq!(
@@ -479,7 +487,11 @@ fn a_codeowners_file_at_no_place_of_the_default_branch_leaves_an_event_in_no_are
         (FILE_AT_DEFAULT, 404, "{}"),
         ("/repos/o/r/contents/CODEOWNERS", 404, "{}"),
         ("/repos/o/r/contents/docs/CODEOWNERS", 404, "{}"),
-        (FILES, 200, r#"[{"filename": "web/index.html"}]"#),
+        (
+            FILES,
+            200,
+            r#"[{"filename": "web/index.html","status":"modified"}]"#,
+        ),
     ]);
     assert_eq!(
         announced(&config, &store, &script, &based("dev")),
@@ -511,7 +523,11 @@ fn twice(store: &Failing, second: u16) -> (Vec<String>, Script) {
     kept(store, "c0ffee", &["web/index.html"], true);
     let first = Script::answering(&[
         (FILE_AT_DEFAULT, 200, "web/ @org/web\n"),
-        (FILES, 200, r#"[{"filename": "web/index.html"}]"#),
+        (
+            FILES,
+            200,
+            r#"[{"filename": "web/index.html","status":"modified"}]"#,
+        ),
         (
             &format!("{FILE_AT_DEFAULT}?ref=main"),
             200,
@@ -528,7 +544,11 @@ fn twice(store: &Failing, second: u16) -> (Vec<String>, Script) {
     let answer = if second == 304 { "" } else { "web/ @org/web\n" };
     let again = Script::answering(&[
         (FILE_AT_DEFAULT, second, answer),
-        (FILES, 200, r#"[{"filename": "web/index.html"}]"#),
+        (
+            FILES,
+            200,
+            r#"[{"filename": "web/index.html","status":"modified"}]"#,
+        ),
         (&format!("{FILE_AT_DEFAULT}?ref=main"), second, answer),
         POSTED,
     ]);

@@ -167,7 +167,7 @@ fn a_view_read_live_counts_review_requests_alone_and_says_why() {
     ));
     let world = World::default();
     let pulls = json!([{
-        "number": 7, "title": "Add a queue",
+        "number": 7, "title": "Add a queue", "state": "open",
         "html_url": "https://github.com/cli/cli/pull/7",
         "created_at": "2026-10-01T12:00:00Z", "updated_at": "2026-10-01T12:00:00Z",
         "user": { "login": "wessel", "type": "User" },
@@ -213,7 +213,7 @@ const FORGE_TEAM: [&str; 3] = ["secret-team", "eve-member", "fay-member"];
 fn forge_world() -> World {
     let world = World::default();
     let pulls = json!([{
-        "number": 7, "title": "Add a queue",
+        "number": 7, "title": "Add a queue", "state": "open",
         "html_url": "https://github.com/cli/cli/pull/7",
         "created_at": "2026-10-01T12:00:00Z", "updated_at": "2026-10-01T12:00:00Z",
         "user": { "login": "wessel", "type": "User" },
@@ -227,13 +227,10 @@ fn forge_world() -> World {
             pulls,
         ),
         (
-            "/orgs/cli/teams?per_page=100&page=1",
-            json!([{ "slug": "secret-team" }]),
+            "/orgs/cli/teams?per_page=100",
+            json!([{ "id": 1, "name": "Secret", "slug": "secret-team" }]),
         ),
-        (
-            "/orgs/cli/teams/secret-team/members?per_page=100&page=1",
-            members,
-        ),
+        ("/orgs/cli/teams/secret-team/members?per_page=100", members),
     ] {
         state.forge.insert(path.to_owned(), (200, body.to_string()));
     }

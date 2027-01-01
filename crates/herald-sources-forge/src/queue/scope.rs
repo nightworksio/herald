@@ -5,39 +5,29 @@
 
 use std::collections::BTreeSet;
 
-use herald_core::{Listed, Owner, Pull, Validators};
+use herald_core::{Listed, Owner, Pull, Validators, Visibility};
 use herald_kinds::{Asked, Expand as _, Most, Relisted, Scope, Unpolled};
-use herald_ports::{Answered as _, Answering as _};
-use lunarlight_http::{DynHttp, Request, Response};
+use lunarlight_forge::{Limits, Located, PullRequest};
+use lunarlight_http::DynHttp;
 
 use super::reconcile::Paged;
 use super::{Opened, PAGE, PER_PULL, ReadPath, Renamed, github, gitlab, listing};
-use crate::forge::{OWNER, authorized, whole};
-use crate::limited::checked;
+use crate::asked::{found, needed, polled};
+use crate::forge::{OWNER, whole};
 use crate::owner::Owned;
 use crate::{Forge, Origin, SourceOptions, Token};
 
 mod advised;
 mod pushed;
-mod search;
-
-use search::Located;
 
 /// The most results GitHub's search lists of one query.
 pub(crate) const SEARCHED: usize = 1000;
 
-/// How an owner's open pull requests are listed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Lists {
-    /// GitHub's issue search.
-    Search,
-    /// GitLab's listing of a group's merge requests.
-    Group,
-    /// Forgejo's issue search.
-    Issues,
-    /// Each repository's own listing.
-    Members,
-}
+/// What GitHub's search of an owner's open pull requests is read as.
+const GITHUB: &str = "GitHub's search of an owner's open pull requests";
+
+/// What Forgejo's search of an owner's open pull requests is read as.
+const FORGEJO: &str = "Forgejo's search of an owner's open pull requests";
 
 /// An owner source's repositories, their open pull requests read for a
 /// view.
@@ -81,100 +71,52 @@ impl Scoped {
         self.root.forge()
     }
 
-    /// How the repositories of an owner of the kind `owner` are listed.
-    const fn lists(&self, owner: Owner) -> Lists {
-        match (self.forge(), owner) {
-            (Forge::GitHub, _) => Lists::Search,
-            (Forge::GitLab, Owner::Organization) => Lists::Group,
-            (Forge::GitLab, Owner::User) => Lists::Members,
-            (Forge::Forgejo, _) => Lists::Issues,
+    /// What its forge's query over an owner's open pull requests is read as.
+    const fn what(&self) -> &'static str {
+        match self.forge() {
+            Forge::GitHub => GITHUB,
+            Forge::GitLab => gitlab::WHAT,
+            Forge::Forgejo => FORGEJO,
         }
     }
 
-    /// What `lists` is read as.
-    const fn what(lists: Lists) -> &'static str {
-        match lists {
-            Lists::Search | Lists::Members => search::GITHUB,
-            Lists::Group => gitlab::WHAT,
-            Lists::Issues => search::FORGEJO,
-        }
+    /// The owner, of the kind `owner`, as its forge's API is asked of it
+    /// through Lunarlight's client within `limits`.
+    ///
+    /// # Errors
+    ///
+    /// Where its name names nothing in a URL path (ADR-0067).
+    fn owner(&self, owner: Owner, limits: Limits) -> Result<lunarlight_forge::Owner, Unpolled> {
+        whole(&self.owner, OWNER)?;
+        let asked = self
+            .root
+            .reached(self.token.as_ref(), limits)
+            .and_then(|api| match owner {
+                Owner::Organization => api.organization(&self.owner),
+                Owner::User => api.user(&self.owner),
+            });
+        polled(OWNER, asked)
     }
 
-    /// The request for the `number`th page of the query `lists` over the
-    /// repositories of the owner, of the kind `owner`.
-    fn request(&self, (lists, owner): (Lists, Owner), number: usize) -> Result<Request, Unpolled> {
-        let name = &self.owner;
-        let segment = whole(name, OWNER)?;
-        let path = match lists {
-            Lists::Search => {
-                let qualifier = match owner {
-                    Owner::Organization => "org",
-                    Owner::User => "user",
-                };
-                let query = herald_core::unreserved(&format!("is:pr is:open {qualifier}:{name}"));
-                format!(
-                    "/search/issues?q={query}&sort=updated&order=desc&per_page={PAGE}&page={number}"
-                )
-            }
-            Lists::Group => gitlab::group_path(name, number),
-            Lists::Issues | Lists::Members => format!(
-                "/repos/issues/search?type=pulls&state=open&owner={segment}&limit={PAGE}&page={number}"
-            ),
-        };
-        Ok(self.root.rooted(&path, self.token.as_ref()))
-    }
-
-    /// The page of the query `lists` that `answer` holds, each pull request
-    /// placed among `members` and those of none left out, whether another
-    /// page follows, and how many the query found where it says.
-    fn page(
+    /// `located`, named and seen as the member of `members` its repository
+    /// is, where one is: by its path on GitHub, whose search names no id of
+    /// it, and by its id elsewhere.
+    fn placed(
         &self,
-        lists: Lists,
         members: &[Listed],
-        answer: &Response,
-    ) -> Result<(Vec<Pull>, bool, Option<usize>), Unpolled> {
-        let what = Self::what(lists);
-        checked(self.forge(), what, answer)?;
-        let parse = self.root.reading().parse;
-        let (found, items, total) = match lists {
-            Lists::Group => {
-                let (found, items) =
-                    gitlab::grouped(answer.whole(), parse).map_err(Unpolled::unreadable)?;
-                let found = found
-                    .into_iter()
-                    .map(|(id, pull)| (Located::Id(id), pull))
-                    .collect();
-                (found, items, None)
-            }
-            Lists::Issues | Lists::Members => {
-                search::forgejo(answer.whole(), parse).map_err(Unpolled::unreadable)?
-            }
-            Lists::Search => search::github(answer.whole(), parse).map_err(Unpolled::unreadable)?,
-        };
-        let more = match lists {
-            Lists::Issues | Lists::Members => items > 0,
-            Lists::Search | Lists::Group => items >= PAGE,
-        };
-        let pulls = found
-            .into_iter()
-            .filter_map(|(located, pull)| self.placed(members, &located, pull))
-            .collect();
-        Ok((pulls, more, total))
-    }
-
-    /// `pull`, named and seen as the member of `members` that `located`
-    /// finds, where one does.
-    fn placed(&self, members: &[Listed], located: &Located, pull: Pull) -> Option<Pull> {
-        let member = members.iter().find(|member| match located {
-            Located::Id(id) => member.id == *id,
-            Located::Path(path) => member.path.eq_ignore_ascii_case(path),
+        located: &Located<PullRequest>,
+    ) -> Option<Result<Pull, Unpolled>> {
+        let id = located.repository_id().map(|id| id.to_string());
+        let member = members.iter().find(|member| match self.forge() {
+            Forge::GitHub => located
+                .repository()
+                .is_some_and(|path| member.path.eq_ignore_ascii_case(path)),
+            Forge::GitLab | Forge::Forgejo => id.as_ref() == Some(&member.id),
         })?;
-        Some(Pull {
-            project: self.project(member),
-            repository: member.path.clone(),
-            visibility: member.visibility,
-            ..pull
-        })
+        let named = (self.project(member), member.path.as_str());
+        let read = (self.forge(), self.what());
+        let pull = listing::pull(read, located.item(), (&named.0, named.1), member.visibility);
+        Some(pull.map_err(Unpolled::unreadable))
     }
 
     /// The project `member`'s pull requests are shown as: as its source
@@ -194,7 +136,7 @@ impl Scoped {
     fn reading<'a>(
         &'a self,
         origin: &'a Origin,
-        (project, visibility): (&'a str, herald_core::Visibility),
+        (project, visibility): (&'a str, Visibility),
         (most, files): (Most, bool),
     ) -> Opened<'a> {
         Opened {
@@ -257,30 +199,32 @@ impl Scoped {
         (most, scope): (Most, Scope<'_>),
         kept: &[Validators],
     ) -> Result<Relisted, Unpolled> {
-        let lists = self.lists(scope.owner);
-        if lists == Lists::Members {
+        let forge = self.forge();
+        if (forge, scope.owner) == (Forge::GitLab, Owner::User) {
             return self.each_member(http, most, scope.members).await;
         }
-        let pages = queried(self.forge(), most.open).div_ceil(PAGE);
+        let what = self.what();
+        let owner = self.owner(scope.owner, self.root.one_page(PAGE))?;
         let query = Paged {
-            pages,
-            request: &|number| self.request((lists, scope.owner), number),
-            read: &|answer| {
-                let (pulls, more, total) = self.page(lists, scope.members, answer)?;
-                Ok(((pulls, total), more))
-            },
+            forge,
+            what,
+            pages: queried(forge, most.open).div_ceil(PAGE),
+            list: polled(what, owner.open_pulls())?,
         };
         let Some((pages, validators)) = query.relisted(http, kept).await? else {
             return Ok(Relisted::Unchanged);
         };
-        if pages
-            .first()
-            .and_then(|(_, total)| *total)
-            .is_some_and(|total| total > SEARCHED)
-        {
-            return self.each_member(http, most, scope.members).await;
+        if let Some(first) = pages.first().filter(|_| forge == Forge::GitHub) {
+            let total = needed(what, first.total()).map_err(Unpolled::unreadable)?;
+            if usize::try_from(total).is_ok_and(|total| total > SEARCHED) {
+                return self.each_member(http, most, scope.members).await;
+            }
         }
-        let mut pulls: Vec<Pull> = pages.into_iter().flat_map(|(pulls, _)| pulls).collect();
+        let mut pulls = pages
+            .iter()
+            .flat_map(lunarlight_forge::Listed::items)
+            .filter_map(|located| self.placed(scope.members, located))
+            .collect::<Result<Vec<Pull>, _>>()?;
         pulls.truncate(most.open);
         Ok(Relisted::Listed {
             pulls,
@@ -355,10 +299,12 @@ impl Scoped {
         }
         if pull.head.is_none() {
             let what = opened.what();
-            let request = origin.get(&listing::one_path(pull.number), self.token.as_ref())?;
-            let body = opened.asked(http, request, what).await?;
-            listing::one(what, &body, origin.reading().parse, pull)
+            let asked = origin.paged(self.token.as_ref(), PAGE)?.pull(pull.number);
+            let read: PullRequest = found(http, what, asked).await?;
+            let named = (pull.project.as_str(), pull.repository.as_str());
+            let read = listing::pull((self.forge(), what), &read, named, pull.visibility)
                 .map_err(Unpolled::unreadable)?;
+            listing::head(pull, read);
         }
         opened.detailed(http, pull).await
     }
@@ -374,12 +320,7 @@ impl Scoped {
         (most, files, queue): (Most, bool, bool),
     ) -> Result<Vec<Pull>, Unpolled> {
         pulls.sort_by(|one, other| one.repository.cmp(&other.repository));
-        let parse = self.root.reading().parse;
-        let ask = github::Ask {
-            parse,
-            files,
-            queue,
-        };
+        let ask = github::Ask { files, queue };
         let mut read = Vec::with_capacity(pulls.len());
         let mut renamed = Renamed::new();
         for chunk in pulls.chunks(PAGE) {
@@ -398,15 +339,9 @@ impl Scoped {
                     }
                 }
             }
-            let request = authorized(
-                self.forge(),
-                github::scoped_request(&self.graphql, &groups, ask),
-                self.token.as_ref(),
-            );
-            let answer = http.answer(request).await.map_err(Unpolled::unreachable)?;
-            checked(Forge::GitHub, github::WHAT, &answer)?;
-            let (pulls, found) =
-                github::scoped(answer.whole(), parse, &named).map_err(Unpolled::unreadable)?;
+            let reading = (&self.root, self.token.as_ref(), self.graphql.as_str());
+            let data = super::graphed(http, reading, github::scoping(&groups, ask)).await?;
+            let (pulls, found) = github::scoped(data, &named).map_err(Unpolled::unreadable)?;
             read.extend(pulls);
             renamed.extend(found);
         }
@@ -463,7 +398,7 @@ impl herald_kinds::Queue for Scoped {
         Box::pin(async move {
             let origin = self.origin(repository);
             let reading = (Most::default(), false);
-            let opened = self.reading(&origin, ("", herald_core::Visibility::Private), reading);
+            let opened = self.reading(&origin, ("", Visibility::Private), reading);
             opened.planned(http, (head, check), most).await
         })
     }
@@ -476,7 +411,7 @@ impl herald_kinds::Queue for Scoped {
         Box::pin(async move {
             let origin = self.origin(repository);
             let reading = (Most::default(), false);
-            let opened = self.reading(&origin, ("", herald_core::Visibility::Private), reading);
+            let opened = self.reading(&origin, ("", Visibility::Private), reading);
             opened.files_of(http, number).await
         })
     }

@@ -1,6 +1,6 @@
 use herald_core::{Checks, Review, Visibility};
 use herald_testing::ScriptedHttp;
-use lunarlight_http::Headers;
+use lunarlight_http::{Headers, Response};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
@@ -32,14 +32,14 @@ fn rows(forge: Forge, numbers: std::ops::Range<u64>) -> Value {
     let rows: Vec<Value> = numbers
         .map(|number| match forge {
             Forge::GitLab => json!({
-                "iid": number, "title": "t", "web_url": "https://gitlab.com/o/r/-/merge_requests/1",
+                "iid": number, "title": "t", "state": "opened", "web_url": "https://gitlab.com/o/r/-/merge_requests/1",
                 "created_at": "2026-11-18T10:00:00Z", "updated_at": "2026-11-18T11:00:00Z",
                 "project_id": 9
             }),
             Forge::GitHub | Forge::Forgejo => json!({
-                "number": number, "title": "t", "html_url": "https://github.com/o/r/pull/1",
+                "number": number, "title": "t", "state": "open", "html_url": "https://github.com/o/r/pull/1",
                 "created_at": "2026-11-18T10:00:00Z", "updated_at": "2026-11-18T11:00:00Z",
-                "head": { "sha": "abc" }, "base": { "repo": { "id": 42 } }
+                "head": { "ref": "fix", "sha": "abc" }, "base": { "ref": "main", "repo": { "id": 42 } }
             }),
         })
         .collect();
@@ -291,7 +291,7 @@ fn gitlab_s_listing_is_read_in_full_already() {
 
 #[test]
 fn a_rest_read_asks_each_pull_request_s_reviews_and_checks() {
-    let reviews = json!([{ "user": { "login": "octo" }, "state": "APPROVED",
+    let reviews = json!([{ "id": 1, "user": { "login": "octo" }, "state": "APPROVED",
         "author_association": "MEMBER" }]);
     let checks = json!({ "check_runs": [{ "name": "test", "status": "completed",
         "conclusion": "failure" }] });
@@ -363,7 +363,7 @@ fn github_s_graphql_reads_a_renamed_file_s_old_path_over_rest() {
     let body = json!({ "data": { "repository": {
         "visibility": "PUBLIC", "p0": node(7, "RENAMED"), "p1": node(8, "MODIFIED")
     } } });
-    let renamed = json!([{ "filename": "b.rs", "previous_filename": "a.rs" }]);
+    let renamed = json!([{ "filename": "b.rs", "previous_filename": "a.rs", "status": "renamed" }]);
     let (read, http) = completed(
         Forge::GitHub,
         true,

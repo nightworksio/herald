@@ -8,9 +8,12 @@ use std::collections::BTreeMap;
 use herald_core::{Address, Cursor, Event, Identity, Listed, Polled, Signal};
 use herald_kinds::Unpolled;
 use herald_wire::SourceError;
-use lunarlight_forge::{Batch, Error, Fields, Limits, Member, Release, Tag, Watched, run};
+use lunarlight_forge::{
+    Api, Batch, Error, Fields, Kind, Limits, Member, Release, Tag, Watched, run,
+};
 use lunarlight_http::{DynHttp, Method, Request};
 use lunarlight_secret::SecretText;
+use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::asked::{at, unasked};
@@ -58,6 +61,27 @@ pub(crate) fn sent(method: Method, endpoint: &str, body: &Value, parse: usize) -
         .header("Content-Type", SecretText::plain(herald_core::media::JSON))
         .body(body.to_string())
         .at_most(parse)
+}
+
+/// The data the GraphQL API of `asked` answers herald's own `query` with,
+/// asked with `variables` through `http`, whatever errors it lists beside
+/// it.
+pub(crate) async fn answered(
+    http: &(dyn DynHttp + '_),
+    asked: Result<Api, Error>,
+    (query, variables): (&str, &Value),
+) -> Result<Value, Error> {
+    let answered = run(asked?.graphql(query, variables), http).await?;
+    Ok(answered.into_data().unwrap_or_default())
+}
+
+/// `data`, which a GraphQL API answered of `what`, read as what its query
+/// asks for.
+pub(crate) fn read<T: DeserializeOwned>(what: &'static str, data: Value) -> Result<T, SourceError> {
+    serde_json::from_value(data).map_err(|_| SourceError::Unreadable {
+        what,
+        reason: Kind::Malformed.to_string(),
+    })
 }
 
 /// A member's repository as a batch read it: what `signals` take of it, as

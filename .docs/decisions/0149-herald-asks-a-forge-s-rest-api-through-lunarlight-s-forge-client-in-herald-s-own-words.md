@@ -1,6 +1,6 @@
 # ADR-0149: herald asks a forge's REST API through Lunarlight's forge client, in herald's own words
 
-**Status:** Accepted; decision 8 amended in place on 2026-12-28, as Lunarlight reads one tag; decisions 13 to 16 added on 2026-12-31; decisions 17 to 19 added on 2027-01-01; extends [ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md) to `lunarlight-forge`; narrows [ADR-0041](0041-an-owner-learns-of-its-repositories-by-push-and-reads-as-a-github-app.md) decision 3's `api`
+**Status:** Accepted; decision 8 amended in place on 2026-12-28, as Lunarlight reads one tag; decisions 13 to 16 added on 2026-12-31; decisions 17 to 20 added on 2027-01-01; extends [ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md) to `lunarlight-forge`; narrows [ADR-0041](0041-an-owner-learns-of-its-repositories-by-push-and-reads-as-a-github-app.md) decision 3's `api`
 **Date:** 2026-12-26
 
 ## Context
@@ -143,6 +143,33 @@ Read at Lunarlight `ebc0f0bf6`:
     as `1000+`. An answer of `404` to GitHub's statuses or rules, which
     Lunarlight reads as none, is refused, and so is a merge queue read as
     none of a repository GitHub does not show.
+20. **A view's reads are Lunarlight's flows**: an owner's or a
+    repository's open pull requests, one alone, its reviews and its changed
+    files, a commit's statuses on Forgejo, the CI runs, pipelines and tasks a
+    capacity overview counts, GitLab's merge trains and a failed pipeline's
+    jobs, GitHub's security alerts, teams and their members, and an owner's
+    newest pushed repositories. herald's own GraphQL queries are asked by its
+    GraphQL client, at the `graphql` an owner source gives. Whose turn a pull
+    request is, which review decides, what a check says, what is shown and to
+    whom, and how much is read stay herald's.
+
+    A listing of open pull requests is still asked a page at a time by
+    herald, each page by its number and on the validators it was last
+    answered with, and read by Lunarlight: its own relisting asks one page
+    past the last to tell that nothing changed. GitHub's security alerts are
+    paged by herald too, as Lunarlight asks for a page by its number after a
+    full one that names no link, and GitHub documents no such number for its
+    Dependabot alerts.
+
+    herald reads six things itself. Lunarlight reads GitHub's check runs of
+    a commit and its combined status together, so herald asks for the check
+    runs alone, and for a base branch for each on its own validators. It
+    asks for a GitLab base branch's newest pipeline, as Lunarlight lists
+    pipelines by when they last changed, and for whether a GitLab group is
+    there. It lists the groups under a GitLab group without reading the
+    group itself first. GitLab's vulnerabilities are asked by herald's own
+    query, which names no file a secret was found in (ADR-0067); Lunarlight's
+    asks for it.
 
 ## Differences
 
@@ -230,6 +257,24 @@ Read at Lunarlight `ebc0f0bf6`:
 | GitHub's GraphQL API answering with an error | "GitHub did not say the branch's merge queue" | "the branch's merge queue could not be read: the forge declined to do what was asked", with what it said |
 | A failed run the forge names no page of | the plan refused | planned with no page |
 | A job past a run's first hundred | not found | found, up to ten pages |
+| An owner view's GraphQL requests to GitHub where its source gives `graphql` | asked beside `api` | asked at `graphql` |
+| A view's pull request, review, changed file, run, pipeline, task, team or repository, or a failed pipeline's job, answered without a member its forge documents, such as a pull request's `state` | read, without it | refused as not the JSON it should be |
+| A view's answer that is not the JSON it should be | the parser's detail | "the forge's answer is not the JSON it should be" |
+| A view's GraphQL answer, or a first page a view reads alone, longer than `parse` | "could not be reached: ... larger than 4194304 bytes" | "is larger than the 4194304 bytes herald reads" |
+| A view's GraphQL answer with no data | "it names no repository the token may read", and for an owner no pull request shown | "the forge declined to do what was asked: " and what the forge said, and for an owner refused too |
+| A view's GraphQL answer of data beside errors, with no request left and no error saying a limit was reached | a rate limit | read |
+| A view's pull request on Forgejo whose title marks it as work in progress | a draft where Forgejo says so | a draft |
+| A view's merge request a GitLab older than `draft` says is `work_in_progress` | not a draft | a draft |
+| The changed files of a pull request where the forge counts more than its first page lists, as a Forgejo that lists at most 50 a page does | taken as every one | not every one |
+| Who may see a repository, where a REST listing writes it in capitals | private | as it says |
+| Who may see a repository its REST listing names with more than one visibility | as the first named, or as each page says | as the strictest |
+| The pipelines a capacity overview counts of a GitLab project with more than a hundred of a status | the hundred last made | the hundred last changed |
+| The failed jobs that name a failed GitLab base branch | the first hundred that failed | those that failed among the first hundred that failed or were cancelled |
+| The newest pushed projects of a GitLab group | one shared with the group takes a place, and is not read | one shared with the group takes none |
+| A first page a view reads alone whose `Link` is not written as RFC 8288 says | read | refused |
+| A listing of an organization's teams, or of a team's members, past its first page | asked for by its number | asked for by its `Link`, and refused where that is outside the API |
+| A GitLab account answered without an id, where a CODEOWNERS name is looked up | a person | looked up as a group |
+| A Forgejo base branch, or a team, named `.` or `..` in a view's read | the branch asked for, the team refused as "empty or a dot segment, or holds one" | not asked, "it names nothing the forge has; check the names and ids the config gives" |
 
 GitHub's documented answers hold every field the fifth row names. On
 2026-12-28 the listing's time was the tagger's for each of 20 annotated tags

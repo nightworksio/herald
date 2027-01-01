@@ -20,7 +20,7 @@ use crate::advisories::{
 use crate::harness::{Failing, Fault, NOON, POSTED, Script, healthy};
 
 const SEARCH: &str =
-    "/search/issues?q=is%3Apr%20is%3Aopen%20org%3Ao&sort=updated&order=desc&per_page=100&page=1";
+    "/search/issues?q=is%3Apr+is%3Aopen+org%3Ao&sort=updated&order=desc&per_page=100&page=1";
 const GRAPHQL: &str = "https://api.github.com/graphql";
 const RECALLED: &str = "removed because this route no longer receives it";
 
@@ -90,7 +90,7 @@ fn listed_of(names: &[&str]) -> Failing {
 }
 
 fn found(number: u64, repository: &str) -> Value {
-    json!({ "number": number, "title": "t",
+    json!({ "number": number, "title": "t", "state": "open", "pull_request": {},
         "html_url": format!("https://github.com/o/{repository}/pull/{number}"),
         "created_at": "2026-10-30T10:00:00Z", "updated_at": "2026-10-30T11:00:00Z",
         "repository_url": format!("https://api.github.com/repos/o/{repository}") })
@@ -188,7 +188,7 @@ fn forge(hidden: u64) -> Script {
         } else {
             ""
         };
-        let first = format!("/{segment}/alerts?state=open&per_page=100{hidden_secret}");
+        let first = format!("/{segment}/alerts?per_page=100&state=open{hidden_secret}");
         let own = if segment == "dependabot" {
             json!([alert(1, "o/pay-api")])
         } else {
@@ -278,10 +278,13 @@ fn pushed_first(pushed: &[&str]) -> Script {
     }
     let listed: Vec<Value> = pushed
         .iter()
-        .map(|name| json!({ "full_name": format!("o/{name}") }))
+        .map(|name| {
+            json!({ "id": 1, "name": name, "full_name": format!("o/{name}"),
+            "html_url": format!("https://github.com/o/{name}") })
+        })
         .collect();
     held.insert(
-        format!("{api}/orgs/o/repos?sort=pushed&direction=desc&per_page=2"),
+        format!("{api}/orgs/o/repos?type=all&per_page=2&sort=pushed&direction=desc"),
         answer(json!(listed).to_string(), None),
     );
     for name in ["pay-api", "pay-ui", "pay-web"] {
@@ -297,7 +300,7 @@ fn pushed_first(pushed: &[&str]) -> Script {
                 json!([])
             };
             held.insert(
-                format!("{api}/repos/o/{name}/{segment}/alerts?state=open&per_page=100{hidden}"),
+                format!("{api}/repos/o/{name}/{segment}/alerts?per_page=100&state=open{hidden}"),
                 answer(own.to_string(), None),
             );
         }
@@ -361,7 +364,7 @@ fn a_member_the_view_hides_is_never_read_one_by_one() {
             ""
         };
         answers.push((
-            format!("/repos/o/pay-api/{segment}/alerts?state=open&per_page=100{hidden}"),
+            format!("/repos/o/pay-api/{segment}/alerts?per_page=100&state=open{hidden}"),
             200,
             "[]".to_owned(),
         ));
@@ -389,7 +392,7 @@ fn an_owner_s_member_the_view_hides_is_never_read() {
             ""
         };
         answers.push((
-            format!("/repos/o/pay-api/{segment}/alerts?state=open&per_page=100{hidden}"),
+            format!("/repos/o/pay-api/{segment}/alerts?per_page=100&state=open{hidden}"),
             200,
             "[]".to_owned(),
         ));

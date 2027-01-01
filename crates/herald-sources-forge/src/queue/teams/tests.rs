@@ -21,6 +21,15 @@ fn logins(names: &[&str]) -> Value {
     )
 }
 
+fn slugs(names: &[&str]) -> Value {
+    Value::Array(
+        names
+            .iter()
+            .map(|slug| json!({ "id": 1, "name": "A team", "slug": slug }))
+            .collect(),
+    )
+}
+
 fn origin(forge: Forge, api: Option<&str>, repository: &str) -> Origin {
     let options = SourceOptions {
         repository: Some(repository.to_owned()),
@@ -54,7 +63,7 @@ fn team(name: &str, members: &[&str]) -> (String, Team) {
 #[test]
 fn github_s_teams_are_each_org_team_with_their_members_on_the_api_s_own_host() {
     let http = ScriptedHttp::new(vec![
-        answer(200, &json!([{ "slug": "web" }, { "slug": "api" }])),
+        answer(200, &slugs(&["web", "api"])),
         answer(200, &logins(&["Ann", "ben"])),
         answer(200, &logins(&["cat"])),
     ]);
@@ -68,9 +77,9 @@ fn github_s_teams_are_each_org_team_with_their_members_on_the_api_s_own_host() {
     assert_eq!(
         urls(&http),
         [
-            "https://ghe.example/api/v3/orgs/o/teams?per_page=100&page=1",
-            "https://ghe.example/api/v3/orgs/o/teams/web/members?per_page=100&page=1",
-            "https://ghe.example/api/v3/orgs/o/teams/api/members?per_page=100&page=1",
+            "https://ghe.example/api/v3/orgs/o/teams?per_page=100",
+            "https://ghe.example/api/v3/orgs/o/teams/web/members?per_page=100",
+            "https://ghe.example/api/v3/orgs/o/teams/api/members?per_page=100",
         ]
     );
     assert!(http.requests().iter().all(|request| {
@@ -107,8 +116,8 @@ fn gitlab_s_teams_are_the_group_and_each_group_under_it_by_full_path() {
         urls(&http),
         [
             "https://gitlab.example:8443/api/v4/groups/g%2Fsub/descendant_groups?per_page=100&page=1",
-            "https://gitlab.example:8443/api/v4/groups/g%2Fsub/members?per_page=100&page=1",
-            "https://gitlab.example:8443/api/v4/groups/5/members?per_page=100&page=1",
+            "https://gitlab.example:8443/api/v4/groups/g%2Fsub/members?per_page=100",
+            "https://gitlab.example:8443/api/v4/groups/5/members?per_page=100",
         ]
     );
 }
@@ -133,9 +142,9 @@ fn forgejo_s_teams_are_each_org_team_read_until_an_empty_page() {
     assert_eq!(
         urls(&http),
         [
-            "https://forge.example/api/v1/orgs/o/teams?limit=50&page=1",
+            "https://forge.example/api/v1/orgs/o/teams?limit=50",
             "https://forge.example/api/v1/orgs/o/teams?limit=50&page=2",
-            "https://forge.example/api/v1/teams/3/members?limit=50&page=1",
+            "https://forge.example/api/v1/teams/3/members?limit=50",
             "https://forge.example/api/v1/teams/3/members?limit=50&page=2",
         ]
     );
@@ -151,10 +160,7 @@ fn a_forge_refusing_teams_or_members_is_refused_with_the_permission_never_guesse
             Ok(Teamed::Refused(permission(Forge::GitHub)))
         );
     }
-    let http = ScriptedHttp::new(vec![
-        answer(200, &json!([{ "slug": "web" }])),
-        answer(403, &json!({})),
-    ]);
+    let http = ScriptedHttp::new(vec![answer(200, &slugs(&["web"])), answer(403, &json!({}))]);
     let origin = origin(Forge::GitHub, None, "o/r");
     assert_eq!(
         read(&http, &origin, "o"),
@@ -182,7 +188,7 @@ fn a_forge_s_rate_limit_stops_the_read_on_each_forge_never_read_as_a_refusal() {
         403,
         &json!({ "message": "You have exceeded a secondary rate limit." }),
     );
-    let teams = || answer(200, &json!([{ "slug": "web" }]));
+    let teams = || answer(200, &slugs(&["web"]));
     let cases = [
         (Forge::GitHub, vec![spent], "team listing"),
         (
@@ -213,7 +219,7 @@ fn a_forge_s_rate_limit_stops_the_read_on_each_forge_never_read_as_a_refusal() {
 #[test]
 fn a_forge_unreached_or_unread_stops_the_read_and_names_no_member() {
     let origin = origin(Forge::GitHub, None, "o/r");
-    let http = ScriptedHttp::new(vec![answer(200, &json!([{ "slug": "secret-team" }]))]);
+    let http = ScriptedHttp::new(vec![answer(200, &slugs(&["secret-team"]))]);
     let Err(Unpolled::Unreachable(why)) = read(&http, &origin, "o") else {
         panic!("a forge unreached stops the read");
     };
@@ -224,7 +230,7 @@ fn a_forge_unreached_or_unread_stops_the_read_and_names_no_member() {
         Err(Unpolled::Answered { status: 500, .. })
     ));
     let http = ScriptedHttp::new(vec![
-        answer(200, &json!([{ "slug": "web" }])),
+        answer(200, &slugs(&["web"])),
         answer(200, &json!([{ "name": "secret-login" }])),
     ]);
     let Err(Unpolled::Unreadable(why)) = read(&http, &origin, "o") else {
@@ -232,7 +238,7 @@ fn a_forge_unreached_or_unread_stops_the_read_and_names_no_member() {
     };
     assert!(!why.contains("secret-login"), "{why}");
     let http = ScriptedHttp::new(vec![
-        answer(200, &json!([{ "slug": "web" }, { "slug": "ops" }])),
+        answer(200, &slugs(&["web", "ops"])),
         answer(200, &logins(&["has space"])),
         answer(200, &logins(&["ann"])),
     ]);
@@ -253,7 +259,7 @@ fn a_forge_unreached_or_unread_stops_the_read_and_names_no_member() {
 #[test]
 fn a_read_takes_at_most_its_bound_of_teams_and_of_members_a_team() {
     let full: Vec<Value> = (0..100)
-        .map(|n| json!({ "slug": format!("t{n}") }))
+        .map(|n| json!({ "id": n, "name": "t", "slug": format!("t{n}") }))
         .collect();
     let mut answers = vec![answer(200, &Value::Array(full))];
     answers.extend((0..100).map(|_| answer(200, &logins(&["ann"]))));
@@ -264,7 +270,7 @@ fn a_read_takes_at_most_its_bound_of_teams_and_of_members_a_team() {
     };
     assert_eq!(found.len(), MOST_FORGE_TEAMS);
     assert_eq!(urls(&http).len(), 1 + MOST_FORGE_TEAMS);
-    let mut answers = vec![answer(200, &json!([{ "slug": "big" }]))];
+    let mut answers = vec![answer(200, &slugs(&["big"]))];
     for page in 0..6 {
         let members: Vec<String> = (0..100).map(|n| format!("m{page}-{n}")).collect();
         let members: Vec<&str> = members.iter().map(String::as_str).collect();
@@ -361,4 +367,38 @@ fn a_source_says_it_reads_its_forge_s_teams_and_doctor_s_note_only_where_it_says
         assert!(!source(unread).forge_teams());
         assert_eq!(source(unread).teams_note(), None);
     }
+}
+
+#[test]
+fn a_listing_of_members_follows_its_link_under_the_api_alone_and_is_refused_elsewhere() {
+    let linked = |next: &str| Response {
+        headers: Headers::received([("Link", format!("<{next}>; rel=\"next\""))]),
+        ..answer(200, &logins(&["ann"]))
+    };
+    let origin = origin(Forge::GitHub, None, "o/r");
+    let token = Token::Named(Secret::named("TOKEN", "t"));
+    let read = |http: &ScriptedHttp| pollster::block_on(teams(http, (&origin, Some(&token)), "o"));
+    let http = ScriptedHttp::new(vec![
+        answer(200, &slugs(&["web"])),
+        linked("https://api.github.com/orgs/o/teams/web/members?after=Y3Vy"),
+        answer(200, &logins(&["ben"])),
+    ]);
+    let Ok(Teamed::Read(found)) = read(&http) else {
+        panic!("the teams are read");
+    };
+    assert_eq!(found["o/web"].people().len(), 2);
+    assert_eq!(
+        http.requests()[2].url.expose().as_str(),
+        "https://api.github.com/orgs/o/teams/web/members?after=Y3Vy"
+    );
+    let http = ScriptedHttp::new(vec![
+        answer(200, &slugs(&["web"])),
+        linked("https://elsewhere.example/orgs/o/teams/web/members?page=2"),
+    ]);
+    let refused = read(&http);
+    assert!(
+        matches!(refused, Err(Unpolled::Unreadable(_))),
+        "the page elsewhere is refused"
+    );
+    assert_eq!(http.asked().len(), 2);
 }

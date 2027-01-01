@@ -14,8 +14,9 @@ fn node(fields: &Value) -> Value {
 }
 
 fn read(visibility: Option<&str>, nodes: &[Value], known: Option<Visibility>) -> Page {
-    let body = json!({ "data": { "repository": { "visibility": visibility, "pullRequests": { "nodes": nodes } } } });
-    page(body.to_string().as_bytes(), 1 << 20, ("r", "o/r", known)).unwrap()
+    let body =
+        json!({ "repository": { "visibility": visibility, "pullRequests": { "nodes": nodes } } });
+    page(body, ("r", "o/r", known)).unwrap()
 }
 
 fn one(fields: &Value) -> Pull {
@@ -213,10 +214,8 @@ fn the_repository_s_visibility_is_read_unless_its_source_knows_it() {
 #[test]
 fn a_page_names_the_next_only_where_one_follows() {
     let paged = |info: Value| {
-        let body = json!({ "data": { "repository": { "pullRequests": { "pageInfo": info, "nodes": [] } } } });
-        page(body.to_string().as_bytes(), 1 << 20, ("r", "o/r", None))
-            .unwrap()
-            .next
+        let body = json!({ "repository": { "pullRequests": { "pageInfo": info, "nodes": [] } } });
+        page(body, ("r", "o/r", None)).unwrap().next
     };
     assert_eq!(
         paged(json!({ "hasNextPage": true, "endCursor": "c" })).as_deref(),
@@ -229,55 +228,49 @@ fn a_page_names_the_next_only_where_one_follows() {
 }
 
 #[test]
-fn an_answer_without_its_repository_or_over_its_size_does_not_read() {
-    let unread =
-        |body: Value, parse: usize| page(body.to_string().as_bytes(), parse, ("r", "o/r", None));
-    assert!(matches!(
-        unread(json!({ "data": { "repository": null } }), 1 << 20),
-        Err(SourceError::Unreadable { what: WHAT, .. })
-    ));
-    assert!(matches!(
-        unread(json!({ "errors": [] }), 1 << 20),
-        Err(SourceError::Unreadable { what: WHAT, .. })
-    ));
-    assert!(matches!(
-        unread(json!({ "data": null }), 4),
-        Err(SourceError::TooLarge {
-            what: WHAT,
-            limit: 4
-        })
-    ));
+fn an_answer_without_its_repository_or_of_another_shape_does_not_read() {
+    let named = ("r", "o/r", None);
+    for answered in [
+        page(json!({ "repository": null }), named).map(|_| ()),
+        numbered(json!({ "repository": null }), named).map(|_| ()),
+    ] {
+        assert_eq!(
+            answered.unwrap_err().to_string(),
+            "GitHub's open pull requests could not be read: it names no repository the token may read"
+        );
+    }
+    for answered in [
+        page(json!([]), named).map(|_| ()),
+        numbered(Value::Null, named).map(|_| ()),
+        scoped(json!({ "r0": "secret" }), &[named]).map(|_| ()),
+    ] {
+        assert_eq!(
+            answered.unwrap_err().to_string(),
+            "GitHub's open pull requests could not be read: the forge's answer is not the JSON it should be"
+        );
+    }
 }
 
 #[test]
 fn a_page_is_asked_of_the_repository_after_its_cursor() {
     let ask = Ask {
-        parse: 9,
         files: false,
         queue: false,
     };
-    let asked = request("https://ghe.example/api/graphql", "o/r", Some("c1"), ask);
+    let (query, variables) = listing("o/r", Some("c1"), ask);
     assert_eq!(
-        asked.url.expose().as_str(),
-        "https://ghe.example/api/graphql"
-    );
-    assert_eq!(asked.most, Some(9));
-    let body: Value = serde_json::from_slice(&asked.body).unwrap();
-    assert_eq!(
-        body["variables"],
+        variables,
         json!({ "owner": "o", "name": "r", "after": "c1" })
     );
-    let query = body["query"].as_str().unwrap();
     assert!(query.contains("pullRequests(states: OPEN, first: 100, after: $after"));
     assert!(query.contains("labels(first: 50)"));
     assert!(query.contains("baseRefName"));
     assert!(!query.contains("files("));
     assert!(query.contains("isInMergeQueue headRefOid headRefName milestone { title }"));
     assert!(!query.contains("mergeQueueEntry"));
-    let first = request("https://api.github.com/graphql", "o", None, ask);
-    let body: Value = serde_json::from_slice(&first.body).unwrap();
+    let (_, variables) = listing("o", None, ask);
     assert_eq!(
-        body["variables"],
+        variables,
         json!({ "owner": "o", "name": "", "after": null })
     );
 }
@@ -285,17 +278,14 @@ fn a_page_is_asked_of_the_repository_after_its_cursor() {
 #[test]
 fn a_view_predicting_conflicts_asks_each_pull_request_s_changed_paths_and_its_branch() {
     let ask = Ask {
-        parse: 9,
         files: true,
         queue: false,
     };
-    for asked in [
-        request("https://api.github.com/graphql", "o/r", None, ask),
-        numbered_request("https://api.github.com/graphql", "o/r", &[1], ask),
-        scoped_request("https://api.github.com/graphql", &[("o/r", vec![1])], ask),
+    for (query, _) in [
+        listing("o/r", None, ask),
+        numbering("o/r", &[1], ask),
+        scoping(&[("o/r", vec![1])], ask),
     ] {
-        let body: Value = serde_json::from_slice(&asked.body).unwrap();
-        let query = body["query"].as_str().unwrap();
         assert!(
             query.contains("files(first: 100) { totalCount nodes { path changeType } }"),
             "{query}"
@@ -325,17 +315,14 @@ fn a_view_predicting_conflicts_asks_each_pull_request_s_changed_paths_and_its_br
 #[test]
 fn a_view_reading_the_queue_asks_each_pull_request_s_entry_in_the_same_query() {
     let ask = Ask {
-        parse: 9,
         files: false,
         queue: true,
     };
-    for asked in [
-        request("https://api.github.com/graphql", "o/r", None, ask),
-        numbered_request("https://api.github.com/graphql", "o/r", &[1], ask),
-        scoped_request("https://api.github.com/graphql", &[("o/r", vec![1])], ask),
+    for (query, _) in [
+        listing("o/r", None, ask),
+        numbering("o/r", &[1], ask),
+        scoping(&[("o/r", vec![1])], ask),
     ] {
-        let body: Value = serde_json::from_slice(&asked.body).unwrap();
-        let query = body["query"].as_str().unwrap();
         assert!(query.contains(
             "isInMergeQueue mergeQueueEntry { position state enqueuedAt estimatedTimeToMerge } headRefOid"
         ));

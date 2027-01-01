@@ -5,14 +5,12 @@
 
 use herald_core::{Capacity, Listed, Overviews, Owner};
 use herald_kinds::{Asked, Most, Unpolled};
-use herald_ports::{Answered as _, Answering as _};
+use lunarlight_forge::{OwnedRepository, RepositoryOrder};
 use lunarlight_http::DynHttp;
-use serde::Deserialize;
 
 use super::Scoped;
 use crate::Forge;
-use crate::forge::{OWNER, whole};
-use crate::limited::checked;
+use crate::asked::found;
 use crate::queue::capacity::counted;
 
 /// What an owner's repositories, the newest pushed first, are read as.
@@ -48,37 +46,23 @@ impl Chosen {
     }
 }
 
-#[derive(Deserialize)]
-struct Repository {
-    #[serde(alias = "path_with_namespace")]
-    full_name: String,
-}
-
 impl Scoped {
-    /// The path, under its forge's API, of the newest pushed `most` of
-    /// the repositories of the owner, of the kind `owner`; none on
-    /// Forgejo, which lists no push order.
-    ///
-    /// # Errors
-    ///
-    /// Where the owner's name is empty or a dot segment.
-    fn pushed_path(&self, owner: Owner, most: usize) -> Result<Option<String>, Unpolled> {
-        let name = whole(&self.owner, OWNER)?;
-        Ok(match (self.forge(), owner) {
-            (Forge::GitHub, Owner::Organization) => Some(format!(
-                "/orgs/{name}/repos?sort=pushed&direction=desc&per_page={most}"
-            )),
-            (Forge::GitHub, Owner::User) => Some(format!(
-                "/users/{name}/repos?sort=pushed&direction=desc&per_page={most}"
-            )),
-            (Forge::GitLab, Owner::Organization) => Some(format!(
-                "/groups/{name}/projects?order_by=last_activity_at&sort=desc&include_subgroups=true&per_page={most}"
-            )),
-            (Forge::GitLab, Owner::User) => Some(format!(
-                "/users/{name}/projects?order_by=last_activity_at&sort=desc&per_page={most}"
-            )),
-            (Forge::Forgejo, _) => None,
-        })
+    /// The newest pushed `most` of the repositories of the owner, of the kind
+    /// `owner`, a group's subgroups' too, asked through `http`.
+    async fn pushed(
+        &self,
+        http: &(dyn DynHttp + '_),
+        owner: Owner,
+        most: usize,
+    ) -> Result<Vec<OwnedRepository>, Unpolled> {
+        let held = self.owner(owner, self.root.one_page(most))?;
+        let listing = held.repositories_by_rest();
+        let listing = match owner {
+            Owner::Organization => listing.with_subgroups(),
+            Owner::User => listing,
+        };
+        let listed = found(http, PUSHED, listing.ordered(RepositoryOrder::Pushed)).await?;
+        Ok(listed.into_items())
     }
 
     /// The members of `asked.scope` `chosen` names: those of `shown`, the
@@ -108,20 +92,13 @@ impl Scoped {
                 Ok(named.into_iter().take(most).collect())
             }
             Chosen::Pushed { most } => {
-                let Some(path) = self.pushed_path(scope.owner, most)? else {
+                if self.forge() == Forge::Forgejo {
                     return Ok(scope.members.iter().take(most).collect());
-                };
-                let answer = http
-                    .answer(self.root.rooted(&path, self.token.as_ref()))
-                    .await
-                    .map_err(Unpolled::unreachable)?;
-                checked(self.forge(), PUSHED, &answer)?;
-                let pushed: Vec<Repository> =
-                    herald_wire::read(PUSHED, self.root.reading().parse, answer.whole())
-                        .map_err(Unpolled::unreadable)?;
+                }
+                let pushed = self.pushed(http, scope.owner, most).await?;
                 Ok(pushed
                     .iter()
-                    .filter_map(|repository| held(&repository.full_name))
+                    .filter_map(|repository| held(repository.path()))
                     .take(most)
                     .collect())
             }

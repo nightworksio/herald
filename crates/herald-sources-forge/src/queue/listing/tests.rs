@@ -1,20 +1,10 @@
 use serde_json::{Value, json};
 
 use super::*;
+use crate::queue::tests::row;
 
 fn one(fields: &Value, known: Option<Visibility>) -> Pull {
-    let mut listed = json!({
-        "number": 5, "title": "Fix", "html_url": "https://codeberg.org/o/r/pulls/5",
-        "created_at": "2026-11-18T10:00:00Z", "updated_at": "2026-11-18T11:00:00Z"
-    });
-    for (key, value) in fields.as_object().unwrap() {
-        listed[key] = value.clone();
-    }
-    let body = Value::from(vec![listed]).to_string();
-    page(FORGEJO, body.as_bytes(), 1 << 20, ("r", "o/r", known))
-        .unwrap()
-        .pulls
-        .remove(0)
+    row(Forge::Forgejo, fields, known).0
 }
 
 #[test]
@@ -78,7 +68,7 @@ fn authors_labels_reviewers_drafts_and_mergeability_are_read() {
     );
     assert!(!one(&json!({ "user": { "login": "ann", "type": "User" } }), None).bot);
     assert_eq!(
-        one(&json!({ "head": { "sha": "abc" } }), None)
+        one(&json!({ "head": { "ref": "fix", "sha": "abc" } }), None)
             .head
             .as_deref(),
         Some("abc")
@@ -97,33 +87,49 @@ fn authors_labels_reviewers_drafts_and_mergeability_are_read() {
 }
 
 #[test]
-fn a_page_is_asked_by_its_number_and_reads_within_its_size() {
-    assert_eq!(
-        path(Forge::Forgejo, 3),
-        "/pulls?state=open&sort=recentupdate&limit=100&page=3"
+fn a_title_marking_work_in_progress_is_a_draft_on_forgejo_alone() {
+    let wip = json!({ "title": "WIP: fix", "draft": false });
+    assert!(row(Forge::Forgejo, &wip, None).0.draft);
+    assert!(!row(Forge::GitHub, &wip, None).0.draft);
+}
+
+#[test]
+fn a_pull_request_that_says_no_time_of_its_last_change_is_refused() {
+    let listed = json!([{ "number": 5, "title": "Fix", "state": "open",
+        "html_url": "https://codeberg.org/o/r/pulls/5", "created_at": "2026-11-18T10:00:00Z" }]);
+    let origin = crate::Origin::new(Forge::GitHub, &crate::SourceOptions::default(), "o/r");
+    let mut list = origin
+        .paged(None, 100)
+        .unwrap()
+        .pulls(lunarlight_forge::Which::Open);
+    let answer = lunarlight_http::Response::new(
+        200,
+        lunarlight_http::Headers::new(),
+        listed.to_string().into_bytes(),
+    );
+    let Ok(read) = crate::asked::paged(GITHUB, &mut list, answer) else {
+        panic!("the page reads");
+    };
+    let one = pull(
+        (Forge::GitHub, GITHUB),
+        &read.items()[0],
+        ("r", "o/r"),
+        Visibility::Private,
     );
     assert_eq!(
-        path(Forge::GitHub, 2),
-        "/pulls?state=open&sort=updated&direction=desc&per_page=100&page=2"
+        one.unwrap_err().to_string(),
+        "GitHub's listed open pull requests could not be read: the forge's answer is not the JSON it should be"
     );
-    assert!(matches!(
-        page(GITHUB, b"[]", 1, ("r", "o/r", None)),
-        Err(SourceError::TooLarge {
-            what: GITHUB,
-            limit: 1
-        })
-    ));
 }
 
 #[test]
 fn a_listing_naming_its_repository_s_visibility_keeps_it_apart_and_its_rows_private() {
-    let based = |repo: Value| {
-        let body =
-            json!([{ "number": 5, "title": "Fix", "html_url": "https://codeberg.org/o/r/pulls/5",
-            "created_at": "2026-11-18T10:00:00Z", "updated_at": "2026-11-18T11:00:00Z",
-            "base": { "repo": repo } }])
-            .to_string();
-        page(FORGEJO, body.as_bytes(), 1 << 20, ("r", "o/r", None)).unwrap()
+    let based = |repo: &Value| {
+        row(
+            Forge::Forgejo,
+            &json!({ "base": { "ref": "main", "repo": repo } }),
+            None,
+        )
     };
     for (repo, named) in [
         (
@@ -144,8 +150,8 @@ fn a_listing_naming_its_repository_s_visibility_keeps_it_apart_and_its_rows_priv
         ),
         (json!({ "id": 1 }), None),
     ] {
-        let page = based(repo.clone());
-        assert_eq!(page.visibility, named, "{repo}");
-        assert_eq!(page.pulls[0].visibility, Visibility::Private, "{repo}");
+        let (pull, visibility) = based(&repo);
+        assert_eq!(visibility, named, "{repo}");
+        assert_eq!(pull.visibility, Visibility::Private, "{repo}");
     }
 }

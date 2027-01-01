@@ -5,11 +5,12 @@ use herald_core::{
     AreaKind, Codeowners, Dialect, KeptCodeowners, MOST_CODEOWNERS_READ, status, unreserved,
 };
 use herald_kinds::{Codeowning, Found, Unpolled};
-use herald_ports::{Answered as _, Answering as _};
+use herald_ports::Answering as _;
 use herald_wire::{SourceError, answered};
+use lunarlight_forge::Limits;
 use lunarlight_http::DynHttp;
 
-use crate::asked::{Unasked, file};
+use crate::asked::{self, Unasked, file};
 use crate::limited::limited;
 use crate::{Forge, Origin, Token};
 
@@ -124,16 +125,14 @@ pub(crate) async fn named(
     if origin.forge() != Forge::GitLab || !namespaced(name) {
         return Ok(AreaKind::Name);
     }
-    let users = origin.rooted(&format!("/users?username={}", unreserved(name)), token);
-    let answer = http.answer(users).await.map_err(Unpolled::unreachable)?;
-    if let Some(limited) = limited(Forge::GitLab, USERS, &answer) {
-        return Err(limited);
-    }
-    let listed = answered(USERS, &answer).is_ok()
-        && serde_json::from_slice::<Vec<serde::de::IgnoredAny>>(answer.whole())
-            .is_ok_and(|users| !users.is_empty());
-    if listed {
-        return Ok(AreaKind::Person);
+    let limits = Limits::new().answer(origin.reading().parse);
+    let user = origin
+        .reached(token, limits)
+        .and_then(|api| api.user_id(name));
+    match asked::found::<_, u64>(http, USERS, user).await {
+        Ok(_) => return Ok(AreaKind::Person),
+        Err(Unasked::Unread(error)) if !matches!(error, SourceError::RateLimited { .. }) => {}
+        Err(stopped) => return Err(stopped.into()),
     }
     let group = origin.rooted(&format!("/groups/{}", unreserved(name)), token);
     let answer = http.answer(group).await.map_err(Unpolled::unreachable)?;

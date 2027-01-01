@@ -196,7 +196,7 @@ fn swept(
     (script.seen(), described(&script), format!("{swept:?}"))
 }
 
-const TEAMS: &str = "https://api.github.com/orgs/o/teams?per_page=100&page=1";
+const TEAMS: &str = "https://api.github.com/orgs/o/teams?per_page=100";
 
 #[test]
 fn a_forge_s_teams_reach_a_private_route_alone_read_once_an_owner_a_config_team_kept() {
@@ -204,15 +204,15 @@ fn a_forge_s_teams_reach_a_private_route_alone_read_once_an_owner_a_config_team_
         (
             TEAMS,
             200,
-            r#"[{"slug":"secret-team"},{"slug":"reviewers"}]"#,
+            r#"[{"id":1,"name":"A team","slug":"secret-team"},{"id":1,"name":"A team","slug":"reviewers"}]"#,
         ),
         (
-            "/orgs/o/teams/secret-team/members?per_page=100&page=1",
+            "/orgs/o/teams/secret-team/members?per_page=100",
             200,
             r#"[{"login":"dan"},{"login":"eve"},{"login":"fay"}]"#,
         ),
         (
-            "/orgs/o/teams/reviewers/members?per_page=100&page=1",
+            "/orgs/o/teams/reviewers/members?per_page=100",
             200,
             r#"[{"login":"zed"}]"#,
         ),
@@ -281,9 +281,13 @@ fn routes_shown_the_same_rows_are_parted_so_the_private_one_alone_is_shown_a_for
     );
     let script = Script::answering(&[
         (GRAPHQL, 200, &page("o/open", "PUBLIC", &["ann", "dan"])),
-        (TEAMS, 200, r#"[{"slug":"secret-team"}]"#),
         (
-            "/orgs/o/teams/secret-team/members?per_page=100&page=1",
+            TEAMS,
+            200,
+            r#"[{"id":1,"name":"A team","slug":"secret-team"}]"#,
+        ),
+        (
+            "/orgs/o/teams/secret-team/members?per_page=100",
             200,
             r#"[{"login":"dan"},{"login":"eve"},{"login":"fay"}]"#,
         ),

@@ -4,11 +4,13 @@
 use std::collections::BTreeSet;
 
 use herald_core::{Association, Pull, Visibility};
-use herald_kinds::{Asked, Unpolled};
+use herald_kinds::{Asked, Relisted, Unpolled};
 use herald_ports::Answering as _;
+use lunarlight_forge::{Limits, Listed, Review};
 use lunarlight_http::{DynHttp, Request};
+use serde_json::Value;
 
-use crate::forge::authorized;
+use crate::asked::{found, unasked};
 use crate::limited::checked;
 use crate::{Forge, Origin, Token};
 
@@ -29,7 +31,7 @@ pub(crate) use rerun::planned;
 
 /// The body of the answer from `origin`'s forge to `request`, read as
 /// `what`.
-async fn asked(
+async fn asked_of(
     origin: &Origin,
     http: &(dyn DynHttp + '_),
     request: Request,
@@ -178,15 +180,12 @@ pub(crate) type Named<'a> = (&'a str, &'a str, Option<Visibility>);
 /// file's old path, which their changed files over REST name (ADR-0063).
 pub(crate) type Renamed = BTreeSet<(String, u64)>;
 
-/// A page of open pull requests, where the next begins, the forge's id of
-/// their repository and who may see it, where the page names them, and
-/// those of them naming a renamed file, where GraphQL read them.
+/// A page of open pull requests as GraphQL read it, where the next begins,
+/// and those of them naming a renamed file.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct Page {
     pub(crate) pulls: Vec<Pull>,
     pub(crate) next: Option<String>,
-    pub(crate) repository: Option<String>,
-    pub(crate) visibility: Option<Visibility>,
     pub(crate) renamed: Renamed,
 }
 
@@ -208,13 +207,30 @@ fn renaming<'p>(pulls: &'p mut [Pull], renamed: &Renamed, most: usize) -> Vec<&'
     read
 }
 
-/// Whether a listing on `forge` has a page after `page`: GitHub and GitLab
-/// fill every page but the last, and Forgejo's ends at an empty one.
-fn listed_more(forge: Forge, page: &Page) -> bool {
+/// Whether a listing on `forge` has a page after one that lists `listed`:
+/// GitHub and GitLab fill every page but the last, and Forgejo's ends at an
+/// empty one.
+const fn listed_more(forge: Forge, listed: usize) -> bool {
     match forge {
-        Forge::GitHub | Forge::GitLab => page.pulls.len() >= PAGE,
-        Forge::Forgejo => !page.pulls.is_empty(),
+        Forge::GitHub | Forge::GitLab => listed >= PAGE,
+        Forge::Forgejo => listed > 0,
     }
+}
+
+/// The data GitHub's GraphQL API at `graphql`, beside the API of `origin`,
+/// answers `query` with, read with `token` through `http`.
+async fn graphed(
+    http: &(dyn DynHttp + '_),
+    (origin, token, graphql): (&Origin, Option<&Token>, &str),
+    (query, variables): github::Query,
+) -> Result<Value, Unpolled> {
+    let limits = Limits::new().answer(origin.reading().parse);
+    let asked = origin
+        .reached(token, limits)
+        .and_then(|api| api.graphql_at(graphql));
+    crate::graphql::answered(http, asked, (&query, &variables))
+        .await
+        .map_err(|error| unasked(github::WHAT, &error).into())
 }
 
 impl Opened<'_> {
@@ -224,58 +240,32 @@ impl Opened<'_> {
         ReadPath::of(self.origin.forge(), self.token.is_some())
     }
 
-    /// The request for the page after `after`.
-    fn request(&self, after: Option<&str>, number: usize) -> Result<Request, Unpolled> {
-        let forge = self.origin.forge();
-        match self.read_path() {
-            ReadPath::Graphql => Ok(authorized(
-                forge,
-                github::request(self.graphql, self.origin.path(), after, self.ask()),
-                self.token,
-            )),
-            ReadPath::Listing => self.origin.get(&gitlab::path(number), self.token),
-            ReadPath::Detailed => self.origin.get(&listing::path(forge, number), self.token),
-        }
-    }
-
-    /// The page `body` holds.
-    fn read(&self, body: &[u8]) -> Result<Page, herald_wire::SourceError> {
-        let parse = self.origin.reading().parse;
-        let named = (self.project, self.origin.path(), self.visibility);
-        match self.read_path() {
-            ReadPath::Graphql => github::page(body, parse, named),
-            ReadPath::Listing => gitlab::page(body, parse, named),
-            ReadPath::Detailed => listing::page(self.what(), body, parse, named),
-        }
-    }
-
-    /// The body of the answer to `request`, read as `what`.
-    async fn asked(
+    /// The data GitHub's GraphQL API answers `query` with.
+    async fn graphed(
         &self,
         http: &(dyn DynHttp + '_),
-        request: Request,
-        what: &'static str,
-    ) -> Result<Vec<u8>, Unpolled> {
-        asked(self.origin, http, request, what).await
+        query: github::Query,
+    ) -> Result<Value, Unpolled> {
+        graphed(http, (self.origin, self.token, self.graphql), query).await
     }
 
     /// `pull` with its reviews and its head's checks read.
     async fn detailed(&self, http: &(dyn DynHttp + '_), pull: &mut Pull) -> Result<(), Unpolled> {
         let forge = self.origin.forge();
-        let parse = self.origin.reading().parse;
-        let asked = self
-            .origin
-            .get(&detail::reviews_path(forge, pull.number), self.token)?;
-        let body = self.asked(http, asked, detail::REVIEWS).await?;
+        let repository = self.origin.paged(self.token, PAGE)?;
+        let asked = repository.reviews(pull.number);
+        let given: Listed<Review> = found(http, detail::REVIEWS, asked).await?;
         let requested = pull.review == herald_core::Review::Requested;
-        pull.review =
-            detail::reviews(forge, &body, parse, requested).map_err(Unpolled::unreadable)?;
+        pull.review = detail::reviews(forge, given.items(), requested);
         if let Some(sha) = pull.head.as_deref() {
-            let asked = self
-                .origin
-                .get(&detail::checks_path(forge, sha), self.token)?;
-            let body = self.asked(http, asked, detail::CHECKS).await?;
-            pull.checks = detail::checks(forge, &body, parse).map_err(Unpolled::unreadable)?;
+            pull.checks = if forge == Forge::Forgejo {
+                let listed = found(http, detail::CHECKS, repository.checks(sha)).await?;
+                detail::statuses(listed.items())
+            } else {
+                let runs = self.origin.get(&detail::runs_path(sha), self.token)?;
+                let body = asked_of(self.origin, http, runs, detail::CHECKS).await?;
+                detail::runs(&body, self.origin.reading().parse).map_err(Unpolled::unreadable)?
+            };
         }
         self.changed(http, pull).await
     }
@@ -341,76 +331,93 @@ impl Opened<'_> {
         http: &(dyn DynHttp + '_),
         number: u64,
     ) -> Result<herald_core::Changed, Unpolled> {
-        let path = detail::files_path(self.origin.forge(), number);
-        let asked = self.origin.get(&path, self.token)?;
-        let body = self.asked(http, asked, detail::FILES).await?;
-        let parse = self.origin.reading().parse;
-        detail::files(&body, parse).map_err(Unpolled::unreadable)
+        let repository = self.origin.paged(self.token, PAGE)?;
+        let listed = found(http, detail::FILES, repository.changed_files(number)).await?;
+        Ok(detail::changed(&listed))
     }
 
-    /// How its GraphQL requests read their answers.
+    /// What its GraphQL queries ask of each pull request.
     const fn ask(&self) -> github::Ask {
         github::Ask {
-            parse: self.origin.reading().parse,
             files: self.files,
             queue: self.queue,
         }
     }
 
-    /// Its open pull requests, at most `most`, asked through `http` a page
-    /// at a time.
+    /// Its open pull requests as GitHub's GraphQL lists them, a page at a
+    /// time, at most `most_open`, and those of them naming a renamed file.
+    async fn graph_listed(
+        &self,
+        http: &(dyn DynHttp + '_),
+    ) -> Result<(Vec<Pull>, Renamed), Unpolled> {
+        let named = (self.project, self.origin.path(), self.visibility);
+        let mut pulls = Vec::new();
+        let mut renamed = Renamed::new();
+        let mut after: Option<String> = None;
+        for _ in 0..self.most_open.div_ceil(PAGE) {
+            let query = github::listing(self.origin.path(), after.as_deref(), self.ask());
+            let data = self.graphed(http, query).await?;
+            let page = github::page(data, named).map_err(Unpolled::unreadable)?;
+            pulls.extend(page.pulls);
+            renamed.extend(page.renamed);
+            after = page.next;
+            if after.is_none() {
+                break;
+            }
+        }
+        pulls.truncate(self.most_open);
+        Ok((pulls, renamed))
+    }
+
+    /// Its open pull requests as its forge's REST API lists them, at most
+    /// `most_open`, each seen as the listing states where it is read so.
+    async fn rest_listed(&self, http: &(dyn DynHttp + '_)) -> Result<Vec<Pull>, Unpolled> {
+        let relisted = self.relisted(http, &[]).await?;
+        let taken = self.stated && self.token.is_none() && self.visibility.is_none();
+        let seen = match &relisted {
+            Relisted::Listed { visibility, .. } if taken => *visibility,
+            _ => None,
+        };
+        let mut pulls = relisted.pulls();
+        if let Some(seen) = seen {
+            for pull in &mut pulls {
+                pull.visibility = seen;
+            }
+        }
+        Ok(pulls)
+    }
+
+    /// Its open pull requests, at most `most_open`, asked through `http` a
+    /// page at a time.
     ///
     /// # Errors
     ///
     /// Where a page could not be asked or read.
     pub async fn pulls(&self, http: &(dyn DynHttp + '_)) -> Result<Vec<Pull>, Unpolled> {
-        let what = self.what();
-        let mut pulls = Vec::new();
-        let mut renamed = Renamed::new();
-        let mut after: Option<String> = None;
-        for number in 1..=self.most_open.div_ceil(PAGE) {
-            let asked = self.request(after.as_deref(), number)?;
-            let body = self.asked(http, asked, what).await?;
-            let mut page = self.read(&body).map_err(Unpolled::unreadable)?;
-            let more = if self.read_path() == ReadPath::Graphql {
-                page.next.is_some()
-            } else {
-                listed_more(self.origin.forge(), &page)
-            };
-            let states = self.stated && self.token.is_none() && self.visibility.is_none();
-            if let Some(stated) = page.visibility.filter(|_| states) {
-                for pull in &mut page.pulls {
-                    pull.visibility = stated;
-                }
-            }
-            pulls.extend(page.pulls);
-            renamed.extend(page.renamed);
-            after = page.next;
-            if !more {
-                break;
-            }
+        let path = self.read_path();
+        if path == ReadPath::Graphql {
+            let (mut pulls, renamed) = self.graph_listed(http).await?;
+            self.renames_read(http, &mut pulls, &renamed).await?;
+            return Ok(pulls);
         }
-        pulls.truncate(self.most_open);
-        match self.read_path() {
-            ReadPath::Detailed => {
-                for (read, pull) in pulls.iter_mut().enumerate() {
-                    if read < self.most_pulls {
-                        self.detailed(http, pull).await?;
-                    } else {
-                        pull.unread = true;
-                    }
-                }
+        let mut pulls = self.rest_listed(http).await?;
+        if path == ReadPath::Listing {
+            self.furthered(http, &mut pulls).await?;
+            return Ok(pulls);
+        }
+        for (read, pull) in pulls.iter_mut().enumerate() {
+            if read < self.most_pulls {
+                self.detailed(http, pull).await?;
+            } else {
+                pull.unread = true;
             }
-            ReadPath::Listing => self.furthered(http, &mut pulls).await?,
-            ReadPath::Graphql => self.renames_read(http, &mut pulls, &renamed).await?,
         }
         Ok(pulls)
     }
 
-    /// What its listing is read as.
+    /// What its forge's REST listing is read as.
     const fn what(&self) -> &'static str {
         match self.origin.forge() {
-            Forge::GitHub if self.token.is_some() => github::WHAT,
             Forge::GitHub => listing::GITHUB,
             Forge::GitLab => gitlab::WHAT,
             Forge::Forgejo => listing::FORGEJO,

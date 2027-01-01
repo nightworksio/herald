@@ -12,8 +12,8 @@ use serde_json::json;
 use crate::harness::{NOON, POSTED, Script, healthy};
 
 const GRAPHQL: &str = "https://api.github.com/graphql";
-const QUEUED: &str = "/repos/o/open/actions/runs?status=queued&per_page=100";
-const RUNNING: &str = "/repos/o/open/actions/runs?status=in_progress&per_page=100";
+const QUEUED: &str = "/repos/o/open/actions/runs?per_page=100&status=queued";
+const RUNNING: &str = "/repos/o/open/actions/runs?per_page=100&status=in_progress";
 
 fn config(view: &str) -> Config {
     loaded(&text(view))
@@ -85,7 +85,7 @@ fn runs(listed: &[(u64, &str)]) -> String {
     let runs: Vec<_> = listed
         .iter()
         .map(|(id, sha)| {
-            json!({ "id": id, "html_url": format!("https://github.com/o/open/actions/runs/{id}"),
+            json!({ "id": id, "status": "queued", "html_url": format!("https://github.com/o/open/actions/runs/{id}"),
                 "head_sha": sha, "event": "pull_request", "created_at": "2026-11-20T10:00:00Z" })
         })
         .collect();
@@ -321,12 +321,12 @@ fn a_run_on_a_commit_only_another_repository_s_pull_request_is_on_is_superseded_
         (RUNNING, 200, running.as_str()),
         (GRAPHQL, 200, mirrored.as_str()),
         (
-            "/repos/o/mirror/actions/runs?status=queued&per_page=100",
+            "/repos/o/mirror/actions/runs?per_page=100&status=queued",
             200,
             none.as_str(),
         ),
         (
-            "/repos/o/mirror/actions/runs?status=in_progress&per_page=100",
+            "/repos/o/mirror/actions/runs?per_page=100&status=in_progress",
             200,
             none.as_str(),
         ),

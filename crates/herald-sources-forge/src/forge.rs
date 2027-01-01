@@ -12,7 +12,7 @@ use lunarlight_secret::{Secret, SecretText};
 use lunarlight_webhook::{Scheme, vendors};
 use serde::Deserialize;
 
-use crate::asked::at;
+use crate::asked::{at, polled};
 use crate::options::SourceOptions;
 use crate::{forgejo, github, gitlab};
 
@@ -495,7 +495,44 @@ impl Origin {
         token: Option<&Token>,
         limits: Limits,
     ) -> Result<lunarlight_forge::Repository, Error> {
-        at(self.forge, &self.api, token, limits)?.repository(&self.repository)
+        self.reached(token, limits)?.repository(&self.repository)
+    }
+
+    /// Its forge's API, asked with `token` through Lunarlight's client within
+    /// `limits`.
+    pub(crate) fn reached(
+        &self,
+        token: Option<&Token>,
+        limits: Limits,
+    ) -> Result<lunarlight_forge::Api, Error> {
+        at(self.forge, &self.api, token, limits)
+    }
+
+    /// What a listing read no further than its first page of `size` items is
+    /// read within, wherever its next page is.
+    pub(crate) fn one_page(&self, size: usize) -> Limits {
+        Limits::new()
+            .answer(self.reading.parse)
+            .page(size)
+            .items(usize::MAX)
+            .pages(1)
+            .stop_outside()
+    }
+
+    /// The repository, asked with `token` through Lunarlight's client, each
+    /// listing of it read no further than its first page of `size` items.
+    ///
+    /// # Errors
+    ///
+    /// Where its path names nothing in a URL path (ADR-0067), or its API
+    /// cannot be asked.
+    pub(crate) fn paged(
+        &self,
+        token: Option<&Token>,
+        size: usize,
+    ) -> Result<lunarlight_forge::Repository, Unpolled> {
+        self.checked()?;
+        polled("the repository", self.within(token, self.one_page(size)))
     }
 
     /// The repository, written to with `token` through Lunarlight's client,

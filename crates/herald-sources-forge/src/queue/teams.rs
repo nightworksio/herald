@@ -4,10 +4,11 @@
 
 use herald_core::{MOST_FORGE_TEAMS, MOST_TEAM_MEMBERS, Team, Teams};
 use herald_kinds::{Teamed, Unpolled};
+use lunarlight_forge::{Account, Flow, Limits, Listed, Membership};
 use lunarlight_http::DynHttp;
 use serde::Deserialize;
-use serde::de::DeserializeOwned;
 
+use crate::asked::{Unasked, allowed, polled};
 use crate::forge::{OWNER, whole};
 use crate::paging::page;
 use crate::{Forge, Origin, Token};
@@ -17,9 +18,6 @@ const TEAMS: &str = "team listing";
 
 /// What a forge's listing of a team's members is called in an error.
 const MEMBERS: &str = "team member listing";
-
-/// What a request names a team by.
-const TEAM: &str = "team";
 
 /// The permission a token on `forge` needs to read its teams.
 pub(crate) const fn permission(forge: Forge) -> &'static str {
@@ -79,19 +77,6 @@ fn portless(host: &str) -> &str {
         .map_or(host, |(named, _)| named)
 }
 
-/// A GitHub team, as its listing names it.
-#[derive(Deserialize)]
-struct Slugged {
-    slug: String,
-}
-
-/// A Forgejo or Gitea team, as its listing names it.
-#[derive(Deserialize)]
-struct Numbered {
-    id: u64,
-    name: String,
-}
-
 /// A GitLab group under another, as its listing names it.
 #[derive(Deserialize)]
 struct Grouped {
@@ -99,85 +84,77 @@ struct Grouped {
     full_path: String,
 }
 
-/// A team's member, as each forge's listing names it.
-#[derive(Deserialize)]
-struct Member {
-    #[serde(alias = "username")]
-    login: String,
-}
-
 /// How a source reads: the API it asks under and its token.
 type Reading<'a> = (&'a Origin, Option<&'a Token>);
 
-/// Each item of the listing at `path` under the API of `reading`, its query
-/// begun, at most `most`, read as `what`; none where the forge refuses it.
-/// The listing is bounded, cut at `most` unsaid, so it is for display and
-/// never feeds a decision.
-async fn paged<T: DeserializeOwned>(
+/// The teams or the members `asked` lists of `what`; none where the forge
+/// refuses it. A forge that cannot be reached is named by `what` alone,
+/// never by the address asked, which names a team.
+async fn read<F, T>(
     http: &(dyn DynHttp + '_),
-    (origin, token): Reading<'_>,
-    path: &str,
-    bound: (usize, &'static str),
-) -> Result<Option<Vec<T>>, Unpolled> {
-    let ask = |query: &str| Ok(origin.rooted(&format!("{path}{query}"), token));
-    let listed = crate::paging::paged(http, origin.forge(), &ask, bound).await?;
-    Ok(listed.map(|(items, _)| items))
+    what: &'static str,
+    asked: Result<F, lunarlight_forge::Error>,
+) -> Result<Option<Listed<T>>, Unpolled>
+where
+    F: Flow<Error = lunarlight_forge::Error, Output = Option<Listed<T>>>,
+{
+    match allowed(http, what, asked).await {
+        Err(Unasked::Unreachable(_)) => Err(Unpolled::Unreachable(format!(
+            "the forge's {what} could not be reached"
+        ))),
+        read => Ok(read?.ok()),
+    }
 }
 
-/// Each team of `owner` on the forge of `reading`, by its name, with the
-/// path listing its members, at most [`MOST_FORGE_TEAMS`]; none where the
-/// forge refuses the listing.
+/// `owner` under the API of `reading`, a listing of it read no further than
+/// `most` items. The listing is for display and never feeds a decision, so
+/// one cut there is unsaid.
+fn held(
+    (origin, token): Reading<'_>,
+    owner: &str,
+    most: usize,
+) -> Result<lunarlight_forge::Owner, Unpolled> {
+    let limits = Limits::new()
+        .answer(origin.reading().parse)
+        .items(most)
+        .pages(most.div_ceil(page(origin.forge())));
+    let asked = origin
+        .reached(token, limits)
+        .and_then(|api| api.organization(owner));
+    polled(OWNER, asked)
+}
+
+/// Each team of `owner` on the forge of `reading`, at most
+/// [`MOST_FORGE_TEAMS`], a GitLab group's the group itself and each under
+/// it; none where the forge refuses the listing.
 async fn listed(
     http: &(dyn DynHttp + '_),
     reading: Reading<'_>,
     owner: &str,
-) -> Result<Option<Vec<(String, String)>>, Unpolled> {
+) -> Result<Option<Vec<lunarlight_forge::Team>>, Unpolled> {
     let named = whole(owner, OWNER)?;
-    let bound = (MOST_FORGE_TEAMS, TEAMS);
-    Ok(match reading.0.forge() {
-        Forge::GitHub => {
-            let path = format!("/orgs/{named}/teams?");
-            let Some(teams) = paged::<Slugged>(http, reading, &path, bound).await? else {
-                return Ok(None);
-            };
-            let mut listed = Vec::new();
-            for team in teams {
-                let slug = whole(&team.slug, TEAM)?;
-                let members = format!("/orgs/{named}/teams/{slug}/members?");
-                listed.push((format!("{owner}/{}", team.slug), members));
-            }
-            Some(listed)
-        }
-        Forge::Forgejo => {
-            let path = format!("/orgs/{named}/teams?");
-            paged::<Numbered>(http, reading, &path, bound)
-                .await?
-                .map(|teams| {
-                    teams
-                        .into_iter()
-                        .map(|team| {
-                            let members = format!("/teams/{}/members?", team.id);
-                            (format!("{owner}/{}", team.name), members)
-                        })
-                        .collect()
-                })
-        }
-        Forge::GitLab => {
-            let path = format!("/groups/{named}/descendant_groups?");
-            let under = (MOST_FORGE_TEAMS - 1, TEAMS);
-            paged::<Grouped>(http, reading, &path, under)
-                .await?
-                .map(|groups| {
-                    let itself = (owner.to_owned(), format!("/groups/{named}/members?"));
-                    std::iter::once(itself)
-                        .chain(groups.into_iter().map(|group| {
-                            let members = format!("/groups/{}/members?", group.id);
-                            (group.full_path, members)
-                        }))
-                        .collect()
-                })
-        }
-    })
+    let (origin, token) = reading;
+    if origin.forge() != Forge::GitLab {
+        let asked = held(reading, owner, MOST_FORGE_TEAMS)?.teams();
+        let listed = read(http, TEAMS, asked).await?;
+        return Ok(listed.map(Listed::into_items));
+    }
+    let ask = |query: &str| {
+        let path = format!("/groups/{named}/descendant_groups?{query}");
+        Ok(origin.rooted(&path, token))
+    };
+    let under = (MOST_FORGE_TEAMS - 1, TEAMS);
+    let listed = crate::paging::paged::<Grouped>(http, Forge::GitLab, &ask, under).await?;
+    let group = |id: Option<u64>, path: &str| lunarlight_forge::Team::new(id, path, path);
+    Ok(listed.map(|(groups, _)| {
+        std::iter::once(group(None, owner))
+            .chain(
+                groups
+                    .iter()
+                    .map(|under| group(Some(under.id), &under.full_path)),
+            )
+            .collect()
+    }))
 }
 
 /// The teams of `owner`, read under the API of `reading` through `http`:
@@ -193,22 +170,29 @@ pub(crate) async fn teams(
     reading: Reading<'_>,
     owner: &str,
 ) -> Result<Teamed, Unpolled> {
-    let refused = Teamed::Refused(permission(reading.0.forge()));
+    let forge = reading.0.forge();
+    let refused = Teamed::Refused(permission(forge));
     let Some(listed) = listed(http, reading, owner).await? else {
         return Ok(refused);
     };
     let host = reading.0.host();
     let host = portless(&host);
+    let organization = held(reading, owner, MOST_TEAM_MEMBERS)?;
     let mut teams = Teams::new();
-    for (name, path) in listed {
-        let bound = (MOST_TEAM_MEMBERS, MEMBERS);
-        let Some(members) = paged::<Member>(http, reading, &path, bound).await? else {
+    for team in listed {
+        let asked = organization.team_members(&team, Membership::Direct);
+        let Some(members): Option<Listed<Account>> = read(http, MEMBERS, asked).await? else {
             return Ok(refused);
         };
         let members: Vec<String> = members
-            .into_iter()
-            .map(|member| format!("{}@{host}", member.login))
+            .items()
+            .iter()
+            .map(|member| format!("{}@{host}", member.login()))
             .collect();
+        let name = match forge {
+            Forge::GitLab => team.slug().to_owned(),
+            Forge::GitHub | Forge::Forgejo => format!("{owner}/{}", team.slug()),
+        };
         if let Ok(team) = Team::of(&name, &members) {
             teams.insert(name, team);
         }

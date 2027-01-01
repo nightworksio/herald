@@ -64,7 +64,7 @@ const ONE: (Asked<'static>, &[&str], Capacity) = (
 #[test]
 fn github_counts_its_queued_and_running_workflow_runs() {
     let run = |id: u64, event: &str| {
-        json!({ "id": id, "html_url": format!("https://github.com/o/r/actions/runs/{id}"),
+        json!({ "id": id, "status": "queued", "html_url": format!("https://github.com/o/r/actions/runs/{id}"),
             "head_sha": "h1", "event": event, "created_at": "2026-11-20T10:00:00Z" })
     };
     let (overviews, asked) = counted(
@@ -82,8 +82,8 @@ fn github_counts_its_queued_and_running_workflow_runs() {
     assert_eq!(
         asked,
         [
-            "https://api.github.com/repos/o/r/actions/runs?status=queued&per_page=100",
-            "https://api.github.com/repos/o/r/actions/runs?status=in_progress&per_page=100",
+            "https://api.github.com/repos/o/r/actions/runs?per_page=100&status=queued",
+            "https://api.github.com/repos/o/r/actions/runs?per_page=100&status=in_progress",
         ]
     );
     assert_eq!(
@@ -95,7 +95,7 @@ fn github_counts_its_queued_and_running_workflow_runs() {
 #[test]
 fn gitlab_counts_pending_and_running_pipelines_and_forgejo_its_waiting_and_running_tasks() {
     let pipeline = |id: u64, source: &str| {
-        json!({ "id": id, "web_url": format!("https://gitlab.com/o/r/-/pipelines/{id}"),
+        json!({ "id": id, "status": "pending", "web_url": format!("https://gitlab.com/o/r/-/pipelines/{id}"),
             "sha": "h1", "source": source, "created_at": "2026-11-20T10:00:00Z" })
     };
     let (overviews, asked) = counted(
@@ -112,7 +112,7 @@ fn gitlab_counts_pending_and_running_pipelines_and_forgejo_its_waiting_and_runni
     );
     assert_eq!(
         asked[0],
-        "https://gitlab.com/api/v4/projects/o%2Fr/pipelines?status=pending&per_page=100"
+        "https://gitlab.com/api/v4/projects/o%2Fr/pipelines?per_page=100&order_by=updated_at&sort=desc&status=pending"
     );
     let task = |id: u64, status: &str| {
         json!({ "id": id, "url": format!("https://codeberg.org/o/r/actions/runs/{id}"),
@@ -269,9 +269,10 @@ fn an_owner_counts_the_repositories_it_shows_or_its_newest_pushed_members() {
     );
     assert_eq!(overviews.capacity, Some(Vec::new()));
     assert_eq!(asked_urls.len(), 2);
-    assert!(asked_urls[0].contains("/repos/o/app/actions/runs?status=queued"));
-    let pushed =
-        json!([{ "full_name": "o/vault" }, { "full_name": "o/gone" }, { "full_name": "o/app" }]);
+    assert!(asked_urls[0].contains("/repos/o/app/actions/runs?per_page=100&status=queued"));
+    let pushed = json!(["o/vault", "o/gone", "o/app"].map(|path| json!({
+        "id": 1, "name": path, "full_name": path, "html_url": format!("https://github.com/{path}")
+    })));
     let (_, asked_urls) = counted(
         &scoped(Forge::GitHub),
         vec![answer(200, &pushed), empty(), empty(), empty(), empty()],
@@ -279,7 +280,7 @@ fn an_owner_counts_the_repositories_it_shows_or_its_newest_pushed_members() {
     );
     assert_eq!(
         asked_urls[0],
-        "https://api.github.com/orgs/o/repos?sort=pushed&direction=desc&per_page=2"
+        "https://api.github.com/orgs/o/repos?type=all&per_page=2&sort=pushed&direction=desc"
     );
     assert!(asked_urls[1].contains("/repos/o/vault/"), "{asked_urls:?}");
     assert!(asked_urls[3].contains("/repos/o/app/"), "{asked_urls:?}");
@@ -316,17 +317,17 @@ fn a_user_or_group_s_newest_pushed_repositories_are_asked_where_their_forge_list
         (
             Forge::GitHub,
             Owner::User,
-            "https://api.github.com/users/o/repos?sort=pushed&direction=desc&per_page=1",
+            "https://api.github.com/users/o/repos?type=owner&per_page=1&sort=pushed&direction=desc",
         ),
         (
             Forge::GitLab,
             Owner::Organization,
-            "https://gitlab.com/api/v4/groups/o/projects?order_by=last_activity_at&sort=desc&include_subgroups=true&per_page=1",
+            "https://gitlab.com/api/v4/groups/o/projects?with_shared=false&per_page=1&include_subgroups=true&order_by=last_activity_at&sort=desc",
         ),
         (
             Forge::GitLab,
             Owner::User,
-            "https://gitlab.com/api/v4/users/o/projects?order_by=last_activity_at&sort=desc&per_page=1",
+            "https://gitlab.com/api/v4/users/o/projects?per_page=1&order_by=last_activity_at&sort=desc",
         ),
     ] {
         let asked = Asked {
@@ -373,4 +374,37 @@ fn a_repository_the_view_does_not_show_is_not_read() {
     );
     assert_eq!(overviews.capacity, Some(Vec::new()));
     assert_eq!(asked.len(), 0);
+}
+
+#[test]
+fn a_run_that_does_not_say_what_it_ran_for_or_on_fails_the_read() {
+    let task = json!({ "id": 1, "url": "https://codeberg.org/o/r/actions/runs/1",
+        "head_sha": "h1", "event": "push", "status": "running",
+        "created_at": "2026-11-20T10:00:00Z" });
+    for member in ["url", "head_sha", "event", "created_at"] {
+        let mut unsaid = task.clone();
+        unsaid[member] = Value::Null;
+        let http = ScriptedHttp::new(vec![answer(200, &json!({ "workflow_runs": [unsaid] }))]);
+        let read = pollster::block_on(queued(Forge::Forgejo).capacity(
+            &http,
+            (ONE.0, &["o/r"]),
+            Capacity::Shown,
+        ));
+        assert_eq!(
+            read,
+            Err(Unpolled::Unreadable(format!(
+                "{TASKS} could not be read: the forge's answer is not the JSON it should be"
+            ))),
+            "{member}"
+        );
+    }
+    let pipeline = json!({ "id": 7, "status": "pending", "sha": "h1",
+        "web_url": "https://gitlab.com/o/r/-/pipelines/7",
+        "created_at": "2026-11-20T10:00:00Z" });
+    let (overviews, _) = counted(
+        &queued(Forge::GitLab),
+        vec![answer(200, &json!([pipeline])), answer(200, &json!([]))],
+        ONE,
+    );
+    assert_eq!(ids(&overviews), [("7".to_owned(), true, false)]);
 }
