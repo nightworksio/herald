@@ -74,9 +74,8 @@ impl<'a, H: Http> MastodonMarkers<'a, H> {
     }
 }
 
-/// The newest status of `page`, which `response` holds, with a link that
-/// carries `marker`. Each link is read, as the text of a status may hold one
-/// that carries the marker of another announcement.
+/// The newest status of `page`, which `response` holds, that is the post
+/// marked `marker`.
 fn carrying(page: &Page, response: &Response, marker: &Marker) -> Option<Posted> {
     let listed = json(response);
     let ids: Vec<String> = listed
@@ -92,15 +91,17 @@ fn carrying(page: &Page, response: &Response, marker: &Marker) -> Option<Posted>
         .cloned()
 }
 
-/// Whether a link of `status` carries the announcement marker `marker`.
+/// Whether `status` is the post marked `marker`: no reply, and its last link
+/// carries the marker. A post ends with its own link, so one before it is
+/// the text's, which may carry the marker of another announcement.
 fn carries(status: &Value, marker: &Marker) -> bool {
     text(status, "content")
+        .filter(|_| text(status, "in_reply_to_id").is_none())
         .unwrap_or_default()
-        .split(HREF)
-        .skip(1)
-        .filter_map(|rest| rest.split_once('"'))
-        .filter_map(|(link, _)| Marks::carried(link))
-        .any(|(_, announcement)| announcement == marker.as_str())
+        .rsplit_once(HREF)
+        .and_then(|(_, rest)| rest.split_once('"'))
+        .and_then(|(link, _)| Marks::carried(link))
+        .is_some_and(|(_, announcement)| announcement == marker.as_str())
 }
 
 /// `message` as the ledger records one read back.

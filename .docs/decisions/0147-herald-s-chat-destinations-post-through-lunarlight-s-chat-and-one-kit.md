@@ -50,9 +50,10 @@ what, the buttons that act, and what the ledger records.
 
    herald also keeps two readings. The id and the page of a status the
    server took are recorded as it gives them, as Lunarlight drops an id of
-   another shape and a status read as refused is sent again. And each link
-   of a status is read for its marker, as Lunarlight reads the first that
-   carries one, which may be a link in the text to another announcement.
+   another shape and a status read as refused is sent again. And a post is
+   known by its last link alone, its own, where Lunarlight reads the first
+   link that carries a marker, which may be one in the text to another
+   announcement.
 7. **A Matrix command is answered through Lunarlight, and read by herald.**
    Lunarlight writes each message of an answer and the button it carries,
    asks for herald's account and the answer a `done` or a `confirm` replies
@@ -253,6 +254,7 @@ machine, or has a login or a fragment".
 | such a page past 4 MiB, or the token's account past 1 MiB | read, up to 32 MiB | not read, as no answer: the step is taken again |
 | a status read back whose id is not 1 to 255 ASCII letters, digits, `-` and `_` | read back | not read |
 | the page of a status read back that is no `http` or `https` address in ASCII | recorded | not recorded |
+| a post whose text links to another herald announcement, or a reply that does, where that announcement is looked for | taken for it, so that one was not posted | not taken for it |
 | the token's account in an answer with a member named twice or nested deeper than 64 | read | refused: "Mastodon did not say which account the token is" |
 | who may read a `private` route, where the server's answer names the account no id, or cannot be read as above | read from `locked` | not read, so no advisories section is sent there |
 | doctor, where the server says a status holds 0 characters, or its limits cannot be read as above or pass 1 MiB | the limits checked | "the server does not say how many characters a status holds at /api/v2/instance, …" |

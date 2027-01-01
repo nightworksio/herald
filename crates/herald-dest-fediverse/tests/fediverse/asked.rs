@@ -460,6 +460,25 @@ fn a_status_is_found_by_its_own_link_where_its_text_links_to_another_announcemen
 }
 
 #[test]
+fn a_status_whose_text_links_to_the_announcement_is_not_taken_for_it() {
+    let own = link(&format!(
+        "https://a.example/v2#herald-{}.{}",
+        "b6".repeat(32),
+        "0c".repeat(32)
+    ));
+    let telling = status("3", &format!("<p>after {}</p><p>{own}</p>", marked()));
+    let mut reply = status("2", &marked());
+    reply["in_reply_to_id"] = json!("3");
+    let answers = |statuses: &[Value]| vec![account(), page(statuses)];
+    let (read, _) = read_back(&mastodon(), answers(&[telling.clone(), reply.clone()]));
+    assert_eq!(read, Ok(None));
+    let unlinked = status("0", "<p>no link</p>");
+    let post = status("1", &marked());
+    let (read, _) = read_back(&mastodon(), answers(&[telling, reply, unlinked, post]));
+    assert_eq!(read, Ok(Some(posted("1"))));
+}
+
+#[test]
 fn a_status_someone_else_wrote_is_not_taken_for_the_post_or_its_reply() {
     let mut theirs = status("3", &marked());
     theirs["account"]["id"] = json!("8");
