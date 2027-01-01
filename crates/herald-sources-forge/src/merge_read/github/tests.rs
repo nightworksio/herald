@@ -793,7 +793,7 @@ fn a_person_s_role_github_names_without_what_they_may_do_is_unsaid() {
     let http = herald_testing::ScriptedHttp::new(vec![ok(&named)]);
     let actor = Actor {
         login: "w".to_owned(),
-        id: 2,
+        id: Some(2),
     };
     let role = pollster::block_on(role(&reader(Forge::GitHub), &http, &actor));
     assert_eq!(role.unwrap(), Holds::Unsaid);
@@ -805,7 +805,7 @@ fn a_person_s_role_github_refuses_names_the_credential_and_its_rate_limit_stops_
         let http = herald_testing::ScriptedHttp::new(vec![refused(status)]);
         let actor = Actor {
             login: "w".to_owned(),
-            id: 2,
+            id: Some(2),
         };
         pollster::block_on(role(&reader(Forge::GitHub), &http, &actor))
     };
