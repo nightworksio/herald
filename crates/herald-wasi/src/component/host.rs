@@ -11,13 +11,13 @@ use herald_environment::{EnvSecrets, SystemClock};
 use herald_ports::{Base, Outbound};
 use lunarlight_clock::{DynTimer, Timer};
 use lunarlight_egress::{Egress, NoResolver, Outward, Policy, Proxy};
-use lunarlight_egress_spin::SpinHttp;
+use lunarlight_egress_wasi::WasiHttp as Outgoing;
 use lunarlight_secret::{Secret, SecretError, Secrets};
 use send_wrapper::SendWrapper;
 
 /// The component's `Http`: `wasi:http` through Lunarlight's Spin egress,
 /// sending only what one connection may reach.
-pub(super) type WasiHttp = Reached<Egress<SpinHttp, NoResolver>>;
+pub(super) type WasiHttp = Reached<Egress<Outgoing, NoResolver>>;
 
 /// Waiting, with the component's own monotonic clock.
 pub(super) struct WasiTimer;
@@ -151,7 +151,7 @@ impl Host for WasiHost {
         plain(outbound, "a WASI component")?;
         let reaching = Reaching::unresolved(base, self.var(EGRESS_GUARDED).as_deref())?;
         let policy = direct(reaching.policy(outbound, Outward::NamesUnchecked));
-        lunarlight_egress_spin::client(policy)
+        lunarlight_egress_wasi::client(policy)
             .map(|client| Reached::new(client, reaching))
             .map_err(|unkept| unkept.to_string())
     }
