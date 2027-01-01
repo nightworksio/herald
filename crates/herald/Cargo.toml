@@ -51,6 +51,7 @@ lunarlight-clock.workspace = true
 lunarlight-crypto.workspace = true
 lunarlight-crypto-rustcrypto = { workspace = true, features = ["sealed-box"] }
 lunarlight-doctor.workspace = true
+lunarlight-forge.workspace = true
 lunarlight-gitconfig.workspace = true
 lunarlight-http.workspace = true
 lunarlight-json.workspace = true
@@ -78,7 +79,6 @@ herald-store-postgres.workspace = true
 herald-testing.workspace = true
 lunarlight-activitypub.workspace = true
 lunarlight-crypto.workspace = true
-lunarlight-forge.workspace = true
 lunarlight-schema.workspace = true
 lunarlight-signature.workspace = true
 lunarlight-store.workspace = true

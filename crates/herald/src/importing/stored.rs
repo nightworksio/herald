@@ -6,19 +6,20 @@
 //! written with a token checked first for what the forge's documentation
 //! names. An answer that echoes a value back is read for its status alone.
 
-use herald_core::itself::USER_AGENT;
-use herald_core::{Installation, unreserved};
+use herald_core::{Installation, status};
 use herald_crypto::RingSigner;
-use herald_ports::{Answered as _, Answering as _, Asking as _};
 use herald_sources_forge::Forge;
+use herald_wire::SourceError;
 use herald_wire::github_app::{self, Unminted};
-use lunarlight_crypto::{BOX_KEY_LENGTH, BoxPublicKey, decode_base64, encode_base64};
+use lunarlight_crypto::BoxPublicKey;
 use lunarlight_crypto_rustcrypto::RustCrypto;
-use lunarlight_http::{Method, Request, Response};
+use lunarlight_forge::{
+    AccessLevel, Error, Flow, Get, List, Listed, Repository, Step, VariableOptions, run,
+};
+use lunarlight_http::{Request, Response};
 use lunarlight_rand::SystemRandom;
 use lunarlight_redact::Learned;
 use lunarlight_secret::{Secret, SecretText};
-use serde::Deserialize;
 
 use super::hooks::{Held, Holding};
 use super::mapped::Needed;
@@ -26,17 +27,18 @@ use super::permits;
 use crate::Connect;
 use crate::Connection;
 
-/// The GitLab role a project's CI/CD variables take: Maintainer.
-const MAINTAINER: u64 = 40;
-
 /// The one scope a GitLab token writing a variable may hold.
 const GITLAB_SCOPE: &str = "api";
 
-/// How many of a Forgejo repository's Actions secrets one page lists.
-const SECRETS_PAGE: usize = 50;
-
 /// The most pages of a Forgejo repository's Actions secrets read.
 const MOST_SECRET_PAGES: usize = 20;
+
+/// What a secret's write is asked as.
+const WRITE: &str = "the secret's write";
+
+/// How a GitLab variable holding a URL is kept: masked in a job's log, its
+/// value taken raw, and handed to every job.
+const KEPT: VariableOptions = VariableOptions::new().masked().raw();
 
 /// The credential the secrets are written with.
 pub(crate) enum Credential {
@@ -67,57 +69,6 @@ pub(crate) struct Storing {
 
 /// What became of each secret, a line each, nothing of any value in it.
 pub(crate) type Lines = Vec<String>;
-
-/// GitHub's or GitLab's answer naming a token's own record.
-#[derive(Deserialize)]
-struct TokenSelf {
-    #[serde(default)]
-    active: bool,
-    #[serde(default)]
-    scopes: Vec<String>,
-    #[serde(default)]
-    granular_scopes: Vec<serde::de::IgnoredAny>,
-    user_id: Option<u64>,
-}
-
-/// A project member's role, as GitLab answers it.
-#[derive(Deserialize)]
-struct Member {
-    access_level: u64,
-}
-
-/// A Forgejo repository's permissions for the token's user.
-#[derive(Deserialize)]
-struct Permitted {
-    #[serde(default)]
-    permissions: Permissions,
-}
-
-/// What the token's user may do on a Forgejo repository.
-#[derive(Deserialize, Default)]
-struct Permissions {
-    #[serde(default)]
-    admin: bool,
-}
-
-/// A Forgejo Actions secret, by its name alone.
-#[derive(Deserialize)]
-struct Listed {
-    name: String,
-}
-
-/// A repository's public key, as GitHub answers it.
-#[derive(Deserialize)]
-struct PublicKey {
-    key_id: String,
-    key: String,
-}
-
-/// A hook's configuration, its URL alone.
-#[derive(Deserialize)]
-struct Configured {
-    url: Option<String>,
-}
 
 /// The URLs `held` holds for the webhook secrets `needed` names, each
 /// stored as `storing` says through `connect`, every value made known to
@@ -159,7 +110,7 @@ pub(crate) async fn stored(
             let store = Store {
                 http: &http,
                 storing,
-                token,
+                repository: repository(storing, token)?,
             };
             store.checked().await?;
             for (secret, url) in urls {
@@ -170,234 +121,248 @@ pub(crate) async fn stored(
     Ok(lines)
 }
 
-/// A request to `url` as `forge` takes it, carrying `token`.
-fn request(forge: Forge, method: Method, url: String, token: &Secret<String>) -> Request {
-    let request = Request::new(method, SecretText::plain(url));
-    match forge {
-        Forge::GitHub => herald_wire::github::headed(request).bearing(token.clone()),
-        Forge::GitLab => request.identified(USER_AGENT).bearing(token.clone()),
-        Forge::Forgejo => {
-            herald_wire::forgejo::authorized(request.identified(USER_AGENT), token.clone())
+/// The repository `storing` names, asked with `token`, a listing of it read
+/// a page at a time.
+fn repository(storing: &Storing, token: &Secret<String>) -> Result<Repository, String> {
+    herald_wire::api::reached(storing.forge.into(), &storing.api, token)
+        .and_then(|api| {
+            let limits = api.read_within().pages(1).stop_outside();
+            api.limits(limits).repository(&storing.repository)
+        })
+        .map_err(|error| SourceError::of_forge("the repository", &error).to_string())
+}
+
+/// Whether what a flow reads exists, told by its answer's status alone, as
+/// the answer may echo a secret's value.
+struct Exists<T>(Get<T>);
+
+impl<T> Flow for Exists<T> {
+    type Output = bool;
+    type Error = Error;
+
+    fn start(&mut self) -> Request {
+        self.0.start()
+    }
+
+    fn answer(&mut self, response: Response) -> Result<Step<bool>, Error> {
+        if response.succeeded() {
+            return Ok(Step::Done(true));
         }
+        self.0.answer(response).map(|_| Step::Done(false))
     }
 }
 
-/// `request` sent through `http`, or why it reached nothing.
-async fn sent(http: &Connection, request: Request, what: &str) -> Result<Response, String> {
-    http.answer(request)
-        .await
-        .map_err(|error| format!("{what} could not be asked: {error}"))
+/// The page numbered `number` of a listing read a page at a time.
+struct Paged<T> {
+    list: List<T>,
+    number: usize,
 }
 
-/// `T` read from `answer` to `what`, or why not.
-fn read<T: serde::de::DeserializeOwned>(answer: &Response, what: &str) -> Result<T, String> {
-    herald_wire::read(super::ANSWER, herald_wire::PARSE_LIMIT, answer.whole())
-        .map_err(|error| format!("{what} could not be read: {error}"))
+impl<T> Flow for Paged<T> {
+    type Output = Option<Listed<T>>;
+    type Error = Error;
+
+    fn start(&mut self) -> Request {
+        let mut request = self.list.start();
+        let url = format!("{}&page={}", *request.url.expose(), self.number);
+        request.url = SecretText::plain(url);
+        request
+    }
+
+    fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
+        self.list.answer(response)
+    }
 }
 
-/// Whether what `forge` answered `status` for exists: a success says it
-/// does, `404` that it does not, and anything else is why neither is known.
-fn presence(forge: &str, status: u16) -> Result<bool, String> {
-    match status {
-        status if (200..300).contains(&status) => Ok(true),
-        herald_core::status::NOT_FOUND => Ok(false),
-        status => Err(format!(
-            "{forge} answered {status} for what it was asked of"
+/// What the flow `asked` finds of `what` through `http`, or the status the
+/// forge refused it with.
+///
+/// # Errors
+///
+/// Where nothing answered, or the answer could not be read.
+async fn asked<F: Flow<Error = Error>>(
+    http: &Connection,
+    what: &str,
+    asked: Result<F, Error>,
+) -> Result<Result<F::Output, u16>, String> {
+    let found = async { run(asked?, http).await }.await;
+    let error = match found {
+        Ok(found) => return Ok(Ok(found)),
+        Err(error) => error,
+    };
+    match (error.unanswered_by(), error.status()) {
+        (Some(unanswered), _) => Err(format!("{what} could not be asked: {unanswered}")),
+        (None, Some(status)) => Ok(Err(status)),
+        (None, None) => Err(format!(
+            "{what} could not be read: {}",
+            SourceError::of_forge(super::ANSWER, &error)
         )),
     }
 }
 
-/// A GitLab or Forgejo store, written with `token`.
+/// What the flow `asking` finds of `what` through `http`, or the status the
+/// forge refused it with, one not there as the 404 it was answered with.
+///
+/// # Errors
+///
+/// As [`asked`] says.
+async fn found<T, F: Flow<Output = Option<T>, Error = Error>>(
+    http: &Connection,
+    what: &str,
+    asking: Result<F, Error>,
+) -> Result<Result<T, u16>, String> {
+    let found = asked(http, what, asking).await?;
+    Ok(found.and_then(|found| found.ok_or(status::NOT_FOUND)))
+}
+
+/// That `forge` answered `status`, which says neither that what it was asked
+/// of exists nor that it does not.
+fn unknown(forge: &str, status: u16) -> String {
+    format!("{forge} answered {status} for what it was asked of")
+}
+
+/// A GitLab or Forgejo store, its repository asked with the write token.
 struct Store<'a> {
     http: &'a Connection,
     storing: &'a Storing,
-    token: &'a Secret<String>,
+    repository: Repository,
 }
 
 impl Store<'_> {
-    /// The request to `path` under the API.
-    fn request(&self, method: Method, path: &str) -> Request {
-        request(
-            self.storing.forge,
-            method,
-            format!("{}{path}", self.storing.api),
-            self.token,
+    /// That the write token is refused, and `why`.
+    fn refused(&self, why: &str) -> String {
+        format!(
+            "the write token is refused: {why}; it must be {}",
+            permits::storing(self.storing.forge)
         )
     }
 
     /// The token checked for what the forge documents the write needs.
     async fn checked(&self) -> Result<(), String> {
-        let needs = permits::storing(self.storing.forge);
-        let refused = |why: &str| format!("the write token is refused: {why}; it must be {needs}");
-        if self.storing.forge == Forge::Forgejo {
-            let path = format!("/repos/{}", self.storing.repository);
-            let answer = sent(
-                self.http,
-                self.request(Method::Get, &path),
-                "the repository",
-            )
-            .await?;
-            if !answer.succeeded() {
-                return Err(refused(&format!(
-                    "Forgejo answered {} for the repository",
-                    answer.status
-                )));
-            }
-            let permitted: Permitted = read(&answer, "the repository")?;
-            return if permitted.permissions.admin {
-                Ok(())
-            } else {
-                Err(refused(
-                    "its user is neither the repository's owner nor an admin of it",
-                ))
-            };
+        if self.storing.forge != Forge::Forgejo {
+            return self.checked_on_gitlab().await;
         }
-        let answer = sent(
+        let access = found(
             self.http,
-            self.request(Method::Get, "/personal_access_tokens/self"),
-            "the token's own record",
+            "the repository",
+            Ok(self.repository.own_access()),
         )
-        .await?;
-        if !answer.succeeded() {
-            return Err(refused(&format!(
-                "GitLab answered {} for its own record",
-                answer.status
-            )));
+        .await?
+        .map_err(|status| self.refused(&format!("Forgejo answered {status} for the repository")))?;
+        if access != AccessLevel::Admin {
+            return Err(
+                self.refused("its user is neither the repository's owner nor an admin of it")
+            );
         }
-        let told: TokenSelf = read(&answer, "the token's own record")?;
-        if !told.active {
-            return Err(refused("GitLab says it is not active"));
+        Ok(())
+    }
+
+    /// The GitLab token checked: active, of the one scope, and its user a
+    /// Maintainer of the project or above, a role a group hands down among
+    /// them.
+    async fn checked_on_gitlab(&self) -> Result<(), String> {
+        let token = self.repository.api().token_self();
+        let told = found(self.http, "the token's own record", token)
+            .await?
+            .map_err(|status| {
+                self.refused(&format!("GitLab answered {status} for its own record"))
+            })?;
+        if told.active() != Some(true) {
+            return Err(self.refused("GitLab says it is not active"));
         }
-        if !told.granular_scopes.is_empty() {
-            return Err(refused(
-                "it holds granular scopes, which herald does not read",
-            ));
+        if !told.granular_scopes().is_empty() {
+            return Err(self.refused("it holds granular scopes, which herald does not read"));
         }
-        if told.scopes != [GITLAB_SCOPE] {
-            return Err(refused(&format!(
+        if *told.scopes() != [GITLAB_SCOPE] {
+            return Err(self.refused(&format!(
                 "it holds {}",
-                if told.scopes.is_empty() {
+                if told.scopes().is_empty() {
                     "no scope".to_owned()
                 } else {
-                    told.scopes.join(", ")
+                    told.scopes().join(", ")
                 }
             )));
         }
         let user = told
-            .user_id
-            .ok_or_else(|| refused("GitLab names no user for it"))?;
-        let path = format!(
-            "/projects/{}/members/all/{user}",
-            unreserved(&self.storing.repository)
-        );
-        let answer = sent(
-            self.http,
-            self.request(Method::Get, &path),
-            "the token's role",
-        )
-        .await?;
-        let role = if presence("GitLab", answer.status)? {
-            read::<Member>(&answer, "the token's role")?.access_level
-        } else {
-            0
-        };
-        if role < MAINTAINER {
-            return Err(refused(
-                "its user does not hold the Maintainer role on the project",
-            ));
+            .user_id()
+            .ok_or_else(|| self.refused("GitLab names no user for it"))?;
+        let member = self.repository.member_access(user);
+        let role = asked(self.http, "the token's role", member)
+            .await?
+            .map_err(|status| unknown("GitLab", status))?;
+        if role.is_none_or(|role| role.level() < AccessLevel::Maintain) {
+            return Err(self.refused("its user does not hold the Maintainer role on the project"));
         }
         Ok(())
     }
 
     /// Whether the secret `name` exists.
     async fn exists(&self, name: &str) -> Result<bool, String> {
-        let repository = self.storing.repository.as_str();
         if self.storing.forge == Forge::GitLab {
-            let path = format!(
-                "/projects/{}/variables/{}",
-                unreserved(repository),
-                unreserved(name)
-            );
-            let answer = sent(self.http, self.request(Method::Get, &path), "the variable").await?;
-            return presence("GitLab", answer.status);
+            let variable = self.repository.variable(name).map(Exists);
+            return asked(self.http, "the variable", variable)
+                .await?
+                .map_err(|status| unknown("GitLab", status));
         }
-        for page in 1..=MOST_SECRET_PAGES {
-            let path =
-                format!("/repos/{repository}/actions/secrets?limit={SECRETS_PAGE}&page={page}");
-            let answer = sent(
-                self.http,
-                self.request(Method::Get, &path),
-                "the Actions secrets",
-            )
-            .await?;
-            if !answer.succeeded() {
-                return Err(format!(
-                    "Forgejo answered {} for the Actions secrets",
-                    answer.status
-                ));
-            }
-            let listed: Vec<Listed> = read(&answer, "the Actions secrets")?;
-            if listed.iter().any(|secret| secret.name == name) {
+        let mut read = 0;
+        for number in 1..=MOST_SECRET_PAGES {
+            let page = self.repository.secrets().map(|list| Paged { list, number });
+            let page = found(self.http, "the Actions secrets", page)
+                .await?
+                .map_err(|status| format!("Forgejo answered {status} for the Actions secrets"))?;
+            let listed = page.items();
+            if listed.iter().any(|secret| secret.name() == name) {
                 return Ok(true);
             }
-            if listed.len() < SECRETS_PAGE {
+            read += listed.len();
+            let whole = page
+                .total()
+                .is_some_and(|total| usize::try_from(total).is_ok_and(|total| total <= read));
+            if listed.is_empty() || whole {
                 return Ok(false);
             }
         }
         Err(format!(
-            "the repository lists more than {} Actions secrets",
-            MOST_SECRET_PAGES * SECRETS_PAGE
+            "the repository lists more than {read} Actions secrets"
         ))
     }
 
     /// `url` stored as the secret `name`, unless one exists and is not to
-    /// be replaced: the line that says which.
+    /// be replaced: the line that says which. A GitLab variable found not to
+    /// exist is made and never replaced, so one another writer makes
+    /// meanwhile is kept.
     async fn put(&self, name: &str, url: &Secret<String>) -> Result<String, String> {
-        let repository = self.storing.repository.as_str();
+        let (http, repository) = (self.http, &self.repository);
+        let path = repository.path();
         let exists = self.exists(name).await?;
         if exists && !self.storing.replace {
-            return Ok(format!(
-                "{name} exists in {repository}; it is not replaced without --replace"
-            ));
+            return Ok(kept(name, path));
         }
-        let (request, stored) = if self.storing.forge == Forge::GitLab {
-            let project = unreserved(repository);
-            let (method, path) = if exists {
-                (
-                    Method::Put,
-                    format!("/projects/{project}/variables/{}", unreserved(name)),
-                )
+        let (wrote, stored) = if self.storing.forge == Forge::GitLab {
+            let value = url.expose();
+            let wrote = if exists {
+                asked(http, WRITE, repository.update_variable(name, value, KEPT)).await?
             } else {
-                (Method::Post, format!("/projects/{project}/variables"))
+                asked(http, WRITE, repository.create_variable(name, value, KEPT)).await?
             };
-            let body = serde_json::json!({ "key": name, "value": url.expose(), "masked": true, "raw": true, "protected": false });
-            (
-                self.request(method, &path),
-                (body, format!("a masked CI/CD variable of {repository}")),
-            )
+            (wrote, "a masked CI/CD variable")
         } else {
-            let path = format!("/repos/{repository}/actions/secrets/{}", unreserved(name));
-            let body = serde_json::json!({ "data": url.expose() });
-            (
-                self.request(Method::Put, &path),
-                (body, format!("an Actions secret of {repository}")),
-            )
+            let wrote = asked(http, WRITE, repository.put_secret(name, url)).await?;
+            (wrote, "an Actions secret")
         };
-        let (body, kept) = stored;
-        let request = request
-            .header("Content-Type", SecretText::plain(herald_core::media::JSON))
-            .sealed_body(body.to_string());
-        let answer = sent(self.http, request, "the secret's write").await?;
-        if answer.succeeded() {
-            Ok(format!("stored {name} as {kept}"))
-        } else {
-            Err(format!(
-                "a secret was not stored: the forge answered {}; the write token must be {}",
-                answer.status,
+        wrote.map_err(|status| {
+            format!(
+                "a secret was not stored: the forge answered {status}; the write token must be {}",
                 permits::storing(self.storing.forge)
-            ))
-        }
+            )
+        })?;
+        Ok(format!("stored {name} as {stored} of {path}"))
     }
+}
+
+/// That the secret `name` of `repository` exists and is kept.
+fn kept(name: &str, repository: &str) -> String {
+    format!("{name} exists in {repository}; it is not replaced without --replace")
 }
 
 /// Each of `hooks`, a GitHub repository hook by its id, stored as an
@@ -472,54 +437,27 @@ async fn github_with(
     hooks: &[(&str, u64)],
     scrubber: &Learned,
 ) -> Result<Lines, String> {
-    let (api, repository) = (storing.api.as_str(), storing.repository.as_str());
-    let get = |path: String| {
-        request(
-            Forge::GitHub,
-            Method::Get,
-            format!("{api}/repos/{repository}{path}"),
-            token,
-        )
-    };
-    let answer = sent(
-        http,
-        get("/actions/secrets/public-key".to_owned()),
-        "the repository's public key",
-    )
-    .await?;
-    if !answer.succeeded() {
-        return Err(format!(
-            "GitHub answered {} for the repository's public key",
-            answer.status
-        ));
-    }
-    let public: PublicKey = read(&answer, "the repository's public key")?;
-    let key = decode_base64(&public.key)
-        .ok_or_else(|| "the repository's public key is not base64".to_owned())?;
+    let repository = repository(storing, token)?;
+    let path = repository.path();
+    let public = found(http, "the repository's public key", repository.secret_key())
+        .await?
+        .map_err(|status| format!("GitHub answered {status} for the repository's public key"))?;
     let mut lines = Vec::new();
     for (name, id) in hooks {
-        let answer = sent(
+        let configured = found(
             http,
-            get(format!("/hooks/{id}/config")),
             "the hook's configuration",
+            repository.hook_config(*id),
         )
-        .await?;
-        if !answer.succeeded() {
-            return Err(format!(
-                "GitHub answered {} for hook {id}'s configuration",
-                answer.status
-            ));
-        }
-        let configured: Configured = read(&answer, "the hook's configuration")?;
-        let Some(url) = configured.url else {
+        .await?
+        .map_err(|status| format!("GitHub answered {status} for hook {id}'s configuration"))?;
+        let Some(url) = configured.url() else {
             lines.push(format!(
                 "{name} is not stored: GitHub names no URL for hook {id}"
             ));
             continue;
         };
-        let classified = super::hooks::posted(&url);
-        drop(url);
-        let url = match classified {
+        let url = match super::hooks::posted(url.expose()) {
             Ok(posted) => Secret::named(*name, posted),
             Err(why) => {
                 lines.push(format!("{name} is not stored: {why}"));
@@ -527,35 +465,19 @@ async fn github_with(
             }
         };
         scrubber.keep(&url);
-        let secret_path = format!("/actions/secrets/{}", unreserved(name));
-        let answer = sent(http, get(secret_path.clone()), "the secret").await?;
-        let exists = presence("GitHub", answer.status)?;
+        let exists = asked(http, "the secret", repository.secret(name).map(Exists))
+            .await?
+            .map_err(|status| unknown("GitHub", status))?;
         if exists && !storing.replace {
-            lines.push(format!(
-                "{name} exists in {repository}; it is not replaced without --replace"
-            ));
+            lines.push(kept(name, path));
             continue;
         }
-        let sealed = sealed(&key, &url)?;
-        let body = serde_json::json!({ "encrypted_value": encode_base64(&sealed), "key_id": public.key_id });
-        let put = request(
-            Forge::GitHub,
-            Method::Put,
-            format!("{api}/repos/{repository}{secret_path}"),
-            token,
-        )
-        .header("Content-Type", SecretText::plain(herald_core::media::JSON))
-        .sealed_body(body.to_string());
-        let answer = sent(http, put, "the secret's write").await?;
-        if !answer.succeeded() {
-            return Err(format!(
-                "a secret was not stored: GitHub answered {}",
-                answer.status
-            ));
-        }
-        lines.push(format!(
-            "stored {name} as an Actions secret of {repository}"
-        ));
+        let sealed = sealed(public.key(), &url)?;
+        let put = repository.put_sealed_secret(name, public.key_id(), &sealed);
+        asked(http, WRITE, put)
+            .await?
+            .map_err(|status| format!("a secret was not stored: GitHub answered {status}"))?;
+        lines.push(format!("stored {name} as an Actions secret of {path}"));
     }
     Ok(lines)
 }
@@ -563,17 +485,10 @@ async fn github_with(
 /// `value` sealed in a libsodium sealed box under `public`, the
 /// repository's Curve25519 public key, as GitHub takes an Actions secret's
 /// value (ADR-0097), or why it was not.
-fn sealed(public: &[u8], value: &Secret<String>) -> Result<Vec<u8>, String> {
-    let unsealed = |why: String| format!("a secret could not be sealed: {why}");
-    let key = BoxPublicKey::new(public).map_err(|_| {
-        unsealed(format!(
-            "the public key is {} bytes long, not the {BOX_KEY_LENGTH} of a Curve25519 key",
-            public.len()
-        ))
-    })?;
+fn sealed(public: &BoxPublicKey, value: &Secret<String>) -> Result<Vec<u8>, String> {
     RustCrypto::new(SystemRandom)
-        .sealed_box(&key, value.expose().as_bytes())
-        .map_err(|why| unsealed(why.to_string()))
+        .sealed_box(public, value.expose().as_bytes())
+        .map_err(|why| format!("a secret could not be sealed: {why}"))
 }
 
 #[cfg(test)]

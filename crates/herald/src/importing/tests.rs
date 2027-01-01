@@ -23,6 +23,7 @@ pub(super) struct Fake(Arc<Mutex<Faked>>);
 #[derive(Default)]
 struct Faked {
     answers: BTreeMap<String, (u16, String)>,
+    headers: BTreeMap<String, (&'static str, String)>,
     seen: Vec<Request>,
 }
 
@@ -48,6 +49,15 @@ impl Fake {
             .unwrap()
             .answers
             .insert(asked.to_owned(), (status, text));
+    }
+
+    /// What answers `asked` carries the header `name`, holding `value`.
+    pub(super) fn sending(&self, asked: &str, name: &'static str, value: &str) {
+        self.0
+            .lock()
+            .unwrap()
+            .headers
+            .insert(asked.to_owned(), (name, value.to_owned()));
     }
 
     /// Each request, as its method and URL, in order.
@@ -83,10 +93,16 @@ impl Http for Fake {
             request.url.expose().as_str()
         );
         faked.seen.push(request);
+        let headers = Headers::received(
+            faked
+                .headers
+                .get(&asked)
+                .map(|(name, value)| (*name, value.as_str())),
+        );
         faked
             .answers
             .get(&asked)
-            .map(|(status, body)| Response::new(*status, Headers::new(), body.clone().into_bytes()))
+            .map(|(status, body)| Response::new(*status, headers, body.clone().into_bytes()))
             .ok_or(herald_testing::late())
     }
 }
@@ -616,7 +632,7 @@ fn gitlab_forge() -> Fake {
         (
             &format!("GET {gitlab}/personal_access_tokens/self"),
             200,
-            json!({"active": true, "scopes": ["api"], "user_id": 7}),
+            json!({"name": "herald", "active": true, "scopes": ["api"], "user_id": 7}),
         ),
         (
             &format!("GET {gitlab}/projects/g%2Fp/members/all/7"),

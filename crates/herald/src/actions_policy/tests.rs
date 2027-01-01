@@ -1,16 +1,34 @@
+use lunarlight_forge::{Api, Flow as _, Step};
+use lunarlight_http::{Headers, Response};
+use serde_json::json;
+
 use super::*;
 
 const PIN: &str = "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a";
 
-fn selected(patterns: &[&str]) -> Selected {
-    Selected {
-        github_owned: false,
-        verified: false,
-        patterns: patterns
-            .iter()
-            .map(|pattern| (*pattern).to_owned())
-            .collect(),
-    }
+/// The actions selected as GitHub answers them: its own where
+/// `github_owned`, verified creators' where `verified`, and `patterns`.
+fn answered(github_owned: bool, verified: bool, patterns: &[&str]) -> SelectedActions {
+    let body = json!({
+        "github_owned_allowed": github_owned,
+        "verified_allowed": verified,
+        "patterns_allowed": patterns,
+    });
+    let answer = Response::new(200, Headers::new(), body.to_string().into_bytes());
+    let repository = Api::github().repository("o/r").unwrap();
+    let Step::Done(Some(selected)) = repository
+        .selected_actions()
+        .unwrap()
+        .answer(answer)
+        .unwrap()
+    else {
+        panic!("no actions selected");
+    };
+    selected
+}
+
+fn selected(patterns: &[&str]) -> SelectedActions {
+    answered(false, false, patterns)
 }
 
 fn herald(reference: Option<&str>) -> Run<'_> {
@@ -101,10 +119,7 @@ fn a_pattern_that_takes_herald_at_some_refs_or_letter_cases_alone_leaves_it_unkn
                 .to_owned()
         )
     );
-    let verified = Selected {
-        verified: true,
-        ..selected(&[])
-    };
+    let verified = answered(false, true, &[]);
     assert_eq!(
         verdict(&verified, herald(None)),
         Verdict::Unknown(
@@ -120,10 +135,7 @@ fn a_github_owned_action_is_allowed_where_github_s_own_are_and_refused_where_non
         action: "actions/checkout",
         reference: Some(PIN),
     };
-    let owned = Selected {
-        github_owned: true,
-        ..selected(&[])
-    };
+    let owned = answered(true, false, &[]);
     assert_eq!(verdict(&owned, checkout), Verdict::Allowed);
     let script = Run {
         action: "GitHub/codeql-action",

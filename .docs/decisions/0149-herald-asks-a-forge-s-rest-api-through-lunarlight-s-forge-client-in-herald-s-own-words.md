@@ -1,6 +1,6 @@
 # ADR-0149: herald asks a forge's REST API through Lunarlight's forge client, in herald's own words
 
-**Status:** Accepted; decision 8 amended in place on 2026-12-28, as Lunarlight reads one tag; decisions 13 to 16 added on 2026-12-31; decisions 17 to 20 added on 2027-01-01; extends [ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md) to `lunarlight-forge`; narrows [ADR-0041](0041-an-owner-learns-of-its-repositories-by-push-and-reads-as-a-github-app.md) decision 3's `api`
+**Status:** Accepted; decision 8 amended in place on 2026-12-28, as Lunarlight reads one tag; decisions 13 to 16 added on 2026-12-31; decisions 17 to 21 added on 2027-01-01; extends [ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md) to `lunarlight-forge`; narrows [ADR-0041](0041-an-owner-learns-of-its-repositories-by-push-and-reads-as-a-github-app.md) decision 3's `api`
 **Date:** 2026-12-26
 
 ## Context
@@ -170,6 +170,22 @@ Read at Lunarlight `ebc0f0bf6`:
     group itself first. GitLab's vulnerabilities are asked by herald's own
     query, which names no file a secret was found in (ADR-0067); Lunarlight's
     asks for it.
+21. **The Actions settings and an import's secrets are asked through
+    Lunarlight's flows**: whether a repository's or an organization's
+    workflows may run and which actions (ADR-0117); and a GitLab token's own
+    record and its user's role, a Forgejo token's access to the repository,
+    GitHub's public key and a hook's configuration, and a secret written
+    (ADR-0097). What the settings say of an action, `*` in a pattern
+    included, what a write token must hold and whether a secret is replaced
+    stay herald's.
+
+    Whether a secret exists is told by the status of Lunarlight's request,
+    as GitLab's answer echoes the value. On GitLab a variable found not to
+    exist is made by the call that only makes one, and not by Lunarlight's
+    `put_secret`, which replaces one that is there. Forgejo's Actions
+    secrets are listed a page at a time by herald, which stops at the name
+    it looks for, and read by Lunarlight until as many are read as the
+    forge says it holds, or a page lists none.
 
 ## Differences
 
@@ -275,6 +291,15 @@ Read at Lunarlight `ebc0f0bf6`:
 | A listing of an organization's teams, or of a team's members, past its first page | asked for by its number | asked for by its `Link`, and refused where that is outside the API |
 | A GitLab account answered without an id, where a CODEOWNERS name is looked up | a person | looked up as a group |
 | A Forgejo base branch, or a team, named `.` or `..` in a view's read | the branch asked for, the team refused as "empty or a dot segment, or holds one" | not asked, "it names nothing the forge has; check the names and ids the config gives" |
+| The Actions settings, a token's record or role, a hook's configuration or a list of secrets that is not the JSON it should be | the parser's detail | "the forge's answer is not the JSON it should be" |
+| A GitLab token's record that names no `name` or no `scopes` | read, and one of no `scopes` refused as "it holds no scope" | refused as not the JSON it should be |
+| A GitLab token's record whose `granular_scopes` is `null` | refused as not the JSON it should be | holds none |
+| A public key of GitHub's that is not base64, or not of 32 bytes | "is not base64", or "a secret could not be sealed: the public key is 3 bytes long", once the hook and the secret were read | refused as not the JSON it should be, before either is read |
+| An Actions secret on a Forgejo that lists fewer than 50 a page, past its first page | not found, and replaced without `--replace` | found, and kept |
+| A Forgejo's Actions secrets whose last page is not full, where the forge does not say how many it holds | the listing's end | one more page asked for |
+| The Actions settings' token, or an import's write token, that a header cannot carry | failed at its first request | not asked, "the credential is empty, or holds a character its header cannot carry as it is written" |
+| An import's `--api` that names a user, a query or a fragment, with a GitLab or Forgejo write token | asked | not asked, "the API's address is not a web address that names no user, no query and no fragment" |
+| The Actions settings answered with a success other than 200 | "GitHub answered 203" | read |
 
 GitHub's documented answers hold every field the fifth row names. On
 2026-12-28 the listing's time was the tagger's for each of 20 annotated tags
@@ -297,8 +322,8 @@ kept in the store is read, sealed and named as before.
 
 ## Consequences
 
-- `herald-wire`, `herald-sources-forge` and `herald-store-repo-variables`
-  name `lunarlight-forge`, and `herald-arch` allows it to the kits, the
-  sources and the stores.
+- `herald-wire`, `herald-sources-forge`, `herald-store-repo-variables` and
+  `herald` name `lunarlight-forge`, and `herald-arch` allows it to the kits,
+  the sources and the stores, and holds a driver to no list.
 - herald holds no JWT header, claims or installation answer of its own but
   the `app_id` of decision 7.

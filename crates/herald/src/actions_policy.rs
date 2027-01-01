@@ -11,14 +11,14 @@ use std::path::Path;
 
 use herald_compose::GITHUB_TOKEN;
 use herald_config::Config;
-use herald_core::{Address, status, unreserved};
+use herald_core::{Address, status};
 use herald_flows::Findings;
-use herald_ports::{Answered as _, Answering as _, Asking as _};
 use herald_sources_forge::{Forge, ForgeSource};
-use lunarlight_http::Method;
-use lunarlight_secret::{Secret, SecretText};
-use serde::Deserialize;
-use serde::de::DeserializeOwned;
+use herald_wire::{SourceError, github_app};
+use lunarlight_forge::{
+    ActionsPermissions, AllowedActions, Error, Get, Owner, SelectedActions, run,
+};
+use lunarlight_secret::Secret;
 
 use crate::Connect;
 use crate::connect::Connection;
@@ -114,35 +114,6 @@ enum Verdict {
     Unknown(String),
 }
 
-/// A repository's Actions settings, as GitHub answers them.
-#[derive(Debug, Deserialize)]
-struct Permissions {
-    enabled: bool,
-    #[serde(default)]
-    allowed_actions: Option<String>,
-    #[serde(default)]
-    sha_pinning_required: bool,
-}
-
-/// An organization's Actions settings, as GitHub answers them.
-#[derive(Debug, Deserialize)]
-struct OwnerPermissions {
-    enabled_repositories: String,
-    #[serde(default)]
-    allowed_actions: Option<String>,
-}
-
-/// The actions a `selected` policy allows, as GitHub answers them.
-#[derive(Debug, Deserialize)]
-struct Selected {
-    #[serde(default, rename = "github_owned_allowed")]
-    github_owned: bool,
-    #[serde(default, rename = "verified_allowed")]
-    verified: bool,
-    #[serde(default, rename = "patterns_allowed")]
-    patterns: Vec<String>,
-}
-
 /// `pattern`'s bytes, each as the state before it, and none for the state
 /// past its end.
 fn states(pattern: &[u8]) -> impl Iterator<Item = Option<u8>> + '_ {
@@ -197,9 +168,9 @@ fn globbed(pattern: &[u8], text: &[u8]) -> bool {
 }
 
 /// What `selected` says of `run`.
-fn verdict(selected: &Selected, run: Run<'_>) -> Verdict {
+fn verdict(selected: &SelectedActions, run: Run<'_>) -> Verdict {
     let patterns = selected
-        .patterns
+        .patterns()
         .iter()
         .map(|pattern| pattern.trim())
         .filter(|pattern| !pattern.is_empty());
@@ -229,7 +200,7 @@ fn verdict(selected: &Selected, run: Run<'_>) -> Verdict {
             quoted(doubted, "!")
         ));
     }
-    if (run.github_owned() && selected.github_owned)
+    if (run.github_owned() && selected.github_owned())
         || allows.iter().any(|allow| run.matched_by(allow))
     {
         return Verdict::Allowed;
@@ -244,7 +215,7 @@ fn verdict(selected: &Selected, run: Run<'_>) -> Verdict {
             quoted(doubted, "")
         ));
     }
-    if selected.verified && !run.github_owned() {
+    if selected.verified() && !run.github_owned() {
         return Verdict::Unknown(format!(
             "their list allows the actions of the Marketplace's verified creators, and whether {} is one is not read",
             run.owner()
@@ -257,58 +228,73 @@ fn verdict(selected: &Selected, run: Run<'_>) -> Verdict {
     })
 }
 
-/// What reads the settings: a connection to GitHub's REST API at `api`,
-/// carrying `token`. Off GitHub's own API an action of another owner may
-/// be held in the enterprise, as a copy of GitHub's.
+/// That GitHub answered `status` for settings a token needs `scope` to read.
+fn refused(status: u16, scope: &str) -> String {
+    match status {
+        status::UNAUTHORIZED | status::FORBIDDEN | status::NOT_FOUND => format!(
+            "GitHub answered {status}: the token may not read them, which takes a classic token's {scope} scope"
+        ),
+        other => format!("GitHub answered {other}"),
+    }
+}
+
+/// Why settings a token needs `scope` to read were not, as `error` says.
+fn unread(error: &Error, scope: &str) -> String {
+    match (error.unanswered_by(), error.status()) {
+        (Some(unanswered), _) => format!("GitHub could not be asked: {unanswered}"),
+        (None, Some(status)) => refused(status, scope),
+        (None, None) => format!(
+            "GitHub's answer could not be read: {}",
+            SourceError::of_forge(SETTINGS, error)
+        ),
+    }
+}
+
+/// Whose settings are read: their owner, and the classic scope a token
+/// reading them needs.
+#[derive(Clone, Copy)]
+struct Whose<'a> {
+    scope: &'static str,
+    owner: &'a str,
+}
+
+/// What reads the settings: a connection to GitHub's REST API. Off GitHub's
+/// `own` API an action of another owner may be held in the enterprise, as a
+/// copy of GitHub's.
 struct Reader<'a> {
     http: &'a Connection,
-    api: &'a str,
-    token: &'a Secret<String>,
+    own: bool,
 }
 
 impl Reader<'_> {
-    /// `T`, read at `path` under the API, a token needing `scope` to read
-    /// it; or why it was not.
-    async fn read<T: DeserializeOwned>(&self, path: &str, scope: &str) -> Result<T, String> {
-        let request = herald_wire::github::headed(lunarlight_http::Request::new(
-            Method::Get,
-            SecretText::plain(format!("{}/{path}", self.api)),
-        ))
-        .bearing(self.token.clone());
-        let answer = self
-            .http
-            .answer(request)
-            .await
-            .map_err(|error| format!("GitHub could not be asked: {error}"))?;
-        match answer.status {
-            status::OK => herald_wire::read(SETTINGS, herald_wire::PARSE_LIMIT, answer.whole())
-                .map_err(|error| format!("GitHub's answer could not be read: {error}")),
-            status::UNAUTHORIZED | status::FORBIDDEN | status::NOT_FOUND => Err(format!(
-                "GitHub answered {}: the token may not read them, which takes a classic token's {scope} scope",
-                answer.status
-            )),
-            other => Err(format!("GitHub answered {other}")),
-        }
+    /// What `asked` reads, a token needing `scope` to read it; or why it was
+    /// not.
+    async fn read<T>(&self, asked: Result<Get<T>, Error>, scope: &str) -> Result<T, String> {
+        let read = async { run(asked?, self.http).await }.await;
+        read.map_err(|error| unread(&error, scope))
+            .and_then(|read| read.ok_or_else(|| refused(status::NOT_FOUND, scope)))
     }
 
-    /// What `allowed_actions`, read at `whose` path, says of each of
-    /// `runs`, those settings belonging to `owner`.
+    /// What `permissions`, the settings of `whose`, say of each of `runs`,
+    /// `selected` reading the actions their list names.
     async fn verdicts(
         &self,
-        (whose, scope, owner): (&str, &str, &str),
-        allowed_actions: Option<&str>,
+        whose: Whose<'_>,
+        permissions: &ActionsPermissions,
+        selected: Result<Get<SelectedActions>, Error>,
         runs: &[Run<'_>],
     ) -> Vec<Verdict> {
-        match allowed_actions {
-            Some("all") => vec![Verdict::Allowed; runs.len()],
-            Some("local_only") => runs
+        let owner = whose.owner;
+        match permissions.allowed() {
+            Some(AllowedActions::All) => vec![Verdict::Allowed; runs.len()],
+            Some(AllowedActions::LocalOnly) => runs
                 .iter()
                 .map(|run| {
                     let local =
                         format!("they allow only the actions of {owner} and its enterprise");
                     if run.owner().eq_ignore_ascii_case(owner) {
                         Verdict::Allowed
-                    } else if self.api == herald_wire::github::API {
+                    } else if self.own {
                         Verdict::Refused(local)
                     } else {
                         Verdict::Unknown(format!(
@@ -318,27 +304,19 @@ impl Reader<'_> {
                     }
                 })
                 .collect(),
-            Some("selected") => {
-                let read = self
-                    .read::<Selected>(
-                        &format!("{whose}/actions/permissions/selected-actions"),
-                        scope,
-                    )
-                    .await;
-                match read {
-                    Ok(selected) => runs.iter().map(|run| verdict(&selected, *run)).collect(),
-                    Err(why) => vec![
-                        Verdict::Unknown(format!(
-                            "their list of allowed actions could not be read: {why}"
-                        ));
-                        runs.len()
-                    ],
-                }
-            }
-            other => vec![
+            Some(AllowedActions::Selected) => match self.read(selected, whose.scope).await {
+                Ok(selected) => runs.iter().map(|run| verdict(&selected, *run)).collect(),
+                Err(why) => vec![
+                    Verdict::Unknown(format!(
+                        "their list of allowed actions could not be read: {why}"
+                    ));
+                    runs.len()
+                ],
+            },
+            _ => vec![
                 Verdict::Unknown(format!(
                     "GitHub names their allowed actions {}, which herald does not judge",
-                    other.unwrap_or("not at all")
+                    permissions.said().unwrap_or("not at all")
                 ));
                 runs.len()
             ],
@@ -381,25 +359,25 @@ fn said(repository: &str, runs: &[Run<'_>], verdicts: Vec<Verdict>) -> Findings 
     findings
 }
 
-/// What `owner`'s organization's settings say of `runs`, as a clause,
-/// where they can be read.
-async fn owner_said(reader: &Reader<'_>, owner: &str, runs: &[Run<'_>]) -> Option<String> {
-    let whose = format!("orgs/{}", unreserved(owner));
+/// What the settings of `organization`, which owns the repository, say of
+/// `runs`, as a clause, where they can be read.
+async fn owner_said(reader: &Reader<'_>, organization: &Owner, runs: &[Run<'_>]) -> Option<String> {
+    let whose = Whose {
+        scope: ORGANIZATION_SCOPE,
+        owner: organization.login(),
+    };
+    let owner = whose.owner;
     let permissions = reader
-        .read::<OwnerPermissions>(&format!("{whose}/actions/permissions"), ORGANIZATION_SCOPE)
+        .read(organization.actions_permissions(), whose.scope)
         .await
         .ok()?;
-    if permissions.enabled_repositories == "none" {
+    if !permissions.enabled() {
         return Some(format!(
             "its organization {owner}'s settings turn GitHub Actions off for every repository"
         ));
     }
     let verdicts = reader
-        .verdicts(
-            (&whose, ORGANIZATION_SCOPE, owner),
-            permissions.allowed_actions.as_deref(),
-            runs,
-        )
+        .verdicts(whose, &permissions, organization.selected_actions(), runs)
         .await;
     let told = runs
         .iter()
@@ -440,7 +418,7 @@ pub(crate) async fn judged(
             "{GITHUB_TOKEN} is not set; set it to a token that may read them, a classic token's {REPOSITORY_SCOPE} scope, and run herald doctor --online"
         ));
     };
-    let Some((owner, name)) = repository
+    let Some((owner, _)) = repository
         .split_once('/')
         .filter(|(_, name)| !name.contains('/'))
     else {
@@ -450,19 +428,29 @@ pub(crate) async fn judged(
         Ok(http) => http,
         Err(why) => return unknown(&format!("{api} may not be reached: {why}")),
     };
+    let asked = github_app::reached(api, &token)
+        .and_then(|api| Ok((api.repository(repository)?, api.organization(owner)?)));
+    let (asked, organization) = match asked {
+        Ok(asked) => asked,
+        Err(error) => {
+            return unknown(&format!(
+                "GitHub is not asked: {}",
+                SourceError::of_forge(SETTINGS, &error)
+            ));
+        }
+    };
     let reader = Reader {
         http: &http,
-        api: api.trim_end_matches('/'),
-        token: &token,
+        own: asked.api().base() == herald_wire::github::API,
     };
-    let whose = format!("repos/{}/{}", unreserved(owner), unreserved(name));
-    let permissions = match reader
-        .read::<Permissions>(&format!("{whose}/actions/permissions"), REPOSITORY_SCOPE)
-        .await
-    {
+    let whose = Whose {
+        scope: REPOSITORY_SCOPE,
+        owner,
+    };
+    let permissions = match reader.read(asked.actions_permissions(), whose.scope).await {
         Ok(permissions) => permissions,
         Err(why) => {
-            let organization = owner_said(&reader, owner, runs).await;
+            let organization = owner_said(&reader, &organization, runs).await;
             return unknown(&match organization {
                 Some(organization) => format!(
                     "they could not be read, as {why}; {organization}, and the repository's own settings decide"
@@ -471,7 +459,7 @@ pub(crate) async fn judged(
             });
         }
     };
-    if !permissions.enabled {
+    if !permissions.enabled() {
         return Findings {
             mistakes: vec![format!(
                 "GitHub Actions is off for {repository}, so no workflow runs there; turn it on in the repository's Actions settings."
@@ -480,14 +468,10 @@ pub(crate) async fn judged(
         };
     }
     let verdicts = reader
-        .verdicts(
-            (&whose, REPOSITORY_SCOPE, owner),
-            permissions.allowed_actions.as_deref(),
-            runs,
-        )
+        .verdicts(whose, &permissions, asked.selected_actions(), runs)
         .await;
     let mut findings = said(repository, runs, verdicts);
-    if permissions.sha_pinning_required {
+    if permissions.sha_pinning_required() {
         findings.notes.push(format!(
             "{repository}'s Actions settings require every action pinned by its full commit id, so a workflow names {} by its commit, as herald init writes it.",
             herald_action()
