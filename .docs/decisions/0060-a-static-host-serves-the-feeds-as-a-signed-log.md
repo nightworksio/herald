@@ -1,6 +1,6 @@
 # ADR-0060: a static host serves the feeds as a signed log
 
-**Status:** Accepted; its paths superseded by [ADR-0142](0142-every-path-herald-serves-lies-under-server-base-alone-with-no-herald-segment-of-its-own.md), under which none carries a `herald` segment of its own
+**Status:** Accepted; its paths superseded by [ADR-0142](0142-every-path-herald-serves-lies-under-server-base-alone-with-no-herald-segment-of-its-own.md), under which none carries a `herald` segment of its own; decision 5 amended by [ADR-0149](0149-herald-asks-a-forge-s-rest-api-through-lunarlight-s-forge-client-in-herald-s-own-words.md) decision 22 on how a commit is made
 **Date:** 2026-11-19
 
 ## Context
@@ -49,7 +49,7 @@ envelope's proof would not notice.
    the log was last written `refresh` ago ("1d" where absent, at most
    "7d"), so its readers see it is current, herald writes it.
 5. **Two targets.** A branch, `herald-pages` where absent, takes one
-   commit per writing through GitHub's Git Data API (a GitHub Enterprise
+   commit per writing through GitHub's API (a GitHub Enterprise
    Server's through `api`), holding only the files that changed over the
    head's tree, with the pages no longer listed removed; where the head
    is not the commit the record names, every file, over no tree. The

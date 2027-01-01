@@ -146,13 +146,23 @@ impl World {
     }
 }
 
+/// Where the branch is read.
+const BRANCH: &str = "GET https://api.github.com/repos/owner/site/branches/herald-pages";
+/// Where a commit on the branch's head is made.
+const GRAPHQL: &str = "POST https://api.github.com/graphql";
+/// The branch at the first commit.
+const AT_C1: &str =
+    r#"{"name":"herald-pages","commit":{"sha":"c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"}}"#;
+/// The first commit.
+const C1: &str = "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1";
+/// The second commit.
+const C2: &str = "c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2";
+/// The second commit made on the first.
+const MADE_C2: &str = r#"{"data":{"createCommitOnBranch":{"commit":{"oid":"c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2"}}}}"#;
+
 fn first_commit() -> [(&'static str, u16, &'static str); 4] {
     [
-        (
-            "GET https://api.github.com/repos/owner/site/git/ref/heads/herald-pages",
-            404,
-            "",
-        ),
+        (BRANCH, 404, ""),
         (
             "POST https://api.github.com/repos/owner/site/git/trees",
             201,
@@ -161,7 +171,7 @@ fn first_commit() -> [(&'static str, u16, &'static str); 4] {
         (
             "POST https://api.github.com/repos/owner/site/git/commits",
             201,
-            r#"{"sha":"c1"}"#,
+            r#"{"sha":"c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"}"#,
         ),
         (
             "POST https://api.github.com/repos/owner/site/git/refs",
@@ -171,35 +181,7 @@ fn first_commit() -> [(&'static str, u16, &'static str); 4] {
     ]
 }
 
-fn after_c1(moved: (u16, &'static str)) -> [(&'static str, u16, &'static str); 5] {
-    [
-        (
-            "GET https://api.github.com/repos/owner/site/git/ref/heads/herald-pages",
-            200,
-            r#"{"object":{"sha":"c1"}}"#,
-        ),
-        (
-            "GET https://api.github.com/repos/owner/site/git/commits/c1",
-            200,
-            r#"{"tree":{"sha":"t1"}}"#,
-        ),
-        (
-            "POST https://api.github.com/repos/owner/site/git/trees",
-            201,
-            r#"{"sha":"t2"}"#,
-        ),
-        (
-            "POST https://api.github.com/repos/owner/site/git/commits",
-            201,
-            r#"{"sha":"c2"}"#,
-        ),
-        (
-            "PATCH https://api.github.com/repos/owner/site/git/refs/heads/herald-pages",
-            moved.0,
-            moved.1,
-        ),
-    ]
-}
+const AFTER_C1: [(&str, u16, &str); 2] = [(BRANCH, 200, AT_C1), (GRAPHQL, 200, MADE_C2)];
 
 fn written(outcome: Result<Option<Publishing>, Stop>) -> (u64, Vec<(String, String)>, usize) {
     match outcome {
@@ -216,18 +198,14 @@ fn file<'f>(files: &'f [(String, String)], path: &str) -> &'f str {
     &files.iter().find(|(named, _)| named == path).unwrap().1
 }
 
-fn paths(tree: &serde_json::Value) -> Vec<(String, bool)> {
-    tree["tree"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|entry| {
-            (
-                entry["path"].as_str().unwrap().to_owned(),
-                entry.get("content").is_some(),
-            )
-        })
-        .collect()
+/// Each file the commit `asked` for on the branch's head writes, and each
+/// it removes.
+fn files_of(asked: &serde_json::Value) -> [Vec<&str>; 2] {
+    ["additions", "deletions"].map(|what| {
+        let files = &asked["variables"]["input"]["fileChanges"][what];
+        let files = files.as_array().unwrap().iter();
+        files.map(|file| file["path"].as_str().unwrap()).collect()
+    })
 }
 
 #[test]
@@ -253,14 +231,14 @@ fn a_feed_s_log_is_committed_whole_first_and_signed_by_the_newest_key() {
     assert_eq!(changed, 6);
     let tree = world.tree(1);
     assert_eq!(tree.get("base_tree"), None);
-    assert_eq!(paths(&tree).len(), 6);
+    assert_eq!(tree["tree"].as_array().map(Vec::len), Some(6));
     assert_eq!(
         world.tree(2),
         serde_json::json!({ "message": "herald: static log 1", "tree": "t1", "parents": [] })
     );
     assert_eq!(
         world.tree(3),
-        serde_json::json!({ "ref": "refs/heads/herald-pages", "sha": "c1" })
+        serde_json::json!({ "ref": "refs/heads/herald-pages", "sha": C1 })
     );
     let discovery = file(&files, ".well-known/herald");
     let statement = signed(
@@ -284,7 +262,7 @@ fn a_feed_s_log_is_committed_whole_first_and_signed_by_the_newest_key() {
     let record = world.record();
     assert_eq!(
         (record.sequence, record.published, record.commit.as_deref()),
-        (1, Some(NOON), Some("c1"))
+        (1, Some(NOON), Some(C1))
     );
     assert_eq!(record.files.len(), 4);
     assert_eq!(
@@ -300,25 +278,23 @@ fn an_unchanged_log_is_written_again_once_refresh_passed_its_pages_left_as_they_
     world.fed(&[45, 25, 5]);
     world.answering(&first_commit());
     written(world.published(NOON));
-    world.answering(&after_c1((200, "{}")));
+    world.answering(&AFTER_C1);
     let (sequence, _, changed) = written(world.published(NOON + SignedDuration::from_hours(24)));
     assert_eq!((sequence, changed), (2, 3));
-    let tree = world.tree(6);
-    assert_eq!(tree["base_tree"], "t1");
+    let asked = world.tree(5);
     assert_eq!(
-        paths(&tree),
+        files_of(&asked),
         [
-            (".well-known/herald.sig".to_owned(), true),
-            (".well-known/herald".to_owned(), true),
-            (".nojekyll".to_owned(), true),
+            vec![".well-known/herald.sig", ".well-known/herald", ".nojekyll"],
+            vec![]
         ]
     );
-    assert_eq!(world.tree(7)["parents"], serde_json::json!(["c1"]));
+    assert_eq!(asked["variables"]["input"]["expectedHeadOid"], C1);
     assert_eq!(
-        world.tree(8),
-        serde_json::json!({ "sha": "c2", "force": false })
+        asked["variables"]["input"]["message"],
+        serde_json::json!({ "headline": "herald: static log 2" })
     );
-    assert_eq!(world.record().commit.as_deref(), Some("c2"));
+    assert_eq!(world.record().commit.as_deref(), Some(C2));
 }
 
 #[test]
@@ -328,17 +304,19 @@ fn a_changed_feed_writes_its_changed_pages_and_removes_those_it_no_longer_has() 
     world.answering(&first_commit());
     written(world.published(NOON));
     world.fed(&[45, 25]);
-    world.answering(&after_c1((200, "{}")));
+    world.answering(&AFTER_C1);
     let (sequence, _, changed) = written(world.published(NOON));
     assert_eq!((sequence, changed), (2, 5));
     assert_eq!(
-        paths(&world.tree(6)),
+        files_of(&world.tree(5)),
         [
-            ("v1/pages/releases/1".to_owned(), true),
-            (".well-known/herald.sig".to_owned(), true),
-            (".well-known/herald".to_owned(), true),
-            (".nojekyll".to_owned(), true),
-            ("v1/pages/releases/0".to_owned(), false),
+            vec![
+                "v1/pages/releases/1",
+                ".well-known/herald.sig",
+                ".well-known/herald",
+                ".nojekyll"
+            ],
+            vec!["v1/pages/releases/0"],
         ]
     );
 }
@@ -350,12 +328,14 @@ fn a_branch_moved_by_another_run_is_written_whole_and_one_moved_meanwhile_stops_
     world.answering(&first_commit());
     written(world.published(NOON));
     world.fed(&[6, 5]);
+    let elsewhere = "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1";
+    let at = format!(r#"{{"name":"herald-pages","commit":{{"sha":"{elsewhere}"}}}}"#);
+    let read = |at: &str| {
+        format!(r#"{{"data":{{"repository":{{"id":"R1","ref":{{"target":{{"oid":"{at}"}}}}}}}}}}"#)
+    };
     world.answering(&[
-        (
-            "GET https://api.github.com/repos/owner/site/git/ref/heads/herald-pages",
-            200,
-            r#"{"object":{"sha":"elsewhere"}}"#,
-        ),
+        (BRANCH, 200, &at),
+        (GRAPHQL, 200, &read(elsewhere)),
         (
             "POST https://api.github.com/repos/owner/site/git/trees",
             201,
@@ -364,12 +344,17 @@ fn a_branch_moved_by_another_run_is_written_whole_and_one_moved_meanwhile_stops_
         (
             "POST https://api.github.com/repos/owner/site/git/commits",
             201,
-            r#"{"sha":"c2"}"#,
+            &format!(r#"{{"sha":"{C2}"}}"#),
         ),
         (
-            "PATCH https://api.github.com/repos/owner/site/git/refs/heads/herald-pages",
-            422,
-            "{}",
+            GRAPHQL,
+            200,
+            r#"{"data":{"updateRefs":null},"errors":[{"message":"refused"}]}"#,
+        ),
+        (
+            GRAPHQL,
+            200,
+            &read("d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"),
         ),
     ]);
     assert_eq!(
@@ -379,12 +364,12 @@ fn a_branch_moved_by_another_run_is_written_whole_and_one_moved_meanwhile_stops_
                 .to_owned()
         ))
     );
-    let tree = world.tree(5);
+    let tree = world.tree(6);
     assert_eq!(tree.get("base_tree"), None);
-    assert_eq!(paths(&tree).len(), 4);
-    assert_eq!(world.tree(6)["parents"], serde_json::json!(["elsewhere"]));
+    assert_eq!(tree["tree"].as_array().map(Vec::len), Some(4));
+    assert_eq!(world.tree(7)["parents"], serde_json::json!([elsewhere]));
     let record = world.record();
-    assert_eq!((record.sequence, record.commit.as_deref()), (2, Some("c1")));
+    assert_eq!((record.sequence, record.commit.as_deref()), (2, Some(C1)));
 }
 
 #[test]
@@ -411,20 +396,19 @@ fn each_refusal_of_the_branch_stops_the_writing_saying_why() {
             "GITHUB_REPOSITORY is not set; name the repository in [federation.pages], or run herald in the repository's CI".to_owned()
         ))
     );
-    let head = "GET https://api.github.com/repos/owner/site/git/ref/heads/herald-pages";
     for (answers, stop) in [
         (
-            vec![(head, 500, "")],
-            Stop::Refused("GitHub answered 500 for the branch's head of the static log".to_owned()),
+            vec![(BRANCH, 500, "")],
+            Stop::Refused("the static log's branch was answered with 500".to_owned()),
         ),
         (
-            vec![(head, 200, "no")],
-            Stop::Refused("GitHub's answer for the branch's head could not be read".to_owned()),
+            vec![(BRANCH, 200, "no")],
+            Stop::Refused("the static log's branch could not be read: the forge's answer is not the JSON it should be".to_owned()),
         ),
         (
             vec![],
             Stop::Unreachable(format!(
-                "https://api.github.com/repos/owner/site/git/ref/heads/herald-pages broke off before it answered: {}",
+                "https://api.github.com/repos/owner/site/branches/herald-pages broke off before it answered: {}",
                 herald_testing::UNSCRIPTED
             )),
         ),
@@ -438,36 +422,12 @@ fn each_refusal_of_the_branch_stops_the_writing_saying_why() {
                     "",
                 )])
                 .collect(),
-            Stop::Refused("GitHub answered 500 for the branch of the static log".to_owned()),
+            Stop::Refused("the static log's branch was answered with 500".to_owned()),
         ),
     ] {
         let world = World::branched();
         world.answering(&answers);
         assert_eq!(world.published(NOON), Err(stop));
-    }
-}
-
-#[test]
-fn an_unreadable_answer_for_the_head_s_commit_the_tree_or_the_commit_stops_the_writing() {
-    let world = World::branched();
-    world.fed(&[5]);
-    world.answering(&first_commit());
-    written(world.published(NOON));
-    for (at, newest, what) in [
-        (1, 6, "the head's commit"),
-        (2, 7, "the tree"),
-        (3, 8, "the commit"),
-    ] {
-        world.fed(&[newest, 5]);
-        let mut answers = after_c1((200, "{}"))[..=at].to_vec();
-        answers[at].2 = "no";
-        world.answering(&answers);
-        assert_eq!(
-            world.published(NOON),
-            Err(Stop::Refused(format!(
-                "GitHub's answer for {what} could not be read"
-            )))
-        );
     }
 }
 

@@ -1,6 +1,6 @@
 # ADR-0149: herald asks a forge's REST API through Lunarlight's forge client, in herald's own words
 
-**Status:** Accepted; decision 8 amended in place on 2026-12-28, as Lunarlight reads one tag; decisions 13 to 16 added on 2026-12-31; decisions 17 to 21 added on 2027-01-01; extends [ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md) to `lunarlight-forge`; narrows [ADR-0041](0041-an-owner-learns-of-its-repositories-by-push-and-reads-as-a-github-app.md) decision 3's `api`
+**Status:** Accepted; decision 8 amended in place on 2026-12-28, as Lunarlight reads one tag; decisions 13 to 16 added on 2026-12-31; decisions 17 to 22 added on 2027-01-01; extends [ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md) to `lunarlight-forge`; narrows [ADR-0041](0041-an-owner-learns-of-its-repositories-by-push-and-reads-as-a-github-app.md) decision 3's `api`
 **Date:** 2026-12-26
 
 ## Context
@@ -186,6 +186,16 @@ Read at Lunarlight `ebc0f0bf6`:
     secrets are listed a page at a time by herald, which stops at the name
     it looks for, and read by Lunarlight until as many are read as the
     forge says it holds, or a page lists none.
+22. **The static log's branch (ADR-0060) is read and written through
+    Lunarlight's flows**, and herald keeps what each writing holds. A commit
+    on the head the record names is `createCommitOnBranch`, one request of
+    GitHub's GraphQL API that names the head it expects. A commit in place of
+    what another wrote is made through the Git Data API on the head read, and
+    the branch moved from that head alone by GraphQL. A branch that is not
+    there is made at its first commit through the Git Data API. A commit
+    made by `createCommitOnBranch` is the token's account's and signed by
+    GitHub: on 2027-01-01 one made with a personal token showed as Verified,
+    and one made through the Git Data API with the same token did not.
 
 ## Differences
 
@@ -300,6 +310,10 @@ Read at Lunarlight `ebc0f0bf6`:
 | The Actions settings' token, or an import's write token, that a header cannot carry | failed at its first request | not asked, "the credential is empty, or holds a character its header cannot carry as it is written" |
 | An import's `--api` that names a user, a query or a fragment, with a GitLab or Forgejo write token | asked | not asked, "the API's address is not a web address that names no user, no query and no fragment" |
 | The Actions settings answered with a success other than 200 | "GitHub answered 203" | read |
+| A commit of the static log on the head herald wrote last | four requests of the Git Data API after the head is read; unsigned with a personal token | one of the GraphQL API; signed by GitHub, which is its committer |
+| A commit of the static log where another wrote the branch | the branch moved to it where it follows its head | the branch moved to it from the head read alone, and the branch read again where GitHub does not say it moved |
+| The static log's branch, where `[federation.pages] api` serves no GraphQL API beside its REST API | written | made, and no later commit written to it |
+| Why the static log's branch was not read or written | "GitHub answered 500 for the branch's head of the static log", or for the tree, the commit or the branch; "GitHub's answer for the tree could not be read" | "the static log's branch was answered with 500", with what to do where herald knows it; "the static log's branch could not be read: …", with GitHub's own words where it gives them |
 
 GitHub's documented answers hold every field the fifth row names. On
 2026-12-28 the listing's time was the tagger's for each of 20 annotated tags

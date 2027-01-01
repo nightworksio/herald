@@ -2,7 +2,7 @@ use super::peers::{NEWER, seeded};
 use super::world::*;
 use crate::*;
 
-const HEAD: &str = "/repos/cli/cli/git/ref/heads/herald-pages";
+const HEAD: &str = "/repos/cli/cli/branches/herald-pages";
 
 fn logging(artifact: &str) -> String {
     format!(
@@ -131,9 +131,9 @@ fn a_log_its_branch_or_directory_refuses_stops_the_run() {
     let stopped = herald(&refused, &world, &POLL);
     assert_eq!(stopped.code, STOPPED);
     assert!(
-        stopped
-            .out
-            .ends_with("The static log was not written: GitHub answered 500 for the branch's head of the static log\n"),
+        stopped.out.ends_with(
+            "The static log was not written: the static log's branch was answered with 500\n"
+        ),
         "{}",
         stopped.out
     );
