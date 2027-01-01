@@ -769,6 +769,10 @@ fn a_branch_s_rules_cut_or_not_shown_are_never_taken_for_every_rule() {
     cut.push(ok(&hub_branch(B1)));
     cut.extend(pages(5, 100, rule));
     assert!(!read(cut).unwrap().whole);
+    assert_eq!(
+        read(vec![ok(&json!({}))]).unwrap_err().into_reason(),
+        "the forge's listing of a branch's rules is not one herald reads"
+    );
     let hidden = read(vec![refused(404)]).unwrap_err().into_reason();
     assert!(
         hidden.starts_with("the forge refused a branch's rules"),

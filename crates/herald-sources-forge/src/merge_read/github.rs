@@ -53,6 +53,9 @@ const METHODS: [(MergeMethod, Method); 3] = [
 /// What the rules of a branch's rulesets are called in an error.
 const RULES: &str = "a branch's rules";
 
+/// What the listing of those rules is called in an error.
+const RULES_LISTED: &str = "listing of a branch's rules";
+
 /// Why herald hands nothing to the merge queue of a personal repository.
 const PERSONAL: &str = "GitHub has merge queues on an organization's repositories alone, and this repository is a personal one";
 
@@ -185,7 +188,7 @@ async fn ruled_whole(
         let path = format!("/rules/branches/{name}?{query}");
         reader.origin.get(&path, reader.token.as_ref())
     };
-    let bound = (MOST_LISTED, RULES);
+    let bound = (MOST_LISTED, RULES_LISTED);
     let read = crate::paging::paged::<IgnoredAny>(http, reader.forge(), &ask, bound).await?;
     let (_, whole) = read.ok_or_else(|| reader.refused(RULES))?;
     Ok(whole)
