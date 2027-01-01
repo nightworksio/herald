@@ -198,3 +198,47 @@ fn a_store_that_is_down_says_so_for_every_record() {
     assert_eq!(pollster::block_on(refusing.remove("a", "1")), unavailable());
     assert_eq!(pollster::block_on(refusing.list("a")), Ok(Vec::new()));
 }
+
+#[test]
+fn an_earlier_path_the_store_refuses_holds_nothing_and_one_it_cannot_reach_is_unread() {
+    struct Short;
+    impl Kv for Short {
+        async fn get(
+            &self,
+            key: &[String],
+        ) -> Result<Option<Stamped>, lunarlight_store::StoreError> {
+            match key[1].as_str() {
+                "long" => Err(lunarlight_store::StoreError::refused("too long a key")),
+                _ => Err(down()),
+            }
+        }
+
+        async fn set_if(
+            &self,
+            _: &[String],
+            _: Vec<u8>,
+            _: Option<Versionstamp>,
+        ) -> Result<Option<Versionstamp>, lunarlight_store::StoreError> {
+            Err(down())
+        }
+
+        async fn delete_if(
+            &self,
+            _: &[String],
+            _: Versionstamp,
+        ) -> Result<bool, lunarlight_store::StoreError> {
+            Err(down())
+        }
+
+        async fn list(&self, key: &[String]) -> Result<Vec<Pair>, lunarlight_store::StoreError> {
+            self.get(key).await.map(|_| Vec::new())
+        }
+    }
+    let records = KvRecords::new(Short, "herald");
+    assert!(pollster::block_on(records.read("long")).is_err());
+    assert_eq!(pollster::block_on(records.read_earlier("long")), Ok(None));
+    assert_eq!(
+        pollster::block_on(records.read_earlier("down")),
+        unavailable()
+    );
+}

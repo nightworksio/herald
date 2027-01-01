@@ -404,6 +404,13 @@ impl<H: Http> RecordBackend for VariableRecords<'_, H> {
         }))
     }
 
+    async fn read_earlier(&self, path: &str) -> Result<Option<Blob>, StoreError> {
+        if path.len() > name::MOST_PATH {
+            return Ok(None);
+        }
+        self.read(path).await
+    }
+
     async fn list(&self, directory: &str) -> Result<Vec<String>, StoreError> {
         let inside = format!("{directory}/");
         let listed = self.listed(Limits::new()).await?;

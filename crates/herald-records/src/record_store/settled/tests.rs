@@ -165,11 +165,11 @@ fn a_removal_that_landed_or_was_lost_is_settled_by_reading_back() {
                 .await
                 .unwrap();
             *store.records().next.lock().unwrap() = next.clone();
-            let path = crate::paths::cursor(&source());
-            let gone = store.removed(&path).await;
+            let place = crate::paths::cursor(&source());
+            let gone = store.removed(&place).await;
             assert_eq!(gone.is_ok(), removed, "{next:?}");
             assert_eq!(
-                store.records().read(&path).await.unwrap().is_none(),
+                store.records().read(place.path()).await.unwrap().is_none(),
                 removed
             );
         });
@@ -184,7 +184,7 @@ fn a_removal_another_run_beat_is_lost_to_it() {
             .put_cursor(&source(), &cursor("v1"), None)
             .await
             .unwrap();
-        let path = crate::paths::cursor(&source());
+        let path = crate::paths::cursor(&source()).path().to_owned();
         let token = store.records().read(&path).await.unwrap().unwrap().token;
         *store.records().next.lock().unwrap() = vec![Next::Raced];
         assert_eq!(
@@ -206,7 +206,7 @@ fn a_write_or_removal_sent_again_and_refused_as_lost_fails_as_the_one_before_it(
             .put_cursor(&source(), &cursor("v1"), None)
             .await
             .unwrap();
-        let path = crate::paths::cursor(&source());
+        let path = crate::paths::cursor(&source()).path().to_owned();
         let token = store.records().read(&path).await.unwrap().unwrap().token;
         *store.records().next.lock().unwrap() = vec![Next::Lost, Next::Refused];
         assert_eq!(
@@ -224,7 +224,7 @@ fn a_replacing_write_that_was_lost_is_made_again_only_while_the_record_it_replac
             .put_cursor(&source(), &cursor("v1"), None)
             .await
             .unwrap();
-        let path = crate::paths::cursor(&source());
+        let path = crate::paths::cursor(&source()).path().to_owned();
         let token = store.records().read(&path).await.unwrap().unwrap().token;
         *store.records().next.lock().unwrap() = vec![Next::Lost];
         assert_eq!(

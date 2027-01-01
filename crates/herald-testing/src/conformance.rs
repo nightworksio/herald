@@ -17,6 +17,7 @@ mod actions;
 mod activity;
 mod kv;
 mod link_keys;
+mod long;
 mod members;
 mod pending;
 mod published;
@@ -623,6 +624,7 @@ async fn subscriptions<S: Subscriptions>(store: &S) -> Result<(), Failure> {
         store.subscribers(&fediverse, "herald").await?.is_empty(),
         "a subscriber kept as subscribed otherwise was not forgotten",
     );
+    long::subscribers(store, &mut checks).await?;
     checks.done()
 }
 
@@ -986,6 +988,7 @@ async fn latest<S: Announcements>(store: &S) -> Result<(), Failure> {
     );
     checks.written(store.put_latest(&first, None).await?);
     raced::latest(store, &mut checks).await?;
+    long::latest(store, &mut checks).await?;
     checks.done()
 }
 

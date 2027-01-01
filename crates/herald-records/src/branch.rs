@@ -10,6 +10,7 @@ use lunarlight_store_forge::{BranchKv, NoBranch};
 use crate::kv;
 use crate::record_store::RecordStore;
 use crate::records::{Blob, RecordBackend, Wrote};
+use crate::seal::Seal;
 
 mod moving;
 mod old;
@@ -95,7 +96,12 @@ impl Branch {
             kv,
             http,
         };
-        records.rewritten(options.attempts).await?;
+        records
+            .rewritten(
+                options.seal.clone().map(Seal::new).as_ref(),
+                options.attempts,
+            )
+            .await?;
         Ok(RecordStore::new(records).with(options))
     }
 
@@ -130,6 +136,14 @@ fn key(path: &str) -> Vec<String> {
     path.split('/').map(ToOwned::to_owned).collect()
 }
 
+/// The path of each of `parts`, what the key of `directory` is followed by.
+fn inside(directory: &str, parts: Vec<String>) -> Vec<String> {
+    parts
+        .into_iter()
+        .map(|part| format!("{directory}/{part}"))
+        .collect()
+}
+
 /// What `error` of the record at `path` says: that it cannot be read where
 /// what stands there is not one herald wrote.
 fn told(path: &str, error: lunarlight_store::StoreError) -> StoreError {
@@ -160,12 +174,17 @@ impl<H: Http + Send, R: Random> RecordBackend for BranchRecords<H, R> {
             .map_err(|error| told(path, error))
     }
 
+    async fn read_earlier(&self, path: &str) -> Result<Option<Blob>, StoreError> {
+        kv::unrefused(kv::read(&self.kv, &key(path)).await).map_err(|error| told(path, error))
+    }
+
     async fn list(&self, directory: &str) -> Result<Vec<String>, StoreError> {
-        let parts = self.kv.parts(&key(directory)).await?;
-        Ok(parts
-            .into_iter()
-            .map(|part| format!("{directory}/{part}"))
-            .collect())
+        Ok(inside(directory, self.kv.parts(&key(directory)).await?))
+    }
+
+    async fn list_earlier(&self, directory: &str) -> Result<Vec<String>, StoreError> {
+        let parts = kv::unrefused(self.kv.parts(&key(directory)).await)?;
+        Ok(inside(directory, parts))
     }
 
     async fn write(

@@ -12,6 +12,8 @@ mod kv;
 #[cfg(test)]
 mod memory;
 #[cfg(test)]
+mod named;
+#[cfg(test)]
 mod rewritten;
 #[cfg(test)]
 mod sql;

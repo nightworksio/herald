@@ -11,6 +11,7 @@ use lunarlight_store_forge::{Moved, Moving};
 
 use super::BranchRecords;
 use super::old::Old;
+use crate::seal::Seal;
 
 /// How many records are read and moved at once: as many as one query of a
 /// forge's GraphQL API reads. A rewrite that stops keeps what it moved.
@@ -18,20 +19,25 @@ const AT_ONCE: usize = MOST_TEXTS;
 
 impl<H: Http + Send, R: Random> BranchRecords<H, R> {
     /// Moves every record an earlier herald kept on the branch to where the
-    /// store keeps it, tried `attempts` times where another run writes the
-    /// branch meanwhile or the forge does not answer.
+    /// store keeps it, one whose name is shortened sealed anew with `seal`,
+    /// tried `attempts` times where another run writes the branch meanwhile
+    /// or the forge does not answer.
     ///
     /// # Errors
     ///
     /// Where the forge does not answer what is on the branch, or a record
     /// could not be moved: what was moved stands, and the next run moves the
     /// rest.
-    pub(super) async fn rewritten(&self, attempts: Attempts) -> Result<(), StoreError> {
+    pub(super) async fn rewritten(
+        &self,
+        seal: Option<&Seal>,
+        attempts: Attempts,
+    ) -> Result<(), StoreError> {
         for _ in 1..attempts.get() {
             if self.none_kept().await? {
                 return Ok(());
             }
-            match self.moved(attempts).await {
+            match self.moved(seal, attempts).await {
                 Err(error) if error.failed() == FailedKind::Unavailable => {}
                 moved => return moved.map_err(|error| self.unfinished(&error)),
             }
@@ -39,7 +45,7 @@ impl<H: Http + Send, R: Random> BranchRecords<H, R> {
         if self.none_kept().await? {
             return Ok(());
         }
-        self.moved(attempts)
+        self.moved(seal, attempts)
             .await
             .map_err(|error| self.unfinished(&error))
     }
@@ -52,10 +58,14 @@ impl<H: Http + Send, R: Random> BranchRecords<H, R> {
 
     /// Moves every record an earlier herald kept at the branch's head, as
     /// one read of it finds them, some at a time.
-    async fn moved(&self, attempts: Attempts) -> Result<(), lunarlight_store::StoreError> {
+    async fn moved(
+        &self,
+        seal: Option<&Seal>,
+        attempts: Attempts,
+    ) -> Result<(), lunarlight_store::StoreError> {
         let old = Old::head(&self.branch.repository, &*self.http, &self.branch.name).await?;
         for some in old.records().await?.chunks(AT_ONCE) {
-            let moves = old.read(some).await?;
+            let moves = old.read(some, seal).await?;
             if !moves.is_empty() {
                 self.settled(moves, attempts).await?;
             }

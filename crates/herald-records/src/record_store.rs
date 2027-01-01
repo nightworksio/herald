@@ -16,20 +16,12 @@ use herald_ports::{
     Version, Versioned, Waiting, Written,
 };
 use jiff::Timestamp;
-use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 use crate::paths;
+use crate::place::Place;
 use crate::records::{Blob, RecordBackend, Wrote};
 use crate::seal::Seal;
-
-/// A record as it is kept: its version beside it.
-#[derive(Serialize, Deserialize)]
-struct Stored {
-    version: u64,
-    record: Value,
-}
 
 /// A key as it is kept.
 #[derive(Serialize, Deserialize)]
@@ -47,13 +39,6 @@ struct Published {
     key: Key,
     note: String,
     at: Timestamp,
-}
-
-/// A record read, with what replacing it must name.
-struct Read {
-    token: String,
-    version: Version,
-    record: Value,
 }
 
 /// The `Store` kept in `R`, one record per path.
@@ -84,9 +69,19 @@ impl<R: RecordBackend> RecordBackend for Tallied<R> {
         self.records.read(path).await
     }
 
+    async fn read_earlier(&self, path: &str) -> Result<Option<Blob>, StoreError> {
+        self.heard.read(paths::kind(path));
+        self.records.read_earlier(path).await
+    }
+
     async fn list(&self, directory: &str) -> Result<Vec<String>, StoreError> {
         self.heard.read(paths::kind(directory));
         self.records.list(directory).await
+    }
+
+    async fn list_earlier(&self, directory: &str) -> Result<Vec<String>, StoreError> {
+        self.heard.read(paths::kind(directory));
+        self.records.list_earlier(directory).await
     }
 
     async fn write(
@@ -103,28 +98,6 @@ impl<R: RecordBackend> RecordBackend for Tallied<R> {
         self.heard.wrote(paths::kind(path));
         self.records.remove(path, replacing).await
     }
-}
-
-fn opened(seal: Option<&Seal>, path: &str, bytes: Vec<u8>) -> Result<Vec<u8>, StoreError> {
-    match seal {
-        Some(seal) => seal.opened(path, &bytes),
-        None => Ok(bytes),
-    }
-}
-
-fn sealed(seal: Option<&Seal>, path: &str, bytes: Vec<u8>) -> Vec<u8> {
-    match seal {
-        Some(seal) => seal.sealed(path, &bytes),
-        None => bytes,
-    }
-}
-
-fn encoded(path: &str, value: &impl Serialize) -> Result<Value, StoreError> {
-    serde_json::to_value(value).map_err(|error| StoreError::unreadable(path, error))
-}
-
-fn changing(path: &str, doing: &str) -> StoreError {
-    StoreError::unavailable(format_args!("{path} kept changing while herald {doing} it"))
 }
 
 impl<R: RecordBackend> RecordStore<R> {
@@ -179,142 +152,10 @@ impl<R: RecordBackend> RecordStore<R> {
         self
     }
 
-    /// The record at `path` as a listing reads it: one that cannot be read
-    /// is skipped, and its path kept to report.
-    async fn listed<T: DeserializeOwned>(
-        &self,
-        path: &str,
-    ) -> Result<Option<Versioned<T>>, StoreError> {
-        match self.record::<T>(path).await {
-            Err(StoreError::Corrupt { .. }) => {
-                self.skipped
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .insert(path.to_owned());
-                Ok(None)
-            }
-            read => read,
-        }
-    }
-
     /// The backend it keeps its records in.
     #[must_use]
     pub fn records(&self) -> &R {
         &self.records.records
-    }
-
-    async fn read(&self, path: &str) -> Result<Option<Read>, StoreError> {
-        let Some(Blob { token, bytes }) = self.records.read(path).await? else {
-            return Ok(None);
-        };
-        let bytes = opened(self.seal.as_ref(), path, bytes)?;
-        let stored: Stored =
-            serde_json::from_slice(&bytes).map_err(|error| StoreError::unreadable(path, error))?;
-        Ok(Some(Read {
-            token,
-            version: Version(stored.version),
-            record: stored.record,
-        }))
-    }
-
-    async fn write(
-        &self,
-        path: &str,
-        version: Version,
-        record: &Value,
-        replacing: Option<&str>,
-    ) -> Result<Wrote, StoreError> {
-        let stored = Stored {
-            version: version.0,
-            record: record.clone(),
-        };
-        let bytes = sealed(
-            self.seal.as_ref(),
-            path,
-            encoded(path, &stored)?.to_string().into_bytes(),
-        );
-        self.settled_write(path, &bytes, replacing).await
-    }
-
-    async fn record<T: DeserializeOwned>(
-        &self,
-        path: &str,
-    ) -> Result<Option<Versioned<T>>, StoreError> {
-        let Some(read) = self.read(path).await? else {
-            return Ok(None);
-        };
-        let value = serde_json::from_value(read.record)
-            .map_err(|error| StoreError::unreadable(path, error))?;
-        Ok(Some(Versioned {
-            value,
-            version: read.version,
-        }))
-    }
-
-    async fn compare_and_set<T: Serialize>(
-        &self,
-        path: &str,
-        value: &T,
-        expected: Option<Version>,
-    ) -> Result<Written, StoreError> {
-        let record = encoded(path, value)?;
-        for _ in 0..self.attempts.get() {
-            let read = self.read(path).await?;
-            if read.as_ref().map(|read| read.version) != expected {
-                return Ok(Written::Conflict);
-            }
-            let version = Version(expected.map_or(1, |Version(number)| number + 1));
-            let token = read.as_ref().map(|read| read.token.as_str());
-            if self.write(path, version, &record, token).await? == Wrote::Written {
-                return Ok(Written::Written(version));
-            }
-        }
-        Ok(Written::Conflict)
-    }
-
-    async fn kept<T: Serialize>(&self, path: &str, value: &T) -> Result<(), StoreError> {
-        let record = encoded(path, value)?;
-        for _ in 0..self.attempts.get() {
-            let read = self.read(path).await?;
-            let version = read.as_ref().map_or(Version(1), |read| read.version);
-            let token = read.as_ref().map(|read| read.token.as_str());
-            if self.write(path, version, &record, token).await? == Wrote::Written {
-                return Ok(());
-            }
-        }
-        Err(changing(path, "wrote"))
-    }
-
-    async fn added<T: Serialize>(&self, path: &str, value: &T) -> Result<(), StoreError> {
-        if self.records.read(path).await?.is_some() {
-            return Ok(());
-        }
-        let record = encoded(path, value)?;
-        self.write(path, Version(1), &record, None)
-            .await
-            .map(|_| ())
-    }
-
-    async fn removed(&self, path: &str) -> Result<(), StoreError> {
-        for _ in 0..self.attempts.get() {
-            let Some(Blob { token, .. }) = self.records.read(path).await? else {
-                return Ok(());
-            };
-            if self.settled_removal(path, &token).await? == Wrote::Written {
-                return Ok(());
-            }
-        }
-        Err(changing(path, "removed"))
-    }
-
-    async fn all<T: DeserializeOwned>(&self, directory: &str) -> Result<Vec<T>, StoreError> {
-        let mut found = Vec::new();
-        for path in self.records.list(directory).await? {
-            if let Some(record) = self.listed::<T>(&path).await? {
-                found.push(record.value);
-            }
-        }
-        Ok(found)
     }
 }
 
@@ -331,8 +172,8 @@ impl<R: RecordBackend> Inboxes for RecordStore<R> {
     }
 
     async fn forget_deliveries(&self, key: &Key) -> Result<(), StoreError> {
-        for path in self.records.list(&paths::inboxes(key)).await? {
-            self.removed(&path).await?;
+        for place in self.places(&paths::inboxes(key)).await? {
+            self.removed(&place).await?;
         }
         Ok(())
     }
@@ -354,10 +195,10 @@ impl<R: RecordBackend> Ledger for RecordStore<R> {
 
     async fn expire_entries(&self, before: Timestamp) -> Result<Vec<Key>, StoreError> {
         let mut expired = Vec::new();
-        for path in self.records.list(paths::LEDGER).await? {
-            let listed = self.listed::<Entry>(&path).await?;
+        for place in self.places(&Place::directory(paths::LEDGER)).await? {
+            let listed = self.listed::<Entry>(&place).await?;
             if let Some(entry) = listed.filter(|entry| entry.value.expired(before)) {
-                self.removed(&path).await?;
+                self.removed(&place).await?;
                 expired.push(entry.value.key);
             }
         }
@@ -367,7 +208,7 @@ impl<R: RecordBackend> Ledger for RecordStore<R> {
 
 impl<R: RecordBackend> Schedules for RecordStore<R> {
     async fn every_schedule(&self) -> Result<Vec<Schedule>, StoreError> {
-        self.all(paths::SCHEDULES).await
+        self.all(&Place::directory(paths::SCHEDULES)).await
     }
 
     async fn put_schedules(&self, add: &[Schedule], remove: &[Schedule]) -> Result<(), StoreError> {
@@ -433,10 +274,10 @@ impl<R: RecordBackend> Decisions for RecordStore<R> {
     }
 
     async fn expire_decisions(&self, before: Timestamp) -> Result<(), StoreError> {
-        for path in self.records.list(paths::DECISIONS).await? {
-            let decided = self.listed::<Decided>(&path).await?;
+        for place in self.places(&Place::directory(paths::DECISIONS)).await? {
+            let decided = self.listed::<Decided>(&place).await?;
             if decided.is_some_and(|decided| decided.value.at < before) {
-                self.removed(&path).await?;
+                self.removed(&place).await?;
             }
         }
         Ok(())
@@ -467,8 +308,8 @@ impl<R: RecordBackend> Waiting for RecordStore<R> {
 
     async fn every_pending(&self) -> Result<Vec<Versioned<Pending>>, StoreError> {
         let mut found = Vec::new();
-        for path in self.records.list(paths::PENDING).await? {
-            found.extend(self.listed::<Pending>(&path).await?);
+        for place in self.places(&Place::directory(paths::PENDING)).await? {
+            found.extend(self.listed::<Pending>(&place).await?);
         }
         Ok(found)
     }
@@ -517,10 +358,10 @@ impl<R: RecordBackend> Deliveries for RecordStore<R> {
     }
 
     async fn expire_deliveries(&self, before: Timestamp) -> Result<(), StoreError> {
-        for path in self.records.list(paths::DELIVERIES).await? {
-            let admitted = self.listed::<Timestamp>(&path).await?;
+        for place in self.places(&Place::directory(paths::DELIVERIES)).await? {
+            let admitted = self.listed::<Timestamp>(&place).await?;
             if admitted.is_some_and(|admitted| admitted.value < before) {
-                self.removed(&path).await?;
+                self.removed(&place).await?;
             }
         }
         Ok(())
@@ -542,8 +383,8 @@ impl<R: RecordBackend> Notes for RecordStore<R> {
         note: &str,
         at: Timestamp,
     ) -> Result<(), StoreError> {
-        let path = paths::note(key);
-        if let Some(earlier) = self.listed::<Published>(&path).await? {
+        let place = paths::note(key);
+        if let Some(earlier) = self.listed::<Published>(&place).await? {
             let listed = paths::outboxed(&earlier.value.actor, earlier.value.at, key);
             if listed != paths::outboxed(actor, at, key) {
                 self.removed(&listed).await?;
@@ -555,7 +396,7 @@ impl<R: RecordBackend> Notes for RecordStore<R> {
             note: note.to_owned(),
             at,
         };
-        self.kept(&path, &published).await?;
+        self.kept(&place, &published).await?;
         self.kept(&paths::outboxed(actor, at, key), &key.to_string())
             .await
     }
@@ -567,11 +408,10 @@ impl<R: RecordBackend> Notes for RecordStore<R> {
         most: usize,
     ) -> Result<Outboxed, StoreError> {
         let listed = self
-            .records
-            .list(&paths::outbox(actor))
+            .places(&paths::outbox(actor))
             .await?
             .iter()
-            .filter_map(|path| paths::outboxed_name(path))
+            .filter_map(|place| paths::outboxed_name(place.path()))
             .filter_map(|name| Outboxed::key(&name).map(|key| (name, key)))
             .collect();
         let keys: Outboxed<Key> = Outboxed::page(listed, after, most);
@@ -589,8 +429,8 @@ impl<R: RecordBackend> Notes for RecordStore<R> {
     }
 
     async fn expire_notes(&self, before: Timestamp) -> Result<(), StoreError> {
-        for path in self.records.list(paths::NOTES).await? {
-            let published = self.listed::<Published>(&path).await?;
+        for place in self.places(&Place::directory(paths::NOTES)).await? {
+            let published = self.listed::<Published>(&place).await?;
             if let Some(published) = published.filter(|published| published.value.at < before) {
                 self.unpublished(&published.value).await?;
             }
@@ -626,7 +466,7 @@ impl<R: RecordBackend> Announcements for RecordStore<R> {
     }
 
     async fn every_latest(&self) -> Result<Vec<Latest>, StoreError> {
-        self.all(paths::LATEST).await
+        self.all(&Place::directory(paths::LATEST)).await
     }
 
     async fn put_latest(
@@ -660,7 +500,7 @@ impl<R: RecordBackend> Tokens for RecordStore<R> {
 
 impl<R: RecordBackend> herald_ports::Published for RecordStore<R> {
     async fn published_keys(&self) -> Result<Option<Versioned<PublishedKeys>>, StoreError> {
-        self.listed(paths::PUBLISHED_KEYS).await
+        self.listed(&Place::record(paths::PUBLISHED_KEYS)).await
     }
 
     async fn put_published_keys(
@@ -668,12 +508,12 @@ impl<R: RecordBackend> herald_ports::Published for RecordStore<R> {
         keys: &PublishedKeys,
         expected: Option<Version>,
     ) -> Result<Written, StoreError> {
-        self.compare_and_set(paths::PUBLISHED_KEYS, keys, expected)
+        self.compare_and_set(&Place::record(paths::PUBLISHED_KEYS), keys, expected)
             .await
     }
 
     async fn publication(&self) -> Result<Option<Versioned<Publication>>, StoreError> {
-        self.listed(paths::PUBLICATION).await
+        self.listed(&Place::record(paths::PUBLICATION)).await
     }
 
     async fn put_publication(
@@ -681,7 +521,7 @@ impl<R: RecordBackend> herald_ports::Published for RecordStore<R> {
         publication: &Publication,
         expected: Option<Version>,
     ) -> Result<Written, StoreError> {
-        self.compare_and_set(paths::PUBLICATION, publication, expected)
+        self.compare_and_set(&Place::record(paths::PUBLICATION), publication, expected)
             .await
     }
 
@@ -735,12 +575,12 @@ impl<R: RecordBackend> herald_ports::Published for RecordStore<R> {
 
     async fn audits(&self, peer: &str) -> Result<Vec<AuditDay>, StoreError> {
         let mut days = Vec::new();
-        for path in self.records.list(paths::AUDITS).await? {
-            let Some(day) = paths::audit_day(&path) else {
+        for place in self.places(&Place::directory(paths::AUDITS)).await? {
+            let Some(day) = paths::audit_day(place.path()) else {
                 continue;
             };
-            if path == paths::audit(peer, day)
-                && let Some(kept) = self.listed::<AuditDay>(&path).await?
+            if place.path() == paths::audit(peer, day).path()
+                && let Some(kept) = self.listed::<AuditDay>(&place).await?
             {
                 days.push(kept.value);
             }
@@ -749,9 +589,9 @@ impl<R: RecordBackend> herald_ports::Published for RecordStore<R> {
     }
 
     async fn expire_audits(&self, day: &str) -> Result<(), StoreError> {
-        for path in self.records.list(paths::AUDITS).await? {
-            if paths::audit_day(&path).is_some_and(|kept| kept < day) {
-                self.removed(&path).await?;
+        for place in self.places(&Place::directory(paths::AUDITS)).await? {
+            if paths::audit_day(place.path()).is_some_and(|kept| kept < day) {
+                self.removed(&place).await?;
             }
         }
         Ok(())
@@ -836,10 +676,10 @@ impl<R: RecordBackend> Keyring for RecordStore<R> {
     }
 
     async fn forget_before(&self, before: Timestamp) -> Result<(), StoreError> {
-        for path in self.records.list(paths::KEYS).await? {
-            let known = self.listed::<Known>(&path).await?;
+        for place in self.places(&Place::directory(paths::KEYS)).await? {
+            let known = self.listed::<Known>(&place).await?;
             if known.is_some_and(|known| known.value.fetched < before) {
-                self.removed(&path).await?;
+                self.removed(&place).await?;
             }
         }
         Ok(())
@@ -850,6 +690,7 @@ mod actions;
 mod activity;
 mod cursors;
 mod link_key;
+mod places;
 mod pulls;
 mod recalls;
 mod settled;
@@ -894,10 +735,11 @@ mod tests {
                 inbox: None,
                 pending: None,
             };
-            let path = paths::subscribed(&subscription);
+            let place = paths::subscribed(&subscription);
+            let path = place.path();
             let planted = br#"{"version":1,"record":{"destination":"slack","project":"p","subscriber":"mallory"}}"#;
             assert_eq!(
-                sealed.records.write(&path, planted, None).await,
+                sealed.records.write(path, planted, None).await,
                 Ok(Wrote::Written)
             );
             assert_eq!(
@@ -906,9 +748,9 @@ mod tests {
                     .await,
                 Ok(vec![])
             );
-            assert_eq!(sealed.skipped(), std::slice::from_ref(&path));
+            assert_eq!(sealed.skipped(), [path]);
             assert_eq!(
-                sealed.record::<Subscription>(&path).await.err(),
+                sealed.record::<Subscription>(&place).await.err(),
                 Some(StoreError::Corrupt {
                     reason: format!("{path} is not sealed by this store's key")
                 })
@@ -921,17 +763,19 @@ mod tests {
         let kept = RecordStore::new(Memory::default());
         pollster::block_on(async {
             assert_eq!(
-                kept.compare_and_set("a.json", &Unwritable, None)
+                kept.compare_and_set(&Place::record("a.json"), &Unwritable, None)
                     .await
                     .err(),
                 Some(corrupted("a.json: no JSON for this"))
             );
             assert_eq!(
-                kept.kept("b.json", &Unwritable).await.err(),
+                kept.kept(&Place::record("b.json"), &Unwritable).await.err(),
                 Some(corrupted("b.json: no JSON for this"))
             );
             assert_eq!(
-                kept.added("c.json", &Unwritable).await.err(),
+                kept.added(&Place::record("c.json"), &Unwritable)
+                    .await
+                    .err(),
                 Some(corrupted("c.json: no JSON for this"))
             );
             for path in ["a.json", "b.json", "c.json"] {

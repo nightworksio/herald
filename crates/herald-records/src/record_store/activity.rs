@@ -5,6 +5,7 @@ use herald_ports::{Activity, StoreError, Version, Versioned, Written};
 
 use super::RecordStore;
 use crate::paths;
+use crate::place::Place;
 use crate::records::RecordBackend;
 
 impl<R: RecordBackend> Activity for RecordStore<R> {
@@ -23,9 +24,9 @@ impl<R: RecordBackend> Activity for RecordStore<R> {
 
     async fn activity_days(&self) -> Result<Vec<ActivityDay>, StoreError> {
         let mut days = Vec::new();
-        for path in self.records.list(paths::ACTIVITY).await? {
-            if paths::activity_day(&path).is_some()
-                && let Some(kept) = self.listed::<ActivityDay>(&path).await?
+        for place in self.places(&Place::directory(paths::ACTIVITY)).await? {
+            if paths::activity_day(place.path()).is_some()
+                && let Some(kept) = self.listed::<ActivityDay>(&place).await?
             {
                 days.push(kept.value);
             }
@@ -34,9 +35,9 @@ impl<R: RecordBackend> Activity for RecordStore<R> {
     }
 
     async fn expire_activity(&self, day: &str) -> Result<(), StoreError> {
-        for path in self.records.list(paths::ACTIVITY).await? {
-            if paths::activity_day(&path).is_some_and(|kept| kept < day) {
-                self.removed(&path).await?;
+        for place in self.places(&Place::directory(paths::ACTIVITY)).await? {
+            if paths::activity_day(place.path()).is_some_and(|kept| kept < day) {
+                self.removed(&place).await?;
             }
         }
         Ok(())

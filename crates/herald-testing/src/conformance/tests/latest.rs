@@ -1,3 +1,4 @@
+use super::long::is_long;
 use super::*;
 
 impl Announcements for Faulty {
@@ -14,7 +15,12 @@ impl Announcements for Faulty {
         if self.fault == Fault::ListsAnUnwrittenLatest {
             return Ok(vec![announced("unwritten", "0.1.0")]);
         }
-        self.inner.every_latest().await
+        let mut every = self.inner.every_latest().await?;
+        if self.fault == Fault::ListsLongLatestTwice {
+            let long = every.iter().filter(|latest| is_long(&latest.project));
+            every.extend(long.cloned().collect::<Vec<_>>());
+        }
+        Ok(every)
     }
 
     async fn put_latest(
@@ -39,7 +45,11 @@ impl Announcements for Faulty {
         self.refuses()?;
         match self.fault {
             Fault::KeepsForgottenLatest => Ok(()),
-            Fault::ForgetsEveryLatest => {
+            Fault::KeepsForgottenLongLatest if is_long(project) => Ok(()),
+            Fault::ForgetsEveryLongLatest if !is_long(project) => {
+                self.inner.forget_latest(project).await
+            }
+            Fault::ForgetsEveryLatest | Fault::ForgetsEveryLongLatest => {
                 for latest in self.inner.every_latest().await? {
                     self.inner.forget_latest(&latest.project).await?;
                 }

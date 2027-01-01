@@ -1,6 +1,6 @@
 # ADR-0156: A branch keeps herald's records in Lunarlight's branch store, and herald rewrites what an earlier herald kept there
 
-**Status:** Accepted; carries out [ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md) decision 5; supersedes [ADR-0103](0103-a-gitlab-project-keeps-herald-s-records-on-a-branch-as-numbered-versions-each-written-by-one-commit.md) decision 2; amends [ADR-0005](0005-an-announcement-is-sent-once-and-finished-if-interrupted.md), [ADR-0026](0026-a-store-s-write-attempts-lock-and-tombstone-are-settings.md), [ADR-0090](0090-a-forgejo-repository-keeps-herald-s-records-on-a-branch-as-a-github-one-does.md) and ADR-0103 on what the three stores ask, bound and say
+**Status:** Accepted; carries out [ADR-0146](0146-herald-takes-lunarlight-s-ports-and-components-as-its-own-and-keeps-only-its-product-logic.md) decision 5; supersedes [ADR-0103](0103-a-gitlab-project-keeps-herald-s-records-on-a-branch-as-numbered-versions-each-written-by-one-commit.md) decision 2; amends [ADR-0005](0005-an-announcement-is-sent-once-and-finished-if-interrupted.md), [ADR-0026](0026-a-store-s-write-attempts-lock-and-tombstone-are-settings.md), [ADR-0090](0090-a-forgejo-repository-keeps-herald-s-records-on-a-branch-as-a-github-one-does.md) and ADR-0103 on what the three stores ask, bound and say; decision 5 amended for a record of a long name by [ADR-0159](0159-a-record-s-long-name-is-its-digest-and-a-record-kept-under-the-name-itself-is-still-found.md)
 **Date:** 2026-12-28
 
 ## Context
